@@ -350,9 +350,9 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
       case 'requested':
-        return <span className="px-2.5 py-0.5 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><AlertCircle size={12} /> Customer Requested</span>;
+        return <span className="px-2.5 py-0.5 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><AlertCircle size={12} /> Customer Requested</span>;
       case 'sent':
-        return <span className="px-2.5 py-0.5 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><Send size={12} /> Approved & Sent</span>;
+        return <span className="px-2.5 py-0.5 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><Send size={12} /> Approved & Sent</span>;
       case 'accepted':
         return <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><CheckCircle2 size={12} /> Accepted & Booked</span>;
       case 'rejected':
@@ -512,7 +512,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-xl font-bold text-[#171A17]">Verify Cost & Margin</h3>
-                  <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] px-2.5 py-0.5 rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
+                  <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] px-2.5 py-0.5 rounded-md border border-[var(--brand-hover)]">
                     #{verifyQuote.quote_number}
                   </span>
                 </div>
@@ -633,11 +633,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </div>
 
                 {/* Pickup Executive Payout */}
-                <div className="flex justify-between items-center p-3.5 bg-[var(--brand-light,var(--brand-light))]/60 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl text-xs text-[var(--brand-dark,var(--brand-hover))] font-medium">
+                <div className="flex justify-between items-center p-3.5 bg-[var(--brand-light,var(--brand-light))]/60 border border-[var(--brand-hover)] rounded-xl text-xs text-[var(--brand-hover)] font-medium">
                   <span className="flex items-center gap-1.5 font-bold">
-                    <Package size={14} className="text-[var(--brand-dark,var(--brand-hover))]" /> Doorstep Pickup Executive Payout Allowance:
+                    <Package size={14} className="text-[var(--brand-hover)]" /> Doorstep Pickup Executive Payout Allowance:
                   </span>
-                  <span className="font-extrabold text-[var(--brand-dark,var(--brand-hover))] text-sm">₹{breakdown.pickup_executive_payout.toLocaleString()}</span>
+                  <span className="font-extrabold text-[var(--brand-hover)] text-sm">₹{breakdown.pickup_executive_payout.toLocaleString()}</span>
                 </div>
 
                 {/* Customer Price & Discount Adjustments */}

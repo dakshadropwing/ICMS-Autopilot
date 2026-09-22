@@ -645,7 +645,7 @@ export default function RateCalculatorSection() {
                             </div>
                           )}
                           {opt.special_surcharges > 0 && (
-                            <div className="flex justify-between text-[var(--brand-dark,var(--brand-hover))] font-medium">
+                            <div className="flex justify-between text-[var(--brand-hover)] font-medium">
                               <span>Special Handling:</span>
                               <span>+₹{opt.special_surcharges.toLocaleString('en-IN')}</span>
                             </div>

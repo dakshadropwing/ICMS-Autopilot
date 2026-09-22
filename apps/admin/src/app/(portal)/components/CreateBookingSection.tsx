@@ -991,7 +991,7 @@ function CreateBookingInner() {
                           className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
                             isSelected
                               ? 'border-[var(--brand-primary)] bg-[var(--brand-light)]/70 shadow-2xs' 
-                              : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
+                              : 'border-gray-100 hover:border-[var(--brand-hover)] bg-white'
                           }`}
                         >
                           <div className="flex justify-between items-center">
@@ -1025,7 +1025,7 @@ function CreateBookingInner() {
 
               {/* Summary & Confirm Button */}
               {selectedOption && (
-                <div className="bg-[var(--brand-light)] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
+                <div className="bg-[var(--brand-light)] p-3 rounded-xl border border-[var(--brand-hover)] flex items-center justify-between mt-2">
                   <div>
                     <span className="text-[9px] font-black uppercase text-[var(--brand-hover)]">Carrier Selected</span>
                     <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>

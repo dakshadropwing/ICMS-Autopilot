@@ -206,7 +206,7 @@ export default function TasksSection() {
               <div className="flex items-center space-x-3">
                 <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
                   task.priority === 'urgent' ? 'bg-red-100 text-red-700' :
-                  task.priority === 'high' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' :
+                  task.priority === 'high' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]' :
                   'bg-gray-100 text-gray-700'
                 }`}>
                   {task.priority}

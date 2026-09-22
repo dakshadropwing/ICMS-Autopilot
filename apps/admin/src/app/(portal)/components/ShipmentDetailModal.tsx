@@ -363,17 +363,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'picked_up':
       case 'received_hub':
       case 'weight_verified':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'pickup_assigned':
       case 'assigned':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'booked':
       case 'pending':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
@@ -402,7 +402,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               </span>
               {shipment.payment_status && (
                 <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
-                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary,var(--brand-primary))] text-emerald-300 border border-[var(--brand-tint-border,#C6E6C9)]'
+                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary,var(--brand-primary))] text-emerald-300 border border-[var(--brand-hover)]'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
@@ -1039,7 +1039,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 {shipment.special_instructions && (
                   <div className="pt-1">
                     <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Special Instructions</span>
-                    <p className="text-sm font-semibold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] p-3.5 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)] mt-1">
+                    <p className="text-sm font-semibold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] p-3.5 rounded-xl border border-[var(--brand-hover)] mt-1">
                       {shipment.special_instructions}
                     </p>
                   </div>

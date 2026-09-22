@@ -82,7 +82,7 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
                 <td className="p-2.5 font-bold border-2 border-slate-300">{row.country}</td>
                 <td className="p-2.5 text-slate-500 border-2 border-slate-300">{row.match_type}</td>
                 <td className="p-2.5 font-mono font-bold text-slate-900 border-2 border-slate-300">{row.match_value}</td>
-                <td className="p-2.5 font-black text-[var(--brand-dark,var(--brand-hover))] border-2 border-slate-300">{row.zone}</td>
+                <td className="p-2.5 font-black text-[var(--brand-hover)] border-2 border-slate-300">{row.zone}</td>
                 <td className="p-2.5 text-slate-500 border-2 border-slate-300">
                   {row.conflict_detail || (row.status === 'CROSS_COUNTRY_SAFE' ? 'Resolves independently' : '—')}
                 </td>
@@ -147,7 +147,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
       {/* Block Header */}
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-extrabold text-slate-900">Bulk rate sheet import</h2>
-        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)]">
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]">
           {partner.name}
         </span>
       </div>
@@ -175,7 +175,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         {/* Dropzone area */}
         <div
           onClick={() => document.getElementById('rate-card-file-input')?.click()}
-          className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-dark,var(--brand-hover))] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light,var(--brand-light))]/20 group"
+          className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-hover)] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light,var(--brand-light))]/20 group"
         >
           <input
             id="rate-card-file-input"
@@ -191,7 +191,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             }}
           />
 
-          <div className="premium-bezel w-12 h-12 group-hover:border-[var(--brand-tint-border,#C6E6C9)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-dark,var(--brand-hover))]">
+          <div className="premium-bezel w-12 h-12 group-hover:border-[var(--brand-hover)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-hover)]">
             <Upload size={20} />
           </div>
 
@@ -207,7 +207,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
           ) : (
             <div>
               <p className="text-sm font-bold text-slate-800">
-                Drop a .xlsx, .csv, or .pdf rate card here, or <span className="text-[var(--brand-dark,var(--brand-hover))] underline">browse files</span>
+                Drop a .xlsx, .csv, or .pdf rate card here, or <span className="text-[var(--brand-hover)] underline">browse files</span>
               </p>
               <p className="text-xs text-slate-400 mt-1">
                 Standard format: columns for Zone, Weight From/To, Rate, Rate Basis, Category.
@@ -231,7 +231,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             <button
               onClick={() => handleUpload(false)}
               disabled={importing || !file}
-              className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {importing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
               <span>Import &amp; commit to database</span>

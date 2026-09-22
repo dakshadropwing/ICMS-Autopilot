@@ -161,7 +161,7 @@ export default function AnalyticsPage() {
 
       {loading ? (
         <div className="py-24 flex flex-col items-center justify-center space-y-3 text-slate-400">
-          <RefreshCw size={28} className="animate-spin text-[var(--brand-dark,var(--brand-hover))]" />
+          <RefreshCw size={28} className="animate-spin text-[var(--brand-hover)]" />
           <p className="text-xs font-semibold">Aggregating platform intelligence & telemetry…</p>
         </div>
       ) : (
@@ -277,7 +277,7 @@ export default function AnalyticsPage() {
               <div className="premium-bezel table-card p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Globe size={16} className="text-[var(--brand-dark,var(--brand-hover))]" />
+                    <Globe size={16} className="text-[var(--brand-hover)]" />
                     <span>Top Destination Lanes</span>
                   </h3>
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{period} window</span>

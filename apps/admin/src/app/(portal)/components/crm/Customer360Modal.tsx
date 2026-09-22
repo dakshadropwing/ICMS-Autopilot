@@ -126,7 +126,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Open Tickets</span>
-                <div className="text-xl font-black text-[var(--brand-dark,var(--brand-hover))] mt-0.5">
+                <div className="text-xl font-black text-[var(--brand-hover)] mt-0.5">
                   {data.support_tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed').length}
                 </div>
               </div>
@@ -314,7 +314,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                       </div>
                       <div className="text-right">
                         <div className="font-bold text-sm text-[var(--brand-hover)]">₹{q.final_total?.toLocaleString()}</div>
-                        <span className="px-2 py-0.5 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] rounded font-bold text-[10px] uppercase mt-1 inline-block">
+                        <span className="px-2 py-0.5 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] rounded font-bold text-[10px] uppercase mt-1 inline-block">
                           {q.status}
                         </span>
                       </div>
@@ -478,7 +478,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <span className="text-gray-500 ml-2">{rule.zone ? `Zone: ${rule.zone}` : 'All Zones'}</span>
                       </div>
                       <div className="flex items-center space-x-4">
-                        {rule.margin_override_percentage !== null && <span className="font-semibold text-[var(--brand-dark,var(--brand-hover))] bg-[var(--brand-light,var(--brand-light))] px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
+                        {rule.margin_override_percentage !== null && <span className="font-semibold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
                         {rule.discount_percentage !== null && <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Discount: {rule.discount_percentage}%</span>}
                         <button onClick={async () => {
                           await pricingAdminApi.deleteCustomerPricingRule(customerId, rule.id);

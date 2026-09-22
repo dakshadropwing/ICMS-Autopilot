@@ -738,7 +738,7 @@ export default function RatesAndZonesPanel({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900">Rates &amp; zones master</h2>
-            <span className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)]">
+            <span className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]">
               {existingZoneNames.length} {existingZoneNames.length === 1 ? 'Zone' : 'Zones'}
             </span>
             <span className="text-xs sm:text-[13px] font-semibold text-slate-600">
@@ -774,7 +774,7 @@ export default function RatesAndZonesPanel({
               });
               setIsFormOpen(true);
             }}
-            className="px-3 py-1.5 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white transition-all shrink-0"
+            className="px-3 py-1.5 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
           >
             <Plus size={14} />
             <span>+ Add entry</span>
@@ -788,7 +788,7 @@ export default function RatesAndZonesPanel({
               placeholder="Search zone, country, category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="premium-bezel w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
+              className="premium-bezel w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
             />
           </div>
         </div>
@@ -813,7 +813,7 @@ export default function RatesAndZonesPanel({
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-slate-600 border-2 border-slate-300 font-medium">
-                    <Loader2 size={22} className="animate-spin mx-auto mb-2 text-[var(--brand-dark,var(--brand-hover))]" />
+                    <Loader2 size={22} className="animate-spin mx-auto mb-2 text-[var(--brand-hover)]" />
                     Loading rates and zone mappings...
                   </td>
                 </tr>
@@ -926,7 +926,7 @@ export default function RatesAndZonesPanel({
                                   type="button"
                                   disabled={Boolean(editingCountryRow.postcodeError) || !editingCountryRow.country.trim()}
                                   onClick={handleCountryPostcodeSave}
-                                  className="px-3 py-1 text-xs font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] disabled:opacity-50 text-white rounded-lg shadow-2xs"
+                                  className="px-3 py-1 text-xs font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] disabled:opacity-50 text-white rounded-lg shadow-2xs"
                                 >
                                   Save Mapping
                                 </button>
@@ -977,7 +977,7 @@ export default function RatesAndZonesPanel({
                           <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                             <button
                               onClick={() => openEditForZone(z)}
-                              className="p-1.5 text-slate-600 hover:text-[var(--brand-dark,var(--brand-hover))] hover:bg-slate-100 border border-transparent hover:border-slate-300 rounded-lg cursor-pointer transition-all"
+                              className="p-1.5 text-slate-600 hover:text-[var(--brand-hover)] hover:bg-slate-100 border border-transparent hover:border-slate-300 rounded-lg cursor-pointer transition-all"
                               title="Edit in full form"
                             >
                               <Pencil size={13} />
@@ -1166,7 +1166,7 @@ export default function RatesAndZonesPanel({
                             <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                               <button
                                 onClick={() => openEditForSlab(s)}
-                                className="p-1.5 text-slate-600 hover:text-[var(--brand-dark,var(--brand-hover))] hover:bg-slate-100 border border-transparent hover:border-slate-300 rounded-lg cursor-pointer transition-all"
+                                className="p-1.5 text-slate-600 hover:text-[var(--brand-hover)] hover:bg-slate-100 border border-transparent hover:border-slate-300 rounded-lg cursor-pointer transition-all"
                                 title="Edit in full form"
                               >
                                 <Pencil size={13} />
@@ -1198,7 +1198,7 @@ export default function RatesAndZonesPanel({
                                   <button
                                     type="button"
                                     onClick={() => openEditForSlab(s)}
-                                    className="px-3.5 py-1 text-xs font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+                                    className="px-3.5 py-1 text-xs font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
                                     title="Update slab configuration"
                                   >
                                     <Pencil size={12} />
@@ -1449,7 +1449,7 @@ export default function RatesAndZonesPanel({
                 });
                 setIsFormOpen(true);
               }}
-              className="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shadow-2xs flex items-center gap-2 cursor-pointer bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white transition-all shrink-0"
+              className="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shadow-2xs flex items-center gap-2 cursor-pointer bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
             >
               <Plus size={15} />
               <span>+ Add zone / rate entry</span>
@@ -1581,7 +1581,7 @@ export default function RatesAndZonesPanel({
             <button
               type="submit"
               disabled={savingEntry}
-              className="px-5 py-2 text-xs sm:text-sm font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white rounded-xl shadow-xs"
+              className="px-5 py-2 text-xs sm:text-sm font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white rounded-xl shadow-xs"
             >
               {savingEntry ? 'Saving...' : 'Save Entry'}
             </button>

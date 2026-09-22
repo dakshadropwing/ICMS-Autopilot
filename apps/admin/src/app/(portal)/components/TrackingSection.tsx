@@ -106,7 +106,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           value={awb}
           onChange={e => setAwb(e.target.value)}
           placeholder="Enter AWB Number (e.g. AWB-260920-123456)…"
-          className="premium-bezel w-full pl-12 pr-28 py-3.5 text-base focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all"
+          className="premium-bezel w-full pl-12 pr-28 py-3.5 text-base focus:border-[var(--brand-hover)] focus:ring-4 focus:ring-[var(--brand-hover)] outline-none transition-all"
         />
         <button 
           type="submit"
@@ -156,7 +156,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
           <div className="p-6">
             {/* Milestone bar */}
-            <div className="bg-[var(--brand-light,var(--brand-light))]/50 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl p-4 mb-6">
+            <div className="bg-[var(--brand-light,var(--brand-light))]/50 border border-[var(--brand-hover)] rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Delivery Milestones</h4>
                 <span className="badge badge-blue">
@@ -173,7 +173,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                       key={st.label}
                       className={`p-2 rounded-lg border text-center transition-all ${
                         isCur
-                          ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] font-bold ring-1 ring-[var(--brand-tint-border,#C6E6C9)]'
+                          ? 'border-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
                           ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
                           : 'border-gray-200 bg-white text-gray-400 opacity-50'
@@ -183,7 +183,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         {isDone ? (
                           <CheckCircle size={14} className="text-emerald-600" />
                         ) : (
-                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-white ring-2 ring-[var(--brand-tint-border,#C6E6C9)]' : 'border-gray-300'}`} />
+                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-hover)] bg-white ring-2 ring-[var(--brand-hover)]' : 'border-gray-300'}`} />
                         )}
                       </div>
                       <p className="text-[10px] leading-tight">{st.label}</p>
@@ -217,7 +217,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         
                         <div className="premium-bezel w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5">
                           <div className="flex items-center justify-between mb-1">
-                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-dark,var(--brand-hover))]' : 'text-gray-700'}`}>
+                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-hover)]' : 'text-gray-700'}`}>
                               {(event.title || event.status || '').replace(/_/g, ' ')}
                             </div>
                             {event.timestamp && (

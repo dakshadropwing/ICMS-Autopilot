@@ -258,7 +258,7 @@ export default function FollowupsSection() {
                         item.priority === 'urgent' ? 'bg-red-100 text-red-700 border border-red-200' :
                         item.priority === 'high' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
                         item.priority === 'low' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
-                        'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#d2ebd4)]'
+                        'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)]'
                       }`}>
                         {item.priority}
                       </span>

@@ -40,7 +40,7 @@ function NumberField({
         step={step}
         value={value ?? ''}
         onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-sm font-medium text-[#171A17] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30"
+        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-sm font-medium text-[#171A17] focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
       />
     </label>
   );
@@ -144,7 +144,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-[#171A17]">{partner.name}</h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">{partner.code}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'}`}>
                 {partner.pricing_mode === 'RATE_CARD' ? 'Rate Card' : `Derived off ${partner.derived_reference}`}
               </span>
               {!partner.is_active && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Inactive</span>}
@@ -217,13 +217,13 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
               {importResult && (
                 <div className="mt-3 p-3 bg-gray-50 rounded-lg text-xs space-y-1">
                   <div className="flex items-center gap-2 font-bold text-[#171A17]">
-                    {importResult.warnings.length === 0 ? <CheckCircle2 size={14} className="text-emerald-600" /> : <AlertTriangle size={14} className="text-[var(--brand-dark,var(--brand-hover))]" />}
+                    {importResult.warnings.length === 0 ? <CheckCircle2 size={14} className="text-emerald-600" /> : <AlertTriangle size={14} className="text-[var(--brand-hover)]" />}
                     {importResult.dry_run ? 'Preview' : 'Imported'}:{' '}
                     {importResult.zones_found ?? importResult.zones_imported ?? 0} zones,{' '}
                     {importResult.slabs_found ?? importResult.slabs_imported ?? 0} slabs
                   </div>
                   {importResult.warnings.map((w, i) => (
-                    <div key={i} className="text-[var(--brand-dark,var(--brand-hover))]">⚠ {w}</div>
+                    <div key={i} className="text-[var(--brand-hover)]">⚠ {w}</div>
                   ))}
                 </div>
               )}
@@ -336,7 +336,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   <span className="px-1.5 py-0.5 bg-gray-100 rounded text-[9px] font-bold uppercase text-gray-700">{s.rate_basis}</span>
                   {s.min_charge && <span className="text-[10px] text-amber-700 font-semibold">min ₹{s.min_charge}</span>}
                   {(s.effective_from || s.effective_to) && (
-                    <span className="text-[10px] text-[var(--brand-dark,var(--brand-hover))] font-semibold shrink-0">
+                    <span className="text-[10px] text-[var(--brand-hover)] font-semibold shrink-0">
                       {s.effective_from ? new Date(s.effective_from).toLocaleDateString() : '…'}
                       {' → '}
                       {s.effective_to ? new Date(s.effective_to).toLocaleDateString() : '…'}

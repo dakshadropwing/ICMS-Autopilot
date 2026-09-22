@@ -219,7 +219,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
 
   const renderSortIcon = (key: LeadSortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,var(--brand-hover))] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,var(--brand-hover))] font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
   const handleSelectLead = async (lead: CRMLead) => {
@@ -567,7 +567,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </span>
             )}
           </div>
-          <button onClick={clearAllFilters} className="text-[var(--brand-dark,var(--brand-hover))] hover:underline font-bold text-xs">
+          <button onClick={clearAllFilters} className="text-[var(--brand-hover)] hover:underline font-bold text-xs">
             Clear All
           </button>
         </div>
@@ -625,7 +625,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter name..."
                     value={colFilters.name}
                     onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -634,7 +634,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter contact..."
                     value={colFilters.contact}
                     onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -643,7 +643,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter source..."
                     value={colFilters.source}
                     onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -652,7 +652,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter score..."
                     value={colFilters.score}
                     onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -661,7 +661,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter stage..."
                     value={colFilters.stage}
                     onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -670,7 +670,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter est value..."
                     value={colFilters.value}
                     onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5"></td>
@@ -702,8 +702,8 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       <div className="flex items-center space-x-2">
                         <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                           lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' :
-                          lead.score_category === 'Warm' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' :
-                          'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]'
+                          lead.score_category === 'Warm' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]' :
+                          'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'
                         }`}>
                           {lead.lead_score} pts ({lead.score_category})
                         </span>
@@ -782,7 +782,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 <div className="flex items-center space-x-3">
                   <h3 className="text-2xl font-black text-[#171A17]">{selectedLead.full_name}</h3>
                   <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]'
+                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'
                   }`}>
                     {selectedLead.score_category} Lead ({selectedLead.lead_score} pts)
                   </span>

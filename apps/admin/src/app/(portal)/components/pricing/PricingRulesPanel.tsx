@@ -112,7 +112,7 @@ function FuelGstMarginSubpanel({
   return (
     <form onSubmit={handleSave} className="space-y-4">
       {/* Inline Explanatory Note */}
-      <div className="bg-emerald-50/60 border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] rounded-xl p-3.5 text-xs flex items-center justify-between gap-3">
+      <div className="bg-emerald-50/60 border border-[var(--brand-hover)] text-[var(--brand-hover)] rounded-xl p-3.5 text-xs flex items-center justify-between gap-3">
         <div>
           <span className="font-bold">Vendor Override Status:</span>{' '}
           {draft.margin_percentage != null && draft.margin_percentage > 0 ? (
@@ -132,7 +132,7 @@ function FuelGstMarginSubpanel({
               type="checkbox"
               checked={draft.is_active}
               onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })}
-              className="rounded text-[var(--brand-dark,var(--brand-hover))] focus:ring-[var(--brand-dark,var(--brand-hover))]"
+              className="rounded text-[var(--brand-hover)] focus:ring-[var(--brand-hover)]"
             />
             <span className="font-bold text-[11px]">Active in engine</span>
           </label>
@@ -267,7 +267,7 @@ function FuelGstMarginSubpanel({
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
             <span>Save pricing rubric</span>
@@ -342,7 +342,7 @@ function GlobalDefaultsSubpanel({
         <button
           onClick={handleSave}
           disabled={saving || Object.keys(dirty).length === 0}
-          className="px-3.5 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-3.5 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           <span>{Object.keys(dirty).length > 0 ? `Save ${Object.keys(dirty).length} changes` : 'Save global defaults'}</span>
@@ -714,7 +714,7 @@ function CountryLaneOverridesSubpanel({
           </div>
           <button
             onClick={() => setShowAddRuleModal(true)}
-            className="px-3 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={13} />
             <span>Add Zone Surcharge</span>
@@ -909,7 +909,7 @@ function CountryLaneOverridesSubpanel({
               <button
                 type="submit"
                 disabled={savingRule}
-                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] cursor-pointer transition-colors shadow-xs"
+                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] cursor-pointer transition-colors shadow-xs"
               >
                 {savingRule ? 'Saving...' : 'Save Rule'}
               </button>
@@ -971,7 +971,7 @@ function CountryLaneOverridesSubpanel({
               <button
                 type="submit"
                 disabled={savingCountry || !countryForm.country_name || !countryForm.per_kg_rate}
-                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] cursor-pointer transition-colors shadow-xs"
+                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] cursor-pointer transition-colors shadow-xs"
               >
                 {savingCountry ? 'Saving...' : 'Save Override'}
               </button>
@@ -1146,7 +1146,7 @@ function CustomerRulesSubpanel({
             setForm({ customer_id: '', customer_search: '', partner_code: partner.code, zone: '', margin_override_percentage: '', discount_percentage: '' });
             setShowAddModal(true);
           }}
-          className="px-3 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
+          className="px-3 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
         >
           <Plus size={13} />
           <span>Add Customer Rule</span>
@@ -1303,7 +1303,7 @@ function CustomerRulesSubpanel({
               <button
                 type="submit"
                 disabled={submitting || !form.customer_id}
-                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] cursor-pointer transition-colors shadow-xs"
+                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] cursor-pointer transition-colors shadow-xs"
               >
                 {submitting ? 'Saving...' : 'Save Rule'}
               </button>
@@ -1398,7 +1398,7 @@ function LegacyLanesSubpanel() {
               >
                 <div className="flex items-center gap-2">
                   {expandedLane === lane.code ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                  <span className="font-mono font-bold text-[var(--brand-dark,var(--brand-hover))]">{lane.code}</span>
+                  <span className="font-mono font-bold text-[var(--brand-hover)]">{lane.code}</span>
                   <span className="font-semibold text-slate-800">{lane.name}</span>
                   {lane.carrier && <span className="px-2 py-0.5 rounded bg-slate-200 text-[10px]">{lane.carrier}</span>}
                 </div>
@@ -1483,7 +1483,7 @@ export default function PricingRulesPanel({
               onClick={() => setActiveChip(chip.id as PricingRulesChip)}
               className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer border ${
                 isActive
-                  ? 'bg-[var(--brand-dark,var(--brand-hover))] text-white border-[var(--brand-dark,var(--brand-hover))] shadow-sm'
+                  ? 'bg-[var(--brand-hover)] text-white border-[var(--brand-hover)] shadow-sm'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >

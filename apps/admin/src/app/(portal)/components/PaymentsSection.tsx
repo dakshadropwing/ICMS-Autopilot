@@ -165,15 +165,15 @@ export default function PaymentsSection() {
   const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
   const stats = [
-    { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' },
+    { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]' },
     { label: 'Paid',          value: paidCount,              icon: CheckCircle, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
-    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' },
+    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]' },
     { label: 'Failed',        value: failedCount,            icon: XCircle,     tint: 'stat-card--rose',    iconBg: 'bg-rose-100 text-rose-600' },
   ];
 
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,var(--brand-hover))] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,var(--brand-hover))] font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
   return (
@@ -297,7 +297,7 @@ export default function PaymentsSection() {
                 </span>
               )}
             </div>
-            <button onClick={clearAllFilters} className="text-[var(--brand-dark,var(--brand-hover))] hover:underline font-bold text-xs">
+            <button onClick={clearAllFilters} className="text-[var(--brand-hover)] hover:underline font-bold text-xs">
               Clear All
             </button>
           </div>
@@ -372,7 +372,7 @@ export default function PaymentsSection() {
                       placeholder="Filter booking..."
                       value={colFilters.booking}
                       onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -381,7 +381,7 @@ export default function PaymentsSection() {
                       placeholder="Filter customer..."
                       value={colFilters.customer}
                       onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -390,7 +390,7 @@ export default function PaymentsSection() {
                       placeholder="Filter date..."
                       value={colFilters.date}
                       onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -399,7 +399,7 @@ export default function PaymentsSection() {
                       placeholder="Filter txn ref..."
                       value={colFilters.ref}
                       onChange={e => setColFilters(f => ({ ...f, ref: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -408,7 +408,7 @@ export default function PaymentsSection() {
                       placeholder="Filter mode..."
                       value={colFilters.mode}
                       onChange={e => setColFilters(f => ({ ...f, mode: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                     />
                   </td>
                   <td className="p-1.5 text-right">
@@ -417,7 +417,7 @@ export default function PaymentsSection() {
                       placeholder="Filter amount..."
                       value={colFilters.amount}
                       onChange={e => setColFilters(f => ({ ...f, amount: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none text-right"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none text-right"
                     />
                   </td>
                   <td className="p-1.5">
@@ -426,7 +426,7 @@ export default function PaymentsSection() {
                       placeholder="Filter status..."
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
                     />
                   </td>
                 </tr>

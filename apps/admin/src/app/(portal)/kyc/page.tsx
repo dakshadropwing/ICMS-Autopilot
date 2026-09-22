@@ -10,7 +10,7 @@ import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
-  pending:  { pill: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',  label: 'Pending' },
+  pending:  { pill: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',  label: 'Pending' },
   approved: { pill: 'bg-green-100 text-green-800 border-green-200',  label: 'Approved' },
   rejected: { pill: 'bg-red-100  text-red-800  border-red-200',      label: 'Rejected' },
 };
@@ -109,7 +109,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
           </div>
         ) : (
           <div className="text-center p-6">
-            <FileText size={40} className="mx-auto text-[var(--brand-dark,var(--brand-hover))] mb-2" />
+            <FileText size={40} className="mx-auto text-[var(--brand-hover)] mb-2" />
             <p className="text-sm font-bold text-gray-800">{fileName || 'Attached Document'}</p>
             <p className="text-xs text-gray-500 mt-0.5">Click below to open and review the file</p>
           </div>
@@ -120,7 +120,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
         <button
           type="button"
           onClick={() => openDocInNewTab(fileUrl, fileName || 'KYC_Document')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 transition-colors cursor-pointer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 transition-colors cursor-pointer"
         >
           <ExternalLink size={13} /> Open in New Tab
         </button>
@@ -319,8 +319,8 @@ export default function KYCPage() {
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: activeTab === 'verification' ? 'Total Submissions' : 'Total Updates', count: counts.total, color: 'text-[var(--brand-dark,var(--brand-hover))]', bg: 'bg-[var(--brand-light,var(--brand-light))]' },
-          { label: 'Pending Review',  count: counts.pending,  color: 'text-[var(--brand-dark,var(--brand-hover))]', bg: 'bg-[var(--brand-light,var(--brand-light))]' },
+          { label: activeTab === 'verification' ? 'Total Submissions' : 'Total Updates', count: counts.total, color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light,var(--brand-light))]' },
+          { label: 'Pending Review',  count: counts.pending,  color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light,var(--brand-light))]' },
           { label: 'Approved', count: counts.approved, color: 'text-green-700', bg: 'bg-green-50' },
           { label: 'Rejected', count: counts.rejected, color: 'text-red-700',   bg: 'bg-red-50' },
         ].map(s => (
@@ -342,7 +342,7 @@ export default function KYCPage() {
       <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48">
-            <RefreshCw size={24} className="animate-spin text-[var(--brand-dark,var(--brand-hover))] mb-2" />
+            <RefreshCw size={24} className="animate-spin text-[var(--brand-hover)] mb-2" />
             <p className="text-xs text-gray-400 font-bold uppercase">Loading Records…</p>
           </div>
         ) : activeTab === 'verification' ? (
@@ -374,7 +374,7 @@ export default function KYCPage() {
                           <div className="text-xs text-gray-500">{doc.user_email}</div>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-dark,var(--brand-hover))]">
+                      <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-hover)]">
                         {doc.doc_type.replace(/_/g, ' ')}
                       </td>
                       <td className="px-6 py-4">
@@ -382,7 +382,7 @@ export default function KYCPage() {
                           <button
                             type="button"
                             onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
-                            className="inline-flex items-center gap-1 text-[var(--brand-dark,var(--brand-hover))] hover:underline font-semibold text-xs cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[var(--brand-hover)] hover:underline font-semibold text-xs cursor-pointer"
                           >
                             {doc.file_name || 'View File'} <ExternalLink size={11} />
                           </button>
@@ -445,7 +445,7 @@ export default function KYCPage() {
                           <div className="text-xs text-gray-500">{req.user_email}</div>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-dark,var(--brand-hover))]">
+                      <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-hover)]">
                         {req.doc_type.replace(/_/g, ' ')}
                       </td>
                       <td className="px-6 py-4 max-w-xs">
@@ -471,7 +471,7 @@ export default function KYCPage() {
                           <button
                             type="button"
                             onClick={() => openDocInNewTab(req.file_url, req.file_name || 'New_Document')}
-                            className="inline-flex items-center gap-1 text-[var(--brand-dark,var(--brand-hover))] hover:underline font-semibold text-xs cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[var(--brand-hover)] hover:underline font-semibold text-xs cursor-pointer"
                           >
                             {req.file_name || 'View New Doc'} <ExternalLink size={11} />
                           </button>
@@ -517,7 +517,7 @@ export default function KYCPage() {
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <div>
                 <h3 className="text-base font-bold text-gray-900">
-                  KYC Review — <span className="text-[var(--brand-dark,var(--brand-hover))] uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                  KYC Review — <span className="text-[var(--brand-hover)] uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
                   Uploaded by {selectedDoc.user_name || selectedDoc.user_email || `User #${selectedDoc.user_id}`}
@@ -585,7 +585,7 @@ export default function KYCPage() {
                       }}
                       rows={3}
                       placeholder="e.g. Image blurry, name mismatch with booking..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
                     />
                     {rejectionReason.trim().length > 0 && (
                       <p className="text-[11px] text-amber-600 font-medium mt-1">
@@ -642,10 +642,10 @@ export default function KYCPage() {
           <div className="premium-bezel relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <div className="flex items-center gap-2">
-                <ArrowRightLeft size={18} className="text-[var(--brand-dark,var(--brand-hover))]" />
+                <ArrowRightLeft size={18} className="text-[var(--brand-hover)]" />
                 <div>
                   <h3 className="text-base font-bold text-gray-900">
-                    Review KYC Update Request — <span className="text-[var(--brand-dark,var(--brand-hover))] uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
+                    Review KYC Update Request — <span className="text-[var(--brand-hover)] uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
                     Requested by {selectedUpdateRequest.user_name || selectedUpdateRequest.user_email || `User #${selectedUpdateRequest.user_id}`}
@@ -753,7 +753,7 @@ export default function KYCPage() {
                       }}
                       rows={2}
                       placeholder="e.g. New document copy is incomplete or invalid..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
                     />
                     {rejectionReason.trim().length > 0 && (
                       <p className="text-[11px] text-amber-600 font-medium mt-1">

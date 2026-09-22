@@ -239,7 +239,7 @@ export default function CmsAdminPage() {
             sections.map((sec, idx) => (
               <div key={sec.id} style={{
                 background: activeSection?.id === sec.id ? 'var(--brand-light)' : 'white',
-                border: `1px solid ${activeSection?.id === sec.id ? '#C6E6C9' : 'var(--border-default)'}`,
+                border: `1px solid ${activeSection?.id === sec.id ? 'var(--brand-hover)' : 'var(--border-default)'}`,
                 borderLeft: activeSection?.id === sec.id ? '3px solid var(--brand-hover)' : '1px solid var(--border-default)',
                 borderRadius: '2px',
                 padding: '0.625rem 0.75rem',

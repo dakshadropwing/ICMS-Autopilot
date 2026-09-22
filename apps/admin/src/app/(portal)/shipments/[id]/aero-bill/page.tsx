@@ -126,7 +126,7 @@ export default function AeroBillPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light,var(--brand-light))] flex items-center justify-center">
-          <Loader2 size={24} className="animate-spin text-[var(--brand-dark,var(--brand-hover))]" />
+          <Loader2 size={24} className="animate-spin text-[var(--brand-hover)]" />
         </div>
         <div className="text-center">
           <p className="text-sm font-semibold text-slate-900">Generating Aero Bill…</p>
@@ -238,7 +238,7 @@ export default function AeroBillPage() {
         </button>
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-bold text-slate-900 truncate">Aero Bill — {bill.booking_number}</h1>
-          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-dark,var(--brand-hover))]">{awb}</span></p>
+          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-hover)]">{awb}</span></p>
         </div>
         <button
           onClick={handleDownloadLabel}
@@ -255,7 +255,7 @@ export default function AeroBillPage() {
         </button>
         <button
           onClick={handlePrint}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] rounded-xl hover:bg-[var(--brand-dark,var(--brand-hover))] cursor-pointer shadow-md shadow-emerald-200 transition-all"
+          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] rounded-xl hover:bg-[var(--brand-hover)] cursor-pointer shadow-md shadow-emerald-200 transition-all"
         >
           <Printer size={15} /> Print Aerobill
         </button>

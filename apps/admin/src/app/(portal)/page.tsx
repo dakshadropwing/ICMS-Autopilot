@@ -218,24 +218,24 @@ const STATUSES = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  confirmed: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  pickup_assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  picked_up: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  received_hub: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
+  booked: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  confirmed: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  pickup_assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  picked_up: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  received_hub: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
   awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  vendor_allocated: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  dispatched: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  in_transit: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  customs_cleared: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  out_for_delivery: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
+  vendor_allocated: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  dispatched: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  in_transit: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  customs_cleared: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  out_for_delivery: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   delivered: 'bg-green-100 text-green-700 border-green-200',
   ndr: 'bg-rose-100 text-rose-700 border-rose-200',
   returned: 'bg-red-100 text-red-700 border-red-200',
   return_to_origin: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
+  on_hold: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -263,13 +263,13 @@ const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  superadmin: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  operations: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
+  superadmin: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  operations: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   finance: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  crm: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  pickup_executive: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  driver: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
-  vendor: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]',
+  crm: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  pickup_executive: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  driver: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  vendor: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   customer: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -1558,7 +1558,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <FileText size={13} /><span>Details</span>
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
               title="Add Tracking Event & Update Status"
             >
               <Plus size={11} /><span>Track</span>
@@ -1861,7 +1861,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5">
         <div className="flex items-center gap-2.5">
           <h2 className="text-lg font-bold text-slate-900">Shipments Master List</h2>
-          <span className="bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-tint-border,#C6E6C9)]">
+          <span className="bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-hover)]">
             {sortedShipments.length} filtered
           </span>
         </div>
@@ -1872,13 +1872,13 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             value={searchQ} 
             onChange={(e) => setSearchQ(e.target.value)}
             placeholder="Global search (AWB, customer, city...)"
-            className="border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 focus:border-[var(--brand-tint-border,#C6E6C9)] w-64 bg-slate-50/80 font-medium placeholder:text-slate-400" 
+            className="border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:border-[var(--brand-hover)] w-64 bg-slate-50/80 font-medium placeholder:text-slate-400" 
           />
           <div className="relative">
             <select 
               value={statusFilter} 
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border border-slate-300 rounded-xl pl-3.5 pr-8 py-2 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 focus:border-[var(--brand-tint-border,#C6E6C9)] font-semibold text-slate-900"
+              className="text-sm border border-slate-300 rounded-xl pl-3.5 pr-8 py-2 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:border-[var(--brand-hover)] font-semibold text-slate-900"
             >
               <option value="">All Statuses</option>
               {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
@@ -1890,7 +1890,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             onClick={() => setShowColFilterRow(v => !v)}
             className={`flex items-center space-x-1.5 border px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
               showColFilterRow || activeColFilterCount > 0
-                ? 'bg-[var(--brand-light,var(--brand-light))] border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))]'
+                ? 'bg-[var(--brand-light,var(--brand-light))] border-[var(--brand-hover)] text-[var(--brand-hover)]'
                 : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-50'
             }`}
           >
@@ -1938,39 +1938,39 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             </span>
           )}
           {colFilters.bookingNumber && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Booking: {colFilters.bookingNumber}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,var(--brand-hover))]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
+              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
             </span>
           )}
           {colFilters.customer && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Customer: {colFilters.customer}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,var(--brand-hover))]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
+              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
             </span>
           )}
           {colFilters.route && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Route: {colFilters.route}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,var(--brand-hover))]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
+              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
             </span>
           )}
           {colFilters.courier && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Courier: {colFilters.courier}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,var(--brand-hover))]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
+              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
             </span>
           )}
           {colFilters.awbNumber && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               AWB: {colFilters.awbNumber}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,var(--brand-hover))]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
+              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
             </span>
           )}
           {colFilters.status && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,var(--brand-hover))] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Col Status: {colFilters.status}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,var(--brand-hover))]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
+              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
             </span>
           )}
           <button
@@ -1992,7 +1992,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       <div className="p-1.5 rounded-[2rem] bg-black/5 scroll-mt-6">
         <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-dark,var(--brand-hover))] animate-spin" /></div>
+          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-hover)] animate-spin" /></div>
         ) : sortedShipments.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-56 text-slate-400">
             <Package size={40} className="mb-3 text-slate-300" />
@@ -2000,7 +2000,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             <p className="text-sm text-slate-400 mt-1">Try modifying or resetting individual column filter fields</p>
             <button
               onClick={clearAllFilters}
-              className="mt-3 text-sm font-bold text-[var(--brand-dark,var(--brand-hover))] hover:text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,var(--brand-light))] px-4 py-2 rounded-xl cursor-pointer"
+              className="mt-3 text-sm font-bold text-[var(--brand-hover)] hover:text-[var(--brand-hover)] border border-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] px-4 py-2 rounded-xl cursor-pointer"
             >
               Reset All Filters
             </button>
@@ -2286,7 +2286,7 @@ export function ReportsSection() {
                     setIsCustomRange(true);
                     load();
                   }}
-                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
+                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
                 >
                   Apply Range
                 </button>
@@ -2339,7 +2339,7 @@ export function ReportsSection() {
 
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-[var(--brand-dark,var(--brand-hover))] animate-spin" />
+          <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
         </div>
       ) : (
         <div className="space-y-6">
@@ -2393,7 +2393,7 @@ export function ReportsSection() {
               <div className="table-card">
                 <div className="table-card__toolbar">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Globe size={15} className="text-[var(--brand-dark,var(--brand-hover))]" /> Revenue By Destination
+                    <Globe size={15} className="text-[var(--brand-hover)]" /> Revenue By Destination
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
@@ -2426,7 +2426,7 @@ export function ReportsSection() {
               <div className="table-card">
                 <div className="table-card__toolbar">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Truck size={15} className="text-[var(--brand-dark,var(--brand-hover))]" /> Revenue By Carrier / Courier
+                    <Truck size={15} className="text-[var(--brand-hover)]" /> Revenue By Carrier / Courier
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
@@ -2462,7 +2462,7 @@ export function ReportsSection() {
             <div className="table-card">
               <div className="table-card__toolbar">
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <BarChart3 size={15} className="text-[var(--brand-dark,var(--brand-hover))]" /> Status Breakdown in Range
+                  <BarChart3 size={15} className="text-[var(--brand-hover)]" /> Status Breakdown in Range
                 </h3>
               </div>
               <div className="p-4">
@@ -2483,7 +2483,7 @@ export function ReportsSection() {
             <div className="table-card">
               <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <Package size={16} className="text-[var(--brand-dark,var(--brand-hover))]" />
+                  <Package size={16} className="text-[var(--brand-hover)]" />
                   <h3 className="text-sm font-bold text-slate-900">
                     Orders in Selected Date Range ({filteredOrders.length})
                   </h3>
@@ -2494,7 +2494,7 @@ export function ReportsSection() {
                     placeholder="Search AWB #, sender, country…"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,var(--brand-primary))]"
+                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary,var(--brand-primary))]"
                   />
                   <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                 </div>
@@ -2516,7 +2516,7 @@ export function ReportsSection() {
                   <tbody>
                     {filteredOrders.map((o) => (
                       <tr key={o.id}>
-                        <td className="font-mono font-bold text-[var(--brand-dark,var(--brand-hover))]">{o.booking_number}</td>
+                        <td className="font-mono font-bold text-[var(--brand-hover)]">{o.booking_number}</td>
                         <td>
                           <div className="font-semibold text-slate-800">{o.sender_name}</div>
                           <div className="text-[11px] text-slate-400">{o.sender_city || 'Origin'}</div>
@@ -2533,7 +2533,7 @@ export function ReportsSection() {
                           {o.total_price ? fmtCurr(o.total_price) : '₹0'}
                         </td>
                         <td className="text-center">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]">
                             {(o.status || '').replace(/_/g, ' ')}
                           </span>
                         </td>
@@ -2670,7 +2670,7 @@ export function StaffSection() {
 
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-[var(--brand-dark,var(--brand-hover))] animate-spin" />
+          <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
         </div>
       ) : (
         <div className="space-y-5">
@@ -2679,7 +2679,7 @@ export function StaffSection() {
             <div className="table-card">
               <div className="table-card__toolbar">
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <Shield size={15} className="text-[var(--brand-dark,var(--brand-hover))]" /> Organisation Staff ({sortedStaff.length})
+                  <Shield size={15} className="text-[var(--brand-hover)]" /> Organisation Staff ({sortedStaff.length})
                 </h3>
               </div>
               {sortedStaff.length === 0 ? (
@@ -2692,22 +2692,22 @@ export function StaffSection() {
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
                         <th>Actions</th>
@@ -2781,7 +2781,7 @@ export function StaffSection() {
                           </td>
                           <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
                           <td>
-                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-dark,var(--brand-hover))] hover:underline">
+                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-hover)] hover:underline">
                               Edit
                             </button>
                           </td>
@@ -2827,7 +2827,7 @@ export function StaffSection() {
                         </td>
                         <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
                         <td>
-                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-dark,var(--brand-hover))] hover:underline">
+                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-hover)] hover:underline">
                             Edit
                           </button>
                         </td>
@@ -2976,7 +2976,7 @@ export function CustomersSection() {
         <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] flex flex-col overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-[var(--brand-dark,var(--brand-hover))] animate-spin" />
+            <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
           </div>
         ) : sortedCustomers.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
@@ -2989,19 +2989,19 @@ export function CustomersSection() {
               <thead>
                 <tr>
                   <th className="w-12">#</th>
-                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                     Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                     Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                     Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-dark,var(--brand-hover))]">
+                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                     Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
                   <th>Actions</th>
@@ -3203,7 +3203,7 @@ export function SupportSection() {
       <div className="table-card">
         {loading ? (
           <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-[var(--brand-dark,var(--brand-hover))] animate-spin" />
+            <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
           </div>
         ) : error ? (
           <div className="alert alert-error m-4 text-center">{error}</div>
@@ -3231,7 +3231,7 @@ export function SupportSection() {
               <tbody>
                 {tickets.map((t) => (
                   <tr key={t.id}>
-                    <td className="cell-mono text-[var(--brand-dark,var(--brand-hover))]">{t.ticket_number}</td>
+                    <td className="cell-mono text-[var(--brand-hover)]">{t.ticket_number}</td>
                     <td>
                       <div className="font-semibold text-gray-900">{t.user_name || 'Customer'}</div>
                       <div className="cell-sub">{t.user_email || (t.user_id ? `#${t.user_id}` : 'Guest')}</div>
@@ -3250,7 +3250,7 @@ export function SupportSection() {
                       </span>
                     </td>
                     <td>
-                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' || t.priority === 'critical' ? 'text-red-600 font-black' : t.priority === 'high' ? 'text-[var(--brand-dark,var(--brand-hover))]' : 'text-gray-600'}`}>
+                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' || t.priority === 'critical' ? 'text-red-600 font-black' : t.priority === 'high' ? 'text-[var(--brand-hover)]' : 'text-gray-600'}`}>
                         {t.priority}
                       </span>
                     </td>
