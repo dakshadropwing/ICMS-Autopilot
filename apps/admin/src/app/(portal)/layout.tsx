@@ -43,6 +43,25 @@ interface SearchResult {
 // what each role can act on, rather than giving each role its own layout.
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager', 'pickup_executive', 'driver'];
 
+// One accent gradient per nav category — gives each section of the app its
+// own color identity (CRM violet, Finance emerald, Analytics amber, etc.)
+// instead of a single flat brand color everywhere. Inactive items show a
+// soft tinted icon chip in the category color; the active item's whole pill
+// switches to the full gradient, so "where am I" reads at a glance from
+// color alone, not just the label.
+const CATEGORY_STYLES: Record<string, { gradient: string; iconBg: string; iconText: string }> = {
+  'CRM & Sales':       { gradient: 'linear-gradient(135deg, #7c3aed, #a78bfa)', iconBg: 'bg-violet-50',  iconText: 'text-violet-600' },
+  'Operations':        { gradient: 'linear-gradient(135deg, #2563eb, #60a5fa)', iconBg: 'bg-blue-50',    iconText: 'text-blue-600' },
+  'Hub Management':    { gradient: 'linear-gradient(135deg, #0d9488, #2dd4bf)', iconBg: 'bg-teal-50',    iconText: 'text-teal-600' },
+  'Finance':           { gradient: 'linear-gradient(135deg, #059669, #34d399)', iconBg: 'bg-emerald-50', iconText: 'text-emerald-600' },
+  'Analytics':         { gradient: 'linear-gradient(135deg, #d97706, #fbbf24)', iconBg: 'bg-amber-50',   iconText: 'text-amber-600' },
+  'Pricing':           { gradient: 'linear-gradient(135deg, #e11d48, #fb7185)', iconBg: 'bg-rose-50',    iconText: 'text-rose-600' },
+  'Master Data':       { gradient: 'linear-gradient(135deg, #0284c7, #38bdf8)', iconBg: 'bg-sky-50',     iconText: 'text-sky-600' },
+  'People':            { gradient: 'linear-gradient(135deg, #4f46e5, #818cf8)', iconBg: 'bg-indigo-50',  iconText: 'text-indigo-600' },
+  'Content & System':  { gradient: 'linear-gradient(135deg, #c026d3, #e879f9)', iconBg: 'bg-fuchsia-50', iconText: 'text-fuchsia-600' },
+};
+const DEFAULT_CATEGORY_STYLE = { gradient: 'var(--brand-gradient)', iconBg: 'bg-slate-100', iconText: 'text-slate-600' };
+
 // Per-item RBAC gating for the sidebar. `roles` lists which non-admin roles
 // may see the item — admin/superadmin always see everything regardless of
 // this list (checked in canSeeNavItem below). Mirrors the grants each role
@@ -301,6 +320,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     .map(cat => ({ ...cat, items: cat.items.filter(item => canSeeNavItem(item, user?.role)) }))
     .filter(cat => cat.items.length > 0);
 
+  // A raw `pathname.startsWith(item.href)` check highlights every ancestor
+  // route as "active" too — e.g. /crm ("Dashboard") would light up
+  // alongside /crm/pipeline ("Pipeline") on that page, since "/crm" is a
+  // literal string prefix of "/crm/pipeline". Only one nav item should ever
+  // be active: whichever href is the longest (most specific) match for the
+  // current path, considered across every item in the sidebar at once.
+  const allNavHrefs = navCategories.flatMap(cat => cat.items.map(item => item.href));
+  const activeHref = allNavHrefs
+    .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')))
+    .sort((a, b) => b.length - a.length)[0];
+
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-slate-900 antialiased">
       <CommandPalette />
@@ -363,33 +393,37 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Navigation list */}
         <nav className="flex-1 overflow-y-auto px-4 py-6 space-y-8 sidebar-scroll">
-          {navCategories.map(cat => (
+          {navCategories.map(cat => {
+            const style = CATEGORY_STYLES[cat.name] || DEFAULT_CATEGORY_STYLE;
+            return (
             <div key={cat.name}>
               <div className="px-3 text-[10px] font-extrabold tracking-[0.1em] text-[var(--text-muted)] uppercase mb-3 flex items-center justify-between">
                 <span>{cat.name}</span>
               </div>
               <div className="space-y-1">
                 {cat.items.map(item => {
-                  const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                  const isActive = item.href === activeHref;
                   const ItemIcon = item.icon;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`relative flex items-center gap-3.5 pl-4 pr-3 py-2.5 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
+                      style={isActive ? { background: style.gradient } : undefined}
+                      className={`relative flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
                         isActive
-                          ? 'bg-[var(--brand-primary)] text-white shadow-md transform scale-[0.98]'
+                          ? 'text-white shadow-md transform scale-[0.98]'
                           : 'text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {ItemIcon && (
-                        <ItemIcon
-                          size={18}
-                          className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-white' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                        <span
+                          className={`flex-shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors ${
+                            isActive ? 'bg-white/15' : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
                           }`}
-                        />
+                        >
+                          <ItemIcon size={15} className={isActive ? 'text-white' : ''} strokeWidth={2.3} />
+                        </span>
                       )}
                       <span className="truncate">{item.label}</span>
                     </Link>
@@ -397,7 +431,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 })}
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {user?.role === 'superadmin' && (
             <div className="pt-4 border-t border-[var(--border-sidebar)]">
