@@ -29,6 +29,10 @@ import {
   FileText
 } from 'lucide-react';
 
+// Self-service Performa Invoice declared-goods-value cap — mirrors
+// MAX_PERFORMA_INVOICE_VALUE in backend/app/api/admin_invoices.py.
+const MAX_PERFORMA_INVOICE_VALUE = 25000;
+
 export default function InvoiceEditorPage() {
   const params = useParams();
   const router = useRouter();
@@ -294,6 +298,8 @@ export default function InvoiceEditorPage() {
 
     if (Number(invoice.grand_total) <= 0) {
       errs.push('Invoice Grand Total must be greater than 0');
+    } else if (Number(invoice.grand_total) > MAX_PERFORMA_INVOICE_VALUE) {
+      errs.push(`Declared goods value (₹${Number(invoice.grand_total).toLocaleString('en-IN')}) exceeds the ₹${MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service Performa Invoice limit`);
     }
     return errs;
   };
@@ -956,8 +962,14 @@ export default function InvoiceEditorPage() {
             <div className="text-xs text-right space-y-1 w-full sm:w-auto">
               <div className="text-gray-500">Declared Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
               <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-                Customer Product Value: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                Customer Product Value: <span className={`font-mono text-base ${Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE ? 'text-rose-700' : 'text-emerald-700'}`}>₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
+              {Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE && (
+                <div className="text-[11px] font-bold text-rose-700 flex items-center justify-end gap-1">
+                  <AlertCircle size={12} />
+                  Exceeds ₹{MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service limit
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -123,6 +123,62 @@ def test_invoice_partial_patch_updates_and_recalculates(client, make_user, db):
     assert "FIVE THOUSAND" in data2["amount_in_words"]
 
 
+def test_invoice_patch_rejects_goods_value_over_cap(client, make_user, db):
+    """PATCH must reject a goods table whose total exceeds the ₹25,000
+    self-service Performa Invoice cap, and must not persist the rejected
+    total (the invoice's grand_total stays at whatever it was before)."""
+    customer = make_user(role="customer")
+    ops_user = make_user(role="operations")
+    shipment = _create_sample_shipment(db, customer["user_id"])
+
+    # Establish a baseline under the cap first.
+    resp0 = client.patch(
+        f"/api/admin/invoices/{shipment.id}",
+        json={"goods_rows": [{"id": "r1", "description": "COTTON SHIRTS", "hsn_code": "62052000", "qty": 1.0, "unit_value": 2000.0}]},
+        headers=ops_user["headers"],
+    )
+    assert resp0.status_code == 200, resp0.text
+    assert resp0.json()["grand_total"] == 2000.0
+
+    over_cap_rows = [
+        {"id": "r1", "description": "GOLD JEWELLERY", "hsn_code": "71131900", "qty": 1.0, "unit_value": 30000.0},
+    ]
+    resp = client.patch(
+        f"/api/admin/invoices/{shipment.id}",
+        json={"goods_rows": over_cap_rows},
+        headers=ops_user["headers"],
+    )
+    assert resp.status_code == 422, resp.text
+    assert "25,000" in resp.text or "25000" in resp.text
+
+    # Confirm the rejected edit never got saved.
+    resp_get = client.get(f"/api/admin/invoices/{shipment.id}", headers=ops_user["headers"])
+    assert resp_get.json()["grand_total"] == 2000.0
+
+
+def test_invoice_confirm_rejects_over_cap_grand_total(client, make_user, db):
+    """confirm_invoice's own validation must also catch an over-cap total,
+    as a second gate independent of the PATCH-time check."""
+    from app.models.invoice import Invoice
+    import datetime
+
+    customer = make_user(role="customer")
+    ops_user = make_user(role="operations")
+    shipment = _create_sample_shipment(db, customer["user_id"])
+
+    # Seed a draft invoice, then bypass the PATCH gate by writing an
+    # over-cap grand_total directly, to isolate confirm_invoice's own check.
+    client.get(f"/api/admin/invoices/{shipment.id}", headers=ops_user["headers"])
+    inv = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
+    inv.grand_total = 30000.0
+    inv.items_json = '[{"id": "r1", "description": "GOLD JEWELLERY", "hsn_code": "71131900", "qty": 1.0, "unit_value": 30000.0, "total": 30000.0}]'
+    db.commit()
+
+    resp = client.post(f"/api/admin/invoices/{shipment.id}/confirm", headers=ops_user["headers"])
+    assert resp.status_code == 400, resp.text
+    assert "25,000" in resp.text or "25000" in resp.text
+
+
 def test_invoice_confirm_validation_failures(client, make_user, db):
     """Verify validation failures when confirming an invoice with missing required data."""
     customer = make_user(role="customer")

@@ -27,6 +27,11 @@ router = APIRouter(prefix="/invoices", tags=["Admin Invoices"])
 ALLOWED_INVOICE_ROLES = ["admin", "superadmin", "operations", "finance", "hub_manager"]
 ADMIN_ONLY_ROLES = ["admin", "superadmin"]
 
+# Performa Invoice declared-goods-value cap — self-service invoices stay
+# under the low-value/personal-use customs threshold; higher-value shipments
+# need to go through the enterprise cargo desk instead.
+MAX_PERFORMA_INVOICE_VALUE = 25000.0
+
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -210,6 +215,10 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
     inv_amount = float(shipment.customer_product_value or shipment.declared_value or (shipment.actual_weight * 1200.0) or 5000.0)
     if inv_amount <= 0:
         inv_amount = round(shipment.actual_weight * 1200.0, 2) if shipment.actual_weight > 0 else 5000.0
+    # Draft invoices are seeded, not yet confirmed — clamp the auto-derived
+    # default to the self-service cap so a fresh draft never opens already
+    # over the limit that patch_invoice/confirm_invoice will enforce anyway.
+    inv_amount = min(inv_amount, MAX_PERFORMA_INVOICE_VALUE)
 
     rows: List[Dict[str, Any]] = []
     if shipment.item_description:
@@ -640,8 +649,18 @@ def patch_invoice(
                 "igst_amount": float(row_dict.get("igst_amount") or 0.0),
             })
 
-        invoice.items_json = json.dumps(formatted_rows)
         calc_total = round(sum(r["total"] for r in formatted_rows), 2)
+        if calc_total > MAX_PERFORMA_INVOICE_VALUE:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    f"Declared goods value (₹{calc_total:,.2f}) exceeds the ₹{MAX_PERFORMA_INVOICE_VALUE:,.0f} "
+                    "self-service Performa Invoice limit. Reduce the item values or route this shipment "
+                    "through the enterprise cargo desk."
+                ),
+            )
+
+        invoice.items_json = json.dumps(formatted_rows)
         invoice.grand_total = calc_total
         invoice.amount_in_words = f"INR {num_to_words_inr(calc_total)} ONLY"
 
@@ -753,6 +772,11 @@ def confirm_invoice(
 
     if invoice.grand_total <= 0:
         errors.append("Grand total must be greater than ₹0.")
+    elif invoice.grand_total > MAX_PERFORMA_INVOICE_VALUE:
+        errors.append(
+            f"Grand total (₹{invoice.grand_total:,.2f}) exceeds the ₹{MAX_PERFORMA_INVOICE_VALUE:,.0f} "
+            "self-service Performa Invoice limit."
+        )
 
     if errors:
         raise HTTPException(
