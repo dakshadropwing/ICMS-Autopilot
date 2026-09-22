@@ -95,6 +95,9 @@ const NAV_CATEGORIES = [
       { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance'] },
       { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance'] },
       { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/my-incentives',             label: 'My Incentives',           icon: Award,           roles: ['pickup_executive', 'driver'] },
+      { href: '/my-wallet',                 label: 'My Wallet',               icon: Wallet,          roles: ['pickup_executive', 'driver'] },
+      { href: '/cash-handover',             label: 'Cash Handover',           icon: Banknote,        roles: ['pickup_executive', 'driver'] },
     ],
   },
   {

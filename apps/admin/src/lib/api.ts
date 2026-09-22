@@ -67,6 +67,7 @@ export type {
   FieldStatusUpdate,
   HubInwardPayload,
   HubInwardOut,
+  HubManagerOut,
   CRMLead,
   CRMFollowUp,
   CRMTask,

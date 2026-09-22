@@ -198,5 +198,7 @@ export const fieldApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    /** Hub managers in the current tenant, for the "hand over cash to" picker. */
+    hubManagers: () => request('/api/field/hub-managers'),
 };
 //# sourceMappingURL=shipments.js.map

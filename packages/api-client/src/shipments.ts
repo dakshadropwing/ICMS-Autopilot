@@ -33,6 +33,7 @@ import type {
   FieldStatusUpdate,
   HubInwardPayload,
   HubInwardOut,
+  HubManagerOut,
 } from './types';
 
 export const shipmentsApi = {
@@ -362,4 +363,7 @@ export const fieldApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  /** Hub managers in the current tenant, for the "hand over cash to" picker. */
+  hubManagers: () => request<HubManagerOut[]>('/api/field/hub-managers'),
 };

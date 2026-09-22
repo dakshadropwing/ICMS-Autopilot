@@ -1529,6 +1529,13 @@ export interface AdminWalletLookup extends WalletSummary {
   role: string;
 }
 
+export interface HubManagerOut {
+  id: number;
+  full_name?: string | null;
+  email: string;
+  role: string;
+}
+
 // ---- Incentives ----
 export interface StaffIncentiveItem {
   id: number;
