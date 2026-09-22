@@ -1478,6 +1478,8 @@ function BookContent() {
     setSubmitting(true);
     setError('');
 
+    const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
+
     try {
       const payload: any = {
         // Sender info (Origin India)

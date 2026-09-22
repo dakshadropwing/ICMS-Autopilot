@@ -37,6 +37,7 @@ export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
 export { vendorBillsApi } from './vendor-bills';
+export * from './vendor-bills';
 export { adminInvoiceApi } from './admin-invoices';
 export * from './admin-invoices';
 export { hubsApi } from './hubs';
