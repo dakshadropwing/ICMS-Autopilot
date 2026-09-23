@@ -7,7 +7,24 @@ export declare const walletApi: {
     /** Admin/finance lookup of any user's wallet by id, email, or phone. */
     adminLookup: (q: string) => Promise<AdminWalletLookup>;
     getTransactions: (limit?: number) => Promise<WalletTransaction[]>;
-    topup: (amount: number, payment_reference?: string) => Promise<WalletSummary>;
+    /**
+     * Razorpay wallet top-up flow — create the order, drive Razorpay Checkout
+     * client-side with the returned order_id/key_id, then verifyTopup().
+     * `amount` is rupees in the request; the response's `amount` is paise
+     * (as Razorpay expects it), matching create_wallet_topup_order().
+     */
+    createTopupOrder: (amount: number) => Promise<{
+        order_id: string;
+        amount: number;
+        currency: string;
+        key_id: string;
+        mock?: boolean;
+    }>;
+    verifyTopup: (payload: {
+        razorpay_order_id: string;
+        razorpay_payment_id: string;
+        razorpay_signature: string;
+    }) => Promise<WalletSummary>;
     payWithWallet: (shipment_id: number, amount: number) => Promise<{
         success: boolean;
         shipment_id: number;

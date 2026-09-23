@@ -1563,15 +1563,18 @@ function BookContent() {
 
       // Debit wallet credits if applicable
       let walletPaid = false;
+      let walletDebitFailed = false;
       if (useWallet && walletBalance > 0) {
         const debitAmt = Math.min(walletBalance, finalAmount);
         try {
+          // Trust the server's payment_status alone — it's the authoritative
+          // record of whether the shipment is actually fully paid, not a
+          // client-computed guess that can drift from what really happened.
           const wRes = await walletApi.payWithWallet(data.id, debitAmt);
-          if (wRes && (wRes.payment_status === 'paid' || debitAmt >= finalAmount)) {
-            walletPaid = true;
-          }
+          walletPaid = wRes?.payment_status === 'paid';
         } catch (err) {
           console.warn("Wallet pay failed:", err);
+          walletDebitFailed = true;
         }
       }
 
@@ -1584,8 +1587,11 @@ function BookContent() {
       if (paymentMethod === 'CASH' || walletPaid) {
         router.push(`/confirmation?booking=${data.booking_number}`);
       } else {
-        // Forward to secure payment gateway for online / UPI payment
-        router.push(`/pay/${data.id}`);
+        // Forward to secure payment gateway for online / UPI payment. Flag
+        // it when the wallet debit the customer opted into didn't go
+        // through, so the payment page can tell them why they're being
+        // asked for the full amount instead of silently ignoring their choice.
+        router.push(`/pay/${data.id}${walletDebitFailed ? '?wallet_failed=1' : ''}`);
       }
     } catch (e: any) {
       setError(e.message || 'Booking creation failed. Please check form fields or compliance status.');

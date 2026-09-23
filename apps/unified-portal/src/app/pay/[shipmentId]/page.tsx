@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
 import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
@@ -19,6 +19,8 @@ declare global {
 export default function PaymentPage() {
   const { shipmentId } = useParams<{ shipmentId: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const walletDebitFailed = searchParams.get('wallet_failed') === '1';
 
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
   const [loading, setLoading] = useState(true);
@@ -262,6 +264,12 @@ export default function PaymentPage() {
                     ₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {walletDebitFailed && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 mb-5 text-sm">
+                We couldn&apos;t apply your wallet balance to this booking, so the full amount is due below. Your wallet balance is unchanged.
               </div>
             )}
 

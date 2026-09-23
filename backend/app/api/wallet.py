@@ -205,11 +205,14 @@ def verify_topup(
 def pay_with_wallet(
     body: WalletPayIn,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("customer")),
     tenant_id: int = Depends(get_tenant_id),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Apply wallet credits to pay for a shipment (tenant-scoped — IDOR safe).
+
+    Customer-only: staff wallets hold incentive payouts, not funds meant to
+    be spent down against a customer's shipment balance.
 
     Money-safety: the shipment row is locked for the whole read-modify-write so
     concurrent /pay calls serialise; an already-paid shipment is a no-op; the
@@ -237,7 +240,7 @@ def pay_with_wallet(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
-    if current_user.role == "customer" and shipment.customer_id != current_user.id:
+    if shipment.customer_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to pay for this shipment.")
 
     total_price = round(shipment.total_price or 0.0, 2)

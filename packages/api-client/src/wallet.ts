@@ -15,10 +15,26 @@ export const walletApi = {
   getTransactions: (limit = 50) =>
     request<WalletTransaction[]>(`/api/wallet/transactions?limit=${limit}`),
 
-  topup: (amount: number, payment_reference?: string) =>
-    request<WalletSummary>('/api/wallet/topup', {
+  /**
+   * Razorpay wallet top-up flow — create the order, drive Razorpay Checkout
+   * client-side with the returned order_id/key_id, then verifyTopup().
+   * `amount` is rupees in the request; the response's `amount` is paise
+   * (as Razorpay expects it), matching create_wallet_topup_order().
+   */
+  createTopupOrder: (amount: number) =>
+    request<{ order_id: string; amount: number; currency: string; key_id: string; mock?: boolean }>(
+      '/api/wallet/topup/create-order',
+      { method: 'POST', body: JSON.stringify({ amount }) }
+    ),
+
+  verifyTopup: (payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) =>
+    request<WalletSummary>('/api/wallet/topup/verify', {
       method: 'POST',
-      body: JSON.stringify({ amount, payment_reference }),
+      body: JSON.stringify(payload),
     }),
 
   payWithWallet: (shipment_id: number, amount: number) =>
