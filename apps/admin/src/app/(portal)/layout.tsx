@@ -598,7 +598,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               {/* Notification Popover Panel */}
               {notifOpen && (
-                <div className="premium-bezel absolute top-full right-0 mt-2 w-80 sm:w-96 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
+                <div className="premium-bezel fixed left-4 right-4 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
                   <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                     <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                       Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
@@ -647,13 +647,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 
-            {/* Role Badge */}
-            <div className="pl-1 pr-3 py-1 rounded-full bg-[var(--brand-light)] border border-[var(--brand-muted)] text-[var(--brand-hover)] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+            {/* Role Badge — full pill on larger screens; on mobile just the
+                avatar, since the role text is redundant with the sidebar's
+                own profile footer and the full pill was crowding out the
+                search bar's usable width. */}
+            <div className="hidden sm:flex pl-1 pr-3 py-1 rounded-full bg-[var(--brand-light)] border border-[var(--brand-muted)] text-[var(--brand-hover)] font-bold text-[11px] uppercase tracking-wider items-center gap-1.5">
               <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold" style={{ background: 'var(--brand-gradient)' }}>
                 {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
               </span>
               <span>{roleTitle}</span>
             </div>
+            <span
+              className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0"
+              style={{ background: 'var(--brand-gradient)' }}
+              title={roleTitle}
+            >
+              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+            </span>
           </div>
         </header>
 
