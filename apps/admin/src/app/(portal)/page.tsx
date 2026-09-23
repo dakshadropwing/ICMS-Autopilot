@@ -1208,13 +1208,11 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
     );
   }
 
-  const handleDownload = async (type: 'label' | 'invoice' | 'awb' | 'kyc' | 'merged' | 'proforma') => {
+  const handleDownload = async (type: 'label' | 'awb' | 'kyc' | 'merged' | 'proforma') => {
     setDownloading(type);
     try {
       if (type === 'label') {
         await documentsApi.downloadLabel(shipment.id, shipment.booking_number);
-      } else if (type === 'invoice') {
-        await documentsApi.downloadInvoice(shipment.id, shipment.booking_number);
       } else if (type === 'proforma') {
         await documentsApi.downloadProformaInvoice(shipment.id, shipment.booking_number);
       } else if (type === 'awb') {
@@ -1263,16 +1261,6 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
             <span className="w-5 text-center text-sm">🏷️</span>
             <span>Shipping Label (4×6)</span>
             {downloading === 'label' && <RefreshCw size={12} className="ml-auto animate-spin" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDownload('invoice')}
-            disabled={downloading !== null}
-            className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <span className="w-5 text-center text-sm">🧾</span>
-            <span>Commercial Invoice</span>
-            {downloading === 'invoice' && <RefreshCw size={12} className="ml-auto animate-spin" />}
           </button>
           <button
             type="button"
@@ -1449,19 +1437,11 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
     }
   };
 
-  const handleDownloadInvoice = async (docType: 'tax' | 'commercial' | 'proforma' | 'packing_list') => {
+  const handleDownloadInvoice = async (docType: 'proforma') => {
     setDownloadingDoc(docType);
-    const prefixMap = {
-      tax: 'Tax_Invoice',
-      commercial: 'Commercial_Invoice',
-      proforma: 'Performa_Invoice',
-      packing_list: 'Packing_List',
-    };
-    const prefix = prefixMap[docType] || 'Invoice';
+    const prefix = 'Performa_Invoice';
     try {
-      const endpoint = docType === 'proforma'
-        ? `/api/shipments/${shipment.id}/proforma-invoice?booking_number=${encodeURIComponent(shipment.booking_number)}`
-        : `/api/shipments/${shipment.id}/invoice?type=${docType}&booking_number=${encodeURIComponent(shipment.booking_number)}`;
+      const endpoint = `/api/shipments/${shipment.id}/proforma-invoice?booking_number=${encodeURIComponent(shipment.booking_number)}`;
 
       await downloadFileFromUrl(
         endpoint,
@@ -1623,27 +1603,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                     <span>Aero-Bill / AWB Shipping Label</span>
                   </button>
 
-                  {/* 4. Tax Invoice */}
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadInvoice('tax')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
-                  >
-                    <FileText size={13} className="text-slate-500" />
-                    <span>Tax Invoice</span>
-                  </button>
-
-                  {/* 5. Commercial Invoice */}
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadInvoice('commercial')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
-                  >
-                    <FileText size={13} className="text-slate-500" />
-                    <span>Commercial Invoice</span>
-                  </button>
-
-                  {/* 6. Performa Invoice */}
+                  {/* 4. Performa Invoice */}
                   <button
                     type="button"
                     onClick={() => handleDownloadInvoice('proforma')}
@@ -1653,17 +1613,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                     <span>Performa Invoice</span>
                   </button>
 
-                  {/* 7. Packing List / Declaration */}
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadInvoice('packing_list')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
-                  >
-                    <Package size={13} className="text-slate-500" />
-                    <span>Packing List / Declaration</span>
-                  </button>
-
-                  {/* 8. KYC Documents */}
+                  {/* 5. KYC Documents */}
                   <button
                     type="button"
                     onClick={handleDownloadKYC}

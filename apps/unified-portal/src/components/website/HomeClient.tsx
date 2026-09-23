@@ -109,11 +109,11 @@ const LOGISTICS_SERVICES = [
   {
     title: 'Customs & Documentation Shield',
     tag: '100% Duty Transparency',
-    desc: 'Hassle-free customs clearance, commercial invoice generation, and FSSAI food / CSB-V export filing.',
+    desc: 'Hassle-free customs clearance, performa invoice generation, and FSSAI food / CSB-V export filing.',
     image: '/images/customs_documentation.jpg',
     bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#customs',
-    highlights: ['CSB-V E-Commerce Export Filing', 'Free Commercial Invoice Template', 'Duty-Prepaid (DDP) Option'],
+    highlights: ['CSB-V E-Commerce Export Filing', 'Free Performa Invoice Template', 'Duty-Prepaid (DDP) Option'],
   },
   {
     title: 'Worldwide Express Air Cargo',
@@ -194,10 +194,10 @@ const COUNTRY_HUBS = [
     customsDutyTax: 'Under Section 321, shipments valued up to $800 USD enter 100% duty-free and tax-free for personal/retail consignments. Commercial imports > $2,500 USD require formal entry with US Consignee EIN/SSN.',
     customsRegulations: [
       'Mandatory US FDA Prior Notice (PN) filed automatically by UniEx for all food & edible items',
-      'Commercial Invoice with 6-digit Harmonized Tariff System (HTS) codes and exact declared value',
+      'Performa Invoice with 6-digit Harmonized Tariff System (HTS) codes and exact declared value',
       'Automated CSB-V E-Commerce Export Filing included for complete Indian Customs & RBI compliance'
     ],
-    documentation: 'Complimentary Commercial Invoice, US FDA Prior Notice Filing & CSB-V Export Declaration included.'
+    documentation: 'Complimentary Performa Invoice, US FDA Prior Notice Filing & CSB-V Export Declaration included.'
   },
   {
     country: 'United Kingdom',
@@ -222,7 +222,7 @@ const COUNTRY_HUBS = [
       'HMRC requires clear itemized descriptions (generic terms like "gift" or "sample" not permitted)',
       'Automated CSB-V electronic filing provided for streamlined Indian Customs clearance'
     ],
-    documentation: 'HMRC-compliant Commercial Invoice & Automated CSB-V Export Filing included.'
+    documentation: 'HMRC-compliant Performa Invoice & Automated CSB-V Export Filing included.'
   },
   {
     country: 'United Arab Emirates',
@@ -244,10 +244,10 @@ const COUNTRY_HUBS = [
     customsDutyTax: '5% Customs Duty + 5% UAE VAT applies to shipments with declared CIF value exceeding AED 300 (approx $81 USD). Rapid 24–48h express clearance at Dubai (DXB) / Sharjah hubs.',
     customsRegulations: [
       'Receiver UAE Emirates ID or Passport copy + active UAE mobile number mandatory for customs gate clearance',
-      'Full itemized commercial invoice with HS codes matching declared contents',
+      'Full itemized performa invoice with HS codes matching declared contents',
       'Automated CSB-V export filing included for zero-friction Indian customs dispatch'
     ],
-    documentation: 'Dubai Customs Pre-Clearance Manifest, Commercial Invoice & CSB-V Filing included.'
+    documentation: 'Dubai Customs Pre-Clearance Manifest, Performa Invoice & CSB-V Filing included.'
   },
   {
     country: 'Canada',
@@ -272,7 +272,7 @@ const COUNTRY_HUBS = [
       'Receiver Canadian postal code (e.g. M5V 2T6) and local telephone number required for delivery duty collection',
       'Automated CSB-V filing included for streamlined e-commerce and personal export'
     ],
-    documentation: 'CBSA Commercial Invoice, BSF Declaration & CSB-V Export Manifest included.'
+    documentation: 'CBSA Performa Invoice, BSF Declaration & CSB-V Export Manifest included.'
   },
   {
     country: 'Australia',
@@ -297,7 +297,7 @@ const COUNTRY_HUBS = [
       'Recipient Australian 4-digit postcode and local mobile number required for clearance notification',
       'Automated CSB-V electronic filing provided for prompt Indian customs release'
     ],
-    documentation: 'DAFF Biosecurity Declaration, Itemized Commercial Invoice & CSB-V Filing included.'
+    documentation: 'DAFF Biosecurity Declaration, Itemized Performa Invoice & CSB-V Filing included.'
   },
   {
     country: 'Germany',
@@ -313,7 +313,7 @@ const COUNTRY_HUBS = [
       { title: 'Textiles & Certified Apparel', items: 'Organic cotton clothing, silk fabrics, certified leather accessories, designer apparel, home decor.' },
       { title: 'Corporate & Legal Documents', items: 'Commercial agreements, patent filings, university application dossiers, certified translations.' },
       { title: 'Packaged Consumables', items: 'Factory-sealed premium tea, processed spices, packaged dry confectionery complying with EU food safety standards.' },
-      { title: 'Commercial Samples', items: 'B2B trade samples, product prototypes, fabric swatches with commercial invoice declarations.' },
+      { title: 'Commercial Samples', items: 'B2B trade samples, product prototypes, fabric swatches with performa invoice declarations.' },
     ],
     prohibitedNotice: 'STRICTLY PROHIBITED: Animal meat or dairy products (EU Reg 2019/2122 biosecurity ban), hazardous chemicals, counterfeit items, unapproved electronics lacking CE safety standards.',
     customsDutyTax: 'Standard 19% German Import VAT applies to all commercial imports from €0.01 under EU IOSS rules. Customs duty applies to consignments above €150 EUR. Private gifts under €45 EUR enter duty/VAT-free.',
@@ -322,7 +322,7 @@ const COUNTRY_HUBS = [
       'EORI number required for German commercial business consignees',
       'Automated CSB-V export filing included for complete customs compliance'
     ],
-    documentation: 'EU ICS2 Pre-Filing, German Customs Commercial Invoice & CSB-V Manifest included.'
+    documentation: 'EU ICS2 Pre-Filing, German Customs Performa Invoice & CSB-V Manifest included.'
   },
   {
     country: 'Singapore',
@@ -347,7 +347,7 @@ const COUNTRY_HUBS = [
       'Receiver Singapore 6-digit postal code and NRIC/FIN or passport required for customs release',
       'Automated CSB-V export filing provided for 100% compliant export from India'
     ],
-    documentation: 'Singapore Customs Declaration, Commercial Invoice & CSB-V Filing included.'
+    documentation: 'Singapore Customs Declaration, Performa Invoice & CSB-V Filing included.'
   },
 ];
 

@@ -1,7 +1,7 @@
 """
 Invoice Model.
 
-Stores editable Performa / Customs Commercial Invoice data with review and confirmation status.
+Stores editable Performa Invoice / Customs Declaration data with review and confirmation status.
 Auto-generated upon booking in 'draft' status; requires explicit operator review & confirmation
 before the official Performa Invoice PDF can be downloaded or printed.
 """

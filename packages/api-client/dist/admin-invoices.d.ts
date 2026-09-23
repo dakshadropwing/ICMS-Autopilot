@@ -1,5 +1,5 @@
 /**
- * Admin Performa / Commercial Invoices API
+ * Admin Performa Invoices API
  */
 export interface InvoiceItem {
     box_no?: number;

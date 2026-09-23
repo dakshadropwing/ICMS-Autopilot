@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, FileText, Loader2 } from 'lucide-react';
+import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, Loader2 } from 'lucide-react';
 import { getApiBaseUrl, shipmentsApi, documentsApi } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
 import { WhatsAppIcon } from '@/components/WhatsAppButton';
@@ -45,19 +45,15 @@ function ConfirmationContent() {
     }
   }, [booking, shipmentId, token]);
 
-  const downloadDoc = (type: 'awb' | 'invoice') => {
+  const downloadAwb = () => {
     if (!shipmentId || !token) return;
     setLoadingDocs(true);
-    const url = type === 'awb'
-      ? documentsApi.awbUrl(shipmentId)
-      : documentsApi.invoiceUrl(shipmentId);
-    // Fetch with auth header and create a download link
-    fetch(url, { headers: { 'Authorization': `Bearer ${token}` } })
+    fetch(documentsApi.awbUrl(shipmentId), { headers: { 'Authorization': `Bearer ${token}` } })
       .then(r => r.blob())
       .then(blob => {
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = type === 'awb' ? `AWB_${booking}.pdf` : `Invoice_${booking}.pdf`;
+        link.download = `AWB_${booking}.pdf`;
         link.click();
       })
       .catch(() => alert('Download failed. Please try again.'))
@@ -108,20 +104,12 @@ function ConfirmationContent() {
           {shipmentId && token && (
             <div className="flex gap-3 mb-6">
               <button
-                onClick={() => downloadDoc('awb')}
+                onClick={downloadAwb}
                 disabled={loadingDocs}
                 className="flex-1 flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
               >
                 {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download size={16} />}
                 Download AWB
-              </button>
-              <button
-                onClick={() => downloadDoc('invoice')}
-                disabled={loadingDocs}
-                className="flex-1 flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
-              >
-                {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText size={16} />}
-                Download Invoice
               </button>
             </div>
           )}

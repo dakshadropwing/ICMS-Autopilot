@@ -2726,7 +2726,7 @@ function BookContent() {
                           <span className="text-ink-soft">
                             {receiverAddressPending
                               ? 'Destination customs documents will be updated once Admin/Ops completes recipient address details.'
-                              : 'Commercial invoice & airway declarations are automatically generated upon booking.'}
+                              : 'Performa invoice & airway declarations are automatically generated upon booking.'}
                           </span>
                         </div>
                       </div>

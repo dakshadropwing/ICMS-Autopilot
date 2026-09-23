@@ -4,11 +4,9 @@
 export declare const documentsApi: {
     awbUrl: (shipmentId: number) => string;
     labelUrl: (shipmentId: number) => string;
-    invoiceUrl: (shipmentId: number) => string;
     mergedUrl: (shipmentId: number) => string;
     kycUrl: (shipmentId: number) => string;
     proformaInvoiceUrl: (shipmentId: number) => string;
-    downloadInvoice: (shipmentId: number, bookingNumber?: string) => Promise<void>;
     downloadAwb: (shipmentId: number, bookingNumber?: string) => Promise<void>;
     downloadProformaInvoice: (shipmentId: number, bookingNumber?: string) => Promise<void>;
     downloadLabel: (shipmentId: number, bookingNumber?: string) => Promise<void>;

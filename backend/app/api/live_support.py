@@ -175,7 +175,7 @@ def _generate_bot_reply(db: Session, customer: User, text: str) -> str:
             "📋 **Customs & Permitted Courier Items Guidelines**\n"
             "• ✅ **Permitted**: Commercially packed shelf-stable sweets, roasted dry snacks & spices, stitched garments, university transcripts, business documents, electronics (no loose lithium batteries), prescription medicines (with doctor's Rx & chemist invoice).\n"
             "• ⚠️ **Strict Prohibitions**: Fresh perishable foods, raw seeds/soil, meat/poultry products, loose power banks/batteries.\n"
-            "• 🛡️ **Customs Guarantee**: UniEx automatically generates itemized Commercial Invoices with 6-digit HS codes and files Indian Customs CSB-V documentation."
+            "• 🛡️ **Customs Guarantee**: UniEx automatically generates itemized Performa Invoices with 6-digit HS codes and files Indian Customs CSB-V documentation."
         )
         
     # 4. Agent / Human request

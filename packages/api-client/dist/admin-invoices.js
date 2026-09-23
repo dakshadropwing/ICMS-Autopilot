@@ -1,5 +1,5 @@
 /**
- * Admin Performa / Commercial Invoices API
+ * Admin Performa Invoices API
  */
 import { BASE_URL, request } from './core';
 export const adminInvoiceApi = {

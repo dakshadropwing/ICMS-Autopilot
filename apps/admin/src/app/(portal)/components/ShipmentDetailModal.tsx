@@ -46,7 +46,6 @@ import {
   Pencil,
   Check,
   Loader2,
-  Receipt,
   Plane,
   IdCard,
   FileSpreadsheet,
@@ -162,7 +161,6 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   // Documents dropdown & downloads
   const [docsMenuOpen, setDocsMenuOpen] = useState(false);
   const docsDropdownRef = useRef<HTMLDivElement>(null);
-  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const [downloadingProforma, setDownloadingProforma] = useState(false);
   const [downloadingLabel, setDownloadingLabel] = useState(false);
   const [downloadingAwb, setDownloadingAwb] = useState(false);
@@ -629,17 +627,6 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
-  const handleDownloadInvoice = async () => {
-    setDownloadingInvoice(true);
-    try {
-      await documentsApi.downloadInvoice(shipment.id, shipment.booking_number);
-    } catch (err: any) {
-      alert(err?.message || 'Unable to generate invoice at this time.');
-    } finally {
-      setDownloadingInvoice(false);
-    }
-  };
-
   const handleDownloadProforma = async () => {
     setDownloadingProforma(true);
     try {
@@ -794,16 +781,6 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <Tag size={16} />
                     <span>Shipping Label (4×6)</span>
                     {downloadingLabel && <RefreshCw size={12} className="ml-auto animate-spin" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setDocsMenuOpen(false); handleDownloadInvoice(); }}
-                    disabled={downloadingInvoice}
-                    className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Receipt size={16} />
-                    <span>Commercial Invoice</span>
-                    {downloadingInvoice && <RefreshCw size={12} className="ml-auto animate-spin" />}
                   </button>
                   <button
                     type="button"
