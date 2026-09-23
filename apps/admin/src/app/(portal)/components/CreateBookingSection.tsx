@@ -387,6 +387,12 @@ function CreateBookingInner() {
         service_name: selectedOption.service_name,
         total_price: selectedOption.total,
         estimated_days: selectedOption.estimated_days,
+        // Staff-booked shipments are cash-on-pickup — no online prepayment
+        // step exists in this console. Without this, the backend defaults
+        // payment_mode to "prepaid_online", which stalls every booking at
+        // status "payment_pending" (invisible to pickup assignment and the
+        // pickup-executive run sheet) since no payment ever gets recorded.
+        payment_mode: 'cash_on_pickup',
       };
       const res = await shipmentsApi.create(payload);
       setBookingSuccess(res.booking_number);

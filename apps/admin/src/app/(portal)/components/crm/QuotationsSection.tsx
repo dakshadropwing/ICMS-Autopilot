@@ -103,7 +103,12 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     receiver_address: '742 Evergreen Terrace',
     receiver_city: 'Springfield',
     receiver_country: 'United States',
-    payment_mode: 'online',
+    // No online prepayment step exists in this "accept & book" flow — the
+    // customer pays cash on pickup, same as any other staff-booked
+    // shipment. A non-"cash_on_pickup" payment_mode leaves the backend
+    // status stuck at "payment_pending", where it's invisible to pickup
+    // assignment and the pickup-executive run sheet.
+    payment_mode: 'cash_on_pickup',
   });
   const [bookingLoading, setBookingLoading] = useState(false);
 
