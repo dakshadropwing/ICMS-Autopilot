@@ -12,16 +12,20 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BadgeIndianRupee,
+  Camera,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   PackageCheck,
+  Scale,
   Send,
   ShieldAlert,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { fieldApi, RunSheetJob } from '@/lib/api';
+import { documentsApi, fieldApi, RunSheetJob } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
 
 interface PickupModalProps {
@@ -54,6 +58,55 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
   // Step 4: Completion state
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+
+  // Optional: on-site parcel weight verification (booked vs re-weighed at
+  // pickup, ahead of the later hub-inward check). Mirrors the field app's
+  // per-box re-measurement flow — flags a mismatch but never blocks the
+  // pickup, since not every rider carries a calibrated scale on every run.
+  const bookedWeight = Number(job.chargeable_weight || job.actual_weight || 1.0);
+  const [weightExpanded, setWeightExpanded] = useState(false);
+  const [scaleWeight, setScaleWeight] = useState<string>(bookedWeight > 0 ? bookedWeight.toFixed(2) : '1.00');
+  const [scalePhoto, setScalePhoto] = useState<File | null>(null);
+  const [scalePhotoPreview, setScalePhotoPreview] = useState<string | null>(null);
+  const [weightSaved, setWeightSaved] = useState(false);
+  const [savingWeight, setSavingWeight] = useState(false);
+  const [weightError, setWeightError] = useState<string | null>(null);
+  const [savedMismatchPct, setSavedMismatchPct] = useState<number | null>(null);
+
+  const parsedScaleWeight = parseFloat(scaleWeight) || 0;
+  const weightMismatchPct = bookedWeight > 0 ? Math.abs(parsedScaleWeight - bookedWeight) / bookedWeight * 100 : 0;
+  const isWeightMismatch = parsedScaleWeight > 0 && weightMismatchPct > 10;
+
+  const handleScalePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setScalePhoto(file);
+    const reader = new FileReader();
+    reader.onload = () => setScalePhotoPreview(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveWeight = async () => {
+    if (parsedScaleWeight <= 0) {
+      setWeightError('Enter a valid scale weight greater than 0.');
+      return;
+    }
+    if (!scalePhoto) {
+      setWeightError('Attach a photo of the scale reading as evidence.');
+      return;
+    }
+    setSavingWeight(true);
+    setWeightError(null);
+    try {
+      const res = await documentsApi.uploadScalePhoto(job.id, scalePhoto, parsedScaleWeight);
+      setSavedMismatchPct(res.weight_mismatch_pct ?? null);
+      setWeightSaved(true);
+    } catch (err) {
+      setWeightError(err instanceof Error ? err.message : 'Could not save weight verification.');
+    } finally {
+      setSavingWeight(false);
+    }
+  };
 
   // Cooldown timers
   useEffect(() => {
@@ -394,6 +447,112 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               </span>
             </div>
           )}
+
+          {/* OPTIONAL: On-Site Parcel Weight Verification */}
+          <div className={`rounded-2xl border transition-all overflow-hidden ${
+            weightSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-gray-200 shadow-sm'
+          }`}>
+            <button
+              type="button"
+              onClick={() => setWeightExpanded((v) => !v)}
+              className="w-full flex items-center justify-between gap-2 p-4.5"
+            >
+              <div className="flex items-center gap-2">
+                <Scale size={16} className={weightSaved ? 'text-emerald-700' : 'text-gray-500'} />
+                <span className="text-sm font-bold text-gray-900">
+                  {weightSaved ? 'Parcel Weight Verified' : 'Verify Parcel Weight'}
+                </span>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-500">
+                  Optional
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {weightSaved && (
+                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                    <CheckCircle2 size={13} /> Saved
+                  </span>
+                )}
+                <ChevronDown size={16} className={`text-gray-400 transition-transform ${weightExpanded ? 'rotate-180' : ''}`} />
+              </div>
+            </button>
+
+            {weightExpanded && (
+              <div className="px-4.5 pb-4.5 space-y-3">
+                {weightSaved ? (
+                  <div className="text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-emerald-600" />
+                    {parsedScaleWeight.toFixed(2)} kg on file with photo evidence
+                    {savedMismatchPct != null && savedMismatchPct > 10 ? ' — flagged for freight review.' : '.'}
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      Re-weigh the parcel on-site and photograph the scale. Booked weight: <strong>{bookedWeight.toFixed(2)} kg</strong>.
+                    </p>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.05"
+                        value={scaleWeight}
+                        onChange={(e) => setScaleWeight(e.target.value)}
+                        className="premium-bezel w-full px-4 py-3 text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
+                        placeholder="e.g. 2.50"
+                      />
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">KG</span>
+                    </div>
+
+                    {isWeightMismatch && (
+                      <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
+                        <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
+                        <div>
+                          <strong>Weight Mismatch:</strong> {weightMismatchPct.toFixed(1)}% off booked weight. This will be flagged for freight review.
+                        </div>
+                      </div>
+                    )}
+
+                    {scalePhotoPreview ? (
+                      <div className="relative rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 aspect-video flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={scalePhotoPreview} alt="Scale reading" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => { setScalePhoto(null); setScalePhotoPreview(null); }}
+                          className="absolute top-2 right-2 p-1.5 bg-black/70 hover:bg-black text-white rounded-full transition-colors"
+                          title="Remove photo"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-200 hover:border-[var(--brand-hover)] rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 transition-colors">
+                        <Camera size={18} className="text-gray-500 mb-1.5" />
+                        <span className="text-xs font-bold text-gray-700">Capture scale photo</span>
+                        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleScalePhotoSelect} />
+                      </label>
+                    )}
+
+                    {weightError && (
+                      <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                        <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+                        <span>{weightError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleSaveWeight}
+                      disabled={savingWeight}
+                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)] hover:bg-[var(--brand-muted)] disabled:opacity-60 transition-colors"
+                    >
+                      {savingWeight ? <Loader2 size={13} className="animate-spin" /> : <Scale size={13} />}
+                      Save Weight Verification
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {completeError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-start gap-2">

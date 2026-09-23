@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   Package,
   RefreshCw,
+  ScanLine,
   Truck,
   Warehouse,
   X,
@@ -27,6 +28,8 @@ import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
 import PickupModal from './components/PickupModal';
 import HubInwardModal from './components/HubInwardModal';
+import ScanJumpModal from './components/ScanJumpModal';
+import ShiftToggle from './components/ShiftToggle';
 
 const TABS: { id: RunSheetLeg; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'pickup', label: 'Pickups', icon: Package },
@@ -99,6 +102,7 @@ export default function DeliveryPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     setFetching(true);
@@ -156,6 +160,14 @@ export default function DeliveryPage() {
     delivery: runSheet?.deliveries.length ?? 0,
   };
 
+  const jumpToJob = (leg: RunSheetLeg, job: RunSheetJob) => {
+    setScanOpen(false);
+    setTab(leg);
+    if (leg === 'pickup') setSheet({ kind: 'pickup', job });
+    else if (leg === 'handover') setSheet({ kind: 'hub_inward', job });
+    else setSheet({ kind: 'pod', job });
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {toast && (
@@ -167,9 +179,18 @@ export default function DeliveryPage() {
         title="Field Operations"
         description="Your run sheet — pickups, hub handover, and deliveries assigned to you."
         actions={
-          <button onClick={refresh} disabled={fetching} className="btn-outline">
-            <RefreshCw size={14} className={fetching ? 'animate-spin' : ''} /> Refresh
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <ShiftToggle />
+            <button
+              onClick={() => setScanOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--brand-muted)] bg-[var(--brand-light)] text-[var(--brand-hover)] hover:bg-[var(--brand-muted)] transition-colors"
+            >
+              <ScanLine size={14} /> Scan / Enter AWB
+            </button>
+            <button onClick={refresh} disabled={fetching} className="btn-outline">
+              <RefreshCw size={14} className={fetching ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </div>
         }
       />
 
@@ -243,6 +264,10 @@ export default function DeliveryPage() {
           )}
         </div>
       </div>
+
+      {scanOpen && (
+        <ScanJumpModal runSheet={runSheet} onClose={() => setScanOpen(false)} onJump={jumpToJob} />
+      )}
 
       {/* Sheets */}
       {sheet.kind === 'pickup' && (

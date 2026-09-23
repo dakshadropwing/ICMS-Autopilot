@@ -1,8 +1,16 @@
 /**
  * Document generation and download APIs (AWB, invoice, label, KYC, merged)
  */
-import { BASE_URL } from './core';
+import { BASE_URL, request } from './core';
 export const documentsApi = {
+    /** Rider-captured scale-weight evidence photo at pickup or hub inward. */
+    uploadScalePhoto: (shipmentId, file, scaleWeight) => {
+        const form = new FormData();
+        form.append('file', file, file instanceof File ? file.name : 'scale.jpg');
+        if (scaleWeight != null)
+            form.append('scale_weight', String(scaleWeight));
+        return request(`/api/shipments/${shipmentId}/photos/scale`, { method: 'POST', body: form });
+    },
     awbUrl: (shipmentId) => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
         return `${BASE_URL}/api/shipments/${shipmentId}/awb${token ? `?token=${encodeURIComponent(token)}` : ''}`;
