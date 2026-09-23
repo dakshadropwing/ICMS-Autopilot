@@ -414,19 +414,21 @@ export default function RunSheetSection({
               </button>
             )}
           </div>
-          {filtered.map((job) => (
-            <JobCard
-              key={`${job.leg}-${job.id}`}
-              job={job}
-              busy={busyId === job.id}
-              onStatus={onStatus}
-              onPickup={onPickup}
-              onPod={onPod}
-              onNdr={onNdr}
-              onCash={onCash}
-              onHubInward={onHubInward}
-            />
-          ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+            {filtered.map((job) => (
+              <JobCard
+                key={`${job.leg}-${job.id}`}
+                job={job}
+                busy={busyId === job.id}
+                onStatus={onStatus}
+                onPickup={onPickup}
+                onPod={onPod}
+                onNdr={onNdr}
+                onCash={onCash}
+                onHubInward={onHubInward}
+              />
+            ))}
+          </div>
           <div className="flex items-center justify-center gap-1.5 py-4 text-[11px] font-semibold text-gray-400">
             <Box size={12} /> End of run sheet
           </div>

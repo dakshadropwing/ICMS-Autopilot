@@ -235,7 +235,7 @@ export default function DeliveryPage() {
           })}
         </div>
 
-        <div className="p-4 max-w-2xl mx-auto">
+        <div className="p-4">
           {loadError ? (
             <div className="p-6 text-center">
               <p className="text-sm font-bold text-red-700">{loadError}</p>
