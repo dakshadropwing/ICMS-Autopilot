@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, get_current_user, get_tenant_id
+from app.core.deps import get_db, get_current_user, get_tenant_id, require_role
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
@@ -37,6 +37,13 @@ class WalletSummaryOut(BaseModel):
     currency: str
     is_active: bool
     transactions: List[WalletTransactionOut]
+
+
+class AdminWalletLookupOut(WalletSummaryOut):
+    full_name: Optional[str] = None
+    email: str
+    phone: Optional[str] = None
+    role: str
 
 
 class WalletPayIn(BaseModel):
@@ -78,6 +85,62 @@ def get_wallet_balance(
     ]
     return WalletSummaryOut(
         user_id=current_user.id,
+        balance=wallet.balance,
+        currency=wallet.currency,
+        is_active=wallet.is_active,
+        transactions=tx_list,
+    )
+
+
+@router.get("/admin/lookup", response_model=AdminWalletLookupOut)
+def admin_lookup_wallet(
+    q: str,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    """Admin/finance wallet lookup for any user by id, email, or phone —
+    the customer-facing endpoints above only ever look at the caller's own
+    wallet. `q` is matched, in order: exact numeric id, then a partial
+    (case-insensitive) match on email or phone. Superadmin searches across
+    all tenants; every other role is scoped to their own tenant.
+    """
+    query = db.query(User)
+    if current_user.role != "superadmin":
+        query = query.filter(User.tenant_id == tenant_id)
+
+    user: Optional[User] = None
+    q_stripped = q.strip()
+    if q_stripped.isdigit():
+        user = query.filter(User.id == int(q_stripped)).first()
+    if not user:
+        like = f"%{q_stripped}%"
+        user = query.filter((User.email.ilike(like)) | (User.phone.ilike(like))).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="No user found matching that id, email, or phone.")
+
+    lookup_tenant_id = user.tenant_id
+    wallet = wallet_service.get_or_create_wallet(db, user.id, lookup_tenant_id)
+    txs = wallet_service.get_wallet_history(db, user.id, lookup_tenant_id, limit=50)
+    tx_list = [
+        WalletTransactionOut(
+            id=t.id,
+            amount=t.amount,
+            transaction_type=t.transaction_type,
+            reference_id=t.reference_id,
+            description=t.description,
+            balance_after=t.balance_after,
+            created_at=t.created_at.isoformat() if t.created_at else "",
+        )
+        for t in txs
+    ]
+    return AdminWalletLookupOut(
+        user_id=user.id,
+        full_name=user.full_name,
+        email=user.email,
+        phone=user.phone,
+        role=user.role,
         balance=wallet.balance,
         currency=wallet.currency,
         is_active=wallet.is_active,
@@ -142,11 +205,14 @@ def verify_topup(
 def pay_with_wallet(
     body: WalletPayIn,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("customer")),
     tenant_id: int = Depends(get_tenant_id),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Apply wallet credits to pay for a shipment (tenant-scoped — IDOR safe).
+
+    Customer-only: staff wallets hold incentive payouts, not funds meant to
+    be spent down against a customer's shipment balance.
 
     Money-safety: the shipment row is locked for the whole read-modify-write so
     concurrent /pay calls serialise; an already-paid shipment is a no-op; the
@@ -154,6 +220,11 @@ def pay_with_wallet(
     again); and the debit + shipment update commit as one transaction. An
     optional Idempotency-Key makes client retries return the first result.
     """
+    # KYC gate (spec §5): an unverified customer cannot pay for a booking from
+    # the wallet, even via a direct API call.
+    from app.services.kyc_service import require_kyc_verified
+    require_kyc_verified(db, current_user)
+
     endpoint = "POST /wallet/pay"
     body_bytes = body.model_dump_json().encode("utf-8")
     cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
@@ -174,7 +245,7 @@ def pay_with_wallet(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
-    if current_user.role == "customer" and shipment.customer_id != current_user.id:
+    if shipment.customer_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to pay for this shipment.")
 
     total_price = round(shipment.total_price or 0.0, 2)

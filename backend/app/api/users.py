@@ -10,14 +10,6 @@ from app.schemas.user import AddressCreate, AddressUpdate, AddressOut, UserOut
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-def _fingerprint_of(addr: Address) -> str:
-    """Normalized fingerprint of a saved address (see address_normalize)."""
-    from app.services.address_normalize import address_fingerprint
-    return address_fingerprint(
-        addr.address_line1, addr.city, addr.state, addr.pincode, addr.country
-    )
-
-
 class ProfileUpdate(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
@@ -73,12 +65,6 @@ def save_address(
     if req.is_default:
         db.query(Address).filter(Address.user_id == current_user.id).update({"is_default": False})
     address = Address(user_id=current_user.id, **req.model_dump())
-    # Stamp a fingerprint so a later booking can reuse a prior Google validation
-    # of this exact address without another paid call. New addresses start
-    # UNVERIFIED; verification is attached when the address is validated.
-    address.address_fingerprint = _fingerprint_of(address)
-    if not address.verification_status:
-        address.verification_status = "UNVERIFIED"
     db.add(address)
     db.commit()
     db.refresh(address)
@@ -103,14 +89,6 @@ def update_address(
 
     for field, val in update_data.items():
         setattr(addr, field, val)
-
-    # If any address-identity field changed, the fingerprint changes and any
-    # prior verification is stale → reset to UNVERIFIED (spec §17).
-    new_fp = _fingerprint_of(addr)
-    if new_fp != (addr.address_fingerprint or ""):
-        addr.address_fingerprint = new_fp
-        addr.verification_status = "UNVERIFIED"
-        addr.validated_at = None
 
     db.commit()
     db.refresh(addr)

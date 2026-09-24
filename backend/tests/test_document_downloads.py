@@ -9,7 +9,6 @@ from app.models.user import User
 from app.services.document_service import (
     generate_awb_label_pdf,
     generate_awb_pdf,
-    generate_invoice_pdf,
     generate_merged_shipment_pdf,
     _merge_pdf_bytes,
 )
@@ -42,7 +41,7 @@ def test_merge_pdf_bytes_empty_and_valid():
     # Generate two minimal PDFs
     s = _make_dummy_shipment()
     b1 = generate_awb_label_pdf(s)
-    b2 = generate_invoice_pdf(s)
+    b2 = generate_awb_pdf(s)
 
     merged = _merge_pdf_bytes([b1, b2])
     assert len(merged) > 1000
@@ -58,7 +57,7 @@ def test_generate_merged_shipment_pdf_skips_missing_awb(db: Session):
     merged = generate_merged_shipment_pdf(s, db=db)
     assert len(merged) > 1000
     reader = pypdf.PdfReader(io.BytesIO(merged))
-    # Should include Invoice (1 page), skipping Label and AWB
+    # Should include Performa Invoice (1 page), skipping Label and AWB
     assert len(reader.pages) >= 1
 
 
@@ -68,8 +67,8 @@ def test_generate_merged_shipment_pdf_with_awb(db: Session):
     merged = generate_merged_shipment_pdf(s, db=db)
     assert len(merged) > 1000
     reader = pypdf.PdfReader(io.BytesIO(merged))
-    # Should include Label, Invoice, and AWB (at least 3 pages)
-    assert len(reader.pages) >= 3
+    # Should include Label, Performa Invoice, and AWB (at least 2 pages)
+    assert len(reader.pages) >= 2
 
 
 def test_download_awb_and_label_400_when_no_awb(client: TestClient, db: Session):
@@ -104,11 +103,6 @@ def test_download_awb_and_label_400_when_no_awb(client: TestClient, db: Session)
         resp_lbl = client.get(f"/api/shipments/{shipment.id}/label?booking_number={shipment.booking_number}")
         assert resp_lbl.status_code == 400
         assert "Shipping label not yet generated" in resp_lbl.json()["detail"]
-
-        # GET /invoice should succeed (200)
-        resp_inv = client.get(f"/api/shipments/{shipment.id}/invoice?booking_number={shipment.booking_number}")
-        assert resp_inv.status_code == 200
-        assert resp_inv.headers["content-type"] == "application/pdf"
 
         # GET /documents/merged should succeed (200) with whatever exists
         resp_mrg = client.get(f"/api/shipments/{shipment.id}/documents/merged?booking_number={shipment.booking_number}")

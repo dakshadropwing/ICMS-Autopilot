@@ -180,6 +180,9 @@ class Settings(BaseSettings):
     AWS_S3_ENDPOINT_URL: Optional[str] = None
     AWS_S3_CUSTOM_DOMAIN: Optional[str] = None
 
+    # --- AWS Textract (rate-card import) ---
+    AWS_TEXTRACT_S3_PREFIX: str = "rate-card-imports/"
+
     # --- Payments ---
     # Opt-in ONLY. When on (and Razorpay keys are absent) payments are
     # marked paid without signature verification. Refused in production.
@@ -204,18 +207,13 @@ class Settings(BaseSettings):
     # https://apiuniex.example.com/api/auth/google/callback
     GOOGLE_REDIRECT_URI: str = ""
 
-    # --- Address validation (India Post pincode cache + Google Address Validation) ---
-    # SERVER-SIDE Google Address Validation API key (Google Cloud → Credentials).
-    # NEVER shipped to the mobile app — the app calls POST /api/geo/validate-address
-    # and the backend holds the key. Leave blank to keep Google validation
-    # disabled: the receiver address then falls back to local + India-Post checks
-    # (fail-open) so bookings still work.
-    GOOGLE_MAPS_API_KEY: str = ""
+    # --- Google Address Validation (with a free Nominatim/OSM fallback) ---
+    # From Google Cloud Console → APIs & Services → "Address Validation API".
+    # Leave ADDRESS_VALIDATION_ENABLED false or the key blank to skip Google
+    # entirely and go straight to the free fallback — address_validation_service
+    # always has a working path either way.
     GOOGLE_ADDRESS_VALIDATION_API_KEY: str = ""
-    # Master switch. Google is only ever called when this is True AND a key is set.
     ADDRESS_VALIDATION_ENABLED: bool = False
-    # How long a cached India Post pincode result is trusted before re-fetching.
-    PINCODE_CACHE_TTL_DAYS: int = 30
 
     # --- Notifications / Twilio / 2Factor ---
     TWILIO_ACCOUNT_SID: str = ""
@@ -265,6 +263,18 @@ class Settings(BaseSettings):
     OTP_MAX_ATTEMPTS: int = 5
     OTP_RESEND_COOLDOWN_SECONDS: int = 30
     OTP_MAX_RESENDS: int = 3
+
+    # --- Booking confirmation OTP ---
+    # When True, POST /shipments requires an `otp_code` verified against an OTP
+    # issued by POST /shipments/booking-otp/send.
+    #
+    # TEMPORARY COMPATIBILITY DEFAULT: this is False because the Flutter
+    # customer app does not yet send `otp_code`, and enforcing it unconditionally
+    # makes every mobile booking fail with 400. Flip this to True (and set it in
+    # production config) once the clients implement the OTP step — the
+    # verification path itself is unchanged and still runs whenever a code is
+    # supplied.
+    REQUIRE_BOOKING_OTP: bool = False
 
     # --- Cancellation / refunds ---
     # Cancelling before pickup is free. Once a shipment has been picked up (or is

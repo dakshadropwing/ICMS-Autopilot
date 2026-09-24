@@ -22,7 +22,9 @@ from app.api import legal
 from app.api import version
 from app.api import auth_google
 from app.api import vendor_bills
-from app.api import geo
+from app.api import manifest
+from app.api import address_validation
+from app.api import admin_invoices
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -35,7 +37,6 @@ api_router.include_router(pricing.router)
 api_router.include_router(shipments.router)
 api_router.include_router(tracking.router)
 api_router.include_router(users.router)
-api_router.include_router(geo.router)
 api_router.include_router(admin.router)
 api_router.include_router(operations.router)
 api_router.include_router(payments.router)
@@ -78,3 +79,10 @@ api_router.include_router(version.router)
 api_router.include_router(auth_google.router)
 # Vendor Bill Management — Third-party dealer billings & payment tracking
 api_router.include_router(vendor_bills.router)
+# Dispatch Manifest — Carrier handover document & PDF generation
+api_router.include_router(manifest.router)
+# Address Validation — Google Address Validation with a free Nominatim backup
+api_router.include_router(address_validation.router)
+# Admin Invoices — Review, In-Place Edit, Confirm, and Gated PDF Downloads
+api_router.include_router(admin_invoices.router, prefix="/admin")
+

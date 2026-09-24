@@ -811,23 +811,24 @@ def test_reactive_zone_resolution_endpoint(db):
 
 def test_bulk_import_conflict_detection_and_cross_country_safety(db):
     """
-    Test parse_zone_mapping_table:
+    Test rate_card_auto_mapper.grid_to_zones_and_slabs (Textract-replacement
+    for the old fixed-header parse_zone_mapping_table):
     - Same postal code across different countries -> CROSS_COUNTRY_SAFE.
     - Same postal code in same country mapped to different zones -> DUPLICATE_CONFLICT.
     - Row without country -> INVALID_MISSING_COUNTRY.
     """
-    from app.services.partner_import_service import parse_zone_mapping_table
+    from app.services.rate_card_auto_mapper import suggest_header_row_and_mapping, grid_to_zones_and_slabs
 
-    csv_content = (
-        "Country,Postcode,Zone\n"
-        "United States,90210,3\n"
-        "Canada,90210,5\n"
-        "United States,90210,9\n"
-        ",80001,4\n"
-        "Germany,,1\n"
-    ).encode("utf-8")
-
-    zones, slabs, warnings, rows = parse_zone_mapping_table(csv_content, filename="test_mappings.csv")
+    grid = [
+        ["Country", "Postcode", "Zone"],
+        ["United States", "90210", "3"],
+        ["Canada", "90210", "5"],
+        ["United States", "90210", "9"],
+        ["", "80001", "4"],
+        ["Germany", "", "1"],
+    ]
+    header_idx, mapping, _ = suggest_header_row_and_mapping(grid)
+    zones, slabs, warnings, rows = grid_to_zones_and_slabs(grid, header_idx, mapping)
     assert len(rows) == 5
 
     # Row 1: USA 90210 -> DUPLICATE_CONFLICT (because of row 3 USA 90210 -> 9)

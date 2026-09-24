@@ -19,8 +19,13 @@ class Hub(Base):
     state = Column(String, nullable=True)
     pincode = Column(String, nullable=True)
     phone = Column(String, nullable=True)
+    serviceable_pincodes = Column(String, nullable=True)
+    daily_capacity = Column(Integer, nullable=True)
+    operating_hours = Column(String, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", foreign_keys=[tenant_id])
+    staff = relationship("User", backref="hub", foreign_keys="User.hub_id")
+    shipments = relationship("Shipment", backref="hub", foreign_keys="Shipment.hub_id")

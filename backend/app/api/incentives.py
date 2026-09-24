@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_db, get_current_user, require_role
 from app.models.user import User
 from app.models.incentive import StaffIncentive
-from app.services import incentive_service, audit_service
+from app.services import incentive_service, audit_service, wallet_service
 
 router = APIRouter(prefix="/incentives", tags=["incentives"])
 
@@ -45,19 +45,39 @@ def settle_incentive(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "finance")),
 ):
-    """Mark an incentive payout as settled (scoped to the current tenant)."""
+    """Mark an incentive payout as settled and credit the staff member's wallet
+    (scoped to the current tenant)."""
     item = db.query(StaffIncentive).filter(StaffIncentive.id == incentive_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Incentive record not found.")
+
+    owner = db.query(User).filter(User.id == item.user_id).first()
+    if not owner:
+        raise HTTPException(status_code=404, detail="Incentive record not found.")
     # Prevent settling another tenant's incentive payout.
-    if current_user.role != "superadmin":
-        owner = db.query(User).filter(User.id == item.user_id).first()
-        if not owner or owner.tenant_id != current_user.tenant_id:
-            raise HTTPException(status_code=404, detail="Incentive record not found.")
+    if current_user.role != "superadmin" and owner.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Incentive record not found.")
+
+    if item.status == "paid":
+        raise HTTPException(status_code=400, detail="This incentive has already been settled.")
 
     item.status = "paid"
     import datetime
     item.paid_at = datetime.datetime.utcnow()
+
+    # The payout only exists once it's actually in the staff member's wallet —
+    # flipping status without this left "Paid" incentives with no matching
+    # wallet credit, so finance believed the payout happened when it hadn't.
+    wallet_service.credit_wallet(
+        db,
+        user_id=item.user_id,
+        amount=item.amount,
+        transaction_type="incentive_payout",
+        reference_id=f"incentive:{item.id}",
+        description=f"Incentive payout — {item.event_type.replace('_', ' ')}",
+        tenant_id=owner.tenant_id,
+        commit=False,
+    )
     db.commit()
     db.refresh(item)
 

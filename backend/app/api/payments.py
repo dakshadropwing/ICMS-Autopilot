@@ -64,6 +64,11 @@ def create_order(
     current_user: User = Depends(get_current_user),
 ):
     """Create a Razorpay order for the given shipment. Returns order details for the frontend checkout."""
+    # KYC gate (spec §5): block order creation for an unverified customer. We do
+    # NOT gate /verify or the webhook — once Razorpay has captured a payment it
+    # must always be reconcilable, or funds would be stranded.
+    from app.services.kyc_service import require_kyc_verified
+    require_kyc_verified(db, current_user)
     return payment_service.create_order(req.shipment_id, db, current_user.id, current_user.tenant_id)
 
 

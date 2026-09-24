@@ -53,6 +53,7 @@ ADMIN_ROLES = ("superadmin", "admin", "operations", "crm")
 OPS_ROLES = ("superadmin", "admin", "operations")
 FINANCE_ROLES = ("superadmin", "admin", "finance")
 STATS_ROLES = ("superadmin", "admin", "operations")
+ASSIGNABLE_RIDER_ROLES = ("pickup_executive", "driver", "operations", "admin", "staff")
 
 
 # ---------------------------------------------------------------------------
@@ -64,12 +65,23 @@ def list_all_shipments(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
+    needs_address: bool = Query(
+        default=False,
+        description="Only shipments still waiting on a pickup/delivery address",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return shipments for the current tenant (paginated) with optional status filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if needs_address:
+        # Server-side on purpose: the admin list is a single capped fetch, so a
+        # client-side filter would silently miss older pending shipments.
+        q = q.filter(
+            (Shipment.sender_address_pending.is_(True))
+            | (Shipment.receiver_address_pending.is_(True))
+        )
     if status:
         values = [s.strip() for s in status.split(",") if s.strip()]
         expanded = []
@@ -172,7 +184,7 @@ def list_pickup_partners(
 ):
     """Return all active pickup executives, riders, drivers, and operations staff for the tenant."""
     q = db.query(User).filter(
-        User.role.in_(["pickup_executive", "driver", "operations", "admin", "staff"]),
+        User.role.in_(ASSIGNABLE_RIDER_ROLES),
         User.is_active.is_(True),
     )
     if getattr(current_user, "tenant_id", None) is not None:
@@ -249,11 +261,17 @@ def assign_pickup(
 
     rider_user = None
     if body.rider_id:
-        rider_user = db.query(User).filter(User.id == body.rider_id).first()
+        rider_user = db.query(User).filter(
+            User.id == body.rider_id,
+            User.role.in_(ASSIGNABLE_RIDER_ROLES),
+            (User.tenant_id == tenant_id) | (User.tenant_id.is_(None)),
+        ).first()
         if not rider_user:
             raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
         shipment.assigned_rider_id = rider_user.id
         shipment.assigned_at = datetime.datetime.utcnow()
+        if shipment.hub_id is None and rider_user.hub_id:
+            shipment.hub_id = rider_user.hub_id
 
     exec_name = (
         (rider_user.full_name or rider_user.email)
@@ -337,7 +355,11 @@ def assign_delivery(
 
     rider_user = None
     if body.rider_id:
-        rider_user = db.query(User).filter(User.id == body.rider_id).first()
+        rider_user = db.query(User).filter(
+            User.id == body.rider_id,
+            User.role.in_(ASSIGNABLE_RIDER_ROLES),
+            (User.tenant_id == tenant_id) | (User.tenant_id.is_(None)),
+        ).first()
         if not rider_user:
             raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
         shipment.assigned_rider_id = rider_user.id
@@ -978,6 +1000,7 @@ def reports_day_end(
 
         pickups_list.append({
             "s_no": idx,
+            "awb": s.awb_number or s.carrier_awb or s.booking_number or "",
             "customer_name": s.sender_name or f"Customer #{s.id}",
             "phone_number": s.sender_phone or "-",
             "pickup_area": s.sender_city or (s.sender_address[:20] if s.sender_address else "Chennai"),

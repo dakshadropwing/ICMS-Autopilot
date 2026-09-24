@@ -12,7 +12,7 @@ from app.models.cms import CmsPage, CmsSection
 from app.models.media import MediaAsset
 from app.models.pricing_rule import PricingConfig, CountryRateOverride, CustomerPricingRule
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab, PartnerZoneRule
-from app.models.coupon import Coupon
+from app.models.coupon import Coupon, CouponRedemption
 from app.models.notification import Notification
 from app.models.email_otp import EmailOTP
 from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
@@ -38,8 +38,7 @@ from app.models.blog import BlogPost
 from app.models.vendor_bill import VendorBill, VendorBillPayment
 from app.models.shipment_balance_payment import ShipmentBalancePayment
 from app.models.hub import Hub
-from app.models.pincode_cache import PincodeCache
-from app.models.address_validation_cache import AddressValidationCache
+from app.models.invoice import Invoice
 
 __all__ = [
     "Tenant",
@@ -69,6 +68,7 @@ __all__ = [
     "CountryRateOverride",
     "CustomerPricingRule",
     "Coupon",
+    "CouponRedemption",
     "Notification",
     "EmailOTP",
     "DestinationLane",
@@ -110,4 +110,5 @@ __all__ = [
     "VendorBillPayment",
     "ShipmentBalancePayment",
     "Hub",
+    "Invoice",
 ]

@@ -71,7 +71,5 @@ class AddressUpdate(BaseModel):
 class AddressOut(AddressCreate):
     id: int
     user_id: int
-    verification_status: Optional[str] = None
-    address_fingerprint: Optional[str] = None
 
     model_config = {"from_attributes": True}

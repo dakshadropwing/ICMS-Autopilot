@@ -68,6 +68,7 @@ def _book(client, customer, **overrides):
         "receiver_phone": "447700900123",
         "receiver_address": "742 Evergreen Terrace",
         "receiver_city": "London",
+        "receiver_pincode": "SW1A 1AA",
         "receiver_country": DESTINATION,
         "actual_weight": 3.5,
         "length": 30.0, "width": 20.0, "height": 15.0,
@@ -132,16 +133,16 @@ def test_documents_require_ownership(client, make_user, lane):
     intruder = make_user()
     shipment = _book(client, customer)
 
-    assert client.get("/api/shipments/{0}/invoice".format(shipment["id"]),
+    assert client.get("/api/shipments/{0}/kyc".format(shipment["id"]),
                       headers=customer["headers"]).status_code == 200
     # documents.py answers 403 for a shipment that exists but is not yours,
     # while fulfilment.py answers 404 for the same situation to avoid
     # confirming the shipment exists. Both deny access; the codes disagree.
-    assert client.get("/api/shipments/{0}/invoice".format(shipment["id"]),
+    assert client.get("/api/shipments/{0}/kyc".format(shipment["id"]),
                       headers=intruder["headers"]).status_code in (403, 404)
 
 
-def test_awb_and_invoice_are_real_pdfs(client, make_user, lane):
+def test_awb_and_kyc_are_real_pdfs(client, make_user, lane):
     customer = make_user()
     ops = make_user(role="operations")
     shipment = _book(client, customer)
@@ -149,7 +150,7 @@ def test_awb_and_invoice_are_real_pdfs(client, make_user, lane):
     assert client.patch("/api/shipments/{0}/awb".format(shipment["id"]),
                         headers=ops["headers"], json={}).status_code == 200
 
-    for kind in ("awb", "invoice"):
+    for kind in ("awb", "kyc"):
         response = client.get(
             "/api/shipments/{0}/{1}".format(shipment["id"], kind),
             headers=customer["headers"])

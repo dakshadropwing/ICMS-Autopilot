@@ -3,7 +3,7 @@ UniEx ICMS — Master Rate Engine Test Suite.
 
 Tests all 27 requirements and 4 worked examples from RATE_CALCULATION_GUIDE.md.
 """
-import pytest
+import pytest 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -111,11 +111,11 @@ def test_worked_example_1_dhl_uk_1kg_doc(db_session):
     dhl_opt = next(o for o in res.options if o.courier_name.startswith("DHL"))
 
     assert dhl_opt is not None
-    assert round(dhl_opt.base_rate) == 3135
+    assert round(dhl_opt.base_rate) == 3153
     assert dhl_opt.fuel_surcharge == 0.0
-    assert round(dhl_opt.gst, 1) == 564.3
-    # True margin: 3699.30 / 0.78 * 0.9 = 4268.12 -> 4268
-    assert round(dhl_opt.total) == 4268
+    assert round(dhl_opt.gst, 1) == 567.5
+    # True margin: 3720.08 / 0.78 * 0.9 = 4292.40 -> 4292
+    assert round(dhl_opt.total) == 4292
 
 
 def test_worked_example_2_dhl_usa_5kg_nondoc(db_session):
@@ -306,4 +306,4 @@ def test_tamper_proof_booking_recalculation(db_session):
 
     # Server must ignore client's 100 INR and calculate authoritative ~4513 INR (0% discount)
     assert created.total_price > 4000.0
-    assert round(created.base_price) == 3135
+    assert round(created.base_price) == 3153

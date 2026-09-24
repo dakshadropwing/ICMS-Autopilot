@@ -40,10 +40,6 @@ class Shipment(Base):
     receiver_lat = Column(Float, nullable=True)
     receiver_lng = Column(Float, nullable=True)
     receiver_address_pending = Column(Boolean, default=False, nullable=True, index=True)
-    # Google Address Validation state for the (international) receiver address.
-    receiver_address_verification_status = Column(String, nullable=True)  # VERIFIED | PARTIALLY_VERIFIED | NEEDS_CORRECTION | INVALID | UNAVAILABLE
-    receiver_address_validated_at = Column(DateTime, nullable=True)
-    receiver_address_fingerprint = Column(String, nullable=True, index=True)
 
     # Package details
     actual_weight = Column(Float, nullable=False)
@@ -67,6 +63,7 @@ class Shipment(Base):
     description = Column(String, nullable=True)       # parcel contents description
     item_description = Column(Text, nullable=True)    # detailed item manifest
     declared_value = Column(Float, nullable=True)     # customs declared value (INR)
+    customer_product_value = Column(Float, nullable=True)  # declared product / goods valuation (INR)
     special_instructions = Column(Text, nullable=True)
     insurance = Column(Boolean, default=False)
     insurance_value = Column(Float, nullable=True)
@@ -160,6 +157,16 @@ class Shipment(Base):
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    @property
+    def is_address_pending(self) -> bool:
+        """True while either side's address is still outstanding.
+
+        Backed by the explicit `sender_address_pending` / `receiver_address_pending`
+        columns set at booking, so ops queues and the dispatch guard have one
+        source of truth.
+        """
+        return bool(self.sender_address_pending or self.receiver_address_pending)
 
     customer = relationship("User", foreign_keys=[customer_id], back_populates="shipments")
     assigned_rider = relationship("User", foreign_keys=[assigned_rider_id])
