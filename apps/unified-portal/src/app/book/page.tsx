@@ -327,8 +327,7 @@ function OrderSummary({
 // ─── Step Indicator ────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { label: 'Package & Sender', Icon: Package },
-  { label: 'Receiver (Dest.)', Icon: MapPin },
+  { label: 'Shipment Details', Icon: Package },
   { label: 'Payment & KYC', Icon: CreditCard },
 ];
 
@@ -367,7 +366,7 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                       {step.label}
                     </span>
                     <span className="text-[10px] text-gray-400 block font-medium">
-                      {num === 1 ? 'Specs, Rates & Pickup' : num === 2 ? 'Consignee Address' : 'Customs KYC & Checkout'}
+                      {num === 1 ? 'Specs, Sender & Receiver' : 'Customs KYC & Checkout'}
                     </span>
                   </div>
                 </button>
@@ -592,7 +591,13 @@ function BookContent() {
         const d = JSON.parse(draftJson);
         if (d && typeof d === 'object') {
           if (d.step && [1, 2, 3].includes(d.step)) {
-            setStep(d.step);
+            // Steps 1 & 2 merged into one combined step. A draft saved
+            // before that change may have step 2 (old receiver step, whose
+            // fields were never actually validated against the new
+            // combined-step rules) — resume on the new step 1 rather than
+            // skip validation. Only old step 3 (payment — already past
+            // both validations) maps to the new step 2.
+            setStep(d.step === 3 ? 2 : 1);
           }
           // A quote handed off via URL (from the homepage rate calculator, or
           // a "Book with X" link) must win over a stale draft from an earlier,
@@ -817,9 +822,9 @@ function BookContent() {
       };
       window.addEventListener('focus', handleFocus);
 
-      // Real-time polling every 3.5s while on Step 3 and KYC is not yet approved
+      // Real-time polling every 3.5s while on Step 2 (Payment & KYC) and KYC is not yet approved
       let interval: NodeJS.Timeout | null = null;
-      if (step === 3 && !isKycVerified) {
+      if (step === 2 && !isKycVerified) {
         interval = setInterval(() => {
           fetchKyc();
         }, 3500);
@@ -1197,7 +1202,9 @@ function BookContent() {
   };
 
   // ─── Step Navigation & Strict Validations ──────────────────────────────────
-  const handleStep1Next = (e: React.FormEvent) => {
+  // Package, sender, and receiver details are all collected on one combined
+  // step, so one handler validates all three before moving to Payment & KYC.
+  const handleShipmentDetailsNext = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
       const redirectTarget = typeof window !== 'undefined'
@@ -1278,111 +1285,63 @@ function BookContent() {
       errors.sender_pickup_date = 'Please select a doorstep pickup date.';
     }
 
+    // 3. Receiver Details (International Destination) — skipped for Quick
+    // Booking (Option 2), where Ops fills the recipient in after a call.
+    // The destination postal code is already validated above, so there's
+    // nothing left to check in that case.
+    if (!receiverAddressPending) {
+      if (!receiver.full_name || receiver.full_name.trim().length < 2) {
+        errors.receiver_full_name = 'Receiver / Consignee full name is required (min 2 characters).';
+      } else if (!/^[a-zA-Z\s.-]{2,60}$/.test(receiver.full_name.trim())) {
+        errors.receiver_full_name = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
+      }
+
+      // Validate international receiver phone (country dial code + local number)
+      const _dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
+      const _phoneClean = (receiver.phone || '').replace(/\s/g, '');
+      const _localPart = _dialCode && _phoneClean.startsWith(_dialCode)
+        ? _phoneClean.slice(_dialCode.length).replace(/[\s\-]/g, '')
+        : _phoneClean.replace(/^\+/, '').replace(/[\s\-]/g, '');
+      if (!_phoneClean || _localPart.length < 5) {
+        errors.receiver_phone = _dialCode
+          ? `Enter the recipient's local phone number after the ${_dialCode} code.`
+          : 'Valid international receiver contact number is required (min 5 digits).';
+      } else if (!/^\+?[\d\s\-]{7,20}$/.test(receiver.phone.trim())) {
+        errors.receiver_phone = 'Please enter a valid phone number (digits and spaces only).';
+      }
+
+      if (receiver.email && receiver.email.trim()) {
+        const emailCheck = validateEmail(receiver.email, false);
+        if (!emailCheck.valid) {
+          errors.receiver_email = emailCheck.message!;
+        }
+      }
+
+      if (!receiver.address || receiver.address.trim().length < 5) {
+        errors.receiver_address = 'Full international delivery street address is required (min 5 characters).';
+      }
+
+      if (!receiver.city || receiver.city.trim().length < 2) {
+        errors.receiver_city = 'Destination City is required.';
+      } else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(receiver.city.trim())) {
+        errors.receiver_city = 'City can only contain letters, spaces, hyphens, and apostrophes.';
+      }
+
+      if (!receiver.state || receiver.state.trim().length < 2) {
+        errors.receiver_state = 'Destination State / Province / District is required.';
+      }
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setError('Please resolve all highlighted fields in package, carrier, and pickup details before proceeding.');
+      setError('Please resolve all highlighted fields before continuing.');
       return;
     }
 
     setError('');
     setFieldErrors({});
     setReceiver(r => ({ ...r, postal_code: destinationPostal }));
-
-    // Quick Booking (both sender and receiver pending): everything Step 2
-    // would collect — destination country, postal code — is already
-    // validated above in Step 1, so there's nothing left to fill in.
-    // Skip straight to Payment & KYC instead of an empty click-through step.
-    if (senderAddressPending && receiverAddressPending) {
-      setStep(3);
-    } else {
-      setStep(2);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleStep2Next = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-
-    if (receiverAddressPending) {
-      // Option 2: Quick Booking (Receiver details to be filled by Admin / Ops)
-      // Only require valid destination postal code
-      const postalToValidate = destinationPostal || receiver.postal_code;
-      const receiverPostalCheck = validatePostalCode(postalToValidate, destinationCountry);
-      if (!receiverPostalCheck.valid) {
-        errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
-      }
-
-      if (Object.keys(errors).length > 0) {
-        setFieldErrors(errors);
-        setError('Please resolve all highlighted fields in destination postal code before continuing.');
-        return;
-      }
-
-      setError('');
-      setFieldErrors({});
-      setStep(3);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    // Option 1: Standard Full Receiver Validations
-    if (!receiver.full_name || receiver.full_name.trim().length < 2) {
-      errors.receiver_full_name = 'Receiver / Consignee full name is required (min 2 characters).';
-    } else if (!/^[a-zA-Z\s.-]{2,60}$/.test(receiver.full_name.trim())) {
-      errors.receiver_full_name = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
-    }
-
-    // Validate international receiver phone (country dial code + local number)
-    const _dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
-    const _phoneClean = (receiver.phone || '').replace(/\s/g, '');
-    const _localPart = _dialCode && _phoneClean.startsWith(_dialCode)
-      ? _phoneClean.slice(_dialCode.length).replace(/[\s\-]/g, '')
-      : _phoneClean.replace(/^\+/, '').replace(/[\s\-]/g, '');
-    if (!_phoneClean || _localPart.length < 5) {
-      errors.receiver_phone = _dialCode
-        ? `Enter the recipient's local phone number after the ${_dialCode} code.`
-        : 'Valid international receiver contact number is required (min 5 digits).';
-    } else if (!/^\+?[\d\s\-]{7,20}$/.test(receiver.phone.trim())) {
-      errors.receiver_phone = 'Please enter a valid phone number (digits and spaces only).';
-    }
-
-    if (receiver.email && receiver.email.trim()) {
-      const emailCheck = validateEmail(receiver.email, false);
-      if (!emailCheck.valid) {
-        errors.receiver_email = emailCheck.message!;
-      }
-    }
-
-    if (!receiver.address || receiver.address.trim().length < 5) {
-      errors.receiver_address = 'Full international delivery street address is required (min 5 characters).';
-    }
-
-    if (!receiver.city || receiver.city.trim().length < 2) {
-      errors.receiver_city = 'Destination City is required.';
-    } else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(receiver.city.trim())) {
-      errors.receiver_city = 'City can only contain letters, spaces, hyphens, and apostrophes.';
-    }
-
-    if (!receiver.state || receiver.state.trim().length < 2) {
-      errors.receiver_state = 'Destination State / Province / District is required.';
-    }
-
-    const postalToValidate = destinationPostal || receiver.postal_code;
-    const receiverPostalCheck = validatePostalCode(postalToValidate, destinationCountry);
-    if (!receiverPostalCheck.valid) {
-      errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setError('Please resolve all highlighted fields in receiver details before continuing.');
-      return;
-    }
-
-    setError('');
-    setFieldErrors({});
-    setStep(3);
+    setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1577,9 +1536,9 @@ function BookContent() {
           <div className="flex-1 min-w-0 w-full">
             <AnimatePresence mode="wait">
 
-              {/* ── STEP 1: PACKAGE, CARRIER & SENDER DETAILS (MERGED) ──────── */}
+              {/* ── STEP 1: PACKAGE, CARRIER, SENDER & RECEIVER DETAILS ──────── */}
               {step === 1 && (
-                <form key="step1" onSubmit={handleStep1Next} className="space-y-4">
+                <form key="step1" onSubmit={handleShipmentDetailsNext} className="space-y-4">
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
 
@@ -2263,92 +2222,13 @@ function BookContent() {
 
                   </div>
 
-                  {/* Step 1 Actions Bar */}
-                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <Link href="/" className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors">
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Return to Home
-                    </Link>
-                    <button type="submit" className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
-                      Next: Receiver Details <ChevronRight size={16} strokeWidth={3} />
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* ── STEP 2: RECEIVER DETAILS (INTERNATIONAL DESTINATION) ──────── */}
-              {step === 2 && (
-                <form key="step2" onSubmit={handleStep2Next} className="space-y-4">
+                  {/* Part 2: Receiver & Delivery Destination */}
                   <SectionCard
                     title="2. Receiver & Delivery Destination"
-                    subtitle="Destination country and postal code are locked to match your selected carrier rate."
+                    subtitle="International delivery address for this shipment."
                     icon={MapPin}
                   >
                     <div className="space-y-3.5">
-
-                      {/* Locked Route Banner */}
-                      <div className="bg-gradient-to-r from-emerald-50 via-[#F9FBF9] to-emerald-50/70 border-2 border-brand/20 rounded-xl p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg bg-brand text-white flex items-center justify-center shrink-0 shadow-2xs">
-                            <Lock size={15} strokeWidth={2.5} />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-black text-ink uppercase tracking-wide">Locked Shipping Route</span>
-                              <span className="bg-brand text-white text-[9px] font-black px-1.5 py-0.2 rounded">FIXED FOR RATE</span>
-                            </div>
-                            <p className="text-xs font-extrabold text-brand mt-0.5 flex items-center gap-1">
-                              <span>India</span>
-                              <ChevronRight size={12} className="text-gray-400" strokeWidth={3} />
-                              <span>{destinationCountry}</span>
-                              <span className="text-[11px] font-bold text-gray-600">({destinationPostal})</span>
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStep(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="text-xs font-bold text-brand bg-white border border-brand/30 hover:border-brand px-3 py-1.5 rounded-lg transition-all shadow-2xs flex items-center gap-1 w-fit cursor-pointer"
-                        >
-                          <RotateCcw size={12} /> Edit Route in Step 1
-                        </button>
-                      </div>
-
-                      {/* Booking-option choice is made once in Step 1 and applies to both
-                          sender and receiver details — read-only recap here, not a second prompt. */}
-                      <div className={`rounded-xl p-3 border-2 flex items-center justify-between gap-3 ${
-                        receiverAddressPending ? 'bg-amber-50/60 border-amber-300' : 'bg-emerald-50/40 border-brand/30'
-                      }`}>
-                        <div className="flex items-center gap-2.5">
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                            receiverAddressPending ? 'bg-amber-500 text-white' : 'bg-brand text-white'
-                          }`}>
-                            {receiverAddressPending ? <Info size={14} /> : <Check size={14} strokeWidth={3} />}
-                          </div>
-                          <div>
-                            <span className="text-xs font-extrabold text-ink">
-                              {receiverAddressPending ? 'Quick Booking selected' : 'Complete Details selected'}
-                            </span>
-                            <p className="text-[11px] text-ink-soft leading-snug">
-                              {receiverAddressPending
-                                ? "Delivery address is optional — enter it now or let Ops call to confirm."
-                                : 'Enter the full recipient delivery address below.'}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStep(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="text-[11px] font-bold text-brand bg-white border border-brand/30 hover:border-brand px-2.5 py-1.5 rounded-lg transition-all shadow-2xs flex items-center gap-1 w-fit cursor-pointer shrink-0"
-                        >
-                          <RotateCcw size={11} /> Change
-                        </button>
-                      </div>
 
                       {/* Option 2 Active Notice */}
                       {receiverAddressPending && (
@@ -2574,27 +2454,21 @@ function BookContent() {
                     </div>
                   </SectionCard>
 
+                  {/* Combined Actions Bar */}
                   <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStep(1);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Back to Package & Sender
-                    </button>
+                    <Link href="/" className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors">
+                      <ArrowLeft size={14} strokeWidth={2.5} /> Return to Home
+                    </Link>
                     <button type="submit" className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
-                      Proceed to Review & Payment <ChevronRight size={16} strokeWidth={3} />
+                      Next: Payment & KYC <ChevronRight size={16} strokeWidth={3} />
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* ── STEP 3: REVIEW, KYC & PAYMENT ─────────────────────────────── */}
-              {step === 3 && (
-                <div key="step3" className="space-y-4">
+              {/* ── STEP 2: REVIEW, KYC & PAYMENT ─────────────────────────────── */}
+              {step === 2 && (
+                <div key="step2" className="space-y-4">
                   <SectionCard
                     title="3. Order Review, KYC Compliance & Payment"
                     subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking."
@@ -2884,14 +2758,13 @@ function BookContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        // Quick Booking skipped Step 2 on the way in — skip it going back too.
-                        setStep(senderAddressPending && receiverAddressPending ? 1 : 2);
+                        setStep(1);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
                     >
                       <ArrowLeft size={14} strokeWidth={2.5} />
-                      {senderAddressPending && receiverAddressPending ? 'Back to Package & Sender' : 'Back to Receiver Details'}
+                      Back to Shipment Details
                     </button>
                   </div>
                 </div>
