@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   shipmentsApi, ShipmentOut,
   kycApi, KYCDoc, KYCUpdateRequest,
-  addressesApi, SavedAddress, SavedAddressCreate,
+  addressesApi, SavedAddress,
   getApiBaseUrl,
 } from '@/lib/api';
 import {
@@ -22,6 +22,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
+import SavedAddressModal from '@/components/SavedAddressModal';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
@@ -1582,23 +1583,9 @@ function KYCSection() {
 function AddressesSection() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddModal, setShowAddModal] = useState<{ address_type: 'sender' | 'receiver' } | null>(null);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'sender' | 'receiver'>('all');
-
-  const [form, setForm] = useState<SavedAddressCreate & { address_type?: 'sender' | 'receiver' }>({
-    label: 'Home',
-    full_name: '',
-    phone: '',
-    address_line1: '',
-    city: '',
-    state: '',
-    pincode: '',
-    country: 'India',
-    is_default: false,
-    address_type: 'sender',
-  });
 
   const loadAddresses = useCallback(() => {
     setLoading(true);
@@ -1626,49 +1613,6 @@ function AddressesSection() {
     return addresses;
   }, [filterType, senderAddresses, receiverAddresses, addresses]);
 
-  const handleAddSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!form.full_name?.trim() || !form.address_line1?.trim() || !form.city?.trim() || !form.state?.trim() || !form.pincode?.trim()) {
-      setMsg({ type: 'error', text: 'Please fill in all required fields: Name, Address, City, State, and Pincode.' });
-      return;
-    }
-    if (form.country?.toLowerCase() === 'india' && !/^[1-9]\d{5}$/.test(form.pincode.trim())) {
-      setMsg({ type: 'error', text: 'Please enter a valid 6-digit Indian PIN code.' });
-      return;
-    }
-    if (form.phone && form.phone.trim()) {
-      const cleanPhone = form.phone.replace(/[\s-]/g, '');
-      if (form.country?.toLowerCase() === 'india' && !/^[6-9]\d{9}$/.test(cleanPhone) && !/^\+?91[6-9]\d{9}$/.test(cleanPhone)) {
-        setMsg({ type: 'error', text: 'Please enter a valid 10-digit mobile number.' });
-        return;
-      }
-    }
-    setSubmitting(true);
-    setMsg(null);
-    try {
-      await addressesApi.create(form as any);
-      setMsg({ type: 'success', text: `${form.address_type === 'receiver' ? 'Receiver' : 'Sender'} address saved successfully!` });
-      setShowAddModal(false);
-      setForm({
-        label: 'Home',
-        full_name: '',
-        phone: '',
-        address_line1: '',
-        city: '',
-        state: '',
-        pincode: '',
-        country: 'India',
-        is_default: false,
-        address_type: 'sender',
-      });
-      loadAddresses();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message || 'Failed to save address.' });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleDelete = async (id: number) => {
     if (!confirm('Are you sure you want to remove this address?')) return;
     try {
@@ -1680,20 +1624,10 @@ function AddressesSection() {
     }
   };
 
-  const openAddModalWithType = (type: 'sender' | 'receiver') => {
-    setForm({
-      label: type === 'sender' ? 'Home' : 'Recipient',
-      full_name: '',
-      phone: '',
-      address_line1: '',
-      city: '',
-      state: '',
-      pincode: '',
-      country: type === 'sender' ? 'India' : 'United States',
-      is_default: false,
-      address_type: type,
-    });
-    setShowAddModal(true);
+  const handleSaved = (addr: SavedAddress) => {
+    setMsg({ type: 'success', text: `${addr.address_type === 'receiver' ? 'Receiver' : 'Sender'} address saved successfully!` });
+    setShowAddModal(null);
+    loadAddresses();
   };
 
   return (
@@ -1712,13 +1646,13 @@ function AddressesSection() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => openAddModalWithType('sender')}
+            onClick={() => setShowAddModal({ address_type: 'sender' })}
             className="btn-secondary text-xs px-3.5 py-2.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5"
           >
             <Plus size={15} /> Add Sender
           </button>
           <button
-            onClick={() => openAddModalWithType('receiver')}
+            onClick={() => setShowAddModal({ address_type: 'receiver' })}
             className="btn-primary text-xs px-3.5 py-2.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5"
           >
             <Plus size={15} /> Add Receiver
@@ -1786,7 +1720,7 @@ function AddressesSection() {
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <button
-              onClick={() => openAddModalWithType(filterType === 'receiver' ? 'receiver' : 'sender')}
+              onClick={() => setShowAddModal({ address_type: filterType === 'receiver' ? 'receiver' : 'sender' })}
               className="btn-primary text-xs"
             >
               Add {filterType === 'receiver' ? 'Receiver Address' : 'Sender Address'}
@@ -1861,175 +1795,11 @@ function AddressesSection() {
       )}
 
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setShowAddModal(false)}
-              aria-label="Close"
-              className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:text-gray-600"
-            >
-              <X size={18} />
-            </button>
-            <h3 className="text-lg font-bold text-ink mb-1">
-              Add New {form.address_type === 'receiver' ? 'Receiver Address (Delivery)' : 'Sender Address (Pickup)'}
-            </h3>
-            <p className="text-xs text-ink-soft mb-4">Save address details for 1-click booking autofill.</p>
-
-            {/* Address Type Toggle */}
-            <div className="grid grid-cols-2 gap-2 p-1.5 bg-gray-100 rounded-2xl mb-4">
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, address_type: 'sender', country: 'India', label: form.label === 'Recipient' ? 'Home' : form.label })}
-                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  form.address_type === 'sender'
-                    ? 'bg-white text-emerald-800 shadow-xs'
-                    : 'text-gray-600 hover:text-ink'
-                }`}
-              >
-                <User size={13} /> Sender (Pickup in India)
-              </button>
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, address_type: 'receiver', country: form.country === 'India' ? 'United States' : form.country, label: form.label === 'Home' ? 'Recipient' : form.label })}
-                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  form.address_type === 'receiver'
-                    ? 'bg-white text-blue-800 shadow-xs'
-                    : 'text-gray-600 hover:text-ink'
-                }`}
-              >
-                <Globe size={13} /> Receiver (Destination)
-              </button>
-            </div>
-
-            <form onSubmit={handleAddSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Label</label>
-                <input
-                  type="text"
-                  placeholder={form.address_type === 'receiver' ? 'e.g. London Office, Client HQ, Relative Home' : 'e.g. Home, Office, Chennai Warehouse'}
-                  value={form.label}
-                  onChange={e => setForm({ ...form, label: e.target.value })}
-                  className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                />
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">
-                    {form.address_type === 'receiver' ? 'Receiver Full Name *' : 'Sender Full Name *'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.full_name}
-                    onChange={e => setForm({ ...form, full_name: e.target.value })}
-                    className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Phone Number</label>
-                  <input
-                    type="text"
-                    value={form.phone || ''}
-                    onChange={e => setForm({ ...form, phone: e.target.value })}
-                    placeholder={form.address_type === 'receiver' ? '+1 415 555 2671' : '9876543210'}
-                    className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Address Line 1 *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Street address, apartment, suite"
-                  value={form.address_line1}
-                  onChange={e => setForm({ ...form, address_line1: e.target.value })}
-                  className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                />
-              </div>
-
-              <div className="grid sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">City *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={form.address_type === 'receiver' ? 'e.g. New York' : 'e.g. Chennai'}
-                    value={form.city}
-                    onChange={e => setForm({ ...form, city: e.target.value })}
-                    className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">State / Province *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={form.address_type === 'receiver' ? 'e.g. NY' : 'e.g. Tamil Nadu'}
-                    value={form.state || ''}
-                    onChange={e => setForm({ ...form, state: e.target.value })}
-                    className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">
-                    {form.address_type === 'receiver' ? 'Postal / ZIP Code *' : 'Pincode *'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={12}
-                    placeholder={form.address_type === 'receiver' ? 'e.g. 10001' : 'e.g. 600032'}
-                    value={form.pincode || ''}
-                    onChange={e => setForm({ ...form, pincode: e.target.value })}
-                    className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Country</label>
-                <input
-                  type="text"
-                  value={form.country}
-                  onChange={e => setForm({ ...form, country: e.target.value })}
-                  placeholder={form.address_type === 'receiver' ? 'e.g. United States, United Kingdom' : 'India'}
-                  className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="is_default"
-                  checked={form.is_default || false}
-                  onChange={e => setForm({ ...form, is_default: e.target.checked })}
-                  className="w-4 h-4 text-brand rounded accent-brand"
-                />
-                <label htmlFor="is_default" className="text-xs font-semibold text-ink">Set as default address</label>
-              </div>
-
-              <div className="pt-3 flex gap-3">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 btn-primary cursor-pointer"
-                >
-                  {submitting ? <Loader2 size={16} className="animate-spin" /> : 'Save Address'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="btn-secondary cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <SavedAddressModal
+          initial={{ address_type: showAddModal.address_type }}
+          onClose={() => setShowAddModal(null)}
+          onSaved={handleSaved}
+        />
       )}
     </div>
   );

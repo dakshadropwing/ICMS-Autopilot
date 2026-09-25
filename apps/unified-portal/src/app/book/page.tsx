@@ -8,10 +8,11 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Save, Building, Home, Briefcase, X, Lock
+  Bookmark, Building, Home, Briefcase, X, Lock
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import SavedAddressModal, { SavedAddressInitial } from '@/components/SavedAddressModal';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   getApiBaseUrl, addressesApi, SavedAddress, AddressOut,
@@ -526,20 +527,15 @@ function BookContent() {
     return savedAddresses.filter(a => (a as any).address_type === 'receiver' || (!(a as any).address_type && (a.country || '').toLowerCase() !== 'india'));
   }, [savedAddresses]);
 
-  // Saved Address Quick-Fill & Save State
-  const [saveSenderAddress, setSaveSenderAddress] = useState(false);
-  const [senderAddressLabel, setSenderAddressLabel] = useState('Home');
-  const [customSenderLabel, setCustomSenderLabel] = useState('');
-  const [savingSenderAddress, setSavingSenderAddress] = useState(false);
-  const [senderSavedSuccess, setSenderSavedSuccess] = useState('');
+  // Saved Address Quick-Fill state
   const [activeSenderFillId, setActiveSenderFillId] = useState<number | null>(null);
-
-  const [saveReceiverAddress, setSaveReceiverAddress] = useState(false);
-  const [receiverAddressLabel, setReceiverAddressLabel] = useState('Receiver');
-  const [customReceiverLabel, setCustomReceiverLabel] = useState('');
-  const [savingReceiverAddress, setSavingReceiverAddress] = useState(false);
-  const [receiverSavedSuccess, setReceiverSavedSuccess] = useState('');
   const [activeReceiverFillId, setActiveReceiverFillId] = useState<number | null>(null);
+
+  // "Save to Address Book" modal — shared with the dashboard's Address Book,
+  // opened pre-filled with whatever the customer just typed for sender or
+  // receiver, instead of the two separately-built inline save forms that
+  // used to live here.
+  const [saveAddressModal, setSaveAddressModal] = useState<SavedAddressInitial | null>(null);
 
   // Receiver postal code auto-lookup state (country-aware)
   const [receiverPostalLoading, setReceiverPostalLoading] = useState(false);
@@ -1090,7 +1086,7 @@ function BookContent() {
     });
   };
 
-  const handleSaveSenderAddressNow = async () => {
+  const openSaveSenderAddress = () => {
     if (!isLoggedIn) {
       setError('Please log in to save addresses to your address book.');
       return;
@@ -1102,33 +1098,19 @@ function BookContent() {
       }));
       return;
     }
-    setSavingSenderAddress(true);
-    setSenderSavedSuccess('');
-    try {
-      const labelToUse = senderAddressLabel === 'Custom' ? (customSenderLabel.trim() || 'Sender') : senderAddressLabel;
-      const created = await addressesApi.create({
-        label: labelToUse,
-        full_name: sender.full_name,
-        phone: sender.phone,
-        address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
-        city: sender.city,
-        state: sender.state,
-        pincode: sender.pincode,
-        country: 'India',
-        is_default: false,
-        address_type: 'sender',
-      } as any);
-      setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      setSenderSavedSuccess(`Address saved as "${labelToUse}"!`);
-      setTimeout(() => setSenderSavedSuccess(''), 4500);
-    } catch (err: any) {
-      console.warn("Could not save sender address:", err);
-    } finally {
-      setSavingSenderAddress(false);
-    }
+    setSaveAddressModal({
+      address_type: 'sender',
+      full_name: sender.full_name,
+      phone: sender.phone,
+      address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
+      city: sender.city,
+      state: sender.state,
+      pincode: sender.pincode,
+      country: 'India',
+    });
   };
 
-  const handleSaveReceiverAddressNow = async () => {
+  const openSaveReceiverAddress = () => {
     if (!isLoggedIn) {
       setError('Please log in to save addresses to your address book.');
       return;
@@ -1140,30 +1122,16 @@ function BookContent() {
       }));
       return;
     }
-    setSavingReceiverAddress(true);
-    setReceiverSavedSuccess('');
-    try {
-      const labelToUse = receiverAddressLabel === 'Custom' ? (customReceiverLabel.trim() || 'Receiver') : receiverAddressLabel;
-      const created = await addressesApi.create({
-        label: labelToUse,
-        full_name: receiver.full_name,
-        phone: receiver.phone,
-        address_line1: receiver.address,
-        city: receiver.city,
-        state: receiver.state,
-        pincode: receiver.postal_code,
-        country: destinationCountry || 'International',
-        is_default: false,
-        address_type: 'receiver',
-      } as any);
-      setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      setReceiverSavedSuccess(`Recipient saved as "${labelToUse}"!`);
-      setTimeout(() => setReceiverSavedSuccess(''), 4500);
-    } catch (err: any) {
-      console.warn("Could not save receiver address:", err);
-    } finally {
-      setSavingReceiverAddress(false);
-    }
+    setSaveAddressModal({
+      address_type: 'receiver',
+      full_name: receiver.full_name,
+      phone: receiver.phone,
+      address_line1: receiver.address,
+      city: receiver.city,
+      state: receiver.state,
+      pincode: destinationPostal || receiver.postal_code,
+      country: destinationCountry || 'International',
+    });
   };
 
   // ─── Promo Code ────────────────────────────────────────────────────────────
@@ -1316,25 +1284,6 @@ function BookContent() {
       return;
     }
 
-    // Auto-save pickup address if checked and not yet saved in this session
-    if (saveSenderAddress && isLoggedIn && !senderSavedSuccess) {
-      const labelToUse = senderAddressLabel === 'Custom' ? (customSenderLabel.trim() || 'Sender') : senderAddressLabel;
-      addressesApi.create({
-        label: labelToUse,
-        full_name: sender.full_name,
-        phone: sender.phone,
-        address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
-        city: sender.city,
-        state: sender.state,
-        pincode: sender.pincode,
-        country: 'India',
-        is_default: false,
-        address_type: 'sender',
-      } as any).then(created => {
-        setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      }).catch(() => { });
-    }
-
     setError('');
     setFieldErrors({});
     setReceiver(r => ({ ...r, postal_code: destinationPostal }));
@@ -1429,25 +1378,6 @@ function BookContent() {
       setFieldErrors(errors);
       setError('Please resolve all highlighted fields in receiver details before continuing.');
       return;
-    }
-
-    // Auto-save receiver address if checked and not yet saved in this session
-    if (saveReceiverAddress && isLoggedIn && !receiverSavedSuccess) {
-      const labelToUse = receiverAddressLabel === 'Custom' ? (customReceiverLabel.trim() || 'Receiver') : receiverAddressLabel;
-      addressesApi.create({
-        label: labelToUse,
-        full_name: receiver.full_name,
-        phone: receiver.phone,
-        address_line1: receiver.address,
-        city: receiver.city,
-        state: receiver.state,
-        pincode: destinationPostal || receiver.postal_code,
-        country: destinationCountry || 'International',
-        is_default: false,
-        address_type: 'receiver',
-      } as any).then(created => {
-        setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      }).catch(() => { });
     }
 
     setError('');
@@ -2285,61 +2215,13 @@ function BookContent() {
 
                         {/* Save Pickup Address to Saved Addresses */}
                         <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={saveSenderAddress}
-                                onChange={e => setSaveSenderAddress(e.target.checked)}
-                                className="w-3.5 h-3.5 text-brand rounded accent-brand cursor-pointer"
-                              />
-                              <span className="text-[11px] font-bold text-ink flex items-center gap-1">
-                                <Bookmark size={12} className="text-brand" /> Save this address to Address Book
-                              </span>
-                            </label>
-                            {saveSenderAddress && (
-                              <button
-                                type="button"
-                                onClick={handleSaveSenderAddressNow}
-                                disabled={savingSenderAddress || !!senderSavedSuccess}
-                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1 shadow-2xs disabled:opacity-70 cursor-pointer"
-                              >
-                                {savingSenderAddress ? (
-                                  <Loader2 size={10} className="animate-spin" />
-                                ) : senderSavedSuccess ? (
-                                  <Check size={10} strokeWidth={3} />
-                                ) : (
-                                  <Save size={10} />
-                                )}
-                                {senderSavedSuccess ? 'Saved' : 'Save'}
-                              </button>
-                            )}
-                          </div>
-
-                          {senderSavedSuccess && (
-                            <p className="text-[10px] text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light/70 px-2 py-1 rounded-lg border border-brand/30">
-                              <CheckCircle2 size={12} /> {senderSavedSuccess}
-                            </p>
-                          )}
-
-                          {saveSenderAddress && !senderSavedSuccess && (
-                            <div className="mt-2 pt-2 border-t border-brand/15 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] font-bold text-ink-soft uppercase">Tag:</span>
-                              {['Home', 'Office', 'Warehouse', 'Sender'].map(tag => (
-                                <button
-                                  key={tag}
-                                  type="button"
-                                  onClick={() => setSenderAddressLabel(tag)}
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${senderAddressLabel === tag
-                                      ? 'bg-brand text-white border-brand'
-                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                    }`}
-                                >
-                                  {tag}
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                          <button
+                            type="button"
+                            onClick={openSaveSenderAddress}
+                            className="w-full flex items-center justify-center gap-1.5 text-[11px] font-bold text-brand-dark hover:text-brand cursor-pointer"
+                          >
+                            <Bookmark size={12} /> Save this address to Address Book
+                          </button>
                         </div>
 
                         {/* Pickup Schedule */}
@@ -2666,61 +2548,13 @@ function BookContent() {
                       {/* Save Recipient Address */}
                       {!receiverAddressPending && (
                         <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={saveReceiverAddress}
-                                onChange={e => setSaveReceiverAddress(e.target.checked)}
-                                className="w-3.5 h-3.5 text-brand rounded accent-brand cursor-pointer"
-                              />
-                              <span className="text-[11px] font-bold text-ink flex items-center gap-1">
-                                <Bookmark size={12} className="text-brand" /> Save recipient to Address Book
-                              </span>
-                            </label>
-                            {saveReceiverAddress && (
-                              <button
-                                type="button"
-                                onClick={handleSaveReceiverAddressNow}
-                                disabled={savingReceiverAddress || !!receiverSavedSuccess}
-                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1 shadow-2xs disabled:opacity-70 cursor-pointer"
-                              >
-                                {savingReceiverAddress ? (
-                                  <Loader2 size={10} className="animate-spin" />
-                                ) : receiverSavedSuccess ? (
-                                  <Check size={10} strokeWidth={3} />
-                                ) : (
-                                  <Save size={10} />
-                                )}
-                                {receiverSavedSuccess ? 'Saved' : 'Save'}
-                              </button>
-                            )}
-                          </div>
-
-                          {receiverSavedSuccess && (
-                            <p className="text-[10px] text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light/70 px-2 py-1 rounded-lg border border-brand/30">
-                              <CheckCircle2 size={12} /> {receiverSavedSuccess}
-                            </p>
-                          )}
-
-                          {saveReceiverAddress && !receiverSavedSuccess && (
-                            <div className="mt-2 pt-2 border-t border-brand/15 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] font-bold text-ink-soft uppercase">Tag:</span>
-                              {['Receiver', 'Client', 'Branch', 'Home', 'Office'].map(tag => (
-                                <button
-                                  key={tag}
-                                  type="button"
-                                  onClick={() => setReceiverAddressLabel(tag)}
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${receiverAddressLabel === tag
-                                      ? 'bg-brand text-white border-brand'
-                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                    }`}
-                                >
-                                  {tag}
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                          <button
+                            type="button"
+                            onClick={openSaveReceiverAddress}
+                            className="w-full flex items-center justify-center gap-1.5 text-[11px] font-bold text-brand-dark hover:text-brand cursor-pointer"
+                          >
+                            <Bookmark size={12} /> Save recipient to Address Book
+                          </button>
                         </div>
                       )}
 
@@ -3091,6 +2925,17 @@ function BookContent() {
 
         </div>
       </div>
+
+      {saveAddressModal && (
+        <SavedAddressModal
+          initial={saveAddressModal}
+          onClose={() => setSaveAddressModal(null)}
+          onSaved={(created) => {
+            setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
+            setSaveAddressModal(null);
+          }}
+        />
+      )}
     </div>
   );
 }
