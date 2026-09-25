@@ -1204,8 +1204,8 @@ function BookContent() {
   // ─── Step Navigation & Strict Validations ──────────────────────────────────
   // Package, sender, and receiver details are all collected on one combined
   // step, so one handler validates all three before moving to Payment & KYC.
-  const handleShipmentDetailsNext = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleShipmentDetailsNext = (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!isLoggedIn) {
       const redirectTarget = typeof window !== 'undefined'
         ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
@@ -1532,345 +1532,14 @@ function BookContent() {
           </div>
         )}
 
-        <div className="flex flex-col xl:flex-row gap-5 items-start">
-          <div className="flex-1 min-w-0 w-full">
-            <AnimatePresence mode="wait">
+        {step === 1 ? (
+          <div key="step1" className="space-y-4">
 
-              {/* ── STEP 1: PACKAGE, CARRIER, SENDER & RECEIVER DETAILS ──────── */}
-              {step === 1 && (
-                <form key="step1" onSubmit={handleShipmentDetailsNext} className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-
-                    {/* Part 1A: Package & Carrier Specifications */}
+                    {/* Column 1: Sender & Pickup Details (India Origin) */}
                     <SectionCard
-                      title="1. Package & Carrier Specifications"
-                      subtitle="Destination, category, dimensions & courier tier."
-                      icon={Package}
-                    >
-                      <div className="space-y-3.5">
-
-                        {/* Route Selection & Mandatory ZIP Verification */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-xl border border-gray-100">
-                          <div>
-                            <label className={LABEL}>Origin</label>
-                            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-800 truncate">
-                              <span className="text-sm">🇮🇳</span> India (Pickup)
-                            </div>
-                          </div>
-                          <div>
-                            <label className={LABEL}>Destination *</label>
-                            <select
-                              value={destinationCountry}
-                              onChange={e => setDestinationCountry(e.target.value)}
-                              className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
-                              required
-                            >
-                              <optgroup label="Recommended">
-                                {RECOMMENDED_COUNTRIES.map(c => (
-                                  <option key={`rec-${c}`} value={c}>{c}</option>
-                                ))}
-                              </optgroup>
-                              <optgroup label="All countries">
-                                {BOOKING_COUNTRIES.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).map(c => (
-                                  <option key={`all-${c}`} value={c}>{c}</option>
-                                ))}
-                              </optgroup>
-                            </select>
-                            {fieldErrors.destinationCountry && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.destinationCountry}</p>}
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between mb-1">
-                              <label className={LABEL}>Dest. ZIP / Postal *</label>
-                              {destLocationLoading && (
-                                <span className="text-[10px] font-bold text-brand flex items-center gap-1 animate-pulse">
-                                  <Loader2 size={10} className="animate-spin" /> Resolving…
-                                </span>
-                              )}
-                            </div>
-                            <input
-                              type="text"
-                              required
-                              value={destinationPostal}
-                              onChange={e => {
-                                setDestinationPostal(e.target.value.toUpperCase());
-                                setFieldErrors(fe => {
-                                  const c = { ...fe };
-                                  delete c.destinationPostal;
-                                  return c;
-                                });
-                              }}
-                              placeholder="e.g. 90210"
-                              className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
-                            />
-                            {fieldErrors.destinationPostal && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
-                                <AlertCircle size={11} /> {fieldErrors.destinationPostal}
-                              </p>
-                            )}
-                            {destLocationMsg && !destLocationLoading && (
-                              <p className={`text-[10px] font-bold mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${
-                                destLocationType === 'success'
-                                  ? 'text-brand bg-brand-light border-brand/20'
-                                  : 'text-amber-800 bg-amber-50 border-amber-300'
-                              }`}>
-                                {destLocationType === 'success' ? (
-                                  <CheckCircle2 size={11} className="text-brand shrink-0" />
-                                ) : (
-                                  <AlertCircle size={11} className="text-amber-600 shrink-0" />
-                                )}
-                                <span>{destLocationMsg}</span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Postal Code & Remote Area Status Banner */}
-                        {destinationPostal && (
-                          <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${isRemote
-                              ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
-                              : 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            }`}>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              {isRemote ? <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" /> : <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />}
-                              <span className="truncate">
-                                {postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}
-                                {destLocationMsg ? ` • ${destLocationMsg.replace(/^✓\s*(Verified:\s*)?/, '')}` : ''}
-                              </span>
-                            </div>
-                            <span className={`px-2 py-0.5 rounded-md text-[9px] uppercase font-black shrink-0 ${isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
-                              }`}>
-                              {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Category Dropdown */}
-                        <div>
-                          <label className={LABEL}>Package Category *</label>
-                          <select
-                            value={category}
-                            onChange={e => setCategory(e.target.value)}
-                            className={INPUT_VALID}
-                            required
-                          >
-                            {CATEGORIES.map(cat => (
-                              <option key={cat.id} value={cat.id}>
-                                {cat.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Weight and Dimensions */}
-                        <div className="space-y-1.5">
-                          <label className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={weightPending}
-                              onChange={e => {
-                                setWeightPending(e.target.checked);
-                                setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
-                              }}
-                              className="mt-0.5 accent-amber-600 w-3.5 h-3.5 shrink-0"
-                            />
-                            <span className="text-[11px] font-semibold text-amber-900 leading-snug">
-                              I don't know the exact weight/dimensions yet — charge me an advance estimate now, and I'll pay any balance once you weigh the package.
-                            </span>
-                          </label>
-
-                          {weightPending ? (
-                            <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-2 text-[11px] text-emerald-900 font-semibold">
-                              <Scale size={13} className="text-emerald-700 shrink-0" />
-                              <span>
-                                Advance estimate based on <b>{MINIMUM_ESTIMATE_WEIGHT_KG} kg</b> (minimum billable weight). Chargeable: <b>{chargeableWeight} KG</b>
-                              </span>
-                            </div>
-                          ) : (
-                            <>
-                              <div className="grid grid-cols-4 gap-2">
-                                <div>
-                                  <label className={LABEL}>Weight (KG) *</label>
-                                  <div className="relative">
-                                    <input
-                                      type="number"
-                                      step="0.01"
-                                      min="0.1"
-                                      max="100"
-                                      value={actualWeight ?? ''}
-                                      onChange={e => {
-                                        const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
-                                        setActualWeight(val);
-                                        setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
-                                      }}
-                                      className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
-                                      required
-                                    />
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <label className={LABEL}>Length (CM)</label>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    placeholder="e.g. 10"
-                                    value={lengthCm ?? ''}
-                                    onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                    className={INPUT_VALID}
-                                  />
-                                </div>
-
-                                <div>
-                                  <label className={LABEL}>Width (CM)</label>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    placeholder="e.g. 10"
-                                    value={widthCm ?? ''}
-                                    onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                    className={INPUT_VALID}
-                                  />
-                                </div>
-
-                                <div>
-                                  <label className={LABEL}>Height (CM)</label>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    placeholder="e.g. 10"
-                                    value={heightCm ?? ''}
-                                    onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                    className={INPUT_VALID}
-                                  />
-                                </div>
-                              </div>
-                              {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-bold">{fieldErrors.actualWeight}</p>}
-
-                              {/* Volumetric Weight Formula Breakdown */}
-                              <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-                                <div className="flex items-center gap-1.5 text-emerald-900 font-semibold truncate">
-                                  <Scale size={13} className="text-emerald-700 shrink-0" />
-                                  <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
-                                </div>
-                                <div className="bg-brand text-white font-black text-[10px] px-2 py-0.5 rounded-lg shrink-0">
-                                  Chargeable: {chargeableWeight} KG
-                                </div>
-                              </div>
-                            </>
-                          )}
-                        </div>
-
-                        {/* Description & Declared Value */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className={LABEL}>Item Description *</label>
-                            <input
-                              required
-                              value={itemDescription}
-                              onChange={e => {
-                                setItemDescription(e.target.value);
-                                setFieldErrors(fe => { const c = { ...fe }; delete c.itemDescription; return c; });
-                              }}
-                              placeholder="e.g. Cotton shirts, Books"
-                              className={fieldErrors.itemDescription ? INPUT_ERROR : INPUT_VALID}
-                            />
-                            {fieldErrors.itemDescription && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.itemDescription}</p>}
-                          </div>
-                          <div>
-                            <label className={LABEL}>Declared Value (₹ INR) *</label>
-                            <input
-                              type="number"
-                              required
-                              min="1"
-                              placeholder="e.g. 5000"
-                              value={declaredValue !== '' ? declaredValue : ''}
-                              onChange={e => {
-                                const val = e.target.value;
-                                setDeclaredValue(val === '' ? '' : parseInt(val) || 0);
-                                setFieldErrors(fe => { const c = { ...fe }; delete c.declaredValue; return c; });
-                              }}
-                              className={fieldErrors.declaredValue ? INPUT_ERROR : INPUT_VALID}
-                            />
-                            {fieldErrors.declaredValue && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.declaredValue}</p>}
-                          </div>
-                        </div>
-
-                        {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
-                        <div className="pt-2 border-t border-gray-100">
-                          <div className="flex items-center justify-between mb-1.5">
-                            <label className={LABEL}>Select Courier Partner *</label>
-                            {loadingRates && (
-                              <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 animate-pulse">
-                                <Loader2 size={11} className="animate-spin" /> Fetching rates…
-                              </span>
-                            )}
-                          </div>
-
-                          {fieldErrors.selectedCourier && (
-                            <p className="text-[11px] text-red-600 font-bold mb-2">{fieldErrors.selectedCourier}</p>
-                          )}
-
-                          {carrierOptions.length === 0 && !loadingRates ? (
-                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-xl text-[11px] text-ink-soft font-medium">
-                              {!destinationCountry
-                                ? 'Select destination country to view rates.'
-                                : !destinationPostal
-                                  ? 'Enter destination postal code to view available carrier quotes.'
-                                  : 'No carrier quotes currently available for this destination.'}
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              {carrierOptions.map((opt, idx) => {
-                                if (!opt) return null;
-                                const courierName = opt.courier_name || 'Courier';
-                                const serviceName = opt.service_name || '';
-                                const isSelected = selectedCourier === courierName && selectedService === serviceName;
-                                return (
-                                  <div
-                                    key={`${courierName}-${serviceName || idx}`}
-                                    onClick={() => {
-                                      setSelectedCourier(courierName);
-                                      setSelectedService(serviceName);
-                                      setTotalPrice(opt.total || 0);
-                                      setDays(opt.estimated_days || '');
-                                      setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
-                                    }}
-                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${isSelected
-                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
-                                        : 'border-gray-200 bg-white hover:border-gray-300'
-                                      }`}
-                                  >
-                                    <div className="flex items-center justify-between gap-2 mb-1">
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
-                                          }`}>
-                                          {isSelected && <Check size={10} strokeWidth={3} />}
-                                        </div>
-                                        <span className="font-extrabold text-xs text-ink truncate">{courierName}</span>
-                                      </div>
-                                      <span className="text-xs font-black text-brand shrink-0">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
-                                    </div>
-
-                                    <div className="flex items-center justify-between gap-2 pl-6">
-                                      <span className="text-[10px] text-gray-500 font-medium truncate">{serviceName}</span>
-                                      <span className="text-[10px] text-emerald-800 font-bold bg-emerald-100/80 px-2 py-0.5 rounded shrink-0">
-                                        {opt.estimated_days || 'Standard'}
-                                      </span>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                      </div>
-                    </SectionCard>
-
-                    {/* Part 1B: Sender & Pickup Details (India Origin) */}
-                    <SectionCard
-                      title="2. Sender & Pickup Details (India)"
+                      title="1. Sender & Pickup Details (India)"
                       subtitle="Collection address, contact & pickup time slot."
                       icon={User}
                     >
@@ -2220,9 +1889,7 @@ function BookContent() {
                       </div>
                     </SectionCard>
 
-                  </div>
-
-                  {/* Part 2: Receiver & Delivery Destination */}
+                  {/* Column 2: Receiver & Delivery Destination */}
                   <SectionCard
                     title="2. Receiver & Delivery Destination"
                     subtitle="International delivery address for this shipment."
@@ -2454,20 +2121,372 @@ function BookContent() {
                     </div>
                   </SectionCard>
 
+              {/* Column 3: Package/Carrier Specs stacked with the live rate calculator */}
+              <div className="space-y-4">
+                    {/* Column 3: Package & Carrier Specifications */}
+                    <SectionCard
+                      title="3. Package & Carrier Specifications"
+                      subtitle="Destination, category, dimensions & courier tier."
+                      icon={Package}
+                    >
+                      <div className="space-y-3.5">
+
+                        {/* Route Selection & Mandatory ZIP Verification */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-xl border border-gray-100">
+                          <div>
+                            <label className={LABEL}>Origin</label>
+                            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-800 truncate">
+                              <span className="text-sm">🇮🇳</span> India (Pickup)
+                            </div>
+                          </div>
+                          <div>
+                            <label className={LABEL}>Destination *</label>
+                            <select
+                              value={destinationCountry}
+                              onChange={e => setDestinationCountry(e.target.value)}
+                              className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
+                              required
+                            >
+                              <optgroup label="Recommended">
+                                {RECOMMENDED_COUNTRIES.map(c => (
+                                  <option key={`rec-${c}`} value={c}>{c}</option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="All countries">
+                                {BOOKING_COUNTRIES.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).map(c => (
+                                  <option key={`all-${c}`} value={c}>{c}</option>
+                                ))}
+                              </optgroup>
+                            </select>
+                            {fieldErrors.destinationCountry && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.destinationCountry}</p>}
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>Dest. ZIP / Postal *</label>
+                              {destLocationLoading && (
+                                <span className="text-[10px] font-bold text-brand flex items-center gap-1 animate-pulse">
+                                  <Loader2 size={10} className="animate-spin" /> Resolving…
+                                </span>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              required
+                              value={destinationPostal}
+                              onChange={e => {
+                                setDestinationPostal(e.target.value.toUpperCase());
+                                setFieldErrors(fe => {
+                                  const c = { ...fe };
+                                  delete c.destinationPostal;
+                                  return c;
+                                });
+                              }}
+                              placeholder="e.g. 90210"
+                              className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
+                            />
+                            {fieldErrors.destinationPostal && (
+                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                                <AlertCircle size={11} /> {fieldErrors.destinationPostal}
+                              </p>
+                            )}
+                            {destLocationMsg && !destLocationLoading && (
+                              <p className={`text-[10px] font-bold mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${
+                                destLocationType === 'success'
+                                  ? 'text-brand bg-brand-light border-brand/20'
+                                  : 'text-amber-800 bg-amber-50 border-amber-300'
+                              }`}>
+                                {destLocationType === 'success' ? (
+                                  <CheckCircle2 size={11} className="text-brand shrink-0" />
+                                ) : (
+                                  <AlertCircle size={11} className="text-amber-600 shrink-0" />
+                                )}
+                                <span>{destLocationMsg}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Postal Code & Remote Area Status Banner */}
+                        {destinationPostal && (
+                          <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${isRemote
+                              ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
+                              : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                            }`}>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {isRemote ? <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" /> : <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />}
+                              <span className="truncate">
+                                {postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}
+                                {destLocationMsg ? ` • ${destLocationMsg.replace(/^✓\s*(Verified:\s*)?/, '')}` : ''}
+                              </span>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-md text-[9px] uppercase font-black shrink-0 ${isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
+                              }`}>
+                              {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Category Dropdown */}
+                        <div>
+                          <label className={LABEL}>Package Category *</label>
+                          <select
+                            value={category}
+                            onChange={e => setCategory(e.target.value)}
+                            className={INPUT_VALID}
+                            required
+                          >
+                            {CATEGORIES.map(cat => (
+                              <option key={cat.id} value={cat.id}>
+                                {cat.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Weight and Dimensions */}
+                        <div className="space-y-1.5">
+                          <label className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={weightPending}
+                              onChange={e => {
+                                setWeightPending(e.target.checked);
+                                setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                              }}
+                              className="mt-0.5 accent-amber-600 w-3.5 h-3.5 shrink-0"
+                            />
+                            <span className="text-[11px] font-semibold text-amber-900 leading-snug">
+                              I don't know the exact weight/dimensions yet — charge me an advance estimate now, and I'll pay any balance once you weigh the package.
+                            </span>
+                          </label>
+
+                          {weightPending ? (
+                            <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-2 text-[11px] text-emerald-900 font-semibold">
+                              <Scale size={13} className="text-emerald-700 shrink-0" />
+                              <span>
+                                Advance estimate based on <b>{MINIMUM_ESTIMATE_WEIGHT_KG} kg</b> (minimum billable weight). Chargeable: <b>{chargeableWeight} KG</b>
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-4 gap-2">
+                                <div>
+                                  <label className={LABEL}>Weight (KG) *</label>
+                                  <div className="relative">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0.1"
+                                      max="100"
+                                      value={actualWeight ?? ''}
+                                      onChange={e => {
+                                        const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
+                                        setActualWeight(val);
+                                        setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                                      }}
+                                      className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
+                                      required
+                                    />
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Length (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={lengthCm ?? ''}
+                                    onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Width (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={widthCm ?? ''}
+                                    onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Height (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={heightCm ?? ''}
+                                    onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+                              </div>
+                              {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-bold">{fieldErrors.actualWeight}</p>}
+
+                              {/* Volumetric Weight Formula Breakdown */}
+                              <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+                                <div className="flex items-center gap-1.5 text-emerald-900 font-semibold truncate">
+                                  <Scale size={13} className="text-emerald-700 shrink-0" />
+                                  <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
+                                </div>
+                                <div className="bg-brand text-white font-black text-[10px] px-2 py-0.5 rounded-lg shrink-0">
+                                  Chargeable: {chargeableWeight} KG
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Description & Declared Value */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className={LABEL}>Item Description *</label>
+                            <input
+                              required
+                              value={itemDescription}
+                              onChange={e => {
+                                setItemDescription(e.target.value);
+                                setFieldErrors(fe => { const c = { ...fe }; delete c.itemDescription; return c; });
+                              }}
+                              placeholder="e.g. Cotton shirts, Books"
+                              className={fieldErrors.itemDescription ? INPUT_ERROR : INPUT_VALID}
+                            />
+                            {fieldErrors.itemDescription && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.itemDescription}</p>}
+                          </div>
+                          <div>
+                            <label className={LABEL}>Declared Value (₹ INR) *</label>
+                            <input
+                              type="number"
+                              required
+                              min="1"
+                              placeholder="e.g. 5000"
+                              value={declaredValue !== '' ? declaredValue : ''}
+                              onChange={e => {
+                                const val = e.target.value;
+                                setDeclaredValue(val === '' ? '' : parseInt(val) || 0);
+                                setFieldErrors(fe => { const c = { ...fe }; delete c.declaredValue; return c; });
+                              }}
+                              className={fieldErrors.declaredValue ? INPUT_ERROR : INPUT_VALID}
+                            />
+                            {fieldErrors.declaredValue && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.declaredValue}</p>}
+                          </div>
+                        </div>
+
+                        {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
+                        <div className="pt-2 border-t border-gray-100">
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className={LABEL}>Select Courier Partner *</label>
+                            {loadingRates && (
+                              <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 animate-pulse">
+                                <Loader2 size={11} className="animate-spin" /> Fetching rates…
+                              </span>
+                            )}
+                          </div>
+
+                          {fieldErrors.selectedCourier && (
+                            <p className="text-[11px] text-red-600 font-bold mb-2">{fieldErrors.selectedCourier}</p>
+                          )}
+
+                          {carrierOptions.length === 0 && !loadingRates ? (
+                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-xl text-[11px] text-ink-soft font-medium">
+                              {!destinationCountry
+                                ? 'Select destination country to view rates.'
+                                : !destinationPostal
+                                  ? 'Enter destination postal code to view available carrier quotes.'
+                                  : 'No carrier quotes currently available for this destination.'}
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {carrierOptions.map((opt, idx) => {
+                                if (!opt) return null;
+                                const courierName = opt.courier_name || 'Courier';
+                                const serviceName = opt.service_name || '';
+                                const isSelected = selectedCourier === courierName && selectedService === serviceName;
+                                return (
+                                  <div
+                                    key={`${courierName}-${serviceName || idx}`}
+                                    onClick={() => {
+                                      setSelectedCourier(courierName);
+                                      setSelectedService(serviceName);
+                                      setTotalPrice(opt.total || 0);
+                                      setDays(opt.estimated_days || '');
+                                      setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
+                                    }}
+                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${isSelected
+                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                      }`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
+                                          }`}>
+                                          {isSelected && <Check size={10} strokeWidth={3} />}
+                                        </div>
+                                        <span className="font-extrabold text-xs text-ink truncate">{courierName}</span>
+                                      </div>
+                                      <span className="text-xs font-black text-brand shrink-0">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 pl-6">
+                                      <span className="text-[10px] text-gray-500 font-medium truncate">{serviceName}</span>
+                                      <span className="text-[10px] text-emerald-800 font-bold bg-emerald-100/80 px-2 py-0.5 rounded shrink-0">
+                                        {opt.estimated_days || 'Standard'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                      </div>
+                    </SectionCard>
+
+                <div className="lg:sticky lg:top-20">
+            <OrderSummary
+              country={destinationCountry}
+              courier={selectedCourier}
+              itemType={category}
+              weight={actualWeight}
+              chargeableWeight={chargeableWeight}
+              total={totalPrice}
+              days={days}
+              promoDiscount={promoDiscount}
+              onApplyPromo={handleApplyPromo}
+              onRemovePromo={handleRemovePromo}
+              promoError={promoError}
+              validatingPromo={validatingPromo}
+              useWallet={useWallet}
+              walletBalance={walletBalance}
+              isRemote={isRemote}
+              remoteSurcharge={remoteSurcharge}
+              initialCode={urlPromo}
+            />
+                </div>
+              </div>
+
+            </div>
+
                   {/* Combined Actions Bar */}
                   <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
                     <Link href="/" className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors">
                       <ArrowLeft size={14} strokeWidth={2.5} /> Return to Home
                     </Link>
-                    <button type="submit" className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
+                    <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
                       Next: Payment & KYC <ChevronRight size={16} strokeWidth={3} />
                     </button>
                   </div>
-                </form>
-              )}
-
-              {/* ── STEP 2: REVIEW, KYC & PAYMENT ─────────────────────────────── */}
-              {step === 2 && (
+          </div>
+        ) : (
+          <div className="flex flex-col xl:flex-row gap-5 items-start">
+            <div className="flex-1 min-w-0 w-full">
                 <div key="step2" className="space-y-4">
                   <SectionCard
                     title="3. Order Review, KYC Compliance & Payment"
@@ -2768,13 +2787,10 @@ function BookContent() {
                     </button>
                   </div>
                 </div>
-              )}
+            </div>
 
-            </AnimatePresence>
-          </div>
-
-          {/* Right Sidebar: Dynamic Order Summary */}
-          <div className="w-full xl:w-[360px] 2xl:w-[380px] shrink-0 sticky top-20">
+            {/* Right Sidebar: Dynamic Order Summary */}
+            <div className="w-full xl:w-[360px] 2xl:w-[380px] shrink-0 sticky top-20">
             <OrderSummary
               country={destinationCountry}
               courier={selectedCourier}
@@ -2794,9 +2810,10 @@ function BookContent() {
               remoteSurcharge={remoteSurcharge}
               initialCode={urlPromo}
             />
-          </div>
+            </div>
 
-        </div>
+          </div>
+        )}
       </div>
 
       {saveAddressModal && (
