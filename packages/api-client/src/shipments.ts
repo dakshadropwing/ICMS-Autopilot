@@ -34,6 +34,9 @@ import type {
   HubInwardPayload,
   HubInwardOut,
   HubManagerOut,
+  UserOut,
+  StaffCreatePayload,
+  StaffUpdatePayload,
 } from './types';
 
 export const shipmentsApi = {
@@ -276,7 +279,19 @@ export const adminApi = {
     }),
 
   getUsers: (skip = 0, limit = 50, kyc_status?: string) =>
-    request<any[]>(`/api/admin/users?skip=${skip}&limit=${limit}${kyc_status ? `&kyc_status=${kyc_status}` : ''}`),
+    request<UserOut[]>(`/api/admin/users?skip=${skip}&limit=${limit}${kyc_status ? `&kyc_status=${kyc_status}` : ''}`),
+
+  createStaffUser: (data: StaffCreatePayload) =>
+    request<UserOut>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateUser: (id: number, data: StaffUpdatePayload) =>
+    request<UserOut>(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
 
   getAddresses: (skip = 0, limit = 100) =>
     request<SavedAddress[]>(

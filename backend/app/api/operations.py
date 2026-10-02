@@ -11,8 +11,8 @@ from app.services.shipment_service import resolve_shipment
 
 router = APIRouter(prefix="/operations", tags=["operations"])
 
-FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
-OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
+FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "hub_manager", "crm", "marketing")
+OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "finance", "hub_manager")
 
 
 from app.services.document_service import check_shipment_has_kyc

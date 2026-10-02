@@ -7,7 +7,7 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
-import { canSeeNavItem } from '@/lib/navAccess';
+import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
 import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
 import {
@@ -42,31 +42,30 @@ interface SearchResult {
 // hub_manager — shares this one admin shell. Per-item RBAC gating below
 // (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
 // what each role can act on, rather than giving each role its own layout.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager', 'pickup_executive', 'driver'];
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing', 'hub_manager', 'pickup_executive', 'driver'];
 
-// Per-item RBAC gating for the sidebar. `roles` lists which non-admin roles
-// may see the item — admin/superadmin always see everything regardless of
-// this list (checked in canSeeNavItem below). Mirrors the grants each role
-// actually holds server-side in backend/app/core/rbac.py's
-// DEFAULT_ROLE_PERMISSIONS, so the sidebar doesn't offer a link that just
-// 403s. Omitting `roles` (or leaving it empty) means admin/superadmin only.
+// Per-item RBAC gating for the sidebar:
+// - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
+// - Marketing & CRM: online marketing (Coupons, Blog, Content), CRM (Leads, Pipeline, Followups, Tasks, Quotes), Customers, Support, Analytics
+// - Finance: finance (Invoices, Payments, Vendor Bills, Financial Reports, Incentives, Wallet, Cash Recon, Pricing, Analytics)
+// - Admin / Superadmin: unrestricted full access including staff credential management.
 const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
     feature: 'crm' as const,
     items: [
-      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm'] },
-      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          roles: ['crm'] },
-      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       roles: ['crm'] },
-      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            roles: ['crm'] },
-      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     roles: ['crm'] },
-      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           roles: ['crm'] },
+      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm', 'marketing'] },
+      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          roles: ['crm', 'marketing'] },
+      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       roles: ['crm', 'marketing'] },
+      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            roles: ['crm', 'marketing'] },
+      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     roles: ['crm', 'marketing'] },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           roles: ['crm', 'marketing'] },
     ],
   },
   {
     name: 'Operations',
     items: [
-      { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations', 'finance', 'crm'] },
+      { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
       { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
       { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog,       roles: ['operations'] },
@@ -104,7 +103,7 @@ const NAV_CATEGORIES = [
     name: 'Analytics',
     feature: 'reports' as const,
     items: [
-      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, roles: ['operations', 'finance', 'crm'] },
+      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, roles: ['finance', 'crm', 'marketing'] },
     ],
   },
   {
@@ -123,19 +122,19 @@ const NAV_CATEGORIES = [
   {
     name: 'People',
     items: [
-      { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm'] },
-      { href: '/staff',     label: 'Staff',      icon: UserCheck,  roles: [] },
+      { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm', 'marketing'] },
+      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: [] },
       { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
     ],
   },
   {
-    name: 'Content & System',
+    name: 'Marketing & Content',
     items: [
-      { href: '/blog',     label: 'Blog',              icon: Newspaper,     roles: [] },
-      { href: '/coupons',  label: 'Coupons',          icon: Tag,           roles: [] },
-      { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy,      roles: ['operations', 'crm'] },
-      { href: '/live-support', label: 'Live Support', icon: MessageCircle, roles: ['operations', 'crm'] },
-      { href: '/settings', label: 'Settings',         icon: Settings,      roles: [] },
+      { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     roles: ['crm', 'marketing'] },
+      { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           roles: ['crm', 'marketing'] },
+      { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      roles: ['operations', 'crm', 'marketing'] },
+      { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, roles: ['operations', 'crm', 'marketing'] },
+      { href: '/settings',     label: 'Settings',          icon: Settings,      roles: [] },
     ],
   },
 ];
@@ -296,7 +295,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return;
       }
     }
-    if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
+    if (user && !ADMIN_PANEL_ROLES.includes(user.role)) {
+      router.replace('/login');
+      return;
+    }
+    // Route-level protection: redirect unauthorized users to their allowed landing section
+    if (user && !canAccessRoute(pathname, user.role)) {
+      const dest = landingPathFor(user.role);
+      if (dest !== pathname) {
+        router.replace(dest);
+      }
+    }
   }, [loading, isLoggedIn, user, router, impersonationPending, pathname]);
 
   const handleExitImpersonation = () => {
@@ -310,14 +319,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const roleTitle = {
     superadmin: 'Super Admin',
-    admin: 'Admin',
-    operations: 'Operations',
-    finance: 'Finance',
+    admin: 'Tenant Admin',
+    operations: 'Operations Staff',
+    marketing: 'Marketing Staff',
+    finance: 'Finance Officer',
     pickup_executive: 'Pickup Executive',
-    driver: 'Driver',
-    crm: 'CRM',
+    driver: 'Delivery Rider',
+    crm: 'CRM & Sales Staff',
     hub_manager: 'Hub Manager',
-  }[user?.role ?? ''] ?? 'Admin';
+  }[user?.role ?? ''] ?? 'Staff';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
   const navCategories = NAV_CATEGORIES

@@ -46,6 +46,23 @@ export interface UserOut {
   created_at: string;
 }
 
+export interface StaffCreatePayload {
+  email: string;
+  password: string;
+  full_name?: string | null;
+  phone?: string | null;
+  role: string;
+}
+
+export interface StaffUpdatePayload {
+  email?: string | null;
+  password?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  role?: string | null;
+  is_active?: boolean | null;
+}
+
 // ---- Hubs ----
 export interface HubStatsOut {
   total_shipments: number;

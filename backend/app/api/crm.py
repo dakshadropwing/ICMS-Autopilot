@@ -7,7 +7,7 @@ from app.core.tenant import get_current_tenant_id, require_tenant_feature
 from app.models.user import User
 
 # CRM is an internal sales tool — customers must never access it.
-_CRM_ROLES = ("superadmin", "admin", "finance", "operations")
+_CRM_ROLES = ("superadmin", "admin", "marketing", "crm", "operations", "finance")
 from app.schemas.crm import (
     LeadCreate, LeadUpdate, LeadStageUpdate, LeadConvertRequest, LeadOut,
     FollowUpCreate, FollowUpUpdate, FollowUpOut,

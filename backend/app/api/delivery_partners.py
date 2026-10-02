@@ -28,7 +28,7 @@ _IMPORT_CACHE_TTL_SECONDS = 900
 
 router = APIRouter(prefix="/partners", tags=["delivery-partners"])
 
-_STAFF = ("superadmin", "admin", "finance")
+_STAFF = ("superadmin", "admin", "finance", "operations")
 
 
 def _check_num(v: Optional[float], name: str, min_val: Optional[float] = 0.0, max_val: Optional[float] = None) -> Optional[float]:

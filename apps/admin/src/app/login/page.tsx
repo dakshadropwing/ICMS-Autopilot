@@ -7,15 +7,15 @@ import { useRouter } from 'next/navigation';
 
 type Step = 'login' | 'forgot' | 'reset';
 
-const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
+const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing'];
 const FIELD_ROLES = ['pickup_executive', 'driver'];
 const HUB_ROLES = ['hub_manager'];
 
 function landingPathFor(role: string): string | null {
-  if (ADMIN_ROLES.includes(role)) return '/';
+  if (role === 'marketing' || role === 'crm') return '/crm';
+  if (role === 'finance') return '/finance';
+  if (role === 'operations' || role === 'admin' || role === 'superadmin') return '/';
   if (FIELD_ROLES.includes(role)) return '/delivery';
-  // Same admin shell as everyone else, just landing straight on the one
-  // section that matters to them instead of the general Overview dashboard.
   if (HUB_ROLES.includes(role)) return '/hubs';
   return null;
 }

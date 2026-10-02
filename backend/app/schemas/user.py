@@ -32,6 +32,8 @@ class StaffCreate(BaseModel):
 
 
 class StaffUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    password: Optional[str] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: Optional[str] = None

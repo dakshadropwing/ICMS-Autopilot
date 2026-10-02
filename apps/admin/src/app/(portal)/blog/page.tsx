@@ -9,7 +9,7 @@ import PortalModal from '../components/PortalModal';
 import { Newspaper, Plus, X, Search, Pencil, Eye, EyeOff, Trash2 } from 'lucide-react';
 
 // Roles that may view this page (enforced by AdminLayout — this is defence in depth)
-const ALLOWED_ROLES = ['admin', 'superadmin', 'crm'];
+const ALLOWED_ROLES = ['admin', 'superadmin', 'crm', 'marketing'];
 
 interface PostForm {
   id: number | null;

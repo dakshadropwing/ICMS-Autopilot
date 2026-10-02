@@ -1,6 +1,6 @@
 """
 UniEx ICMS — 1-Click Master Launcher
-Starts the FastAPI Backend and all 3 Next.js Frontend Portals simultaneously.
+Starts the FastAPI Core Backend, Super Admin Backend, and all 3 Next.js Frontend Portals simultaneously with RBAC credentials.
 """
 
 import os
@@ -8,8 +8,8 @@ import sys
 import time
 import signal
 import subprocess
-import webbrowser
 import urllib.request
+import re
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -44,25 +44,31 @@ else:
     PYTHON_EXE = sys.executable
 
 def print_banner():
-    print("=" * 75)
+    print("=" * 80)
     print("  *  UNIEX ICMS -- MULTI-TENANT LOGISTICS PLATFORM LAUNCHER")
-    print("=" * 75)
-    print("  [1] Core Backend API:        http://localhost:8000")
-    print("  [2] Super Admin Backend API: http://localhost:8100")
-    print("  [3] Swagger Docs (Core):     http://localhost:8000/docs")
-    print("  [4] Customer Portal:         http://localhost:3000")
-    print("  [5] Operations Admin:        http://localhost:3001")
-    print("  [6] Super Admin Portal:      http://localhost:3002")
-    print("=" * 75)
-    print("  KEYS & CREDENTIALS (Email / Password):")
-    print("  * Super Admin:       superadmin@uniex.in   / SuperAdmin@2026")
-    print("  * Operations Admin:  admin@uniex.in        / Admin@1234")
-    print("  * Customer Portal:   jebakumar45@gmail.com / admin123456")
-    print("  * Pickup Executive:  pickup1@uniex.in      / admin123456")
-    print("=" * 75)
+    print("=" * 80)
+    print("  [SERVICES & ENDPOINTS]")
+    print("  * Core Backend API:          http://localhost:8000")
+    print("  * Core Swagger Docs:         http://localhost:8000/docs")
+    print("  * Super Admin Backend API:   http://localhost:8100")
+    print("  * Super Admin Swagger Docs:  http://localhost:8100/docs")
+    print("  * Customer Portal:           http://localhost:3000")
+    print("  * Admin / Operations Portal: http://localhost:3001")
+    print("  * Super Admin Portal:        http://localhost:3002")
+    print("-" * 80)
+    print("  [RBAC TEST CREDENTIALS - LOGIN AT http://localhost:3001 / 3002]")
+    print("  * Super Admin:        superadmin@uniex.in   / SuperAdmin@2026   (Port 3002)")
+    print("  * Operations Admin:   admin@uniex.in        / Admin@1234        (Full Admin)")
+    print("  * Operations Staff:   ops@uniex.in          / Ops@123456        (Operations only)")
+    print("  * Marketing & CRM:    marketing@uniex.in    / Marketing@123456  (Marketing & CRM only)")
+    print("  * Finance Manager:    finance@uniex.in      / Finance@123456    (Finance & Ledgers only)")
+    print("  * Hub Manager:        hubmanager@uniex.in   / Hub@123456        (Hub operations)")
+    print("  * Field Pickup/Driver:pickup1@uniex.in      / admin123456       (Field deliveries)")
+    print("  * Customer Portal:    jebakumar45@gmail.com / admin123456       (Port 3000)")
+    print("=" * 80)
     print("  Press Ctrl+C at any time to stop all services.\n")
 
-def run_migrations():
+def run_migrations_and_seeds():
     print("[1/4] Checking Core database schema & migrations...")
     try:
         res = subprocess.run(
@@ -93,10 +99,25 @@ def run_migrations():
     except Exception as e:
         print(f"   [WARN] Could not run superadmin alembic: {e}")
 
+    print("[3/4] Ensuring default Delivery Partners & RBAC Staff accounts...")
     try:
         subprocess.run([PYTHON_EXE, "seed_delivery_partners.py"], cwd=BACKEND_DIR, capture_output=True)
     except Exception:
         pass
+
+    try:
+        seed_staff_res = subprocess.run(
+            [PYTHON_EXE, "seed_staff_roles.py"],
+            cwd=BACKEND_DIR,
+            capture_output=True,
+            text=True
+        )
+        if seed_staff_res.returncode == 0:
+            print(seed_staff_res.stdout.strip())
+        else:
+            print(f"   [NOTE] Staff Seeding: {seed_staff_res.stderr.strip() or seed_staff_res.stdout.strip()}")
+    except Exception as e:
+        print(f"   [WARN] Could not seed staff accounts: {e}")
 
 def kill_port_holders():
     ports = [8000, 8100, 3000, 3001, 3002]
@@ -113,22 +134,25 @@ def kill_port_holders():
                 for line in out.strip().splitlines():
                     parts = line.strip().split()
                     if len(parts) >= 5 and parts[-1].isdigit():
-                        pid = int(parts[-1])
-                        if pid != os.getpid() and pid > 4:
-                            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+                        local_addr = parts[1]
+                        if f":{port}" in local_addr:
+                            pid = int(parts[-1])
+                            if pid != os.getpid() and pid > 4:
+                                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
             except Exception:
                 pass
 
 def main():
     kill_port_holders()
     print_banner()
-    run_migrations()
+    run_migrations_and_seeds()
 
     services = []
 
     try:
         # 1. Start Core Backend Server (Port 8000)
-        print("[3/4] Starting FastAPI Core Backend (Port 8000)...")
+        print("[4/4] Starting Services...")
+        print("  -> Starting FastAPI Core Backend (Port 8000)...")
         backend_proc = subprocess.Popen(
             [PYTHON_EXE, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
             cwd=BACKEND_DIR,
@@ -137,7 +161,7 @@ def main():
         services.append(("Core Backend API (Port 8000)", backend_proc))
 
         # 2. Start Super Admin Backend Server (Port 8100)
-        print("[3/4] Starting FastAPI Superadmin Backend (Port 8100)...")
+        print("  -> Starting FastAPI Superadmin Backend (Port 8100)...")
         superadmin_backend_proc = subprocess.Popen(
             [PYTHON_EXE, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100", "--reload"],
             cwd=SUPERADMIN_BACKEND_DIR,
@@ -146,7 +170,7 @@ def main():
         services.append(("Superadmin Backend API (Port 8100)", superadmin_backend_proc))
 
         # 3. Start Frontend Turborepo Dev Server (Portals: 3000, 3001, 3002)
-        print("[4/4] Starting All 3 Frontend Portals (Ports: 3000, 3001, 3002)...")
+        print("  -> Starting Frontend Portals via Turborepo (Ports 3000, 3001, 3002)...")
         pnpm_cmd = "pnpm" if os.name != "nt" else "pnpm.cmd"
         frontend_proc = subprocess.Popen(
             [pnpm_cmd, "dev"],
@@ -157,14 +181,14 @@ def main():
 
         print("\n>> All services initiated. Waiting for readiness...")
         time.sleep(4)
-        print("\n===========================================================================")
-        print("  UNIEX ICMS IS LIVE AND RUNNING!")
+        print("\n" + "=" * 80)
+        print("  UNIEX ICMS IS LIVE AND READY!")
         print("  * Customer Portal:          http://localhost:3000")
-        print("  * Operations Admin:         http://localhost:3001")
+        print("  * Admin Portal (RBAC):      http://localhost:3001")
         print("  * Super Admin Portal:       http://localhost:3002")
-        print("  * Core API Swagger Docs:    http://localhost:8000/docs")
-        print("  * Superadmin Swagger Docs:  http://localhost:8100/docs")
-        print("===========================================================================\n")
+        print("  * Core API Docs:            http://localhost:8000/docs")
+        print("  * Superadmin API Docs:      http://localhost:8100/docs")
+        print("=" * 80 + "\n")
 
         reported_exits = set()
 
@@ -202,4 +226,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

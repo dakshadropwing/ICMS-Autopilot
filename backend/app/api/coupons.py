@@ -151,10 +151,12 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
     )
 
 
+_COUPON_ADMIN_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance")
+
 @router.get("/admin", response_model=List[CouponOut])
 def list_coupons_admin(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "operations", "crm", "finance")),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: list all promo codes for the current tenant."""
@@ -171,7 +173,7 @@ def list_coupons_admin(
 def create_coupon_admin(
     req: CouponCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "crm", "finance")),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: create a new promo code (tenant-scoped)."""
@@ -207,7 +209,7 @@ def update_coupon_admin(
     coupon_id: int,
     req: CouponUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "crm", "finance")),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: update coupon details or active status (tenant-scoped)."""
@@ -230,7 +232,7 @@ def update_coupon_admin(
 def delete_coupon_admin(
     coupon_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin")),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: delete coupon (tenant-scoped)."""

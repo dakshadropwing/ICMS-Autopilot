@@ -54,6 +54,11 @@ import {
   Printer,
   FileArchive,
   Layers,
+  Eye,
+  EyeOff,
+  Copy,
+  KeyRound,
+  Key,
 } from 'lucide-react';
 import DashboardSection from './components/DashboardSection';
 import PageIntro from './components/PageIntro';
@@ -263,25 +268,69 @@ const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  superadmin: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  operations: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  finance: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  crm: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  pickup_executive: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  driver: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  vendor: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  superadmin: 'bg-rose-50 text-rose-700 border-rose-200',
+  admin: 'bg-amber-50 text-amber-700 border-amber-200',
+  operations: 'bg-blue-50 text-blue-700 border-blue-200',
+  marketing: 'bg-purple-50 text-purple-700 border-purple-200',
+  crm: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  finance: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  hub_manager: 'bg-teal-50 text-teal-700 border-teal-200',
+  pickup_executive: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  driver: 'bg-sky-50 text-sky-700 border-sky-200',
+  vendor: 'bg-orange-50 text-orange-700 border-orange-200',
   customer: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
-const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver', 'vendor', 'hub_manager'];
+const STAFF_ROLES = [
+  'admin',
+  'operations',
+  'marketing',
+  'crm',
+  'finance',
+  'hub_manager',
+  'pickup_executive',
+  'driver',
+  'vendor',
+];
+
+const ROLE_DESCRIPTIONS: Record<string, string> = {
+  admin: 'Full administrator access to all portal features and employee credential management',
+  operations: 'Operations staff: Shipments, booking, dispatch, pickups, tracking, manifest, hubs, and deliveries',
+  marketing: 'Marketing staff: CRM leads, marketing campaigns, promo coupons, blog articles, and content',
+  crm: 'CRM sales staff: Leads, prospects, sales pipeline, follow-ups, quotations, and customer support',
+  finance: 'Finance staff: Invoices, payments, vendor bills, wallet, pricing console, and financial reports',
+  hub_manager: 'Hub manager: Manages staff roster, inwarding, and dispatch for their assigned hub',
+  pickup_executive: 'Field rider: Pickup execution, run sheets, and cash handover',
+  driver: 'Delivery driver: Delivery execution, run sheets, and POD submission',
+  vendor: 'External partner / vendor access',
+  customer: 'Customer account',
+};
+
+function generateSecurePassword(): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*';
+  const all = upper + lower + digits + symbols;
+  let pw = '';
+  pw += upper[Math.floor(Math.random() * upper.length)];
+  pw += lower[Math.floor(Math.random() * lower.length)];
+  pw += digits[Math.floor(Math.random() * digits.length)];
+  pw += symbols[Math.floor(Math.random() * symbols.length)];
+  for (let i = 0; i < 8; i++) {
+    pw += all[Math.floor(Math.random() * all.length)];
+  }
+  return pw;
+}
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {
   admin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
   superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
-  operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support'],
-  finance: ['dashboard', 'reports', 'pricing'],
-  crm: ['dashboard', 'customers', 'support', 'coupons'],
+  operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support', 'manifest', 'delivery', 'hubs'],
+  marketing: ['dashboard', 'crm', 'coupons', 'blog', 'customers', 'support', 'analytics'],
+  crm: ['dashboard', 'crm', 'customers', 'support', 'coupons', 'analytics'],
+  finance: ['dashboard', 'finance', 'invoices', 'payments', 'vendor-bills', 'reports', 'pricing', 'wallet'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -813,15 +862,20 @@ export function AssignPickupModal({
 
 // ─── Create Staff Modal ───────────────────────────────────────────────────────
 
+// ─── Create Staff Modal ───────────────────────────────────────────────────────
+
 function CreateStaffModal({
   onClose, onDone,
 }: {
   onClose: () => void; onDone: () => void;
 }) {
   const [form, setForm] = useState({ email: '', password: '', full_name: '', phone: '', role: 'operations' });
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [createdInfo, setCreatedInfo] = useState<{ email: string; password: string; role: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -830,6 +884,13 @@ function CreateStaffModal({
       delete updated[fieldName];
       return updated;
     });
+  };
+
+  const handleGeneratePassword = () => {
+    const newPw = generateSecurePassword();
+    setForm(f => ({ ...f, password: newPw }));
+    setShowPassword(true);
+    clearFieldError('password');
   };
 
   const validateForm = () => {
@@ -842,7 +903,7 @@ function CreateStaffModal({
 
     const passCheck = validatePassword(form.password, true);
     if (!passCheck.valid) {
-      errs.password = passCheck.message || 'Password is required.';
+      errs.password = passCheck.message || 'Password is required (min 8 chars, 1 uppercase, 1 digit).';
     }
 
     if (form.full_name) {
@@ -885,18 +946,87 @@ function CreateStaffModal({
           role: form.role,
         }),
       });
-      onDone(); onClose();
+      setCreatedInfo({
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+      });
+      onDone();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to create staff');
+      setError(e instanceof Error ? e.message : 'Failed to create staff account');
     } finally { setSaving(false); }
   };
 
+  const copyLoginDetails = () => {
+    if (!createdInfo) return;
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Admin Portal';
+    const text = `UNiEx Platform - Employee Login Credentials\n\nEmail: ${createdInfo.email}\nPassword: ${createdInfo.password}\nAssigned Role: ${createdInfo.role.replace(/_/g, ' ')}\nLogin URL: ${loginUrl}\n\nPlease keep these credentials secure and sign in to access your dashboard.`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  if (createdInfo) {
+    return (
+      <Modal title="Staff Account Created Successfully" onClose={onClose}>
+        <div className="space-y-4">
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+            <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
+              <CheckCircle size={16} className="text-emerald-600" />
+              <span>Login Credentials Ready</span>
+            </div>
+            <p className="text-xs text-emerald-700">
+              The employee account has been created. You can share these credentials with the team member to log in to their assigned operations dashboard.
+            </p>
+          </div>
+
+          <div className="bg-slate-900 text-slate-100 p-4 rounded-xl space-y-2 text-xs font-mono">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-400">Email:</span>
+              <span className="font-bold text-white select-all">{createdInfo.email}</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-400">Password:</span>
+              <span className="font-bold text-emerald-400 select-all">{createdInfo.password}</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-400">Role:</span>
+              <span className="capitalize font-bold text-blue-300">{createdInfo.role.replace(/_/g, ' ')}</span>
+            </div>
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-slate-400">Portal:</span>
+              <span className="text-slate-300">Operations Admin</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={copyLoginDetails}
+              className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copied ? 'Credentials Copied!' : 'Copy Login Details'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal title="Add Staff Member" onClose={onClose}>
+    <Modal title="Create Employee Login & Access" onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Email <span className="text-red-500">*</span>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+            Login Email <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
@@ -905,8 +1035,8 @@ function CreateStaffModal({
               setForm((f) => ({ ...f, email: e.target.value }));
               clearFieldError('email');
             }}
-            placeholder="staff@uniex.in"
-            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+            placeholder="employee@uniex.in"
+            className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.email
                 ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                 : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
@@ -919,24 +1049,44 @@ function CreateStaffModal({
             </p>
           )}
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Password <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => {
-              setForm((f) => ({ ...f, password: e.target.value }));
-              clearFieldError('password');
-            }}
-            placeholder="Min 8 chars, 1 uppercase, 1 digit"
-            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
-              fieldErrors.password
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
-            }`}
-          />
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
+              Login Password <span className="text-red-500">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={handleGeneratePassword}
+              className="text-[11px] font-semibold text-[var(--brand-hover)] hover:underline flex items-center gap-1"
+            >
+              <Sparkles size={12} />
+              <span>Generate Strong Password</span>
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={form.password}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, password: e.target.value }));
+                clearFieldError('password');
+              }}
+              placeholder="Enter strong password (min 8 characters)"
+              className={`w-full border rounded-xl pl-3 pr-10 py-2 text-sm font-mono focus:outline-none focus:ring-2 transition-colors ${
+                fieldErrors.password
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(v => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
           {fieldErrors.password ? (
             <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
               <AlertCircle size={12} className="shrink-0" />
@@ -946,9 +1096,10 @@ function CreateStaffModal({
             <p className="text-gray-400 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
           )}
         </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">Full Name</label>
             <input
               type="text"
               value={form.full_name}
@@ -956,8 +1107,8 @@ function CreateStaffModal({
                 setForm((f) => ({ ...f, full_name: e.target.value }));
                 clearFieldError('full_name');
               }}
-              placeholder="Full name"
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              placeholder="e.g. Ramesh Kumar"
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.full_name
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                   : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
@@ -971,7 +1122,7 @@ function CreateStaffModal({
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">Phone Number</label>
             <input
               type="text"
               value={form.phone}
@@ -980,7 +1131,7 @@ function CreateStaffModal({
                 clearFieldError('phone');
               }}
               placeholder="+91 98765 43210"
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.phone
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                   : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
@@ -994,9 +1145,10 @@ function CreateStaffModal({
             )}
           </div>
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Role <span className="text-red-500">*</span>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+            Access Role & Login Type <span className="text-red-500">*</span>
           </label>
           <select
             value={form.role}
@@ -1004,14 +1156,31 @@ function CreateStaffModal({
               setForm((f) => ({ ...f, role: e.target.value }));
               clearFieldError('role');
             }}
-            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+            className={`w-full border rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.role
                 ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                 : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
             }`}
           >
-            {STAFF_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+            {STAFF_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r === 'operations' && 'Operations Staff — (Shipments, Booking, Manifest, Tracking, Hubs)'}
+                {r === 'marketing' && 'Marketing Staff — (CRM, Leads, Pipeline, Quotes, Coupons, Blog)'}
+                {r === 'crm' && 'CRM Sales Staff — (Leads, Pipeline, Follow-ups, Quotations, Tasks)'}
+                {r === 'finance' && 'Finance Officer — (Invoices, Payments, Vendor Bills, Pricing, Reports)'}
+                {r === 'hub_manager' && 'Hub Manager — (Hub Staff, Shipments Inwarding & Dispatch)'}
+                {r === 'pickup_executive' && 'Pickup Executive — (Field pickups and cash collection)'}
+                {r === 'driver' && 'Delivery Rider — (Delivery execution & run sheets)'}
+                {r === 'admin' && 'Tenant Administrator — (Full Organisation Control)'}
+                {r === 'vendor' && 'Vendor / Partner — (Partner portal access)'}
+              </option>
+            ))}
           </select>
+          {ROLE_DESCRIPTIONS[form.role] && (
+            <p className="text-[11px] text-gray-500 mt-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg">
+              <strong className="text-gray-700">Access Scope:</strong> {ROLE_DESCRIPTIONS[form.role]}
+            </p>
+          )}
           {fieldErrors.role && (
             <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
               <AlertCircle size={12} className="shrink-0" />
@@ -1019,12 +1188,29 @@ function CreateStaffModal({
             </p>
           )}
         </div>
-        {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
-        <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+
+        {error && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex space-x-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 border border-gray-200 text-gray-700 py-2.5 rounded-xl text-xs font-semibold hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-60 flex items-center justify-center space-x-2 shadow-sm"
+          >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
-            <span>{saving ? 'Creating…' : 'Create Staff'}</span>
+            <span>{saving ? 'Creating Employee…' : 'Create Staff Login'}</span>
           </button>
         </div>
       </form>
@@ -1039,10 +1225,21 @@ function EditStaffModal({
 }: {
   user: AdminUser; onClose: () => void; onDone: () => void;
 }) {
-  const [form, setForm] = useState({ full_name: user.full_name ?? '', phone: user.phone ?? '', role: user.role, is_active: user.is_active });
+  const [form, setForm] = useState({
+    email: user.email,
+    password: '',
+    full_name: user.full_name ?? '',
+    phone: user.phone ?? '',
+    role: user.role,
+    is_active: user.is_active,
+  });
+  const [changePassword, setChangePassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [successInfo, setSuccessInfo] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -1053,8 +1250,27 @@ function EditStaffModal({
     });
   };
 
+  const handleGeneratePassword = () => {
+    const newPw = generateSecurePassword();
+    setForm(f => ({ ...f, password: newPw }));
+    setShowPassword(true);
+    clearFieldError('password');
+  };
+
   const validateForm = () => {
     const errs: Record<string, string> = {};
+
+    const emailCheck = validateEmail(form.email, true);
+    if (!emailCheck.valid) {
+      errs.email = emailCheck.message || 'Valid email address is required.';
+    }
+
+    if (changePassword && form.password) {
+      const passCheck = validatePassword(form.password, true);
+      if (!passCheck.valid) {
+        errs.password = passCheck.message || 'New password must be min 8 chars with 1 uppercase and 1 digit.';
+      }
+    }
 
     if (form.full_name) {
       const nameCheck = validateFullName(form.full_name, 'Full Name', false);
@@ -1082,27 +1298,187 @@ function EditStaffModal({
 
     setSaving(true);
     try {
+      const payload: Record<string, any> = {
+        email: form.email.trim().toLowerCase(),
+        full_name: form.full_name.trim() || null,
+        phone: form.phone.trim() || null,
+        role: form.role,
+        is_active: form.is_active,
+      };
+
+      if (changePassword && form.password.trim()) {
+        payload.password = form.password.trim();
+      }
+
       await apiFetch(`/api/admin/users/${user.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          full_name: form.full_name.trim() || null,
-          phone: form.phone.trim() || null,
-          role: form.role,
-          is_active: form.is_active,
-        }),
+        body: JSON.stringify(payload),
       });
-      onDone(); onClose();
+
+      if (changePassword && form.password.trim()) {
+        setSuccessInfo(`Login credentials updated successfully. New password has been set for ${form.email}.`);
+      } else {
+        onDone();
+        onClose();
+      }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to update user');
+      setError(e instanceof Error ? e.message : 'Failed to update employee details');
     } finally { setSaving(false); }
   };
 
+  const copyUpdatedDetails = () => {
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Admin Portal';
+    const text = `UNiEx Platform - Updated Login Credentials\n\nEmail: ${form.email}\nPassword: ${form.password}\nRole: ${form.role.replace(/_/g, ' ')}\nLogin URL: ${loginUrl}`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  if (successInfo) {
+    return (
+      <Modal title="Credentials Updated Successfully" onClose={() => { onDone(); onClose(); }}>
+        <div className="space-y-4">
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+            <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
+              <CheckCircle size={16} className="text-emerald-600" />
+              <span>Password Changed Successfully</span>
+            </div>
+            <p className="text-xs text-emerald-700">{successInfo}</p>
+          </div>
+
+          <div className="bg-slate-900 text-slate-100 p-4 rounded-xl space-y-2 text-xs font-mono">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-400">Email:</span>
+              <span className="font-bold text-white select-all">{form.email}</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-slate-400">New Password:</span>
+              <span className="font-bold text-emerald-400 select-all">{form.password}</span>
+            </div>
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-slate-400">Role:</span>
+              <span className="capitalize font-bold text-blue-300">{form.role.replace(/_/g, ' ')}</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={copyUpdatedDetails}
+              className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copied ? 'Copied!' : 'Copy New Credentials'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { onDone(); onClose(); }}
+              className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal title={`Edit — ${user.email}`} onClose={onClose}>
+    <Modal title={`Edit Staff Credentials — ${user.email}`} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+            Login Email <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="email"
+            value={form.email}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, email: e.target.value }));
+              clearFieldError('email');
+            }}
+            className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              fieldErrors.email
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+            }`}
+          />
+          {fieldErrors.email && (
+            <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+              <AlertCircle size={12} className="shrink-0" />
+              <span>{fieldErrors.email}</span>
+            </p>
+          )}
+        </div>
+
+        {/* Password reset section */}
+        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={changePassword}
+                onChange={(e) => {
+                  setChangePassword(e.target.checked);
+                  if (!e.target.checked) setForm(f => ({ ...f, password: '' }));
+                }}
+                className="w-4 h-4 text-[var(--brand-primary)] border-gray-300 rounded"
+              />
+              <KeyRound size={14} className="text-amber-600" />
+              <span>Reset / Change Login Password</span>
+            </label>
+            {changePassword && (
+              <button
+                type="button"
+                onClick={handleGeneratePassword}
+                className="text-[11px] font-semibold text-[var(--brand-hover)] hover:underline flex items-center gap-1"
+              >
+                <Sparkles size={12} />
+                <span>Generate Password</span>
+              </button>
+            )}
+          </div>
+
+          {changePassword && (
+            <div className="pt-1">
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={form.password}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, password: e.target.value }));
+                    clearFieldError('password');
+                  }}
+                  placeholder="Enter new employee password"
+                  className={`w-full border rounded-xl pl-3 pr-10 py-2 text-sm font-mono focus:outline-none focus:ring-2 transition-colors bg-white ${
+                    fieldErrors.password
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20'
+                      : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              {fieldErrors.password ? (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.password}</span>
+                </p>
+              ) : (
+                <p className="text-gray-400 text-[11px] mt-1">Leave blank to keep existing password.</p>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">Full Name</label>
             <input
               type="text"
               value={form.full_name}
@@ -1110,7 +1486,7 @@ function EditStaffModal({
                 setForm((f) => ({ ...f, full_name: e.target.value }));
                 clearFieldError('full_name');
               }}
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.full_name
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                   : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
@@ -1124,7 +1500,7 @@ function EditStaffModal({
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">Phone Number</label>
             <input
               type="text"
               value={form.phone}
@@ -1132,7 +1508,7 @@ function EditStaffModal({
                 setForm((f) => ({ ...f, phone: e.target.value }));
                 clearFieldError('phone');
               }}
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.phone
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                   : 'border-gray-200 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
@@ -1146,24 +1522,72 @@ function EditStaffModal({
             )}
           </div>
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-          <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]">
-            {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">Assigned Role</label>
+          <select
+            value={form.role}
+            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+          >
+            {[...STAFF_ROLES, 'customer'].map((r) => (
+              <option key={r} value={r}>
+                {r === 'operations' && 'Operations Staff — (Shipments, Booking, Manifest, Tracking, Hubs)'}
+                {r === 'marketing' && 'Marketing Staff — (CRM, Leads, Pipeline, Quotes, Coupons, Blog)'}
+                {r === 'crm' && 'CRM Sales Staff — (Leads, Pipeline, Follow-ups, Quotations, Tasks)'}
+                {r === 'finance' && 'Finance Officer — (Invoices, Payments, Vendor Bills, Pricing, Reports)'}
+                {r === 'hub_manager' && 'Hub Manager — (Hub Staff, Shipments Inwarding & Dispatch)'}
+                {r === 'pickup_executive' && 'Pickup Executive — (Field pickups and cash collection)'}
+                {r === 'driver' && 'Delivery Rider — (Delivery execution & run sheets)'}
+                {r === 'admin' && 'Tenant Administrator — (Full Organisation Control)'}
+                {r === 'vendor' && 'Vendor / Partner — (Partner portal access)'}
+                {r === 'customer' && 'Customer Account'}
+              </option>
+            ))}
           </select>
+          {ROLE_DESCRIPTIONS[form.role] && (
+            <p className="text-[11px] text-gray-500 mt-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg">
+              <strong className="text-gray-700">Access Scope:</strong> {ROLE_DESCRIPTIONS[form.role]}
+            </p>
+          )}
         </div>
-        <div className="flex items-center space-x-3">
-          <input type="checkbox" id="is_active" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-            className="w-4 h-4 text-[var(--brand-primary)] border-gray-300 rounded focus:ring-[var(--brand-primary)]" />
-          <label htmlFor="is_active" className="text-sm font-medium text-gray-700">Account Active</label>
+
+        <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl">
+          <div>
+            <label htmlFor="is_active_toggle" className="text-xs font-bold text-gray-800 block cursor-pointer">Account Status</label>
+            <span className="text-[11px] text-gray-500">Active accounts can log in; deactivated accounts are immediately locked out.</span>
+          </div>
+          <input
+            type="checkbox"
+            id="is_active_toggle"
+            checked={form.is_active}
+            onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+            className="w-5 h-5 text-[var(--brand-primary)] border-gray-300 rounded cursor-pointer"
+          />
         </div>
-        {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
-        <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+
+        {error && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex space-x-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 border border-gray-200 text-gray-700 py-2.5 rounded-xl text-xs font-semibold hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-60 flex items-center justify-center space-x-2 shadow-sm"
+          >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-            <span>{saving ? 'Saving…' : 'Save Changes'}</span>
+            <span>{saving ? 'Saving Changes…' : 'Save Changes'}</span>
           </button>
         </div>
       </form>

@@ -39,6 +39,7 @@ ROLE_RANK: Dict[str, int] = {
     "driver": 10,
     "pickup_executive": 10,
     "crm": 20,
+    "marketing": 20,
     "finance": 20,
     "operations": 30,
     "hub_manager": 40,
@@ -136,6 +137,7 @@ SYSTEM_ROLES: Dict[str, str] = {
     "operations": "Operations staff — shipments, tracking, fulfilment, support",
     "finance": "Finance staff — payments, wallet, settlements",
     "crm": "CRM staff — leads, accounts, support",
+    "marketing": "Marketing & CRM staff — leads, marketing campaigns, content, coupons",
     "driver": "Delivery / pickup executive — field operations",
     "pickup_executive": "Pickup executive — field operations",
     "hub_manager": "Hub manager — manages staff and shipments for their assigned hub",
@@ -160,6 +162,10 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
     "crm": [
         "crm.view", "crm.manage", "users.view",
         "support.view", "support.respond", "reports.view",
+    ],
+    "marketing": [
+        "crm.view", "crm.manage", "users.view",
+        "coupons.manage", "support.view", "support.respond", "reports.view",
     ],
     "driver": [
         "shipments.view", "tracking.view", "tracking.update", "fulfilment.manage",

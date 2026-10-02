@@ -149,6 +149,14 @@ export const adminApi = {
         body: JSON.stringify(data),
     }),
     getUsers: (skip = 0, limit = 50, kyc_status) => request(`/api/admin/users?skip=${skip}&limit=${limit}${kyc_status ? `&kyc_status=${kyc_status}` : ''}`),
+    createStaffUser: (data) => request('/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateUser: (id, data) => request(`/api/admin/users/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
     getAddresses: (skip = 0, limit = 100) => request(`/api/admin/addresses?skip=${skip}&limit=${limit}`),
     getReportsOverview: () => request('/api/admin/reports/overview'),
     getDayEndReport: (date) => request(`/api/admin/reports/day-end?date=${encodeURIComponent(date)}`),

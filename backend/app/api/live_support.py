@@ -49,7 +49,7 @@ router = APIRouter(prefix="/support/live", tags=["live-support"])
 # Helpers
 # ---------------------------------------------------------------------------
 def _is_staff(db: Session, user: User) -> bool:
-    if user.role in ("superadmin", "admin", "operations", "crm", "support"):
+    if user.role in ("superadmin", "admin", "operations", "crm", "marketing", "finance", "hub_manager", "support"):
         return True
     if user.role == "customer":
         return False

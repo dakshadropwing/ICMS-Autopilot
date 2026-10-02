@@ -412,7 +412,7 @@ def list_all_tickets_admin(
     category: Optional[str] = None,
     priority: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive", "operations", "crm")),
+    current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive", "operations", "crm", "marketing")),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: list customer support tickets for the current tenant, with filters."""
@@ -433,7 +433,7 @@ def update_ticket_status_admin(
     ticket_id: int,
     body: StatusUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive", "operations", "crm")),
+    current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive", "operations", "crm", "marketing")),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: update status of a support ticket within the current tenant."""

@@ -1,7 +1,7 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut } from './types';
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
@@ -100,7 +100,9 @@ export declare const adminApi: {
     }>;
     setAWB: (id: number, data: AWBUpdate) => Promise<ShipmentOut>;
     updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
-    getUsers: (skip?: number, limit?: number, kyc_status?: string) => Promise<any[]>;
+    getUsers: (skip?: number, limit?: number, kyc_status?: string) => Promise<UserOut[]>;
+    createStaffUser: (data: StaffCreatePayload) => Promise<UserOut>;
+    updateUser: (id: number, data: StaffUpdatePayload) => Promise<UserOut>;
     getAddresses: (skip?: number, limit?: number) => Promise<SavedAddress[]>;
     getReportsOverview: () => Promise<ReportsOverview>;
     getDayEndReport: (date: string) => Promise<DayEndReport>;

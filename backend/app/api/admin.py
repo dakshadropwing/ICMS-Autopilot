@@ -45,14 +45,15 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 # The role column is free text and was never validated, so a typo (or a
 # deliberate value) could lock an account out of every endpoint silently.
 VALID_ROLES = {
-    "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm",
-    "hub_manager",
+    "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm", "marketing",
+    "hub_manager", "vendor",
 }
 
-ADMIN_ROLES = ("superadmin", "admin", "operations", "crm")
-OPS_ROLES = ("superadmin", "admin", "operations")
+ADMIN_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance", "hub_manager")
+OPS_ROLES = ("superadmin", "admin", "operations", "hub_manager")
 FINANCE_ROLES = ("superadmin", "admin", "finance")
-STATS_ROLES = ("superadmin", "admin", "operations")
+STATS_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
+REPORTS_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
 ASSIGNABLE_RIDER_ROLES = ("pickup_executive", "driver", "operations", "admin", "staff")
 
 
@@ -568,7 +569,22 @@ def update_user(
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
-    before = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
+    before = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active"))
+
+    if body.email is not None:
+        new_email = body.email.lower().strip()
+        if new_email != user.email:
+            existing = db.query(User).filter(User.email == new_email).first()
+            if existing and existing.id != user.id:
+                raise HTTPException(status_code=400, detail="Email already in use by another account")
+            user.email = new_email
+
+    if body.password is not None and body.password.strip():
+        try:
+            validate_password_strength(body.password)
+        except PasswordStrengthError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        user.hashed_password = get_password_hash(body.password)
 
     if body.full_name is not None:
         user.full_name = body.full_name
@@ -579,12 +595,12 @@ def update_user(
     if body.is_active is not None:
         user.is_active = body.is_active
 
-    after = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
-    if before != after:
+    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active"))
+    if before != after or (body.password is not None and body.password.strip()):
         audit_service.record(
             db, action="user.update", actor=current_user,
             entity_type="user", entity_id=user.id,
-            old_value=before, new_value=after,
+            old_value=before, new_value={**after, "password_changed": bool(body.password and body.password.strip())},
         )
 
     db.commit()
@@ -739,7 +755,7 @@ def _period_cutoff(period: str) -> Optional[datetime.datetime]:
 @router.get("/reports/overview")
 def reports_overview(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return high-level KPIs for the admin dashboard (tenant-scoped)."""
@@ -867,7 +883,7 @@ def reports_overview(
 def reports_day_end(
     date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Operational summary for one IST calendar day (tenant-scoped)."""
@@ -1044,7 +1060,7 @@ def reports_shipments(
     from_date: Optional[str] = Query(default=None),
     to_date: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return per-country, per-courier, per-status aggregates and orders for a time period or date range (tenant-scoped)."""

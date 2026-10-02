@@ -30,9 +30,9 @@ from app.services.release_service import evaluate_release_gate, override_release
 
 router = APIRouter(prefix="/shipments", tags=["fulfilment"])
 
-OPS_ROLES = ("superadmin", "operations", "admin")
-FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver", "admin")
-FINANCE_ROLES = ("superadmin", "finance", "admin")
+OPS_ROLES = ("superadmin", "operations", "admin", "hub_manager")
+FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver", "admin", "hub_manager")
+FINANCE_ROLES = ("superadmin", "finance", "admin", "hub_manager", "operations")
 
 
 # --------------------------------------------------------------------------

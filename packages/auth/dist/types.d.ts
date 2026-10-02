@@ -3,7 +3,7 @@
  *
  * These are shared across all apps (super-admin, admin, customer-portal, delivery, mobile)
  */
-export type UserRole = 'superadmin' | 'admin' | 'finance' | 'operations' | 'pickup_executive' | 'delivery_executive' | 'customer' | 'viewer';
+export type UserRole = 'superadmin' | 'admin' | 'finance' | 'operations' | 'marketing' | 'crm' | 'hub_manager' | 'pickup_executive' | 'delivery_executive' | 'driver' | 'customer' | 'viewer';
 export type AuthToken = {
     access_token: string;
     refresh_token?: string;

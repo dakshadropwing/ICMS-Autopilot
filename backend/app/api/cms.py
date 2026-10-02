@@ -87,11 +87,13 @@ def get_public_page_by_slug(slug: str, request: Request, preview: bool = False, 
     return page
 
 
+_CMS_ADMIN_ROLES = ("admin", "superadmin", "crm", "marketing")
+
 @router.get("/pages", response_model=List[CmsPageOut])
 def get_pages(
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: List all pages for the tenant."""
     return db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id).all()
@@ -102,7 +104,7 @@ def create_page(
     payload: CmsPageCreate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: Create a new CMS page."""
     existing = db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.slug == payload.slug).first()
@@ -125,7 +127,7 @@ def update_page(
     payload: CmsPageUpdate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: Update a CMS page."""
     page = db.query(CmsPage).filter(CmsPage.id == page_id, CmsPage.tenant_id == tenant_id).first()
@@ -145,7 +147,7 @@ def delete_page(
     page_id: int,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: Delete a CMS page and its sections."""
     page = db.query(CmsPage).filter(CmsPage.id == page_id, CmsPage.tenant_id == tenant_id).first()
@@ -162,7 +164,7 @@ def add_section(
     payload: CmsSectionCreate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: Add a section to a page."""
     page = db.query(CmsPage).filter(CmsPage.id == page_id, CmsPage.tenant_id == tenant_id).first()
@@ -186,7 +188,7 @@ def update_section(
     payload: CmsSectionUpdate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: Update a section."""
     section = db.query(CmsSection).filter(CmsSection.id == section_id, CmsSection.tenant_id == tenant_id).first()
@@ -206,7 +208,7 @@ def delete_section(
     section_id: int,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
     """Admin: Delete a section."""
     section = db.query(CmsSection).filter(CmsSection.id == section_id, CmsSection.tenant_id == tenant_id).first()

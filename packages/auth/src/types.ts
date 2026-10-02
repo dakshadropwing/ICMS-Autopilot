@@ -9,8 +9,12 @@ export type UserRole =
   | 'admin'
   | 'finance'
   | 'operations'
+  | 'marketing'
+  | 'crm'
+  | 'hub_manager'
   | 'pickup_executive'
   | 'delivery_executive'
+  | 'driver'
   | 'customer'
   | 'viewer';
 
