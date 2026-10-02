@@ -59,6 +59,7 @@ import {
   Copy,
   KeyRound,
   Key,
+  Building2,
 } from 'lucide-react';
 import DashboardSection from './components/DashboardSection';
 import PageIntro from './components/PageIntro';
@@ -191,6 +192,9 @@ interface AdminUser {
   full_name: string | null;
   phone: string | null;
   role: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
+  hub_code?: string | null;
   is_active: boolean;
   is_verified: boolean;
   created_at: string;
@@ -639,12 +643,23 @@ function SetAWBModal({
 
 // ─── Assign Pickup Modal ──────────────────────────────────────────────────────
 
+interface PickupPartnerItem {
+  id: number;
+  full_name?: string;
+  email: string;
+  phone?: string;
+  role: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
+  hub_code?: string | null;
+}
+
 export function AssignPickupModal({
   shipment, onClose, onDone,
 }: {
   shipment: AdminShipment; onClose: () => void; onDone: () => void;
 }) {
-  const [partners, setPartners] = useState<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>([]);
+  const [partners, setPartners] = useState<PickupPartnerItem[]>([]);
   const [loadingPartners, setLoadingPartners] = useState(true);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string>('');
   const [customName, setCustomName] = useState('');
@@ -658,13 +673,18 @@ export function AssignPickupModal({
 
   useEffect(() => {
     let mounted = true;
-    apiFetch<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>('/api/admin/pickup-partners')
+    apiFetch<PickupPartnerItem[]>(`/api/admin/pickup-partners?shipment_id=${shipment.id}`)
       .then((data) => {
         if (!mounted) return;
         const list = data || [];
         setPartners(list);
         if (list.length > 0) {
-          setSelectedPartnerId(String(list[0].id));
+          // If shipment already has an assigned rider in list, select that, otherwise select first prioritized hub rider
+          if (shipment.assigned_rider_id && list.some(p => p.id === shipment.assigned_rider_id)) {
+            setSelectedPartnerId(String(shipment.assigned_rider_id));
+          } else {
+            setSelectedPartnerId(String(list[0].id));
+          }
         } else {
           setSelectedPartnerId('custom');
         }
@@ -678,7 +698,7 @@ export function AssignPickupModal({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [shipment.id, shipment.assigned_rider_id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -735,8 +755,15 @@ export function AssignPickupModal({
             {shipment.status}
           </span>
         </div>
-        <div className="text-gray-600">
-          <b>Pickup:</b> {shipment.sender_address || shipment.sender_city || 'Origin'} ➔ <b>Destination:</b> {shipment.receiver_country}
+        <div className="text-gray-600 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <b>Pickup:</b> {shipment.sender_address || shipment.sender_city || 'Origin'} ➔ <b>Destination:</b> {shipment.receiver_country}
+          </div>
+          {shipment.sender_city && (
+            <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded">
+              Hub Location: {shipment.sender_city}
+            </span>
+          )}
         </div>
       </div>
 
@@ -744,7 +771,7 @@ export function AssignPickupModal({
         {/* Pickup Partner Dropdown */}
         <div>
           <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-            Select Tenant Pickup Partner *
+            Select Tenant Pickup Partner (Prioritized by Nearest Hub) *
           </label>
           {loadingPartners ? (
             <div className="flex items-center gap-2 text-xs text-gray-500 py-2">
@@ -762,7 +789,9 @@ export function AssignPickupModal({
               )}
               {partners.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.full_name ? `${p.full_name} (${p.email})` : p.email} — {p.phone ? p.phone : 'Field Executive'} [{p.role.replace('_', ' ').toUpperCase()}]
+                  {p.full_name ? `${p.full_name} (${p.email})` : p.email}
+                  {p.hub_name ? ` — Hub: ${p.hub_name} (${p.hub_code || 'HUB'})` : ' — [No Hub Assigned]'}
+                  {p.phone ? ` • ${p.phone}` : ''}
                 </option>
               ))}
               <option value="custom">➕ Assign Other / External Partner Name…</option>
@@ -869,13 +898,23 @@ function CreateStaffModal({
 }: {
   onClose: () => void; onDone: () => void;
 }) {
-  const [form, setForm] = useState({ email: '', password: '', full_name: '', phone: '', role: 'operations' });
+  const [form, setForm] = useState({
+    email: '', password: '', full_name: '', phone: '', role: 'operations',
+    hub_id: null as number | null,
+  });
+  const [hubs, setHubs] = useState<Array<{ id: number; name: string; code: string; city: string }>>([]);
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [createdInfo, setCreatedInfo] = useState<{ email: string; password: string; role: string } | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    apiFetch<Array<{ id: number; name: string; code: string; city: string }>>('/api/hubs')
+      .then((data) => setHubs(data || []))
+      .catch(() => {});
+  }, []);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -944,6 +983,7 @@ function CreateStaffModal({
           full_name: form.full_name.trim() || null,
           phone: form.phone.trim() || null,
           role: form.role,
+          hub_id: form.hub_id ? Number(form.hub_id) : null,
         }),
       });
       setCreatedInfo({
@@ -1189,6 +1229,27 @@ function CreateStaffModal({
           )}
         </div>
 
+        <div>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+            Assigned Hub (Optional / Required for Hub Staff & Riders)
+          </label>
+          <select
+            value={form.hub_id ?? ''}
+            onChange={(e) => setForm((f) => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+          >
+            <option value="">No specific hub / Organisation-wide</option>
+            {hubs.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name} ({h.code}) — {h.city}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-gray-500 mt-1">
+            Pickup executives and riders attached to this hub are prioritised during auto & manual assignment for shipments in this city/hub.
+          </p>
+        </div>
+
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
             <AlertCircle size={14} className="shrink-0" />
@@ -1231,8 +1292,10 @@ function EditStaffModal({
     full_name: user.full_name ?? '',
     phone: user.phone ?? '',
     role: user.role,
+    hub_id: user.hub_id ?? null as number | null,
     is_active: user.is_active,
   });
+  const [hubs, setHubs] = useState<Array<{ id: number; name: string; code: string; city: string }>>([]);
   const [changePassword, setChangePassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1240,6 +1303,12 @@ function EditStaffModal({
   const [error, setError] = useState('');
   const [successInfo, setSuccessInfo] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    apiFetch<Array<{ id: number; name: string; code: string; city: string }>>('/api/hubs')
+      .then((data) => setHubs(data || []))
+      .catch(() => {});
+  }, []);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -1303,6 +1372,7 @@ function EditStaffModal({
         full_name: form.full_name.trim() || null,
         phone: form.phone.trim() || null,
         role: form.role,
+        hub_id: form.hub_id ? Number(form.hub_id) : null,
         is_active: form.is_active,
       };
 
@@ -1550,6 +1620,27 @@ function EditStaffModal({
               <strong className="text-gray-700">Access Scope:</strong> {ROLE_DESCRIPTIONS[form.role]}
             </p>
           )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+            Assigned Hub
+          </label>
+          <select
+            value={form.hub_id ?? ''}
+            onChange={(e) => setForm((f) => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+          >
+            <option value="">No specific hub / Organisation-wide</option>
+            {hubs.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name} ({h.code}) — {h.city}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-gray-500 mt-1">
+            Staff and pickup executives attached to this hub handle pickups and operations specifically for this region.
+          </p>
         </div>
 
         <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl">
@@ -3060,6 +3151,7 @@ export function StaffSection() {
                         <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
+                        <th>Assigned Hub</th>
                         <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-hover)]">
                           Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
@@ -3108,6 +3200,7 @@ export function StaffSection() {
                             {STAFF_ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
                           </select>
                         </th>
+                        <th className="p-1.5"></th>
                         <th className="p-1.5">
                           <select
                             value={colFilters.status}
@@ -3130,6 +3223,17 @@ export function StaffSection() {
                           <td className="text-gray-600">{u.full_name ?? '—'}</td>
                           <td className="text-gray-600">{u.phone ?? '—'}</td>
                           <td><RoleBadge role={u.role} /></td>
+                          <td>
+                            {u.hub_name ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md">
+                                <Building2 size={11} className="text-sky-600 shrink-0" />
+                                <span>{u.hub_name}</span>
+                                <span className="text-[10px] text-sky-500 font-mono">({u.hub_code})</span>
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400">—</span>
+                            )}
+                          </td>
                           <td>
                             <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
                               {u.is_active ? 'Active' : 'Inactive'}

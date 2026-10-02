@@ -100,6 +100,26 @@ class StatusUpdate(BaseModel):
     location: Optional[str] = None
     source: Optional[str] = "Operations"
 
+    @field_validator("status", mode="before")
+    @classmethod
+    def normalize_status(cls, v):
+        if isinstance(v, str):
+            mapping = {
+                "received_hub": "hub_received",
+                "awb_generated": "awb_assigned",
+                "vendor_allocated": "carrier_handed_over",
+                "dispatched": "carrier_handed_over",
+                "manifested": "carrier_handed_over",
+                "customs_in_transit": "in_transit",
+                "exception": "held_customs",
+                "in_review": "docs_verified",
+                "assigned": "pickup_assigned",
+                "pickupAssigned": "pickup_assigned",
+                "outForDelivery": "out_for_delivery",
+            }
+            return mapping.get(v, v)
+        return v
+
 
 class AWBUpdate(BaseModel):
     # Omit to have the server allocate one.

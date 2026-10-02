@@ -14,6 +14,8 @@ class UserOut(BaseModel):
     is_verified: bool
     tracking_alerts: Optional[bool] = True
     hub_id: Optional[int] = None
+    hub_name: Optional[str] = None
+    hub_code: Optional[str] = None
     vehicle_type: Optional[str] = None
     vehicle_number: Optional[str] = None
     licence_number: Optional[str] = None

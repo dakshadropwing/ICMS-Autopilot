@@ -22,6 +22,8 @@ interface PE {
   phone: string | null;
   role: string;
   hub_id?: number | null;
+  hub_name?: string | null;
+  hub_code?: string | null;
   is_active: boolean;
   is_verified: boolean;
   created_at: string;
@@ -102,12 +104,20 @@ function PEModal({
     email: pe?.email ?? '',
     phone: pe?.phone ?? '',
     role: pe?.role ?? 'pickup_executive',
+    hub_id: pe?.hub_id ?? (null as number | null),
     password: '',
     is_active: pe?.is_active ?? true,
   });
+  const [hubs, setHubs] = useState<Array<{ id: number; name: string; code: string; city: string }>>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiFetch<Array<{ id: number; name: string; code: string; city: string }>>('/api/hubs')
+      .then((data) => setHubs(data || []))
+      .catch(() => {});
+  }, []);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -175,6 +185,7 @@ function PEModal({
             full_name: form.full_name.trim() || undefined,
             phone: form.phone.trim() || undefined,
             role: form.role,
+            hub_id: form.hub_id ? Number(form.hub_id) : null,
             is_active: form.is_active,
           }),
         });
@@ -188,6 +199,7 @@ function PEModal({
             full_name: form.full_name.trim() || undefined,
             phone: form.phone.trim() || undefined,
             role: form.role,
+            hub_id: form.hub_id ? Number(form.hub_id) : null,
           }),
         });
       }
@@ -324,6 +336,24 @@ function PEModal({
                   <span>{fieldErrors.role}</span>
                 </p>
               )}
+            </div>
+
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Assigned Logistics Hub (For Auto-Assign & Proximity)
+              </label>
+              <select
+                value={form.hub_id ?? ''}
+                onChange={e => setForm(f => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20 bg-white font-medium"
+              >
+                <option value="">Unassigned Hub (Global / Freelance Partner)</option>
+                {hubs.map(h => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} ({h.code}) — {h.city}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {!pe && (

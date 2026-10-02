@@ -180,10 +180,12 @@ class AssignPickupIn(BaseModel):
 @router.get("/pickup-partners", response_model=List[UserOut])
 @router.get("/riders", response_model=List[UserOut])
 def list_pickup_partners(
+    hub_id: Optional[int] = None,
+    shipment_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
 ):
-    """Return all active pickup executives, riders, drivers, and operations staff for the tenant."""
+    """Return all active pickup executives, riders, drivers, and operations staff for the tenant, optionally filtered or prioritized by hub."""
     q = db.query(User).filter(
         User.role.in_(ASSIGNABLE_RIDER_ROLES),
         User.is_active.is_(True),
@@ -192,7 +194,27 @@ def list_pickup_partners(
         q = q.filter(
             (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
         )
-    return q.order_by(User.full_name.asc(), User.id.asc()).all()
+    if hub_id is not None:
+        q = q.filter(User.hub_id == hub_id)
+
+    riders = q.all()
+
+    target_hub_id = hub_id
+    if shipment_id is not None:
+        shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        if shipment and shipment.hub_id:
+            target_hub_id = shipment.hub_id
+
+    for r in riders:
+        if r.hub:
+            r.hub_name = r.hub.name
+            r.hub_code = r.hub.code
+
+    def sort_key(r: User):
+        hub_match = 0 if (target_hub_id is not None and r.hub_id == target_hub_id) else 1
+        return (hub_match, r.hub_id or 99999, r.full_name or r.email)
+
+    return sorted(riders, key=sort_key)
 
 
 @router.get("/pickup-partners/suggest")
@@ -514,6 +536,10 @@ def create_staff_user(
         phone=body.phone,
         role=body.role,
         tenant_id=tenant_id,  # Assign to current admin's tenant
+        hub_id=body.hub_id,
+        is_on_duty=body.is_on_duty if body.is_on_duty is not None else True,
+        current_lat=body.current_lat,
+        current_lng=body.current_lng,
         is_active=True,
         is_verified=True,
     )
@@ -522,10 +548,13 @@ def create_staff_user(
     audit_service.record(
         db, action="user.create", actor=current_user,
         entity_type="user", entity_id=user.id,
-        new_value={"email": user.email, "role": user.role},
+        new_value={"email": user.email, "role": user.role, "hub_id": user.hub_id},
     )
     db.commit()
     db.refresh(user)
+    if user.hub:
+        user.hub_name = user.hub.name
+        user.hub_code = user.hub.code
     return user
 
 
@@ -569,7 +598,7 @@ def update_user(
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
-    before = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active"))
+    before = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id"))
 
     if body.email is not None:
         new_email = body.email.lower().strip()
@@ -594,8 +623,16 @@ def update_user(
         user.role = body.role
     if body.is_active is not None:
         user.is_active = body.is_active
+    if body.hub_id is not None:
+        user.hub_id = body.hub_id if body.hub_id > 0 else None
+    if body.is_on_duty is not None:
+        user.is_on_duty = body.is_on_duty
+    if body.current_lat is not None:
+        user.current_lat = body.current_lat
+    if body.current_lng is not None:
+        user.current_lng = body.current_lng
 
-    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active"))
+    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id"))
     if before != after or (body.password is not None and body.password.strip()):
         audit_service.record(
             db, action="user.update", actor=current_user,
