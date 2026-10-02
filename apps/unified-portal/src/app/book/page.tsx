@@ -1803,17 +1803,32 @@ function BookContent() {
                           </div>
                         </div>
 
-                        {/* City & State */}
+                        {/* City & State (Locked based on PIN code resolution) */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
-                            <label className={LABEL}>City / District (Auto) *</label>
-                            <input
-                              required={!senderAddressPending}
-                              value={sender.city}
-                              onChange={e => setS('city', e.target.value)}
-                              className={fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID}
-                              placeholder="e.g. Chennai"
-                            />
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>City / District (Locked by PIN) *</label>
+                              {Boolean(pincodeResolvedMsg && sender.city) && (
+                                <span className="text-[10px] text-brand font-bold flex items-center gap-1 bg-brand-light px-1.5 py-0.2 rounded border border-brand/20">
+                                  <Lock size={10} /> Auto-Locked
+                                </span>
+                              )}
+                            </div>
+                            <div className="relative">
+                              <input
+                                required={!senderAddressPending}
+                                value={sender.city}
+                                readOnly={Boolean(pincodeResolvedMsg && sender.city)}
+                                onChange={e => setS('city', e.target.value)}
+                                className={`${fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID} ${
+                                  pincodeResolvedMsg && sender.city ? 'bg-gray-50 text-gray-700 font-bold border-gray-200 cursor-not-allowed pr-8' : ''
+                                }`}
+                                placeholder="e.g. Chennai"
+                              />
+                              {Boolean(pincodeResolvedMsg && sender.city) && (
+                                <Lock size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                              )}
+                            </div>
                             {fieldErrors.sender_city && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_city}
@@ -1821,18 +1836,34 @@ function BookContent() {
                             )}
                           </div>
                           <div>
-                            <label className={LABEL}>State / UT *</label>
-                            <select
-                              value={sender.state}
-                              onChange={e => setS('state', e.target.value)}
-                              className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
-                              required={!senderAddressPending}
-                            >
-                              <option value="">Select State / UT</option>
-                              {INDIAN_STATES.map(s => (
-                                <option key={s} value={s}>{s}</option>
-                              ))}
-                            </select>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>State / UT (Locked by PIN) *</label>
+                              {Boolean(pincodeResolvedMsg && sender.state) && (
+                                <span className="text-[10px] text-brand font-bold flex items-center gap-1 bg-brand-light px-1.5 py-0.2 rounded border border-brand/20">
+                                  <Lock size={10} /> Auto-Locked
+                                </span>
+                              )}
+                            </div>
+                            <div className="relative">
+                              {Boolean(pincodeResolvedMsg && sender.state) ? (
+                                <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-700">
+                                  <span>{sender.state}</span>
+                                  <Lock size={12} className="text-gray-400" />
+                                </div>
+                              ) : (
+                                <select
+                                  value={sender.state}
+                                  onChange={e => setS('state', e.target.value)}
+                                  className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
+                                  required={!senderAddressPending}
+                                >
+                                  <option value="">Select State / UT</option>
+                                  {INDIAN_STATES.map(s => (
+                                    <option key={s} value={s}>{s}</option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
                             {fieldErrors.sender_state && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_state}

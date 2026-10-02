@@ -10,8 +10,9 @@
  */
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Globe, Loader2, User, X } from 'lucide-react';
+import { Globe, Loader2, User, X, Lock, CheckCircle2 } from 'lucide-react';
 import { addressesApi, SavedAddress, SavedAddressCreate } from '@/lib/api';
+import { lookupIndianPincode, lookupGlobalPostalCode } from '@/lib/pincode';
 
 type AddressType = 'sender' | 'receiver';
 
@@ -51,6 +52,8 @@ function blankForm(initial?: SavedAddressInitial): SavedAddressCreate & { addres
 
 export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAddressModalProps) {
   const [form, setForm] = useState(() => blankForm(initial));
+  const [pincodeLoading, setPincodeLoading] = useState(false);
+  const [pincodeResolvedMsg, setPincodeResolvedMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -60,8 +63,47 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
   useEffect(() => {
     setForm(blankForm(initial));
     setError('');
+    setPincodeResolvedMsg('');
+    if (initial?.pincode && initial?.city && initial?.state) {
+      setPincodeResolvedMsg(`✓ Verified: ${initial.city}, ${initial.state}`);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
+
+  const handlePincodeChange = async (rawPincode: string) => {
+    const isIndia = (form.country || '').toLowerCase() === 'india' || form.address_type === 'sender';
+    const clean = isIndia ? rawPincode.replace(/\D/g, '').slice(0, 6) : rawPincode.slice(0, 12);
+    setForm(f => ({ ...f, pincode: clean }));
+
+    if (isIndia && clean.length === 6) {
+      setPincodeLoading(true);
+      try {
+        const res = await lookupIndianPincode(clean);
+        if (res.valid) {
+          setForm(f => ({ ...f, city: res.city, state: res.state }));
+          setPincodeResolvedMsg(`✓ Verified: ${res.city}, ${res.state}`);
+          setError('');
+        } else {
+          setPincodeResolvedMsg('');
+          setError('Invalid or unserviceable Indian PIN code.');
+        }
+      } catch {
+        setPincodeResolvedMsg('');
+      } finally {
+        setPincodeLoading(false);
+      }
+    } else if (!isIndia && clean.length >= 3 && form.country) {
+      try {
+        const res = await lookupGlobalPostalCode(clean, form.country);
+        if (res.valid && (res.city || res.state)) {
+          setForm(f => ({ ...f, city: res.city || f.city, state: res.state || f.state }));
+          setPincodeResolvedMsg(`✓ Found: ${[res.city, res.state].filter(Boolean).join(', ')}`);
+        }
+      } catch {}
+    } else {
+      setPincodeResolvedMsg('');
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -186,40 +228,78 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">City *</label>
-              <input
-                type="text"
-                required
-                placeholder={form.address_type === 'receiver' ? 'e.g. New York' : 'e.g. Chennai'}
-                value={form.city}
-                onChange={e => setForm({ ...form, city: e.target.value })}
-                className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">State / Province *</label>
-              <input
-                type="text"
-                required
-                placeholder={form.address_type === 'receiver' ? 'e.g. NY' : 'e.g. Tamil Nadu'}
-                value={form.state || ''}
-                onChange={e => setForm({ ...form, state: e.target.value })}
-                className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">
-                {form.address_type === 'receiver' ? 'Postal / ZIP Code *' : 'Pincode *'}
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider">
+                  {form.address_type === 'receiver' ? 'Postal / ZIP Code *' : 'Pincode *'}
+                </label>
+                {pincodeLoading && <Loader2 size={11} className="animate-spin text-brand" />}
+              </div>
               <input
                 type="text"
                 required
                 maxLength={12}
                 placeholder={form.address_type === 'receiver' ? 'e.g. 10001' : 'e.g. 600032'}
                 value={form.pincode || ''}
-                onChange={e => setForm({ ...form, pincode: e.target.value })}
+                onChange={e => handlePincodeChange(e.target.value)}
                 className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
               />
+              {pincodeResolvedMsg && (
+                <p className="text-[10px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
+                  <CheckCircle2 size={10} /> {pincodeResolvedMsg}
+                </p>
+              )}
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider">City *</label>
+                {Boolean(pincodeResolvedMsg && form.city) && (
+                  <span className="text-[10px] text-gray-400 font-medium flex items-center gap-0.5">
+                    <Lock size={10} /> Locked
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  readOnly={Boolean(pincodeResolvedMsg && form.city && form.address_type === 'sender')}
+                  placeholder={form.address_type === 'receiver' ? 'e.g. New York' : 'e.g. Chennai'}
+                  value={form.city}
+                  onChange={e => setForm({ ...form, city: e.target.value })}
+                  className={`w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink ${
+                    pincodeResolvedMsg && form.city && form.address_type === 'sender' ? 'bg-gray-50 text-gray-700 cursor-not-allowed pr-8' : ''
+                  }`}
+                />
+                {Boolean(pincodeResolvedMsg && form.city && form.address_type === 'sender') && (
+                  <Lock size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                )}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider">State *</label>
+                {Boolean(pincodeResolvedMsg && form.state) && (
+                  <span className="text-[10px] text-gray-400 font-medium flex items-center gap-0.5">
+                    <Lock size={10} /> Locked
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  readOnly={Boolean(pincodeResolvedMsg && form.state && form.address_type === 'sender')}
+                  placeholder={form.address_type === 'receiver' ? 'e.g. NY' : 'e.g. Tamil Nadu'}
+                  value={form.state || ''}
+                  onChange={e => setForm({ ...form, state: e.target.value })}
+                  className={`w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink ${
+                    pincodeResolvedMsg && form.state && form.address_type === 'sender' ? 'bg-gray-50 text-gray-700 cursor-not-allowed pr-8' : ''
+                  }`}
+                />
+                {Boolean(pincodeResolvedMsg && form.state && form.address_type === 'sender') && (
+                  <Lock size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                )}
+              </div>
             </div>
           </div>
 
