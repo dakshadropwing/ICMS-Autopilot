@@ -992,7 +992,7 @@ def reports_day_end(
 
     pickups_list = []
     for idx, s in enumerate(day_shipments, start=1):
-        is_cash = (s.payment_mode == "cash_on_pickup")
+        is_cash = (s.payment_mode in ("cash_on_pickup", "pay_on_pickup"))
         is_paid = (s.payment_status == "paid")
         amt = float(s.total_price or 0.0)
 

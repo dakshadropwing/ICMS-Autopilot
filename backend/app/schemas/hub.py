@@ -32,6 +32,8 @@ class HubOut(BaseModel):
     serviceable_pincodes: Optional[str] = None
     daily_capacity: Optional[int] = None
     operating_hours: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     is_active: bool
     created_at: Optional[datetime.datetime] = None
     updated_at: Optional[datetime.datetime] = None
@@ -57,6 +59,8 @@ class HubCreate(BaseModel):
     serviceable_pincodes: Optional[str] = None
     daily_capacity: Optional[int] = Field(None, ge=0)
     operating_hours: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
 
 class HubUpdate(BaseModel):
@@ -70,6 +74,8 @@ class HubUpdate(BaseModel):
     serviceable_pincodes: Optional[str] = None
     daily_capacity: Optional[int] = Field(None, ge=0)
     operating_hours: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     is_active: Optional[bool] = None
 
 

@@ -125,6 +125,7 @@ class Shipment(Base):
     # Rider assignment
     assigned_rider_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     assigned_at = Column(DateTime, nullable=True)
+    assignment_pending_reason = Column(String, nullable=True)
 
     # Pickup OTP customer confirmation code (Physical handover authorization)
     pickup_otp_hash = Column(String, nullable=True)

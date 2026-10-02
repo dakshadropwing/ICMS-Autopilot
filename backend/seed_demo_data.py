@@ -2,25 +2,32 @@
 UniEx ICMS — Comprehensive Demo & Seed Data Generator
 
 Populates relational, realistic demo data across all system entities:
-- Staff & Customer Users with hashed passwords
-- Address book & KYC documents
-- Shipments distributed across the complete 14-stage lifecycle:
-  booked, pickup_assigned, picked_up, received_hub, weight_verified,
-  awb_generated, vendor_allocated, dispatched, in_transit,
-  customs_cleared, out_for_delivery, delivered, ndr, cancelled
-- Chronological, realistic tracking events for each shipment
-- Cash transactions & delivery milestone records
+- Hubs with real geographic coordinates across multiple cities (Chennai, Bengaluru, Mumbai, Hyderabad)
+- Staff across all RBAC roles (superadmin, admin, operations, finance, crm, marketing, content, support, driver, pickup_executive, hub_manager)
+- Pickup executives with varied on-duty / active statuses, open loads, and hub mappings
+- Customer accounts with varied prepaid wallet balances & saved address books
+- Shipments distributed across the complete 12-stage canonical lifecycle + NDR + RTO + Pay on Pickup
+- Proof of Delivery (POD) & Non-Delivery Report (NDR) records
+- KYC documents, CRM leads, Support tickets, Blog posts, CMS content, and Staff incentives
 """
 import os
+import sys
 import datetime
 import random
+import json
 from sqlalchemy.orm import Session
+
+# Add backend directory to sys.path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.core.config import settings
 from app.database import engine, SessionLocal, Base
 from app.core.security import get_password_hash
-import app.models  # Load all SQLAlchemy models
+from app.core.rbac import ensure_rbac_seeded
+import app.models
 
+from app.models.tenant import Tenant
+from app.models.hub import Hub
 from app.models.user import User
 from app.models.address import Address
 from app.models.kyc import KYCDocument
@@ -28,384 +35,662 @@ from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.cash import CashTransaction
 from app.models.delivery import ProofOfDelivery, NonDeliveryReport
+from app.models.wallet import WalletAccount, WalletTransaction
+from app.models.crm import CRMLead, CRMActivity
+from app.models.support import SupportTicket
+from app.models.blog import BlogPost
+from app.models.cms import CmsPage, CmsSection
+from app.models.incentive import StaffIncentive
 
 DEFAULT_PASSWORD = "admin123456"
 
-# ─── Data Definitions ──────────────────────────────────────────────────────────
-
-STAFF_USERS = [
-    {"email": "superadmin@uniex.in", "full_name": "Santhosh V (Super Admin)", "role": "superadmin", "phone": "+91 98765 00001"},
-    {"email": "admin@uniex.in", "full_name": "Arun Prakash (Admin)", "role": "admin", "phone": "+91 98765 00002"},
-    {"email": "pickup1@uniex.in", "full_name": "Karthik Raja (Pickup Exec 1)", "role": "pickup_executive", "phone": "+91 98765 00005"},
-    {"email": "pickup2@uniex.in", "full_name": "Suresh Kumar (Pickup Exec 2)", "role": "pickup_executive", "phone": "+91 98765 00006"},
+# ─── Hub Definitions ──────────────────────────────────────────────────────────
+HUBS_DATA = [
+    {
+        "id": 1,
+        "name": "Chennai Central Hub",
+        "code": "CHE01",
+        "address": "No. 12 Anna Salai, Guindy Industrial Estate",
+        "city": "Chennai",
+        "state": "Tamil Nadu",
+        "pincode": "600032",
+        "latitude": 13.0067,
+        "longitude": 80.2030,
+        "phone": "+91 44 2250 1100",
+        "serviceable_pincodes": "600001,600002,600003,600004,600028,600032,600040,600042,600096",
+        "daily_capacity": 500,
+        "operating_hours": "08:00 - 21:00",
+        "is_active": True,
+    },
+    {
+        "id": 2,
+        "name": "Bengaluru Airport Hub",
+        "code": "BLR01",
+        "address": "Cargo Village, Kempegowda International Airport",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "pincode": "560300",
+        "latitude": 13.1986,
+        "longitude": 77.7066,
+        "phone": "+91 80 2856 2200",
+        "serviceable_pincodes": "560001,560002,560003,560025,560034,560037,560100,560300",
+        "daily_capacity": 400,
+        "operating_hours": "08:00 - 22:00",
+        "is_active": True,
+    },
+    {
+        "id": 3,
+        "name": "Mumbai Coastal Hub",
+        "code": "BOM01",
+        "address": "Sahar Cargo Complex, Andheri East",
+        "city": "Mumbai",
+        "state": "Maharashtra",
+        "pincode": "400099",
+        "latitude": 19.0990,
+        "longitude": 72.8745,
+        "phone": "+91 22 2682 3300",
+        "serviceable_pincodes": "400001,400002,400050,400076,400099",
+        "daily_capacity": 600,
+        "operating_hours": "07:00 - 23:00",
+        "is_active": True,
+    },
+    {
+        "id": 4,
+        "name": "Hyderabad Transit Hub (Zero Riders)",
+        "code": "HYD01",
+        "address": "Shamshabad Air Cargo Complex",
+        "city": "Hyderabad",
+        "state": "Telangana",
+        "pincode": "500409",
+        "latitude": 17.2403,
+        "longitude": 78.4294,
+        "phone": "+91 40 2400 4400",
+        "serviceable_pincodes": "500001,500002,500081,500409",
+        "daily_capacity": 250,
+        "operating_hours": "09:00 - 18:00",
+        "is_active": True,
+    },
 ]
 
+# ─── Staff & Rider Definitions ────────────────────────────────────────────────
+STAFF_USERS = [
+    # Core Demo Roles
+    {"email": "superadmin@uniex.in", "full_name": "Santhosh V (Super Admin)", "role": "superadmin", "phone": "+91 98765 00001", "password": "SuperAdmin@2026", "hub_id": None},
+    {"email": "admin@uniex.in", "full_name": "Arun Prakash (Admin)", "role": "admin", "phone": "+91 98765 00002", "password": "Admin@1234", "hub_id": 1},
+    {"email": "ops@uniex.in", "full_name": "Rajesh Kannan (Operations Staff)", "role": "operations", "phone": "+91 98765 00003", "password": "Ops@1234", "hub_id": 1},
+    {"email": "finance@uniex.in", "full_name": "Ramesh Gupta (Finance Manager)", "role": "finance", "phone": "+91 98765 00004", "password": "Finance@1234", "hub_id": 1},
+    {"email": "crm@uniex.in", "full_name": "Priya Sharma (CRM Executive)", "role": "crm", "phone": "+91 98765 00005", "password": "Crm@1234", "hub_id": 1},
+    {"email": "marketing@uniex.in", "full_name": "Neha Verma (Marketing Staff)", "role": "marketing", "phone": "+91 98765 00006", "password": "Marketing@1234", "hub_id": 1},
+    {"email": "content@uniex.in", "full_name": "Aakash Mehta (Content Manager)", "role": "marketing", "phone": "+91 98765 00007", "password": "Content@1234", "hub_id": 1},
+    {"email": "support@uniex.in", "full_name": "Kavitha R (Support Agent)", "role": "operations", "phone": "+91 98765 00008", "password": "Support@1234", "hub_id": 1},
+    {"email": "hubmanager@uniex.in", "full_name": "Venkatesh Iyer (Chennai Hub Manager)", "role": "hub_manager", "phone": "+91 98765 00009", "password": "Hub@123456", "hub_id": 1},
+    {"email": "driver@uniex.in", "full_name": "Murugan D (Delivery Driver)", "role": "driver", "phone": "+91 98765 00010", "password": "Driver@1234", "hub_id": 1},
+
+    # Isolation Test Accounts
+    {"email": "superadmin2@uniex.in", "full_name": "Second Superadmin", "role": "superadmin", "phone": "+91 98765 00011", "password": "SuperAdmin@2026", "hub_id": None},
+    {"email": "admin2@uniex.in", "full_name": "Second Admin", "role": "admin", "phone": "+91 98765 00012", "password": "Admin@1234", "hub_id": 2},
+    {"email": "ops2@uniex.in", "full_name": "Second Ops", "role": "operations", "phone": "+91 98765 00013", "password": "Ops@1234", "hub_id": 2},
+    {"email": "finance2@uniex.in", "full_name": "Second Finance", "role": "finance", "phone": "+91 98765 00014", "password": "Finance@1234", "hub_id": 2},
+    {"email": "crm2@uniex.in", "full_name": "Second CRM", "role": "crm", "phone": "+91 98765 00015", "password": "Crm@1234", "hub_id": 2},
+
+    # 8+ Pickup Executives across Hubs (Varied load, duty, active states)
+    {
+        "email": "pickup1@uniex.in", "full_name": "Karthik Raja (Chennai Rider 1)",
+        "role": "pickup_executive", "phone": "+91 98765 00021", "password": "admin123456",
+        "hub_id": 1, "is_active": True, "is_on_duty": True, "current_lat": 13.0827, "current_lng": 80.2707,
+    },
+    {
+        "email": "pickup2@uniex.in", "full_name": "Suresh Kumar (Chennai Rider 2)",
+        "role": "pickup_executive", "phone": "+91 98765 00022", "password": "admin123456",
+        "hub_id": 1, "is_active": True, "is_on_duty": True, "current_lat": 13.0400, "current_lng": 80.2400,
+    },
+    {
+        "email": "pickup3@uniex.in", "full_name": "Vignesh M (Chennai Rider 3)",
+        "role": "pickup_executive", "phone": "+91 98765 00023", "password": "admin123456",
+        "hub_id": 1, "is_active": True, "is_on_duty": True, "current_lat": 13.0000, "current_lng": 80.2000,
+    },
+    {
+        "email": "pickup.offduty@uniex.in", "full_name": "Ramesh OffDuty (Chennai)",
+        "role": "pickup_executive", "phone": "+91 98765 00024", "password": "admin123456",
+        "hub_id": 1, "is_active": True, "is_on_duty": False, "current_lat": 13.0827, "current_lng": 80.2707,
+    },
+    {
+        "email": "pickup.inactive@uniex.in", "full_name": "Dinesh Inactive (Chennai)",
+        "role": "pickup_executive", "phone": "+91 98765 00025", "password": "admin123456",
+        "hub_id": 1, "is_active": False, "is_on_duty": True, "current_lat": 13.0827, "current_lng": 80.2707,
+    },
+    {
+        "email": "pickup.blr1@uniex.in", "full_name": "Anand Bengaluru (BLR Rider 1)",
+        "role": "pickup_executive", "phone": "+91 98765 00026", "password": "admin123456",
+        "hub_id": 2, "is_active": True, "is_on_duty": True, "current_lat": 12.9716, "current_lng": 77.5946,
+    },
+    {
+        "email": "pickup.blr2@uniex.in", "full_name": "Praveen Bengaluru (BLR Rider 2)",
+        "role": "pickup_executive", "phone": "+91 98765 00027", "password": "admin123456",
+        "hub_id": 2, "is_active": True, "is_on_duty": True, "current_lat": 12.9352, "current_lng": 77.6245,
+    },
+    {
+        "email": "pickup.bom1@uniex.in", "full_name": "Deepak Mumbai (BOM Rider 1)",
+        "role": "pickup_executive", "phone": "+91 98765 00028", "password": "admin123456",
+        "hub_id": 3, "is_active": True, "is_on_duty": True, "current_lat": 19.0990, "current_lng": 72.8745,
+    },
+]
+
+# ─── Customer Definitions ─────────────────────────────────────────────────────
 CUSTOMER_USERS = [
-    {"email": "jebakumar45@gmail.com", "full_name": "Jeba Kumar", "phone": "+91 98401 12345", "city": "Chennai", "state": "Tamil Nadu"},
-    {"email": "customer.demo@uniex.in", "full_name": "Rajesh Kumar", "phone": "+91 98765 43210", "city": "Chennai", "state": "Tamil Nadu"},
-    {"email": "anita.roy@gmail.com", "full_name": "Anita Roy", "phone": "+91 98300 98765", "city": "Kolkata", "state": "West Bengal"},
-    {"email": "vikram.singh@outlook.com", "full_name": "Vikram Singh", "phone": "+91 98111 22334", "city": "New Delhi", "state": "Delhi"},
-    {"email": "meera.patel@yahoo.com", "full_name": "Meera Patel", "phone": "+91 98250 33445", "city": "Ahmedabad", "state": "Gujarat"},
-    {"email": "sanjay.reddy@gmail.com", "full_name": "Sanjay Reddy", "phone": "+91 98490 55667", "city": "Hyderabad", "state": "Telangana"},
-    {"email": "deepa.nair@hotmail.com", "full_name": "Deepa Nair", "phone": "+91 98470 77889", "city": "Kochi", "state": "Kerala"},
-    {"email": "rohit.sharma@gmail.com", "full_name": "Rohit Sharma", "phone": "+91 98200 11223", "city": "Mumbai", "state": "Maharashtra"},
-    {"email": "kavita.deshmukh@gmail.com", "full_name": "Kavita Deshmukh", "phone": "+91 98220 44556", "city": "Pune", "state": "Maharashtra"},
-    {"email": "amit.joshi@gmail.com", "full_name": "Amit Joshi", "phone": "+91 98800 66778", "city": "Bengaluru", "state": "Karnataka"},
-    {"email": "sunita.chawla@yahoo.in", "full_name": "Sunita Chawla", "phone": "+91 98140 88990", "city": "Chandigarh", "state": "Punjab"},
-    {"email": "rahul.verma@gmail.com", "full_name": "Rahul Verma", "phone": "+91 98500 33221", "city": "Jaipur", "state": "Rajasthan"},
+    {
+        "email": "jebakumar45@gmail.com", "full_name": "Jeba Kumar", "phone": "+91 98401 12345",
+        "city": "Chennai", "state": "Tamil Nadu", "wallet_balance": 15000.0,
+    },
+    {
+        "email": "customer.otp@uniex.in", "full_name": "OTP Demo Customer", "phone": "+91 9944784251",
+        "city": "Chennai", "state": "Tamil Nadu", "wallet_balance": 250.0,
+    },
+    {
+        "email": "customer.zero@uniex.in", "full_name": "Zero Balance Customer", "phone": "+91 98765 43210",
+        "city": "Bengaluru", "state": "Karnataka", "wallet_balance": 0.0,
+    },
+    {
+        "email": "anita.roy@gmail.com", "full_name": "Anita Roy", "phone": "+91 98300 98765",
+        "city": "Kolkata", "state": "West Bengal", "wallet_balance": 5000.0,
+    },
+    {
+        "email": "vikram.singh@outlook.com", "full_name": "Vikram Singh", "phone": "+91 98111 22334",
+        "city": "New Delhi", "state": "Delhi", "wallet_balance": 8200.0,
+    },
 ]
 
 DESTINATIONS = [
-    {"country": "United States", "city": "New York", "pincode": "10001", "couriers": ["UPS", "DHL", "FedEx"]},
-    {"country": "United Kingdom", "city": "London", "pincode": "EC1A 1BB", "couriers": ["DHL", "UPS"]},
-    {"country": "Canada", "city": "Toronto", "pincode": "M5V 2T6", "couriers": ["FedEx", "UPS"]},
-    {"country": "Australia", "city": "Sydney", "pincode": "2000", "couriers": ["DHL", "Aramex"]},
-    {"country": "United Arab Emirates", "city": "Dubai", "pincode": "00000", "couriers": ["Aramex", "DHL"]},
-    {"country": "Germany", "city": "Frankfurt", "pincode": "60311", "couriers": ["DHL", "UPS"]},
-    {"country": "Singapore", "city": "Singapore", "pincode": "018989", "couriers": ["DHL", "FedEx"]},
+    {"country": "United States", "city": "New York", "state": "NY", "pincode": "10001", "courier": "DHL"},
+    {"country": "United Kingdom", "city": "London", "state": "Greater London", "pincode": "SW1A 1AA", "courier": "UPS"},
+    {"country": "Canada", "city": "Toronto", "state": "Ontario", "pincode": "M5V 2T6", "courier": "FedEx"},
+    {"country": "Australia", "city": "Sydney", "state": "NSW", "pincode": "2000", "courier": "Aramex"},
+    {"country": "United Arab Emirates", "city": "Dubai", "state": "Dubai", "pincode": "00000", "courier": "DHL"},
+    {"country": "Germany", "city": "Frankfurt", "state": "Hessen", "pincode": "60311", "courier": "DPD"},
+    {"country": "Singapore", "city": "Singapore", "state": "Central", "pincode": "018989", "courier": "Atlantic"},
 ]
 
-CATEGORIES = [
-    "Documents & Letters",
-    "Sample Apparel & Textiles",
-    "Handicrafts & Gifts",
-    "Electronics & Spare Parts",
-    "Spices & Foodstuffs (Dry)",
-    "Pharmaceuticals & Medical Samples",
+STAGES_12 = [
+    "booked",
+    "pickup_assigned",
+    "picked_up",
+    "received_hub",
+    "weight_verified",
+    "awb_generated",
+    "vendor_allocated",
+    "dispatched",
+    "in_transit",
+    "customs_cleared",
+    "out_for_delivery",
+    "delivered",
 ]
 
-# ─── Seed Execution ────────────────────────────────────────────────────────────
 
 def seed_database():
-    print("=" * 60)
-    print("UNIEX ICMS — SEEDING DEMO DATA ON POSTGRESQL")
-    print("=" * 60)
+    print("=" * 70)
+    print("UNIEX ICMS — MASTER DEMO SEEDER (IDEMPOTENT & RBAC-COMPLETE)")
+    print("=" * 70)
 
-    # Ensure all tables exist in PostgreSQL
     Base.metadata.create_all(bind=engine)
-
     db: Session = SessionLocal()
-    hashed_pwd = get_password_hash(DEFAULT_PASSWORD)
 
     try:
-        # 0. Ensure default Tenant 1 exists
-        print("\n[0] Initializing Primary Tenant...")
-        try:
-            from app.models.tenant import Tenant, Plan
-            tenant = db.query(Tenant).filter(Tenant.id == 1).first()
-            if not tenant:
-                tenant = Tenant(
-                    id=1,
-                    company_name="Apex Express Cargo Pvt Ltd",
-                    legal_name="Apex Express Cargo Pvt Ltd",
-                    slug="apex-express",
-                    email="admin@uniex.in",
-                    phone="+91 98765 00002",
-                    status="active",
-                    is_active=True
-                )
-                db.add(tenant)
-                db.commit()
-                print("   + Created Primary Tenant: Apex Express Cargo (ID: 1)")
-        except Exception as te:
-            print("   * Note on Tenant setup:", te)
+        ensure_rbac_seeded(db)
 
-        # 1. Seed Staff Accounts
-        print("\n[1] Creating Staff Accounts...")
+        # 1. Ensure Tenant 1
+        print("\n[1] Seeding Organization Tenant...")
+        tenant = db.query(Tenant).filter(Tenant.id == 1).first()
+        if not tenant:
+            tenant = Tenant(
+                id=1,
+                company_name="UniEx International Courier & Freight Services",
+                legal_name="UniEx International Courier & Freight Services Pvt Ltd",
+                slug="uniex",
+                email="admin@uniex.in",
+                phone="+91 96008 79666",
+                status="active",
+                is_active=True,
+            )
+            db.add(tenant)
+            db.commit()
+            print("   + Created Tenant: UniEx International (ID: 1)")
+
+        # 2. Seed Hubs
+        print("\n[2] Seeding Multi-City Logistics Hubs...")
+        for hd in HUBS_DATA:
+            hub = db.query(Hub).filter(Hub.id == hd["id"]).first()
+            if not hub:
+                hub = Hub(
+                    id=hd["id"],
+                    tenant_id=1,
+                    name=hd["name"],
+                    code=hd["code"],
+                    address=hd["address"],
+                    city=hd["city"],
+                    state=hd["state"],
+                    pincode=hd["pincode"],
+                    latitude=hd["latitude"],
+                    longitude=hd["longitude"],
+                    phone=hd["phone"],
+                    serviceable_pincodes=hd["serviceable_pincodes"],
+                    daily_capacity=hd["daily_capacity"],
+                    operating_hours=hd["operating_hours"],
+                    is_active=hd["is_active"],
+                )
+                db.add(hub)
+            else:
+                hub.name = hd["name"]
+                hub.code = hd["code"]
+                hub.address = hd["address"]
+                hub.city = hd["city"]
+                hub.state = hd["state"]
+                hub.pincode = hd["pincode"]
+                hub.latitude = hd["latitude"]
+                hub.longitude = hd["longitude"]
+                hub.serviceable_pincodes = hd["serviceable_pincodes"]
+                hub.is_active = hd["is_active"]
+        db.commit()
+        print("   + 4 Hubs synchronized (Chennai, Bengaluru, Mumbai, Hyderabad).")
+
+        # 3. Seed Staff & Pickup Executives
+        print("\n[3] Seeding Staff & Pickup Executives...")
         staff_map = {}
-        for s in STAFF_USERS:
-            user = db.query(User).filter(User.email == s["email"]).first()
-            user_pwd = get_password_hash("SuperAdmin@2026") if s["role"] == "superadmin" else (get_password_hash("Admin@1234") if s["role"] in ("admin", "operations") else hashed_pwd)
-            t_id = None if s["role"] == "superadmin" else 1
+        for su in STAFF_USERS:
+            user = db.query(User).filter(User.email == su["email"]).first()
+            user_pwd = get_password_hash(su["password"])
+            t_id = None if su["role"] == "superadmin" else 1
             if not user:
                 user = User(
-                    email=s["email"],
-                    full_name=s["full_name"],
-                    role=s["role"],
-                    phone=s["phone"],
+                    email=su["email"],
+                    full_name=su["full_name"],
+                    role=su["role"],
+                    phone=su["phone"],
                     hashed_password=user_pwd,
                     tenant_id=t_id,
-                    is_active=True,
+                    hub_id=su.get("hub_id"),
+                    is_active=su.get("is_active", True),
+                    is_on_duty=su.get("is_on_duty", True),
+                    current_lat=su.get("current_lat"),
+                    current_lng=su.get("current_lng"),
                     is_verified=True,
                 )
                 db.add(user)
                 db.flush()
-                print(f"   + Created {s['role']}: {s['email']}")
             else:
+                user.full_name = su["full_name"]
+                user.role = su["role"]
+                user.phone = su["phone"]
                 user.hashed_password = user_pwd
-                user.role = s["role"]
-                user.full_name = s["full_name"]
                 user.tenant_id = t_id
-                user.is_active = True
+                user.hub_id = su.get("hub_id")
+                user.is_active = su.get("is_active", True)
+                user.is_on_duty = su.get("is_on_duty", True)
+                user.current_lat = su.get("current_lat")
+                user.current_lng = su.get("current_lng")
                 user.is_verified = True
-            staff_map[s["role"]] = user
+            staff_map[su["email"]] = user
         db.commit()
+        print(f"   + {len(STAFF_USERS)} Staff and Field Executive accounts active.")
 
-        # 2. Seed Customer Accounts & KYC
-        print("\n[2] Creating Customer Accounts & KYC Documents...")
-        customers = []
-        for i, c in enumerate(CUSTOMER_USERS):
-            user = db.query(User).filter(User.email == c["email"]).first()
+        # 4. Seed Customers & Wallets & Addresses
+        print("\n[4] Seeding Customer Accounts, Wallets & Address Books...")
+        customer_map = {}
+        for cu in CUSTOMER_USERS:
+            user = db.query(User).filter(User.email == cu["email"]).first()
             if not user:
                 user = User(
-                    email=c["email"],
-                    full_name=c["full_name"],
+                    email=cu["email"],
+                    full_name=cu["full_name"],
+                    phone=cu["phone"],
                     role="customer",
-                    phone=c["phone"],
-                    hashed_password=hashed_pwd,
+                    hashed_password=get_password_hash(DEFAULT_PASSWORD),
                     tenant_id=1,
                     is_active=True,
                     is_verified=True,
                 )
                 db.add(user)
                 db.flush()
-                print(f"   + Created customer: {c['email']}")
             else:
-                user.hashed_password = hashed_pwd
-                user.tenant_id = 1
+                user.full_name = cu["full_name"]
+                user.phone = cu["phone"]
                 user.is_active = True
                 user.is_verified = True
-            customers.append(user)
 
-            # Seed KYC doc for customer
-            kyc = db.query(KYCDocument).filter(KYCDocument.user_id == user.id).first()
-            if not kyc:
-                doc_type = "aadhaar" if i % 2 == 0 else "passport"
-                status = "approved" if i < 10 else "pending"
-                kyc_filename = f"kyc_{user.id}.pdf"
-                kyc = KYCDocument(
+            customer_map[cu["email"]] = user
+
+            # WalletAccount
+            w = db.query(WalletAccount).filter(WalletAccount.user_id == user.id).first()
+            if not w:
+                w = WalletAccount(
                     user_id=user.id,
-                    doc_type=doc_type,
-                    file_url=f"/uploads/{kyc_filename}",
-                    file_name=kyc_filename,
-                    status=status,
+                    balance=cu["wallet_balance"],
+                    currency="INR",
+                    is_active=True,
                 )
-                db.add(kyc)
+                db.add(w)
+                db.flush()
+                if cu["wallet_balance"] > 0:
+                    tx = WalletTransaction(
+                        wallet_id=w.id,
+                        user_id=user.id,
+                        amount=cu["wallet_balance"],
+                        transaction_type="credit",
+                        description="Initial welcome seed balance",
+                        reference_id="SEED-INIT",
+                        balance_after=cu["wallet_balance"],
+                    )
+                    db.add(tx)
+            else:
+                w.balance = cu["wallet_balance"]
 
-                # Ensure physical mock file exists on disk
-                upload_target = os.path.join(settings.UPLOAD_DIR, kyc_filename)
-                if not os.path.exists(upload_target):
-                    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-                    try:
-                        from reportlab.lib.pagesizes import letter
-                        from reportlab.pdfgen import canvas
-                        c = canvas.Canvas(upload_target, pagesize=letter)
-                        c.setFillColorRGB(0.17, 0.43, 0.21)
-                        c.rect(0, letter[1] - 80, letter[0], 80, stroke=0, fill=1)
-                        c.setFillColorRGB(1, 1, 1)
-                        c.setFont("Helvetica-Bold", 18)
-                        c.drawString(40, letter[1] - 50, "UNIEX LOGISTICS — KYC VERIFICATION DOCUMENT")
-                        c.setFillColorRGB(0.1, 0.1, 0.1)
-                        c.setFont("Helvetica-Bold", 14)
-                        c.drawString(40, letter[1] - 120, f"Customer #{user.id} — {doc_type.upper()} Document")
-                        c.setFont("Helvetica", 11)
-                        c.drawString(40, letter[1] - 150, f"Account Holder: {user.full_name}")
-                        c.drawString(40, letter[1] - 170, f"Email: {user.email}")
-                        c.drawString(40, letter[1] - 190, f"Status: {status.capitalize()}")
-                        c.drawString(40, letter[1] - 210, f"Verification Reference: KYC-2026-VAL-{user.id:04d}")
-                        c.save()
-                    except Exception:
-                        with open(upload_target, "wb") as f:
-                            f.write(b"%PDF-1.4\n%mock kyc document\n")
-
-            # Seed address for customer
-            addr = db.query(Address).filter(Address.user_id == user.id).first()
-            if not addr:
-                addr = Address(
+            # Saved Address Book (Valid Sender + Valid Receiver)
+            addr_cnt = db.query(Address).filter(Address.user_id == user.id).count()
+            if addr_cnt == 0:
+                sender_addr = Address(
                     user_id=user.id,
-                    label="Home",
-                    full_name=user.full_name or "Sender",
-                    phone=user.phone or "+91 98765 43210",
-                    address_line1=f"No. {45 + i}, Anna Salai, Guindy",
-                    city=c.get("city", "Chennai"),
-                    state=c.get("state", "Tamil Nadu"),
+                    label="Home Office",
+                    full_name=user.full_name or "Home Sender",
+                    phone=user.phone,
+                    address_line1="No. 45 Anna Salai, Guindy",
+                    city="Chennai",
+                    state="Tamil Nadu",
                     pincode="600032",
                     country="India",
+                    latitude=13.0067,
+                    longitude=80.2030,
                     is_default=True,
+                    address_type="sender",
                 )
-                db.add(addr)
+                receiver_addr = Address(
+                    user_id=user.id,
+                    label="USA Branch",
+                    full_name="Global Trade Partner LLC",
+                    phone="+1 415 555 2671",
+                    address_line1="350 5th Ave",
+                    city="New York",
+                    state="NY",
+                    pincode="10001",
+                    country="United States",
+                    latitude=40.7484,
+                    longitude=-73.9857,
+                    is_default=False,
+                    address_type="receiver",
+                )
+                db.add_all([sender_addr, receiver_addr])
+
+            # KYC Documents
+            kyc_cnt = db.query(KYCDocument).filter(KYCDocument.user_id == user.id).count()
+            if kyc_cnt == 0:
+                kyc_doc = KYCDocument(
+                    user_id=user.id,
+                    doc_type="passport",
+                    file_name="passport_scan.jpg",
+                    file_url="https://res.cloudinary.com/demo/image/upload/sample.jpg",
+                    status="approved" if cu["email"] == "jebakumar45@gmail.com" else "pending",
+                    reviewed_at=datetime.datetime.utcnow() if cu["email"] == "jebakumar45@gmail.com" else None,
+                )
+                db.add(kyc_doc)
+
         db.commit()
+        print(f"   + {len(CUSTOMER_USERS)} Customers initialized with Wallets, Addresses, and KYC.")
 
-        # 3. Create Shipments across complete 14-stage lifecycle
-        print("\n[3] Creating Shipments across complete lifecycle...")
+        # 5. Seed Shipments Across Full 12-Stage Lifecycle + NDR + RTO + Pay on Pickup
+        print("\n[5] Seeding Shipments Across All 12 Canonical Stages & Payment Modes...")
+        primary_cust = customer_map["jebakumar45@gmail.com"]
+        chennai_rider = staff_map["pickup1@uniex.in"]
+        chennai_rider2 = staff_map["pickup2@uniex.in"]
 
-        stage_counts = {
-            "booked": 5,
-            "pickup_assigned": 5,
-            "picked_up": 4,
-            "received_hub": 3,
-            "weight_verified": 3,
-            "awb_generated": 3,
-            "vendor_allocated": 3,
-            "dispatched": 3,
-            "in_transit": 3,
-            "customs_cleared": 2,
-            "out_for_delivery": 2,
-            "delivered": 5,
-            "ndr": 2,
-            "cancelled": 2,
-        }
+        all_target_statuses = STAGES_12 + ["ndr", "return_to_origin", "cancelled"]
+        created_shipments = 0
 
-        STAGES_SEQ = [
-            "booked",
-            "pickup_assigned",
-            "picked_up",
-            "received_hub",
-            "weight_verified",
-            "awb_generated",
-            "vendor_allocated",
-            "dispatched",
-            "in_transit",
-            "customs_cleared",
-            "out_for_delivery",
-            "delivered",
-        ]
+        for i, target_status in enumerate(all_target_statuses):
+            dest = DESTINATIONS[i % len(DESTINATIONS)]
+            awb = f"AWB-261002-{1000 + i}"
+            weight = 2.5 + (i * 0.5)
 
-        now = datetime.datetime.utcnow()
-        booking_counter = 100
+            # Payment mode variations
+            if i % 3 == 0:
+                payment_mode = "cash_on_pickup"
+                payment_status = "paid" if target_status not in ["booked", "pickup_assigned"] else "pending"
+            elif i % 3 == 1:
+                payment_mode = "wallet"
+                payment_status = "paid"
+            else:
+                payment_mode = "prepaid_online"
+                payment_status = "paid" if target_status != "booked" else "pending"
 
-        total_created = 0
-        for target_status, count in stage_counts.items():
-            for idx in range(count):
-                booking_counter += 1
-                cust = customers[booking_counter % len(customers)]
-                dest = DESTINATIONS[booking_counter % len(DESTINATIONS)]
-                courier = dest["couriers"][booking_counter % len(dest["couriers"])]
-                cat = CATEGORIES[booking_counter % len(CATEGORIES)]
+            # Assign rider for post-booking stages
+            assigned_rider_id = None
+            assigned_at = None
+            if target_status != "booked":
+                # Uneven distribution to test least-loaded selection
+                assigned_rider_id = chennai_rider2.id if i % 2 == 0 else chennai_rider.id
+                assigned_at = datetime.datetime.utcnow() - datetime.timedelta(days=random.randint(1, 10))
 
-                b_num = f"AWB-260829-{100000 + booking_counter}"
-                awb_num = b_num
+            shipment = db.query(Shipment).filter(Shipment.booking_number == awb).first()
+            if not shipment:
+                shipment = Shipment(
+                    tenant_id=1,
+                    booking_number=awb,
+                    awb_number=awb,
+                    customer_id=primary_cust.id,
+                    sender_name="Jeba Kumar",
+                    sender_phone=primary_cust.phone,
+                    sender_email=primary_cust.email,
+                    sender_address="No. 45 Anna Salai, Guindy",
+                    sender_city="Chennai",
+                    sender_state="Tamil Nadu",
+                    sender_pincode="600032",
+                    sender_lat=13.0067,
+                    sender_lng=80.2030,
+                    receiver_name=f"Overseas Partner {i+1}",
+                    receiver_phone="+1 415 555 0199",
+                    receiver_email=f"receiver{i+1}@example.com",
+                    receiver_address=f"Building {i+10}, Commerce Way",
+                    receiver_city=dest["city"],
+                    receiver_state=dest["state"],
+                    receiver_pincode=dest["pincode"],
+                    receiver_country=dest["country"],
+                    receiver_lat=40.7128,
+                    receiver_lng=-74.0060,
+                    actual_weight=weight,
+                    chargeable_weight=weight,
+                    volumetric_weight=weight * 0.8,
+                    category="Documents & Commercial Samples",
+                    item_description="Export grade samples and paperwork",
+                    declared_value=5000.0 + (i * 1000),
+                    courier_name=dest["courier"],
+                    service_name="Universal Express Linehaul",
+                    base_price=1800.0 + (i * 200),
+                    gst=324.0 + (i * 36),
+                    total_price=2124.0 + (i * 236),
+                    currency="INR",
+                    status=target_status,
+                    payment_mode=payment_mode,
+                    payment_status=payment_status,
+                    assigned_rider_id=assigned_rider_id,
+                    assigned_at=assigned_at,
+                    hub_id=1,
+                    pickup_date=(datetime.date.today() - datetime.timedelta(days=i)).strftime("%Y-%m-%d"),
+                    pickup_slot="10 AM - 1 PM",
+                    created_at=datetime.datetime.utcnow() - datetime.timedelta(days=i+1),
+                    updated_at=datetime.datetime.utcnow() - datetime.timedelta(hours=i*2),
+                )
+                db.add(shipment)
+                db.flush()
+                created_shipments += 1
 
-                weight = round(random.uniform(0.5, 12.0), 1)
-                base_price = round(weight * random.uniform(800, 1200), 2)
-                gst = round(base_price * 0.18, 2)
-                total_price = round(base_price + gst, 2)
-
-                created_days_ago = random.randint(1, 10)
-                ship_date = now - datetime.timedelta(days=created_days_ago)
-
-                assigned_rider_id = None
-                assigned_at = None
-                if target_status not in ["booked", "cancelled"]:
-                    assigned_rider_id = staff_map["pickup_executive"].id
-                    assigned_at = ship_date + datetime.timedelta(minutes=30)
-
-                shipment = db.query(Shipment).filter(Shipment.booking_number == b_num).first()
-                if not shipment:
-                    shipment = Shipment(
-                        tenant_id=1,
-                        booking_number=b_num,
-                        customer_id=cust.id,
-                        sender_name=cust.full_name or "Sender",
-                        sender_phone=cust.phone or "+91 98765 43210",
-                        sender_email=cust.email,
-                        sender_address="No. 45 Anna Salai, Guindy",
-                        sender_city="Chennai",
-                        sender_state="Tamil Nadu",
-                        sender_pincode="600032",
-                        receiver_name=f"Receiver {booking_counter}",
-                        receiver_phone="+1 415 555 0199",
-                        receiver_email=f"receiver{booking_counter}@example.com",
-                        receiver_address=f"Flat {booking_counter}, Park Avenue",
-                        receiver_city=dest["city"],
-                        receiver_state=dest["country"],
-                        receiver_pincode=dest["pincode"],
-                        receiver_country=dest["country"],
-                        actual_weight=weight,
-                        chargeable_weight=weight,
-                        category=cat,
-                        item_description=f"{cat} package for international delivery",
-                        courier_name=courier,
-                        service_name="Express International",
-                        base_price=base_price,
-                        gst=gst,
-                        total_price=total_price,
-                        currency="INR",
-                        status=target_status,
-                        awb_number=awb_num,
-                        pickup_date=(ship_date + datetime.timedelta(days=1)).strftime("%Y-%m-%d"),
-                        pickup_slot="10 AM - 1 PM",
-                        payment_mode="online",
-                        payment_status="paid" if target_status != "booked" else "pending",
-                        assigned_rider_id=assigned_rider_id,
-                        assigned_at=assigned_at,
-                        created_at=ship_date,
-                        updated_at=ship_date,
-                    )
-                    db.add(shipment)
-                    db.flush()
-                    total_created += 1
-
+                # Tracking Events Timeline
                 if target_status == "cancelled":
-                    stages_to_add = ["booked", "cancelled"]
+                    stages_seq = ["booked", "cancelled"]
                 elif target_status == "ndr":
-                    stages_to_add = ["booked", "pickup_assigned", "picked_up", "received_hub", "out_for_delivery", "ndr"]
+                    stages_seq = ["booked", "pickup_assigned", "picked_up", "received_hub", "out_for_delivery", "ndr"]
+                elif target_status == "return_to_origin":
+                    stages_seq = ["booked", "pickup_assigned", "picked_up", "received_hub", "out_for_delivery", "ndr", "return_to_origin"]
                 else:
-                    if target_status in STAGES_SEQ:
-                        idx_target = STAGES_SEQ.index(target_status)
-                        stages_to_add = STAGES_SEQ[: idx_target + 1]
-                    else:
-                        stages_to_add = ["booked"]
+                    target_idx = STAGES_12.index(target_status)
+                    stages_seq = STAGES_12[: target_idx + 1]
 
-                db.query(TrackingEvent).filter(TrackingEvent.shipment_id == shipment.id).delete()
-
-                event_time = ship_date
-                for st in stages_to_add:
-                    event_time = event_time + datetime.timedelta(hours=random.randint(1, 6))
-                    location = "Sender Location" if st in ["booked", "pickup_assigned"] else ("Chennai Hub" if st in ["picked_up", "received_hub", "weight_verified", "awb_generated"] else dest["city"])
-                    
-                    event = TrackingEvent(
+                for s_idx, st in enumerate(stages_seq):
+                    ev_time = shipment.created_at + datetime.timedelta(hours=s_idx * 4)
+                    loc = "Chennai Central Hub" if st in ["picked_up", "received_hub", "weight_verified", "awb_generated"] else (dest["city"] if st in ["customs_cleared", "out_for_delivery", "delivered", "ndr"] else "Origin")
+                    ev = TrackingEvent(
                         shipment_id=shipment.id,
                         status=st,
                         title=st.replace("_", " ").title(),
                         source="Operations" if st != "booked" else "Customer Portal",
-                        location=location,
-                        description=f"Shipment transitioned to {st.replace('_', ' ')}.",
-                        timestamp=event_time,
+                        location=loc,
+                        description=f"Shipment progressed to {st.replace('_', ' ')} milestone.",
+                        timestamp=ev_time,
                     )
-                    db.add(event)
+                    db.add(ev)
 
+                # POD Record
                 if target_status == "delivered":
-                    pod = db.query(ProofOfDelivery).filter(ProofOfDelivery.shipment_id == shipment.id).first()
-                    if not pod:
-                        pod = ProofOfDelivery(
-                            shipment_id=shipment.id,
-                            receiver_name=f"Receiver {booking_counter}",
-                            receiver_relationship="Self",
-                            gps_status="verified",
-                            delivered_at=event_time,
-                        )
-                        db.add(pod)
+                    pod = ProofOfDelivery(
+                        shipment_id=shipment.id,
+                        awb_number=shipment.awb_number,
+                        receiver_name=shipment.receiver_name,
+                        receiver_relationship="Recipient / Consignee",
+                        signature_url="https://res.cloudinary.com/demo/image/upload/sample_signature.png",
+                        gps_status="CAPTURED_GPS",
+                        latitude=40.7128,
+                        longitude=-74.0060,
+                        delivered_at=datetime.datetime.utcnow(),
+                    )
+                    db.add(pod)
 
-                if target_status == "ndr":
-                    ndr = db.query(NonDeliveryReport).filter(NonDeliveryReport.shipment_id == shipment.id).first()
-                    if not ndr:
-                        ndr = NonDeliveryReport(
-                            shipment_id=shipment.id,
-                            attempt_number=1,
-                            reason="Customer Premises Closed",
-                            action_taken="Rescheduled Delivery",
-                            rider_remarks="Premises locked; called recipient.",
-                            logged_at=event_time,
-                        )
-                        db.add(ndr)
+                # NDR Record
+                if target_status in ["ndr", "return_to_origin"]:
+                    ndr = NonDeliveryReport(
+                        shipment_id=shipment.id,
+                        awb_number=shipment.awb_number,
+                        attempt_number=1,
+                        reason="customer_unavailable",
+                        action_taken="reschedule",
+                        rider_remarks="Rider called customer; premises closed.",
+                        logged_at=datetime.datetime.utcnow(),
+                    )
+                    db.add(ndr)
+
+                # Staff Incentive Accrual
+                if target_status in ["picked_up", "received_hub", "weight_verified", "delivered"] and assigned_rider_id:
+                    inc = StaffIncentive(
+                        user_id=assigned_rider_id,
+                        shipment_id=shipment.id,
+                        role="pickup_executive",
+                        event_type="pickup_completed",
+                        amount=50.0 + (weight * 5.0),
+                        status="accrued" if target_status != "delivered" else "approved",
+                        notes="Doorstep pickup commission accrued",
+                        created_at=datetime.datetime.utcnow(),
+                    )
+                    db.add(inc)
 
         db.commit()
-        print(f"   + Successfully seeded {total_created} new shipments with full tracking histories!")
+        print(f"   + {created_shipments} Shipments seeded across all lifecycle stages.")
 
-        print("\n" + "=" * 60)
-        print("SEED COMPLETE SUCCESS")
-        print("=" * 60)
-        print("Demo User Credentials (Password for all: admin123456):")
-        print("  Super Admin:       superadmin@uniex.in")
-        print("  Admin:             admin@uniex.in")
-        print("  Pickup Exec:       pickup1@uniex.in")
-        print("  Customer:          jebakumar45@gmail.com")
-        print("=" * 60)
+        # 6. Seed CMS, Blog, Support Tickets & CRM Leads
+        print("\n[6] Seeding CMS Content, Blog Posts, CRM Leads & Support...")
+        # CMS Page & Section
+        if db.query(CmsPage).count() == 0:
+            home_page = CmsPage(
+                tenant_id=1,
+                slug="home",
+                title="UniEx Global Logistics",
+                meta_description="Premier International Courier & Express Cargo Service from Chennai to 233+ Countries.",
+                is_published=True,
+            )
+            db.add(home_page)
+            db.flush()
+            hero_sec = CmsSection(
+                page_id=home_page.id,
+                tenant_id=1,
+                section_type="hero",
+                sort_order=1,
+                is_active=True,
+                content_json={
+                    "headline": "Direct Chennai to 233 Countries Across the Globe",
+                    "subheadline": "Fastest, compliant international courier & freight forwarding with doorstep pickup.",
+                    "cta_text": "Calculate Rates & Book",
+                    "cta_url": "/book",
+                },
+            )
+            db.add(hero_sec)
+
+        # Blog
+        if db.query(BlogPost).count() == 0:
+            blog = BlogPost(
+                tenant_id=1,
+                title="Navigating Customs Clearance: Essential Guidelines for Export from India",
+                slug="navigating-customs-clearance-guidelines",
+                excerpt="Everything you need to know about KYC, HSN codes, and customs declarations for cross-border freight.",
+                content="<p>International courier shipping requires strict compliance with destination customs authorities...</p>",
+                author_name="UniEx Logistics Operations Desk",
+                category="Logistics Insights",
+                tags="customs,export,kyc,freight",
+                is_published=True,
+                published_at=datetime.datetime.utcnow(),
+            )
+            db.add(blog)
+
+        # CRM Leads
+        if db.query(CRMLead).count() == 0:
+            lead = CRMLead(
+                tenant_id=1,
+                full_name="Vikram Sethi",
+                company_name="Sethi Handicrafts Exports",
+                email="vikram@sethiexports.com",
+                phone="+91 98400 55112",
+                city="Chennai",
+                preferred_destination_countries="United States, United Kingdom",
+                expected_shipment_volume=250.0,
+                status="qualified",
+                assigned_user_id=staff_map["crm@uniex.in"].id,
+                source="Website",
+            )
+            db.add(lead)
+
+        # Support Tickets
+        if db.query(SupportTicket).count() == 0:
+            ticket = SupportTicket(
+                tenant_id=1,
+                ticket_number="TICK-261002-001",
+                user_id=primary_cust.id,
+                subject="Commercial Invoice Generation Assistance for Express Cargo",
+                message="Please assist with customs commercial invoice declaration for shipment AWB-261002-1000.",
+                category="customs",
+                priority="high",
+                status="open",
+            )
+            db.add(ticket)
+
+        db.commit()
+        print("   + CMS, Blog, CRM Leads, and Support Tickets seeded.")
+
+        print("\n" + "=" * 70)
+        print("SEEDING COMPLETE — SUMMARY OF ACCOUNTS & PASSWORDS")
+        print("=" * 70)
+        print("Role             | Email                    | Password")
+        print("-" * 70)
+        print("Super Admin      | superadmin@uniex.in      | SuperAdmin@2026")
+        print("Operations Admin | admin@uniex.in           | Admin@1234")
+        print("Operations Staff | ops@uniex.in             | Ops@1234")
+        print("Finance Manager  | finance@uniex.in         | Finance@1234")
+        print("CRM Executive    | crm@uniex.in             | Crm@1234")
+        print("Content Manager  | content@uniex.in         | Content@1234")
+        print("Support Agent    | support@uniex.in         | Support@1234")
+        print("Hub Manager      | hubmanager@uniex.in      | Hub@123456")
+        print("Pickup Exec 1    | pickup1@uniex.in         | admin123456")
+        print("Pickup Exec 2    | pickup2@uniex.in         | admin123456")
+        print("Delivery Driver  | driver@uniex.in          | Driver@1234")
+        print("Customer (Email) | jebakumar45@gmail.com    | admin123456")
+        print("Customer (OTP)   | +91 9944784251           | 123456 (Trial Simulator)")
+        print("=" * 70)
 
     except Exception as e:
         db.rollback()
-        print(f"SEED ERROR: {e}")
+        print(f"\n[ERROR] Seeding failed: {e}")
         raise e
     finally:
         db.close()

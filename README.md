@@ -1,30 +1,30 @@
 # UniEx ICMS — International Courier Management System
 
-> **Enterprise-grade, Multi-Tenant White-Label SaaS Logistics Platform**  
+> **Enterprise-grade, Multi-Tenant White-Label Logistics Platform**  
 > Built for **UniEx International Courier & Freight Services Pvt Ltd, Chennai**.  
-> End-to-end logistics automation covering dynamic protected rate quoting, multi-step online booking (with high-value freight support & zero artificial order value ceilings), customer digital prepaid wallet checkout, mobile SMS OTP authentication, Razorpay gateway integration, automated AWB & customs commercial invoice generation, 12-stage carrier pipeline, 6-point compliance release gates, mobile-first field executive run sheets, Universal Carrier linehaul integration (DHL, FedEx, UPS, Aramex, DPD, Atlantic), automated background tracking poller, staff incentive commissions, customer KYC compliance, multi-tenant CRM, and automated Day-End P&L margin reconciliation.
+> End-to-end international logistics automation covering dynamic protected rate calculation, multi-box booking, prepaid digital wallet ledger, SMS OTP & MFA security, Razorpay gateway integration, dynamic AWB label streaming, ReportLab customs commercial invoices, 12-stage carrier pipeline, 6-point compliance release gates, mobile-first field executive run sheets, Universal Carrier linehaul integration (DHL, FedEx, UPS, Aramex, DPD, Atlantic), automated background tracking poller, granular RBAC & staff incentive commissions, CMS & blog management, and Day-End P&L margin reconciliation.
 >
-> Now a **full white-label SaaS product**: resellers and franchise tenants can onboard independently, apply their own branding (custom logos, colors, portal name, favicon, custom domains), and receive signed lifecycle webhooks — all managed centrally from the Super Admin Control Tower.
+> Full **white-label SaaS architecture**: resellers and franchise tenants can onboard independently, apply their own branding (custom logos, colors, portal name, favicon, custom domains with DNS verification), and receive signed lifecycle webhooks — all managed centrally from the Super Admin Control Tower.
 
 ---
 
 ## 📑 Table of Contents
 1. [Architecture & Technology Stack](#️-architecture--technology-stack)
 2. [Monorepo Structure](#-monorepo-structure)
-3. [Role-Based Access Control (RBAC) & Portal Architecture](#-role-based-access-control-rbac--portal-architecture)
-4. [Universal Carrier Integration & Automated Tracking Engine](#-universal-carrier-integration--automated-tracking-engine)
-5. [🛡️ Super Admin Control Tower Deep-Dive](#️-super-admin-control-tower-deep-dive)
-6. [🏢 Operations Admin Console Deep-Dive](#-operations-admin-console-deep-dive)
-7. [🛵 Delivery & Field Executive Run Sheet Deep-Dive](#-delivery--field-executive-run-sheet-deep-dive)
-8. [📦 Customer Self-Service Portal & Digital Wallet](#-customer-self-service-portal--digital-wallet)
-9. [The 12-Stage Canonical Operational Lifecycle](#-the-12-stage-canonical-operational-lifecycle)
-10. [Quick Start & Local Setup](#-quick-start--local-setup)
-11. [Database Synchronization & Seed Data](#-database-synchronization--seed-data)
-12. [Comprehensive API Endpoint Reference](#-comprehensive-api-endpoint-reference)
-13. [Environment Configuration Reference](#-environment-configuration-reference)
-14. [Testing, Quality Assurance & Verification](#-testing-quality-assurance--verification)
-15. [Production Deployment & Network Architecture](#-production-deployment--network-architecture)
-16. [Business Support & Contact](#-business-support--contact)
+3. [Role-Based Access Control (RBAC) & Portals](#-role-based-access-control-rbac--portals)
+4. [Universal Carrier Integration & Tracking Engine](#-universal-carrier-integration--tracking-engine)
+5. [🛡️ Super Admin Control Tower (Port 3002)](#️-super-admin-control-tower-deep-dive)
+6. [🏢 Operations Admin Console (Port 3001)](#-operations-admin-console-deep-dive)
+7. [📦 Customer Self-Service Portal & Digital Wallet (Port 3000)](#-customer-self-service-portal--digital-wallet)
+8. [🛵 Delivery & Field Executive Run Sheet](#-delivery--field-executive-run-sheet-deep-dive)
+9. [🔄 12-Stage Operational Lifecycle](#-the-12-stage-canonical-operational-lifecycle)
+10. [🚀 Quick Start & Local Setup](#-quick-start--local-setup)
+11. [🗄️ Database Synchronization & Seed Data](#️-database-synchronization--seed-data)
+12. [📡 API Endpoint Reference](#-comprehensive-api-endpoint-reference)
+13. [⚙️ Environment Configuration Reference](#️-environment-configuration-reference)
+14. [🧪 Testing & Quality Assurance](#-testing-quality-assurance--verification)
+15. [🐳 Production Deployment & Network Architecture](#-production-deployment--network-architecture)
+16. [📞 Business Support & Contact](#-business-support--contact)
 
 ---
 
@@ -33,7 +33,7 @@
 | Layer | Technology | Default Port | Description |
 |---|---|---|---|
 | **Customer / Unified Portal** | Next.js 16.3 (App Router Turbopack) · React 19 · TypeScript · Tailwind CSS 4 · Framer Motion | `3000` | High-performance public & customer web app (`apps/unified-portal`) |
-| **Operations Admin Portal** | Next.js 16.3 · React 19 · TypeScript · Tailwind CSS 4 · Lucide Icons | `3001` | Operational branch dispatch, manifest, KYC & financial console (`apps/admin`) |
+| **Operations Admin Portal** | Next.js 16.3 · React 19 · TypeScript · Tailwind CSS 4 · Lucide Icons | `3001` | Operational branch dispatch, manifest, KYC, CMS/Blog, CRM & Day-End P&L reconciliation (`apps/admin`) |
 | **Super Admin Portal** | Next.js 16.3 · React 19 · TypeScript · Tailwind CSS 4 · Recharts | `3002` | Multi-tenant control tower, SaaS subscriptions & white-label management (`apps/super-admin`) |
 | **Core Backend API** | FastAPI (Python 3.11+) · Pydantic v2 · SQLAlchemy ORM · Uvicorn | `8000` | High-throughput async RESTful API with automated OpenAPI Swagger docs (`/docs`) |
 | **Superadmin Backend API** | FastAPI (Python 3.11+) · Pydantic v2 · SQLAlchemy ORM · Uvicorn | `8100` | Tenant isolation, SaaS subscription billing, metering & white-label engine (`/docs`) |
@@ -42,7 +42,7 @@
 | **Payments & Wallet** | Razorpay SDK (`rzp_test_...`) + Customer Prepaid Wallet | Cloud | Online payment gateway + internal double-entry ledger wallet with instant checkout |
 | **PDF Engine** | ReportLab 4.x | Native | Dynamic streaming A6 landscape AWB barcode labels and A4 customs commercial invoices |
 | **Notifications & OTP** | Twilio (WhatsApp) · 2Factor.in (Primary SMS) · MSG91 (Secondary SMS) · SMTP (Email) | Cloud | Multi-channel real-time OTP routing, trial mode simulator, and milestone status push |
-| **Auth & Security** | JWT (`python-jose`) · Cryptographic HMAC-SHA256 · Passlib Bcrypt | — | Multi-tenant RBAC with token blacklisting, refresh rotation, rate limiting, and brute-force protection |
+| **Auth & Security** | JWT (`python-jose`) · Cryptographic HMAC-SHA256 · Passlib Bcrypt · TOTP MFA | — | Multi-tenant RBAC with token blacklisting, refresh rotation, rate limiting, and brute-force protection |
 
 ---
 
@@ -62,18 +62,28 @@ Uniex/
 │   ├── auth/                     # JWT tokens, RBAC permissions, session storage
 │   ├── tenant-config/            # Dynamic tenant resolution, white-label branding
 │   ├── shared-ui/                # Reusable UI components & Tailwind tokens
-│   ├── api-client/               # API clients & types
+│   ├── api-client/               # Shared HTTP client & API typings
 │   └── tsconfig/                 # Shared TypeScript configurations
 │
 ├── backend/                      # Core FastAPI Service (Port 8000)
 │   ├── app/                      # API endpoints, models, services, carriers
+│   │   ├── api/                  # Route handlers (admin, shipments, cms, blog, etc.)
+│   │   ├── carriers/             # Linehaul carrier provider adapters
+│   │   ├── core/                 # RBAC permissions, auth, security & config
+│   │   ├── models/               # SQLAlchemy ORM models
+│   │   ├── schemas/              # Pydantic validation schemas
+│   │   └── services/             # Shipment, pricing, wallet, notifications logic
 │   ├── alembic/                  # Database migration scripts
 │   ├── tests/                    # Pytest test suites (unit & integration)
+│   ├── seed_demo_data.py         # Seed demo shipments, customers & rates
+│   ├── seed_delivery_partners.py # Seed carrier delivery partners
+│   ├── seed_staff_roles.py       # Seed granular staff roles and credentials
 │   └── requirements.txt
 │
 ├── superadmin-backend/           # Super Admin & Multi-Tenant Backend (Port 8100)
 │   ├── app/                      # Tenant management, billing, usage metering
 │   ├── alembic/                  # Superadmin DB migrations
+│   ├── seed_fresh.py             # Tenant and SaaS plan seeders
 │   └── requirements.txt
 │
 ├── start.py                      # 1-Click Master Launcher (All backends + frontends)
@@ -84,7 +94,7 @@ Uniex/
 
 ---
 
-## 👥 Role-Based Access Control (RBAC) & Portal Architecture
+## 👥 Role-Based Access Control (RBAC) & Portals
 
 ```
                                ┌──────────────────────────────────────────────┐
@@ -106,10 +116,16 @@ Uniex/
 
 | Persona / Role | Portal Route / Port | Primary Responsibilities |
 |---|---|---|
-| **Super Admin** | `http://localhost:3002` (`/super-admin`) | Tenant lifecycle, SaaS plan quotas, carrier registry, feature flags, global pricing surcharges, and tenant impersonation. |
-| **Branch Admin / Ops** | `http://localhost:3001` (`/admin`) | 12-stage shipment pipeline, rider dispatch, scale re-weighing, 6-point release gate, customs commercial invoice generation, and Day-End P&L reports. |
-| **Pickup Executive** | `http://localhost:3000/pickup-executive` or `http://localhost:3001/admin-pickup-executive` | Mobile run sheet (Pickups, Hub Handovers, Deliveries), doorstep Cash OTP verification, and write-once Proof of Delivery (POD) capture. |
-| **Customer** | `http://localhost:3000` (`/customer`, `/book`, `/pricing`, `/track`) | Instant SMS OTP login, dynamic international tariff lookup, multi-box rate quote, online Razorpay / wallet payment, and real-time tracking. |
+| **superadmin** | `http://localhost:3002` (`/super-admin`) | Tenant lifecycle, SaaS plan quotas, carrier registry, feature flags, global pricing surcharges, and tenant impersonation. |
+| **admin** | `http://localhost:3001` (`/admin`) | 12-stage shipment pipeline, rider dispatch, scale re-weighing, 6-point release gate, customs commercial invoice generation, and Day-End P&L reports. |
+| **operations** | `http://localhost:3001` (`/admin`) | Daily parcel operations, re-weighing, linehaul carrier allocation, label printing, and status transitions. |
+| **finance** | `http://localhost:3001` (`/admin/billing`, `/admin/reports`) | Invoices, wallet ledger, payment reconciliation, GST reports, and Day-End gross margin analysis. |
+| **crm** | `http://localhost:3001` (`/admin/crm`) | Lead follow-ups, quote inquiries, corporate customer onboarding, and customer KYC document reviews. |
+| **support** | `http://localhost:3001` (`/admin/support`, `/admin/live-support`) | Customer live chat, ticket management, escalations, and issue resolution tracking. |
+| **content_manager** | `http://localhost:3001` (`/admin/cms`, `/admin/blog`) | Public landing page banners, CMS copy, promotional popups, blog articles, SEO, and media library. |
+| **pickup_executive** | `http://localhost:3000/pickup-executive` or `http://localhost:3001/admin-pickup-executive` | Mobile run sheet (Pickups, Hub Handovers), doorstep Cash OTP verification, and package scans. |
+| **driver** | `http://localhost:3000/delivery` | Delivery run sheet, recipient verification, write-once Proof of Delivery (POD) signature & GPS capture, and NDR logs. |
+| **customer** | `http://localhost:3000` (`/customer`, `/book`, `/pricing`, `/track`) | Instant SMS OTP login, dynamic international tariff lookup, multi-box rate quote, online Razorpay / wallet payment, and real-time tracking. |
 
 ---
 
@@ -170,9 +186,9 @@ flowchart TD
 
 ## 🏢 Operations Admin Console Deep-Dive
 
-**Primary Routes**: `http://localhost:3001` (`/admin`, `/admin/login`, `/admin/shipments`, `/admin/billing`, `/admin/reports`, `/admin-pickup-executive`)  
+**Primary Routes**: `http://localhost:3001` (`/admin`, `/admin/login`, `/admin/shipments`, `/admin/billing`, `/admin/reports`, `/admin/cms`, `/admin/blog`, `/admin-pickup-executive`)  
 **Backend API**: `http://localhost:8000` (`backend`)  
-**Required Roles**: `superadmin`, `admin`, `operations`, `finance`, `crm`
+**Required Roles**: `superadmin`, `admin`, `operations`, `finance`, `crm`, `support`, `content_manager`
 
 ### Key Capabilities:
 1. **12-Stage Lifecycle Pipeline**: Real-time operations board tracking shipments from `booked` $\to$ `delivered`.
@@ -185,6 +201,7 @@ flowchart TD
    - Linehaul carrier buy-rate costs vs realized gross profit margins.
    - Staff incentive commission deductions and net branch profit.
 5. **Multi-Tenant CRM & Lead Pipeline (`/api/crm`)**: Full 360-degree customer overview, quote pipeline, and KYC document audit.
+6. **CMS & Blog Engine (`/api/cms`, `/api/blog`)**: Complete publishing interface for website banners, promotions, articles, and media assets.
 
 ---
 
@@ -332,20 +349,25 @@ pnpm build
 
 ### Pre-Seeded Working Demo Accounts
 
-| Persona | Demo Email / Phone | Password | Portal Port & URL |
+| Persona / Role | Demo Email / Username | Password | Portal Port & URL |
 |---|---|---|---|
 | **Super Admin** | `superadmin@uniex.in` | `SuperAdmin@2026` | `http://localhost:3002` (`/super-admin`) |
 | **Operations Admin** | `admin@uniex.in` | `Admin@1234` | `http://localhost:3001` (`/admin`) |
+| **Operations Staff** | `ops@uniex.in` | `Ops@1234` | `http://localhost:3001` (`/admin`) |
+| **Finance Manager** | `finance@uniex.in` | `Finance@1234` | `http://localhost:3001` (`/admin/billing`) |
+| **CRM Executive** | `crm@uniex.in` | `Crm@1234` | `http://localhost:3001` (`/admin/crm`) |
+| **Content Manager** | `content@uniex.in` | `Content@1234` | `http://localhost:3001` (`/admin/blog`) |
 | **Pickup Executive** | `pickup1@uniex.in` | `admin123456` | `http://localhost:3000/pickup-executive` |
 | **Customer (Email)** | `jebakumar45@gmail.com` | `admin123456` | `http://localhost:3000/customer` |
-| **Customer (Mobile OTP)** | `+91 9944784251` | *SMS OTP Simulator* | `http://localhost:3000/login` $\to$ `/customer` |
+| **Customer (Mobile OTP)** | `+91 9944784251` | *SMS OTP Simulator (123456)* | `http://localhost:3000/login` $\to$ `/customer` |
 
 ### Seeding Scripts
 ```bash
-# Core Demo Data (Shipments, Customers, Staff)
+# Core Demo Data & Roles (Shipments, Customers, Staff)
 cd backend
 python seed_demo_data.py
 python seed_delivery_partners.py
+python seed_staff_roles.py
 
 # Superadmin SaaS Data (Tenants, Plans, Integrations)
 cd ../superadmin-backend
@@ -393,9 +415,12 @@ python seed_fresh.py
 - `POST /api/shipments/{id}/ndr` — Log Non-Delivery Report exception.
 - `GET /api/field/run-sheet` — Rider 3-bucket run sheet (Pickups, Hub Handovers, Deliveries).
 
-### 🏢 Operations, Staff Incentives & Reports (`/api/admin`, `/api/incentives`)
+### 🏢 Operations, CMS, Staff Incentives & Reports (`/api/admin`, `/api/cms`, `/api/blog`, `/api/incentives`)
 - `GET /api/admin/shipments` — Paginated shipment management table.
 - `GET /api/admin/reports/day-end?date=YYYY-MM-DD` — Day-End P&L report with gross/net revenue, GST, carrier linehaul costs, and gross margins.
+- `GET /api/cms/content` & `PUT /api/cms/content` — CMS page content management.
+- `GET /api/blog/posts` & `POST /api/blog/posts` — Blog post management.
+- `POST /api/media/upload` — Media asset upload and CDN storage.
 - `GET /api/incentives/summary` — Staff incentive metrics and commission payouts.
 - `GET /api/incentives/my` — Rider/executive personal commission ledger.
 

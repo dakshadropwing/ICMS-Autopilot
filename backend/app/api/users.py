@@ -56,15 +56,47 @@ def list_addresses(
     return db.query(Address).filter(Address.user_id == current_user.id).all()
 
 
+from app.services.address_validation_service import validate_address
+from app.services.postal_verification_service import verify_postal_code
+
+
 @router.post("/addresses", response_model=AddressOut, status_code=201)
 def save_address(
     req: AddressCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    addr_type = (req.address_type or "sender").lower()
+    country = "India" if addr_type == "sender" else (req.country or "India")
+    pincode = (req.pincode or "").strip()
+
+    if addr_type == "sender":
+        if not pincode or len(pincode) != 6 or not pincode.isdigit():
+            raise HTTPException(status_code=422, detail="Sender address requires a valid 6-digit Indian PIN code.")
+    elif pincode:
+        postal_res = verify_postal_code(country, pincode)
+        if not postal_res.get("is_valid", False):
+            raise HTTPException(status_code=422, detail=postal_res.get("message", "Invalid destination Postal/ZIP code."))
+
+    val_res = validate_address(
+        address_line1=req.address_line1 or "",
+        city=req.city or "",
+        state=req.state or "",
+        postal_code=pincode,
+        country=country,
+    )
+    if not val_res.get("is_valid", False):
+        raise HTTPException(status_code=422, detail=val_res.get("message", "Could not verify address details."))
+
+    req_data = req.model_dump()
+    if req_data.get("latitude") is None and val_res.get("latitude") is not None:
+        req_data["latitude"] = val_res.get("latitude")
+    if req_data.get("longitude") is None and val_res.get("longitude") is not None:
+        req_data["longitude"] = val_res.get("longitude")
+
     if req.is_default:
         db.query(Address).filter(Address.user_id == current_user.id).update({"is_default": False})
-    address = Address(user_id=current_user.id, **req.model_dump())
+    address = Address(user_id=current_user.id, **req_data)
     db.add(address)
     db.commit()
     db.refresh(address)
@@ -84,6 +116,26 @@ def update_address(
         raise HTTPException(status_code=404, detail="Address not found")
 
     update_data = req.model_dump(exclude_unset=True)
+    addr_type = (update_data.get("address_type") or addr.address_type or "sender").lower()
+    country = "India" if addr_type == "sender" else (update_data.get("country") or addr.country or "India")
+    pincode = (update_data.get("pincode") or addr.pincode or "").strip()
+
+    if addr_type == "sender" and pincode:
+        if len(pincode) != 6 or not pincode.isdigit():
+            raise HTTPException(status_code=422, detail="Sender address requires a valid 6-digit Indian PIN code.")
+
+    val_res = validate_address(
+        address_line1=update_data.get("address_line1") or addr.address_line1 or "",
+        city=update_data.get("city") or addr.city or "",
+        state=update_data.get("state") or addr.state or "",
+        postal_code=pincode,
+        country=country,
+    )
+    if val_res.get("latitude") is not None and "latitude" not in update_data:
+        update_data["latitude"] = val_res.get("latitude")
+    if val_res.get("longitude") is not None and "longitude" not in update_data:
+        update_data["longitude"] = val_res.get("longitude")
+
     if update_data.get("is_default"):
         db.query(Address).filter(Address.user_id == current_user.id).update({"is_default": False})
 

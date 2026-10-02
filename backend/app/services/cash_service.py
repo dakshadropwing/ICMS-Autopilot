@@ -36,7 +36,7 @@ from app.services import audit_service, notification_service
 
 logger = logging.getLogger("icms.cash")
 
-CASH_MODES = {"cash_on_pickup", "cash"}
+CASH_MODES = {"cash_on_pickup", "pay_on_pickup", "cash"}
 
 
 def _hash(code: str) -> str:
