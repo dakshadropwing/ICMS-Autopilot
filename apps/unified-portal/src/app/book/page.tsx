@@ -1669,7 +1669,7 @@ function BookContent() {
                         )}
 
                         {/* Sender Full Name & Indian Mobile */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${senderAddressPending ? 'hidden' : ''}`}>
                           <div>
                             <label className={LABEL}>Sender Name *</label>
                             <input
@@ -1709,7 +1709,7 @@ function BookContent() {
 
                         {/* Sender Email & Auto-resolving Indian PIN Code */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
+                          <div className={senderAddressPending ? 'hidden' : ''}>
                             <label className={LABEL}>Email Address</label>
                             <input
                               type="email"
@@ -1756,7 +1756,7 @@ function BookContent() {
                         </div>
 
                         {/* Pickup Address Line 1 & Line 2 */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${senderAddressPending ? 'hidden' : ''}`}>
                           <div>
                             <div className="flex items-center justify-between mb-1">
                               <label className={LABEL}>Pickup Address Line 1 *</label>
@@ -1804,7 +1804,7 @@ function BookContent() {
                         </div>
 
                         {/* City & State (Locked based on PIN code resolution) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${senderAddressPending ? 'hidden' : ''}`}>
                           <div>
                             <div className="flex items-center justify-between mb-1">
                               <label className={LABEL}>City / District (Locked by PIN) *</label>
@@ -1873,7 +1873,7 @@ function BookContent() {
                         </div>
 
                         {/* Save Pickup Address to Saved Addresses */}
-                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
+                        <div className={`bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all ${senderAddressPending ? 'hidden' : ''}`}>
                           <button
                             type="button"
                             onClick={openSaveSenderAddress}

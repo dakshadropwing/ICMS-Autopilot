@@ -1214,11 +1214,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                             {opt.courier_name}
                           </span>
                           <span className="text-xs text-ink-soft font-semibold">{opt.service_name}</span>
-                          {opt.integration_mode && opt.integration_mode !== 'LIVE' && (
-                            <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-hairline uppercase">
-                              {opt.integration_mode.replace(/_/g, ' ')}
-                            </span>
-                          )}
+                          
                           {isCheapest && (
                             <span className="bg-brand text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-tightr">
                               Best Value
