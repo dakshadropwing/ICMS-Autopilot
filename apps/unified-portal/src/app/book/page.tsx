@@ -1546,69 +1546,31 @@ function BookContent() {
                       <div className="space-y-3.5">
 
                         {/* Combined Booking Mode Selector — one choice covers BOTH pickup (sender) and delivery (receiver) details */}
-                        <div className="space-y-2">
+                        <div className="space-y-2 mb-2">
                           <label className={LABEL}>Choose Booking Option</label>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {/* Option 1: Standard Full Details */}
-                            <div
+                          <div className="flex bg-gray-100 p-1 rounded-xl">
+                            <button
+                              type="button"
                               onClick={() => {
                                 setSenderAddressPending(false);
                                 setReceiverAddressPending(false);
                                 setFieldErrors({});
                               }}
-                              className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
-                                !senderAddressPending && !receiverAddressPending
-                                  ? 'bg-emerald-50/40 border-brand ring-2 ring-brand/20 shadow-xs'
-                                  : 'bg-white border-gray-200 hover:border-brand/40 text-gray-700'
-                              }`}
+                              className={`flex-1 text-xs font-bold py-2 px-3 rounded-lg transition-all ${!senderAddressPending ? 'bg-white text-ink shadow-sm' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
                             >
-                              <div className="flex items-start gap-2.5">
-                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                  !senderAddressPending && !receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
-                                }`}>
-                                  {!senderAddressPending && !receiverAddressPending && <Check size={12} strokeWidth={3} />}
-                                </div>
-                                <div>
-                                  <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
-                                    <span>Option 1: Complete Details Now</span>
-                                  </div>
-                                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-                                    I have both the pickup and delivery address, contact name & phone number ready now.
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Option 2: Quick Booking (Address Later) */}
-                            <div
+                              Standard Booking
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setSenderAddressPending(true);
                                 setReceiverAddressPending(true);
                                 setFieldErrors({});
                               }}
-                              className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
-                                senderAddressPending && receiverAddressPending
-                                  ? 'bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
-                                  : 'bg-white border-gray-200 hover:border-amber-400 text-gray-700'
-                              }`}
+                              className={`flex-1 text-xs font-bold py-2 px-3 rounded-lg transition-all flex justify-center items-center gap-1.5 ${senderAddressPending ? 'bg-white text-amber-700 shadow-sm border border-amber-100' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
                             >
-                              <div className="flex items-start gap-2.5">
-                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                  senderAddressPending && receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
-                                }`}>
-                                  {senderAddressPending && receiverAddressPending && <Check size={12} strokeWidth={3} />}
-                                </div>
-                                <div>
-                                  <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
-                                    <span>Option 2: Quick Booking</span>
-                                    <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Ops Assisted</span>
-                                  </div>
-                                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-                                    Book now — our team will call you to confirm both the pickup and delivery address details.
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
+                              Quick Booking <span className={`text-[8px] px-1.5 py-0.5 rounded bg-amber-500 text-white uppercase`}>OPS Assisted</span>
+                            </button>
                           </div>
                         </div>
 
