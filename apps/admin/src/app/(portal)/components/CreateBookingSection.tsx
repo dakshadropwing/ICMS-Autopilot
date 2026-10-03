@@ -470,7 +470,7 @@ function CreateBookingInner() {
             <button
               onClick={handleCopyBooking}
               type="button"
-              className="premium-bezel px-4 py-2 hover:border-gray-300 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-all cursor-pointer"
+              className="border border-slate-200 rounded-lg shadow-sm bg-white px-4 py-2 hover:border-gray-300 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-all cursor-pointer"
             >
               {copiedBooking ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
               {copiedBooking ? 'Copied!' : 'Copy'}

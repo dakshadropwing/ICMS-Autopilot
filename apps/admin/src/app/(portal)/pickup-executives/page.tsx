@@ -793,7 +793,7 @@ function ShipmentTrackingDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="premium-bezel px-4 py-2 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            className="border border-slate-200 rounded-lg shadow-sm bg-white px-4 py-2 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
           >
             Close Timeline
           </button>

@@ -232,7 +232,7 @@ export default function AeroBillPage() {
       <div className="print:hidden mb-6 flex items-center gap-3 flex-wrap">
         <button
           onClick={handleBack}
-          className="premium-bezel flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+          className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
         >
           <ArrowLeft size={14} /> Back
         </button>
@@ -249,7 +249,7 @@ export default function AeroBillPage() {
         </button>
         <button
           onClick={handleDownloadPdf}
-          className="premium-bezel flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-all"
+          className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-all"
         >
           <FileText size={15} /> Official PDF
         </button>

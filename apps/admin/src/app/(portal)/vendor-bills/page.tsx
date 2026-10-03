@@ -473,7 +473,7 @@ export default function VendorBillsPage() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="premium-bezel inline-flex items-center gap-2 px-4 py-2.5 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer"
+            className="border border-slate-200 rounded-lg shadow-sm bg-white inline-flex items-center gap-2 px-4 py-2.5 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer"
           >
             <Download size={15} />
             <span>Export CSV</span>

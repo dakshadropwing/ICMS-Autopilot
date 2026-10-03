@@ -625,7 +625,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter name..."
                     value={colFilters.name}
                     onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -634,7 +634,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter contact..."
                     value={colFilters.contact}
                     onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -643,7 +643,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter source..."
                     value={colFilters.source}
                     onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -652,7 +652,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter score..."
                     value={colFilters.score}
                     onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -661,7 +661,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter stage..."
                     value={colFilters.stage}
                     onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -670,7 +670,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter est value..."
                     value={colFilters.value}
                     onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5"></td>

@@ -2477,7 +2477,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter AWB #..."
                         value={colFilters.bookingNumber}
                         onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
@@ -2486,7 +2486,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter customer..."
                         value={colFilters.customer}
                         onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
@@ -2495,7 +2495,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter route..."
                         value={colFilters.route}
                         onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
@@ -2504,7 +2504,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter courier..."
                         value={colFilters.courier}
                         onChange={e => setColFilters(f => ({ ...f, courier: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
@@ -2513,7 +2513,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter weight..."
                         value={colFilters.weight}
                         onChange={e => setColFilters(f => ({ ...f, weight: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
@@ -2522,7 +2522,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter date..."
                         value={colFilters.date}
                         onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
@@ -2531,14 +2531,14 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter total..."
                         value={colFilters.total}
                         onChange={e => setColFilters(f => ({ ...f, total: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       />
                     </th>
                     <th className="p-1.5">
                       <select
                         value={colFilters.status}
                         onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                        className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       >
                         <option value="">All Statuses</option>
                         {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}

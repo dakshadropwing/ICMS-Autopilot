@@ -168,7 +168,7 @@ export default function LiveSupportPage() {
               </div>
               <button 
                 onClick={loadList} 
-                className="premium-bezel flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 hover: hover: transition-all"
+                className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 hover: hover: transition-all"
                 title="Refresh conversations list"
               >
                 <RefreshCw size={14} className={loading ? 'animate-spin text-[var(--brand-hover)]' : ''} />

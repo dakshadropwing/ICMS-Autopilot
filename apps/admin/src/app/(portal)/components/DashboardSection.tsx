@@ -563,7 +563,7 @@ export default function DashboardSection() {
                     placeholder="Filter booking..."
                     value={colFilters.bookingNumber}
                     onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
-                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                    className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                   />
                 </th>
                 <th className="p-1.5">
@@ -572,7 +572,7 @@ export default function DashboardSection() {
                     placeholder="Filter customer..."
                     value={colFilters.customer}
                     onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                    className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                   />
                 </th>
                 <th className="p-1.5">
@@ -581,7 +581,7 @@ export default function DashboardSection() {
                     placeholder="Filter city/country..."
                     value={colFilters.route}
                     onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                    className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                   />
                 </th>
                 <th className="p-1.5">
@@ -594,7 +594,7 @@ export default function DashboardSection() {
                       setColFilters(f => ({ ...f, status: e.target.value }));
                       setActiveFilterName(e.target.value ? e.target.value.replace(/_/g, ' ') : '');
                     }}
-                    className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
+                    className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                   >
                     <option value="">All Statuses</option>
                     <option value="pending">Pending (All Pending)</option>

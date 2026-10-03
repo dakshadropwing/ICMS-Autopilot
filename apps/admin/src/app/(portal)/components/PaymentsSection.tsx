@@ -372,7 +372,7 @@ export default function PaymentsSection() {
                       placeholder="Filter booking..."
                       value={colFilters.booking}
                       onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -381,7 +381,7 @@ export default function PaymentsSection() {
                       placeholder="Filter customer..."
                       value={colFilters.customer}
                       onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -390,7 +390,7 @@ export default function PaymentsSection() {
                       placeholder="Filter date..."
                       value={colFilters.date}
                       onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -399,7 +399,7 @@ export default function PaymentsSection() {
                       placeholder="Filter txn ref..."
                       value={colFilters.ref}
                       onChange={e => setColFilters(f => ({ ...f, ref: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -408,7 +408,7 @@ export default function PaymentsSection() {
                       placeholder="Filter mode..."
                       value={colFilters.mode}
                       onChange={e => setColFilters(f => ({ ...f, mode: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                     />
                   </td>
                   <td className="p-1.5 text-right">
@@ -426,7 +426,7 @@ export default function PaymentsSection() {
                       placeholder="Filter status..."
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
                     />
                   </td>
                 </tr>
