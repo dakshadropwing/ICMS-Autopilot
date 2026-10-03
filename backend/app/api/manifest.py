@@ -122,7 +122,7 @@ def list_manifest_candidate_shipments(
         q = q.filter(
             Shipment.status.in_([
                 "booked", "payment_pending", "confirmed", "pickup_assigned", "picked_up",
-                "hub_inward", "in_transit", "dispatched", "out_for_delivery"
+                "received_hub", "weight_verified", "awb_generated", "vendor_allocated", "dispatched", "in_transit"
             ])
         )
 
@@ -330,8 +330,8 @@ def dispatch_manifest_shipments(
             continue
 
         # If not yet in transit / dispatched, move forward
-        if s.status in ("booked", "confirmed", "pickup_assigned", "picked_up", "hub_inward"):
-            s.status = "in_transit"
+        if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):
+            s.status = "dispatched"
 
         # Log dispatch tracking event
         event = TrackingEvent(
