@@ -228,24 +228,24 @@ const STATUSES = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  confirmed: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  pickup_assigned: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  assigned: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  picked_up: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  received_hub: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  booked: 'bg-slate-100 text-slate-800 border-slate-300',
+  confirmed: 'bg-slate-100 text-slate-800 border-slate-300',
+  pickup_assigned: 'bg-slate-100 text-slate-800 border-slate-300',
+  assigned: 'bg-slate-100 text-slate-800 border-slate-300',
+  picked_up: 'bg-slate-100 text-slate-800 border-slate-300',
+  received_hub: 'bg-slate-100 text-slate-800 border-slate-300',
   weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
   awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  vendor_allocated: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  dispatched: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  in_transit: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  customs_cleared: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  out_for_delivery: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  vendor_allocated: 'bg-slate-100 text-slate-800 border-slate-300',
+  dispatched: 'bg-slate-100 text-slate-800 border-slate-300',
+  in_transit: 'bg-slate-100 text-slate-800 border-slate-300',
+  customs_cleared: 'bg-slate-100 text-slate-800 border-slate-300',
+  out_for_delivery: 'bg-slate-100 text-slate-800 border-slate-300',
   delivered: 'bg-green-100 text-green-700 border-green-200',
   ndr: 'bg-rose-100 text-rose-700 border-rose-200',
   returned: 'bg-red-100 text-red-700 border-red-200',
   return_to_origin: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  on_hold: 'bg-slate-100 text-slate-800 border-slate-300',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -1856,29 +1856,17 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   }, [showPrintMenu]);
 
   const getStatusBadgeColor = (st: string) => {
+    // Monochromatic aesthetic: avoid rainbow colors.
+    // Use subtle slate for standard states, and a slightly darker slate for terminal states.
     switch (st?.toLowerCase()) {
-      case 'delivered':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
-      case 'in_transit':
-      case 'dispatched':
-      case 'manifested':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'picked_up':
-      case 'received_hub':
-      case 'weight_verified':
-        return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      case 'pickup_assigned':
-      case 'assigned':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
-      case 'booked':
-      case 'pending':
-        return 'bg-slate-100 text-slate-700 border-slate-200';
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
-        return 'bg-rose-100 text-rose-800 border-rose-200';
+        return 'bg-slate-200 text-slate-800';
+      case 'delivered':
+        return 'bg-slate-800 text-white';
       default:
-        return 'bg-gray-100 text-gray-700 border-gray-200';
+        return 'bg-slate-100 text-slate-700 border border-slate-200';
     }
   };
 
@@ -2398,37 +2386,37 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             </span>
           )}
           {colFilters.bookingNumber && (
-            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-slate-100 border border-slate-300 text-slate-800 px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Booking: {colFilters.bookingNumber}
               <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
             </span>
           )}
           {colFilters.customer && (
-            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-slate-100 border border-slate-300 text-slate-800 px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Customer: {colFilters.customer}
               <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
             </span>
           )}
           {colFilters.route && (
-            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-slate-100 border border-slate-300 text-slate-800 px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Route: {colFilters.route}
               <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
             </span>
           )}
           {colFilters.courier && (
-            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-slate-100 border border-slate-300 text-slate-800 px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Courier: {colFilters.courier}
               <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
             </span>
           )}
           {colFilters.awbNumber && (
-            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-slate-100 border border-slate-300 text-slate-800 px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               AWB: {colFilters.awbNumber}
               <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
             </span>
           )}
           {colFilters.status && (
-            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-slate-100 border border-slate-300 text-slate-800 px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Col Status: {colFilters.status}
               <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
             </span>
