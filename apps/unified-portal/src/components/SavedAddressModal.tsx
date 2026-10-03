@@ -179,7 +179,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Label</label>
+            <label className="block text-xs font-bold text-ink-soft mb-1">Label</label>
             <input
               type="text"
               placeholder={form.address_type === 'receiver' ? 'e.g. London Office, Client HQ, Relative Home' : 'e.g. Home, Office, Chennai Warehouse'}
@@ -191,7 +191,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-ink-soft mb-1">
                 {form.address_type === 'receiver' ? 'Receiver Full Name *' : 'Sender Full Name *'}
               </label>
               <input
@@ -203,7 +203,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Phone Number</label>
+              <label className="block text-xs font-bold text-ink-soft mb-1">Phone Number</label>
               <input
                 type="text"
                 value={form.phone || ''}
@@ -215,7 +215,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Address Line 1 *</label>
+            <label className="block text-xs font-bold text-ink-soft mb-1">Address Line 1 *</label>
             <input
               type="text"
               required
@@ -304,7 +304,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Country</label>
+            <label className="block text-xs font-bold text-ink-soft mb-1">Country</label>
             <input
               type="text"
               value={form.country}
