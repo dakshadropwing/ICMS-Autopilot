@@ -845,6 +845,11 @@ def retry_notification(
 
 cash_router = APIRouter(prefix="/cash", tags=["cash"])
 
+# Tenant-wide reconciliation ledger — distinct from FIELD_ROLES above, which
+# governs a rider's own /my-transactions. This is the finance/ops-facing view
+# across every rider's collections.
+CASH_LEDGER_ROLES = ("superadmin", "admin", "finance", "operations", "hub_manager")
+
 
 @cash_router.get("/my-transactions", response_model=List[CashTxnOut])
 def get_my_cash_transactions(
@@ -859,6 +864,30 @@ def get_my_cash_transactions(
         collector_id=current_user.id,
         collected_on=collected_on,
         reconciled=reconciled,
+    )
+
+
+@cash_router.get("/transactions", response_model=List[CashTxnOut])
+def list_cash_transactions(
+    collected_on: Optional[datetime.date] = None,
+    reconciled: Optional[bool] = None,
+    collector_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*CASH_LEDGER_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Tenant-wide cash reconciliation ledger (finance/admin/ops/hub-manager).
+
+    Unlike /my-transactions (one rider's own collections), this lists every
+    cash transaction across the tenant, optionally filtered to one rider via
+    collector_id.
+    """
+    return cash_service.list_tenant_cash_transactions(
+        db=db,
+        tenant_id=tenant_id,
+        collected_on=collected_on,
+        reconciled=reconciled,
+        collector_id=collector_id,
     )
 
 

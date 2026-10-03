@@ -51,6 +51,10 @@ VALID_ROLES = {
 
 ADMIN_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance", "hub_manager")
 OPS_ROLES = ("superadmin", "admin", "operations", "hub_manager")
+# Staff roster is credential-governance territory (Staff Management /staff,
+# admin-only in the frontend nav) — narrower than ADMIN_ROLES, which exists
+# for broader operational endpoints like shipment listing.
+USER_ROSTER_ROLES = ("superadmin", "admin")
 FINANCE_ROLES = ("superadmin", "admin", "finance")
 STATS_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
 REPORTS_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
@@ -471,7 +475,7 @@ def list_all_users(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    current_user: User = Depends(require_role(*USER_ROSTER_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return all registered users for the current tenant (paginated)."""

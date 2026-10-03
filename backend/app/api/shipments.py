@@ -102,11 +102,13 @@ ADMIN_OPS_ROLES = (
 )
 
 # AWB assignment and manual tracking-event injection are admin/ops-grade
-# actions — a pickup executive's job is scoped to completing a pickup via
-# the OTP-gated /shipments/{id}/complete-pickup endpoint (fulfilment.py),
-# not to allocating carrier AWB numbers or writing arbitrary tracking
-# history.
-AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r != "pickup_executive")
+# actions — a pickup/delivery field role's job is scoped to completing a
+# pickup via the OTP-gated /shipments/{id}/complete-pickup endpoint
+# (fulfilment.py), not to allocating carrier AWB numbers or writing
+# arbitrary tracking history. Excludes both field-tier roles — pickup_executive
+# (collection leg) and driver (delivery leg) are symmetric here, as they are
+# everywhere else in the codebase (FIELD_ROLES, BALANCE_CASH_ROLES, etc.).
+AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r not in ("pickup_executive", "driver"))
 
 # A pickup executive may use the generic status endpoint for exactly one
 # purpose — marking a shipment picked up — everything else (delivered,
