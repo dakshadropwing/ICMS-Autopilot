@@ -1146,7 +1146,7 @@ function ExecutiveFullPageView({
                     placeholder="Search bookings, routes, cities…"
                     value={shipmentSearch}
                     onChange={e => setShipmentSearch(e.target.value)}
-                    className="premium-bezel w-full text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
+                    className="border border-slate-200 rounded-lg shadow-sm bg-white w-full text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
                   />
                   <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                 </div>
@@ -1166,7 +1166,7 @@ function ExecutiveFullPageView({
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`premium-bezel px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary)] text-white ' : ' text-slate-600 hover:bg-slate-100' }`}
+                    className={`border border-slate-200 rounded-lg shadow-sm px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white text-slate-600 hover:bg-slate-50' }`}
                   >
                     <span>{tab.label}</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
@@ -1823,10 +1823,10 @@ export default function PickupExecutivesPage() {
         <input
           type="search" placeholder="Search by name, email, phone…"
           value={search} onChange={e => setSearch(e.target.value)}
-          className="premium-bezel pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 w-64"
+          className="border border-slate-200 rounded-lg shadow-sm pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 w-64 bg-white text-slate-800 placeholder:text-slate-400 font-medium"
         />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
-          className="premium-bezel px-3 py-2 text-sm focus:outline-none">
+          className="border border-slate-200 rounded-lg shadow-sm px-3 py-2 text-sm focus:outline-none bg-white font-medium text-slate-700">
           <option value="">All roles</option>
           <option value="pickup_executive">Pickup Executive</option>
           <option value="driver">Driver</option>
@@ -1834,7 +1834,7 @@ export default function PickupExecutivesPage() {
         </select>
         {(['all', 'active', 'inactive'] as const).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`premium-bezel px-3 py-2 text-sm font-semibold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary)] text-white' : ' text-gray-600 hover:bg-gray-50 ' }`}>
+            className={`border border-slate-200 rounded-lg shadow-sm px-4 py-2 text-sm font-bold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white text-slate-600 hover:bg-slate-50' }`}>
             {s}
           </button>
         ))}
@@ -2026,7 +2026,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.activeJobs}
                       onChange={e => setColFilters(f => ({ ...f, activeJobs: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
+                      className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 text-center focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -2036,7 +2036,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.delivered}
                       onChange={e => setColFilters(f => ({ ...f, delivered: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
+                      className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 text-center focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -2044,7 +2044,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
+                      className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-800 focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                     >
                       <option value="">All</option>
                       <option value="active">Active</option>
