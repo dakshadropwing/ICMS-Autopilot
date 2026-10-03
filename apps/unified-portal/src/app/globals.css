@@ -200,7 +200,7 @@ body {
   /* --font-body is what layout.tsx actually defines (Manrope). This used to
      read var(--font-inter), a variable nothing ever set, so the whole site
      silently fell back to the OS system font. */
-  font-family: var(--font-body), 'Manrope', system-ui, sans-serif;
+  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
   line-height: 1.65;
   letter-spacing: -0.005em;
   /* Proportional figures read better in prose; tabular is opted into on the
@@ -249,7 +249,7 @@ body::after {
 h1, h2, h3, h4, h5, h6 {
   /* Was var(--font-space) — undefined, so every heading on the site rendered
      in the OS system font while Sora was downloaded and never used. */
-  font-family: var(--font-display), 'Sora', system-ui, sans-serif;
+  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
   /* -0.035em was tuned for Space Grotesk and crushed Sora, whose geometric
      counters need air. Tracking now tightens with size (below) rather than
      applying one aggressive value to every heading. */

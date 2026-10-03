@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Manrope, Sora } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -7,23 +7,13 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 
-// Body copy: Manrope — a crisp, modern grotesk with excellent readability at
-// small sizes (rate tables, form labels).
-const manrope = Manrope({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-body",
+  variable: "--font-inter",
   display: "swap",
 });
 
-// Headings: Sora — a bold geometric display face for hero statements and
-// section titles, the "premium travel-site" register this pass is going for.
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-display",
-  display: "swap",
-});
+
 
 import { getApiBaseUrl } from "@/lib/api";
 import { Suspense } from "react";
@@ -73,13 +63,13 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${manrope.variable} ${sora.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable}`}>
       <head>
         <meta name="theme-color" content="#1F7A3D" />
       </head>
       <body
         className="bg-white text-[#171A17] antialiased"
-        style={{ fontFamily: "var(--font-body), 'Manrope', system-ui, sans-serif" }}
+        style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
       >
         <TenantConfigProvider>
           <FeatureFlagsProvider>
