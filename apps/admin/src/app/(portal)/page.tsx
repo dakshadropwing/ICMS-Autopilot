@@ -2044,19 +2044,19 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
           </span>
         </td>
         <td>
-          <div className="flex items-center space-x-1.5">
+          <div className="flex items-center justify-end gap-1.5">
             <button
               onClick={() => setShowDetail(true)}
-              className="flex items-center space-x-1 text-sm bg-[var(--brand-light)] hover:bg-[var(--brand-muted)] text-[var(--brand-hover)] border border-[var(--brand-muted)] px-3 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
-              title="View Complete Shipment 360 Details"
+              className="p-1.5 text-slate-500 hover:text-[var(--brand-primary)] hover:bg-[var(--brand-light)] rounded-md transition-colors"
+              title="View Details"
             >
-              <FileText size={13} /><span>Details</span>
+              <FileText size={16} />
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light)] hover:bg-[var(--brand-muted)] text-[var(--brand-hover)] border border-[var(--brand-muted)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
-              title="Add Tracking Event & Update Status"
+              className="p-1.5 text-slate-500 hover:text-[var(--brand-primary)] hover:bg-[var(--brand-light)] rounded-md transition-colors"
+              title="Add Tracking Event"
             >
-              <Plus size={11} /><span>Track</span>
+              <Plus size={16} />
             </button>
 
             {/* Print Dropdown Menu */}
@@ -2064,16 +2064,15 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <button
                 type="button"
                 onClick={() => setShowPrintMenu(prev => !prev)}
-                className="flex items-center space-x-1 text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg transition-all font-bold shadow-2xs cursor-pointer"
-                title="Print & Download Shipment Documents"
+                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors flex items-center"
+                title="Print Documents"
               >
                 {downloadingDoc ? (
-                  <RefreshCw size={11} className="animate-spin text-[var(--brand-primary)]" />
+                  <RefreshCw size={16} className="animate-spin text-[var(--brand-primary)]" />
                 ) : (
-                  <Printer size={11} className="text-slate-600" />
+                  <Printer size={16} />
                 )}
-                <span>Print</span>
-                <ChevronDown size={10} className={`text-slate-400 transition-transform ${showPrintMenu ? 'rotate-180' : ''}`} />
+                <ChevronDown size={12} className={`ml-0.5 opacity-60 transition-transform ${showPrintMenu ? 'rotate-180' : ''}`} />
               </button>
 
               {showPrintMenu && (
@@ -2323,64 +2322,59 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       />
 
       {/* Primary Filters Bar */}
-      <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-lg font-bold text-slate-900">Shipments Master List</h2>
-          <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-hover)]">
-            {sortedShipments.length} filtered
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input 
-            type="text" 
-            value={searchQ} 
-            onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Global search (AWB, customer, city...)"
-            className="border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:border-[var(--brand-hover)] w-64 bg-slate-50/80 font-medium placeholder:text-slate-400" 
-          />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2 mb-4">
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <input 
+              type="text" 
+              value={searchQ} 
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Global search (AWB, customer, city...)"
+              className="border border-[var(--border-strong)] rounded-lg pl-9 pr-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] w-72 bg-white transition-all shadow-sm" 
+            />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          </div>
+          
           <div className="relative">
             <select 
               value={statusFilter} 
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border border-slate-300 rounded-xl pl-3.5 pr-8 py-2 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:border-[var(--brand-hover)] font-semibold text-slate-900"
+              className="text-sm border border-[var(--border-strong)] rounded-lg pl-3 pr-8 py-1.5 bg-white appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] shadow-sm font-medium"
             >
               <option value="">All Statuses</option>
               {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
             </select>
             <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           </div>
+        </div>
 
+        <div className="flex items-center gap-2">
           <button
             onClick={() => setShowColFilterRow(v => !v)}
-            className={`flex items-center space-x-1.5 border px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+            className={`flex items-center space-x-1.5 border px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors shadow-sm ${
               showColFilterRow || activeColFilterCount > 0
-                ? 'bg-[var(--brand-light)] border-[var(--brand-hover)] text-[var(--brand-hover)]'
-                : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-50'
+                ? 'bg-[var(--brand-light)] border-[var(--brand-primary)] text-[var(--brand-primary)]'
+                : 'bg-white border-[var(--border-strong)] text-slate-700 hover:bg-slate-50'
             }`}
           >
-            <span>Column Filters</span>
-            {activeColFilterCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-[var(--brand-primary)] text-white text-xs font-bold flex items-center justify-center ml-1">
-                {activeColFilterCount}
-              </span>
-            )}
+            <Filter size={14} />
+            <span>Filters {activeColFilterCount > 0 ? `(${activeColFilterCount})` : ''}</span>
           </button>
 
           <button 
             onClick={handleExportCSV}
+            className="flex items-center space-x-1.5 text-slate-700 bg-white border border-[var(--border-strong)] shadow-sm hover:bg-slate-50 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors"
             title="Export CSV"
-            className="premium-bezel flex items-center space-x-1.5 text-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-bold transition-colors cursor-pointer"
           >
-            <Download size={15} />
-            <span>Export CSV</span>
+            <Download size={14} />
+            <span>Export</span>
           </button>
 
           <button 
             onClick={load} 
-            className="premium-bezel flex items-center space-x-1.5 text-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-bold transition-colors cursor-pointer"
+            className="flex items-center space-x-1.5 text-slate-700 bg-white border border-[var(--border-strong)] shadow-sm hover:bg-slate-50 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors"
           >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
         </div>
@@ -2454,7 +2448,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       )}
 
       {/* Main Table */}
-      <div className="table-card scroll-mt-6">
+      <div className="bg-white border border-[var(--border-default)] rounded-xl shadow-sm overflow-hidden scroll-mt-6">
         {loading ? (
           <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-hover)] animate-spin" /></div>
         ) : sortedShipments.length === 0 ? (
