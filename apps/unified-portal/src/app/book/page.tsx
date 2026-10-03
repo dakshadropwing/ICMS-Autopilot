@@ -2839,8 +2839,11 @@ function BookContent() {
                          value={item.description}
                          onChange={e => setPackageItems(prev => { const n = [...prev]; n[idx].description = e.target.value; return n; })}
                          placeholder="e.g. Cotton shirt"
-                         className={INPUT_VALID + ' py-1.5 text-xs bg-white'}
+                         className={`${item.description && item.description.trim().length < 3 ? INPUT_ERROR : INPUT_VALID} py-1.5 text-xs bg-white`}
                        />
+                       {item.description && item.description.trim().length < 3 && (
+                         <p className="text-[10px] text-red-600 font-bold mt-1">Must be at least 3 chars.</p>
+                       )}
                      </div>
                      <div>
                        <label className={LABEL}>Value (₹ INR) *</label>
@@ -2850,8 +2853,11 @@ function BookContent() {
                          value={item.value || ''}
                          onChange={e => setPackageItems(prev => { const n = [...prev]; n[idx].value = parseInt(e.target.value) || 0; return n; })}
                          placeholder="e.g. 1500"
-                         className={INPUT_VALID + ' py-1.5 text-xs bg-white'}
+                         className={`${(item.value !== 0 && item.value < 1) ? INPUT_ERROR : INPUT_VALID} py-1.5 text-xs bg-white`}
                        />
+                       {(item.value !== 0 && item.value < 1) && (
+                         <p className="text-[10px] text-red-600 font-bold mt-1">Value must be positive.</p>
+                       )}
                      </div>
                    </div>
                  </div>
@@ -2879,7 +2885,7 @@ function BookContent() {
               )}
               <button 
                 type="button" 
-                disabled={packageItems.length === 0 || packageItems.some(i => !i.description) || declaredValue === 0 || declaredValue > 25000}
+                disabled={packageItems.length === 0 || packageItems.some(i => !i.description || i.description.trim().length < 3 || i.value < 1) || declaredValue === 0 || declaredValue > 25000}
                 onClick={() => {
                    setFieldErrors(fe => { const c = { ...fe }; delete c.itemDescription; delete c.declaredValue; return c; });
                    setItemDetailsModal(false);
