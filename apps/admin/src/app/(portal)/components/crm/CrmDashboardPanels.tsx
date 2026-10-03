@@ -62,8 +62,6 @@ function initials(name: string): string {
 type Tone = 'brand' | 'sky' | 'indigo' | 'violet' | 'amber' | 'orange' | 'teal' | 'rose' | 'red' | 'slate';
 
 interface ToneClasses {
-  /** Soft tile behind an icon. */
-  chip: string;
   /** Tinted tag with a hairline ring. */
   badge: string;
   /** Solid fill for dots and bars. */
@@ -81,105 +79,94 @@ interface ToneClasses {
 
 const TONES: Record<Tone, ToneClasses> = {
   brand: {
-    chip: 'bg-[color-mix(in_srgb,var(--brand-primary)_12%,white)] text-[var(--brand-primary)]',
-    badge:
-      'bg-[color-mix(in_srgb,var(--brand-primary)_9%,white)] text-[var(--brand-hover)] ring-[color-mix(in_srgb,var(--brand-primary)_25%,white)]',
+    badge: 'bg-[color-mix(in_srgb,var(--brand-primary)_9%,white)] text-[var(--brand-hover)] ring-[color-mix(in_srgb,var(--brand-primary)_25%,white)] dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
     solid: 'bg-[var(--brand-primary)]',
-    text: 'text-[var(--brand-hover)]',
+    text: 'text-[var(--brand-hover)] dark:text-emerald-300',
     avatar: 'bg-[var(--brand-primary)] text-white',
     icon: 'bg-[var(--brand-primary)] text-white',
-    tint: 'bg-[color-mix(in_srgb,var(--brand-primary)_7%,white)]',
-    tintBorder: 'border-[color-mix(in_srgb,var(--brand-primary)_16%,white)]',
+    tint: 'bg-[color-mix(in_srgb,var(--brand-primary)_7%,white)] dark:bg-emerald-500/10',
+    tintBorder: 'border-[color-mix(in_srgb,var(--brand-primary)_16%,white)] dark:border-emerald-400/15',
   },
   sky: {
-    chip: 'bg-sky-100 text-sky-600',
-    badge: 'bg-sky-50 text-sky-700 ring-sky-200',
+    badge: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/30',
     solid: 'bg-sky-500',
-    text: 'text-sky-700',
+    text: 'text-sky-700 dark:text-sky-300',
     avatar: 'bg-sky-600 text-white',
     icon: 'bg-sky-500 text-white',
-    tint: 'bg-sky-50',
-    tintBorder: 'border-sky-100',
+    tint: 'bg-sky-50 dark:bg-sky-500/10',
+    tintBorder: 'border-sky-100 dark:border-sky-400/15',
   },
   indigo: {
-    chip: 'bg-indigo-100 text-indigo-600',
-    badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
+    badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/30',
     solid: 'bg-indigo-500',
-    text: 'text-indigo-700',
+    text: 'text-indigo-700 dark:text-indigo-300',
     avatar: 'bg-indigo-600 text-white',
     icon: 'bg-indigo-500 text-white',
-    tint: 'bg-indigo-50',
-    tintBorder: 'border-indigo-100',
+    tint: 'bg-indigo-50 dark:bg-indigo-500/10',
+    tintBorder: 'border-indigo-100 dark:border-indigo-400/15',
   },
   violet: {
-    chip: 'bg-violet-100 text-violet-600',
-    badge: 'bg-violet-50 text-violet-700 ring-violet-200',
+    badge: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/30',
     solid: 'bg-violet-500',
-    text: 'text-violet-700',
+    text: 'text-violet-700 dark:text-violet-300',
     avatar: 'bg-violet-600 text-white',
     icon: 'bg-violet-500 text-white',
-    tint: 'bg-violet-50',
-    tintBorder: 'border-violet-100',
+    tint: 'bg-violet-50 dark:bg-violet-500/10',
+    tintBorder: 'border-violet-100 dark:border-violet-400/15',
   },
   amber: {
-    chip: 'bg-amber-100 text-amber-600',
-    badge: 'bg-amber-50 text-amber-800 ring-amber-200',
+    badge: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',
     solid: 'bg-amber-500',
-    text: 'text-amber-700',
+    text: 'text-amber-700 dark:text-amber-300',
     avatar: 'bg-amber-700 text-white',
     icon: 'bg-amber-500 text-white',
-    tint: 'bg-amber-50',
-    tintBorder: 'border-amber-100',
+    tint: 'bg-amber-50 dark:bg-amber-500/10',
+    tintBorder: 'border-amber-100 dark:border-amber-400/15',
   },
   orange: {
-    chip: 'bg-orange-100 text-orange-600',
-    badge: 'bg-orange-50 text-orange-700 ring-orange-200',
+    badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-400/30',
     solid: 'bg-orange-500',
-    text: 'text-orange-700',
+    text: 'text-orange-700 dark:text-orange-300',
     avatar: 'bg-orange-700 text-white',
     icon: 'bg-orange-500 text-white',
-    tint: 'bg-orange-50',
-    tintBorder: 'border-orange-100',
+    tint: 'bg-orange-50 dark:bg-orange-500/10',
+    tintBorder: 'border-orange-100 dark:border-orange-400/15',
   },
   teal: {
-    chip: 'bg-teal-100 text-teal-600',
-    badge: 'bg-teal-50 text-teal-700 ring-teal-200',
+    badge: 'bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-400/30',
     solid: 'bg-teal-500',
-    text: 'text-teal-700',
+    text: 'text-teal-700 dark:text-teal-300',
     avatar: 'bg-teal-600 text-white',
     icon: 'bg-teal-500 text-white',
-    tint: 'bg-teal-50',
-    tintBorder: 'border-teal-100',
+    tint: 'bg-teal-50 dark:bg-teal-500/10',
+    tintBorder: 'border-teal-100 dark:border-teal-400/15',
   },
   rose: {
-    chip: 'bg-rose-100 text-rose-600',
-    badge: 'bg-rose-50 text-rose-700 ring-rose-200',
+    badge: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30',
     solid: 'bg-rose-500',
-    text: 'text-rose-700',
+    text: 'text-rose-700 dark:text-rose-300',
     avatar: 'bg-rose-600 text-white',
     icon: 'bg-rose-500 text-white',
-    tint: 'bg-rose-50',
-    tintBorder: 'border-rose-100',
+    tint: 'bg-rose-50 dark:bg-rose-500/10',
+    tintBorder: 'border-rose-100 dark:border-rose-400/15',
   },
   red: {
-    chip: 'bg-red-100 text-red-600',
-    badge: 'bg-red-50 text-red-700 ring-red-200',
+    badge: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-400/30',
     solid: 'bg-red-500',
-    text: 'text-red-600',
+    text: 'text-red-600 dark:text-red-400',
     avatar: 'bg-red-600 text-white',
     icon: 'bg-red-500 text-white',
-    tint: 'bg-red-50',
-    tintBorder: 'border-red-100',
+    tint: 'bg-red-50 dark:bg-red-500/10',
+    tintBorder: 'border-red-100 dark:border-red-400/15',
   },
   slate: {
-    chip: 'bg-slate-100 text-slate-600',
-    badge: 'bg-slate-50 text-slate-600 ring-slate-200',
+    badge: 'bg-slate-50 text-[var(--text-subtle)] ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
     solid: 'bg-slate-400',
-    text: 'text-slate-600',
+    text: 'text-[var(--text-subtle)] dark:text-slate-300',
     avatar: 'bg-slate-600 text-white',
     icon: 'bg-slate-500 text-white',
-    tint: 'bg-slate-50',
-    tintBorder: 'border-slate-100',
+    tint: 'bg-slate-50 dark:bg-white/5',
+    tintBorder: 'border-[var(--border-soft)] dark:border-white/10',
   },
 };
 
@@ -292,7 +279,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        '@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)]',
+        '@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]',
         className,
       )}
     >
@@ -305,7 +292,7 @@ export function Panel({
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <IconChip icon={icon} tone={tone} />
-          <h2 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">{title}</h2>
+          <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">{title}</h2>
         </div>
         {action}
       </header>
@@ -319,7 +306,7 @@ export function PanelLink({ onClick, children }: { onClick: () => void; children
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md text-[13px] font-medium text-[var(--brand-hover)] hover:underline"
+      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md text-[13px] font-medium text-[var(--brand-hover)] hover:underline dark:text-emerald-300"
     >
       {children}
       <ArrowUpRight size={14} aria-hidden="true" />
@@ -346,10 +333,10 @@ function PanelEmpty({
     <div className={cn('flex items-start gap-3 rounded-lg p-3', TONES[tone].tint)}>
       <IconChip icon={icon} tone={tone} size="lg" />
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-900">{title}</p>
-        <p className="mt-0.5 max-w-sm text-[13px] text-slate-500">{description}</p>
+        <p className="text-sm font-medium text-[var(--text-primary)]">{title}</p>
+        <p className="mt-0.5 max-w-sm text-[13px] text-[var(--text-subtle)]">{description}</p>
         {actionLabel && onAction && (
-          <Button variant="outline" className="btn-compact mt-3 bg-white" onClick={onAction}>
+          <Button variant="outline" className="btn-compact mt-3" onClick={onAction}>
             {actionLabel}
           </Button>
         )}
@@ -360,9 +347,9 @@ function PanelEmpty({
 
 function PanelError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-red-50 p-3">
-      <p className="text-sm font-medium text-red-800">{message}</p>
-      <Button variant="outline" className="btn-compact bg-white" onClick={onRetry}>
+    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-red-50 p-3 dark:bg-red-500/10">
+      <p className="text-sm font-medium text-red-800 dark:text-red-300">{message}</p>
+      <Button variant="outline" className="btn-compact" onClick={onRetry}>
         Retry
       </Button>
     </div>
@@ -459,7 +446,7 @@ export function KpiStrip({
           const Icon = kpi.icon;
           const featured = kpi.featured;
           return (
-            <li key={kpi.key} className={cn('bg-white', i === kpis.length - 1 && 'col-span-2 @5xl:col-span-1')}>
+            <li key={kpi.key} className={cn('bg-[var(--bg-card)]', i === kpis.length - 1 && 'col-span-2 @5xl:col-span-1')}>
               <button
                 type="button"
                 onClick={kpi.onClick}
@@ -468,14 +455,14 @@ export function KpiStrip({
                   'flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-4 text-left transition-colors focus-visible:relative focus-visible:z-10',
                   featured
                     ? 'bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] hover:brightness-110'
-                    : cn(TONES[kpi.tone].tint, 'hover:brightness-95'),
+                    : cn(TONES[kpi.tone].tint, 'hover:brightness-95 dark:hover:brightness-125'),
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span
                     className={cn(
                       'text-[11px] font-semibold uppercase tracking-wide',
-                      featured ? 'text-white/80' : 'text-slate-600',
+                      featured ? 'text-white/80' : 'text-[var(--text-subtle)]',
                     )}
                   >
                     {kpi.label}
@@ -491,7 +478,7 @@ export function KpiStrip({
                 <span
                   className={cn(
                     'mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums',
-                    featured ? 'text-white' : 'text-slate-900',
+                    featured ? 'text-white' : 'text-[var(--text-primary)]',
                   )}
                 >
                   {kpi.value}
@@ -560,19 +547,19 @@ export function PipelinePanel({
               />
             ))}
           </div>
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-[var(--border-soft)]">
             {stages.map((s) => (
               <li key={s.stage}>
                 <button
                   type="button"
                   onClick={() => onNavigate(`leads?stage=${encodeURIComponent(s.stage)}`)}
                   title={`Filter leads in "${s.stage}"`}
-                  className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-slate-50"
+                  className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--bg-hover)]"
                 >
                   <span className={cn('size-2.5 shrink-0 rounded-full', stageTone(s.stage).solid)} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{s.stage}</span>
-                  <span className="tabular-nums font-semibold text-slate-900">{num.format(s.count)}</span>
-                  <span className="w-10 text-right tabular-nums text-slate-500">
+                  <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{s.stage}</span>
+                  <span className="tabular-nums font-semibold text-[var(--text-primary)]">{num.format(s.count)}</span>
+                  <span className="w-10 text-right tabular-nums text-[var(--text-subtle)]">
                     {Math.round((s.count / total) * 100)}%
                   </span>
                 </button>
@@ -639,7 +626,7 @@ export function FollowUpsPanel({
           onAction={onNewFollowup}
         />
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-[var(--border-soft)]">
           {followups.slice(0, 5).map((f) => {
             const when = followUpWhen(f);
             const visual = typeVisual(f.type);
@@ -648,12 +635,12 @@ export function FollowUpsPanel({
                 <button
                   type="button"
                   onClick={() => onNavigate('followups')}
-                  className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
+                  className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
                 >
                   <IconChip icon={visual.icon} tone={visual.tone} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-slate-900">{f.title}</span>
-                    <span className="block truncate text-xs text-slate-500">
+                    <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">{f.title}</span>
+                    <span className="block truncate text-xs text-[var(--text-subtle)]">
                       {f.lead_name || 'No lead linked'} · {f.type}
                     </span>
                   </span>
@@ -705,7 +692,7 @@ export function RecentLeadsPanel({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[22rem] text-left text-[13px]">
             <thead>
-              <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
+              <tr className="border-b border-[var(--border-soft)] text-xs font-medium text-[var(--text-subtle)]">
                 <th scope="col" className="py-2 pr-3 font-medium">Lead</th>
                 <th scope="col" className="px-3 py-2 font-medium">Stage</th>
                 <th scope="col" className="hidden px-3 py-2 font-medium @3xl:table-cell">Source</th>
@@ -714,16 +701,16 @@ export function RecentLeadsPanel({
                 <th scope="col" className="hidden py-2 pl-3 text-right font-medium @3xl:table-cell">Added</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--border-soft)]">
               {leads.slice(0, 5).map((lead) => (
                 <tr key={lead.id}>
                   <td className="max-w-[16rem] py-2.5 pr-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar name={lead.full_name} />
                       <div className="min-w-0">
-                        <div className="truncate font-medium text-slate-900">{lead.full_name}</div>
+                        <div className="truncate font-medium text-[var(--text-primary)]">{lead.full_name}</div>
                         {lead.company_name && (
-                          <div className="truncate text-xs text-slate-500">{lead.company_name}</div>
+                          <div className="truncate text-xs text-[var(--text-subtle)]">{lead.company_name}</div>
                         )}
                       </div>
                     </div>
@@ -731,14 +718,14 @@ export function RecentLeadsPanel({
                   <td className="whitespace-nowrap px-3 py-2.5">
                     <Tag tone={stageTone(lead.pipeline_stage)}>{lead.pipeline_stage}</Tag>
                   </td>
-                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-slate-600 @3xl:table-cell">{lead.source}</td>
-                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-slate-600 @lg:table-cell">
-                    {lead.assigned_user_name || <span className="text-slate-400">Unassigned</span>}
+                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-[var(--text-subtle)] @3xl:table-cell">{lead.source}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-[var(--text-subtle)] @lg:table-cell">
+                    {lead.assigned_user_name || <span className="text-[var(--text-muted)]">Unassigned</span>}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-slate-900">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]">
                     {lead.estimated_monthly_value ? formatInr(lead.estimated_monthly_value) : '—'}
                   </td>
-                  <td className="hidden whitespace-nowrap py-2.5 pl-3 text-right tabular-nums text-slate-500 @3xl:table-cell">
+                  <td className="hidden whitespace-nowrap py-2.5 pl-3 text-right tabular-nums text-[var(--text-subtle)] @3xl:table-cell">
                     {formatDay(lead.created_at)}
                   </td>
                 </tr>
@@ -787,18 +774,18 @@ export function LeadSourcesPanel({
                     type="button"
                     onClick={() => onNavigate(`leads?source=${encodeURIComponent(s.source)}`)}
                     title={`Filter leads from "${s.source}"`}
-                    className="-mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
+                    className="-mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
                   >
                     <span className="flex items-center justify-between gap-3 text-[13px]">
                       <span className="flex min-w-0 items-center gap-2">
                         <span className={cn('size-2.5 shrink-0 rounded-full', tone.solid)} aria-hidden="true" />
-                        <span className="truncate font-medium text-slate-900">{s.source}</span>
+                        <span className="truncate font-medium text-[var(--text-primary)]">{s.source}</span>
                       </span>
-                      <span className="shrink-0 tabular-nums text-slate-500">
-                        <span className="font-semibold text-slate-900">{num.format(s.count)}</span> · {pct}%
+                      <span className="shrink-0 tabular-nums text-[var(--text-subtle)]">
+                        <span className="font-semibold text-[var(--text-primary)]">{num.format(s.count)}</span> · {pct}%
                       </span>
                     </span>
-                    <span className="mt-1.5 block h-1.5 rounded-full bg-slate-100">
+                    <span className="mt-1.5 block h-1.5 rounded-full bg-[var(--border-soft)]">
                       <span className={cn('block h-full rounded-full', tone.solid)} style={{ width: `${pct}%` }} />
                     </span>
                   </button>
@@ -807,7 +794,7 @@ export function LeadSourcesPanel({
             })}
           </ul>
           {sources.length > shown.length && (
-            <p className="mt-1 text-xs text-slate-500">+{sources.length - shown.length} more sources</p>
+            <p className="mt-1 text-xs text-[var(--text-subtle)]">+{sources.length - shown.length} more sources</p>
           )}
         </>
       )}
@@ -826,27 +813,27 @@ export function TeamPanel({ stats }: { stats: CRMDashboardStats }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[22rem] text-left text-[13px]">
           <thead>
-            <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
+            <tr className="border-b border-[var(--border-soft)] text-xs font-medium text-[var(--text-subtle)]">
               <th scope="col" className="py-2 pr-3 font-medium">Salesperson</th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Assigned</th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Won</th>
               <th scope="col" className="py-2 pl-3 text-right font-medium">Revenue</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[var(--border-soft)]">
             {team.map((sp) => (
               <tr key={sp.salesperson}>
                 <td className="py-2.5 pr-3">
                   <div className="flex items-center gap-2.5">
                     <Avatar name={sp.salesperson} />
-                    <span className="font-medium text-slate-900">{sp.salesperson}</span>
+                    <span className="font-medium text-[var(--text-primary)]">{sp.salesperson}</span>
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{num.format(sp.leads)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{num.format(sp.leads)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   <Tag tone={TONES.brand}>{num.format(sp.won)} won</Tag>
                 </td>
-                <td className="py-2.5 pl-3 text-right font-semibold tabular-nums text-[var(--brand-hover)]">
+                <td className="py-2.5 pl-3 text-right font-semibold tabular-nums text-[var(--brand-hover)] dark:text-emerald-300">
                   {formatInr(sp.value)}
                 </td>
               </tr>
@@ -879,7 +866,7 @@ export function DashboardSkeleton() {
           {Array.from({ length: 5 }, (_, i) => (
             <div
               key={i}
-              className={cn('h-[6.75rem] bg-white px-4 py-4', i === 4 && 'col-span-2 @5xl:col-span-1')}
+              className={cn('h-[6.75rem] bg-[var(--bg-card)] px-4 py-4', i === 4 && 'col-span-2 @5xl:col-span-1')}
             >
               <div className="skeleton h-3 w-20" />
               <div className="skeleton mt-3 h-7 w-24" />

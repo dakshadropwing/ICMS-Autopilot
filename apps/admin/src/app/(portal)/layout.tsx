@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, type MouseEvent as ReactMouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
@@ -45,6 +46,17 @@ interface SearchResult {
 // (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
 // what each role can act on, rather than giving each role its own layout.
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing', 'hub_manager', 'pickup_executive', 'driver'];
+
+/** Desktop rail text: fades and slides away (instead of vanishing) so the width can ease with it. */
+const railText = (collapsed: boolean) =>
+  `overflow-hidden lg:transition-[opacity,max-width,transform] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
+    collapsed
+      ? 'lg:max-w-0 lg:-translate-x-2 lg:opacity-0 lg:pointer-events-none'
+      : 'lg:max-w-[16rem] lg:translate-x-0 lg:opacity-100'
+  }`;
+
+/** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
+const DARK_READY_ROUTES = ['/crm'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -164,12 +176,43 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       setSidebarTheme('dark');
     }
   }, []);
-  const toggleSidebarTheme = () => {
-    setSidebarTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
+  // The sidebar always follows the toggle; the page area only re-themes on routes that have been
+  // migrated to the dark palette. Other pages use hard-coded light surfaces and stay light.
+  const appTheme = DARK_READY_ROUTES.includes((pathname ?? '').replace(/\/+$/, '') || '/') ? sidebarTheme : 'light';
+  const toggleSidebarTheme = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const next = sidebarTheme === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+      setSidebarTheme(next);
       window.localStorage.setItem('sidebarTheme', next);
-      return next;
-    });
+    };
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply();
+      return;
+    }
+    if (!document.startViewTransition) {
+      // No View Transitions support: fade colours instead (see html.theme-fade in globals.css).
+      const root = document.documentElement;
+      root.classList.add('theme-fade');
+      apply();
+      window.setTimeout(() => root.classList.remove('theme-fade'), 450);
+      return;
+    }
+
+    // Circular reveal growing from the toggle button across the whole screen.
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const transition = document.startViewTransition(() => flushSync(apply));
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
+        );
+      })
+      .catch(() => {});
   };
 
   // Desktop-only icon-rail collapse (mobile always uses the full-width overlay drawer).
@@ -179,12 +222,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (window.localStorage.getItem('sidebarCollapsed') === 'true') setCollapsed(true);
   }, []);
+  // Bumped whenever the nav opens (rail expands, mobile drawer opens): remounts the sections so the
+  // items cascade in. Stays 0 on first load so the initial render has no entrance animation.
+  const [cascade, setCascade] = useState(0);
   const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      window.localStorage.setItem('sidebarCollapsed', String(next));
-      return next;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    window.localStorage.setItem('sidebarCollapsed', String(next));
+    if (!next) setCascade((c) => c + 1);
+  };
+  const openNav = () => {
+    setNavOpen(true);
+    setCascade((c) => c + 1);
   };
 
   // Notifications
@@ -389,20 +438,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       {/* Mobile sidebar overlay backdrop */}
-      {navOpen && (
-        <div
-          onClick={() => setNavOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity"
-          aria-hidden
-        />
-      )}
+      <div
+        onClick={() => setNavOpen(false)}
+        className={`fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity duration-300 ${
+          navOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        aria-hidden
+      />
 
       {/* Sidebar */}
       <aside
         data-theme={sidebarTheme}
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-[transform,width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-[transform,width] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
           navOpen ? 'translate-x-0' : '-translate-x-full'
-        } ${collapsed ? 'lg:w-20' : 'lg:w-72'}`}
+        } ${collapsed ? 'lg:w-20' : 'lg:w-60'}`}
       >
         {/* Collapse/expand toggle — floats on the sidebar's right edge, desktop only */}
         <button
@@ -411,12 +460,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          {collapsed ? <PanelLeftOpen size={13} strokeWidth={2.3} /> : <PanelLeftClose size={13} strokeWidth={2.3} />}
+          <span key={String(collapsed)} className="theme-icon-in flex">
+            {collapsed ? <PanelLeftOpen size={13} strokeWidth={2.3} /> : <PanelLeftClose size={13} strokeWidth={2.3} />}
+          </span>
         </button>
 
         {/* Brand header */}
-        <div className={`h-20 px-6 border-b border-[var(--border-sidebar)] flex items-center gap-3 ${collapsed ? 'lg:justify-center lg:px-0' : 'justify-between'}`}>
-          <Link href="/" className="flex items-center gap-3 group min-w-0">
+        <div className={`h-20 px-6 border-b border-[var(--border-sidebar)] flex items-center gap-3 lg:transition-[padding,gap] lg:duration-300 ${collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : 'justify-between'}`}>
+          <Link href="/" className={`flex items-center gap-3 group min-w-0 lg:transition-[gap] lg:duration-300 ${collapsed ? 'lg:gap-0' : ''}`}>
             <div
               className="w-10 h-10 rounded-[14px] flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-black/5 group-hover:scale-[0.96] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
               style={{ background: 'var(--brand-gradient)' }}
@@ -425,19 +476,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
             </div>
-            <div className={`min-w-0 flex-1 ${collapsed ? 'lg:hidden' : ''}`}>
+            <div className={`min-w-0 flex-1 ${railText(collapsed)}`}>
               <div className="text-[var(--text-primary)] font-bold text-base tracking-tight truncate leading-snug">{tenantDisplayName}</div>
               <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
-          <div className={`flex items-center gap-1 flex-shrink-0 ${collapsed ? 'lg:hidden' : ''}`}>
+          <div className={`flex items-center gap-1 flex-shrink-0 ${railText(collapsed)}`}>
             <button
               onClick={toggleSidebarTheme}
               className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
-              aria-label={sidebarTheme === 'dark' ? 'Switch sidebar to light theme' : 'Switch sidebar to dark theme'}
-              title={sidebarTheme === 'dark' ? 'Switch to light sidebar' : 'Switch to dark sidebar'}
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             >
-              {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
+              <span key={sidebarTheme} className="theme-icon-in flex">
+                {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
+              </span>
             </button>
             <button
               onClick={() => setNavOpen(false)}
@@ -450,27 +503,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         {/* Navigation list */}
-        <nav className={`flex-1 overflow-y-auto overflow-x-hidden py-6 space-y-8 sidebar-scroll ${collapsed ? 'lg:px-2 px-4' : 'px-4'}`}>
-          {navCategories.map(cat => {
+        <nav className={`flex-1 overflow-y-auto overflow-x-hidden py-6 space-y-8 sidebar-scroll lg:transition-[padding] lg:duration-300 ${collapsed ? 'lg:px-2 px-4' : 'px-4'}`}>
+          {navCategories.map((cat, catIdx) => {
             const style = CATEGORY_STYLES[cat.name] || DEFAULT_CATEGORY_STYLE;
             return (
-            <div key={cat.name}>
+            <div key={`${cat.name}:${cascade}`}>
               <div
-                className={`px-3 text-[11px] font-extrabold tracking-[0.1em] uppercase mb-3 flex items-center gap-2 ${
+                style={cascade > 0 ? { animationDelay: `${catIdx * 60}ms` } : undefined}
+                className={`px-3 text-[11px] font-extrabold tracking-[0.1em] uppercase mb-3 max-h-6 flex items-center gap-2 overflow-hidden lg:transition-[max-height,opacity,margin] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
                   sidebarTheme === 'dark' ? style.iconTextDark : style.iconText
-                } ${collapsed ? 'lg:hidden' : ''}`}
+                } ${collapsed ? 'lg:max-h-0 lg:mb-0 lg:opacity-0' : ''} ${cascade > 0 ? 'nav-cascade' : ''}`}
               >
                 <span className={`size-1.5 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
                 <span>{cat.name}</span>
                 <span className="h-px flex-1 bg-current opacity-20" aria-hidden="true" />
               </div>
-              {collapsed && (
-                <div className="mb-3 hidden justify-center lg:flex" aria-hidden="true">
-                  <span className={`h-1 w-6 rounded-full ${style.dot}`} />
-                </div>
-              )}
+              <div
+                aria-hidden="true"
+                className={`hidden justify-center overflow-hidden lg:flex lg:transition-[max-height,opacity,margin] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  collapsed ? 'lg:mb-3 lg:max-h-1 lg:opacity-100' : 'lg:mb-0 lg:max-h-0 lg:opacity-0'
+                }`}
+              >
+                <span className={`h-1 w-6 rounded-full ${style.dot}`} />
+              </div>
               <div className="space-y-1.5">
-                {cat.items.map(item => {
+                {cat.items.map((item, itemIdx) => {
                   const isActive = item.href === activeHref;
                   const ItemIcon = item.icon;
                   return (
@@ -480,11 +537,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       onClick={() => setNavOpen(false)}
                       title={collapsed ? item.label : undefined}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`relative flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-[12px] text-sm font-semibold transition-colors duration-200 group ${
-                        collapsed ? 'lg:justify-center lg:px-0' : ''
-                      } ${
+                      style={cascade > 0 ? { animationDelay: `${catIdx * 60 + (itemIdx + 1) * 24}ms` } : undefined}
+                      className={`relative flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-[12px] text-sm font-semibold transition-[color,background-color,padding,gap] duration-300 group ${
+                        collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''
+                      } ${cascade > 0 ? 'nav-cascade' : ''} ${
                         isActive
-                          ? 'bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white! shadow-sm shadow-[#1d5a28]/30'
+                          ? `bg-gradient-to-br ${style.active} text-white! shadow-sm`
                           : 'sidebar-hover-tint text-[var(--text-secondary)]! hover:text-[var(--text-primary)]!'
                       }`}
                     >
@@ -501,7 +559,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                           <ItemIcon size={15} className={isActive ? 'text-white' : ''} strokeWidth={2.3} />
                         </span>
                       )}
-                      <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+                      <span className={`truncate whitespace-nowrap ${railText(collapsed)}`}>{item.label}</span>
                     </Link>
                   );
                 })}
@@ -512,17 +570,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           {user?.role === 'superadmin' && (
             <div className="pt-4 border-t border-[var(--border-sidebar)]">
-              <div className={`px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-[var(--text-muted)] uppercase mb-2 ${collapsed ? 'lg:hidden' : ''}`}>
+              <div className={`px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-[var(--text-muted)] uppercase mb-2 whitespace-nowrap ${railText(collapsed)}`}>
                 Platform
               </div>
               <a
                 href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
                 title={collapsed ? 'Super Admin Portal' : undefined}
-                className={`group flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-bold text-white! rounded-[12px] transition-all ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}
+                className={`group flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-bold text-white! rounded-[12px] transition-all duration-300 ${collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''}`}
                 style={{ background: 'var(--brand-gradient)' }}
               >
                 <ShieldCheck size={16} className="text-white/80 flex-shrink-0" />
-                <span className={`flex-1 ${collapsed ? 'lg:hidden' : ''}`}>Super Admin Portal</span>
+                <span className={`flex-1 whitespace-nowrap ${railText(collapsed)}`}>Super Admin Portal</span>
                 <ChevronRight size={14} className={`text-white/50 group-hover:translate-x-0.5 group-hover:text-white transition-all ${collapsed ? 'lg:hidden' : ''}`} />
               </a>
             </div>
@@ -532,7 +590,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* User profile footer */}
         <div className="p-4 border-t border-[var(--border-sidebar)] bg-[var(--bg-sidebar)]">
           <div
-            className={`sidebar-hover-tint flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group ${collapsed ? 'lg:justify-center' : ''}`}
+            className={`sidebar-hover-tint flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-[background-color,gap] duration-300 cursor-pointer group ${collapsed ? 'lg:justify-center lg:gap-0' : ''}`}
             title={collapsed ? (user?.full_name ?? user?.email ?? 'Admin') : undefined}
           >
             <div
@@ -541,7 +599,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             >
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
-            <div className={`min-w-0 flex-1 ${collapsed ? 'lg:hidden' : ''}`}>
+            <div className={`min-w-0 flex-1 ${railText(collapsed)}`}>
               <div className="text-[var(--text-primary)] text-sm font-bold truncate leading-tight">
                 {user?.full_name ?? user?.email ?? 'Admin'}
               </div>
@@ -553,7 +611,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onClick={logout}
               aria-label="Sign out"
               title="Sign out"
-              className={`p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors flex-shrink-0 ${collapsed ? 'lg:hidden' : ''}`}
+              className={`p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors flex-shrink-0 ${railText(collapsed)} ${collapsed ? 'lg:p-0' : ''}`}
             >
               <LogOut size={16} strokeWidth={2.5} />
             </button>
@@ -563,7 +621,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onClick={logout}
               aria-label="Sign out"
               title="Sign out"
-              className="hidden lg:flex mt-2 w-full items-center justify-center p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors"
+              className="hidden lg:flex mt-2 w-full items-center justify-center p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors animate-[scale-in_300ms_ease-out_both]"
             >
               <LogOut size={16} strokeWidth={2.5} />
             </button>
@@ -572,14 +630,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)]">
+      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
 
         {/* Sticky topbar */}
         <header className="h-20 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
           {/* Left section: Mobile menu button & Search */}
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <button
-              onClick={() => setNavOpen(true)}
+              onClick={openNav}
               aria-label="Open navigation"
               className="lg:hidden p-2.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 transition-colors flex-shrink-0"
             >
