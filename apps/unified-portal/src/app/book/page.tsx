@@ -1535,7 +1535,7 @@ function BookContent() {
         {step === 1 ? (
           <div key="step1" className="space-y-4">
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
 
                     {/* Column 1: Sender & Pickup Details (India Origin) */}
                     <SectionCard
@@ -1955,7 +1955,7 @@ function BookContent() {
                       )}
 
                       {/* Recipient Detailed Fields (Conditional Requirement) */}
-                      <div>
+                      <div className={receiverAddressPending ? 'hidden' : ''}>
                         <label className={LABEL}>
                           Receiver / Consignee Full Name {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
                         </label>
@@ -1974,7 +1974,7 @@ function BookContent() {
                       </div>
 
                       {/* Phone & Email */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${receiverAddressPending ? 'hidden' : ''}`}>
                         <div>
                           <label className={LABEL}>
                             Receiver Phone Number ({COUNTRY_DIAL_CODE[destinationCountry] || 'Intl'}) {receiverAddressPending ? '(Optional)' : '*'}
@@ -2011,7 +2011,7 @@ function BookContent() {
                       </div>
 
                       {/* Delivery Street Address */}
-                      <div>
+                      <div className={receiverAddressPending ? 'hidden' : ''}>
                         <label className={LABEL}>
                           Delivery Street Address {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
                         </label>
@@ -2030,7 +2030,7 @@ function BookContent() {
                       </div>
 
                       {/* City & State */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${receiverAddressPending ? 'hidden' : ''}`}>
                         <div>
                           <label className={LABEL}>
                             Destination City {receiverAddressPending ? '(Optional)' : '*'}
@@ -2442,40 +2442,42 @@ function BookContent() {
                       </div>
                     </SectionCard>
 
-                <div className="lg:sticky lg:top-20">
-            <OrderSummary
-              country={destinationCountry}
-              courier={selectedCourier}
-              itemType={category}
-              weight={actualWeight}
-              chargeableWeight={chargeableWeight}
-              total={totalPrice}
-              days={days}
-              promoDiscount={promoDiscount}
-              onApplyPromo={handleApplyPromo}
-              onRemovePromo={handleRemovePromo}
-              promoError={promoError}
-              validatingPromo={validatingPromo}
-              useWallet={useWallet}
-              walletBalance={walletBalance}
-              isRemote={isRemote}
-              remoteSurcharge={remoteSurcharge}
-              initialCode={urlPromo}
-            />
+              </div>
+
+              {/* Column 4: Summary & Submit (Sticky) */}
+              <div className="lg:sticky lg:top-20 space-y-4">
+                <OrderSummary
+                  country={destinationCountry}
+                  courier={selectedCourier}
+                  itemType={category}
+                  weight={actualWeight}
+                  chargeableWeight={chargeableWeight}
+                  total={totalPrice}
+                  days={days}
+                  promoDiscount={promoDiscount}
+                  onApplyPromo={handleApplyPromo}
+                  onRemovePromo={handleRemovePromo}
+                  promoError={promoError}
+                  validatingPromo={validatingPromo}
+                  useWallet={useWallet}
+                  walletBalance={walletBalance}
+                  isRemote={isRemote}
+                  remoteSurcharge={remoteSurcharge}
+                  initialCode={urlPromo}
+                />
+                
+                {/* Submit Action */}
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-2xs flex flex-col gap-3">
+                  <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary w-full py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1">
+                    Continue <ChevronRight size={16} strokeWidth={3} />
+                  </button>
+                  <Link href="/" className="flex justify-center items-center gap-1.5 text-[11px] font-bold text-ink-soft hover:text-ink transition-colors">
+                    <ArrowLeft size={12} strokeWidth={2.5} /> Return to Home
+                  </Link>
                 </div>
               </div>
 
             </div>
-
-                  {/* Combined Actions Bar */}
-                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <Link href="/" className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors">
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Return to Home
-                    </Link>
-                    <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
-                      Next: Payment & KYC <ChevronRight size={16} strokeWidth={3} />
-                    </button>
-                  </div>
           </div>
         ) : (
           <div className="flex flex-col xl:flex-row gap-5 items-start">
