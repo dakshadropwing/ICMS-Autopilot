@@ -48,7 +48,7 @@ export default function PageIntro({
                 {title}
               </h1>
               {stat && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)] shadow-2xs">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs">
                   {stat}
                 </span>
               )}

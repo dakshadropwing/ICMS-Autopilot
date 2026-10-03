@@ -701,9 +701,9 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     <td className="px-6 py-4">
                       <div className="flex items-center space-x-2">
                         <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
-                          lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' :
-                          lead.score_category === 'Warm' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' :
-                          'bg-[var(--brand-light)] text-[var(--brand-hover)]'
+                          lead.score_category === 'Hot' ? 'bg-slate-100 text-slate-800' :
+                          lead.score_category === 'Warm' ? 'bg-slate-100 text-slate-700' :
+                          'bg-slate-100 text-slate-700'
                         }`}>
                           {lead.lead_score} pts ({lead.score_category})
                         </span>
@@ -714,8 +714,8 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                         value={lead.pipeline_stage}
                         onChange={(e) => handleStageChange(lead.id, e.target.value)}
                         className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none ${
-                          lead.pipeline_stage === 'Won' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                          lead.pipeline_stage === 'Lost' ? 'bg-red-50 text-red-700 border-red-200' :
+                          lead.pipeline_stage === 'Won' ? 'bg-slate-800 text-white border-slate-700' :
+                          lead.pipeline_stage === 'Lost' ? 'bg-slate-100 text-slate-800 border-slate-300' :
                           'bg-white text-gray-700 border-gray-200'
                         }`}
                       >
@@ -782,7 +782,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 <div className="flex items-center space-x-3">
                   <h3 className="text-2xl font-black text-[#171A17]">{selectedLead.full_name}</h3>
                   <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'
+                    selectedLead.score_category === 'Hot' ? 'bg-slate-100 text-slate-800' : 'bg-slate-100 text-slate-700'
                   }`}>
                     {selectedLead.score_category} Lead ({selectedLead.lead_score} pts)
                   </span>
