@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApiBaseUrl } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
@@ -1657,6 +1657,20 @@ export default function PickupExecutivesPage() {
       });
   }, [pes, statusFilter, roleFilter, search, colFilters, sortConfig, peShipmentCount, peCompletedCount]);
 
+  const groupedFiltered = useMemo(() => {
+    const groups: Record<string, PE[]> = {};
+    filtered.forEach(pe => {
+      const hub = pe.hub_name || 'Unassigned Hub';
+      if (!groups[hub]) groups[hub] = [];
+      groups[hub].push(pe);
+    });
+    return Object.entries(groups).sort((a, b) => {
+      if (a[0] === 'Unassigned Hub') return 1;
+      if (b[0] === 'Unassigned Hub') return -1;
+      return a[0].localeCompare(b[0]);
+    });
+  }, [filtered]);
+
   const activeFilterCount = useMemo(() => {
     let cnt = 0;
     if (search) cnt++;
@@ -2061,121 +2075,137 @@ export default function PickupExecutivesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filtered.map(pe => {
-                  const activeCount = peShipmentCount(pe.id);
-                  const doneCount = peCompletedCount(pe.id);
-                  return (
-                    <tr key={pe.id}
-                      className="hover:bg-[var(--brand-light)]/30 transition-colors cursor-pointer"
-                      onClick={() => setSelectedPE(pe)}
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
-                            pe.is_active ? 'bg-[var(--brand-primary)]' : 'bg-gray-300'
-                          }`}>
-                            {(pe.full_name || pe.email)[0].toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-gray-900">
-                              {pe.full_name || <span className="text-gray-400 italic">No name</span>}
-                            </div>
-                            <div className="text-xs text-gray-400">{pe.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 text-gray-600">
-                        {pe.phone ? (
-                          <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
-                            className="flex items-center gap-1.5 hover:text-[var(--brand-hover)] transition-colors">
-                            <Phone size={12} className="text-gray-400" />
-                            {pe.phone}
-                          </a>
-                        ) : (
-                          <span className="text-gray-300">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
-                          {pe.role.replace(/_/g, ' ')}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        {activeCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] text-xs font-black">
-                            {activeCount}
-                          </span>
-                        ) : (
-                          <span className="text-gray-300 text-xs">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        {doneCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-green-100 text-green-700 text-xs font-black">
-                            {doneCount}
-                          </span>
-                        ) : (
-                          <span className="text-gray-300 text-xs">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        {pe.is_active ? (
-                          <span className="flex items-center gap-1.5 text-green-600 font-semibold text-xs">
-                            <CheckCircle2 size={14} /> Active
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1.5 text-gray-400 font-semibold text-xs">
-                            <XCircle size={14} /> Inactive
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-gray-400 text-xs">
-                        {new Date(pe.created_at).toLocaleDateString('en-IN', {
-                          day: 'numeric', month: 'short', year: '2-digit'
-                        })}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-                          <button
-                            onClick={() => setSelectedPE(pe)}
-                            title="View details"
-                            className="p-1.5 text-gray-400 hover:text-[var(--brand-hover)] hover:bg-[var(--brand-light)] rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <button
-                            onClick={() => { setEditPE(pe); }}
-                            title="Edit"
-                            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button
-                            onClick={async () => {
-                              try {
-                                await apiFetch(`/api/admin/users/${pe.id}`, {
-                                  method: 'PATCH',
-                                  body: JSON.stringify({ is_active: !pe.is_active }),
-                                });
-                                load();
-                              } catch (err: unknown) {
-                                setError(err instanceof Error ? err.message : 'Failed to update user status');
-                              }
-                            }}
-                            title={pe.is_active ? 'Deactivate' : 'Activate'}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              pe.is_active
-                                ? 'text-gray-400 hover:text-red-600 hover:bg-red-50'
-                                : 'text-gray-400 hover:text-green-600 hover:bg-green-50'
-                            }`}
-                          >
-                            {pe.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
-                          </button>
+                {groupedFiltered.map(([hubName, hubPes]) => (
+                  <React.Fragment key={hubName}>
+                    {/* Hub Group Header */}
+                    <tr className="bg-slate-50/80 border-t-2 border-slate-200">
+                      <td colSpan={8} className="px-5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <MapPin size={15} className="text-slate-400" />
+                          <span className="font-bold text-slate-700 text-xs uppercase tracking-wider">{hubName}</span>
+                          <span className="bg-slate-200 text-slate-600 text-[10px] font-black px-2 py-0.5 rounded-full">{hubPes.length}</span>
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
+                    
+                    {/* Hub Executives */}
+                    {hubPes.map(pe => {
+                      const activeCount = peShipmentCount(pe.id);
+                      const doneCount = peCompletedCount(pe.id);
+                      return (
+                        <tr key={pe.id}
+                          className="hover:bg-[var(--brand-light)]/30 transition-colors cursor-pointer"
+                          onClick={() => setSelectedPE(pe)}
+                        >
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
+                                pe.is_active ? 'bg-[var(--brand-primary)]' : 'bg-gray-300'
+                              }`}>
+                                {(pe.full_name || pe.email)[0].toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="font-semibold text-gray-900">
+                                  {pe.full_name || <span className="text-gray-400 italic">No name</span>}
+                                </div>
+                                <div className="text-xs text-gray-400">{pe.email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-600">
+                            {pe.phone ? (
+                              <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
+                                className="flex items-center gap-1.5 hover:text-[var(--brand-hover)] transition-colors">
+                                <Phone size={12} className="text-gray-400" />
+                                {pe.phone}
+                              </a>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span className="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1 rounded-md text-[11px] font-bold tracking-wide capitalize">
+                              {pe.role.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            {activeCount > 0 ? (
+                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] text-xs font-black">
+                                {activeCount}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300 text-xs">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            {doneCount > 0 ? (
+                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-black">
+                                {doneCount}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300 text-xs">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {pe.is_active ? (
+                              <span className="flex items-center gap-1.5 text-emerald-700 font-semibold text-xs">
+                                <CheckCircle2 size={14} /> Active
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1.5 text-slate-500 font-semibold text-xs">
+                                <XCircle size={14} /> Inactive
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-400 text-xs">
+                            {new Date(pe.created_at).toLocaleDateString('en-IN', {
+                              day: 'numeric', month: 'short', year: '2-digit'
+                            })}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
+                              <button
+                                onClick={() => setSelectedPE(pe)}
+                                title="View details"
+                                className="p-1.5 text-slate-500 hover:text-[var(--brand-primary)] hover:bg-[var(--brand-light)] rounded-md transition-colors cursor-pointer"
+                              >
+                                <Eye size={16} />
+                              </button>
+                              <button
+                                onClick={() => { setEditPE(pe); }}
+                                title="Edit"
+                                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    await apiFetch(`/api/admin/users/${pe.id}`, {
+                                      method: 'PATCH',
+                                      body: JSON.stringify({ is_active: !pe.is_active }),
+                                    });
+                                    load();
+                                  } catch (err: unknown) {
+                                    setError(err instanceof Error ? err.message : 'Failed to update user status');
+                                  }
+                                }}
+                                title={pe.is_active ? 'Deactivate' : 'Activate'}
+                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                  pe.is_active
+                                    ? 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                                    : 'text-slate-500 hover:text-emerald-600 hover:bg-emerald-50'
+                                }`}
+                              >
+                                {pe.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </tbody>
             </table>
           </div>
