@@ -227,6 +227,20 @@ const STATUSES = [
   'cancelled',
 ];
 
+const formatLabel = (s: string) => {
+  if (!s) return '';
+  const special: Record<string, string> = { 
+    ndr: 'NDR', 
+    awb_generated: 'AWB Generated',
+    return_to_origin: 'Return to Origin',
+    rto: 'RTO'
+  };
+  const key = s.toLowerCase();
+  if (special[key]) return special[key];
+  return s.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+};
+
+
 const STATUS_COLORS: Record<string, string> = {
   booked: 'bg-slate-100 text-slate-800 border-slate-300',
   confirmed: 'bg-slate-100 text-slate-800 border-slate-300',
@@ -436,7 +450,7 @@ function RoleBadge({ role }: { role: string }) {
   const cls = ROLE_COLORS[role] ?? 'bg-gray-100 text-gray-600 border-gray-200';
   return (
     <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
-      {role.replace(/_/g, ' ')}
+      {formatLabel(role)}
     </span>
   );
 }
@@ -517,7 +531,7 @@ function AddTrackingModal({
           <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]">
             <option value="">Select status…</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+            {STATUSES.map((s) => <option key={s} value={s}>{formatLabel(s)}</option>)}
           </select>
         </div>
         <div>
@@ -2029,7 +2043,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
         </td>
         <td className="whitespace-nowrap">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>
-            {shipment.status.replace(/_/g, ' ')}
+            {formatLabel(shipment.status)}
           </span>
         </td>
         <td>
@@ -2331,7 +2345,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
               className="text-sm border border-[var(--border-strong)] rounded-lg pl-3 pr-8 py-1.5 bg-white appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] shadow-sm font-medium"
             >
               <option value="">All Statuses</option>
-              {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+              {STATUSES.map((s) => <option key={s} value={s}>{formatLabel(s)}</option>)}
             </select>
             <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           </div>
@@ -2381,7 +2395,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
           )}
           {statusFilter && (
             <span className="bg-white border border-slate-300 text-slate-900 px-3 py-1 rounded-lg flex items-center gap-2 font-semibold shadow-2xs">
-              Status: {statusFilter.replace(/_/g, ' ')}
+              Status: {formatLabel(statusFilter)}
               <X size={13} className="cursor-pointer text-slate-500 hover:text-slate-800" onClick={() => setStatusFilter('')} />
             </span>
           )}
@@ -2541,7 +2555,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         className="w-full px-2 py-1 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white"
                       >
                         <option value="">All Statuses</option>
-                        {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                        {STATUSES.map(s => <option key={s} value={s}>{formatLabel(s)}</option>)}
                       </select>
                     </th>
                     <th className="p-1.5 text-center">
@@ -2964,7 +2978,7 @@ export function ReportsSection() {
                         </td>
                         <td className="text-center">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light)] text-[var(--brand-hover)]">
-                            {(o.status || '').replace(/_/g, ' ')}
+                            {formatLabel(o.status || '')}
                           </span>
                         </td>
                       </tr>
@@ -3070,7 +3084,7 @@ export function StaffSection() {
               <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
                 className="input py-2 pl-3 pr-8 text-sm">
                 <option value="">All roles</option>
-                {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{formatLabel(r)}</option>)}
               </select>
               <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
@@ -3180,7 +3194,7 @@ export function StaffSection() {
                             className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
                           >
                             <option value="">All Roles</option>
-                            {STAFF_ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                            {STAFF_ROLES.map(r => <option key={r} value={r}>{formatLabel(r)}</option>)}
                           </select>
                         </th>
                         <th className="p-1.5"></th>
