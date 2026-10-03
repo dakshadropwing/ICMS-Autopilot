@@ -227,6 +227,7 @@ export interface SenderAddressUpdate {
     sender_pincode?: string | null;
 }
 export interface ShipmentCreate {
+    customer_id?: number;
     sender_name?: string;
     sender_phone?: string;
     sender_email?: string;

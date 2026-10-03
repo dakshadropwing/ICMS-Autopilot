@@ -15,4 +15,5 @@
 export * from './utils/cn';
 export * from './utils/theme';
 export * from './utils/motion';
+export * from './components';
 //# sourceMappingURL=index.d.ts.map

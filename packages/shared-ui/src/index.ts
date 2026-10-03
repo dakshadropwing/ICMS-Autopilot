@@ -18,9 +18,5 @@ export * from './utils/cn';
 export * from './utils/theme';
 export * from './utils/motion';
 
-// Components will be exported here
-// export { Button } from './components/Button';
-// export { Input } from './components/Input';
-// export { Table } from './components/Table';
-// export { Modal } from './components/Modal';
-// etc.
+// Components
+export * from './components';

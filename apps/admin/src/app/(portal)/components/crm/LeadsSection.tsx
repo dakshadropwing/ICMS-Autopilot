@@ -4,14 +4,18 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { crmApi, CRMLead, CRMActivity } from '@/lib/api';
 import {
-  Users, Search, Plus, Filter, ArrowUpRight, Phone, Mail,
+  Users, Search, Plus, ArrowUpRight, Phone, Mail,
   Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
   Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package,
-  ArrowUpDown, ArrowUp, ArrowDown, Pencil, Trash2
+  Pencil, Trash2
 } from 'lucide-react';
 import {
   validateEmail, validatePhone, validateFullName, validatePositiveNumber
 } from '@/lib/validation';
+import {
+  Button, Input, Select, Badge, EmptyState, ActiveFilters, FilterChip,
+  Toolbar, ToolbarLeft, SortableTh, DataTableCard, TableEmptyRow,
+} from '@uniex/shared-ui';
 import PageIntro from '../PageIntro';
 import PortalModal from '../PortalModal';
 
@@ -215,11 +219,6 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
     setSelectedStage('');
     setSelectedSource('');
     setColFilters({ name: '', contact: '', source: '', score: '', stage: '', value: '' });
-  };
-
-  const renderSortIcon = (key: LeadSortKey) => {
-    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
   const handleSelectLead = async (lead: CRMLead) => {
@@ -441,337 +440,156 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
         title="Leads"
         description="Track incoming sales leads, log calls and notes, move them through pipeline stages, and convert qualified leads into customers."
         stat={`${leads.length} leads`}
+        actions={
+          <>
+            <Button variant="outline" onClick={loadLeads} title="Refresh">
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            </Button>
+            <Button variant="primary" onClick={() => setShowAddModal(true)}>
+              <Plus size={16} />
+              Add Lead
+            </Button>
+          </>
+        }
       />
+
       {/* Search and Filters Bar */}
-      <div className="premium-bezel p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-1 items-center gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-            <input
-              type="text"
+      <div className="premium-bezel p-4">
+        <Toolbar>
+          <ToolbarLeft>
+            <Input
+              icon={<Search size={16} />}
               placeholder="Search leads by name, company, phone, email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-hover)] transition-all"
+              className="max-w-sm"
             />
-          </div>
-
-          <select
-            value={selectedStage}
-            onChange={(e) => setSelectedStage(e.target.value)}
-            className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-          >
-            <option value="">All Stages</option>
-            {STAGES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedSource}
-            onChange={(e) => setSelectedSource(e.target.value)}
-            className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 hidden sm:block"
-          >
-            <option value="">All Sources</option>
-            {SOURCES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={loadLeads}
-            className="p-2.5 text-gray-500 hover:text-[#171A17] bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors"
-          >
-            <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-lg font-bold text-sm shadow-md transition-all hover:scale-105"
-          >
-            <Plus size={18} />
-            <span>Add Lead</span>
-          </button>
-        </div>
+            <Select value={selectedStage} onChange={(e) => setSelectedStage(e.target.value)}>
+              <option value="">All Stages</option>
+              {STAGES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </Select>
+            <Select
+              value={selectedSource}
+              onChange={(e) => setSelectedSource(e.target.value)}
+              className="hidden sm:block"
+            >
+              <option value="">All Sources</option>
+              {SOURCES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </Select>
+          </ToolbarLeft>
+        </Toolbar>
       </div>
 
       {loadError && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
-          <span className="text-sm">{loadError}</span>
-          <button onClick={loadLeads} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold">
-            Retry
-          </button>
+        <div className="alert alert-error flex items-center justify-between">
+          <span>{loadError}</span>
+          <Button variant="danger" onClick={loadLeads}>Retry</Button>
         </div>
       )}
 
       {/* Active Filter Chips */}
-      {activeFilterCount > 0 && (
-        <div className="px-5 py-2.5 bg-gray-50 border border-gray-100 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-gray-500 flex items-center gap-1">
-              <Filter size={12} /> Active Filters ({activeFilterCount}):
-            </span>
-            {search && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Search: "{search}"
-                <button onClick={() => setSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {selectedStage && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Stage: {selectedStage}
-                <button onClick={() => setSelectedStage('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {selectedSource && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Source: {selectedSource}
-                <button onClick={() => setSelectedSource('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {colFilters.name && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Name: "{colFilters.name}"
-                <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {colFilters.contact && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Contact: "{colFilters.contact}"
-                <button onClick={() => setColFilters(f => ({ ...f, contact: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {colFilters.source && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Source Col: "{colFilters.source}"
-                <button onClick={() => setColFilters(f => ({ ...f, source: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {colFilters.score && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Score: "{colFilters.score}"
-                <button onClick={() => setColFilters(f => ({ ...f, score: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {colFilters.stage && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Stage Col: "{colFilters.stage}"
-                <button onClick={() => setColFilters(f => ({ ...f, stage: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-            {colFilters.value && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
-                Value: "{colFilters.value}"
-                <button onClick={() => setColFilters(f => ({ ...f, value: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
-              </span>
-            )}
-          </div>
-          <button onClick={clearAllFilters} className="text-[var(--brand-hover)] hover:underline font-bold text-xs">
-            Clear All
-          </button>
-        </div>
-      )}
+      <ActiveFilters count={activeFilterCount} onClearAll={clearAllFilters}>
+        {search && <FilterChip label={`Search: "${search}"`} onRemove={() => setSearch('')} />}
+        {selectedStage && <FilterChip label={`Stage: ${selectedStage}`} onRemove={() => setSelectedStage('')} />}
+        {selectedSource && <FilterChip label={`Source: ${selectedSource}`} onRemove={() => setSelectedSource('')} />}
+        {colFilters.name && <FilterChip label={`Name: "${colFilters.name}"`} onRemove={() => setColFilters(f => ({ ...f, name: '' }))} />}
+        {colFilters.contact && <FilterChip label={`Contact: "${colFilters.contact}"`} onRemove={() => setColFilters(f => ({ ...f, contact: '' }))} />}
+        {colFilters.source && <FilterChip label={`Source col: "${colFilters.source}"`} onRemove={() => setColFilters(f => ({ ...f, source: '' }))} />}
+        {colFilters.score && <FilterChip label={`Score: "${colFilters.score}"`} onRemove={() => setColFilters(f => ({ ...f, score: '' }))} />}
+        {colFilters.stage && <FilterChip label={`Stage col: "${colFilters.stage}"`} onRemove={() => setColFilters(f => ({ ...f, stage: '' }))} />}
+        {colFilters.value && <FilterChip label={`Value: "${colFilters.value}"`} onRemove={() => setColFilters(f => ({ ...f, value: '' }))} />}
+      </ActiveFilters>
 
       {/* Leads Table */}
-      <div className="premium-bezel overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold tracking-wider border-b border-gray-100">
-              <tr>
-                <th onClick={() => handleSort('full_name')} className="px-6 py-4 cursor-pointer group select-none">
-                  <div className="flex items-center gap-1.5">
-                    <span>Lead Name & Company</span>
-                    {renderSortIcon('full_name')}
-                  </div>
-                </th>
-                <th onClick={() => handleSort('phone')} className="px-6 py-4 cursor-pointer group select-none">
-                  <div className="flex items-center gap-1.5">
-                    <span>Contact</span>
-                    {renderSortIcon('phone')}
-                  </div>
-                </th>
-                <th onClick={() => handleSort('source')} className="px-6 py-4 cursor-pointer group select-none">
-                  <div className="flex items-center gap-1.5">
-                    <span>Source</span>
-                    {renderSortIcon('source')}
-                  </div>
-                </th>
-                <th onClick={() => handleSort('lead_score')} className="px-6 py-4 cursor-pointer group select-none">
-                  <div className="flex items-center gap-1.5">
-                    <span>Score & Priority</span>
-                    {renderSortIcon('lead_score')}
-                  </div>
-                </th>
-                <th onClick={() => handleSort('pipeline_stage')} className="px-6 py-4 cursor-pointer group select-none">
-                  <div className="flex items-center gap-1.5">
-                    <span>Pipeline Stage</span>
-                    {renderSortIcon('pipeline_stage')}
-                  </div>
-                </th>
-                <th onClick={() => handleSort('estimated_monthly_value')} className="px-6 py-4 cursor-pointer group select-none">
-                  <div className="flex items-center gap-1.5">
-                    <span>Est. Monthly</span>
-                    {renderSortIcon('estimated_monthly_value')}
-                  </div>
-                </th>
-                <th className="px-6 py-4 text-right">Actions</th>
-              </tr>
-              {/* Per column search row */}
-              <tr className="bg-gray-50/70 border-t border-b border-gray-200">
-                <td className="px-4 py-1.5">
-                  <input
-                    type="text"
-                    placeholder="Filter name..."
-                    value={colFilters.name}
-                    onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
-                  />
-                </td>
-                <td className="px-4 py-1.5">
-                  <input
-                    type="text"
-                    placeholder="Filter contact..."
-                    value={colFilters.contact}
-                    onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
-                  />
-                </td>
-                <td className="px-4 py-1.5">
-                  <input
-                    type="text"
-                    placeholder="Filter source..."
-                    value={colFilters.source}
-                    onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
-                  />
-                </td>
-                <td className="px-4 py-1.5">
-                  <input
-                    type="text"
-                    placeholder="Filter score..."
-                    value={colFilters.score}
-                    onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
-                  />
-                </td>
-                <td className="px-4 py-1.5">
-                  <input
-                    type="text"
-                    placeholder="Filter stage..."
-                    value={colFilters.stage}
-                    onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
-                  />
-                </td>
-                <td className="px-4 py-1.5">
-                  <input
-                    type="text"
-                    placeholder="Filter est value..."
-                    value={colFilters.value}
-                    onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
-                  />
-                </td>
-                <td className="px-4 py-1.5"></td>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {sortedLeads.length > 0 ? (
-                sortedLeads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-[var(--brand-hover)]/5 transition-colors cursor-pointer" onClick={() => handleSelectLead(lead)}>
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-[#171A17]">{lead.full_name}</div>
-                      {lead.company_name && (
-                        <div className="text-xs text-gray-500 flex items-center mt-0.5">
-                          <Building size={12} className="mr-1 text-gray-400" />
-                          <span>{lead.company_name}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      <div className="font-medium text-xs text-[#171A17]">{lead.phone}</div>
-                      {lead.email && <div className="text-[11px] text-gray-400 truncate max-w-[160px]">{lead.email}</div>}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold">
-                        {lead.source}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center space-x-2">
-                        <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
-                          lead.score_category === 'Hot' ? 'bg-slate-100 text-slate-800' :
-                          lead.score_category === 'Warm' ? 'bg-slate-100 text-slate-700' :
-                          'bg-slate-100 text-slate-700'
-                        }`}>
-                          {lead.lead_score} pts ({lead.score_category})
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
-                      <select
-                        value={lead.pipeline_stage}
-                        onChange={(e) => handleStageChange(lead.id, e.target.value)}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-none ${
-                          lead.pipeline_stage === 'Won' ? 'bg-slate-800 text-white border-slate-700' :
-                          lead.pipeline_stage === 'Lost' ? 'bg-slate-100 text-slate-800 border-slate-300' :
-                          'bg-white text-gray-700 border-gray-200'
-                        }`}
-                      >
-                        {STAGES.map((stg) => (
-                          <option key={stg} value={stg}>{stg}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-6 py-4 font-bold text-[#171A17]">
-                      ₹{(lead.estimated_monthly_value || 0).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end space-x-1.5">
-                        <button
-                          onClick={() => handleSelectLead(lead)}
-                          className="px-2.5 py-1.5 bg-gray-100 hover:bg-[var(--brand-hover)] hover:text-white rounded-lg text-xs font-bold text-gray-700 transition-colors"
-                          title="View Lead 360"
-                        >
-                          View 360
-                        </button>
-                        <button
-                          onClick={() => handleOpenEditLead(lead)}
-                          className="p-1.5 bg-gray-100 hover:bg-blue-600 hover:text-white rounded-lg text-gray-600 transition-colors"
-                          title="Edit Lead"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          onClick={() => setDeletingLead(lead)}
-                          className="p-1.5 bg-gray-100 hover:bg-red-600 hover:text-white rounded-lg text-gray-600 transition-colors"
-                          title="Delete Lead"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
-                    <Users size={32} className="mx-auto text-gray-300 mb-2" />
-                    <p className="font-semibold text-gray-600">No leads found matching criteria</p>
-                    <p className="text-xs text-gray-400 mt-1">Try adjusting your active filters or clear them.</p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {!loading && sortedLeads.length > 0 && (
-          <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-xs font-semibold text-gray-500">
+      <DataTableCard
+        footer={
+          !loading && sortedLeads.length > 0 ? (
             <span>Showing {sortedLeads.length} of {leads.length} leads</span>
-          </div>
-        )}
-      </div>
+          ) : undefined
+        }
+      >
+        <thead>
+          <tr>
+            <SortableTh label="Lead Name & Company" sortKey="full_name" sort={sortConfig} onSort={handleSort} />
+            <SortableTh label="Contact" sortKey="phone" sort={sortConfig} onSort={handleSort} />
+            <SortableTh label="Source" sortKey="source" sort={sortConfig} onSort={handleSort} />
+            <SortableTh label="Score & Priority" sortKey="lead_score" sort={sortConfig} onSort={handleSort} />
+            <SortableTh label="Pipeline Stage" sortKey="pipeline_stage" sort={sortConfig} onSort={handleSort} />
+            <SortableTh label="Est. Monthly" sortKey="estimated_monthly_value" sort={sortConfig} onSort={handleSort} align="right" />
+            <th className="text-right">Actions</th>
+          </tr>
+          {/* Per-column search row */}
+          <tr>
+            <td><Input placeholder="Filter name..." value={colFilters.name} onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))} /></td>
+            <td><Input placeholder="Filter contact..." value={colFilters.contact} onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))} /></td>
+            <td><Input placeholder="Filter source..." value={colFilters.source} onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))} /></td>
+            <td><Input placeholder="Filter score..." value={colFilters.score} onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))} /></td>
+            <td><Input placeholder="Filter stage..." value={colFilters.stage} onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))} /></td>
+            <td><Input placeholder="Filter est value..." value={colFilters.value} onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))} /></td>
+            <td></td>
+          </tr>
+        </thead>
+        <tbody>
+          {sortedLeads.length > 0 ? (
+            sortedLeads.map((lead) => (
+              <tr key={lead.id} className="is-clickable" onClick={() => handleSelectLead(lead)}>
+                <td>
+                  <div className="font-semibold text-[var(--text-primary)]">{lead.full_name}</div>
+                  {lead.company_name && (
+                    <div className="cell-sub flex items-center gap-1">
+                      <Building size={11} />
+                      <span>{lead.company_name}</span>
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <div className="font-medium">{lead.phone}</div>
+                  {lead.email && <div className="cell-sub truncate max-w-[160px]">{lead.email}</div>}
+                </td>
+                <td>
+                  <Badge color="gray">{lead.source}</Badge>
+                </td>
+                <td>
+                  <Badge color={lead.score_category === 'Hot' ? 'red' : lead.score_category === 'Warm' ? 'amber' : 'blue'}>
+                    {lead.lead_score} pts · {lead.score_category}
+                  </Badge>
+                </td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <Select value={lead.pipeline_stage} onChange={(e) => handleStageChange(lead.id, e.target.value)}>
+                    {STAGES.map((stg) => (
+                      <option key={stg} value={stg}>{stg}</option>
+                    ))}
+                  </Select>
+                </td>
+                <td className="cell-num">₹{(lead.estimated_monthly_value || 0).toLocaleString()}</td>
+                <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button variant="outline" onClick={() => handleSelectLead(lead)}>View 360</Button>
+                    <Button variant="icon" onClick={() => handleOpenEditLead(lead)} title="Edit lead">
+                      <Pencil size={14} />
+                    </Button>
+                    <Button variant="icon" className="btn-icon--danger" onClick={() => setDeletingLead(lead)} title="Delete lead">
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))
+          ) : (
+            <TableEmptyRow colSpan={7}>
+              <EmptyState
+                icon={Users}
+                title="No leads found matching criteria"
+                description="Try adjusting your active filters or clear them."
+              />
+            </TableEmptyRow>
+          )}
+        </tbody>
+      </DataTableCard>
 
       {/* Lead Detail Drawer / Modal */}
       {selectedLead && (
