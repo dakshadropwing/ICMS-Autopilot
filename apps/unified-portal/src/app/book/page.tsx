@@ -635,10 +635,16 @@ function BookContent() {
           if (d.receiverAddressPending !== undefined) {
             setReceiverAddressPending(!!d.receiverAddressPending);
           }
+          if (d.senderAddressPending !== undefined) {
+            setSenderAddressPending(!!d.senderAddressPending);
+          }
+          if (d.weightPending !== undefined) {
+            setWeightPending(!!d.weightPending);
+          }
           if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
           if (d.upiId) setUpiId(d.upiId);
           if (d.useWallet !== undefined) setUseWallet(d.useWallet);
-          if (d.step > 1 || d.itemDescription || d.sender?.full_name || d.receiver?.full_name) {
+          if (d.step > 1 || d.itemDescription || (d.packageItems && d.packageItems.length > 0) || d.sender?.full_name || d.receiver?.full_name) {
             setDraftRestored(true);
           }
         }
@@ -674,6 +680,8 @@ function BookContent() {
         sender,
         receiver,
         receiverAddressPending,
+        senderAddressPending,
+        weightPending,
         paymentMethod,
         upiId,
         useWallet,
@@ -687,7 +695,7 @@ function BookContent() {
     isHydrated,
     step, destinationCountry, destinationPostal, category, packageItems,
     actualWeight, lengthCm, widthCm, heightCm, selectedCourier, selectedService,
-    totalPrice, days, sender, receiver, receiverAddressPending, paymentMethod, upiId, useWallet
+    totalPrice, days, sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId, useWallet
   ]);
 
   const handleResetDraft = () => {
@@ -1560,6 +1568,8 @@ function BookContent() {
                               onClick={() => {
                                 setSenderAddressPending(false);
                                 setReceiverAddressPending(false);
+    setSenderAddressPending(false);
+    setWeightPending(false);
                                 setFieldErrors({});
                               }}
                               className={`flex-1 text-xs font-bold py-2 px-3 rounded-lg transition-all ${!senderAddressPending ? 'bg-white text-ink shadow-sm' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
