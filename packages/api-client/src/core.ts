@@ -102,6 +102,7 @@ export async function request<T>(
 ): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
+    'x-tenant-slug': process.env['NEXT_PUBLIC_TENANT_SLUG'] || 'uniex',
     ...(options.headers as Record<string, string>),
   };
 

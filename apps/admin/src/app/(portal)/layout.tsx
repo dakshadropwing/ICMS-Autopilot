@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
+import PageTransition from './components/PageTransition';
 import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
@@ -87,7 +88,7 @@ const NAV_CATEGORIES = [
     feature: 'invoices' as const,
     items: [
       { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance'] },
-      { href: '/invoices',                  label: 'Invoices',                icon: Receipt,         roles: ['finance'] },
+      { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
       { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance'] },
       { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance'] },
       { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance'] },
@@ -678,8 +679,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
 
         {/* Middle Main Content */}
-        <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0">
-          {children}
+        <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">
+          <PageTransition>
+            {children}
+          </PageTransition>
         </main>
       </div>
     </div>

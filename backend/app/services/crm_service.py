@@ -770,6 +770,35 @@ def update_quotation_status(tenant_id: int, quote_id: int, status_in: QuotationS
     )
     db.add(activity)
     db.commit()
+
+    if status_in.status == "sent" and old_status != "sent":
+        from app.services import email_service
+        target_email = None
+        target_name = ""
+        if quote.lead_id:
+            lead = db.query(CRMLead).filter(CRMLead.id == quote.lead_id).first()
+            if lead and lead.email:
+                target_email = lead.email
+                target_name = f"{lead.first_name or ''} {lead.last_name or ''}".strip()
+        elif quote.customer_id:
+            cust = db.query(User).filter(User.id == quote.customer_id).first()
+            if cust and cust.email:
+                target_email = cust.email
+                target_name = cust.full_name or ""
+
+        if target_email:
+            subject = f"Your Quotation #{quote.quote_number} from UniEx"
+            body = (
+                f"Hello {target_name or 'Customer'},\n\n"
+                f"We have generated a quotation for your shipment to {quote.destination_country} "
+                f"({quote.actual_weight} kg via {quote.courier_name} {quote.service_name}).\n\n"
+                f"Total Amount: Rs. {quote.final_total}\n"
+                f"Estimated Days: {quote.estimated_days}\n\n"
+                f"Please let us know if you wish to proceed with this booking.\n\n"
+                f"Thank you,\nThe UniEx Team"
+            )
+            email_service._run_in_background(email_service._send, target_email, subject, body, body)
+
     return quote
 
 

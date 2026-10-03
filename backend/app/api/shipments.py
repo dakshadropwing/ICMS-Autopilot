@@ -205,7 +205,43 @@ def book_shipment(
     # book now and supply the address later.
     validate_customer_receiver_address(req)
     validate_customer_sender_address(req)
-    shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
+    
+    target_customer_id = current_user.id
+    if getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "hub_manager"):
+        if req.customer_id:
+            target_customer_id = req.customer_id
+        else:
+            # Find or auto-create customer based on sender email/phone
+            from app.models.user import User
+            from app.core.security import get_password_hash
+            search_phone = req.sender_phone
+            search_email = req.sender_email
+            
+            existing_cust = None
+            if search_phone:
+                existing_cust = db.query(User).filter(User.tenant_id == tenant_id, User.phone == search_phone).first()
+            if not existing_cust and search_email:
+                existing_cust = db.query(User).filter(User.tenant_id == tenant_id, User.email == search_email).first()
+                
+            if existing_cust:
+                target_customer_id = existing_cust.id
+            else:
+                # Auto-create walk-in customer
+                new_cust = User(
+                    tenant_id=tenant_id,
+                    email=search_email or f"walkin_{uuid.uuid4().hex[:8]}@uniex.local",
+                    phone=search_phone,
+                    full_name=req.sender_name or "Walk-in Customer",
+                    hashed_password=get_password_hash(uuid.uuid4().hex),
+                    role="customer",
+                    is_active=True,
+                )
+                db.add(new_cust)
+                db.commit()
+                db.refresh(new_cust)
+                target_customer_id = new_cust.id
+
+    shipment = create_shipment(db, req, target_customer_id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
         send_booking_confirmation(
@@ -279,6 +315,20 @@ def track_by_booking_number(
 ):
     """Public endpoint: status and route for a booking number."""
     return get_public_tracking(db, booking_number)
+
+
+@router.get("/{shipment_id}/proforma-data")
+def get_shipment_proforma_data(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer endpoint to retrieve actual proforma invoice data."""
+    from app.api.admin_invoices import _get_or_create_invoice, _to_detail_out
+    
+    shipment = get_shipment_by_id(db, shipment_id, current_user)
+    invoice = _get_or_create_invoice(shipment, db, current_user.tenant_id)
+    return _to_detail_out(invoice)
 
 
 @router.get("/receipt/{query}", response_model=ShipmentOut)
@@ -804,11 +854,31 @@ def generate_aero_bill(
     if shipment.length and shipment.width and shipment.height:
         volumetric_weight = round((shipment.length * shipment.width * shipment.height) / 5000.0, 3)
 
+    # Get KYC data
+    from app.models.kyc import KYCDocument
+    kyc_docs = db.query(KYCDocument).filter(
+        KYCDocument.user_id == shipment.customer_id,
+        KYCDocument.status == "approved"
+    ).all()
+    kyc_info = None
+    if kyc_docs:
+        # Just grab the first approved one, or format them all
+        # For printouts, the ID number (often extracted via OCR or inputted by admin) 
+        # is what's usually needed. If they don't have an ID number field, we just show doc_type
+        # Actually, let's just pass the doc_type and status
+        primary = kyc_docs[0]
+        kyc_info = {
+            "doc_type": primary.doc_type,
+            "status": primary.status,
+            "verified_at": primary.updated_at.isoformat() if primary.updated_at else None
+        }
+
     return {
         "id": shipment.id,
         "awb_number": shipment.awb_number,
         "booking_number": shipment.booking_number,
         "status": shipment.status,
+        "kyc": kyc_info,
         "created_at": (
             shipment.created_at.replace(tzinfo=datetime.timezone.utc).isoformat()
             if (shipment.created_at and shipment.created_at.tzinfo is None)

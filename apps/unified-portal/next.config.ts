@@ -2,12 +2,14 @@ import type { NextConfig } from "next";
 import path from "path";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: "export",
+  trailingSlash: true,
   typescript: { ignoreBuildErrors: true },
   // Tell Next.js to trace workspace packages from the monorepo root so the
   // standalone output correctly bundles @uniex/* packages.
   outputFileTracingRoot: path.join(__dirname, "../../"),
   images: {
+    unoptimized: true, // Needed for static export if you use next/image
     remotePatterns: [
       {
         protocol: "https",
@@ -17,6 +19,8 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: ["localhost", "127.0.0.1", "100.123.246.46"],
 
+  // Rewrites and headers are not supported with output: 'export'
+  /*
   async rewrites() {
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
     return [
@@ -30,22 +34,9 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  */
 
-  /**
-   * HTML documents must revalidate; hashed assets must not.
-   *
-   * Next serves prerendered pages with `s-maxage=31536000`, so a shared cache
-   * (Cloudflare sits in front of these) can keep serving a year-old document
-   * that references /_next/static chunks a later deploy has already deleted.
-   * The browser then 404s on those chunks and the app runs on whatever it
-   * still has cached -- which is how a fixed login kept posting to the old
-   * host after the fix was live.
-   *
-   * `no-cache` does not mean "do not store": the document is still cached and
-   * revalidated with an ETag, so an unchanged page is a cheap 304. Everything
-   * under /_next/static keeps its immutable year, which is safe because those
-   * filenames are content-hashed.
-   */
+  /*
   async headers() {
     return [
       {
@@ -56,6 +47,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  */
 };
 
 export default nextConfig;

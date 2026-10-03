@@ -149,13 +149,13 @@ function LoginContent() {
         return;
       }
       if (role === 'superadmin') {
-        router.push('/super-admin');
+        window.location.href = '/super-admin';
       } else if (role === 'admin' || role === 'operations' || role === 'finance') {
-        router.push('/admin');
+        window.location.href = '/admin';
       } else if (role === 'pickup_executive' || role === 'driver') {
         router.push('/delivery');
       } else {
-        router.push('/customer');
+        router.push('/dashboard');
       }
     },
     [router, redirectUrl]

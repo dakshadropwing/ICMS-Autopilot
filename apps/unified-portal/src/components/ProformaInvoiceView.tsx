@@ -361,7 +361,7 @@ export default function ProformaInvoiceView({
             <div>
               <p className="font-bold">Interactive Edit Mode Active</p>
               <p className="text-[11px] text-amber-900 mt-0.5">
-                You can modify Shipper, Consignee, Aadhar No, Airwaybill, Box Weight, and Line Items. Totals and amount in words recalculate in real-time.
+                You can modify Shipper, Consignee, KYC ID, Airwaybill, Box Weight, and Line Items. Totals and amount in words recalculate in real-time.
               </p>
             </div>
           </div>
@@ -497,7 +497,7 @@ export default function ProformaInvoiceView({
                       type="text"
                       value={data.shipperAadhar}
                       onChange={e => setData({ ...data, shipperAadhar: e.target.value })}
-                      placeholder="AADHAR NO"
+                      placeholder="KYC ID / AADHAR"
                       style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
                     />
                   </div>
@@ -508,7 +508,7 @@ export default function ProformaInvoiceView({
                     <div style={{ textTransform: 'uppercase' }}>{data.shipperCity} ({data.shipperPincode}) {data.shipperState}</div>
                     <div style={{ textTransform: 'uppercase', fontWeight: 600 }}>{data.shipperCountry}</div>
                     <div style={{ textTransform: 'uppercase' }}>PH : {data.shipperPhone}</div>
-                    <div style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>AADHAR NO : {data.shipperAadhar}</div>
+                    <div style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>KYC ID : {data.shipperAadhar}</div>
                   </>
                 )}
               </td>

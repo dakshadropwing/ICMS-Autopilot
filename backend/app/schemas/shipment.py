@@ -149,6 +149,7 @@ class SenderAddressUpdate(BaseModel):
 
 
 class ShipmentCreate(BaseModel):
+    customer_id: Optional[int] = None
     # Sender info
     sender_name: Optional[str] = None
     sender_phone: Optional[str] = None

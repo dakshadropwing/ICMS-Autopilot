@@ -1,13 +1,10 @@
-import { headers } from 'next/headers';
 import HomeClient from '@/components/website/HomeClient';
 import { getApiBaseUrl } from '@/lib/api';
 
-export default async function HomePage(props: { searchParams: Promise<{ preview?: string }> }) {
-  const headersList = await headers();
-  const domain = headersList.get('host') || '';
+export default async function HomePage() {
+  const domain = process.env.NEXT_PUBLIC_TENANT_DOMAIN || '';
   
-  const searchParams = await props.searchParams;
-  const isPreview = searchParams.preview === 'true';
+  const isPreview = false;
   let cmsData = null;
   
   try {

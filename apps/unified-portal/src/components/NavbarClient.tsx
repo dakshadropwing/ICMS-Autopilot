@@ -205,12 +205,20 @@ export default function NavbarClient() {
                     </button>
                   </>
                 ) : (
-                  <Link
-                    href="/login"
-                    className="flex min-h-11 items-center px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-brand"
-                  >
-                    Sign In
-                  </Link>
+                  <>
+                    <Link
+                      href="/login"
+                      className="flex min-h-11 items-center px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-brand"
+                    >
+                      Customer Login
+                    </Link>
+                    <a
+                      href="/admin"
+                      className="flex min-h-11 items-center px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-brand"
+                    >
+                      Agent Login
+                    </a>
+                  </>
                 )}
               </div>
 
@@ -311,21 +319,29 @@ export default function NavbarClient() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex gap-2 px-3 pb-1">
-                    <Link
-                      href="/login"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-semibold text-white"
+                  <div className="flex flex-col gap-2 px-3 pb-2">
+                    <div className="flex gap-2">
+                      <Link
+                        href="/login"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-semibold text-white"
+                      >
+                        Customer Login
+                      </Link>
+                      <Link
+                        href="/register"
+                        onClick={() => setMobileOpen(false)}
+                        className="glass glass-interactive flex min-h-12 flex-1 items-center justify-center rounded-md text-sm font-semibold text-ink"
+                      >
+                        Register
+                      </Link>
+                    </div>
+                    <a
+                      href="/admin"
+                      className="flex min-h-12 items-center justify-center rounded-md border border-hairline bg-white text-sm font-semibold text-ink shadow-sm"
                     >
-                      Sign In
-                    </Link>
-                    <Link
-                      href="/register"
-                      onClick={() => setMobileOpen(false)}
-                      className="glass glass-interactive flex min-h-12 flex-1 items-center justify-center rounded-md text-sm font-semibold text-ink"
-                    >
-                      Register
-                    </Link>
+                      Agent Login
+                    </a>
                   </div>
                 )}
               </div>

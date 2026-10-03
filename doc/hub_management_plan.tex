@@ -1,0 +1,388 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper, margin=2.2cm]{geometry}
+\usepackage{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fontawesome5}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{longtable}
+
+% ── Palette ──────────────────────────────────────────────────────────────
+\definecolor{brandPrimary}{HTML}{4338CA}
+\definecolor{brandLight}{HTML}{EEF2FF}
+\definecolor{done}{HTML}{15803D}
+\definecolor{doneBg}{HTML}{DCFCE7}
+\definecolor{partial}{HTML}{B45309}
+\definecolor{partialBg}{HTML}{FEF3C7}
+\definecolor{todo}{HTML}{B91C1C}
+\definecolor{todoBg}{HTML}{FEE2E2}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{inkDark}{HTML}{0F172A}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brandPrimary,
+  urlcolor=brandPrimary,
+  citecolor=brandPrimary,
+  pdftitle={UniEx --- Hub Management \& Field Operations: Build Plan \& Status},
+  pdfauthor={UniEx Engineering}
+}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{inkDark}}
+  {\thesection}{0.6em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{brandPrimary}}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.6em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.4em}
+
+% ── Status chip helpers ──────────────────────────────────────────────────
+\newcommand{\done}{\tcbox[on line, boxrule=0pt, colback=doneBg, colframe=doneBg,
+  arc=3pt, left=4pt, right=4pt, top=1.5pt, bottom=1.5pt, fontupper=\small\bfseries\color{done}]{\faCheck\ BUILT}}
+\newcommand{\statuspartial}{\tcbox[on line, boxrule=0pt, colback=partialBg, colframe=partialBg,
+  arc=3pt, left=4pt, right=4pt, top=1.5pt, bottom=1.5pt, fontupper=\small\bfseries\color{partial}]{\faAdjust\ PARTIAL}}
+\newcommand{\todo}{\tcbox[on line, boxrule=0pt, colback=todoBg, colframe=todoBg,
+  arc=3pt, left=4pt, right=4pt, top=1.5pt, bottom=1.5pt, fontupper=\small\bfseries\color{todo}]{\faHourglassHalf\ TO DO}}
+
+\newenvironment{itemcard}
+  {\begin{tcolorbox}[breakable, colback=white, colframe=black!12, boxrule=0.6pt,
+     arc=4pt, left=10pt, right=10pt, top=7pt, bottom=7pt, before skip=6pt, after skip=6pt]}
+  {\end{tcolorbox}}
+
+\setlist[itemize]{leftmargin=1.3em, topsep=2pt, itemsep=2pt, parsep=0pt}
+
+\title{\color{inkDark}\textbf{Hub Management \& Field Operations}\\[2pt]
+  \large\color{muted}Build Plan \& Implementation Status --- UniEx Admin Panel}
+\author{}
+\date{\small\color{muted}\today}
+
+\begin{document}
+\maketitle
+\vspace{-1.6em}
+\noindent\rule{\linewidth}{0.6pt}
+\vspace{0.6em}
+
+\section*{Purpose}
+This document tracks the hub-management feature set added to the admin panel this cycle
+--- the \texttt{Hub} entity, the \texttt{hub\_manager} role, and the related staff-roster
+tooling --- alongside the pickup-executive / field-operations dashboard it shares
+infrastructure with. It records what has shipped, what is intentionally deferred, and
+what remains open so the next planning pass starts from the real state of the code
+rather than from memory.
+
+\tableofcontents
+
+% ════════════════════════════════════════════════════════════════════════
+\section{Architecture Summary}
+
+\begin{itemcard}
+\textbf{Data model.} \texttt{Hub} (\texttt{backend/app/models/hub.py}) --- \texttt{id,
+tenant\_id, name, code, address, city, state, pincode, phone, is\_active, created\_at,
+updated\_at}. Migration \texttt{x0050\_hubs.py} adds the table and FK-constrains three
+previously-bare integer columns onto it: \texttt{users.hub\_id},
+\texttt{rider\_applications.hub\_id} (both pre-existing, never validated before), and a
+newly-added \texttt{shipments.hub\_id} (nullable, unpopulated --- see
+\S\ref{sec:hub-todo}).
+
+\textbf{RBAC.} A new \texttt{hub\_manager} role sits at rank~40 in
+\texttt{ROLE\_RANK} (between \texttt{operations}=30 and \texttt{admin}=90). Four new
+permission codes: \texttt{hubs.view}, \texttt{hubs.manage}, \texttt{hub.staff.view},
+\texttt{hub.staff.manage}. Authorization is layered: \texttt{require\_permission} (does
+this role hold the capability at all) plus \texttt{require\_hub\_access} (is this
+\emph{their} hub, for \texttt{hub\_manager} specifically).
+
+\textbf{Backend router.} \texttt{backend/app/api/hubs.py} --- 9 endpoints: list, get
+detail, list-assignable-staff, create, update, deactivate (soft delete), assign staff,
+unassign staff, create staff. A dedicated security audit of this router and the
+migration was performed; every finding was fixed (see \S\ref{sec:hub-audit}).
+
+\textbf{Frontend.} Hub pages live inside the \emph{same} admin-panel shell
+(\texttt{(portal)} route group) as every other role --- not a separate app or a
+standalone layout. \texttt{hub\_manager} is scoped down to just the Hubs section by
+per-item RBAC gating on the sidebar (\texttt{@/lib/navAccess}), not by a different
+shell.
+\end{itemcard}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{Hub Management --- What's Built}
+
+\subsection{Data \& Backend}
+\begin{itemize}
+  \item \done\ \texttt{Hub} model + migration, FK-constraining \texttt{users.hub\_id} /
+    \texttt{rider\_applications.hub\_id} / \texttt{shipments.hub\_id}. Verified full
+    upgrade/downgrade/upgrade cycle on SQLite \emph{and} applied cleanly to the
+    production Postgres instance.
+  \item \done\ \texttt{hub\_manager} RBAC role, rank, and permission grants
+    (\texttt{hubs.view}, \texttt{hub.staff.manage}, \texttt{hub.staff.view},
+    \texttt{shipments.view}, \texttt{tracking.view}).
+  \item \done\ \texttt{require\_hub\_access(user, hub\_id, manage=\dots)} --- the
+    resource-scoping helper, now applied to \emph{every} hub-scoped endpoint including
+    \texttt{update\_hub}/\texttt{deactivate\_hub} (missing until the audit pass).
+  \item \done\ \texttt{GET /hubs} --- tenant-scoped list; \texttt{hub\_manager} sees only
+    their own hub (empty list if unassigned, not an error). Returns \texttt{staff\_count}
+    per hub via a single grouped query.
+  \item \done\ \texttt{GET /hubs/\{id\}} --- full detail: staff roster + up to 100 recent
+    shipments at that hub (tenant-filtered).
+  \item \done\ \texttt{POST / PATCH / DELETE /hubs} --- create, edit, soft-deactivate.
+    Admin/superadmin only (\texttt{hubs.manage}). Deactivate never hard-deletes ---
+    \texttt{ON DELETE SET NULL} on the FKs meant a hard delete would silently orphan
+    every assigned staff member and shipment.
+  \item \done\ \texttt{POST /hubs/\{id\}/staff} (assign existing user),
+    \texttt{DELETE .../staff/\{user\_id\}} (unassign),
+    \texttt{POST .../staff/create} (mint a brand-new account scoped to the hub).
+    \texttt{hub\_manager} is restricted to \texttt{pickup\_executive}/\texttt{driver}
+    roles only on all three of these --- closing a privilege-escalation path found
+    during audit where a hub manager could otherwise pull a crm/finance/peer-hub-manager
+    account into their roster.
+  \item \done\ \texttt{GET /hubs/\{id\}/assignable-staff} --- backs the ``Assign
+    Existing'' dropdown; excludes customers, current roster members, anyone who
+    outranks the caller, and (for \texttt{hub\_manager}) anyone outside the
+    field-role set.
+\end{itemize}
+
+\subsection{Admin Panel UI}
+\begin{itemize}
+  \item \done\ \textbf{Hubs list} (\texttt{/hubs}) --- name, code, city, staff count,
+    active/inactive badge; ``New Hub'' create modal (admin/superadmin only).
+  \item \done\ \textbf{Hub detail} (\texttt{/hubs/[id]}) --- info cards (code, phone,
+    pincode), \textbf{Edit Hub} modal, \textbf{Activate/Deactivate} toggle
+    (admin/superadmin only).
+  \item \done\ \textbf{Staff roster panel} (shared \texttt{components/hub/}
+    \texttt{HubWorkspace.tsx}, reused by both the admin hub-detail page and the
+    hub\_manager's own view) --- table of assigned staff, \emph{Assign Existing} (real
+    dropdown of eligible candidates, not a raw user-ID text field), \emph{Create New}
+    (mints a pickup\_executive/driver account pre-scoped to the hub), per-row
+    \emph{unassign}.
+  \item \done\ \textbf{Shipments-at-this-hub panel} --- renders inside the same
+    workspace; currently always empty (see \S\ref{sec:hub-todo}).
+  \item \done\ \textbf{Sidebar / RBAC nav}: ``Hub Management'' promoted to its own
+    top-level sidebar section (was nested under People). Command palette (\%K) gained a
+    matching entry --- previously Hubs was entirely absent from search.
+  \item \done\ \textbf{Login routing}: \texttt{hub\_manager} lands on \texttt{/hubs}
+    directly after sign-in (not the general Overview dashboard).
+  \item \done\ \textbf{Visual system}: hub pages retrofitted onto the shared
+    \texttt{.table-card} / \texttt{.data-table} / \texttt{.btn-*} / \texttt{.badge}
+    classes (gradient primary buttons, tinted row hover, consistent empty states) as
+    part of the wider admin-panel UI pass.
+\end{itemize}
+
+\subsection{Security Audit --- Findings Fixed}
+\label{sec:hub-audit}
+A dedicated audit of \texttt{rbac.py}, \texttt{hubs.py}, and the migration was run before
+this feature was considered done. All findings were fixed and covered by new regression
+tests (\texttt{tests/test\_hub\_management.py}, 12 tests total).
+
+\begin{longtable}{@{}p{0.14\linewidth}p{0.86\linewidth}@{}}
+\toprule
+\textbf{Severity} & \textbf{Finding \& Fix} \\
+\midrule
+\endhead
+\textcolor{todo}{\textbf{High}} &
+  \texttt{assign\_staff\_to\_hub} only rank-checked (\texttt{can\_manage\_user}), so a
+  hub\_manager could pull \emph{any} manageable-rank account --- crm, finance,
+  operations, even a peer hub\_manager --- into their roster by reassigning an
+  \emph{existing} user, bypassing the field-role-only boundary
+  \texttt{create\_hub\_staff} already enforced for brand-new accounts. Two
+  hub\_managers are equal rank, so one could hijack the other's hub by reassigning
+  them away from it. \textit{Fixed:} same role allow-list now applied to
+  \texttt{assign\_staff\_to\_hub} and \texttt{list\_assignable\_staff}. \\
+\textcolor{partial}{\textbf{Medium}} &
+  \texttt{update\_hub}/\texttt{deactivate\_hub} checked \texttt{require\_permission}
+  but never \texttt{require\_hub\_access}. Harmless today (only admin/superadmin hold
+  \texttt{hubs.manage}), but \texttt{role\_permissions} is an editable runtime mapping
+  --- a real defense-in-depth gap if that ever changes. \textit{Fixed.} \\
+\textcolor{partial}{\textbf{Medium}} &
+  \texttt{get\_hub}'s shipment query was missing a \texttt{tenant\_id} filter --- a
+  latent cross-tenant leak once a future flow starts writing
+  \texttt{shipment.hub\_id}. \textit{Fixed.} \\
+\textcolor{muted}{\textbf{Low}} &
+  Migration \texttt{downgrade()} dropped \texttt{shipments.hub\_id} outside the
+  \texttt{batch\_alter\_table} block the rest of the file uses for SQLite
+  compatibility --- broke \texttt{alembic downgrade} on SQLite. \textit{Fixed and
+  re-verified a full upgrade/downgrade/upgrade cycle.} \\
+\textcolor{partial}{\textbf{Medium}} &
+  (\texttt{riders.py}, adjacent) The public rider-application endpoint let an
+  unauthenticated submitter set an arbitrary \texttt{hub\_id} directly on a new
+  \texttt{User} row with no \texttt{tenant\_id} at all; approval then promoted them to
+  \texttt{pickup\_executive} using that unvalidated value. \textit{Fixed:}
+  \texttt{hub\_id} no longer lands on the applicant's \texttt{User} row at submission;
+  approval validates it against the reviewing admin's own tenant and stamps
+  \texttt{tenant\_id} onto the promoted account. \\
+\bottomrule
+\end{longtable}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{Hub Management --- Not Yet Implemented}
+\label{sec:hub-todo}
+
+\begin{itemcard}
+\todo\quad\textbf{Shipment $\to$ hub assignment write path.} \texttt{shipments.hub\_id}
+exists and is queried everywhere the UI needs it, but \emph{nothing writes to it yet}.
+No booking-time, pickup-assignment, or hub-inward flow currently sets a shipment's hub.
+Until this lands, the ``Shipments at this Hub'' panel will always render its empty
+state. This is the single biggest gap between what the UI promises and what data
+exists to show.
+\end{itemcard}
+
+\begin{itemcard}
+\todo\quad\textbf{Hub-level operational stats.} The hub detail page shows a static staff
+roster and an (empty) shipment list, but no volume/throughput numbers --- pickups today,
+delivered today, cash pending, staff utilization. Once shipment-hub assignment exists,
+a stats strip (mirroring the Field Operations page's ``Delivered / To Collect /
+Collected'' cards) is a natural follow-up.
+\end{itemcard}
+
+\begin{itemcard}
+\todo\quad\textbf{Editable hub capacity / service-area metadata.} \texttt{Hub} only
+carries address fields today --- no notion of serviceable pincodes, daily pickup
+capacity, or operating hours, all of which a real dispatch/auto-assignment flow would
+eventually need.
+\end{itemcard}
+
+\begin{itemcard}
+\statuspartial\quad\textbf{Bulk staff operations.} Assign/unassign/create are all
+single-user actions. No bulk-assign (e.g. ``move these 5 riders to Hub B''), no CSV
+import for onboarding a hub's initial roster.
+\end{itemcard}
+
+\begin{itemcard}
+\statuspartial\quad\textbf{Per-item nav gating beyond \texttt{hub\_manager}.} The RBAC nav
+pass scoped every role's sidebar to what its backend permissions actually cover (was:
+everyone saw the full sidebar and relied on the backend to 403). This is done and
+deployed, but wasn't re-audited item-by-item against every backend permission grant with
+the same rigor as the hub-management endpoints specifically --- worth a lighter follow-up
+review, not a rebuild.
+\end{itemcard}
+
+\begin{itemcard}
+\todo\quad\textbf{Hub deletion / merge.} Deactivation exists; there is no hard-delete or
+``merge Hub A into Hub B'' path for cleaning up hubs created in error, by design
+deferred until real usage shows whether it's actually needed.
+\end{itemcard}
+
+\begin{itemcard}
+\todo\quad\textbf{Notifications on hub events.} No notification fires when a hub\_manager
+is assigned, when staff is added/removed, or when a hub is deactivated. The existing
+in-app notification system (bell icon, \texttt{/api/notifications}) isn't wired to any
+hub-management action yet.
+\end{itemcard}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{Pickup Executive / Field Operations}
+
+\subsection{What's Built}
+\begin{itemize}
+  \item \done\ \textbf{Shared login}. \texttt{pickup\_executive} and \texttt{driver}
+    log in through the exact same \texttt{/login} as every other staff role (this was
+    \emph{not} true previously --- these roles were excluded from the admin app
+    entirely in favor of a separate \texttt{apps/unified-portal} deployment). They now
+    land on \texttt{/delivery} directly after sign-in.
+  \item \done\ \textbf{Field Operations page} (\texttt{/delivery}) --- lives inside the
+    \emph{same} \texttt{(portal)} admin shell as every other role (sidebar, header,
+    RBAC-filtered nav), not a separate app or standalone mobile shell. Scoped to
+    \texttt{pickup\_executive}/\texttt{driver}/\texttt{operations} via
+    \texttt{navAccess} roles.
+  \item \done\ \textbf{Run sheet} --- three tabs (Pickups / Handover / Deliveries) with
+    live counts, search by booking/AWB/name/phone/pincode, one-tap Call / WhatsApp /
+    Maps per job card.
+  \item \done\ \textbf{Pickup verification flow} --- 4-step modal: assignment
+    confirmation $\to$ customer handover OTP (WhatsApp) $\to$ cash-on-pickup OTP
+    (cash bookings only) $\to$ complete pickup \& auto-notify.
+  \item \done\ \textbf{Proof of Delivery capture} --- receiver name/phone/relationship,
+    an in-browser signature pad, optional doorstep/parcel photo (client-side downscaled
+    before upload), best-effort GPS (falls back gracefully, never blocks delivery on a
+    denied location permission), remarks.
+  \item \done\ \textbf{NDR (failed attempt) logging} --- reason + action taken, pulled
+    from the same backend enum the API validates against so the list can't drift.
+  \item \done\ \textbf{Cash-on-delivery collection} --- separate OTP-gated flow (the
+    rider never sees the code; only the customer does).
+  \item \done\ \textbf{Hub inward} --- scale-weight capture with live discrepancy
+    detection against the booked weight, photo evidence, seal/notes. \emph{Fixed this
+    session:} previously hand-rolled a raw \texttt{fetch()} with a stale auth-token key
+    and hardcoded API URL, and silently dropped both the captured photo and the
+    properly-typed weight field (jammed the weight into a text note instead). Now a
+    real, typed \texttt{fieldApi.hubInward()} method.
+  \item \done\ \textbf{Admin-side PE management} (\texttt{/pickup-executives},
+    pre-existing) --- CRUD for pickup-executive \emph{accounts} (create, edit,
+    activate/deactivate, phone/email/password validation); separate from, and
+    complementary to, the self-service Field Operations dashboard above.
+  \item \done\ \textbf{Pickup Console} (\texttt{/pickup-ops}, pre-existing) ---
+    dispatcher view for assigning/auto-assigning pickups to riders.
+\end{itemize}
+
+\subsection{Fixed This Session (Layout Bug)}
+\begin{itemcard}
+Moving \texttt{/delivery} into the shared \texttt{(portal)} shell broke every
+full-screen modal on the page (Pickup flow, POD, NDR/cash, Hub Inward) --- confirmed
+live: opening ``Perform Pickup'' showed only a dimmed backdrop with no visible modal.
+\textbf{Root cause:} these rendered \texttt{position:\ fixed;\ inset:\ 0} inline in the
+component tree; \texttt{(portal)/layout.tsx}'s \texttt{<main>} carries an
+\texttt{animate-in} entrance-animation class, and a transform on an ancestor --- even a
+settled, visually-identity one --- creates a new containing block for
+\texttt{position:\ fixed} descendants per the CSS spec. \texttt{inset-0} was resolving
+against \texttt{<main>}'s own tall scrollable box instead of the viewport.
+\textbf{Fix:} a shared \texttt{FullScreenPortal} component
+(\texttt{createPortal(\dots, document.body)}), matching the pattern the existing
+\texttt{PortalModal} component already used for the same reason. Re-verified live.
+\end{itemcard}
+
+\subsection{Not Yet Implemented}
+\begin{itemize}
+  \item \todo\ \textbf{Hub $\to$ shipment write path} (same gap as
+    \S\ref{sec:hub-todo}) --- Hub Inward captures weight/photo but does not yet stamp
+    \texttt{shipment.hub\_id}, so a completed hub-inward scan still won't make that
+    shipment appear on its hub's detail page.
+  \item \todo\ \textbf{Route optimization / multi-stop ordering.} The run sheet lists
+    jobs in whatever order the backend returns them; no distance-based sorting or
+    route planning.
+  \item \todo\ \textbf{Offline support.} No service-worker/offline queue --- a rider
+    losing signal mid-round loses the ability to update status until connectivity
+    returns. Given the ``used one-handed in the field'' design intent, this is a real
+    gap, not a nice-to-have.
+  \item \todo\ \textbf{Performance / incentive metrics on the PE admin page.} The
+    admin-side \texttt{/pickup-executives} page manages accounts but surfaces no
+    delivery-count, on-time-rate, or cash-reconciliation metrics per rider.
+  \item \statuspartial\ \textbf{Push notifications.} A \texttt{DeviceToken} model exists in
+    the schema, but there's no confirmed active push-notification flow wired into the
+    Field Operations run sheet for new-assignment alerts.
+\end{itemize}
+
+% ════════════════════════════════════════════════════════════════════════
+\section{Cross-Cutting Notes}
+
+\begin{itemize}
+  \item \textbf{Test coverage.} \texttt{backend/tests/test\_hub\_management.py} (12
+    tests) covers admin CRUD, hub\_manager scoping, staff assign/unassign/create, and
+    all five audit-fix regressions. Full backend suite re-run against a clean,
+    isolated database after every change this cycle: consistently 46/46 pre-existing
+    baseline failures, zero regressions introduced.
+  \item \textbf{Known test-infra issue (unfixed, flagged separately).}
+    \texttt{backend/tests/conftest.py} silently redirects the test suite to the local
+    \emph{dev} database (\texttt{icms.db}) instead of a throwaway file whenever
+    \texttt{ALLOW\_SQLITE\_FALLBACK} is unset, which is the default. Repeated local
+    runs accumulate test-fixture rows in the real dev database. Worked around this
+    cycle via an explicit \texttt{TEST\_DATABASE\_URL}; not fixed at the root.
+  \item \textbf{Design-system unification.} Sidebar/header/table/button styling was
+    unified onto the indigo design tokens already defined in \texttt{globals.css} but
+    inconsistently applied --- several components (including ones built this cycle)
+    were still hardcoded to a pre-rebrand green palette. All hub-management and
+    field-ops surfaces now use the shared token system.
+\end{itemize}
+
+\vfill
+\begin{center}
+\small\color{muted}
+UniEx Admin Panel --- \texttt{apps/admin}, \texttt{backend/app/api/hubs.py},
+\texttt{backend/app/api/field.py}
+\end{center}
+
+\end{document}

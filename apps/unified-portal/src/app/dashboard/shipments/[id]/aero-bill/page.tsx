@@ -292,6 +292,11 @@ export default function AeroBillPage() {
               <div><strong>Add :</strong> {bill.sender.address}, {bill.sender.city}, {bill.sender.state}</div>
               <div><strong>Pincode :</strong> {bill.sender.pincode}</div>
               <div><strong>Mobile :</strong> {bill.sender.phone}</div>
+              {(bill as any).kyc && (
+                <div className="pt-1 mt-1 border-t border-dashed border-gray-300">
+                  <strong>KYC :</strong> {(bill as any).kyc.doc_type.toUpperCase()} <span className="text-[9px] uppercase tracking-wider">(Verified)</span>
+                </div>
+              )}
             </div>
           </div>
           {/* Consignee */}

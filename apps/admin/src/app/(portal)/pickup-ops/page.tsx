@@ -77,7 +77,8 @@ const PICKUP_STATUSES = ['booked', 'pending', 'pickup_assigned', 'assigned', 'dr
 
 export default function PickupOpsPage() {
   const { user, token } = useAuth();
-  const [activeTab, setActiveTab] = useState<'all' | 'unassigned' | 'assigned'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'unassigned' | 'assigned' | 'completed'>('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today'>('all');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [shipments, setShipments] = useState<ShipmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -217,23 +218,41 @@ export default function PickupOpsPage() {
     }
   };
 
-function isShipmentAssigned(s: ShipmentItem): boolean {
-  return (
-    ['pickup_assigned', 'assigned', 'driver_assigned'].includes(s.status) ||
-    Boolean(s.assigned_rider_id) ||
-    Boolean(s.assigned_rider_name)
-  );
-}
+  function isShipmentAssigned(s: ShipmentItem): boolean {
+    return (
+      ['pickup_assigned', 'assigned', 'driver_assigned'].includes(s.status) ||
+      Boolean(s.assigned_rider_id) ||
+      Boolean(s.assigned_rider_name)
+    );
+  }
 
-  const allPendingPickups = shipments.filter(s => PICKUP_STATUSES.includes(s.status));
+  const isToday = (dateString?: string | null) => {
+    if (!dateString) return false;
+    const d = new Date(dateString);
+    const today = new Date();
+    return d.getDate() === today.getDate() &&
+           d.getMonth() === today.getMonth() &&
+           d.getFullYear() === today.getFullYear();
+  };
+
+  const dateFilteredShipments = shipments.filter(s => {
+    if (dateFilter === 'all') return true;
+    return isToday(s.pickup_date || s.created_at);
+  });
+
+  const allPendingPickups = dateFilteredShipments.filter(s => PICKUP_STATUSES.includes(s.status));
   const unassignedPickups = allPendingPickups.filter(s => !isShipmentAssigned(s));
   const assignedPickups = allPendingPickups.filter(s => isShipmentAssigned(s));
-  const completedToday = shipments.filter(s => ['picked_up', 'received_hub', 'weight_verified'].includes(s.status));
+  const completedToday = dateFilteredShipments.filter(s => ['picked_up', 'received_hub', 'weight_verified'].includes(s.status));
 
   const baseShipments = activeTab === 'unassigned'
     ? unassignedPickups
     : activeTab === 'assigned'
     ? assignedPickups
+    : activeTab === 'completed'
+    ? completedToday
+    : activeTab === 'all'
+    ? allPendingPickups
     : allPendingPickups;
 
   const filteredShipments = baseShipments.filter(s => {
@@ -279,14 +298,15 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
 
       {/* Tab + Filters + View Mode */}
       <div className="premium-bezel p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto">
+        <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto overflow-x-auto">
           {[
             { id: 'all' as const, label: `All Pickups (${allPendingPickups.length})`, icon: <ClipboardList size={15} /> },
             { id: 'unassigned' as const, label: `Unassigned (${unassignedPickups.length})`, icon: <Zap size={15} /> },
             { id: 'assigned' as const, label: `Assigned (${assignedPickups.length})`, icon: <UserCheck size={15} /> },
+            { id: 'completed' as const, label: `Completed (${completedToday.length})`, icon: <CheckCircle2 size={15} /> },
           ].map(tab => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`flex-1 md:flex-none whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                 activeTab === tab.id ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-gray-600 hover:text-gray-900'
               }`}>
               {tab.icon} {tab.label}
@@ -294,13 +314,19 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
           ))}
         </div>
 
-        <div className="flex items-center gap-2.5 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
           <div className="relative flex-1 md:w-56">
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input type="text" placeholder="Search AWB, Sender, City…" value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="premium-bezel w-full pl-10 pr-4 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:" />
           </div>
+
+          <select value={dateFilter} onChange={e => setDateFilter(e.target.value as any)}
+            className="premium-bezel px-3 py-2 text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="all">All Dates</option>
+            <option value="today">Today's Pickups</option>
+          </select>
 
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
             className="premium-bezel px-3 py-2 text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">

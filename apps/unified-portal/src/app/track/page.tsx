@@ -137,7 +137,9 @@ function TrackContent() {
     setLoading(true); setError(''); setResult(null);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-      const headers: Record<string, string> = {};
+      const headers: Record<string, string> = {
+        'x-tenant-slug': process.env.NEXT_PUBLIC_TENANT_SLUG || 'uniex'
+      };
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }

@@ -37,6 +37,8 @@ _DEFAULT_TRUSTED_ORIGINS: List[str] = [
     "http://api.santhoshv.xyz",
     "https://apiuniex.santhoshv.xyz",
     "http://apiuniex.santhoshv.xyz",
+    "https://uniexcourierandcargo.com",
+    "http://uniexcourierandcargo.com",
 ]
 
 

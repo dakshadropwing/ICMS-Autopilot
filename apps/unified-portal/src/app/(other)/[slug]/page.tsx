@@ -56,3 +56,12 @@ export default async function GenericPage({ params }: { params: Promise<{ slug: 
     </div>
   );
 }
+
+export function generateStaticParams() {
+  return [
+    { slug: 'about' },
+    { slug: 'contact' },
+    { slug: 'privacy' },
+    { slug: 'terms' }
+  ];
+}

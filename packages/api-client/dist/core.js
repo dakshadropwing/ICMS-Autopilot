@@ -85,6 +85,7 @@ export function isDevelopmentEnvironment() {
 export async function request(path, options = {}) {
     const token = getToken();
     const headers = {
+        'x-tenant-slug': process.env['NEXT_PUBLIC_TENANT_SLUG'] || 'uniex',
         ...options.headers,
     };
     if (!(options.body instanceof FormData)) {

@@ -274,6 +274,18 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
     c_addr_parts.append(shipment.receiver_country or "")
     c_addr_full = ", ".join(p for p in c_addr_parts if p.strip()) or "N/A"
 
+    # Get KYC ID if available
+    kyc_id_number = "ON FILE"
+    if shipment.customer_id:
+        from app.models.kyc import KYCDocument
+        kyc = db.query(KYCDocument).filter(
+            KYCDocument.user_id == shipment.customer_id,
+            KYCDocument.status == "approved"
+        ).first()
+        if kyc:
+            # Note: kyc model has no document_number currently, we just state verified doc type
+            kyc_id_number = f"VERIFIED ({kyc.doc_type.upper()})"
+
     inv = Invoice(
         tenant_id=tenant_id,
         shipment_id=shipment.id,
@@ -283,7 +295,7 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
         shipper_name=shipment.sender_name or "SHIPPER",
         shipper_address=s_addr_full,
         shipper_phone=shipment.sender_phone,
-        shipper_aadhar=getattr(shipment, "sender_id_number", None) or getattr(shipment, "aadhaar_number", None) or "ON FILE",
+        shipper_aadhar=kyc_id_number,
         consignee_name=shipment.receiver_name or "CONSIGNEE",
         consignee_address=c_addr_full,
         consignee_phone=shipment.receiver_phone,

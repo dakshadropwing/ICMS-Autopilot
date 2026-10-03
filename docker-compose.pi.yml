@@ -1,0 +1,241 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  UniEx — Docker Compose (production — self-hosted, no AWS)
+#
+#  Services:
+#    postgres            → internal only  (PostgreSQL 16 — operational DB)
+#    postgres-superadmin → internal only  (PostgreSQL 16 — tenant/plan/billing DB)
+#    redis               → internal only  (Redis 7 — optional read-cache; backend
+#                                           degrades to no caching if unreachable)
+#    backend             → port 8000      (FastAPI — shipments/tracking/payments/users)
+#    superadmin-backend  → port 8100      (FastAPI — tenant provisioning, plans,
+#                                           billing, platform integrations, audit)
+#    portal              → port 3000      (Main customer portal + public site)
+#    admin               → port 3001      (Tenant admin panel)
+#    super-admin          → port 3002      (Platform / white-label console —
+#                                           talks to superadmin-backend, not backend)
+#
+#  Run:  docker compose up -d --build
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── PostgreSQL database ─────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: uniex_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: uniex
+      POSTGRES_USER: uniex
+      POSTGRES_PASSWORD: uniex_pass
+    volumes:
+      - uniex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uniex -d uniex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Redis — optional read-cache (backend/app/core/cache.py) ─────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: uniex_redis
+    restart: unless-stopped
+    volumes:
+      - uniex_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── FastAPI backend ─────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uniex_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      REDIS_URL: redis://redis:6379/0
+      ENV: development
+      ALLOW_SQLITE_FALLBACK: "false"
+    volumes:
+      - uniex_uploads:/app/uploads
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ── PostgreSQL database — superadmin-backend's own, separate from `postgres` ──
+  postgres-superadmin:
+    image: postgres:16-alpine
+    container_name: uniex_postgres_superadmin
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: uniex_superadmin
+      POSTGRES_USER: uniex
+      POSTGRES_PASSWORD: uniex_sa_db2024
+    volumes:
+      - uniex_superadmin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uniex -d uniex_superadmin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Docker socket proxy (read-only container list + logs only) ─────────────
+  # The ONLY container in this stack that touches the host's docker.sock.
+  # Locked down to just CONTAINERS (list/inspect) + LOGS -- every mutating
+  # verb (POST, exec, build, kill, networks, volumes, swarm, ...) is denied
+  # by default by this image. superadmin-backend talks to it over the
+  # internal compose network, never to the socket directly, so a compromise
+  # of that app can list/read logs but never create or control containers.
+  docker-log-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: uniex_docker_log_proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      LOGS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+
+  # ── Super Admin backend (port 8100) ─────────────────────────────────────────
+  # Separate service + database: tenant provisioning, plans, billing, platform
+  # integrations, audit log, impersonation issuance. Calls back into `backend`
+  # for the handful of operations that still need User/KYC data (see
+  # backend/app/api/internal.py and superadmin-backend/README.md).
+  superadmin-backend:
+    build:
+      context: ./superadmin-backend
+      dockerfile: Dockerfile
+    container_name: uniex_superadmin_backend
+    restart: unless-stopped
+    env_file:
+      - ./superadmin-backend/.env
+    environment:
+      DATABASE_URL: postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
+      ENV: development
+      MONOLITH_INTERNAL_URL: http://backend:8000
+      JWT_SECRET: 86zbKazVLJ-ecCyXN7hIPoQLox6UGreMYObKFhRWGMu7CpgvdODIlyOerQfRN8u7
+      INTERNAL_SERVICE_SECRET: SvclUMNauUlsdkjcm_dkM-XTQld8J-8YbtNi2g_8T3Y
+      # Read-only container list/logs, via the docker-log-proxy sidecar below --
+      # this service is never handed the raw host docker.sock.
+      DOCKER_LOG_PROXY_URL: http://docker-log-proxy:2375
+    ports:
+      - "8100:8100"
+    depends_on:
+      postgres-superadmin:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+      docker-log-proxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ── Main customer portal (port 3000) ────────────────────────────────────────
+  portal:
+    build:
+      context: .
+      dockerfile: apps/unified-portal/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: AIzaSyAsyG2TJUOOoFhEu7ByPJ3CPIPLP5kJ5Fo
+    image: uniex_portal:latest
+    container_name: uniex_portal
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Tenant admin panel (port 3001) ──────────────────────────────────────────
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+    image: uniex_admin:latest
+    container_name: uniex_admin
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Super-admin platform console (port 3002) ────────────────────────────────
+  super-admin:
+    build:
+      context: .
+      dockerfile: apps/super-admin/Dockerfile
+      args:
+        # Login lives on the monolith: superadmin-backend exposes 54 routes and
+        # none of them authenticate. authApi.login() resolves its host from
+        # NEXT_PUBLIC_API_URL, so pointing that at superadminapi made every
+        # sign-in POST /api/auth/login against a service with no such route —
+        # a 404 the console surfaced to the operator as "Not Found".
+        #
+        # Data calls are unaffected: packages/api-client/src/superadmin.ts uses
+        # getSuperadminApiBaseUrl(), which reads NEXT_PUBLIC_SUPERADMIN_API_URL
+        # first, so the console still never talks to the monolith for tenant,
+        # plan or billing data. The two services share JWT_SECRET, so the token
+        # the monolith issues is accepted here.
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_API_URL: https://superadminapi.santhoshv.xyz
+        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_APP_URL: https://admin.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
+    image: uniex_superadmin:latest
+    container_name: uniex_superadmin
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    depends_on:
+      superadmin-backend:
+        condition: service_healthy
+
+volumes:
+  uniex_pgdata:
+    driver: local
+  uniex_superadmin_pgdata:
+    driver: local
+  uniex_redis_data:
+    driver: local
+  uniex_uploads:
+    driver: local

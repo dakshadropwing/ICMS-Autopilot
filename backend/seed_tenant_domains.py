@@ -28,6 +28,7 @@ PRIMARY_TENANT_ID = 1
 # actually being used to reach the app.
 PRODUCTION_DOMAINS = [
     "uniex.santhoshv.xyz",        # unified-portal (customer-facing)
+    "uniexcourierandcargo.com",   # unified-portal static hosting (custom domain)
     "adminuniex.santhoshv.xyz",   # tenant admin panel (long form)
     "admin.santhoshv.xyz",        # tenant admin panel (short form, actually in use)
     "superadminuniex.santhoshv.xyz",  # platform / super-admin console (long form)

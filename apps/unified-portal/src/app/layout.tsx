@@ -25,12 +25,11 @@ const sora = Sora({
   display: "swap",
 });
 
-import { headers } from "next/headers";
 import { getApiBaseUrl } from "@/lib/api";
+import { Suspense } from "react";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const headersList = await headers();
-  const domain = headersList.get('host') || '';
+  const domain = process.env.NEXT_PUBLIC_TENANT_DOMAIN || '';
   
   try {
     const res = await fetch(`${getApiBaseUrl()}/api/public/tenant/config?domain=${encodeURIComponent(domain)}`, { next: { revalidate: 60 } });
@@ -87,7 +86,9 @@ export default function RootLayout({
             <AuthProvider>
               <ScrollToTop />
               <NavbarClient />
-              {children}
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+                {children}
+              </Suspense>
             </AuthProvider>
           </FeatureFlagsProvider>
         </TenantConfigProvider>
