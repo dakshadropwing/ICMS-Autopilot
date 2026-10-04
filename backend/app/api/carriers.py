@@ -509,3 +509,107 @@ async def carrier_webhook(
     )
 
     return {"status": "ok", "outcome": outcome, "event_id": event.id if event else None}
+
+
+class BulkCreateCarrierShipmentRequest(BaseModel):
+    shipment_ids: List[int]
+    carrier_code: Optional[str] = None
+
+@router.post("/shipments/bulk/create")
+def bulk_create_carrier_shipment(
+    body: BulkCreateCarrierShipmentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Bulk dispatch selected shipments to a specific vendor (e.g. Shiprocket, Aftership, DHL)."""
+    if current_user.role not in ("superadmin", "operations", "admin", "hub_manager"):
+        raise HTTPException(status_code=403, detail="Not authorized to dispatch bulk shipments")
+
+    from app.carriers.base import CarrierShipmentRequest
+    
+    results = []
+    
+    for shipment_id in body.shipment_ids:
+        shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
+        if not shipment:
+            results.append({"shipment_id": shipment_id, "success": False, "error": "Not found"})
+            continue
+            
+        if shipment.payment_status != "paid" or (shipment.balance_due and shipment.balance_due > 0):
+            results.append({"shipment_id": shipment_id, "success": False, "error": "Payment pending or balance due"})
+            continue
+
+        existing = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+        if existing and existing.carrier_tracking_number:
+            results.append({
+                "shipment_id": shipment_id, 
+                "success": True, 
+                "carrier_code": existing.carrier_code, 
+                "carrier_awb": existing.carrier_tracking_number,
+                "message": "Already dispatched"
+            })
+            continue
+            
+        req = CarrierShipmentRequest(
+            shipment_id=shipment.id,
+            booking_number=shipment.booking_number,
+            recipient_name=shipment.receiver_name or "Valued Customer",
+            recipient_phone=shipment.receiver_phone,
+            recipient_email=None,
+            destination_address=shipment.receiver_address or "",
+            destination_city=shipment.receiver_city or "",
+            destination_postal_code=shipment.receiver_pincode or "",
+            destination_country=shipment.receiver_country or "India",
+            weight_kg=shipment.actual_weight or 1.0,
+            length_cm=shipment.length,
+            width_cm=shipment.width,
+            height_cm=shipment.height,
+            item_description=shipment.item_description or "General Goods",
+            declared_value=shipment.declared_value,
+            currency=shipment.currency or "INR",
+        )
+        
+        target_carrier = body.carrier_code or shipment.courier_name or "shiprocket"
+        try:
+            resp = carrier_registry.create_shipment_with_fallback(
+                carrier_code=target_carrier.lower().replace(" ", ""),
+                request=req,
+                fallback_to_shiprocket=True
+            )
+            
+            if resp.success:
+                cs = existing or CarrierShipment(shipment_id=shipment.id)
+                cs.carrier_code = resp.carrier_code
+                cs.carrier_shipment_id = resp.carrier_shipment_id
+                cs.carrier_tracking_number = resp.carrier_awb
+                cs.service_name = resp.service_name
+                cs.label_url = resp.label_url
+                if not existing:
+                    db.add(cs)
+                    
+                shipment.carrier_awb = resp.carrier_awb
+                if shipment.status not in ("delivered", "cancelled", "return_to_origin"):
+                    shipment.status = "dispatched"
+                    
+                db.add(TrackingEvent(
+                    shipment_id=shipment.id,
+                    status="dispatched",
+                    location="Hub",
+                    description=f"Dispatched via {resp.carrier_code.upper()} (AWB: {resp.carrier_awb})",
+                    timestamp=datetime.datetime.utcnow()
+                ))
+                db.commit()
+                
+                results.append({
+                    "shipment_id": shipment_id,
+                    "success": True,
+                    "carrier_code": resp.carrier_code,
+                    "carrier_awb": resp.carrier_awb
+                })
+            else:
+                results.append({"shipment_id": shipment_id, "success": False, "error": resp.error_message})
+        except Exception as e:
+            logger.error(f"Bulk dispatch error for {shipment_id}: {e}")
+            results.append({"shipment_id": shipment_id, "success": False, "error": str(e)})
+
+    return {"results": results}

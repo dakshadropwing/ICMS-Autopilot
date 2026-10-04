@@ -29,3 +29,12 @@ __all__ = [
     "CarrierRegistry",
     "carrier_registry",
 ]
+
+
+# Auto-register adapters
+try:
+    from app.carriers.shiprocket import register_adapter as register_shiprocket
+    register_shiprocket(carrier_registry)
+except Exception as e:
+    import logging
+    logging.getLogger("icms.carrier.init").warning(f"Could not load Shiprocket adapter: {e}")

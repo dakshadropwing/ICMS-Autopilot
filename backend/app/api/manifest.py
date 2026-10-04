@@ -114,6 +114,10 @@ def list_manifest_candidate_shipments(
             )
         )
 
+    # Enforce payment logic: Only allow manifesting fully paid shipments
+    q = q.filter(Shipment.payment_status == "paid")
+    q = q.filter(or_(Shipment.balance_due == None, Shipment.balance_due <= 0.0))
+
     # Status filter: If explicit status given, use it; otherwise allow dispatchable statuses
     if status and status.strip() and status.upper() != "ALL":
         q = q.filter(Shipment.status == status.strip())
@@ -121,7 +125,7 @@ def list_manifest_candidate_shipments(
         # Default active dispatch candidate statuses
         q = q.filter(
             Shipment.status.in_([
-                "booked", "payment_pending", "confirmed", "pickup_assigned", "picked_up",
+                "booked", "confirmed", "pickup_assigned", "picked_up",
                 "received_hub", "weight_verified", "awb_generated", "vendor_allocated", "dispatched", "in_transit"
             ])
         )
@@ -328,6 +332,12 @@ def dispatch_manifest_shipments(
             # "Dispatched" event onto a closed shipment's timeline.
             skipped_terminal.append(s.id)
             continue
+
+        if s.payment_status != "paid" or (s.balance_due and s.balance_due > 0):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot dispatch shipment {s.awb_number or s.booking_number} because payment is pending or there is a balance due."
+            )
 
         # If not yet in transit / dispatched, move forward
         if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):

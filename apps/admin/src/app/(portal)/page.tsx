@@ -2181,6 +2181,31 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
   const [sortField, setSortField] = useState<string>('created_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [showColFilterRow, setShowColFilterRow] = useState<boolean>(true);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkDispatching, setBulkDispatching] = useState(false);
+
+  const handleBulkDispatch = async (carrierCode: string) => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Are you sure you want to dispatch ${selectedIds.length} shipments to ${carrierCode.toUpperCase()}?`)) return;
+    
+    setBulkDispatching(true);
+    try {
+      const res = await apiFetch<{ results: any[] }>('/api/carriers/shipments/bulk/create', {
+        method: 'POST',
+        body: JSON.stringify({ shipment_ids: selectedIds, carrier_code: carrierCode })
+      });
+      
+      const successCount = res.results.filter((r: any) => r.success).length;
+      alert(`Successfully dispatched ${successCount} out of ${selectedIds.length} shipments.`);
+      setSelectedIds([]);
+      load();
+    } catch (err: any) {
+      alert(`Bulk dispatch failed: ${err.message}`);
+    } finally {
+      setBulkDispatching(false);
+    }
+  };
+
 
   const endpoint = userRole === 'superadmin' ? '/api/admin/shipments?limit=500' : '/api/operations/shipments?limit=200';
 

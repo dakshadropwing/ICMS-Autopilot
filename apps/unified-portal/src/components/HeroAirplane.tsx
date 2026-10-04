@@ -2,7 +2,7 @@
 
 import { Suspense, useRef, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useGLTF, Environment, Preload } from '@react-three/drei';
+import { useGLTF, Environment, Preload, Trail } from '@react-three/drei';
 import { useScroll, useSpring } from 'framer-motion';
 import * as THREE from 'three';
 
@@ -18,7 +18,7 @@ function Model({ springScroll }: { springScroll: any }) {
     if (!outerGroup.current || !rollGroup.current) return;
     
     // 1. Get butter-smooth scroll progress (0 to 1) from Framer Motion spring
-    const progress = springScroll.get();
+    const progress = (state.clock.getElapsedTime() * 0.05) % 1.0; // Continuous looping flight
     
     // Map progress to virtual time `t`. A full page scroll covers ~15 units of time.
     const t = progress * 15.0;
@@ -51,13 +51,13 @@ function Model({ springScroll }: { springScroll: any }) {
     
     // 4. Define the static "Hero" rest pose
     // Positioned near the text on the left side
-    const restCenterX = isMobile ? 0 : -2.5;
-    const restPos = new THREE.Vector3(restCenterX, -1.5, 2.0); // Brought closer (Z=2)
-    const restTarget = new THREE.Vector3(restCenterX, -1.5, 10); // Look straight out (+Z)
+    const restCenterX = isMobile ? 0 : -0.5;
+    const restPos = new THREE.Vector3(restCenterX, 0.0, 2.0); // Brought closer (Z=2)
+    const restTarget = new THREE.Vector3(restCenterX + 2.0, 0.0, 10.0); // Look straight out (+Z)
     
     // 5. Blend based purely on the spring progress (0 at top, 1 after ~10% of scroll)
-    const blend = THREE.MathUtils.clamp(progress * 10, 0, 1);
-    const smoothBlend = THREE.MathUtils.smoothstep(blend, 0, 1);
+    const blend = 1.0;
+    const smoothBlend = 1.0;
     
     const currentPos = restPos.clone().lerp(pathPos, smoothBlend);
     const currentNextPos = restTarget.clone().lerp(pathNextPos, smoothBlend);
@@ -90,10 +90,13 @@ function Model({ springScroll }: { springScroll: any }) {
   return (
     <group ref={outerGroup}>
       <group ref={rollGroup}>
-        {/* Pitch slightly up and face Z */}
-        <group rotation={[0, -Math.PI / 2, 0]}>
-          <primitive object={scene} scale={0.09} />
-        </group>
+        {/* Refined Jet Contrail Effect */}
+        <Trail width={0.6} length={200} color="#ffffff" decay={1.5} attenuation={(t) => t * t}>
+          <group rotation={[0, 0, 0]}>
+            <primitive object={scene} scale={0.09} />
+          </group>
+        </Trail>
+        
       </group>
     </group>
   );
@@ -109,7 +112,7 @@ export default function HeroAirplane() {
 
   return (
     
-    <div className="fixed inset-0 z-50 pointer-events-none" style={{ opacity: 0.95 }}>
+    <div className="absolute inset-0 pointer-events-none" style={{ opacity: 0.95 }}>
       <Canvas camera={{ position: [0, 0, 12], fov: 45 }}>
         <ambientLight intensity={1.8} />
         <directionalLight position={[10, 15, 10]} intensity={3.5} castShadow />

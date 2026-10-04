@@ -332,3 +332,43 @@ def record_balance_cash_payment(
         notes=req.notes,
     )
     return {"message": "Cash balance payment recorded", "balance_due": shipment.balance_due}
+
+
+class ManualPaymentRequest(BaseModel):
+    payment_mode: str = "cash"
+    payment_reference: Optional[str] = None
+    notes: Optional[str] = None
+
+@router.post("/{shipment_id}/mark-paid")
+def mark_shipment_paid_manual(
+    shipment_id: int,
+    req: ManualPaymentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*BALANCE_CASH_ROLES)),
+):
+    """Staff-only: manually mark a shipment's primary payment as paid (e.g. offline cash or bank transfer)."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+        
+    if shipment.tenant_id and current_user.role != "superadmin" and shipment.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+        
+    if shipment.payment_status == "paid":
+        return {"message": "Shipment is already paid", "shipment_id": shipment.id}
+
+    shipment.payment_status = "paid"
+    shipment.payment_mode = req.payment_mode
+    shipment.payment_reference = req.payment_reference
+    
+    # Also log a tracking event
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        location="Office / Hub",
+        description=f"Payment received manually via {req.payment_mode}. {req.notes or ''}".strip(),
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    
+    db.commit()
+    return {"message": "Shipment marked as paid successfully", "shipment_id": shipment.id}

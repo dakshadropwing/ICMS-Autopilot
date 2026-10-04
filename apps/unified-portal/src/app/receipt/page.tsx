@@ -397,12 +397,12 @@ function ReceiptContent() {
           )}
 
           <button
-            onClick={() => handleDownloadDoc('invoice')}
-            disabled={downloadingDoc === 'invoice'}
+            onClick={() => handleDownloadDoc('proforma')}
+            disabled={downloadingDoc === 'proforma'}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-            title="Download commercial tax invoice PDF"
+            title="Download proforma invoice PDF"
           >
-            {downloadingDoc === 'invoice' ? <RefreshCw size={13} className="animate-spin" /> : <FileText size={13} className="text-brand" />}
+            {downloadingDoc === 'proforma' ? <RefreshCw size={13} className="animate-spin" /> : <FileText size={13} className="text-brand" />}
             <span>Invoice PDF</span>
           </button>
 
