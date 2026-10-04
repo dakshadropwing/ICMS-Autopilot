@@ -248,6 +248,29 @@ body {
     --nav-border:     rgba(255,255,255,0.06);
     --nav-item-hover: rgba(255,255,255,0.06);
     --nav-item-active:rgba(255,255,255,0.1);
+    --nav-text:         #94A3B8;
+    --nav-text-hover:   #F1F5F9;
+    --nav-text-active:  #4ADE80;
+    --nav-active-accent:#4ADE80;
+    --accent:           #4ADE80;
+    --accent-hover:     #86EFAC;
+    --accent-light:     rgba(74,222,128,0.12);
+    --accent-border:    rgba(74,222,128,0.35);
+    --success-text:  #4ADE80;
+    --success-bg:    rgba(74,222,128,0.12);
+    --success-border:rgba(74,222,128,0.35);
+    --warning-text:  #86EFAC;
+    --warning-bg:    rgba(134,239,172,0.10);
+    --warning-border:rgba(134,239,172,0.3);
+    --error-text:    #F87171;
+    --error-bg:      rgba(248,113,113,0.12);
+    --error-border:  rgba(248,113,113,0.35);
+    --info-text:     #6EE7B7;
+    --info-bg:       rgba(110,231,183,0.12);
+    --info-border:   rgba(110,231,183,0.32);
+    --neutral-text:  #CBD5E1;
+    --neutral-bg:    rgba(255,255,255,0.06);
+    --neutral-border:rgba(255,255,255,0.14);
   }
 }
 :root[data-theme="dark"] {
@@ -268,4 +291,27 @@ body {
   --nav-border:     rgba(255,255,255,0.06);
   --nav-item-hover: rgba(255,255,255,0.06);
   --nav-item-active:rgba(255,255,255,0.1);
+  --nav-text:         #94A3B8;
+  --nav-text-hover:   #F1F5F9;
+  --nav-text-active:  #4ADE80;
+  --nav-active-accent:#4ADE80;
+  --accent:           #4ADE80;
+  --accent-hover:     #86EFAC;
+  --accent-light:     rgba(74,222,128,0.12);
+  --accent-border:    rgba(74,222,128,0.35);
+  --success-text:  #4ADE80;
+  --success-bg:    rgba(74,222,128,0.12);
+  --success-border:rgba(74,222,128,0.35);
+  --warning-text:  #86EFAC;
+  --warning-bg:    rgba(134,239,172,0.10);
+  --warning-border:rgba(134,239,172,0.3);
+  --error-text:    #F87171;
+  --error-bg:      rgba(248,113,113,0.12);
+  --error-border:  rgba(248,113,113,0.35);
+  --info-text:     #6EE7B7;
+  --info-bg:       rgba(110,231,183,0.12);
+  --info-border:   rgba(110,231,183,0.32);
+  --neutral-text:  #CBD5E1;
+  --neutral-bg:    rgba(255,255,255,0.06);
+  --neutral-border:rgba(255,255,255,0.14);
 }

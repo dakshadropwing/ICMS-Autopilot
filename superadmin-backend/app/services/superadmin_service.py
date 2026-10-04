@@ -1655,6 +1655,20 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_claims: dict, db: Sessio
 
 
 def delete_tenant(tenant_id: int, superadmin_claims: dict, db: Session) -> dict:
+    """Deactivate a tenant on both services — NOT a physical delete.
+
+    Previously this hard-deleted the tenant row here (cascading to
+    features/subscriptions/domains/branding) regardless of whether the
+    monolith side succeeded: the monolith call was wrapped in a bare
+    try/except that only logged a warning, so ANY failure there (and the
+    monolith's own hard-delete routinely failed with a foreign-key
+    violation on tenants with real shipment/financial history — see
+    backend/app/api/internal.py) still reported "deleted successfully" to
+    the operator while that tenant's data and every one of its users
+    stayed fully live and usable. Deactivating avoids the whole problem:
+    nothing on either side needs a complex cascade, and plan/subscription/
+    billing history survives for audit purposes instead of being destroyed.
+    """
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
@@ -1664,45 +1678,34 @@ def delete_tenant(tenant_id: int, superadmin_claims: dict, db: Session) -> dict:
     _, actor_email, _ = _actor_fields(superadmin_claims)
     actor_email = actor_email or "superadmin@uniex.in"
 
-    # 1. Ask monolith to delete its mirror of the tenant and all tenant users
+    # 1. Ask the monolith to deactivate its mirror + lock out tenant users.
+    #    No fallback here on purpose: if this fails, the operation must fail
+    #    loudly rather than report success while the monolith side is still
+    #    fully active (the exact bug this replaces).
     try:
         monolith_client.delete_tenant(tenant_id)
     except Exception as exc:
-        logger.warning("Monolith tenant deletion for tenant_id=%s failed: %s", tenant_id, exc)
-
-    # 2. Clean up provisioning records referencing this tenant
-    try:
-        from app.models.provisioning import TenantProvisioningEvent
-        db.query(TenantProvisioningEvent).filter(TenantProvisioningEvent.tenant_id == tenant_id).delete(synchronize_session=False)
-    except Exception:
-        pass
-
-    # 3. Clean up / unlink live support conversations
-    try:
-        from app.models.live_support import PlatformSupportConversation
-        db.query(PlatformSupportConversation).filter(PlatformSupportConversation.tenant_id == tenant_id).update(
-            {PlatformSupportConversation.tenant_id: None}, synchronize_session=False
+        logger.error("Monolith tenant deactivation for tenant_id=%s failed: %s", tenant_id, exc)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not deactivate tenant on the core platform service: {exc}. "
+                   "Tenant was NOT deactivated — nothing was changed on this side either.",
         )
-    except Exception:
-        pass
 
-    # 4. Unlink audit logs so historical log records are kept but don't violate foreign key
-    db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id).update(
-        {AuditLog.tenant_id: None}, synchronize_session=False
-    )
+    # 2. Deactivate the tenant here too — mirrors the monolith, keeps plan/
+    #    subscription/domain/branding history intact (no cascade triggered).
+    tenant.status = "cancelled"
+    tenant.is_active = False
 
-    # 5. Delete tenant itself (cascades to features, subscriptions, domains, branding, integration_overrides)
-    db.delete(tenant)
-
-    # 6. Log audit entry for deletion
+    # 3. Log audit entry for the deactivation
     _log_audit(
-        db, action="SUPERADMIN_TENANT_DELETED", actor=superadmin_claims, tenant_id=None,
+        db, action="SUPERADMIN_TENANT_DEACTIVATED", actor=superadmin_claims, tenant_id=tenant_id,
         entity_type="tenant", entity_id=str(tenant_id),
-        reason=f"Superadmin {actor_email} deleted tenant #{tenant_id} ({tenant_name} / {tenant_slug})"
+        reason=f"Superadmin {actor_email} deactivated tenant #{tenant_id} ({tenant_name} / {tenant_slug})"
     )
     db.commit()
 
-    return {"ok": True, "message": f"Tenant '{tenant_name}' deleted successfully."}
+    return {"ok": True, "message": f"Tenant '{tenant_name}' deactivated successfully."}
 
 
 

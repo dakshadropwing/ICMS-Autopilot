@@ -13,6 +13,11 @@ router = APIRouter(prefix="/operations", tags=["operations"])
 
 FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "hub_manager", "crm", "marketing")
 OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "finance", "hub_manager")
+# The unfiltered tenant-wide shipments list (below) is a back-office view —
+# unlike /my-shipments, /shipments/lookup, and /shipments/{id}, it has no
+# assigned_rider_id filter, so a field role here would see every shipment in
+# the tenant, not just their own. Narrower than FIELD_ROLES on purpose.
+SHIPMENTS_LIST_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
 
 
 from app.services.document_service import check_shipment_has_kyc
@@ -33,7 +38,7 @@ def list_shipments_ops(
     limit: int = Query(default=50, ge=1, le=200),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FIELD_ROLES)),
+    current_user: User = Depends(require_role(*SHIPMENTS_LIST_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return tenant shipments with support for multi-status comma-separated filtering."""

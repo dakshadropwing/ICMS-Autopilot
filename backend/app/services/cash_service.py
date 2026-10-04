@@ -307,6 +307,35 @@ def get_rider_cash_transactions(
     return query.order_by(CashTransaction.collected_at.desc()).all()
 
 
+def list_tenant_cash_transactions(
+    db: Session,
+    tenant_id: int,
+    collected_on: Optional[datetime.date] = None,
+    reconciled: Optional[bool] = None,
+    collector_id: Optional[int] = None,
+) -> List[CashTransaction]:
+    """Tenant-wide cash reconciliation ledger (finance/admin/ops/hub-manager view).
+
+    Unlike get_rider_cash_transactions (scoped to one rider's own collections),
+    this lists every cash transaction in the tenant, joined through Shipment
+    since CashTransaction carries no tenant_id of its own.
+    """
+    query = (
+        db.query(CashTransaction)
+        .join(Shipment, CashTransaction.shipment_id == Shipment.id)
+        .filter(Shipment.tenant_id == tenant_id)
+    )
+    if collector_id is not None:
+        query = query.filter(CashTransaction.collector_id == collector_id)
+    if collected_on:
+        start = datetime.datetime.combine(collected_on, datetime.time.min)
+        end = datetime.datetime.combine(collected_on, datetime.time.max)
+        query = query.filter(CashTransaction.collected_at >= start, CashTransaction.collected_at <= end)
+    if reconciled is not None:
+        query = query.filter(CashTransaction.is_reconciled.is_(reconciled))
+    return query.order_by(CashTransaction.collected_at.desc()).all()
+
+
 def handover_rider_cash(
     db: Session,
     collector_id: int,
