@@ -23,11 +23,11 @@ function Model() {
       
       const speed = 0.5;
       const isMobile = viewport.width < 12;
-      const centerX = isMobile ? 0 : 3.0; 
+      const centerX = isMobile ? 0 : -2.5; 
       
-      const radiusX = isMobile ? viewport.width * 0.35 : 4.0;
+      const radiusX = isMobile ? viewport.width * 0.35 : 4.5;
       const radiusZ = 3.0;
-      const centerY = 0;
+      const centerY = 0.5;
       
       // Clockwise orbit
       group.current.position.x = centerX + Math.cos(t * speed) * radiusX;
