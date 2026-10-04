@@ -1,11 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowUpRight,
   Bell,
   BadgeCheck,
   CalendarClock,
+  Check,
   CheckCircle2,
   IndianRupee,
   Layers,
@@ -15,12 +16,23 @@ import {
   Phone,
   PieChart,
   Target,
+  TrendingDown,
+  TrendingUp,
   Trophy,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Button, cn } from '@uniex/shared-ui';
 import type { CRMDashboardStats, CRMFollowUp, CRMLead } from '@/lib/api';
+import { Sparkline } from './CrmCharts';
+import {
+  daysFromToday,
+  formatDay,
+  relativeDay,
+  trendDelta,
+  type Delta,
+  type MonthBucket,
+} from './crmMetrics';
 
 /* ── Formatting ─────────────────────────────────────────────────────────── */
 
@@ -29,25 +41,9 @@ const inr = new Intl.NumberFormat('en-IN', {
   currency: 'INR',
   maximumFractionDigits: 0,
 });
-const num = new Intl.NumberFormat('en-IN');
+export const num = new Intl.NumberFormat('en-IN');
 
 export const formatInr = (value: number | null | undefined) => inr.format(value ?? 0);
-
-/** Parses a date or ISO timestamp as a local calendar day (no UTC shift for date-only strings). */
-function toLocalDay(value: string): Date {
-  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
-}
-
-function formatDay(value: string): string {
-  return toLocalDay(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-}
-
-function daysFromToday(value: string): number {
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.round((toLocalDay(value).getTime() - start.getTime()) / 86_400_000);
-}
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -59,14 +55,14 @@ function initials(name: string): string {
 /* Brand green anchors the page; each other hue marks one kind of thing (a stage, a source, a
    follow-up type). Class strings are written out in full so Tailwind can see them. */
 
-type Tone = 'brand' | 'sky' | 'indigo' | 'violet' | 'amber' | 'orange' | 'teal' | 'rose' | 'red' | 'slate';
+export type Tone = 'brand' | 'sky' | 'indigo' | 'violet' | 'amber' | 'orange' | 'teal' | 'rose' | 'red' | 'slate';
 
-interface ToneClasses {
+export interface ToneClasses {
   /** Tinted tag with a hairline ring. */
   badge: string;
   /** Solid fill for dots and bars. */
   solid: string;
-  /** Readable text in this hue on white. */
+  /** Readable text in this hue. */
   text: string;
   /** Initials avatar. */
   avatar: string;
@@ -77,7 +73,7 @@ interface ToneClasses {
   tintBorder: string;
 }
 
-const TONES: Record<Tone, ToneClasses> = {
+export const TONES: Record<Tone, ToneClasses> = {
   brand: {
     badge: 'bg-[color-mix(in_srgb,var(--brand-primary)_9%,white)] text-[var(--brand-hover)] ring-[color-mix(in_srgb,var(--brand-primary)_25%,white)] dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
     solid: 'bg-[var(--brand-primary)]',
@@ -160,26 +156,15 @@ const TONES: Record<Tone, ToneClasses> = {
     tintBorder: 'border-red-100 dark:border-red-400/15',
   },
   slate: {
-    badge: 'bg-slate-50 text-[var(--text-subtle)] ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    badge: 'bg-slate-50 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
     solid: 'bg-slate-400',
-    text: 'text-[var(--text-subtle)] dark:text-slate-300',
+    text: 'text-slate-600 dark:text-slate-300',
     avatar: 'bg-slate-600 text-white',
     icon: 'bg-slate-500 text-white',
     tint: 'bg-slate-50 dark:bg-white/5',
-    tintBorder: 'border-[var(--border-soft)] dark:border-white/10',
+    tintBorder: 'border-slate-100 dark:border-white/10',
   },
 };
-
-const STAGE_ORDER = [
-  'New',
-  'Contacted',
-  'Qualified',
-  'Requirement Identified',
-  'Quotation Sent',
-  'Negotiation',
-  'Won',
-  'Lost',
-];
 
 const STAGE_TONE: Record<string, Tone> = {
   New: 'sky',
@@ -192,14 +177,8 @@ const STAGE_TONE: Record<string, Tone> = {
   Lost: 'red',
 };
 
-const stageTone = (stage: string): ToneClasses => TONES[STAGE_TONE[stage] ?? 'slate'];
+export const stageTone = (stage: string): ToneClasses => TONES[STAGE_TONE[stage] ?? 'slate'];
 
-const stageRank = (stage: string) => {
-  const i = STAGE_ORDER.indexOf(stage);
-  return i === -1 ? STAGE_ORDER.length : i;
-};
-
-const SOURCE_TONES: Tone[] = ['brand', 'sky', 'violet', 'amber', 'rose', 'teal'];
 const AVATAR_TONES: Tone[] = ['sky', 'violet', 'amber', 'teal', 'rose', 'indigo', 'orange'];
 
 function avatarTone(name: string): ToneClasses {
@@ -208,17 +187,21 @@ function avatarTone(name: string): ToneClasses {
   return TONES[AVATAR_TONES[hash % AVATAR_TONES.length]];
 }
 
-const PANEL_STYLE: Record<'pipeline' | 'followups' | 'leads' | 'sources' | 'team', { icon: LucideIcon; tone: Tone }> = {
+const PANEL_STYLE: Record<
+  'pipeline' | 'followups' | 'leads' | 'sources' | 'team' | 'trend',
+  { icon: LucideIcon; tone: Tone }
+> = {
   pipeline: { icon: Layers, tone: 'indigo' },
   followups: { icon: CalendarClock, tone: 'amber' },
   leads: { icon: UserPlus, tone: 'sky' },
   sources: { icon: PieChart, tone: 'violet' },
   team: { icon: Trophy, tone: 'teal' },
+  trend: { icon: TrendingUp, tone: 'brand' },
 };
 
 /* ── Shared building blocks ─────────────────────────────────────────────── */
 
-function IconChip({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: Tone; size?: 'md' | 'lg' }) {
+export function IconChip({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: Tone; size?: 'md' | 'lg' }) {
   return (
     <span
       className={cn(
@@ -233,7 +216,7 @@ function IconChip({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: T
   );
 }
 
-function Avatar({ name, className }: { name: string; className?: string }) {
+export function Avatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
@@ -248,7 +231,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
   );
 }
 
-function Tag({ tone, children, className }: { tone: ToneClasses; children: ReactNode; className?: string }) {
+export function Tag({ tone, children, className }: { tone: ToneClasses; children: ReactNode; className?: string }) {
   return (
     <span
       className={cn(
@@ -314,7 +297,7 @@ export function PanelLink({ onClick, children }: { onClick: () => void; children
   );
 }
 
-function PanelEmpty({
+export function PanelEmpty({
   icon,
   tone,
   title,
@@ -345,7 +328,7 @@ function PanelEmpty({
   );
 }
 
-function PanelError({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function PanelError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-red-50 p-3 dark:bg-red-500/10">
       <p className="text-sm font-medium text-red-800 dark:text-red-300">{message}</p>
@@ -353,6 +336,104 @@ function PanelError({ message, onRetry }: { message: string; onRetry: () => void
         Retry
       </Button>
     </div>
+  );
+}
+
+/** Single-choice switch (e.g. Count | Value). */
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: ReactNode }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] p-0.5"
+    >
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+            o.value === value
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-subtle)] hover:text-[var(--text-primary)]',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Filter chip: filled in its tone when active. */
+export function FilterChip({
+  active,
+  tone,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  tone: Tone;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
+        active
+          ? TONES[tone].badge
+          : 'text-[var(--text-subtle)] ring-[var(--border-default)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Legend toggle for chart series. */
+export function ToggleChip({
+  pressed,
+  swatch,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  swatch: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
+        pressed
+          ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] ring-[var(--border-strong)]'
+          : 'text-[var(--text-muted)] ring-[var(--border-default)] hover:text-[var(--text-subtle)]',
+      )}
+    >
+      <span className={cn('size-2 rounded-full transition-opacity', swatch, !pressed && 'opacity-30')} aria-hidden="true" />
+      {children}
+    </button>
   );
 }
 
@@ -368,19 +449,49 @@ interface Kpi {
   tone: Tone;
   /** The headline metric: solid brand fill. */
   featured?: boolean;
+  /** Month-over-month change and the series behind the sparkline. */
+  delta?: Delta;
+  spark?: number[];
+  sparkTone?: 'sky' | 'brand';
   title: string;
   onClick: () => void;
 }
 
+function DeltaChip({ delta }: { delta: Delta }) {
+  const up = delta.diff > 0;
+  const down = delta.diff < 0;
+  const Icon = down ? TrendingDown : TrendingUp;
+  const text = delta.pct !== null ? `${Math.abs(delta.pct)}%` : `${delta.diff > 0 ? '+' : ''}${delta.diff}`;
+  return (
+    <span
+      title="Compared with last month"
+      className={cn(
+        'inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tabular-nums',
+        up && TONES.brand.text,
+        down && TONES.red.text,
+      )}
+    >
+      <Icon size={12} aria-hidden="true" />
+      {text}
+      <span className="sr-only"> vs last month</span>
+    </span>
+  );
+}
+
 export function KpiStrip({
   stats,
+  monthly,
   onNavigate,
 }: {
   stats: CRMDashboardStats;
+  /** Last six months of real lead activity, or null when the lead list is unavailable. */
+  monthly: MonthBucket[] | null;
   onNavigate: (section: string) => void;
 }) {
   const rate = Number((stats.conversion_rate_pct ?? 0).toFixed(1));
   const overdue = stats.overdue_followups ?? 0;
+  const last = monthly?.[monthly.length - 1];
+  const prev = monthly?.[monthly.length - 2];
   const kpis: Kpi[] = [
     {
       key: 'total',
@@ -390,6 +501,9 @@ export function KpiStrip({
       noteTone: 'sky',
       icon: Users,
       tone: 'sky',
+      delta: last && prev ? trendDelta(last.leads, prev.leads) : undefined,
+      spark: monthly?.map((m) => m.leads),
+      sparkTone: 'sky',
       title: 'View all leads',
       onClick: () => onNavigate('leads'),
     },
@@ -412,6 +526,9 @@ export function KpiStrip({
       noteTone: 'brand',
       icon: BadgeCheck,
       tone: 'brand',
+      delta: last && prev ? trendDelta(last.converted, prev.converted) : undefined,
+      spark: monthly?.map((m) => m.converted),
+      sparkTone: 'brand',
       title: 'Filter won / converted leads',
       onClick: () => onNavigate('leads?stage=Won'),
     },
@@ -475,21 +592,27 @@ export function KpiStrip({
                     <IconChip icon={Icon} tone={kpi.tone} />
                   )}
                 </span>
-                <span
-                  className={cn(
-                    'mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums',
-                    featured ? 'text-white' : 'text-[var(--text-primary)]',
-                  )}
-                >
-                  {kpi.value}
+                <span className="mt-2 flex items-end justify-between gap-2">
+                  <span
+                    className={cn(
+                      'text-[28px] font-semibold leading-none tracking-tight tabular-nums',
+                      featured ? 'text-white' : 'text-[var(--text-primary)]',
+                    )}
+                  >
+                    {kpi.value}
+                  </span>
+                  {kpi.spark && kpi.sparkTone && <Sparkline values={kpi.spark} tone={kpi.sparkTone} />}
                 </span>
-                <span
-                  className={cn(
-                    'mt-2 text-xs font-medium tabular-nums',
-                    featured ? 'text-white/80' : TONES[kpi.noteTone ?? 'slate'].text,
-                  )}
-                >
-                  {kpi.note}
+                <span className="mt-2 flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      'text-xs font-medium tabular-nums',
+                      featured ? 'text-white/80' : TONES[kpi.noteTone ?? 'slate'].text,
+                    )}
+                  >
+                    {kpi.note}
+                  </span>
+                  {kpi.delta && kpi.delta.diff !== 0 && <DeltaChip delta={kpi.delta} />}
                 </span>
               </button>
             </li>
@@ -497,78 +620,6 @@ export function KpiStrip({
         })}
       </ul>
     </div>
-  );
-}
-
-/* ── Sales pipeline ─────────────────────────────────────────────────────── */
-
-export function PipelinePanel({
-  stats,
-  onNavigate,
-  onNewLead,
-}: {
-  stats: CRMDashboardStats;
-  onNavigate: (section: string) => void;
-  onNewLead: () => void;
-}) {
-  const stages = [...(stats.leads_by_stage ?? [])]
-    .filter((s) => s.count > 0)
-    .sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
-  const total = stages.reduce((sum, s) => sum + s.count, 0);
-
-  return (
-    <Panel
-      title="Sales pipeline"
-      style="pipeline"
-      className="@4xl:col-span-2"
-      action={<PanelLink onClick={() => onNavigate('pipeline')}>Open board</PanelLink>}
-    >
-      {total === 0 ? (
-        <PanelEmpty
-          icon={Layers}
-          tone="indigo"
-          title="No pipeline data yet"
-          description="Add your first lead to begin tracking opportunities through each stage."
-          actionLabel="Add lead"
-          onAction={onNewLead}
-        />
-      ) : (
-        <>
-          <div
-            className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full"
-            role="img"
-            aria-label={`Leads by stage: ${stages.map((s) => `${s.stage} ${s.count}`).join(', ')}`}
-          >
-            {stages.map((s) => (
-              <div
-                key={s.stage}
-                className={cn('h-full min-w-1', stageTone(s.stage).solid)}
-                style={{ width: `${(s.count / total) * 100}%` }}
-              />
-            ))}
-          </div>
-          <ul className="mt-3 divide-y divide-[var(--border-soft)]">
-            {stages.map((s) => (
-              <li key={s.stage}>
-                <button
-                  type="button"
-                  onClick={() => onNavigate(`leads?stage=${encodeURIComponent(s.stage)}`)}
-                  title={`Filter leads in "${s.stage}"`}
-                  className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--bg-hover)]"
-                >
-                  <span className={cn('size-2.5 shrink-0 rounded-full', stageTone(s.stage).solid)} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{s.stage}</span>
-                  <span className="tabular-nums font-semibold text-[var(--text-primary)]">{num.format(s.count)}</span>
-                  <span className="w-10 text-right tabular-nums text-[var(--text-subtle)]">
-                    {Math.round((s.count / total) * 100)}%
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </Panel>
   );
 }
 
@@ -597,17 +648,139 @@ function followUpWhen(f: CRMFollowUp): { label: string; tone: Tone } {
   return { label: formatDay(f.due_date), tone: 'slate' };
 }
 
+type FollowUpFilter = 'all' | 'overdue' | 'today' | 'upcoming' | 'done';
+
+const FOLLOWUP_FILTERS: { value: FollowUpFilter; label: string; tone: Tone }[] = [
+  { value: 'all', label: 'All', tone: 'brand' },
+  { value: 'overdue', label: 'Overdue', tone: 'red' },
+  { value: 'today', label: 'Today', tone: 'amber' },
+  { value: 'upcoming', label: 'Upcoming', tone: 'slate' },
+  { value: 'done', label: 'Done', tone: 'teal' },
+];
+
+const isCompleted = (f: CRMFollowUp) => f.status === 'completed';
+
+/** Backend timestamps are naive UTC; treat them as UTC before comparing with the local day. */
+function completedToday(f: CRMFollowUp): boolean {
+  if (!f.completed_at) return false;
+  const raw = f.completed_at;
+  const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`);
+  return date.toDateString() === new Date().toDateString();
+}
+
+type DueBucket = 'overdue' | 'today' | 'upcoming';
+
+const dueBucket = (f: CRMFollowUp): DueBucket => {
+  const diff = daysFromToday(f.due_date);
+  return diff < 0 ? 'overdue' : diff === 0 ? 'today' : 'upcoming';
+};
+
+function Checkbox({
+  checked,
+  busy,
+  overdue,
+  label,
+  onToggle,
+}: {
+  checked: boolean;
+  busy: boolean;
+  overdue: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      aria-busy={busy || undefined}
+      disabled={busy}
+      onClick={onToggle}
+      className={cn(
+        'flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border-2 transition-colors disabled:cursor-wait disabled:opacity-60',
+        checked
+          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white dark:border-emerald-500 dark:bg-emerald-500'
+          : cn(
+              'bg-[var(--bg-card)] hover:border-[var(--brand-primary)] dark:hover:border-emerald-400',
+              overdue ? 'border-red-400 dark:border-red-400/70' : 'border-[var(--border-strong)]',
+            ),
+      )}
+    >
+      {checked && <Check size={13} strokeWidth={3} className="animate-[scale-in_220ms_ease-out_both]" aria-hidden="true" />}
+    </button>
+  );
+}
+
 export function FollowUpsPanel({
   followups,
   onNavigate,
   onNewFollowup,
+  onToggle,
   onRetry,
 }: {
+  /** Every follow-up, including completed ones (the checklist shows today's completions). */
   followups: CRMFollowUp[] | null;
   onNavigate: (section: string) => void;
   onNewFollowup: () => void;
+  /** Persists the change; resolves false when it failed and was rolled back. */
+  onToggle: (id: number, completed: boolean) => Promise<boolean>;
   onRetry: () => void;
 }) {
+  const [filter, setFilter] = useState<FollowUpFilter>('all');
+  // Items toggled in this session stay in place (struck through) so the result is visible and undoable.
+  const [pinned, setPinned] = useState<number[]>([]);
+  const [busy, setBusy] = useState<number[]>([]);
+  const [error, setError] = useState('');
+
+  const model = useMemo(() => {
+    const all = followups ?? [];
+    const open = all.filter((f) => !isCompleted(f));
+    const done = all.filter((f) => isCompleted(f) && (completedToday(f) || pinned.includes(f.id)));
+    const groups = {
+      overdue: open.filter((f) => dueBucket(f) === 'overdue'),
+      today: open.filter((f) => dueBucket(f) === 'today'),
+      upcoming: open.filter((f) => dueBucket(f) === 'upcoming'),
+    };
+    return { open, done, groups, dueNow: groups.overdue.length + groups.today.length };
+  }, [followups, pinned]);
+
+  const visible = useMemo(() => {
+    const byDue = (a: CRMFollowUp, b: CRMFollowUp) => a.due_date.localeCompare(b.due_date);
+    if (filter === 'done') return [...model.done].sort(byDue);
+    const base = filter === 'all' ? model.open : model.groups[filter];
+    const keepInPlace = model.done.filter((f) => pinned.includes(f.id) && (filter === 'all' || dueBucket(f) === filter));
+    const doneRest = filter === 'all' ? model.done.filter((f) => !pinned.includes(f.id)) : [];
+    return [...base, ...keepInPlace].sort(byDue).concat(doneRest.sort(byDue));
+  }, [filter, model, pinned]);
+
+  const counts: Record<FollowUpFilter, number> = {
+    all: model.open.length,
+    overdue: model.groups.overdue.length,
+    today: model.groups.today.length,
+    upcoming: model.groups.upcoming.length,
+    done: model.done.length,
+  };
+
+  const doneCount = model.done.length;
+  const total = doneCount + model.dueNow;
+  const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+  const toggle = async (f: CRMFollowUp) => {
+    if (busy.includes(f.id)) return;
+    setError('');
+    setBusy((b) => [...b, f.id]);
+    setPinned((p) => (p.includes(f.id) ? p : [...p, f.id]));
+    const ok = await onToggle(f.id, !isCompleted(f));
+    setBusy((b) => b.filter((id) => id !== f.id));
+    if (!ok) {
+      setError("Couldn't update that follow-up. Please try again.");
+      setPinned((p) => p.filter((id) => id !== f.id));
+    }
+  };
+
+  const shown = visible.slice(0, 6);
+
   return (
     <Panel
       title="Follow-ups"
@@ -616,7 +789,7 @@ export function FollowUpsPanel({
     >
       {followups === null ? (
         <PanelError message="Couldn't load follow-ups." onRetry={onRetry} />
-      ) : followups.length === 0 ? (
+      ) : model.open.length === 0 && model.done.length === 0 ? (
         <PanelEmpty
           icon={CheckCircle2}
           tone="brand"
@@ -626,38 +799,140 @@ export function FollowUpsPanel({
           onAction={onNewFollowup}
         />
       ) : (
-        <ul className="divide-y divide-[var(--border-soft)]">
-          {followups.slice(0, 5).map((f) => {
-            const when = followUpWhen(f);
-            const visual = typeVisual(f.type);
-            return (
-              <li key={f.id}>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('followups')}
-                  className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
-                >
-                  <IconChip icon={visual.icon} tone={visual.tone} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">{f.title}</span>
-                    <span className="block truncate text-xs text-[var(--text-subtle)]">
-                      {f.lead_name || 'No lead linked'} · {f.type}
-                    </span>
-                  </span>
-                  <Tag tone={TONES[when.tone]} className="tabular-nums">
-                    {when.label}
-                  </Tag>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {total > 0 && (
+            <div className="mb-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-[var(--text-primary)]">
+                  {doneCount === total ? 'All caught up for today' : `${doneCount} of ${total} done today`}
+                </span>
+                <span className="tabular-nums text-[var(--text-subtle)]">{pct}%</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Follow-ups completed today"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={doneCount}
+                className="h-1.5 overflow-hidden rounded-full bg-[var(--border-soft)]"
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--brand-primary)] transition-[width] duration-500 dark:bg-emerald-400"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter follow-ups">
+            {FOLLOWUP_FILTERS.map((f) => (
+              <FilterChip key={f.value} active={filter === f.value} tone={f.tone} onClick={() => setFilter(f.value)}>
+                {f.label}
+                <span className="tabular-nums opacity-80">{counts[f.value]}</span>
+              </FilterChip>
+            ))}
+          </div>
+
+          {error && (
+            <p role="alert" className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:bg-red-500/10 dark:text-red-300">
+              {error}
+            </p>
+          )}
+
+          {shown.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-[var(--text-subtle)]">
+              {filter === 'done' ? 'Nothing completed yet today.' : `Nothing ${filter === 'all' ? 'scheduled' : filter}.`}
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-soft)]">
+              {shown.map((f) => {
+                const checked = isCompleted(f);
+                const when = followUpWhen(f);
+                const visual = typeVisual(f.type);
+                const TypeIcon = visual.icon;
+                return (
+                  <li key={f.id} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-[var(--bg-hover)]">
+                    <Checkbox
+                      checked={checked}
+                      busy={busy.includes(f.id)}
+                      overdue={!checked && when.tone === 'red'}
+                      label={checked ? `Mark "${f.title}" as not done` : `Mark "${f.title}" as done`}
+                      onToggle={() => void toggle(f)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('followups')}
+                      className="min-w-0 flex-1 cursor-pointer text-left"
+                    >
+                      <span
+                        className={cn(
+                          'block truncate text-[13px] font-medium transition-colors',
+                          checked ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]',
+                        )}
+                      >
+                        {f.title}
+                      </span>
+                      <span className="flex items-center gap-1.5 truncate text-xs text-[var(--text-subtle)]">
+                        <TypeIcon size={12} className={TONES[visual.tone].text} aria-hidden="true" />
+                        <span className="truncate">
+                          {f.lead_name || 'No lead linked'} · {f.type}
+                        </span>
+                      </span>
+                    </button>
+                    {checked ? (
+                      <Tag tone={TONES.brand}>Done</Tag>
+                    ) : (
+                      <Tag tone={TONES[when.tone]} className="tabular-nums">
+                        {when.label}
+                      </Tag>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {visible.length > shown.length && (
+            <button
+              type="button"
+              onClick={() => onNavigate('followups')}
+              className="mt-1 cursor-pointer text-xs text-[var(--text-subtle)] hover:text-[var(--text-primary)] hover:underline"
+            >
+              +{visible.length - shown.length} more
+            </button>
+          )}
+        </>
       )}
     </Panel>
   );
 }
 
 /* ── Recent leads ───────────────────────────────────────────────────────── */
+
+type ScoreFilter = 'all' | 'hot' | 'warm' | 'cold';
+
+const SCORE_FILTERS: { value: ScoreFilter; label: string; tone: Tone }[] = [
+  { value: 'all', label: 'All', tone: 'brand' },
+  { value: 'hot', label: 'Hot', tone: 'red' },
+  { value: 'warm', label: 'Warm', tone: 'amber' },
+  { value: 'cold', label: 'Cold', tone: 'sky' },
+];
+
+const scoreTone = (category: string | undefined): Tone => {
+  const c = (category ?? '').toLowerCase();
+  return c === 'hot' ? 'red' : c === 'warm' ? 'amber' : 'sky';
+};
+
+function ScoreMeter({ score, category }: { score: number; category: string | undefined }) {
+  const pct = Math.max(0, Math.min(100, score));
+  return (
+    <span className="inline-flex items-center gap-2" title={`${score} pts · ${category ?? 'Unscored'}`}>
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-[var(--border-soft)]">
+        <span className={cn('block h-full rounded-full', TONES[scoreTone(category)].solid)} style={{ width: `${pct}%` }} />
+      </span>
+      <span className="w-6 text-xs tabular-nums text-[var(--text-secondary)]">{score}</span>
+    </span>
+  );
+}
 
 export function RecentLeadsPanel({
   leads,
@@ -670,11 +945,28 @@ export function RecentLeadsPanel({
   onNewLead: () => void;
   onRetry: () => void;
 }) {
+  const [filter, setFilter] = useState<ScoreFilter>('all');
+
+  const counts = useMemo(() => {
+    const c: Record<ScoreFilter, number> = { all: 0, hot: 0, warm: 0, cold: 0 };
+    for (const lead of leads ?? []) {
+      c.all += 1;
+      const key = (lead.score_category ?? '').toLowerCase();
+      if (key === 'hot' || key === 'warm' || key === 'cold') c[key] += 1;
+    }
+    return c;
+  }, [leads]);
+
+  const visible = useMemo(
+    () => (leads ?? []).filter((l) => filter === 'all' || (l.score_category ?? '').toLowerCase() === filter),
+    [leads, filter],
+  );
+
   return (
     <Panel
       title="Recent leads"
       style="leads"
-      className="@4xl:col-span-2"
+      className="@4xl:col-span-3"
       action={<PanelLink onClick={() => onNavigate('leads')}>View all</PanelLink>}
     >
       {leads === null ? (
@@ -689,112 +981,66 @@ export function RecentLeadsPanel({
           onAction={onNewLead}
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[22rem] text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-[var(--border-soft)] text-xs font-medium text-[var(--text-subtle)]">
-                <th scope="col" className="py-2 pr-3 font-medium">Lead</th>
-                <th scope="col" className="px-3 py-2 font-medium">Stage</th>
-                <th scope="col" className="hidden px-3 py-2 font-medium @3xl:table-cell">Source</th>
-                <th scope="col" className="hidden px-3 py-2 font-medium @lg:table-cell">Owner</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Est. monthly</th>
-                <th scope="col" className="hidden py-2 pl-3 text-right font-medium @3xl:table-cell">Added</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-soft)]">
-              {leads.slice(0, 5).map((lead) => (
-                <tr key={lead.id}>
-                  <td className="max-w-[16rem] py-2.5 pr-3">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={lead.full_name} />
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-[var(--text-primary)]">{lead.full_name}</div>
-                        {lead.company_name && (
-                          <div className="truncate text-xs text-[var(--text-subtle)]">{lead.company_name}</div>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
-                    <Tag tone={stageTone(lead.pipeline_stage)}>{lead.pipeline_stage}</Tag>
-                  </td>
-                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-[var(--text-subtle)] @3xl:table-cell">{lead.source}</td>
-                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-[var(--text-subtle)] @lg:table-cell">
-                    {lead.assigned_user_name || <span className="text-[var(--text-muted)]">Unassigned</span>}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]">
-                    {lead.estimated_monthly_value ? formatInr(lead.estimated_monthly_value) : '—'}
-                  </td>
-                  <td className="hidden whitespace-nowrap py-2.5 pl-3 text-right tabular-nums text-[var(--text-subtle)] @3xl:table-cell">
-                    {formatDay(lead.created_at)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-/* ── Lead sources ───────────────────────────────────────────────────────── */
-
-const MAX_SOURCES = 6;
-
-export function LeadSourcesPanel({
-  stats,
-  onNavigate,
-}: {
-  stats: CRMDashboardStats;
-  onNavigate: (section: string) => void;
-}) {
-  const sources = [...(stats.leads_by_source ?? [])].filter((s) => s.count > 0).sort((a, b) => b.count - a.count);
-  const total = sources.reduce((sum, s) => sum + s.count, 0);
-  const shown = sources.slice(0, MAX_SOURCES);
-
-  return (
-    <Panel title="Lead sources" style="sources">
-      {total === 0 ? (
-        <PanelEmpty
-          icon={PieChart}
-          tone="violet"
-          title="No source data yet"
-          description="Lead source insights will appear as leads are added."
-        />
-      ) : (
         <>
-          <ul>
-            {shown.map((s, i) => {
-              const pct = Math.round((s.count / total) * 100);
-              const tone = TONES[SOURCE_TONES[i % SOURCE_TONES.length]];
-              return (
-                <li key={s.source}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(`leads?source=${encodeURIComponent(s.source)}`)}
-                    title={`Filter leads from "${s.source}"`}
-                    className="-mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
-                  >
-                    <span className="flex items-center justify-between gap-3 text-[13px]">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className={cn('size-2.5 shrink-0 rounded-full', tone.solid)} aria-hidden="true" />
-                        <span className="truncate font-medium text-[var(--text-primary)]">{s.source}</span>
-                      </span>
-                      <span className="shrink-0 tabular-nums text-[var(--text-subtle)]">
-                        <span className="font-semibold text-[var(--text-primary)]">{num.format(s.count)}</span> · {pct}%
-                      </span>
-                    </span>
-                    <span className="mt-1.5 block h-1.5 rounded-full bg-[var(--border-soft)]">
-                      <span className={cn('block h-full rounded-full', tone.solid)} style={{ width: `${pct}%` }} />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {sources.length > shown.length && (
-            <p className="mt-1 text-xs text-[var(--text-subtle)]">+{sources.length - shown.length} more sources</p>
+          <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter leads by score">
+            {SCORE_FILTERS.map((f) => (
+              <FilterChip key={f.value} active={filter === f.value} tone={f.tone} onClick={() => setFilter(f.value)}>
+                {f.label}
+                <span className="tabular-nums opacity-80">{counts[f.value]}</span>
+              </FilterChip>
+            ))}
+          </div>
+          {visible.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-[var(--text-subtle)]">No {filter} leads.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[22rem] text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-[var(--border-soft)] text-xs font-medium text-[var(--text-subtle)]">
+                    <th scope="col" className="py-2 pr-3 font-medium">Lead</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Stage</th>
+                    <th scope="col" className="hidden px-3 py-2 font-medium @lg:table-cell">Owner</th>
+                    <th scope="col" className="hidden px-3 py-2 font-medium @2xl:table-cell">Source</th>
+                    <th scope="col" className="hidden px-3 py-2 font-medium @xl:table-cell">Score</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Est. monthly</th>
+                    <th scope="col" className="hidden py-2 pl-3 text-right font-medium @2xl:table-cell">Added</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-soft)]">
+                  {visible.slice(0, 6).map((lead) => (
+                    <tr key={lead.id} className="transition-colors hover:bg-[var(--bg-hover)]">
+                      <td className="max-w-[16rem] py-2.5 pr-3">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar name={lead.full_name} />
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-[var(--text-primary)]">{lead.full_name}</div>
+                            {lead.company_name && (
+                              <div className="truncate text-xs text-[var(--text-subtle)]">{lead.company_name}</div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5">
+                        <Tag tone={stageTone(lead.pipeline_stage)}>{lead.pipeline_stage}</Tag>
+                      </td>
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 text-[var(--text-subtle)] @lg:table-cell">
+                        {lead.assigned_user_name || <span className="text-[var(--text-muted)]">Unassigned</span>}
+                      </td>
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 text-[var(--text-subtle)] @2xl:table-cell">{lead.source}</td>
+                      <td className="hidden px-3 py-2.5 @xl:table-cell">
+                        <ScoreMeter score={lead.lead_score ?? 0} category={lead.score_category} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)]">
+                        {lead.estimated_monthly_value ? formatInr(lead.estimated_monthly_value) : '—'}
+                      </td>
+                      <td className="hidden whitespace-nowrap py-2.5 pl-3 text-right tabular-nums text-[var(--text-subtle)] @2xl:table-cell">
+                        {relativeDay(lead.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}
@@ -804,34 +1050,90 @@ export function LeadSourcesPanel({
 
 /* ── Team performance (only rendered when the API returns data) ─────────── */
 
+type TeamSort = 'value' | 'won' | 'rate';
+
 export function TeamPanel({ stats }: { stats: CRMDashboardStats }) {
-  const team = [...(stats.salesperson_performance ?? [])].sort((a, b) => b.value - a.value);
+  const [sort, setSort] = useState<TeamSort>('value');
+
+  const team = useMemo(() => {
+    const rows = (stats.salesperson_performance ?? []).map((sp) => ({
+      ...sp,
+      rate: sp.leads > 0 ? sp.won / sp.leads : 0,
+    }));
+    const metric = (r: (typeof rows)[number]) => (sort === 'value' ? r.value : sort === 'won' ? r.won : r.rate);
+    return rows.sort((a, b) => metric(b) - metric(a));
+  }, [stats.salesperson_performance, sort]);
+
   if (team.length === 0) return null;
+  const metricOf = (r: (typeof team)[number]) => (sort === 'value' ? r.value : sort === 'won' ? r.won : r.rate);
+  const top = Math.max(...team.map(metricOf), 0);
 
   return (
-    <Panel title="Team performance" style="team" className="@4xl:col-span-3">
+    <Panel
+      title="Team performance"
+      style="team"
+      className="@4xl:col-span-3"
+      action={
+        <Segmented
+          label="Rank team by"
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: 'value', label: 'Revenue' },
+            { value: 'won', label: 'Won' },
+            { value: 'rate', label: 'Win rate' },
+          ]}
+        />
+      }
+    >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[22rem] text-left text-[13px]">
           <thead>
             <tr className="border-b border-[var(--border-soft)] text-xs font-medium text-[var(--text-subtle)]">
+              <th scope="col" className="w-8 py-2 pr-2 font-medium">#</th>
               <th scope="col" className="py-2 pr-3 font-medium">Salesperson</th>
+              <th scope="col" className="hidden w-[30%] px-3 py-2 font-medium @2xl:table-cell">
+                {sort === 'value' ? 'Revenue' : sort === 'won' ? 'Deals won' : 'Win rate'}
+              </th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Assigned</th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Won</th>
+              <th scope="col" className="hidden px-3 py-2 text-right font-medium @lg:table-cell">Win rate</th>
               <th scope="col" className="py-2 pl-3 text-right font-medium">Revenue</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-soft)]">
-            {team.map((sp) => (
-              <tr key={sp.salesperson}>
+            {team.map((sp, i) => (
+              <tr key={sp.salesperson} className="transition-colors hover:bg-[var(--bg-hover)]">
+                <td className="py-2.5 pr-2">
+                  <span
+                    className={cn(
+                      'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                      i === 0 ? TONES.amber.icon : 'bg-[var(--border-soft)] text-[var(--text-subtle)]',
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                </td>
                 <td className="py-2.5 pr-3">
                   <div className="flex items-center gap-2.5">
                     <Avatar name={sp.salesperson} />
                     <span className="font-medium text-[var(--text-primary)]">{sp.salesperson}</span>
                   </div>
                 </td>
+                <td className="hidden px-3 py-2.5 @2xl:table-cell">
+                  <span className="block h-2 overflow-hidden rounded-full bg-[var(--border-soft)]">
+                    <span
+                      className={cn('block h-full rounded-full transition-[width] duration-500', TONES.teal.solid)}
+                      style={{ width: `${top > 0 ? (metricOf(sp) / top) * 100 : 0}%` }}
+                    />
+                  </span>
+                </td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{num.format(sp.leads)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   <Tag tone={TONES.brand}>{num.format(sp.won)} won</Tag>
+                </td>
+                <td className="hidden px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)] @lg:table-cell">
+                  {Math.round(sp.rate * 100)}%
                 </td>
                 <td className="py-2.5 pl-3 text-right font-semibold tabular-nums text-[var(--brand-hover)] dark:text-emerald-300">
                   {formatInr(sp.value)}
@@ -847,7 +1149,7 @@ export function TeamPanel({ stats }: { stats: CRMDashboardStats }) {
 
 /* ── Loading skeleton: same grid and heights as the loaded layout ────────── */
 
-function SkeletonRows({ count }: { count: number }) {
+export function SkeletonRows({ count }: { count: number }) {
   return (
     <div className="space-y-3 pt-1">
       {Array.from({ length: count }, (_, i) => (
@@ -877,10 +1179,11 @@ export function DashboardSkeleton() {
       </div>
       <div className="@container">
         <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-3">
-          <Panel title="Sales pipeline" style="pipeline" className="@4xl:col-span-2"><SkeletonRows count={5} /></Panel>
-          <Panel title="Follow-ups" style="followups"><SkeletonRows count={4} /></Panel>
-          <Panel title="Recent leads" style="leads" className="@4xl:col-span-2"><SkeletonRows count={5} /></Panel>
-          <Panel title="Lead sources" style="sources"><SkeletonRows count={4} /></Panel>
+          <Panel title="Sales pipeline" style="pipeline" className="@4xl:col-span-2"><SkeletonRows count={6} /></Panel>
+          <Panel title="Follow-ups" style="followups"><SkeletonRows count={5} /></Panel>
+          <Panel title="Lead trend" style="trend" className="@4xl:col-span-2"><div className="skeleton h-56 w-full" /></Panel>
+          <Panel title="Lead sources" style="sources"><div className="skeleton mx-auto size-40 rounded-full" /></Panel>
+          <Panel title="Recent leads" style="leads" className="@4xl:col-span-3"><SkeletonRows count={5} /></Panel>
         </div>
       </div>
     </div>

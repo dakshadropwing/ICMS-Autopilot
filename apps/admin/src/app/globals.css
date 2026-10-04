@@ -213,6 +213,35 @@ html.theme-fade *::after {
   aside, aside * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
+/* ── Chart motion (CRM dashboard) ──────────────────────────────────────────
+   Lines draw in (pathLength is normalised to 1 in the SVG), areas fade in. */
+@keyframes chart-draw { to { stroke-dashoffset: 0; } }
+@keyframes chart-fade { from { opacity: 0; } to { opacity: 1; } }
+.chart-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: chart-draw 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.chart-fade { animation: chart-fade 700ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .chart-draw { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  .chart-fade { animation: none; }
+}
+
+/* ── Smooth "squircle" corners (CRM dashboard) ────────────────────────────
+   Opt-in via the .crm-smooth wrapper. `corner-shape: squircle` gives the continuous, iOS-style
+   curve instead of a circular arc; border, shadow and overflow clipping all follow it. Large
+   containers get a slightly bigger radius so the softness reads. Fully round elements
+   (avatars, dots, bars) are excluded so circles stay circles. Unsupported browsers keep the
+   regular rounded corners. */
+@supports (corner-shape: squircle) {
+  .crm-smooth :is([class*="rounded-"], .btn-compact):not([class*="rounded-full"]) {
+    corner-shape: squircle;
+  }
+  .crm-smooth [class*="rounded-xl"]:not([class*="size-"]) { border-radius: 1.25rem; }
+  .crm-smooth [class*="rounded-t-xl"] { border-top-left-radius: 1.25rem; border-top-right-radius: 1.25rem; }
+  .crm-smooth [class*="rounded-lg"]:not([class*="size-"]) { border-radius: 0.875rem; }
+  .crm-smooth :is(.btn-primary, .btn-outline, .btn-ghost, .btn-danger).btn-compact { border-radius: 0.75rem; }
+  .crm-smooth [role="radiogroup"] { border-radius: 0.875rem; }
+  .crm-smooth [role="radio"] { border-radius: 0.625rem; }
+}
+
 /* ── Keyframes ─────────────────────────────────────────────────────────── */
 @keyframes spin {
   from { transform: rotate(0deg); }

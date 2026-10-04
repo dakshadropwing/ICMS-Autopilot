@@ -1,18 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
 import { crmApi, type CRMDashboardStats, type CRMFollowUp, type CRMLead } from '@/lib/api';
+import { buildMonthly } from './crmMetrics';
 import {
   DashboardSkeleton,
   FollowUpsPanel,
   KpiStrip,
-  LeadSourcesPanel,
-  PipelinePanel,
   RecentLeadsPanel,
   TeamPanel,
 } from './CrmDashboardPanels';
+import { LeadSourcesPanel, PipelinePanel, TrendPanel } from './CrmInsights';
 
 interface CrmDashboardProps {
   onNavigate: (section: string) => void;
@@ -54,9 +54,7 @@ export default function CrmDashboardSection({
       setError(errorMessage(statsRes.reason));
     }
     setLeads(leadsRes.status === 'fulfilled' ? leadsRes.value : null);
-    setFollowups(
-      followupsRes.status === 'fulfilled' ? followupsRes.value.filter((f) => f.status !== 'completed') : null,
-    );
+    setFollowups(followupsRes.status === 'fulfilled' ? followupsRes.value : null);
     setLoading(false);
   }, []);
 
@@ -64,9 +62,40 @@ export default function CrmDashboardSection({
     void loadData();
   }, [loadData]);
 
+  /** Checklist toggle: updates instantly, rolls back and returns false if saving fails. */
+  const toggleFollowup = useCallback(
+    async (id: number, completed: boolean): Promise<boolean> => {
+      const previous = followups;
+      setFollowups((prev) =>
+        prev
+          ? prev.map((f) =>
+              f.id === id
+                ? { ...f, status: completed ? 'completed' : 'pending', completed_at: completed ? new Date().toISOString() : null }
+                : f,
+            )
+          : prev,
+      );
+      try {
+        await crmApi.updateFollowup(
+          id,
+          completed ? { status: 'completed', outcome: 'Follow-up completed successfully.' } : { status: 'pending' },
+        );
+        // Keep the "Follow-ups today" / overdue KPI in step (best effort).
+        crmApi.getDashboard().then(setStats).catch(() => {});
+        return true;
+      } catch {
+        setFollowups(previous);
+        return false;
+      }
+    },
+    [followups],
+  );
+
+  const monthly = useMemo(() => (leads ? buildMonthly(leads, 6) : null), [leads]);
+
   return (
     // The portal shell pads <main> at 24/40/56px; pull back to a uniform 24px so the dashboard uses the workspace.
-    <div className="flex flex-col gap-6 sm:-m-4 lg:-m-8">
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">CRM Operations</h1>
@@ -102,23 +131,25 @@ export default function CrmDashboardSection({
         </div>
       ) : (
         <>
-          <KpiStrip stats={stats} onNavigate={onNavigate} />
+          <KpiStrip stats={stats} monthly={monthly} onNavigate={onNavigate} />
           <div className="@container">
             <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-3">
-              <PipelinePanel stats={stats} onNavigate={onNavigate} onNewLead={onOpenNewLead} />
+              <PipelinePanel stats={stats} leads={leads} onNavigate={onNavigate} onNewLead={onOpenNewLead} />
               <FollowUpsPanel
                 followups={followups}
                 onNavigate={onNavigate}
                 onNewFollowup={onOpenNewFollowup}
+                onToggle={toggleFollowup}
                 onRetry={() => void loadData()}
               />
+              <TrendPanel leads={leads} onRetry={() => void loadData()} />
+              <LeadSourcesPanel stats={stats} leads={leads} onNavigate={onNavigate} />
               <RecentLeadsPanel
                 leads={leads}
                 onNavigate={onNavigate}
                 onNewLead={onOpenNewLead}
                 onRetry={() => void loadData()}
               />
-              <LeadSourcesPanel stats={stats} onNavigate={onNavigate} />
               <TeamPanel stats={stats} />
             </div>
           </div>

@@ -19,7 +19,7 @@ import {
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, ChevronDown,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -236,6 +236,37 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setCascade((c) => c + 1);
   };
 
+  // Collapsible nav groups. Closed groups persist; the group holding the current page opens on navigation.
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [syncedPath, setSyncedPath] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem('sidebarClosedGroups') ?? '[]');
+      if (Array.isArray(saved)) setClosedGroups(saved.filter((g): g is string => typeof g === 'string'));
+    } catch {
+      /* ignore corrupt storage */
+    }
+    setGroupsLoaded(true);
+    setSyncedPath(null); // re-run the "open the active group" sync once storage has loaded
+  }, []);
+  useEffect(() => {
+    if (groupsLoaded) window.localStorage.setItem('sidebarClosedGroups', JSON.stringify(closedGroups));
+  }, [closedGroups, groupsLoaded]);
+  const toggleGroup = (name: string) =>
+    setClosedGroups((prev) => (prev.includes(name) ? prev.filter((g) => g !== name) : [...prev, name]));
+
+  // The desktop icon rail has no group headers, so every group shows its items there.
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  const railMode = collapsed && isDesktop;
+
   // Notifications
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -417,6 +448,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')))
     .sort((a, b) => b.length - a.length)[0];
 
+  // Navigating into a closed group opens it (derived state: adjusted during render, not in an effect).
+  if (syncedPath !== pathname) {
+    setSyncedPath(pathname);
+    const owner = navCategories.find((cat) => cat.items.some((item) => item.href === activeHref));
+    if (owner && closedGroups.includes(owner.name)) setClosedGroups((prev) => prev.filter((g) => g !== owner.name));
+  }
+
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-slate-900 antialiased">
       <CommandPalette />
@@ -466,7 +504,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </button>
 
         {/* Brand header */}
-        <div className={`h-20 px-6 border-b border-[var(--border-sidebar)] flex items-center gap-3 lg:transition-[padding,gap] lg:duration-300 ${collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : 'justify-between'}`}>
+        <div className={`h-16 px-6 border-b border-[var(--border-sidebar)] flex items-center gap-3 lg:transition-[padding,gap] lg:duration-300 ${collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : 'justify-between'}`}>
           <Link href="/" className={`flex items-center gap-3 group min-w-0 lg:transition-[gap] lg:duration-300 ${collapsed ? 'lg:gap-0' : ''}`}>
             <div
               className="w-10 h-10 rounded-[14px] flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-black/5 group-hover:scale-[0.96] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
@@ -503,21 +541,42 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         {/* Navigation list */}
-        <nav className={`flex-1 overflow-y-auto overflow-x-hidden py-6 space-y-8 sidebar-scroll lg:transition-[padding] lg:duration-300 ${collapsed ? 'lg:px-2 px-4' : 'px-4'}`}>
+        <nav className={`flex-1 overflow-y-auto overflow-x-hidden py-6 space-y-7 sidebar-scroll lg:transition-[padding] lg:duration-300 ${collapsed ? 'lg:px-2 px-4' : 'px-4'}`}>
           {navCategories.map((cat, catIdx) => {
             const style = CATEGORY_STYLES[cat.name] || DEFAULT_CATEGORY_STYLE;
+            const closed = !railMode && closedGroups.includes(cat.name);
+            const hasActive = cat.items.some((item) => item.href === activeHref);
+            const groupId = `nav-group-${catIdx}`;
             return (
             <div key={`${cat.name}:${cascade}`}>
-              <div
+              <button
+                type="button"
+                onClick={() => toggleGroup(cat.name)}
+                aria-expanded={!closed}
+                aria-controls={groupId}
+                tabIndex={railMode ? -1 : undefined}
                 style={cascade > 0 ? { animationDelay: `${catIdx * 60}ms` } : undefined}
-                className={`px-3 text-[11px] font-extrabold tracking-[0.1em] uppercase mb-3 max-h-6 flex items-center gap-2 overflow-hidden lg:transition-[max-height,opacity,margin] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                  sidebarTheme === 'dark' ? style.iconTextDark : style.iconText
-                } ${collapsed ? 'lg:max-h-0 lg:mb-0 lg:opacity-0' : ''} ${cascade > 0 ? 'nav-cascade' : ''}`}
+                className={`group/header w-full px-3 py-0.5 text-left text-[11px] font-extrabold tracking-[0.1em] uppercase max-h-7 flex items-center gap-2 overflow-hidden rounded-md cursor-pointer transition-[max-height,opacity,margin,filter] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:brightness-125 ${
+                  closed ? 'mb-0' : 'mb-3'
+                } ${sidebarTheme === 'dark' ? style.iconTextDark : style.iconText} ${
+                  collapsed ? 'lg:max-h-0 lg:mb-0 lg:opacity-0 lg:pointer-events-none' : ''
+                } ${cascade > 0 ? 'nav-cascade' : ''}`}
               >
-                <span className={`size-1.5 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
+                <span
+                  className={`size-1.5 shrink-0 rounded-full transition-shadow ${style.dot} ${
+                    closed && hasActive ? 'ring-2 ring-current/40' : ''
+                  }`}
+                  aria-hidden="true"
+                />
                 <span>{cat.name}</span>
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2.75}
+                  aria-hidden="true"
+                  className={`shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${closed ? '-rotate-90' : ''}`}
+                />
                 <span className="h-px flex-1 bg-current opacity-20" aria-hidden="true" />
-              </div>
+              </button>
               <div
                 aria-hidden="true"
                 className={`hidden justify-center overflow-hidden lg:flex lg:transition-[max-height,opacity,margin] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
@@ -526,6 +585,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               >
                 <span className={`h-1 w-6 rounded-full ${style.dot}`} />
               </div>
+              <div
+                id={groupId}
+                inert={closed}
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  closed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+                }`}
+              >
+              <div className="-mx-1 min-h-0 overflow-hidden px-1 pb-1">
               <div className="space-y-1.5">
                 {cat.items.map((item, itemIdx) => {
                   const isActive = item.href === activeHref;
@@ -563,6 +630,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     </Link>
                   );
                 })}
+              </div>
+              </div>
               </div>
             </div>
             );
@@ -633,7 +702,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
 
         {/* Sticky topbar */}
-        <header className="h-20 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
+        <header className="h-16 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
           {/* Left section: Mobile menu button & Search */}
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <button
@@ -658,7 +727,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-11 pr-14 py-2.5 text-sm rounded-full bg-white border border-[var(--border-default)] shadow-sm focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  className="w-full pl-11 pr-14 py-2 text-sm rounded-full bg-white border border-[var(--border-default)] shadow-sm focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                 />
                 {searchLoading ? (
                   <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
@@ -726,7 +795,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               {/* Notification Popover Panel */}
               {notifOpen && (
-                <div className="premium-bezel fixed left-4 right-4 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
+                <div className="premium-bezel fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
                   <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                     <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                       Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
