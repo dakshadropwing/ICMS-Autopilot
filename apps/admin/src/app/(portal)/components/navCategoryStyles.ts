@@ -37,6 +37,10 @@ export const CATEGORY_STYLES: Record<string, CategoryStyle> = {
   'Content & System':  { gradient: 'linear-gradient(135deg, #86198f, #a21caf, #e879f9)', iconBg: 'bg-fuchsia-100', iconText: 'text-fuchsia-700', iconBgDark: 'bg-fuchsia-500/15', iconTextDark: 'text-fuchsia-300', dot: 'bg-fuchsia-500', active: 'from-fuchsia-800 to-fuchsia-700 shadow-fuchsia-800/30' },
 };
 
+// The sidebar group is named "Marketing & Content" in layout.tsx; "Content & System" is the name
+// PageIntro's route table still uses. Both share one style so neither falls back to the default.
+CATEGORY_STYLES['Marketing & Content'] = CATEGORY_STYLES['Content & System'];
+
 export const DEFAULT_CATEGORY_STYLE: CategoryStyle = {
   gradient: 'var(--brand-gradient)', iconBg: 'bg-slate-100', iconText: 'text-slate-600',
   iconBgDark: 'bg-white/10', iconTextDark: 'text-slate-300', dot: 'bg-slate-400',

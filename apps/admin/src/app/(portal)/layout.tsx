@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
+import { AppThemeContext } from '@/contexts/AppThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
@@ -56,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm'];
+const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/zz-leads-preview'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -867,7 +868,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Middle Main Content */}
         <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">
           <PageTransition>
-            {children}
+            <AppThemeContext.Provider value={appTheme}>
+              {children}
+            </AppThemeContext.Provider>
           </PageTransition>
         </main>
       </div>

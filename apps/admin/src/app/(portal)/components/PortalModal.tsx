@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 export interface PortalModalProps {
   children: React.ReactNode;
@@ -13,6 +14,8 @@ export interface PortalModalProps {
   maxWidth?: string;
   className?: string;
   backdropClassName?: string;
+  variant?: 'default' | 'compact';
+  ariaLabel?: string;
 }
 
 export default function PortalModal({
@@ -24,8 +27,13 @@ export default function PortalModal({
   maxWidth = 'max-w-md',
   className = 'flex items-center justify-center p-4',
   backdropClassName = 'bg-slate-900/60 backdrop-blur-xs',
+  variant = 'default',
+  ariaLabel,
 }: PortalModalProps) {
   const [mounted, setMounted] = useState(false);
+  const appTheme = useAppTheme();
+  const compact = variant === 'compact';
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -46,10 +54,43 @@ export default function PortalModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  // Opt-in dialogs keep keyboard focus inside the portal and return it to the trigger.
+  useEffect(() => {
+    if (!mounted || !isOpen || !compact) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previous = document.activeElement;
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+    )).filter((element) => element.getClientRects().length > 0);
+    (focusable()[0] ?? dialog).focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const elements = focusable();
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        dialog.focus();
+      } else if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    dialog.addEventListener('keydown', trapFocus);
+    return () => {
+      dialog.removeEventListener('keydown', trapFocus);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [mounted, isOpen, compact]);
+
   if (!mounted || typeof document === 'undefined' || !isOpen) return null;
 
   return createPortal(
-    <div className={`fixed inset-0 z-[100] ${className}`}>
+    <div data-app-theme={compact ? appTheme : undefined} className={`fixed inset-0 z-[100] ${compact ? 'crm-smooth text-[var(--text-primary)]' : ''} ${className}`}>
       {/* Backdrop */}
       <div
         className={`fixed inset-0 transition-opacity ${backdropClassName}`}
@@ -86,7 +127,7 @@ export default function PortalModal({
           </div>
         </div>
       ) : (
-        <div className="relative z-10 w-full flex justify-center max-h-full" onClick={(e) => e.stopPropagation()}>
+        <div ref={dialogRef} role={compact ? 'dialog' : undefined} aria-modal={compact ? true : undefined} aria-label={ariaLabel} tabIndex={compact ? -1 : undefined} className="relative z-10 w-full min-w-0 flex justify-center max-h-full" onClick={(e) => e.stopPropagation()}>
           {children}
         </div>
       )}
@@ -94,4 +135,3 @@ export default function PortalModal({
     document.body
   );
 }
-

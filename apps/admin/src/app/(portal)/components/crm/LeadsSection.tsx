@@ -1,1196 +1,428 @@
-'use client';
+"use client";
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { crmApi, CRMLead, CRMActivity } from '@/lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Plus, RefreshCw, X } from "lucide-react";
+import { Button } from "@uniex/shared-ui";
+import { crmApi, type CRMLead } from "@/lib/api";
+import { LeadsSkeleton, LeadsSummary, LeadsWorkspace } from "./LeadsWorkspace";
 import {
-  Users, Search, Plus, ArrowUpRight, Phone, Mail,
-  Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
-  Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package,
-  Pencil, Trash2
-} from 'lucide-react';
+  LeadConfirmationDialog,
+  LeadDetailDialog,
+  LeadFormDialog,
+} from "./LeadDialogs";
 import {
-  validateEmail, validatePhone, validateFullName, validatePositiveNumber
-} from '@/lib/validation';
-import {
-  Button, Input, Select, Badge, EmptyState, ActiveFilters, FilterChip,
-  Toolbar, ToolbarLeft, SortableTh, DataTableCard, TableEmptyRow,
-} from '@uniex/shared-ui';
-import PageIntro from '../PageIntro';
-import PortalModal from '../PortalModal';
+  EMPTY_COLUMN_FILTERS,
+  leadErrorMessage,
+  type LeadColumnFilters,
+  type LeadFormValues,
+  type LeadSort,
+  type LeadSortKey,
+  type ScoreFilter,
+} from "./leadModel";
+import { isConverted } from "./crmMetrics";
 
 interface LeadsSectionProps {
   onOpenCreateQuote?: (lead: CRMLead) => void;
   onOpenCreateFollowup?: (lead: CRMLead) => void;
 }
 
-const STAGES = [
-  'New', 'Contacted', 'Qualified', 'Requirement Identified',
-  'Quotation Sent', 'Negotiation', 'Won', 'Lost'
-];
-
-const SOURCES = [
-  'Website', 'Rate Calculator', 'Quote Request', 'Referral',
-  'WhatsApp', 'Phone', 'Email', 'Social Media', 'Campaign', 'Manual Entry'
-];
-
-type LeadSortKey = 'full_name' | 'phone' | 'source' | 'lead_score' | 'pipeline_stage' | 'estimated_monthly_value';
-
-export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }: LeadsSectionProps) {
+export default function LeadsSection({
+  onOpenCreateQuote,
+  onOpenCreateFollowup,
+}: LeadsSectionProps) {
   const searchParams = useSearchParams();
   const [leads, setLeads] = useState<CRMLead[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [selectedStage, setSelectedStage] = useState('');
-  const [selectedSource, setSelectedSource] = useState('');
-  const [colFilters, setColFilters] = useState({
-    name: '',
-    contact: '',
-    source: '',
-    score: '',
-    stage: '',
-    value: '',
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [search, setSearch] = useState("");
+  const [stage, setStage] = useState("");
+  const [source, setSource] = useState("");
+  const [score, setScore] = useState<ScoreFilter>("");
+  const [status, setStatus] = useState<"" | "open" | "converted">("");
+  const [columns, setColumns] =
+    useState<LeadColumnFilters>(EMPTY_COLUMN_FILTERS);
+  const [sort, setSort] = useState<LeadSort>({
+    key: "lead_score",
+    dir: "desc",
   });
-  const [sortConfig, setSortConfig] = useState<{ key: LeadSortKey; dir: 'asc' | 'desc' } | null>({ key: 'lead_score', dir: 'desc' });
-  
-  // Modals & Drawers
   const [selectedLead, setSelectedLead] = useState<CRMLead | null>(null);
-  const [leadActivities, setLeadActivities] = useState<CRMActivity[]>([]);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingLead, setEditingLead] = useState<CRMLead | null>(null);
+  const [deletingLead, setDeletingLead] = useState<CRMLead | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [showConvert, setShowConvert] = useState(false);
+  const [savingStages, setSavingStages] = useState<number[]>([]);
+  const pendingStages = useRef(new Set<number>());
+  const loadVersion = useRef(0);
 
   useEffect(() => {
-    if (searchParams?.get('action') === 'new') {
-      setShowAddModal(true);
-    }
-    const stage = searchParams?.get('stage');
-    if (stage) {
-      setSelectedStage(stage);
-    }
-    const source = searchParams?.get('source');
-    if (source) {
-      setSelectedSource(source);
-    }
+    if (searchParams?.get("action") === "new") setShowAdd(true);
+    setStage(searchParams?.get("stage") ?? "");
+    setSource(searchParams?.get("source") ?? "");
   }, [searchParams]);
-  const [showConvertModal, setShowConvertModal] = useState(false);
-  const [newNote, setNewNote] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
-
-  // Add lead form state
-  const [newLeadForm, setNewLeadForm] = useState({
-    full_name: '',
-    phone: '',
-    email: '',
-    company_name: '',
-    source: 'Website',
-    customer_type: 'individual',
-    expected_monthly_shipments: 5,
-    estimated_monthly_value: 10000,
-    preferred_destination_countries: 'USA, UK, UAE',
-    notes: '',
-  });
-
-  // Edit lead state
-  const [editingLead, setEditingLead] = useState<CRMLead | null>(null);
-  const [editLeadForm, setEditLeadForm] = useState({
-    full_name: '',
-    phone: '',
-    email: '',
-    company_name: '',
-    source: 'Website',
-    customer_type: 'individual',
-    pipeline_stage: 'New',
-    priority: 'medium',
-    expected_monthly_shipments: 5,
-    estimated_monthly_value: 10000,
-    preferred_destination_countries: '',
-    notes: '',
-  });
-  const [submittingEditLead, setSubmittingEditLead] = useState(false);
-  const [editFormError, setEditFormError] = useState('');
-  const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
-
-  // Delete lead state
-  const [deletingLead, setDeletingLead] = useState<CRMLead | null>(null);
-  const [deletingLoading, setDeletingLoading] = useState(false);
-
-  const [submittingLead, setSubmittingLead] = useState(false);
-  const [formError, setFormError] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadLeads = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoading(true);
-    setLoadError(null);
+    setLoadError("");
     try {
-      const data = await crmApi.listLeads({});
-      setLeads(data || []);
-    } catch (err: any) {
-      setLoadError(err?.message || 'Unable to load leads. Please check your connection.');
-      setLeads([]);
+      const data = await crmApi.listLeads();
+      if (loadVersion.current === version) setLeads(data);
+    } catch (reason) {
+      if (loadVersion.current === version)
+        setLoadError(
+          leadErrorMessage(
+            reason,
+            "Unable to load leads. Please check your connection.",
+          ),
+        );
     } finally {
-      setLoading(false);
+      if (loadVersion.current === version) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadLeads();
+    void loadLeads();
+    return () => {
+      loadVersion.current++;
+    };
   }, [loadLeads]);
 
-  const filteredLeads = useMemo(() => {
-    return leads.filter(lead => {
-      // Global Search
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const matchesGlobal =
-          lead.full_name.toLowerCase().includes(q) ||
-          (lead.company_name && lead.company_name.toLowerCase().includes(q)) ||
-          (lead.phone && lead.phone.toLowerCase().includes(q)) ||
-          (lead.email && lead.email.toLowerCase().includes(q));
-        if (!matchesGlobal) return false;
-      }
-
-      // Stage / Source dropdowns
-      if (selectedStage && lead.pipeline_stage !== selectedStage) return false;
-      if (selectedSource && lead.source !== selectedSource) return false;
-
-      // Per-column
-      if (colFilters.name) {
-        const q = colFilters.name.toLowerCase();
-        const nMatch = lead.full_name.toLowerCase().includes(q) || (lead.company_name || '').toLowerCase().includes(q);
-        if (!nMatch) return false;
-      }
-      if (colFilters.contact) {
-        const q = colFilters.contact.toLowerCase();
-        const cMatch = (lead.phone || '').toLowerCase().includes(q) || (lead.email || '').toLowerCase().includes(q);
-        if (!cMatch) return false;
-      }
-      if (colFilters.source && !lead.source.toLowerCase().includes(colFilters.source.toLowerCase())) return false;
-      if (colFilters.score) {
-        const scoreStr = `${lead.lead_score} ${lead.score_category}`.toLowerCase();
-        if (!scoreStr.includes(colFilters.score.toLowerCase())) return false;
-      }
-      if (colFilters.stage && !lead.pipeline_stage.toLowerCase().includes(colFilters.stage.toLowerCase())) return false;
-      if (colFilters.value && !(lead.estimated_monthly_value || 0).toString().includes(colFilters.value)) return false;
-
+  const clearFilters = () => {
+    setSearch("");
+    setStage("");
+    setSource("");
+    setScore("");
+    setStatus("");
+    setColumns(EMPTY_COLUMN_FILTERS);
+  };
+  const filterSummary = (
+    filter: "all" | "hot" | "qualified" | "converted" | "open",
+  ) => {
+    clearFilters();
+    if (filter === "hot") setScore("Hot");
+    if (filter === "qualified") setStage("Qualified");
+    if (filter === "converted") setStatus("converted");
+    if (filter === "open") setStatus("open");
+  };
+  const visible = useMemo(() => {
+    const includes = (value: string | null | undefined, query: string) =>
+      (value ?? "").toLowerCase().includes(query.trim().toLowerCase());
+    const filtered = leads.filter((lead) => {
+      if (
+        search.trim() &&
+        ![lead.full_name, lead.company_name, lead.phone, lead.email].some(
+          (value) => includes(value, search),
+        )
+      )
+        return false;
+      if (stage && lead.pipeline_stage !== stage) return false;
+      if (source && lead.source !== source) return false;
+      if (score && lead.score_category !== score) return false;
+      if (
+        status === "open" &&
+        (isConverted(lead) || lead.pipeline_stage === "Lost")
+      )
+        return false;
+      if (status === "converted" && !isConverted(lead)) return false;
+      if (
+        columns.name &&
+        ![lead.full_name, lead.company_name].some((value) =>
+          includes(value, columns.name),
+        )
+      )
+        return false;
+      if (
+        columns.contact &&
+        ![lead.phone, lead.email].some((value) =>
+          includes(value, columns.contact),
+        )
+      )
+        return false;
+      if (columns.source && !includes(lead.source, columns.source))
+        return false;
+      if (
+        columns.score &&
+        !includes(`${lead.lead_score} ${lead.score_category}`, columns.score)
+      )
+        return false;
+      if (columns.stage && !includes(lead.pipeline_stage, columns.stage))
+        return false;
+      if (
+        columns.value &&
+        !includes(String(lead.estimated_monthly_value ?? 0), columns.value)
+      )
+        return false;
       return true;
     });
-  }, [leads, search, selectedStage, selectedSource, colFilters]);
-
-  const sortedLeads = useMemo(() => {
-    if (!sortConfig) return filteredLeads;
-    return [...filteredLeads].sort((a, b) => {
-      let valA: any = a[sortConfig.key];
-      let valB: any = b[sortConfig.key];
-
-      if (typeof valA === 'number' && typeof valB === 'number') {
-        return sortConfig.dir === 'asc' ? valA - valB : valB - valA;
-      }
-
-      const strA = String(valA || '').toLowerCase();
-      const strB = String(valB || '').toLowerCase();
-      return sortConfig.dir === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+    if (!sort) return filtered;
+    return filtered.sort((a, b) => {
+      const first = a[sort.key];
+      const second = b[sort.key];
+      const comparison =
+        typeof first === "number" && typeof second === "number"
+          ? first - second
+          : String(first ?? "").localeCompare(String(second ?? ""), "en", {
+              sensitivity: "base",
+            });
+      return sort.dir === "asc" ? comparison : -comparison;
     });
-  }, [filteredLeads, sortConfig]);
+  }, [leads, search, stage, source, score, status, columns, sort]);
+  const handleSort = (key: LeadSortKey) =>
+    setSort((current) =>
+      !current || current.key !== key
+        ? { key, dir: "asc" }
+        : current.dir === "asc"
+          ? { key, dir: "desc" }
+          : null,
+    );
 
-  const handleSort = (key: LeadSortKey) => {
-    setSortConfig(current => {
-      if (!current || current.key !== key) return { key, dir: 'asc' };
-      if (current.dir === 'asc') return { key, dir: 'desc' };
-      return null;
-    });
+  const replaceLead = (lead: CRMLead) => {
+    setLeads((previous) =>
+      previous.map((item) => (item.id === lead.id ? lead : item)),
+    );
+    setSelectedLead((previous) => (previous?.id === lead.id ? lead : previous));
   };
-
-  const activeFilterCount = useMemo(() => {
-    let cnt = 0;
-    if (search) cnt++;
-    if (selectedStage) cnt++;
-    if (selectedSource) cnt++;
-    if (colFilters.name) cnt++;
-    if (colFilters.contact) cnt++;
-    if (colFilters.source) cnt++;
-    if (colFilters.score) cnt++;
-    if (colFilters.stage) cnt++;
-    if (colFilters.value) cnt++;
-    return cnt;
-  }, [search, selectedStage, selectedSource, colFilters]);
-
-  const clearAllFilters = () => {
-    setSearch('');
-    setSelectedStage('');
-    setSelectedSource('');
-    setColFilters({ name: '', contact: '', source: '', score: '', stage: '', value: '' });
-  };
-
-  const handleSelectLead = async (lead: CRMLead) => {
-    setSelectedLead(lead);
+  const changeStage = async (lead: CRMLead, newStage: string) => {
+    if (pendingStages.current.has(lead.id)) return;
+    pendingStages.current.add(lead.id);
+    setSavingStages([...pendingStages.current]);
+    setActionError("");
+    replaceLead({ ...lead, pipeline_stage: newStage });
     try {
-      const acts = await crmApi.listActivities({ lead_id: lead.id });
-      setLeadActivities(acts || []);
-    } catch (e: any) {
-      // Safe fallback
-    }
-  };
-
-  const handleStageChange = async (leadId: number, newStage: string) => {
-    try {
-      await crmApi.updateLeadStage(leadId, { pipeline_stage: newStage });
-      loadLeads();
-      if (selectedLead && selectedLead.id === leadId) {
-        setSelectedLead({ ...selectedLead, pipeline_stage: newStage });
-      }
-    } catch (err: any) {
-      alert(err.message || 'Failed to update stage');
-    }
-  };
-
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedLead || !newNote.trim()) return;
-    setSavingNote(true);
-    try {
-      await crmApi.createActivity({
-        lead_id: selectedLead.id,
-        activity_type: 'Note',
-        notes: newNote,
+      const updated = await crmApi.updateLeadStage(lead.id, {
+        pipeline_stage: newStage,
       });
-      setNewNote('');
-      const acts = await crmApi.listActivities({ lead_id: selectedLead.id });
-      setLeadActivities(acts);
-    } catch (err: any) {
-      alert(err.message || 'Failed to log note');
+      replaceLead(updated);
+    } catch (reason) {
+      replaceLead(lead);
+      setActionError(
+        leadErrorMessage(
+          reason,
+          `Couldn't update ${lead.full_name}'s stage. The previous stage has been restored.`,
+        ),
+      );
     } finally {
-      setSavingNote(false);
+      pendingStages.current.delete(lead.id);
+      setSavingStages([...pendingStages.current]);
     }
   };
-
-  const handleCreateLead = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-
-    const nameCheck = validateFullName(newLeadForm.full_name, 'Full Name');
-    if (!nameCheck.valid) {
-      errors.full_name = nameCheck.message!;
-    }
-
-    const phoneCheck = validatePhone(newLeadForm.phone, true);
-    if (!phoneCheck.valid) {
-      errors.phone = phoneCheck.message!;
-    }
-
-    if (newLeadForm.email && newLeadForm.email.trim()) {
-      const emailCheck = validateEmail(newLeadForm.email, false);
-      if (!emailCheck.valid) {
-        errors.email = emailCheck.message!;
-      }
-    }
-
-    const shipmentsCheck = validatePositiveNumber(newLeadForm.expected_monthly_shipments, 'Estimated Monthly Shipments', 0);
-    if (!shipmentsCheck.valid) {
-      errors.expected_monthly_shipments = shipmentsCheck.message!;
-    }
-
-    const valueCheck = validatePositiveNumber(newLeadForm.estimated_monthly_value, 'Estimated Monthly Value', 0);
-    if (!valueCheck.valid) {
-      errors.estimated_monthly_value = valueCheck.message!;
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setFormError('Please resolve the highlighted errors below.');
-      return;
-    }
-
-    setSubmittingLead(true);
-    setFormError('');
-    setFieldErrors({});
-    try {
-      await crmApi.createLead({
-        ...newLeadForm,
-        full_name: newLeadForm.full_name.trim(),
-        phone: newLeadForm.phone.trim(),
-        email: newLeadForm.email ? newLeadForm.email.trim() : undefined,
-        company_name: newLeadForm.company_name ? newLeadForm.company_name.trim() : undefined,
-      });
-      setShowAddModal(false);
-      setNewLeadForm({
-        full_name: '',
-        phone: '',
-        email: '',
-        company_name: '',
-        source: 'Website',
-        customer_type: 'individual',
-        expected_monthly_shipments: 5,
-        estimated_monthly_value: 10000,
-        preferred_destination_countries: 'USA, UK, UAE',
-        notes: '',
-      });
-      setFieldErrors({});
-      loadLeads();
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to create lead');
-    } finally {
-      setSubmittingLead(false);
-    }
-  };
-
-  const handleOpenEditLead = (lead: CRMLead) => {
-    setEditingLead(lead);
-    setEditLeadForm({
-      full_name: lead.full_name || '',
-      phone: lead.phone || '',
-      email: lead.email || '',
-      company_name: lead.company_name || '',
-      source: lead.source || 'Website',
-      customer_type: lead.customer_type || 'individual',
-      pipeline_stage: lead.pipeline_stage || 'New',
-      priority: lead.priority || 'medium',
-      expected_monthly_shipments: lead.expected_monthly_shipments ?? 5,
-      estimated_monthly_value: lead.estimated_monthly_value ?? 10000,
-      preferred_destination_countries: lead.preferred_destination_countries || '',
-      notes: lead.notes || '',
-    });
-    setEditFormError('');
-    setEditFieldErrors({});
-  };
-
-  const handleUpdateLead = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingLead) return;
-    const errors: Record<string, string> = {};
-
-    const nameCheck = validateFullName(editLeadForm.full_name, 'Full Name');
-    if (!nameCheck.valid) errors.full_name = nameCheck.message!;
-
-    const phoneCheck = validatePhone(editLeadForm.phone, true);
-    if (!phoneCheck.valid) errors.phone = phoneCheck.message!;
-
-    if (editLeadForm.email && editLeadForm.email.trim()) {
-      const emailCheck = validateEmail(editLeadForm.email, false);
-      if (!emailCheck.valid) errors.email = emailCheck.message!;
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setEditFieldErrors(errors);
-      setEditFormError('Please resolve the highlighted errors below.');
-      return;
-    }
-
-    setSubmittingEditLead(true);
-    setEditFormError('');
-    setEditFieldErrors({});
-    try {
-      const updated = await crmApi.updateLead(editingLead.id, {
-        ...editLeadForm,
-        full_name: editLeadForm.full_name.trim(),
-        phone: editLeadForm.phone.trim(),
-        email: editLeadForm.email ? editLeadForm.email.trim() : undefined,
-        company_name: editLeadForm.company_name ? editLeadForm.company_name.trim() : undefined,
-      });
+  const saveLead = async (values: LeadFormValues, lead?: CRMLead) => {
+    const payload = {
+      ...values,
+      full_name: values.full_name.trim(),
+      phone: values.phone.trim(),
+      email: values.email.trim() || undefined,
+      company_name: values.company_name.trim() || undefined,
+    };
+    if (lead) {
+      const updated = await crmApi.updateLead(lead.id, payload);
+      replaceLead(updated);
       setEditingLead(null);
-      if (selectedLead && selectedLead.id === updated.id) {
-        setSelectedLead(updated);
-      }
-      loadLeads();
-    } catch (err: any) {
-      setEditFormError(err.message || 'Failed to update lead');
-    } finally {
-      setSubmittingEditLead(false);
+      setSuccess("Lead updated.");
+    } else {
+      const created = await crmApi.createLead(payload);
+      setLeads((previous) => [created, ...previous]);
+      setShowAdd(false);
+      setSuccess("Lead created.");
     }
   };
-
-  const handleDeleteLead = async () => {
+  const deleteLead = async () => {
     if (!deletingLead) return;
-    setDeletingLoading(true);
-    try {
-      await crmApi.deleteLead(deletingLead.id);
-      if (selectedLead && selectedLead.id === deletingLead.id) {
-        setSelectedLead(null);
-      }
-      setDeletingLead(null);
-      loadLeads();
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete lead');
-    } finally {
-      setDeletingLoading(false);
-    }
+    await crmApi.deleteLead(deletingLead.id);
+    setLeads((previous) =>
+      previous.filter((lead) => lead.id !== deletingLead.id),
+    );
+    setSelectedLead((previous) =>
+      previous?.id === deletingLead.id ? null : previous,
+    );
+    setDeletingLead(null);
+    setSuccess("Lead deleted.");
   };
-
-  const handleConvertLead = async () => {
+  const convertLead = async () => {
     if (!selectedLead) return;
-    try {
-      const res = await crmApi.convertLead(selectedLead.id, {
-        create_new_customer: true,
-        customer_name: selectedLead.full_name,
-        customer_phone: selectedLead.phone,
-        customer_email: selectedLead.email || undefined,
-      });
-      alert(res.message);
-      setShowConvertModal(false);
-      setSelectedLead(null);
-      loadLeads();
-    } catch (err: any) {
-      alert(err.message || 'Failed to convert lead');
-    }
+    const result = await crmApi.convertLead(selectedLead.id, {
+      create_new_customer: true,
+      customer_name: selectedLead.full_name,
+      customer_phone: selectedLead.phone,
+      customer_email: selectedLead.email || undefined,
+    });
+    replaceLead({
+      ...selectedLead,
+      status: "converted",
+      pipeline_stage: "Won",
+      converted_customer_id: result.customer_id,
+    });
+    setShowConvert(false);
+    setSelectedLead(null);
+    setSuccess(result.message || "Lead converted to customer.");
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageIntro
-        icon={Users}
-        title="Leads"
-        description="Track incoming sales leads, log calls and notes, move them through pipeline stages, and convert qualified leads into customers."
-        stat={`${leads.length} leads`}
-        actions={
-          <>
-            <Button variant="outline" onClick={loadLeads} title="Refresh">
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            </Button>
-            <Button variant="primary" onClick={() => setShowAddModal(true)}>
-              <Plus size={16} />
-              Add Lead
-            </Button>
-          </>
-        }
-      />
-
-      {/* Search and Filters Bar */}
-      <div className="premium-bezel p-4">
-        <Toolbar>
-          <ToolbarLeft>
-            <Input
-              icon={<Search size={16} />}
-              placeholder="Search leads by name, company, phone, email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="max-w-sm"
-            />
-            <Select value={selectedStage} onChange={(e) => setSelectedStage(e.target.value)}>
-              <option value="">All Stages</option>
-              {STAGES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </Select>
-            <Select
-              value={selectedSource}
-              onChange={(e) => setSelectedSource(e.target.value)}
-              className="hidden sm:block"
-            >
-              <option value="">All Sources</option>
-              {SOURCES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </Select>
-          </ToolbarLeft>
-        </Toolbar>
-      </div>
-
-      {loadError && (
-        <div className="alert alert-error flex items-center justify-between">
-          <span>{loadError}</span>
-          <Button variant="danger" onClick={loadLeads}>Retry</Button>
+    <div className="crm-smooth flex min-w-0 flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            Leads & Prospects
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            Find opportunities, keep conversations moving and turn leads into
+            customers.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            className="btn-compact"
+            disabled={loading || savingStages.length > 0}
+            onClick={() => void loadLeads()}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </Button>
+          <Button
+            variant="primary"
+            className="btn-compact order-first sm:order-last"
+            onClick={() => setShowAdd(true)}
+          >
+            <Plus size={14} aria-hidden="true" />
+            Add lead
+          </Button>
+        </div>
+      </header>
+      {success && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+        >
+          <p>{success}</p>
+          <button
+            type="button"
+            aria-label="Dismiss confirmation"
+            onClick={() => setSuccess("")}
+            className="rounded-md p-1"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
         </div>
       )}
-
-      {/* Active Filter Chips */}
-      <ActiveFilters count={activeFilterCount} onClearAll={clearAllFilters}>
-        {search && <FilterChip label={`Search: "${search}"`} onRemove={() => setSearch('')} />}
-        {selectedStage && <FilterChip label={`Stage: ${selectedStage}`} onRemove={() => setSelectedStage('')} />}
-        {selectedSource && <FilterChip label={`Source: ${selectedSource}`} onRemove={() => setSelectedSource('')} />}
-        {colFilters.name && <FilterChip label={`Name: "${colFilters.name}"`} onRemove={() => setColFilters(f => ({ ...f, name: '' }))} />}
-        {colFilters.contact && <FilterChip label={`Contact: "${colFilters.contact}"`} onRemove={() => setColFilters(f => ({ ...f, contact: '' }))} />}
-        {colFilters.source && <FilterChip label={`Source col: "${colFilters.source}"`} onRemove={() => setColFilters(f => ({ ...f, source: '' }))} />}
-        {colFilters.score && <FilterChip label={`Score: "${colFilters.score}"`} onRemove={() => setColFilters(f => ({ ...f, score: '' }))} />}
-        {colFilters.stage && <FilterChip label={`Stage col: "${colFilters.stage}"`} onRemove={() => setColFilters(f => ({ ...f, stage: '' }))} />}
-        {colFilters.value && <FilterChip label={`Value: "${colFilters.value}"`} onRemove={() => setColFilters(f => ({ ...f, value: '' }))} />}
-      </ActiveFilters>
-
-      {/* Leads Table */}
-      <DataTableCard
-        footer={
-          !loading && sortedLeads.length > 0 ? (
-            <span>Showing {sortedLeads.length} of {leads.length} leads</span>
-          ) : undefined
-        }
-      >
-        <thead>
-          <tr>
-            <SortableTh label="Lead Name & Company" sortKey="full_name" sort={sortConfig} onSort={handleSort} />
-            <SortableTh label="Contact" sortKey="phone" sort={sortConfig} onSort={handleSort} />
-            <SortableTh label="Source" sortKey="source" sort={sortConfig} onSort={handleSort} />
-            <SortableTh label="Score & Priority" sortKey="lead_score" sort={sortConfig} onSort={handleSort} />
-            <SortableTh label="Pipeline Stage" sortKey="pipeline_stage" sort={sortConfig} onSort={handleSort} />
-            <SortableTh label="Est. Monthly" sortKey="estimated_monthly_value" sort={sortConfig} onSort={handleSort} align="right" />
-            <th className="text-right">Actions</th>
-          </tr>
-          {/* Per-column search row */}
-          <tr>
-            <td><Input placeholder="Filter name..." value={colFilters.name} onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))} /></td>
-            <td><Input placeholder="Filter contact..." value={colFilters.contact} onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))} /></td>
-            <td><Input placeholder="Filter source..." value={colFilters.source} onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))} /></td>
-            <td><Input placeholder="Filter score..." value={colFilters.score} onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))} /></td>
-            <td><Input placeholder="Filter stage..." value={colFilters.stage} onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))} /></td>
-            <td><Input placeholder="Filter est value..." value={colFilters.value} onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))} /></td>
-            <td></td>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedLeads.length > 0 ? (
-            sortedLeads.map((lead) => (
-              <tr key={lead.id} className="is-clickable" onClick={() => handleSelectLead(lead)}>
-                <td>
-                  <div className="font-semibold text-[var(--text-primary)]">{lead.full_name}</div>
-                  {lead.company_name && (
-                    <div className="cell-sub flex items-center gap-1">
-                      <Building size={11} />
-                      <span>{lead.company_name}</span>
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <div className="font-medium">{lead.phone}</div>
-                  {lead.email && <div className="cell-sub truncate max-w-[160px]">{lead.email}</div>}
-                </td>
-                <td>
-                  <Badge color="gray">{lead.source}</Badge>
-                </td>
-                <td>
-                  <Badge color={lead.score_category === 'Hot' ? 'red' : lead.score_category === 'Warm' ? 'amber' : 'blue'}>
-                    {lead.lead_score} pts · {lead.score_category}
-                  </Badge>
-                </td>
-                <td onClick={(e) => e.stopPropagation()}>
-                  <Select value={lead.pipeline_stage} onChange={(e) => handleStageChange(lead.id, e.target.value)}>
-                    {STAGES.map((stg) => (
-                      <option key={stg} value={stg}>{stg}</option>
-                    ))}
-                  </Select>
-                </td>
-                <td className="cell-num">₹{(lead.estimated_monthly_value || 0).toLocaleString()}</td>
-                <td className="text-right" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Button variant="outline" onClick={() => handleSelectLead(lead)}>View 360</Button>
-                    <Button variant="icon" onClick={() => handleOpenEditLead(lead)} title="Edit lead">
-                      <Pencil size={14} />
-                    </Button>
-                    <Button variant="icon" className="btn-icon--danger" onClick={() => setDeletingLead(lead)} title="Delete lead">
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))
-          ) : (
-            <TableEmptyRow colSpan={7}>
-              <EmptyState
-                icon={Users}
-                title="No leads found matching criteria"
-                description="Try adjusting your active filters or clear them."
-              />
-            </TableEmptyRow>
-          )}
-        </tbody>
-      </DataTableCard>
-
-      {/* Lead Detail Drawer / Modal */}
-      {selectedLead && (
-        <PortalModal onClose={() => setSelectedLead(null)}>
-          <div className="premium-bezel max-w-3xl w-full max-h-[90vh] overflow-y-auto p-8 space-y-6">
-            <div className="flex items-start justify-between border-b border-gray-100 pb-5">
-              <div>
-                <div className="flex items-center space-x-3">
-                  <h3 className="text-2xl font-black text-[#171A17]">{selectedLead.full_name}</h3>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    selectedLead.score_category === 'Hot' ? 'bg-slate-100 text-slate-800' : 'bg-slate-100 text-slate-700'
-                  }`}>
-                    {selectedLead.score_category} Lead ({selectedLead.lead_score} pts)
-                  </span>
-                </div>
-                <div className="text-sm text-gray-500 mt-1 flex items-center space-x-3">
-                  <span>{selectedLead.company_name || 'Individual Client'}</span>
-                  <span>·</span>
-                  <span>{selectedLead.phone}</span>
-                  {selectedLead.email && <><span>·</span><span>{selectedLead.email}</span></>}
-                </div>
-              </div>
-              <button onClick={() => setSelectedLead(null)} className="text-gray-400 hover:text-gray-600">
-                <X size={24} />
-              </button>
-            </div>
-
-            {/* Quick Actions inside Drawer */}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                onClick={() => {
-                  const query = new URLSearchParams({
-                    sender_name: selectedLead.full_name || '',
-                    sender_phone: selectedLead.phone || '',
-                    sender_email: selectedLead.email || '',
-                    receiver_country: selectedLead.preferred_destination_countries ? selectedLead.preferred_destination_countries.split(',')[0].trim() : 'United Kingdom',
-                  });
-                  window.location.href = `/booking?${query.toString()}`;
-                }}
-                className="px-4 py-2 bg-[var(--brand-primary)] text-white rounded-xl text-xs font-bold hover:bg-[#1f5026] transition-colors flex items-center space-x-1.5 shadow-sm"
-              >
-                <Package size={14} />
-                <span>Create Booking</span>
-              </button>
-              <button
-                onClick={() => {
-                  onOpenCreateQuote?.(selectedLead);
-                  setSelectedLead(null);
-                }}
-                className="px-4 py-2 bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold hover:bg-[#14501C] transition-colors"
-              >
-                Create Quotation
-              </button>
-              <button
-                onClick={() => {
-                  onOpenCreateFollowup?.(selectedLead);
-                  setSelectedLead(null);
-                }}
-                className="px-4 py-2 bg-gray-100 text-gray-800 rounded-xl text-xs font-bold hover:bg-gray-200 transition-colors"
-              >
-                Schedule Follow-up
-              </button>
-              {selectedLead.status !== 'converted' && (
-                <button
-                  onClick={() => setShowConvertModal(true)}
-                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-colors flex items-center space-x-1.5"
-                >
-                  <UserCheck size={14} />
-                  <span>Convert to Customer</span>
-                </button>
-              )}
-              <button
-                onClick={() => {
-                  const l = selectedLead;
-                  setSelectedLead(null);
-                  handleOpenEditLead(l);
-                }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-colors flex items-center space-x-1.5"
-              >
-                <Pencil size={14} />
-                <span>Edit Lead</span>
-              </button>
-              <button
-                onClick={() => {
-                  const l = selectedLead;
-                  setSelectedLead(null);
-                  setDeletingLead(l);
-                }}
-                className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 transition-colors flex items-center space-x-1.5"
-              >
-                <Trash2 size={14} />
-                <span>Delete Lead</span>
-              </button>
-            </div>
-
-            {/* Overview Details */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-gray-50 p-5 rounded-lg">
-              <div>
-                <span className="text-[10px] text-gray-400 uppercase font-bold">Source</span>
-                <div className="text-sm font-bold text-gray-800 mt-0.5">{selectedLead.source}</div>
-              </div>
-              <div>
-                <span className="text-[10px] text-gray-400 uppercase font-bold">Stage</span>
-                <div className="text-sm font-bold text-gray-800 mt-0.5">{selectedLead.pipeline_stage}</div>
-              </div>
-              <div>
-                <span className="text-[10px] text-gray-400 uppercase font-bold">Est. Monthly Shipments</span>
-                <div className="text-sm font-bold text-gray-800 mt-0.5">{selectedLead.expected_monthly_shipments} pkgs</div>
-              </div>
-              <div>
-                <span className="text-[10px] text-gray-400 uppercase font-bold">Est. Monthly Value</span>
-                <div className="text-sm font-bold text-gray-800 mt-0.5">₹{(selectedLead.estimated_monthly_value || 0).toLocaleString()}</div>
-              </div>
-            </div>
-
-            {/* Interaction Log & Add Note */}
-            <div className="space-y-4">
-              <h4 className="font-bold text-[#171A17] flex items-center space-x-2">
-                <MessageSquare size={16} className="text-[var(--brand-hover)]" />
-                <span>Activities & Interaction Timeline</span>
-              </h4>
-
-              <form onSubmit={handleAddNote} className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Add a call note, meeting takeaway or update..."
-                  value={newNote}
-                  onChange={(e) => setNewNote(e.target.value)}
-                  className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                />
-                <button
-                  type="submit"
-                  disabled={savingNote || !newNote.trim()}
-                  className="px-5 py-2.5 bg-[var(--brand-hover)] text-white rounded-xl text-sm font-bold hover:bg-[#14501C] disabled:opacity-50 flex items-center space-x-1.5"
-                >
-                  <Send size={14} />
-                  <span>Log</span>
-                </button>
-              </form>
-
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {leadActivities.length > 0 ? (
-                  leadActivities.map((act) => (
-                    <div key={act.id} className="p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs">
-                      <div className="flex justify-between items-center text-gray-400 mb-1">
-                        <span className="font-bold text-gray-700">{act.activity_type}</span>
-                        <span>{new Date(act.created_at).toLocaleString()}</span>
-                      </div>
-                      <p className="text-gray-800 font-medium">{act.notes}</p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-gray-400 italic">No activity logs recorded for this lead yet.</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </PortalModal>
+      {actionError && (
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 px-4 py-3 text-[13px] text-red-800 dark:bg-red-500/10 dark:text-red-300"
+        >
+          {actionError}
+        </p>
       )}
-
-      {/* Convert Lead Confirmation Modal */}
-      {showConvertModal && selectedLead && (
-        <PortalModal onClose={() => setShowConvertModal(false)}>
-          <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
-            <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center">
-              <UserCheck size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-[#171A17]">Convert Lead into Customer?</h3>
-              <p className="text-sm text-gray-500 mt-2">
-                This will automatically link or create a registered Customer account for <strong>{selectedLead.full_name}</strong> ({selectedLead.phone}) and preserve all quotations and activity history.
-              </p>
-            </div>
-            <div className="flex space-x-3 pt-2">
-              <button
-                onClick={() => setShowConvertModal(false)}
-                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConvertLead}
-                className="flex-1 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white rounded-xl text-sm font-bold shadow-md"
-              >
-                Confirm Conversion
-              </button>
-            </div>
-          </div>
-        </PortalModal>
+      {loading ? (
+        <LeadsSkeleton />
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+        >
+          <p className="text-sm text-red-800 dark:text-red-300">{loadError}</p>
+          <Button
+            variant="outline"
+            className="btn-compact"
+            onClick={() => void loadLeads()}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : (
+        <>
+          <LeadsSummary leads={leads} onFilter={filterSummary} />
+          <LeadsWorkspace
+            leads={leads}
+            visible={visible}
+            search={search}
+            stage={stage}
+            source={source}
+            score={score}
+            status={status}
+            columns={columns}
+            sort={sort}
+            savingStages={savingStages}
+            onSearch={setSearch}
+            onStage={setStage}
+            onSource={setSource}
+            onScore={setScore}
+            onStatus={setStatus}
+            onColumns={setColumns}
+            onSort={handleSort}
+            onClear={clearFilters}
+            onOpen={setSelectedLead}
+            onEdit={setEditingLead}
+            onDelete={setDeletingLead}
+            onNew={() => setShowAdd(true)}
+            onChangeStage={(lead, next) => void changeStage(lead, next)}
+          />
+        </>
       )}
-
-      {/* Add Lead Modal */}
-      {showAddModal && (
-        <PortalModal onClose={() => setShowAddModal(false)}>
-          <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
-              <h3 className="text-xl font-bold text-[#171A17]">Add New Sales Lead</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600">
-                <X size={20} />
-              </button>
-            </div>
-
-            {formError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-xl text-xs flex items-center space-x-2">
-                <AlertCircle size={14} />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateLead} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Full Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={newLeadForm.full_name}
-                  onChange={(e) => {
-                    setNewLeadForm({ ...newLeadForm, full_name: e.target.value });
-                    if (fieldErrors.full_name) setFieldErrors(fe => { const c = { ...fe }; delete c.full_name; return c; });
-                  }}
-                  placeholder="e.g. Ramesh Patel"
-                  className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                    fieldErrors.full_name ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                  }`}
-                />
-                {fieldErrors.full_name && (
-                  <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
-                    <AlertCircle size={12} /> {fieldErrors.full_name}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Phone Number *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newLeadForm.phone}
-                    onChange={(e) => {
-                      setNewLeadForm({ ...newLeadForm, phone: e.target.value });
-                      if (fieldErrors.phone) setFieldErrors(fe => { const c = { ...fe }; delete c.phone; return c; });
-                    }}
-                    placeholder="+91 98765 43210"
-                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.phone ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                    }`}
-                  />
-                  {fieldErrors.phone && (
-                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
-                      <AlertCircle size={12} /> {fieldErrors.phone}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    value={newLeadForm.email}
-                    onChange={(e) => {
-                      setNewLeadForm({ ...newLeadForm, email: e.target.value });
-                      if (fieldErrors.email) setFieldErrors(fe => { const c = { ...fe }; delete c.email; return c; });
-                    }}
-                    placeholder="client@company.com"
-                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.email ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                    }`}
-                  />
-                  {fieldErrors.email && (
-                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
-                      <AlertCircle size={12} /> {fieldErrors.email}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Company Name</label>
-                  <input
-                    type="text"
-                    value={newLeadForm.company_name}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, company_name: e.target.value })}
-                    placeholder="Patel Textiles LLP"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Lead Source</label>
-                  <select
-                    value={newLeadForm.source}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, source: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  >
-                    {SOURCES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Shipments</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={newLeadForm.expected_monthly_shipments}
-                    onChange={(e) => {
-                      setNewLeadForm({ ...newLeadForm, expected_monthly_shipments: Number(e.target.value) });
-                      if (fieldErrors.expected_monthly_shipments) setFieldErrors(fe => { const c = { ...fe }; delete c.expected_monthly_shipments; return c; });
-                    }}
-                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.expected_monthly_shipments ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                    }`}
-                  />
-                  {fieldErrors.expected_monthly_shipments && (
-                    <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.expected_monthly_shipments}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Value (₹)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={newLeadForm.estimated_monthly_value}
-                    onChange={(e) => {
-                      setNewLeadForm({ ...newLeadForm, estimated_monthly_value: Number(e.target.value) });
-                      if (fieldErrors.estimated_monthly_value) setFieldErrors(fe => { const c = { ...fe }; delete c.estimated_monthly_value; return c; });
-                    }}
-                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.estimated_monthly_value ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                    }`}
-                  />
-                  {fieldErrors.estimated_monthly_value && (
-                    <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.estimated_monthly_value}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex space-x-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingLead}
-                  className="flex-1 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
-                >
-                  {submittingLead ? 'Saving...' : 'Create Lead'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </PortalModal>
+      {showAdd && (
+        <LeadFormDialog
+          onClose={() => setShowAdd(false)}
+          onSave={(values) => saveLead(values)}
+        />
       )}
-
-      {/* Edit Lead Modal */}
       {editingLead && (
-        <PortalModal onClose={() => setEditingLead(null)}>
-          <div className="bg-white rounded-2xl max-w-xl w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
-              <div>
-                <h3 className="text-xl font-black text-[#171A17]">Edit Lead</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Update details for {editingLead.full_name}</p>
-              </div>
-              <button onClick={() => setEditingLead(null)} className="text-gray-400 hover:text-gray-600">
-                <X size={20} />
-              </button>
-            </div>
-
-            {editFormError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center space-x-2 text-xs font-semibold text-red-700">
-                <AlertCircle size={14} className="shrink-0" />
-                <span>{editFormError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleUpdateLead} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Contact Full Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={editLeadForm.full_name}
-                  onChange={(e) => {
-                    setEditLeadForm({ ...editLeadForm, full_name: e.target.value });
-                    if (editFieldErrors.full_name) setEditFieldErrors(fe => { const c = { ...fe }; delete c.full_name; return c; });
-                  }}
-                  className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                    editFieldErrors.full_name ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                  }`}
-                />
-                {editFieldErrors.full_name && (
-                  <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
-                    <AlertCircle size={12} /> {editFieldErrors.full_name}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Phone Number *</label>
-                  <input
-                    type="text"
-                    required
-                    value={editLeadForm.phone}
-                    onChange={(e) => {
-                      setEditLeadForm({ ...editLeadForm, phone: e.target.value });
-                      if (editFieldErrors.phone) setEditFieldErrors(fe => { const c = { ...fe }; delete c.phone; return c; });
-                    }}
-                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      editFieldErrors.phone ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                    }`}
-                  />
-                  {editFieldErrors.phone && (
-                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
-                      <AlertCircle size={12} /> {editFieldErrors.phone}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    value={editLeadForm.email}
-                    onChange={(e) => {
-                      setEditLeadForm({ ...editLeadForm, email: e.target.value });
-                      if (editFieldErrors.email) setEditFieldErrors(fe => { const c = { ...fe }; delete c.email; return c; });
-                    }}
-                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      editFieldErrors.email ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[var(--brand-hover)]/30'
-                    }`}
-                  />
-                  {editFieldErrors.email && (
-                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
-                      <AlertCircle size={12} /> {editFieldErrors.email}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Company Name</label>
-                  <input
-                    type="text"
-                    value={editLeadForm.company_name}
-                    onChange={(e) => setEditLeadForm({ ...editLeadForm, company_name: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Lead Source</label>
-                  <select
-                    value={editLeadForm.source}
-                    onChange={(e) => setEditLeadForm({ ...editLeadForm, source: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  >
-                    {SOURCES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Pipeline Stage</label>
-                  <select
-                    value={editLeadForm.pipeline_stage}
-                    onChange={(e) => setEditLeadForm({ ...editLeadForm, pipeline_stage: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  >
-                    {STAGES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Priority</label>
-                  <select
-                    value={editLeadForm.priority}
-                    onChange={(e) => setEditLeadForm({ ...editLeadForm, priority: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Shipments</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editLeadForm.expected_monthly_shipments}
-                    onChange={(e) => setEditLeadForm({ ...editLeadForm, expected_monthly_shipments: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Value (₹)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editLeadForm.estimated_monthly_value}
-                    onChange={(e) => setEditLeadForm({ ...editLeadForm, estimated_monthly_value: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Preferred Destination Countries</label>
-                <input
-                  type="text"
-                  value={editLeadForm.preferred_destination_countries}
-                  onChange={(e) => setEditLeadForm({ ...editLeadForm, preferred_destination_countries: e.target.value })}
-                  placeholder="e.g. USA, UK, UAE, Australia"
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Notes / Requirements</label>
-                <textarea
-                  rows={2}
-                  value={editLeadForm.notes}
-                  onChange={(e) => setEditLeadForm({ ...editLeadForm, notes: e.target.value })}
-                  placeholder="Additional notes about this lead..."
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 resize-none"
-                />
-              </div>
-
-              <div className="flex space-x-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setEditingLead(null)}
-                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEditLead}
-                  className="flex-1 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
-                >
-                  {submittingEditLead ? 'Saving Changes...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </PortalModal>
+        <LeadFormDialog
+          key={editingLead.id}
+          lead={editingLead}
+          onClose={() => setEditingLead(null)}
+          onSave={(values) => saveLead(values, editingLead)}
+        />
       )}
-
-      {/* Delete Confirmation Modal */}
+      {selectedLead && !showConvert && (
+        <LeadDetailDialog
+          key={selectedLead.id}
+          lead={selectedLead}
+          onClose={() => setSelectedLead(null)}
+          onEdit={() => {
+            setEditingLead(selectedLead);
+            setSelectedLead(null);
+          }}
+          onDelete={() => {
+            setDeletingLead(selectedLead);
+            setSelectedLead(null);
+          }}
+          onConvert={() => setShowConvert(true)}
+          onQuote={
+            onOpenCreateQuote
+              ? () => {
+                  onOpenCreateQuote(selectedLead);
+                  setSelectedLead(null);
+                }
+              : undefined
+          }
+          onFollowup={
+            onOpenCreateFollowup
+              ? () => {
+                  onOpenCreateFollowup(selectedLead);
+                  setSelectedLead(null);
+                }
+              : undefined
+          }
+        />
+      )}
+      {showConvert && selectedLead && (
+        <LeadConfirmationDialog
+          lead={selectedLead}
+          kind="convert"
+          onClose={() => setShowConvert(false)}
+          onConfirm={convertLead}
+        />
+      )}
       {deletingLead && (
-        <PortalModal onClose={() => setDeletingLead(null)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center space-x-3 text-red-600">
-              <div className="p-3 bg-red-100 rounded-xl">
-                <Trash2 size={24} />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Delete Lead</h3>
-                <p className="text-xs text-gray-500">This action cannot be undone.</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-gray-600 leading-relaxed">
-              Are you sure you want to permanently delete lead <strong className="text-gray-900">{deletingLead.full_name}</strong> ({deletingLead.phone})? All associated notes, tasks, and follow-ups will also be removed.
-            </p>
-
-            <div className="flex space-x-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeletingLead(null)}
-                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteLead}
-                disabled={deletingLoading}
-                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
-              >
-                {deletingLoading ? 'Deleting...' : 'Yes, Delete'}
-              </button>
-            </div>
-          </div>
-        </PortalModal>
+        <LeadConfirmationDialog
+          lead={deletingLead}
+          kind="delete"
+          onClose={() => setDeletingLead(null)}
+          onConfirm={deleteLead}
+        />
       )}
     </div>
   );
