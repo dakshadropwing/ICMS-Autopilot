@@ -92,7 +92,7 @@ export default function AnalyticsPage() {
     setError('');
     try {
       const [ov, rp] = await Promise.all([
-        fetchJson<Overview>('/api/admin/reports/overview'),
+        fetchJson<Overview>(`/api/admin/reports/overview?period=${period}`),
         fetchJson<ShipmentReport>(`/api/admin/reports/shipments?period=${period}`),
       ]);
       setOverview(ov);

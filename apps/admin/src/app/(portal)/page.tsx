@@ -2313,7 +2313,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
     }
     const headers = ['Booking Number', 'AWB Number', 'Status', 'Sender', 'Sender City', 'Receiver', 'Destination Country', 'Courier', 'Weight (kg)', 'Total Price (INR)', 'Created Date'];
     const rows = sortedShipments.map(s => {
-      const dateStr = s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : '';
+      const dateStr = s.created_at ? new Date(s.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).replace(/,/g, '') : '';
       return [
         `"${s.booking_number}"`,
         `"${s.awb_number || ''}"`,

@@ -822,6 +822,7 @@ def _period_cutoff(period: str) -> Optional[datetime.datetime]:
 
 @router.get("/reports/overview")
 def reports_overview(
+    period: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
@@ -832,6 +833,11 @@ def reports_overview(
 
     # All shipment queries scoped to the current tenant
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    
+    if period and period != "all":
+        cutoff = _period_cutoff(period)
+        if cutoff:
+            base_q = base_q.filter(Shipment.created_at >= cutoff)
 
     total_revenue = base_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
     monthly_revenue = (

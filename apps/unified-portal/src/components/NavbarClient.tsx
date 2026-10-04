@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: '/services', label: 'Services' },
   { href: '/track', label: 'Track Shipment' },
   { href: '/blog', label: 'Blog' },
+
   { href: '/faq', label: 'FAQ' },
   { href: '/contact', label: 'Contact' },
 ];
@@ -26,6 +27,20 @@ export default function NavbarClient() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { config } = useTenantConfig();
+  const [navLinks, setNavLinks] = useState(NAV_LINKS);
+
+  useEffect(() => {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/blog/posts`)
+      .then(res => res.json())
+      .then(data => {
+        if (!data || data.length === 0) {
+          setNavLinks(prev => prev.filter(l => l.label !== 'Blog'));
+        }
+      })
+      .catch(() => {
+        setNavLinks(prev => prev.filter(l => l.label !== 'Blog')); // hide on error just in case
+      });
+  }, []);
 
   // Escape closes the menu, matching the visible close control.
   useEffect(() => {
@@ -137,7 +152,7 @@ export default function NavbarClient() {
             </Link>
 
             <div className="hidden items-center gap-6 text-sm font-normal text-ink-soft lg:flex">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
@@ -245,7 +260,7 @@ export default function NavbarClient() {
             className="glass-strong border-x-0 border-b-0 lg:hidden"
           >
             <div className="mx-auto max-h-[calc(100dvh-8rem)] max-w-7xl space-y-1 overflow-y-auto px-4 py-3">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}

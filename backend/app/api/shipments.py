@@ -452,12 +452,17 @@ def update_shipment_status(
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
     status_str = validate_status_transition(shipment.status, raw_status)
 
-    if current_user.role == "pickup_executive" and status_str not in FIELD_ALLOWED_STATUS_TARGETS:
-        raise HTTPException(
-            status_code=403,
-            detail="Pickup executives may only mark a shipment as picked up here. "
-                   "Use the pickup-completion flow for OTP/cash verification.",
-        )
+    if current_user.role == "pickup_executive":
+        if status_str not in FIELD_ALLOWED_STATUS_TARGETS:
+            raise HTTPException(
+                status_code=403,
+                detail="Pickup executives may only transition shipments to specific field statuses.",
+            )
+        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False):
+            raise HTTPException(
+                status_code=403,
+                detail="Pickup Executives must verify the Customer Handover OTP before marking as picked up. Please use the Field Operations / Delivery workspace.",
+            )
 
     # "Add address later" bookings may move through pickup and hub intake, but
     # must not be labelled/manifested/dispatched until the address is complete.
