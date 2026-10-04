@@ -17,6 +17,8 @@ const inter = Inter({
 
 import { getApiBaseUrl } from "@/lib/api";
 import { Suspense } from "react";
+import ParticleBackground from '@/components/ParticleBackground';
+
 
 export async function generateMetadata(): Promise<Metadata> {
   const domain = process.env.NEXT_PUBLIC_TENANT_DOMAIN || '';
@@ -74,6 +76,7 @@ export default function RootLayout({
         <TenantConfigProvider>
           <FeatureFlagsProvider>
             <AuthProvider>
+              <ParticleBackground />
               <ScrollToTop />
               <NavbarClient />
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
