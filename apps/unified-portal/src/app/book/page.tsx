@@ -127,7 +127,7 @@ const KYC_DOC_TYPES = [
 ].sort((a, b) => a.label.localeCompare(b.label));
 
 // ─── Shared Styles ────────────────────────────────────────────────────────────
-const INPUT_BASE = "w-full border-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
+const INPUT_BASE = "w-full border-2 border-hairline rounded-md px-3 py-1.5 text-xs sm:text-sm font-bold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
 const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand placeholder-gray-400`;
 const INPUT_ERROR = `${INPUT_BASE} border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-100 focus:border-red-500 placeholder-red-300 text-red-950`;
 const LABEL = "block text-[11px] sm:text-[12px] font-bold text-ink-soft mb-1";
@@ -175,7 +175,7 @@ function OrderSummary({
   const finalPayable = Math.max(0, grossAfterPromo - walletDeduction);
 
   return (
-    <div className="bg-white rounded-2xl p-5 shadow-[var(--shadow-card)] border border-gray-100 sticky top-20">
+    <div className="bg-white rounded-xl p-5 shadow-[var(--shadow-card)] border border-gray-100 sticky top-20">
       <div className="flex items-center justify-between mb-3.5 pb-3 border-b border-gray-100">
         <div>
           <span className="text-[10px] font-black text-ink-soft block">Booking Summary</span>
@@ -187,7 +187,7 @@ function OrderSummary({
       </div>
 
       {/* Shipment Route & Weight */}
-      <div className="bg-[#F9FBF9] border border-gray-100 rounded-xl p-3 mb-3.5 space-y-2">
+      <div className="bg-[#F9FBF9] border border-gray-100 rounded-lg p-3 mb-3.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-black text-ink min-w-0">
             <span>🇮🇳 India</span>
@@ -213,14 +213,14 @@ function OrderSummary({
 
       {/* Remote Zone Alert in Summary */}
       {isRemote && (
-        <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-xl p-2.5 mb-3 text-[11px] text-[var(--brand-dark)] font-medium flex items-center gap-2">
+        <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-lg p-2.5 mb-3 text-[11px] text-[var(--brand-dark)] font-medium flex items-center gap-2">
           <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" />
           <span>Remote Area (+₹{remoteSurcharge.toLocaleString('en-IN')})</span>
         </div>
       )}
 
       {days && (
-        <div className="flex items-center justify-between bg-emerald-50 rounded-xl px-3 py-2 mb-3.5 border border-emerald-200">
+        <div className="flex items-center justify-between bg-emerald-50 rounded-lg px-3 py-2 mb-3.5 border border-emerald-200">
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-900">
             <Clock size={13} className="text-emerald-700 shrink-0" strokeWidth={2.5} />
             <span>Estimated Transit</span>
@@ -232,7 +232,7 @@ function OrderSummary({
       {/* Promo Code Form */}
       <div className="mb-3.5">
         {promoDiscount?.valid ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-brand bg-brand-light px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-lg border-2 border-brand bg-brand-light px-3 py-2">
             <span className="flex items-center gap-1.5 text-xs font-bold text-brand">
               <Check size={13} strokeWidth={3} /> {promoDiscount.code} applied
             </span>
@@ -254,7 +254,7 @@ function OrderSummary({
                 placeholder="PROMO CODE"
                 value={code}
                 onChange={e => setCode(e.target.value.toUpperCase())}
-                className="w-full pl-7 pr-2.5 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold focus:border-brand focus:outline-none"
+                className="w-full pl-7 pr-2.5 py-2 border-2 border-gray-200 rounded-lg text-xs font-mono font-bold focus:border-brand focus:outline-none"
               />
             </div>
             <button
@@ -307,15 +307,15 @@ function OrderSummary({
 
       {/* Trust Badges */}
       <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-gray-100 text-[10px] text-gray-600 font-bold text-center">
-        <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-gray-50/80">
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-gray-50/80">
           <ShieldCheck size={14} className="text-emerald-700" />
           <span>Encrypted</span>
         </div>
-        <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-gray-50/80">
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-gray-50/80">
           <Clock size={14} className="text-brand" />
           <span>Tracking</span>
         </div>
-        <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-gray-50/80">
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-gray-50/80">
           <CheckCircle2 size={14} className="text-blue-600" />
           <span>Free Pickup</span>
         </div>
@@ -389,8 +389,8 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
   title: string; subtitle: string; icon: React.ElementType; children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-[var(--shadow-card)] h-full flex flex-col">
-      <div className="flex items-center gap-2.5 mb-3 pb-2.5 border-b border-gray-100">
+    <div className="bg-white rounded-lg p-3 sm:p-4 border border-gray-100 shadow-[var(--shadow-card)] h-full flex flex-col">
+      <div className="flex items-center gap-2.5 mb-2 pb-2 border-b border-gray-100">
         <div className="w-8 h-8 rounded-lg bg-brand-light flex items-center justify-center text-brand shrink-0">
           <Icon size={16} strokeWidth={2.5} />
         </div>
@@ -1524,7 +1524,7 @@ function BookContent() {
 
         {/* Draft Restored Notification Banner */}
         {draftRestored && (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3 flex items-center justify-between shadow-2xs">
+          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-3 flex items-center justify-between shadow-2xs">
             <div className="flex items-center gap-2 text-xs font-bold">
               <CheckCircle2 size={14} className="text-brand shrink-0" />
               <span>Draft booking automatically restored from your session.</span>
@@ -1540,16 +1540,16 @@ function BookContent() {
         )}
 
         {error && (
-          <div className="mb-3 bg-red-50 border-2 border-red-200 text-red-800 rounded-xl p-3 text-xs font-bold flex items-start gap-2.5 shadow-2xs animate-shake">
+          <div className="mb-3 bg-red-50 border-2 border-red-200 text-red-800 rounded-lg p-3 text-xs font-bold flex items-start gap-2.5 shadow-2xs animate-shake">
             <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
             <div>{error}</div>
           </div>
         )}
 
         {step === 1 ? (
-          <div key="step1" className="space-y-4">
+          <div key="step1" className="space-y-3">
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 items-stretch">
 
                     {/* Column 1: Sender & Pickup Details (India Origin) */}
                     <SectionCard
@@ -1562,7 +1562,7 @@ function BookContent() {
                         {/* Combined Booking Mode Selector — one choice covers BOTH pickup (sender) and delivery (receiver) details */}
                         <div className="space-y-2 mb-2">
                           <label className={LABEL}>Choose Booking Option</label>
-                          <div className="flex bg-gray-100 p-1 rounded-xl">
+                          <div className="flex bg-gray-100 p-1 rounded-lg">
                             <button
                               type="button"
                               onClick={() => {
@@ -1591,7 +1591,7 @@ function BookContent() {
                         </div>
 
                         {senderAddressPending && (
-                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 shadow-2xs">
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 shadow-2xs">
                             <AlertCircle size={15} className="text-amber-600 shrink-0" />
                             <span>Pickup address is optional for Quick Booking — our operations team will call you to confirm it before dispatch.</span>
                           </div>
@@ -1599,7 +1599,7 @@ function BookContent() {
 
                         {/* Saved Addresses quick-selector (Sender Only) */}
                         {!senderAddressPending && savedSenderAddresses.length > 0 && (
-                          <div className="bg-brand-light/60 border border-brand/20 rounded-xl p-2.5 transition-all">
+                          <div className="bg-brand-light/60 border border-brand/20 rounded-lg p-2.5 transition-all">
                             <div className="flex items-center justify-between mb-1.5">
                               <label className="block text-[10px] font-bold text-brand r flex items-center gap-1">
                                 <Bookmark size={11} /> Saved Sender Addresses
@@ -1665,7 +1665,7 @@ function BookContent() {
                           </div>
                           <div>
                             <label className={LABEL}>Mobile Number (10-Digit) *</label>
-                            <div className="flex shadow-2xs rounded-xl overflow-hidden">
+                            <div className="flex shadow-2xs rounded-lg overflow-hidden">
                               <span className="border-2 border-r-0 border-hairline bg-brand-light px-2.5 py-2 text-xs rounded-l-xl text-brand font-black">+91</span>
                               <input
                                 required={!senderAddressPending}
@@ -1824,7 +1824,7 @@ function BookContent() {
                             </div>
                             <div className="relative">
                               {Boolean(pincodeResolvedMsg && sender.state) ? (
-                                <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-700">
+                                <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-lg text-xs font-bold text-gray-700">
                                   <span>{sender.state}</span>
                                   <Lock size={12} className="text-gray-400" />
                                 </div>
@@ -1851,7 +1851,7 @@ function BookContent() {
                         </div>
 
                         {/* Save Pickup Address to Saved Addresses */}
-                        <div className={`bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all ${senderAddressPending ? 'hidden' : ''}`}>
+                        <div className={`bg-[#F6FAF6] border border-brand/20 rounded-lg p-2.5 transition-all ${senderAddressPending ? 'hidden' : ''}`}>
                           <button
                             type="button"
                             onClick={openSaveSenderAddress}
@@ -1883,7 +1883,7 @@ function BookContent() {
                                 <button
                                   key={slot.label} type="button"
                                   onClick={() => setS('pickup_slot', slot.label)}
-                                  className={`flex-1 py-2 rounded-xl text-[11px] font-bold border-2 transition-all cursor-pointer ${sender.pickup_slot === slot.label
+                                  className={`flex-1 py-2 rounded-lg text-[11px] font-bold border-2 transition-all cursor-pointer ${sender.pickup_slot === slot.label
                                       ? 'border-brand bg-brand text-white shadow-2xs'
                                       : 'border-hairline text-ink-soft hover:border-brand bg-[#F9FBF9]'
                                     }`}
@@ -1908,7 +1908,7 @@ function BookContent() {
 
                       {/* Option 2 Active Notice */}
                       {receiverAddressPending && (
-                        <div className="bg-amber-50/80 border-2 border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                        <div className="bg-amber-50/80 border-2 border-amber-200/80 rounded-lg p-3 flex items-start gap-2.5 text-xs text-amber-950">
                           <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
                           <div className="space-y-1">
                             <p className="font-extrabold text-amber-900">
@@ -1923,7 +1923,7 @@ function BookContent() {
 
                       {/* Saved Addresses quick-selector for Receiver */}
                       {!receiverAddressPending && savedReceiverAddresses.length > 0 && (
-                        <div className="bg-brand-light/60 border border-brand/20 rounded-xl p-2.5 transition-all">
+                        <div className="bg-brand-light/60 border border-brand/20 rounded-lg p-2.5 transition-all">
                           <div className="flex items-center justify-between mb-1.5">
                             <label className="block text-[10px] font-bold text-brand r flex items-center gap-1">
                               <Bookmark size={11} /> Saved Receiver Addresses
@@ -2087,14 +2087,14 @@ function BookContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className={LABEL}>Destination Country (Locked)</label>
-                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-700">
+                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-lg text-xs font-bold text-gray-700">
                             <span>{destinationCountry}</span>
                             <Lock size={12} className="text-gray-400" />
                           </div>
                         </div>
                         <div>
                           <label className={LABEL}>Postal Code / ZIP (Locked)</label>
-                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold text-gray-700">
+                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-lg text-xs font-mono font-bold text-gray-700">
                             <span>{destinationPostal || receiver.postal_code || 'N/A'}</span>
                             <Lock size={12} className="text-gray-400" />
                           </div>
@@ -2103,7 +2103,7 @@ function BookContent() {
 
                       {/* Save Recipient Address */}
                       {!receiverAddressPending && (
-                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
+                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-lg p-2.5 transition-all">
                           <button
                             type="button"
                             onClick={openSaveReceiverAddress}
@@ -2115,7 +2115,7 @@ function BookContent() {
                       )}
 
                       {/* Customs Manifest Notice */}
-                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-xl p-2.5 flex items-start gap-2 text-xs text-gray-700">
+                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-lg p-2.5 flex items-start gap-2 text-xs text-gray-700">
                         <FileText size={15} className="text-brand shrink-0 mt-0.5" />
                         <div className="flex-1 text-[11px]">
                           <span className="font-extrabold text-ink mr-1.5">Customs Clearance Manifest:</span>
@@ -2131,7 +2131,7 @@ function BookContent() {
                   </SectionCard>
 
               {/* Column 3: Package/Carrier Specs stacked with the live rate calculator */}
-              <div className="space-y-4">
+              <div className="space-y-3">
                     {/* Column 3: Package & Carrier Specifications */}
                     <SectionCard
                       title="3. Package & Carrier Specifications"
@@ -2141,10 +2141,10 @@ function BookContent() {
                       <div className="space-y-3.5">
 
                         {/* Route Selection & Mandatory ZIP Verification */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-xl border border-gray-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
                           <div>
                             <label className={LABEL}>Origin</label>
-                            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-800 truncate">
+                            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-gray-200 rounded-lg text-xs font-bold text-gray-800 truncate">
                               <span className="text-sm">🇮🇳</span> India (Pickup)
                             </div>
                           </div>
@@ -2217,7 +2217,7 @@ function BookContent() {
 
                         {/* Postal Code & Remote Area Status Banner */}
                         {destinationPostal && (
-                          <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${isRemote
+                          <div className={`p-2.5 rounded-lg text-xs font-bold flex items-center justify-between border ${isRemote
                               ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
                               : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                             }`}>
@@ -2254,7 +2254,7 @@ function BookContent() {
 
                         {/* Weight and Dimensions */}
                         <div className="space-y-1.5">
-                          <label className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2 cursor-pointer">
+                          <label className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={weightPending}
@@ -2270,7 +2270,7 @@ function BookContent() {
                           </label>
 
                           {weightPending ? (
-                            <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-2 text-[11px] text-emerald-900 font-semibold">
+                            <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-2 text-[11px] text-emerald-900 font-semibold">
                               <Scale size={13} className="text-emerald-700 shrink-0" />
                               <span>
                                 Advance estimate based on <b>{MINIMUM_ESTIMATE_WEIGHT_KG} kg</b> (minimum billable weight). Chargeable: <b>{chargeableWeight} KG</b>
@@ -2338,7 +2338,7 @@ function BookContent() {
                               {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-bold">{fieldErrors.actualWeight}</p>}
 
                               {/* Volumetric Weight Formula Breakdown */}
-                              <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+                              <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px]">
                                 <div className="flex items-center gap-1.5 text-emerald-900 font-semibold truncate">
                                   <Scale size={13} className="text-emerald-700 shrink-0" />
                                   <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
@@ -2357,7 +2357,7 @@ function BookContent() {
                           <label className={LABEL}>Customs & Item Value</label>
                           <div 
                             onClick={() => setItemDetailsModal(true)}
-                            className="border border-gray-200 bg-gray-50 rounded-xl p-2.5 cursor-pointer hover:border-brand/50 hover:bg-brand-light/20 transition-all flex items-center justify-between shadow-2xs"
+                            className="border border-gray-200 bg-gray-50 rounded-lg p-2.5 cursor-pointer hover:border-brand/50 hover:bg-brand-light/20 transition-all flex items-center justify-between shadow-2xs"
                           >
                             {packageItems.length > 0 ? (
                               <div className="min-w-0 flex-1 pr-2">
@@ -2395,7 +2395,7 @@ function BookContent() {
                           )}
 
                           {carrierOptions.length === 0 && !loadingRates ? (
-                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-xl text-[11px] text-ink-soft font-medium">
+                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-lg text-[11px] text-ink-soft font-medium">
                               {!destinationCountry
                                 ? 'Select destination country to view rates.'
                                 : !destinationPostal
@@ -2419,7 +2419,7 @@ function BookContent() {
                                       setDays(opt.estimated_days || '');
                                       setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
                                     }}
-                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${isSelected
+                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${isSelected
                                         ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
                                         : 'border-gray-200 bg-white hover:border-gray-300'
                                       }`}
@@ -2454,7 +2454,7 @@ function BookContent() {
               </div>
 
               {/* Column 4: Summary & Submit (Sticky) */}
-              <div className="lg:sticky lg:top-20 space-y-4">
+              <div className="lg:sticky lg:top-20 space-y-3">
                 <OrderSummary
                   country={destinationCountry}
                   courier={selectedCourier}
@@ -2476,7 +2476,7 @@ function BookContent() {
                 />
                 
                 {/* Submit Action */}
-                <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-2xs flex flex-col gap-3">
+                <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-2xs flex flex-col gap-3">
                   <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary w-full py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1">
                     Continue <ChevronRight size={16} strokeWidth={3} />
                   </button>
@@ -2491,16 +2491,16 @@ function BookContent() {
         ) : (
           <div className="flex flex-col xl:flex-row gap-5 items-start">
             <div className="flex-1 min-w-0 w-full">
-                <div key="step2" className="space-y-4">
+                <div key="step2" className="space-y-3">
                   <SectionCard
                     title="3. Order Review, KYC Compliance & Payment"
                     subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking."
                     icon={CreditCard}
                   >
-                    <div className="space-y-4">
+                    <div className="space-y-3">
 
                       {/* Route Review Pill */}
-                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-xl p-3.5 space-y-2">
+                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-lg p-3.5 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-100 pb-2">
                           <div className="min-w-0">
                             <span className="text-[9px] font-bold text-gray-400 st block">Shipment Lane</span>
@@ -2535,13 +2535,13 @@ function BookContent() {
                       </div>
 
                       {/* KYC Status Section */}
-                      <div className={`p-4 rounded-2xl border-2 transition-all ${isKycVerified
+                      <div className={`p-4 rounded-xl border-2 transition-all ${isKycVerified
                           ? 'bg-emerald-50/60 border-emerald-300'
                           : 'bg-[var(--brand-light)]/60 border-[var(--brand-tint-border)] ring-1 ring-[var(--brand-tint-border)]/20'
                         }`}>
                         <div className="flex items-start justify-between gap-3 mb-2.5">
                           <div className="flex items-start gap-2.5">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
                               }`}>
                               {isKycVerified ? <ShieldCheck size={18} /> : <AlertTriangle size={18} />}
                             </div>
@@ -2578,7 +2578,7 @@ function BookContent() {
 
                         {/* If any doc rejected: Show clear reason banner */}
                         {kycStatus?.documents?.some(d => d.status === 'rejected') && (
-                          <div className="mb-3 bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800 space-y-1.5">
+                          <div className="mb-3 bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-800 space-y-1.5">
                             <div className="flex items-center gap-1.5 font-bold text-red-900 text-[11px]">
                               <AlertTriangle size={13} className="text-red-600" />
                               <span>Action Required: Submitted KYC was rejected</span>
@@ -2597,7 +2597,7 @@ function BookContent() {
                         {/* If NOT Verified: Show Quick Inline Document Uploader */}
                         {!isKycVerified && (
                           <div className="mt-2.5 pt-2.5 border-t border-[var(--brand-tint-border)]/80">
-                            <form onSubmit={handleInlineKycUpload} className="space-y-2.5 bg-white p-3 rounded-xl border border-[var(--brand-tint-border)] shadow-2xs">
+                            <form onSubmit={handleInlineKycUpload} className="space-y-2.5 bg-white p-3 rounded-lg border border-[var(--brand-tint-border)] shadow-2xs">
                               <p className="text-[11px] font-black text-ink ">
                                 Upload KYC Document (Instant Compliance Submission)
                               </p>
@@ -2608,7 +2608,7 @@ function BookContent() {
                                   <select
                                     value={kycDocType}
                                     onChange={e => setKycDocType(e.target.value)}
-                                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold bg-[#F9FBF9] focus:border-brand focus:outline-none"
+                                    className="w-full border-2 border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold bg-[#F9FBF9] focus:border-brand focus:outline-none"
                                   >
                                     {(KYC_DOC_TYPES.filter(d => {
                                       const existing = kycStatus?.documents?.find(doc => doc.doc_type === d.id);
@@ -2676,7 +2676,7 @@ function BookContent() {
                             <div
                               key={m.id}
                               onClick={() => setPaymentMethod(m.id)}
-                              className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${paymentMethod === m.id
+                              className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${paymentMethod === m.id
                                   ? 'border-brand bg-brand-light shadow-2xs'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
                                 }`}
@@ -2695,7 +2695,7 @@ function BookContent() {
                       </div>
 
                       {paymentMethod === 'UPI' && (
-                        <div className="space-y-1.5 bg-[#F9FBF9] p-3 rounded-xl border border-gray-100">
+                        <div className="space-y-1.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
                           <label className={LABEL}>UPI ID (VPA)</label>
                           <input
                             value={upiId}
@@ -2708,13 +2708,13 @@ function BookContent() {
 
                       {/* Account Mobile Number — required to book, no OTP needed */}
                       {isLoggedIn && !user?.phone && (
-                        <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-xl border border-gray-100">
+                        <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-lg border border-gray-100">
                           <label className={LABEL}>Mobile Number Required *</label>
                           <p className="text-[11px] text-ink-soft font-medium -mt-1">
                             Add a contact number to your account so our team can reach you about this booking.
                           </p>
                           <div className="flex gap-2">
-                            <div className="shrink-0 px-3 py-2 rounded-xl text-xs font-bold text-ink-soft bg-white border-2 border-hairline">+91</div>
+                            <div className="shrink-0 px-3 py-2 rounded-lg text-xs font-bold text-ink-soft bg-white border-2 border-hairline">+91</div>
                             <input
                               value={accountPhone}
                               onChange={e => {
@@ -2730,7 +2730,7 @@ function BookContent() {
                               type="button"
                               onClick={handleSaveAccountPhone}
                               disabled={savingPhone}
-                              className="shrink-0 px-4 py-2 rounded-xl text-[11px] font-bold text-white bg-brand hover:brightness-110 cursor-pointer disabled:opacity-50"
+                              className="shrink-0 px-4 py-2 rounded-lg text-[11px] font-bold text-white bg-brand hover:brightness-110 cursor-pointer disabled:opacity-50"
                             >
                               {savingPhone ? <Loader2 size={12} className="animate-spin" /> : 'Save'}
                             </button>
@@ -2746,7 +2746,7 @@ function BookContent() {
                       {/* Final Confirm Button */}
                       <div>
                         {weightPending && (
-                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 mb-3 shadow-2xs">
+                          <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 mb-3 shadow-2xs">
                             <Info size={15} className="text-amber-600 shrink-0" />
                             <span>
                               Advance amount ₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')} charged now, based on a {MINIMUM_ESTIMATE_WEIGHT_KG}kg estimate. A balance may apply once we weigh your package — payable by UPI, wallet, or cash.
@@ -2756,7 +2756,7 @@ function BookContent() {
                         <button
                           onClick={handlePayAndBook}
                           disabled={submitting || !user?.phone}
-                          className="w-full py-3.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="w-full py-3.5 rounded-lg font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (
                             <>
@@ -2777,7 +2777,7 @@ function BookContent() {
                     </div>
                   </SectionCard>
 
-                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
+                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl px-5 py-3 shadow-2xs">
                     <button
                       type="button"
                       onClick={() => {
@@ -2822,21 +2822,21 @@ function BookContent() {
 
       {itemDetailsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-sm shadow-2xl relative">
-            <div className="flex items-center justify-between mb-4 shrink-0">
+          <div className="bg-white rounded-xl p-5 sm:p-6 w-full max-w-sm shadow-2xl relative">
+            <div className="flex items-center justify-between mb-3 shrink-0">
                <div>
                  <h3 className="text-lg font-black text-ink">Package Items</h3>
                  <p className="text-[11px] text-gray-500">List individual items for customs clearance.</p>
                </div>
-               <button type="button" onClick={() => setItemDetailsModal(false)} className="text-gray-400 hover:text-ink bg-gray-100 p-2 rounded-xl transition-colors"><X size={16} strokeWidth={3} /></button>
+               <button type="button" onClick={() => setItemDetailsModal(false)} className="text-gray-400 hover:text-ink bg-gray-100 p-2 rounded-lg transition-colors"><X size={16} strokeWidth={3} /></button>
             </div>
             
             <div className="overflow-y-auto flex-1 space-y-3 min-h-0 pr-1">
                {packageItems.length === 0 && (
-                 <div className="text-center py-6 text-gray-400 text-sm font-medium border-2 border-dashed border-gray-200 rounded-xl bg-gray-50">No items added yet.</div>
+                 <div className="text-center py-6 text-gray-400 text-sm font-medium border-2 border-dashed border-gray-200 rounded-lg bg-gray-50">No items added yet.</div>
                )}
                {packageItems.map((item, idx) => (
-                 <div key={idx} className="bg-gray-50 border-2 border-gray-100 rounded-xl p-3 relative shadow-2xs group hover:border-brand/20 transition-all">
+                 <div key={idx} className="bg-gray-50 border-2 border-gray-100 rounded-lg p-3 relative shadow-2xs group hover:border-brand/20 transition-all">
                    <div className="absolute top-2 right-2">
                      <button type="button" onClick={() => setPackageItems(prev => prev.filter((_, i) => i !== idx))} className="text-red-400 hover:text-red-600 p-1 opacity-50 hover:opacity-100 transition-opacity">
                        <X size={14} strokeWidth={3} />
@@ -2876,19 +2876,19 @@ function BookContent() {
                <button 
                  type="button" 
                  onClick={() => setPackageItems(prev => [...prev, {description: '', value: 0}])}
-                 className="w-full py-3 rounded-xl border-2 border-dashed border-brand/30 text-brand font-bold text-xs hover:bg-brand-light/30 flex items-center justify-center gap-1.5 transition-all"
+                 className="w-full py-3 rounded-lg border-2 border-dashed border-brand/30 text-brand font-bold text-xs hover:bg-brand-light/30 flex items-center justify-center gap-1.5 transition-all"
                >
                  <PlusCircle size={14} strokeWidth={2.5} /> Add Another Item
                </button>
             </div>
             
             <div className="mt-4 pt-4 border-t-2 border-gray-100 shrink-0">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-3">
                  <span className="text-xs font-bold text-gray-500 st">Total Value</span>
                  <span className={`text-xl font-black ${declaredValue > 25000 ? 'text-red-600' : 'text-ink'}`}>₹{declaredValue.toLocaleString('en-IN')}</span>
               </div>
               {declaredValue > 25000 && (
-                 <div className="mb-4 bg-red-50 text-red-700 text-[11px] font-bold p-3 rounded-xl flex gap-2 border border-red-200">
+                 <div className="mb-3 bg-red-50 text-red-700 text-[11px] font-bold p-3 rounded-lg flex gap-2 border border-red-200">
                    <AlertCircle size={14} className="shrink-0 mt-0.5" />
                    Total declared value exceeds maximum allowed limit of ₹25,000 for standard courier clearance.
                  </div>
