@@ -10,8 +10,11 @@ export type TaskBucket =
   | "completed"
   | "undated";
 export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"];
-export const taskDay = (task: CRMTask) =>
-  task.due_date ? localDay(parseCrmDate(task.due_date)) : "";
+export function taskDay(task: CRMTask): string {
+  if (!task.due_date) return "";
+  const date = parseCrmDate(task.due_date);
+  return Number.isNaN(date.getTime()) ? "" : localDay(date);
+}
 export function taskInBucket(
   task: CRMTask,
   bucket: TaskBucket,
@@ -23,16 +26,28 @@ export function taskInBucket(
   if (bucket === "pending") return true;
   const day = taskDay(task);
   if (bucket === "undated") return !day;
-  if (!day || day.includes("NaN")) return false;
+  if (!day) return false;
   return bucket === "overdue"
     ? day < today
     : bucket === "today"
       ? day === today
       : day > today;
 }
-export function taskCounts(tasks: CRMTask[], today = localDay()): Record<TaskBucket, number> {
-  const count = (bucket: TaskBucket) => tasks.filter(task => taskInBucket(task, bucket, today)).length;
-  return { all: tasks.length, pending: count('pending'), overdue: count('overdue'), today: count('today'), upcoming: count('upcoming'), completed: count('completed'), undated: count('undated') };
+export function taskCounts(
+  tasks: CRMTask[],
+  today = localDay(),
+): Record<TaskBucket, number> {
+  const count = (bucket: TaskBucket) =>
+    tasks.filter((task) => taskInBucket(task, bucket, today)).length;
+  return {
+    all: tasks.length,
+    pending: count("pending"),
+    overdue: count("overdue"),
+    today: count("today"),
+    upcoming: count("upcoming"),
+    completed: count("completed"),
+    undated: count("undated"),
+  };
 }
 export function filterTasks(
   tasks: CRMTask[],

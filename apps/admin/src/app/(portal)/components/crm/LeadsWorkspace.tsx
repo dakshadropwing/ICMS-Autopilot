@@ -2,11 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  Users,
-  Target,
   Flame,
-  BadgeCheck,
-  IndianRupee,
   Search,
   SlidersHorizontal,
   ArrowUpDown,
@@ -22,7 +18,6 @@ import type { CRMLead } from "@/lib/api";
 import {
   Avatar,
   FilterChip,
-  IconChip,
   Panel,
   PanelEmpty,
   Tag,
@@ -30,7 +25,6 @@ import {
   formatInr,
   num,
   stageTone,
-  type Tone,
 } from "./CrmDashboardPanels";
 import { isConverted } from "./crmMetrics";
 import {
@@ -55,121 +49,69 @@ export function LeadsSummary({
     filter: "all" | "hot" | "qualified" | "converted" | "open",
   ) => void;
 }) {
+  const hot = leads.filter((lead) => lead.score_category === "Hot").length;
+  const qualified = leads.filter(
+    (lead) => lead.pipeline_stage === "Qualified",
+  ).length;
+  const converted = leads.filter(isConverted).length;
   const open = leads.filter(
     (lead) => !isConverted(lead) && lead.pipeline_stage !== "Lost",
-  );
-  const kpis = [
-    {
-      key: "all" as const,
-      label: "Total leads",
-      value: num.format(leads.length),
-      note: `${num.format(leads.filter((l) => l.pipeline_stage === "New").length)} new`,
-      icon: Users,
-      tone: "sky" as Tone,
-    },
-    {
-      key: "hot" as const,
-      label: "Hot leads",
-      value: num.format(leads.filter((l) => l.score_category === "Hot").length),
-      note: "Highest lead scores",
-      icon: Flame,
-      tone: "red" as Tone,
-    },
-    {
-      key: "qualified" as const,
-      label: "Qualified",
-      value: num.format(
-        leads.filter((l) => l.pipeline_stage === "Qualified").length,
-      ),
-      note: "Qualified stage",
-      icon: Target,
-      tone: "violet" as Tone,
-    },
-    {
-      key: "converted" as const,
-      label: "Won / converted",
-      value: num.format(leads.filter(isConverted).length),
-      note: "Closed successfully",
-      icon: BadgeCheck,
-      tone: "brand" as Tone,
-    },
-    {
-      key: "open" as const,
-      label: "Open pipeline value",
-      value: formatInr(
-        open.reduce(
-          (sum, lead) => sum + (lead.estimated_monthly_value ?? 0),
-          0,
-        ),
-      ),
-      note: `${num.format(open.length)} open opportunities`,
-      icon: IndianRupee,
-      tone: "brand" as Tone,
-    },
-  ];
+  ).length;
   return (
-    <div className="@container">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
-        {kpis.map((kpi, index) => (
-          <li
-            key={kpi.key}
-            className={cn(
-              "min-w-0",
-              index === 4 && "col-span-2 @5xl:col-span-1",
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => onFilter(kpi.key)}
-              aria-label={`Filter ${kpi.label.toLowerCase()}`}
-              className={cn(
-                "flex h-full w-full cursor-pointer flex-col px-4 py-4 text-left focus-visible:relative focus-visible:z-10",
-                index === 4
-                  ? "bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white hover:brightness-110"
-                  : cn(
-                      TONES[kpi.tone].tint,
-                      "hover:brightness-95 dark:hover:brightness-125",
-                    ),
-              )}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "text-[11px] font-semibold uppercase tracking-wide",
-                    index === 4 ? "text-white/80" : "text-[var(--text-subtle)]",
-                  )}
-                >
-                  {kpi.label}
-                </span>
-                {index === 4 ? (
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20">
-                    <IndianRupee size={16} aria-hidden="true" />
-                  </span>
-                ) : (
-                  <IconChip icon={kpi.icon} tone={kpi.tone} />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums",
-                  index !== 4 && "text-[var(--text-primary)]",
-                )}
-              >
-                {kpi.value}
-              </span>
-              <span
-                className={cn(
-                  "mt-2 text-xs font-medium tabular-nums",
-                  index === 4 ? "text-white/80" : TONES[kpi.tone].text,
-                )}
-              >
-                {kpi.note}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section
+      aria-label="Lead triage"
+      className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-default)] pb-4"
+    >
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+          Prospect directory
+        </p>
+        <button
+          type="button"
+          onClick={() => onFilter("all")}
+          aria-label="Filter total leads"
+          className="mt-1 rounded-md text-left text-[15px] font-semibold text-[var(--text-primary)] hover:underline"
+        >
+          {num.format(leads.length)} contacts to explore
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-label="Filter hot leads"
+          onClick={() => onFilter("hot")}
+          className="inline-flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <Flame size={14} aria-hidden="true" />
+          Review hot leads{" "}
+          <span className="font-semibold tabular-nums">{hot}</span>
+        </button>
+        <button
+          type="button"
+          aria-label="Filter qualified"
+          onClick={() => onFilter("qualified")}
+          className="rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+        >
+          Qualified {qualified}
+        </button>
+        <button
+          type="button"
+          aria-label="Filter won / converted"
+          onClick={() => onFilter("converted")}
+          className="rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+        >
+          Won {converted}
+        </button>
+        <button
+          type="button"
+          aria-label="Filter open leads"
+          onClick={() => onFilter("open")}
+          className="rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+        >
+          Open {open}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -672,21 +614,7 @@ export function LeadsSkeleton() {
         Loading leads
       </span>
       <div className="@container">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div
-              key={i}
-              className={cn(
-                "h-[8rem] bg-[var(--bg-card)] p-4",
-                i === 4 && "col-span-2 @5xl:col-span-1",
-              )}
-            >
-              <div className="skeleton h-3 w-20" />
-              <div className="skeleton mt-3 h-7 w-24" />
-              <div className="skeleton mt-3 h-3 w-16" />
-            </div>
-          ))}
-        </div>
+        <div className="skeleton h-32 rounded-xl @xl:h-16" />
       </div>
       <Panel title="Lead directory" style="leads">
         <div className="skeleton mb-3 h-9 w-full" />

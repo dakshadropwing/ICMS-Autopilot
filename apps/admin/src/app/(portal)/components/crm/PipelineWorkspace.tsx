@@ -2,22 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BadgeCheck,
   ChevronLeft,
   ChevronRight,
   Flame,
-  IndianRupee,
   Layers,
   Search,
-  Users,
-  XCircle,
   X,
 } from "lucide-react";
 import { Button, cn } from "@uniex/shared-ui";
 import {
   Avatar,
   FilterChip,
-  IconChip,
   Panel,
   PanelEmpty,
   Tag,
@@ -48,106 +43,95 @@ export function PipelineSummary({
   onScope: (scope: PipelineScope) => void;
 }) {
   const totals = pipelineTotals(leads);
-  const cells = [
-    {
-      label: "All opportunities",
-      value: num.format(totals.total),
-      note: "Across all eight stages",
-      scope: "all" as const,
-      icon: Users,
-      tone: "sky" as Tone,
-    },
-    {
-      label: "Open leads",
-      value: num.format(totals.open),
-      note: "Conversations in progress",
-      scope: "open" as const,
-      icon: Layers,
-      tone: "indigo" as Tone,
-    },
-    {
-      label: "Won",
-      value: num.format(totals.won),
-      note: "Won stage",
-      scope: "won" as const,
-      icon: BadgeCheck,
-      tone: "brand" as Tone,
-    },
-    {
-      label: "Lost",
-      value: num.format(totals.lost),
-      note: "Lost stage",
-      scope: "lost" as const,
-      icon: XCircle,
-      tone: "red" as Tone,
-    },
-    {
-      label: "Open pipeline value",
-      value: formatInr(totals.openValue),
-      note: "Estimated monthly value",
-      scope: "open" as const,
-      icon: IndianRupee,
-      tone: "brand" as Tone,
-    },
-  ];
+  const stages = STAGE_ORDER.map((stage) => ({
+    stage,
+    count: leads.filter((lead) => lead.pipeline_stage === stage).length,
+  }));
   return (
-    <div className="@container">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
-        {cells.map((cell, index) => (
-          <li
-            key={cell.label}
-            className={cn(
-              "min-w-0",
-              index === 4 && "col-span-2 @5xl:col-span-1",
-            )}
+    <section
+      aria-label="Pipeline deal flow"
+      className="@container rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+            Open deal value
+          </p>
+          <button
+            type="button"
+            onClick={() => onScope("open")}
+            aria-label="Filter open pipeline value"
+            className="mt-1 rounded-md text-[26px] font-semibold tracking-tight tabular-nums text-[var(--text-primary)] hover:underline"
           >
-            <button
-              type="button"
-              onClick={() => onScope(cell.scope)}
-              aria-label={`Filter ${cell.label.toLowerCase()}`}
-              className={cn(
-                "flex h-full w-full cursor-pointer flex-col px-4 py-4 text-left focus-visible:relative focus-visible:z-10",
-                index === 4
-                  ? "bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white hover:brightness-110"
-                  : cn(
-                      TONES[cell.tone].tint,
-                      "hover:brightness-95 dark:hover:brightness-125",
-                    ),
-              )}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "text-[11px] font-semibold uppercase tracking-wide",
-                    index === 4 ? "text-white/80" : "text-[var(--text-subtle)]",
-                  )}
-                >
-                  {cell.label}
-                </span>
-                {index === 4 ? (
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20">
-                    <IndianRupee size={16} aria-hidden="true" />
-                  </span>
-                ) : (
-                  <IconChip icon={cell.icon} tone={cell.tone} />
-                )}
-              </span>
-              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums">
-                {cell.value}
-              </span>
+            {formatInr(totals.openValue)}
+          </button>
+          <span className="ml-3 inline-block text-xs text-[var(--text-subtle)]">
+            {totals.open} active opportunities
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-label="Filter all opportunities"
+            onClick={() => onScope("all")}
+            className="rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+          >
+            All {totals.total}
+          </button>
+          <button
+            type="button"
+            aria-label="Filter open leads"
+            onClick={() => onScope("open")}
+            className="rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+          >
+            Open {totals.open}
+          </button>
+          <button
+            type="button"
+            aria-label="Filter won"
+            onClick={() => onScope("won")}
+            className="rounded-md px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
+          >
+            Won {totals.won}
+          </button>
+          <button
+            type="button"
+            aria-label="Filter lost"
+            onClick={() => onScope("lost")}
+            className="rounded-md px-2 py-1 text-xs text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10"
+          >
+            Lost {totals.lost}
+          </button>
+        </div>
+      </div>
+      <div
+        role="img"
+        aria-label={stages
+          .map((item) => `${item.stage}: ${item.count}`)
+          .join(", ")}
+        className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full bg-[var(--border-soft)]"
+      >
+        {totals.total > 0 &&
+          stages
+            .filter((item) => item.count > 0)
+            .map((item) => (
               <span
-                className={cn(
-                  "mt-2 text-xs font-medium",
-                  index === 4 ? "text-white/80" : TONES[cell.tone].text,
-                )}
-              >
-                {cell.note}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+                key={item.stage}
+                className={stageTone(item.stage).solid}
+                style={{ width: `${(item.count / totals.total) * 100}%` }}
+              />
+            ))}
+      </div>
+      <p className="mt-2 text-xs text-[var(--text-subtle)]">
+        Stage distribution ·{" "}
+        {totals.total
+          ? stages
+              .filter((item) => item.count > 0)
+              .map((item) => `${item.stage} ${item.count}`)
+              .join(" · ")
+          : "Move your first opportunity through the board below."}
+      </p>
+    </section>
   );
 }
 
@@ -592,19 +576,8 @@ export function PipelineSkeleton() {
       <span className="sr-only" role="status">
         Loading sales pipeline
       </span>
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
-        {[0, 1, 2, 3, 4].map((index) => (
-          <div
-            key={index}
-            className={cn(
-              "h-[6.75rem] bg-[var(--bg-card)] p-4",
-              index === 4 && "col-span-2 @5xl:col-span-1",
-            )}
-          >
-            <div className="skeleton h-3 w-20" />
-            <div className="skeleton mt-3 h-7 w-24" />
-          </div>
-        ))}
+      <div className="@container">
+        <div className="skeleton h-44 rounded-xl @xl:h-32" />
       </div>
       <Panel title="Pipeline board" style="pipeline">
         <div className="skeleton mb-4 h-9 w-full" />

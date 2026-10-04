@@ -1,20 +1,9 @@
 "use client";
-import {
-  Bell,
-  Calendar,
-  Check,
-  CheckCircle2,
-  CheckSquare,
-  Clock,
-  Pencil,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Check, CheckSquare, Pencil, Search, Trash2 } from "lucide-react";
 import { cn } from "@uniex/shared-ui";
 import type { CRMTask } from "@/lib/api";
 import {
   FilterChip,
-  IconChip,
   num,
   Panel,
   PanelEmpty,
@@ -40,90 +29,94 @@ const queues: { key: TaskBucket; label: string; tone: Tone }[] = [
   { key: "completed", label: "Completed", tone: "brand" },
 ];
 export function TasksSummary({
+  tasks,
   counts,
-  bucket,
   onBucket,
+  onPriority,
 }: {
+  tasks: CRMTask[];
   counts: Record<TaskBucket, number>;
-  bucket: TaskBucket;
   onBucket: (bucket: TaskBucket) => void;
+  onPriority: (priority: string) => void;
 }) {
-  const entries = [queues[0], queues[1], queues[2], queues[3], queues[6]];
-  const icons = [CheckSquare, Clock, Bell, Calendar, CheckCircle2];
+  const priorities = [
+    { key: "urgent", tone: "red" as Tone },
+    { key: "high", tone: "orange" as Tone },
+    { key: "medium", tone: "teal" as Tone },
+    { key: "low", tone: "slate" as Tone },
+  ].map((priority) => ({
+    ...priority,
+    count: tasks.filter(
+      (task) => task.status !== "completed" && task.priority === priority.key,
+    ).length,
+  }));
   return (
-    <div className="@container">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
-        {entries.map((entry, index) => {
-          const featured = entry.key === "completed";
-          const Icon = icons[index];
-          return (
-            <li
-              key={entry.key}
-              className={featured ? "col-span-2 @5xl:col-span-1" : ""}
+    <section
+      aria-label="Task execution plan"
+      className="@container flex flex-col gap-4"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+            Open work by priority
+          </p>
+          <button
+            type="button"
+            onClick={() => onBucket("pending")}
+            className="mt-1 rounded-md text-left text-lg font-semibold text-[var(--text-primary)] hover:underline"
+          >
+            {counts.pending} deliverables remaining
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => onBucket("completed")}
+          className="rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+        >
+          {counts.completed} completed · View finished work
+        </button>
+      </div>
+      <ul className="grid grid-cols-2 gap-x-5 gap-y-3 @3xl:grid-cols-4">
+        {priorities.map((priority) => (
+          <li key={priority.key}>
+            <button
+              type="button"
+              aria-label={`Review ${priority.key} tasks`}
+              onClick={() => onPriority(priority.key)}
+              className="w-full rounded-md p-1 text-left hover:bg-[var(--bg-hover)]"
             >
-              <button
-                type="button"
-                aria-pressed={bucket === entry.key}
-                onClick={() => onBucket(entry.key)}
-                className={cn(
-                  "flex h-full w-full flex-col px-4 py-4 text-left transition-colors focus-visible:relative focus-visible:z-10",
-                  featured
-                    ? "bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white hover:brightness-110"
-                    : cn(
-                        TONES[entry.tone].tint,
-                        "hover:brightness-95 dark:hover:brightness-125",
-                      ),
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      "text-[11px] font-semibold uppercase tracking-wide",
-                      featured ? "text-white/80" : "text-[var(--text-subtle)]",
-                    )}
-                  >
-                    {entry.key === "all" ? "Sales tasks" : entry.label}
-                  </span>
-                  {featured ? (
-                    <span className="flex size-8 items-center justify-center rounded-lg bg-white/20">
-                      <Icon size={16} aria-hidden="true" />
-                    </span>
-                  ) : (
-                    <IconChip icon={Icon} tone={entry.tone} />
-                  )}
-                </span>
+              <span className="flex items-center justify-between gap-2 text-xs">
                 <span
                   className={cn(
-                    "mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums",
-                    !featured && "text-[var(--text-primary)]",
+                    "font-medium capitalize",
+                    TONES[priority.tone].text,
                   )}
                 >
-                  {num.format(counts[entry.key])}
+                  {priority.key}
                 </span>
+                <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                  {priority.count}
+                </span>
+              </span>
+              <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--border-soft)]">
                 <span
                   className={cn(
-                    "mt-2 text-xs font-medium",
-                    featured ? "text-white/80" : TONES[entry.tone].text,
+                    "block h-full rounded-full",
+                    TONES[priority.tone].solid,
                   )}
-                >
-                  {entry.key === "all"
-                    ? "Across all statuses"
-                    : entry.key === "pending"
-                      ? "Open deliverables"
-                      : entry.key === "overdue"
-                        ? "Needs attention"
-                        : entry.key === "today"
-                          ? "Due today"
-                          : "Finished deliverables"}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+                  style={{
+                    width: `${counts.pending ? (priority.count / counts.pending) * 100 : 0}%`,
+                  }}
+                />
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
-    </div>
+    </section>
   );
 }
+
 export function TasksSkeleton() {
   return (
     <div aria-busy="true" className="flex flex-col gap-6">
@@ -131,17 +124,7 @@ export function TasksSkeleton() {
         Loading sales tasks
       </span>
       <div className="@container">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] @5xl:grid-cols-5">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div
-              key={i}
-              className={cn(
-                "skeleton h-32",
-                i === 4 && "col-span-2 @5xl:col-span-1",
-              )}
-            />
-          ))}
-        </div>
+        <div className="skeleton h-40 rounded-xl @xl:h-24" />
       </div>
       <Panel title="Task queue" style="tasks">
         <div className="skeleton mb-4 h-10 rounded-lg" />
@@ -181,7 +164,9 @@ function TaskRow({
             month: "short",
             year: day.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined,
           })
-        : "No due date";
+        : task.due_date
+          ? "Date unavailable"
+          : "No due date";
   const overdueDays = Math.round(
     (Date.parse(today) - Date.parse(day)) / 86_400_000,
   );

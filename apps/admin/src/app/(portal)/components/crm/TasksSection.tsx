@@ -231,8 +231,14 @@ export default function TasksSection() {
       ) : (
         <>
           <TasksSummary
+            tasks={items}
+            onPriority={(value) => {
+              setSearch("");
+              setPriority(value);
+              setBucket("pending");
+              resetPins();
+            }}
             counts={counts}
-            bucket={bucket}
             onBucket={selectBucket}
           />
           {lookupError && (

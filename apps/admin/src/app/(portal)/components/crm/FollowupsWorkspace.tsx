@@ -1,24 +1,19 @@
 "use client";
 
 import {
-  Bell,
   CalendarClock,
   Check,
-  CheckCircle2,
-  Clock,
   Mail,
   MessageCircle,
   Pencil,
   Phone,
   Search,
   Trash2,
-  Users,
 } from "lucide-react";
 import { cn } from "@uniex/shared-ui";
 import type { CRMFollowUp } from "@/lib/api";
 import {
   FilterChip,
-  IconChip,
   num,
   Panel,
   PanelEmpty,
@@ -57,79 +52,90 @@ export function FollowupsSummary({
   onBucket: (bucket: FollowupBucket) => void;
   today: string;
 }) {
-  const icons = [Users, Bell, CalendarClock, Clock, CheckCircle2];
-  const completedToday = items.filter((item) => doneToday(item, today)).length;
+  const completed = items.filter((item) => doneToday(item, today)).length;
+  const next = items
+    .filter(
+      (item) =>
+        item.status !== "completed" &&
+        item.status !== "cancelled" &&
+        dueDay(item) >= today,
+    )
+    .sort(
+      (a, b) =>
+        followupDate(a.due_date).getTime() - followupDate(b.due_date).getTime(),
+    )[0];
+  const date = new Date(`${today}T12:00:00`).toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  });
   return (
     <div className="@container">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
-        {buckets.slice(0, 5).map((entry, index) => {
-          const featured = entry.key === "completed";
-          const Icon = icons[index];
-          return (
-            <li
-              key={entry.key}
-              className={featured ? "col-span-2 @5xl:col-span-1" : ""}
+      <section
+        aria-label="Daily follow-up briefing"
+        className="grid gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 @xl:grid-cols-[auto_minmax(0,1fr)]"
+      >
+        <div className="@xl:border-r @xl:border-[var(--border-default)] @xl:pr-6">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+            Today&apos;s agenda
+          </p>
+          <button
+            type="button"
+            aria-pressed={bucket === "today"}
+            onClick={() => onBucket("today")}
+            className="mt-1 rounded-md text-left text-lg font-semibold text-[var(--text-primary)] hover:underline"
+          >
+            {date}
+          </button>
+          <p className="mt-1 text-xs text-[var(--text-subtle)]">
+            {counts.today} due today · {completed} finished today
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col justify-between gap-2">
+          <button
+            type="button"
+            aria-pressed={bucket === "overdue"}
+            onClick={() => onBucket("overdue")}
+            className={cn(
+              "self-start rounded-md px-2 py-1 text-xs font-medium",
+              counts.overdue
+                ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                : "bg-[var(--bg-hover)] text-[var(--text-subtle)]",
+            )}
+          >
+            {counts.overdue
+              ? `${counts.overdue} overdue · Review missed reminders`
+              : "No overdue reminders"}
+          </button>
+          {next ? (
+            <button
+              type="button"
+              onClick={() =>
+                onBucket(dueDay(next) === today ? "today" : "upcoming")
+              }
+              className="min-w-0 rounded-md text-left hover:bg-[var(--bg-hover)]"
             >
-              <button
-                type="button"
-                aria-pressed={bucket === entry.key}
-                onClick={() => onBucket(entry.key)}
-                className={cn(
-                  "flex h-full w-full flex-col px-4 py-4 text-left transition-colors focus-visible:relative focus-visible:z-10",
-                  featured
-                    ? "bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white hover:brightness-110"
-                    : cn(
-                        TONES[entry.tone].tint,
-                        "hover:brightness-95 dark:hover:brightness-125",
-                      ),
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      "text-[11px] font-semibold uppercase tracking-wide",
-                      featured ? "text-white/80" : "text-[var(--text-subtle)]",
-                    )}
-                  >
-                    {entry.key === "all" ? "Scheduled" : entry.label}
-                  </span>
-                  {featured ? (
-                    <span className="flex size-8 items-center justify-center rounded-lg bg-white/20">
-                      <Icon size={16} aria-hidden="true" />
-                    </span>
-                  ) : (
-                    <IconChip icon={Icon} tone={entry.tone} />
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums",
-                    !featured && "text-[var(--text-primary)]",
-                  )}
-                >
-                  {num.format(counts[entry.key])}
-                </span>
-                <span
-                  className={cn(
-                    "mt-2 text-xs font-medium",
-                    featured ? "text-white/80" : TONES[entry.tone].text,
-                  )}
-                >
-                  {featured
-                    ? `${num.format(completedToday)} done today`
-                    : entry.key === "all"
-                      ? "Across all statuses"
-                      : entry.key === "overdue"
-                        ? "Needs attention"
-                        : entry.key === "today"
-                          ? "Due today"
-                          : "Plan ahead"}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+              <span className="text-[11px] text-[var(--text-subtle)]">
+                Next reminder ·{" "}
+                {dueDay(next) === today
+                  ? "Today"
+                  : followupDate(next.due_date).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                {next.due_time ? ` at ${next.due_time.slice(0, 5)}` : ""}
+              </span>
+              <span className="mt-0.5 block break-words text-[13px] font-medium text-[var(--text-primary)]">
+                {next.title}
+              </span>
+            </button>
+          ) : (
+            <p className="text-[13px] text-[var(--text-subtle)]">
+              No upcoming reminders. Schedule another conversation when needed.
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -141,17 +147,7 @@ export function FollowupsSkeleton() {
         Loading follow-ups
       </span>
       <div className="@container">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] @5xl:grid-cols-5">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div
-              key={i}
-              className={cn(
-                "skeleton h-32",
-                i === 4 && "col-span-2 @5xl:col-span-1",
-              )}
-            />
-          ))}
-        </div>
+        <div className="skeleton h-44 rounded-xl @xl:h-28" />
       </div>
       <Panel title="Work queue" style="followups">
         <div className="skeleton mb-4 h-10 rounded-lg" />

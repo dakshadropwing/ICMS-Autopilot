@@ -11,7 +11,7 @@ import {
 import {
   validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode
 } from '@/lib/validation';
-import PageIntro from '../PageIntro';
+import { Button } from '@uniex/shared-ui';
 import PortalModal from '../PortalModal';
 
 interface QuotationsSectionProps {
@@ -368,30 +368,30 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageIntro
-        icon={FileText}
-        title="Quotations & Margin Verification"
-        description="Verify vendor tariffs, fuel surcharges, 18% GST, gross margins, and protection compliance before sending quotes to customers or converting into active bookings."
-        stat={`${quotes.length} total quotes`}
-        actions={
-          <>
-            {successMsg && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-700">
-                <CheckCircle2 size={13} /> {successMsg}
-                <button onClick={() => setSuccessMsg('')} className="ml-1 text-emerald-500 hover:text-emerald-700"><X size={12} /></button>
-              </div>
-            )}
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="btn-primary"
-            >
-              <Plus size={15} />
-              <span>New Quotation</span>
-            </button>
-          </>
-        }
-      />
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold text-[var(--text-primary)]">Quotations</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)]">Review pricing and margins before sending or booking.</p>
+          <p className="mt-2 text-xs text-[var(--text-secondary)]">
+            {quotes.filter(quote => quote.status.toLowerCase() === 'requested').length} awaiting review
+            {' · '}{quotes.filter(quote => quote.status.toLowerCase() === 'sent').length} sent to customers
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {successMsg && (
+            <div role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+              <CheckCircle2 size={13} aria-hidden="true" />{successMsg}
+              <button type="button" aria-label="Dismiss success message" onClick={() => setSuccessMsg('')} className="rounded-md p-1">
+                <X size={12} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <Button variant="primary" className="btn-compact" onClick={() => setShowCreateModal(true)}>
+            <Plus size={14} aria-hidden="true" />New Quotation
+          </Button>
+        </div>
+      </header>
 
       {/* Filter Tabs & Search Bar */}
       <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4">
