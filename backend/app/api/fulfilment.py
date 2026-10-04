@@ -67,6 +67,13 @@ class CashOtpRequestOut(BaseModel):
     resends_remaining: int
 
 
+
+class CompletePickupIn(BaseModel):
+    actual_weight: Optional[float] = None
+    package_photo_url: Optional[str] = None
+    scale_photo_url: Optional[str] = None
+    notes: Optional[str] = None
+
 class CompletePickupOut(BaseModel):
     shipment_id: int
     booking_number: str
@@ -655,6 +662,7 @@ def verify_cash_otp(
 @router.post("/{shipment_id}/complete-pickup", response_model=CompletePickupOut)
 def complete_pickup(
     shipment_id: int,
+    body: Optional[CompletePickupIn] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
@@ -715,6 +723,17 @@ def complete_pickup(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cash must be collected and verified via Cash OTP before completing pickup.",
             )
+
+    # Apply submitted details
+    if body:
+        if body.actual_weight:
+            shipment.actual_weight = body.actual_weight
+        if body.package_photo_url:
+            shipment.package_photo_url = body.package_photo_url
+        if body.scale_photo_url:
+            shipment.scale_photo_url = body.scale_photo_url
+        if body.notes:
+            shipment.notes = body.notes
 
     # Atomic state transition
     shipment.status = "picked_up"

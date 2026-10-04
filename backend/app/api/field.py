@@ -442,6 +442,13 @@ def mark_hub_inward(
         shipment.hub_id = target_hub_id
     if req.actual_weight is not None and req.actual_weight > 0:
         shipment.actual_weight = req.actual_weight
+    if req.photo_data:
+        # Assuming photo_data is a URL or base64. In a real app we'd upload base64 to S3.
+        # Here we just save it so it's viewable.
+        shipment.package_photo_url = req.photo_data
+    if req.hub_notes:
+        shipment.notes = req.hub_notes
+        
     shipment.updated_at = datetime.datetime.utcnow()
 
     desc_parts = []
