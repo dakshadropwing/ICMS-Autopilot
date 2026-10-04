@@ -82,6 +82,7 @@ const NAV_CATEGORIES = [
     items: [
       { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
       { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
+            { href: '/package-categories', label: 'Package Categories', icon: Package, roles: ['operations', 'admin', 'superadmin'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
             { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
             { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },

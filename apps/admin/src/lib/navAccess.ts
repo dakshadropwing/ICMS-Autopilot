@@ -51,6 +51,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
     const allowedPrefixes = [
       '/',
       '/shipments',
+      '/package-categories',
       '/booking',
       
       '/pickup-ops',
@@ -97,6 +98,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/pricing',
       '/analytics',
       '/shipments',
+      '/package-categories',
       '/manifest',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));

@@ -85,6 +85,12 @@ function CreateBookingInner() {
   const [options, setOptions] = useState<CourierOption[]>([]);
   const [selectedOption, setSelectedOption] = useState<CourierOption | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState('');
+  const [categories, setCategories] = useState<{code: string, label: string}[]>([]);
+  useEffect(() => {
+    adminApi.getPackageCategories(true).then(data => {
+      if (Array.isArray(data)) setCategories(data);
+    }).catch(console.error);
+  }, []);
 
   // Clear specific field error when user modifies that field
   const updateField = (field: string, value: string) => {

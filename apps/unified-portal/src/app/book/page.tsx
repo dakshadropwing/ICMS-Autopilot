@@ -2244,8 +2244,8 @@ function BookContent() {
                             className={INPUT_VALID}
                             required
                           >
-                            {CATEGORIES.map(cat => (
-                              <option key={cat.id} value={cat.id}>
+                            {categories.map(cat => (
+                              <option key={cat.code} value={cat.code}>
                                 {cat.label}
                               </option>
                             ))}
