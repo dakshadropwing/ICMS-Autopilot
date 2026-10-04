@@ -60,7 +60,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
       {/* The bar is decorative; this line carries the same meaning as text so
           strength is never conveyed by colour alone. */}
       <p className="mt-1.5 text-[11px]" aria-live="polite">
-        <span className={`font-semibold uppercase tracking-wider ${STRENGTH_TEXT[score]}`}>
+        <span className={`font-medium uppercase tracking-wider ${STRENGTH_TEXT[score]}`}>
           {STRENGTH_LABELS[score]}
         </span>
         {score < 3 && <span className="ml-1 text-ink-muted">{advice}</span>}
@@ -164,7 +164,7 @@ function RegisterContent() {
     [form, passwordScore, register, router, redirectUrl]
   );
 
-  const labelClass = 'mb-2 block text-xs font-semibold uppercase tracking-wider text-ink-soft';
+  const labelClass = 'mb-2 block text-xs font-medium uppercase tracking-wider text-ink-soft';
   const iconClass =
     'pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted';
   const toggleClass =
@@ -191,8 +191,8 @@ function RegisterContent() {
               <Logo size="md" variant="light" />
             </Link>
             <p className="eyebrow mb-2 justify-center text-emerald-300">Join UniEx</p>
-            <h1 className="mb-2 text-3xl font-bold tracking-tight text-white">Create account</h1>
-            <p className="text-xs font-medium text-emerald-100/80">
+            <h1 className="mb-2 text-3xl font-medium tracking-tight text-white">Create account</h1>
+            <p className="text-xs font-normal text-emerald-100/80">
               Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.
             </p>
           </div>
@@ -201,7 +201,7 @@ function RegisterContent() {
             {error && (
               <div
                 role="alert"
-                className="mb-5 flex items-start gap-2 rounded-md bg-red-50 p-3 text-xs font-medium text-red-800"
+                className="mb-5 flex items-start gap-2 rounded-md bg-red-50 p-3 text-xs font-normal text-red-800"
               >
                 <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
@@ -354,7 +354,7 @@ function RegisterContent() {
                   <p
                     id="reg-confirm-state"
                     aria-live="polite"
-                    className={`mt-1.5 flex items-center gap-1 text-[11px] font-medium ${
+                    className={`mt-1.5 flex items-center gap-1 text-[11px] font-normal ${
                       passwordsMatch ? 'text-brand' : 'text-red-600'
                     }`}
                   >
@@ -378,11 +378,11 @@ function RegisterContent() {
                 />
                 <span className="text-xs leading-relaxed text-ink-soft">
                   I agree to the{' '}
-                  <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
+                  <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
                     Terms of Service
                   </Link>{' '}
                   and{' '}
-                  <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
+                  <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
                     Privacy Policy
                   </Link>
                   .
@@ -392,7 +392,7 @@ function RegisterContent() {
               <button
                 type="submit"
                 disabled={loading || !agreed || passwordsMatch === false}
-                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-semibold text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? (
                   <>
@@ -409,7 +409,7 @@ function RegisterContent() {
               Already have an account?{' '}
               <Link
                 href={redirectUrl ? `/login?redirect=${encodeURIComponent(redirectUrl)}` : "/login"}
-                className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
               >
                 Sign in
                 <ArrowRight size={12} aria-hidden="true" />

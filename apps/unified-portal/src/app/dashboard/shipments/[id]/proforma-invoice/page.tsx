@@ -104,7 +104,7 @@ export default function ShipmentProformaInvoicePage() {
           <Loader2 size={24} className="animate-spin text-brand" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-semibold text-slate-900">Generating Official Performa Invoice…</p>
+          <p className="text-sm font-medium text-slate-900">Generating Official Performa Invoice…</p>
           <p className="text-xs text-slate-500 mt-1">Preparing customs clearance format with live shipment details</p>
         </div>
       </div>
@@ -118,12 +118,12 @@ export default function ShipmentProformaInvoicePage() {
           <AlertTriangle size={24} className="text-rose-600" />
         </div>
         <div className="text-center max-w-sm">
-          <p className="text-sm font-semibold text-slate-900 mb-1">Performa Invoice Unavailable</p>
+          <p className="text-sm font-medium text-slate-900 mb-1">Performa Invoice Unavailable</p>
           <p className="text-xs text-slate-500 leading-relaxed">{error}</p>
         </div>
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer"
         >
           <ArrowLeft size={14} /> Go back
         </button>

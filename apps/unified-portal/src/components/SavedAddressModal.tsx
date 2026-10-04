@@ -144,7 +144,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
         >
           <X size={18} />
         </button>
-        <h3 className="text-lg font-bold text-ink mb-1">
+        <h3 className="text-lg font-medium text-ink mb-1">
           Save {form.address_type === 'receiver' ? 'Receiver Address (Delivery)' : 'Sender Address (Pickup)'}
         </h3>
         <p className="text-xs text-ink-soft mb-4">Save address details for 1-click booking autofill.</p>
@@ -154,7 +154,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
           <button
             type="button"
             onClick={() => setForm(f => ({ ...f, address_type: 'sender', country: 'India', label: f.label === 'Recipient' ? 'Home' : f.label }))}
-            className={`py-2 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`py-2 px-3 rounded-md text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               form.address_type === 'sender' ? 'bg-white text-emerald-800 shadow-xs' : 'text-gray-600 hover:text-ink'
             }`}
           >
@@ -163,7 +163,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
           <button
             type="button"
             onClick={() => setForm(f => ({ ...f, address_type: 'receiver', country: f.country === 'India' ? 'United States' : f.country, label: f.label === 'Home' ? 'Recipient' : f.label }))}
-            className={`py-2 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`py-2 px-3 rounded-md text-xs font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               form.address_type === 'receiver' ? 'bg-white text-blue-800 shadow-xs' : 'text-gray-600 hover:text-ink'
             }`}
           >
@@ -172,26 +172,26 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
         </div>
 
         {error && (
-          <div className="p-3 mb-3 rounded-md text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+          <div className="p-3 mb-3 rounded-md text-xs font-medium bg-red-50 text-red-700 border border-red-200">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-ink-soft mb-1">Label</label>
+            <label className="block text-xs font-medium text-ink-soft mb-1">Label</label>
             <input
               type="text"
               placeholder={form.address_type === 'receiver' ? 'e.g. London Office, Client HQ, Relative Home' : 'e.g. Home, Office, Chennai Warehouse'}
               value={form.label}
               onChange={e => setForm({ ...form, label: e.target.value })}
-              className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink"
+              className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink"
             />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-bold text-ink-soft mb-1">
+              <label className="block text-xs font-medium text-ink-soft mb-1">
                 {form.address_type === 'receiver' ? 'Receiver Full Name *' : 'Sender Full Name *'}
               </label>
               <input
@@ -199,37 +199,37 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
                 required
                 value={form.full_name}
                 onChange={e => setForm({ ...form, full_name: e.target.value })}
-                className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink"
+                className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-ink-soft mb-1">Phone Number</label>
+              <label className="block text-xs font-medium text-ink-soft mb-1">Phone Number</label>
               <input
                 type="text"
                 value={form.phone || ''}
                 onChange={e => setForm({ ...form, phone: e.target.value })}
                 placeholder={form.address_type === 'receiver' ? '+1 415 555 2671' : '9876543210'}
-                className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink"
+                className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-ink-soft mb-1">Address Line 1 *</label>
+            <label className="block text-xs font-medium text-ink-soft mb-1">Address Line 1 *</label>
             <input
               type="text"
               required
               placeholder="Street address, apartment, suite"
               value={form.address_line1}
               onChange={e => setForm({ ...form, address_line1: e.target.value })}
-              className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink"
+              className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink"
             />
           </div>
 
           <div className="grid sm:grid-cols-3 gap-2">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider">
+                <label className="block text-xs font-medium text-ink-soft uppercase tracking-wider">
                   {form.address_type === 'receiver' ? 'Postal / ZIP Code *' : 'Pincode *'}
                 </label>
                 {pincodeLoading && <Loader2 size={11} className="animate-spin text-brand" />}
@@ -241,19 +241,19 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
                 placeholder={form.address_type === 'receiver' ? 'e.g. 10001' : 'e.g. 600032'}
                 value={form.pincode || ''}
                 onChange={e => handlePincodeChange(e.target.value)}
-                className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink"
+                className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink"
               />
               {pincodeResolvedMsg && (
-                <p className="text-[10px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
+                <p className="text-[10px] text-emerald-700 font-medium mt-1 flex items-center gap-1">
                   <CheckCircle2 size={10} /> {pincodeResolvedMsg}
                 </p>
               )}
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider">City *</label>
+                <label className="block text-xs font-medium text-ink-soft uppercase tracking-wider">City *</label>
                 {Boolean(pincodeResolvedMsg && form.city) && (
-                  <span className="text-[10px] text-gray-400 font-medium flex items-center gap-0.5">
+                  <span className="text-[10px] text-gray-400 font-normal flex items-center gap-0.5">
                     <Lock size={10} /> Locked
                   </span>
                 )}
@@ -266,7 +266,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
                   placeholder={form.address_type === 'receiver' ? 'e.g. New York' : 'e.g. Chennai'}
                   value={form.city}
                   onChange={e => setForm({ ...form, city: e.target.value })}
-                  className={`w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink ${
+                  className={`w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink ${
                     pincodeResolvedMsg && form.city && form.address_type === 'sender' ? 'bg-gray-50 text-gray-700 cursor-not-allowed pr-8' : ''
                   }`}
                 />
@@ -277,9 +277,9 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider">State *</label>
+                <label className="block text-xs font-medium text-ink-soft uppercase tracking-wider">State *</label>
                 {Boolean(pincodeResolvedMsg && form.state) && (
-                  <span className="text-[10px] text-gray-400 font-medium flex items-center gap-0.5">
+                  <span className="text-[10px] text-gray-400 font-normal flex items-center gap-0.5">
                     <Lock size={10} /> Locked
                   </span>
                 )}
@@ -292,7 +292,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
                   placeholder={form.address_type === 'receiver' ? 'e.g. NY' : 'e.g. Tamil Nadu'}
                   value={form.state || ''}
                   onChange={e => setForm({ ...form, state: e.target.value })}
-                  className={`w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink ${
+                  className={`w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink ${
                     pincodeResolvedMsg && form.state && form.address_type === 'sender' ? 'bg-gray-50 text-gray-700 cursor-not-allowed pr-8' : ''
                   }`}
                 />
@@ -304,13 +304,13 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-ink-soft mb-1">Country</label>
+            <label className="block text-xs font-medium text-ink-soft mb-1">Country</label>
             <input
               type="text"
               value={form.country}
               onChange={e => setForm({ ...form, country: e.target.value })}
               placeholder={form.address_type === 'receiver' ? 'e.g. United States, United Kingdom' : 'India'}
-              className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-semibold text-ink"
+              className="w-full border-2 border-hairline rounded-md px-4 py-1.5 text-sm font-medium text-ink"
             />
           </div>
 
@@ -322,7 +322,7 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
               onChange={e => setForm({ ...form, is_default: e.target.checked })}
               className="w-4 h-4 text-brand rounded accent-brand"
             />
-            <label htmlFor="save_addr_is_default" className="text-xs font-semibold text-ink">Set as default address</label>
+            <label htmlFor="save_addr_is_default" className="text-xs font-medium text-ink">Set as default address</label>
           </div>
 
           <div className="pt-3 flex gap-2">

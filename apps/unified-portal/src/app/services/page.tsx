@@ -131,13 +131,13 @@ export default function ServicesPage() {
             className="max-w-2xl"
           >
             <motion.div variants={staggerItem}>
-              <span className="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5">
+              <span className="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-emerald-300 text-xs font-medium uppercase tracking-widest px-4 py-1.5 rounded-full mb-5">
                 <Plane size={13} className="text-emerald-300" />
                 International Courier &amp; Cargo Services
               </span>
             </motion.div>
 
-            <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight mb-5">
+            <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-6xl font-medium leading-[1.05] tracking-tight mb-5">
               International Shipping,<br />
               <span className="text-[var(--accent-gold)]">Built Around Your Needs.</span>
             </motion.h1>
@@ -153,7 +153,7 @@ export default function ServicesPage() {
               </Link>
               <Link
                 href="/contact"
-                className="inline-flex items-center gap-2 border border-white/30 hover:border-white/60 text-white font-semibold px-6 py-3 rounded-xl text-sm transition-all bg-white/5 hover:bg-white/10"
+                className="inline-flex items-center gap-2 border border-white/30 hover:border-white/60 text-white font-medium px-6 py-3 rounded-xl text-sm transition-all bg-white/5 hover:bg-white/10"
               >
                 <Phone size={15} /> Talk to Our Team
               </Link>
@@ -170,7 +170,7 @@ export default function ServicesPage() {
               <a
                 key={s.id}
                 href={`#${s.id}`}
-                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-ink-soft hover:text-brand hover:bg-brand-light whitespace-nowrap transition-all shrink-0"
+                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-ink-soft hover:text-brand hover:bg-brand-light whitespace-nowrap transition-all shrink-0"
               >
                 <s.Icon size={15} strokeWidth={2} />
                 {s.shortTitle || s.title}
@@ -209,7 +209,7 @@ export default function ServicesPage() {
                   <div className={`absolute inset-0 bg-gradient-to-br ${srv.accent} opacity-30`} />
                   {/* Tag overlay */}
                   <div className="absolute top-4 left-4">
-                    <span className={`text-xs font-bold px-3 py-1.5 rounded-full shadow ${srv.tagColor}`}>
+                    <span className={`text-xs font-medium px-3 py-1.5 rounded-full shadow ${srv.tagColor}`}>
                       {srv.tag}
                     </span>
                   </div>
@@ -217,7 +217,7 @@ export default function ServicesPage() {
                   <div className="absolute bottom-0 left-0 right-0 bg-black/60 backdrop-blur-sm px-5 py-3">
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {srv.highlights.map((h) => (
-                        <span key={h} className="text-[11px] font-semibold text-white/90">· {h}</span>
+                        <span key={h} className="text-[11px] font-medium text-white/90">· {h}</span>
                       ))}
                     </div>
                   </div>
@@ -226,16 +226,16 @@ export default function ServicesPage() {
                 {/* Content */}
                 <div>
                   <div className="flex items-center gap-3 mb-4">
-                    <span className="text-[10px] font-black text-brand bg-brand-light border border-[#C6E6C9] px-3 py-1 rounded-full uppercase tracking-widest">
+                    <span className="text-[10px] font-semibold text-brand bg-brand-light border border-[#C6E6C9] px-3 py-1 rounded-full uppercase tracking-widest">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <div className="w-9 h-9 rounded-xl bg-brand-light text-brand flex items-center justify-center shrink-0">
                       <srv.Icon size={18} strokeWidth={2} />
                     </div>
-                    <p className="text-xs font-bold text-brand uppercase tracking-wider">{srv.subtitle}</p>
+                    <p className="text-xs font-medium text-brand uppercase tracking-wider">{srv.subtitle}</p>
                   </div>
 
-                  <h2 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight mb-3 leading-tight">
+                  <h2 className="text-3xl sm:text-4xl font-medium text-ink tracking-tight mb-3 leading-tight">
                     {srv.title}
                   </h2>
 
@@ -250,7 +250,7 @@ export default function ServicesPage() {
                         <div className="w-8 h-8 rounded-lg bg-brand-light text-brand flex items-center justify-center shrink-0">
                           <FIcon size={15} strokeWidth={2.5} />
                         </div>
-                        <span className="text-sm font-semibold text-ink">{text}</span>
+                        <span className="text-sm font-medium text-ink">{text}</span>
                       </div>
                     ))}
                   </div>
@@ -280,10 +280,10 @@ export default function ServicesPage() {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-xs font-bold text-brand uppercase tracking-widest bg-brand-light px-4 py-1.5 rounded-full border border-[#C6E6C9]">
+            <span className="text-xs font-medium text-brand uppercase tracking-widest bg-brand-light px-4 py-1.5 rounded-full border border-[#C6E6C9]">
               Simple Process
             </span>
-            <h2 className="text-3xl sm:text-4xl font-bold text-ink mt-4 mb-2 tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-medium text-ink mt-4 mb-2 tracking-tight">
               How Booking Works
             </h2>
             <p className="text-ink-soft text-sm">From quote to doorstep — four easy steps.</p>
@@ -309,8 +309,8 @@ export default function ServicesPage() {
                 <div className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center mb-5 shadow">
                   <st.Icon size={18} strokeWidth={2} />
                 </div>
-                <span className="text-[10px] font-bold text-brand uppercase tracking-widest mb-1 block">Step {st.step}</span>
-                <h4 className="text-base font-bold text-ink mb-2">{st.title}</h4>
+                <span className="text-[10px] font-medium text-brand uppercase tracking-widest mb-1 block">Step {st.step}</span>
+                <h4 className="text-base font-medium text-ink mb-2">{st.title}</h4>
                 <p className="text-sm text-ink-soft leading-relaxed">{st.desc}</p>
               </motion.div>
             ))}
@@ -323,7 +323,7 @@ export default function ServicesPage() {
       <section className="bg-[#0A1D0D] py-14 fx fx-dark-dots">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
-            <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3 tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-medium text-white mb-3 tracking-tight">
               Ready to ship internationally?
             </h2>
             <p className="text-emerald-100/70 text-base mb-8 max-w-xl mx-auto">
@@ -335,7 +335,7 @@ export default function ServicesPage() {
               </Link>
               <Link
                 href="/contact"
-                className="inline-flex items-center gap-2 border border-white/30 hover:border-white/60 text-white font-semibold px-8 py-4 rounded-xl text-base transition-all bg-white/5 hover:bg-white/10"
+                className="inline-flex items-center gap-2 border border-white/30 hover:border-white/60 text-white font-medium px-8 py-4 rounded-xl text-base transition-all bg-white/5 hover:bg-white/10"
               >
                 <Phone size={16} /> Talk to an Expert
               </Link>

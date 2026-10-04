@@ -289,13 +289,13 @@ function LoginContent() {
   const isLocked =
     error.toLowerCase().includes('locked') || error.toLowerCase().includes('429');
 
-  const labelClass = 'mb-2 block text-xs font-semibold uppercase tracking-wider text-ink-soft';
+  const labelClass = 'mb-2 block text-xs font-medium uppercase tracking-wider text-ink-soft';
   const iconClass = 'pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted';
   const toggleClass =
     'absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:text-ink';
 
   const primaryButtonClass =
-    'flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:opacity-50';
+    'flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:opacity-50';
 
   const submitLabel = (busy: string, idle: string, Icon: typeof ArrowRight) =>
     loading ? (
@@ -339,7 +339,7 @@ function LoginContent() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-100/70 transition-colors hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-normal text-emerald-100/70 transition-colors hover:text-white"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             Back to site
@@ -348,7 +348,7 @@ function LoginContent() {
 
         <div className="my-10 max-w-md lg:my-0">
           <p className="eyebrow mb-3 text-emerald-300">Trusted logistics partner</p>
-          <h2 className="text-3xl font-bold leading-[1.15] tracking-tight sm:text-[2.5rem]">
+          <h2 className="text-3xl font-medium leading-[1.15] tracking-tight sm:text-[2.5rem]">
             Ship anywhere.
             <br />
             <span className="gradient-text-accent">Track everything.</span>
@@ -361,7 +361,7 @@ function LoginContent() {
           <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-white/12 pt-6">
             {PROOF.map((item) => (
               <div key={item.label}>
-                <dt className="text-xl font-bold tabular-nums text-white sm:text-2xl">{item.value}</dt>
+                <dt className="text-xl font-medium tabular-nums text-white sm:text-2xl">{item.value}</dt>
                 <dd className="mt-1 text-[11px] leading-snug text-emerald-100/60">
                   {item.label}
                 </dd>
@@ -371,12 +371,12 @@ function LoginContent() {
         </div>
 
         <div>
-          <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-100/50">
+          <p className="mb-3 text-[11px] font-normal uppercase tracking-[0.18em] text-emerald-100/50">
             Carrier partners
           </p>
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {CARRIERS.map((carrier) => (
-              <li key={carrier} className="text-sm font-semibold text-emerald-100/80">
+              <li key={carrier} className="text-sm font-medium text-emerald-100/80">
                 {carrier}
               </li>
             ))}
@@ -394,21 +394,21 @@ function LoginContent() {
               <button
                 type="button"
                 onClick={() => setView('login')}
-                className="mb-5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink"
+                className="mb-5 flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink"
               >
                 <ArrowLeft size={14} aria-hidden="true" />
                 Back to sign in
               </button>
               <div className="mb-7">
                 <p className="eyebrow mb-2">Account recovery</p>
-                <h1 className="text-3xl font-bold tracking-tight text-ink">Reset password</h1>
-                <p className="mt-1.5 text-sm font-medium text-ink-soft">
+                <h1 className="text-3xl font-medium tracking-tight text-ink">Reset password</h1>
+                <p className="mt-1.5 text-sm font-normal text-ink-soft">
                   Enter your account email. We&apos;ll send a 12-character reset code.
                 </p>
               </div>
 
               {fpError && (
-                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-medium text-red-800">
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-normal text-red-800">
                   <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{fpError}</span>
                 </div>
@@ -446,7 +446,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => setView('reset')}
-                  className="font-semibold text-brand hover:underline"
+                  className="font-medium text-brand hover:underline"
                 >
                   Enter it here
                 </button>
@@ -460,24 +460,24 @@ function LoginContent() {
               <button
                 type="button"
                 onClick={() => setView('forgot')}
-                className="mb-5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink"
+                className="mb-5 flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink"
               >
                 <ArrowLeft size={14} aria-hidden="true" />
                 Back
               </button>
               <div className="mb-7">
                 <p className="eyebrow mb-2">Account recovery</p>
-                <h1 className="text-3xl font-bold tracking-tight text-ink">Set new password</h1>
+                <h1 className="text-3xl font-medium tracking-tight text-ink">Set new password</h1>
               </div>
 
               {fpMsg && (
-                <div role="status" className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
+                <div role="status" className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-normal text-emerald-900">
                   <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{fpMsg}</span>
                 </div>
               )}
               {fpError && (
-                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-medium text-red-800">
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-normal text-red-800">
                   <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{fpError}</span>
                 </div>
@@ -574,8 +574,8 @@ function LoginContent() {
           <>
           <div className="mb-7">
             <p className="eyebrow mb-2">Welcome back</p>
-            <h1 className="text-3xl font-bold tracking-tight text-ink">Sign in</h1>
-            <p className="mt-1.5 text-sm font-medium text-ink-soft">
+            <h1 className="text-3xl font-medium tracking-tight text-ink">Sign in</h1>
+            <p className="mt-1.5 text-sm font-normal text-ink-soft">
               Access your shipments, wallet and documents.
             </p>
           </div>
@@ -601,7 +601,7 @@ function LoginContent() {
                   setError('');
                   setSuccessMsg('');
                 }}
-                className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-sm text-xs font-semibold transition-colors ${
+                className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-sm text-xs font-medium transition-colors ${
                   loginMethod === value
                     ? 'bg-white text-ink shadow-sm'
                     : 'text-ink-soft hover:text-ink'
@@ -616,7 +616,7 @@ function LoginContent() {
           {error && (
             <div
               role="alert"
-              className={`mb-4 flex flex-col gap-2 rounded-md p-3.5 text-xs font-medium ${
+              className={`mb-4 flex flex-col gap-2 rounded-md p-3.5 text-xs font-normal ${
                 isLocked ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-red-50 text-red-800'
               }`}
             >
@@ -631,7 +631,7 @@ function LoginContent() {
                       ...(redirectUrl ? { redirect: redirectUrl } : {}),
                       ...(phone ? { phone: phone.trim() } : {}),
                     }).toString()}`}
-                    className="inline-flex items-center gap-1.5 font-bold underline decoration-2 underline-offset-2 text-brand hover:text-brand-dark"
+                    className="inline-flex items-center gap-1.5 font-medium underline decoration-2 underline-offset-2 text-brand hover:text-brand-dark"
                   >
                     Click here to create your account now <ArrowRight size={13} />
                   </Link>
@@ -643,7 +643,7 @@ function LoginContent() {
           {successMsg && (
             <div
               role="status"
-              className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900"
+              className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-normal text-emerald-900"
             >
               <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{successMsg}</span>
@@ -715,7 +715,7 @@ function LoginContent() {
                     setError('');
                     setSuccessMsg('');
                   }}
-                  className="text-xs font-semibold text-brand hover:underline"
+                  className="text-xs font-medium text-brand hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -739,7 +739,7 @@ function LoginContent() {
                     </label>
                     <div className="relative">
                       <span
-                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-ink-soft"
+                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-normal text-ink-soft"
                         aria-hidden="true"
                       >
                         +91
@@ -774,7 +774,7 @@ function LoginContent() {
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
                   {devOtpHint && (
-                    <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+                    <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900">
                       <span>Test code</span>
                       <span className="rounded-sm border border-emerald-300 bg-white px-2.5 py-0.5 font-mono text-sm tracking-widest">
                         {devOtpHint}
@@ -786,7 +786,7 @@ function LoginContent() {
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <label
                         htmlFor="login-otp"
-                        className="block text-xs font-semibold uppercase tracking-wider text-ink-soft"
+                        className="block text-xs font-medium uppercase tracking-wider text-ink-soft"
                       >
                         6 digit code
                       </label>
@@ -797,7 +797,7 @@ function LoginContent() {
                           setOtp('');
                           setDevOtpHint('');
                         }}
-                        className="text-[11px] font-semibold text-brand hover:underline"
+                        className="text-[11px] font-medium text-brand hover:underline"
                       >
                         Change number
                       </button>
@@ -830,7 +830,7 @@ function LoginContent() {
                       <button
                         type="button"
                         onClick={handleSendPhoneOtp}
-                        className="font-semibold text-brand hover:underline"
+                        className="font-medium text-brand hover:underline"
                       >
                         Resend code
                       </button>
@@ -853,7 +853,7 @@ function LoginContent() {
                 Don&apos;t have an account?{' '}
                 <Link
                   href={redirectUrl ? `/register?redirect=${encodeURIComponent(redirectUrl)}` : "/register"}
-                  className="font-semibold text-brand hover:underline"
+                  className="font-medium text-brand hover:underline"
                 >
                   Create an account
                 </Link>

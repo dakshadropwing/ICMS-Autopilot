@@ -185,14 +185,14 @@ export default function HelpCentrePage() {
                     router.push('/');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-200 hover:text-white text-xs font-bold border border-white/15 backdrop-blur-xs transition-all cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-200 hover:text-white text-xs font-medium border border-white/15 backdrop-blur-xs transition-all cursor-pointer shadow-xs"
                 title="Go Back"
               >
                 <ArrowLeft size={14} />
                 <span>Back</span>
               </button>
 
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-medium uppercase tracking-wider">
                 <Sparkles size={13} />
                 <span>UniEx Help &amp; Resource Centre</span>
               </div>
@@ -200,7 +200,7 @@ export default function HelpCentrePage() {
               <div className="w-16 hidden sm:block" />
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+            <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-white">
               How can we help you today?
             </h1>
 
@@ -217,12 +217,12 @@ export default function HelpCentrePage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search tracking, customs rules, rates, prohibited items..."
-                  className="w-full bg-transparent pl-3 pr-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none font-medium"
+                  className="w-full bg-transparent pl-3 pr-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 outline-none font-normal"
                 />
                 {search && (
                   <button
                     onClick={() => setSearch('')}
-                    className="text-xs font-bold text-gray-400 hover:text-gray-700 px-3 py-1.5"
+                    className="text-xs font-medium text-gray-400 hover:text-gray-700 px-3 py-1.5"
                   >
                     Clear
                   </button>
@@ -250,12 +250,12 @@ export default function HelpCentrePage() {
                       <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-xs ${item.iconBg}`}>
                         <Icon size={22} strokeWidth={2} />
                       </div>
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
                         {item.badge}
                       </span>
                     </div>
 
-                    <h3 className="text-base font-extrabold text-gray-900 group-hover:text-[var(--brand-primary,#2C6E35)] transition-colors mb-2">
+                    <h3 className="text-base font-semibold text-gray-900 group-hover:text-[var(--brand-primary,#2C6E35)] transition-colors mb-2">
                       {item.title}
                     </h3>
                     <p className="text-xs text-gray-500 leading-relaxed font-normal mb-6">
@@ -265,7 +265,7 @@ export default function HelpCentrePage() {
 
                   <Link
                     href={item.href}
-                    className="inline-flex items-center gap-2 text-xs font-bold text-[var(--brand-primary,#2C6E35)] group-hover:text-[var(--brand-dark,#1A4A22)] transition-colors pt-3 border-t border-gray-100"
+                    className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-primary,#2C6E35)] group-hover:text-[var(--brand-dark,#1A4A22)] transition-colors pt-3 border-t border-gray-100"
                   >
                     <span>{item.cta}</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
@@ -282,7 +282,7 @@ export default function HelpCentrePage() {
                 <WhatsAppIcon size={24} className="text-emerald-700" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-gray-900">Need Immediate WhatsApp Support?</h3>
+                <h3 className="text-base font-semibold text-gray-900">Need Immediate WhatsApp Support?</h3>
                 <p className="text-xs text-gray-500 mt-0.5">
                   Our operations team responds within 5 minutes for urgent shipments, booking modifications, or pickups.
                 </p>
@@ -294,13 +294,13 @@ export default function HelpCentrePage() {
                 href="https://wa.me/919600879666?text=Hi%20UniEx,%20I%20need%20assistance%20with%20a%20shipment"
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-black shadow-xs transition-all hover:scale-105"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-semibold shadow-xs transition-all hover:scale-105"
               >
                 <WhatsAppIcon size={16} /> Chat on WhatsApp
               </a>
               <Link
                 href="/contact"
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold transition-all"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-medium transition-all"
               >
                 <Phone size={14} /> Call Operations
               </Link>
@@ -314,10 +314,10 @@ export default function HelpCentrePage() {
             <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-gray-200/80 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div>
-                  <h2 className="text-lg font-black text-gray-900">Frequently Asked Questions</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">Frequently Asked Questions</h2>
                   <p className="text-xs text-gray-500 mt-0.5">Quick answers to key shipping and customs inquiries</p>
                 </div>
-                <Link href="/faq" className="text-xs font-bold text-[var(--brand-primary,#2C6E35)] hover:underline flex items-center gap-1">
+                <Link href="/faq" className="text-xs font-medium text-[var(--brand-primary,#2C6E35)] hover:underline flex items-center gap-1">
                   All FAQs <ArrowRight size={12} />
                 </Link>
               </div>
@@ -335,10 +335,10 @@ export default function HelpCentrePage() {
                         className="w-full p-4 text-left flex items-center justify-between gap-3 bg-gray-50/60 hover:bg-gray-50 transition-colors"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                             {faq.category}
                           </span>
-                          <span className="text-xs sm:text-sm font-bold text-gray-900">{faq.q}</span>
+                          <span className="text-xs sm:text-sm font-medium text-gray-900">{faq.q}</span>
                         </div>
                         <ChevronDown
                           size={16}
@@ -353,13 +353,13 @@ export default function HelpCentrePage() {
                             animate={{ height: 'auto', opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
                             transition={{ duration: 0.2 }}
-                            className="p-4 bg-white text-xs text-gray-600 leading-relaxed border-t border-gray-100 font-medium"
+                            className="p-4 bg-white text-xs text-gray-600 leading-relaxed border-t border-gray-100 font-normal"
                           >
                             <p>{faq.a}</p>
                             {faq.href && (
                               <Link
                                 href={faq.href}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand-primary,#2C6E35)] hover:underline mt-2.5"
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand-primary,#2C6E35)] hover:underline mt-2.5"
                               >
                                 Learn more on {faq.category} page <ChevronRight size={12} />
                               </Link>
@@ -376,10 +376,10 @@ export default function HelpCentrePage() {
             {/* Quick Ticket Submission Box */}
             <div className="lg:col-span-5 bg-gradient-to-br from-white to-[#F6FAF6] rounded-3xl p-6 sm:p-8 border border-gray-200/80 shadow-xs space-y-4">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100/60 px-2.5 py-1 rounded-full">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-100/60 px-2.5 py-1 rounded-full">
                   Direct Escalation
                 </span>
-                <h2 className="text-lg font-black text-gray-900 mt-2">Submit a Support Ticket</h2>
+                <h2 className="text-lg font-semibold text-gray-900 mt-2">Submit a Support Ticket</h2>
                 <p className="text-xs text-gray-500 mt-0.5">
                   Send a message directly to our centralized desk. You will receive an email confirmation and live ticket ID.
                 </p>
@@ -390,20 +390,20 @@ export default function HelpCentrePage() {
                   <div className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-sm">
                     <CheckCircle2 size={24} />
                   </div>
-                  <h3 className="text-sm font-bold text-emerald-900">Support Ticket Logged!</h3>
+                  <h3 className="text-sm font-medium text-emerald-900">Support Ticket Logged!</h3>
                   <p className="text-xs text-emerald-700 leading-relaxed">
                     Our team has received your query and will reply via email and in the customer desk shortly.
                   </p>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                     <Link
                       href="/dashboard/support"
-                      className="btn-primary py-2 px-4 text-xs font-bold rounded-xl"
+                      className="btn-primary py-2 px-4 text-xs font-medium rounded-xl"
                     >
                       View Live Support Desk
                     </Link>
                     <button
                       onClick={() => { setSentSuccess(false); setContactMessage(''); }}
-                      className="text-xs font-bold text-emerald-800 underline"
+                      className="text-xs font-medium text-emerald-800 underline"
                     >
                       Send another message
                     </button>
@@ -412,55 +412,55 @@ export default function HelpCentrePage() {
               ) : (
                 <form onSubmit={handleTicketSubmit} className="space-y-3.5 pt-1">
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Your Name</label>
+                    <label className="block text-[11px] font-medium text-gray-700 mb-1">Your Name</label>
                     <input
                       type="text"
                       value={contactName}
                       onChange={e => setContactName(e.target.value)}
                       placeholder="e.g. Rahul Sharma"
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-medium"
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-normal"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Email Address *</label>
+                    <label className="block text-[11px] font-medium text-gray-700 mb-1">Email Address *</label>
                     <input
                       type="email"
                       required
                       value={contactEmail}
                       onChange={e => setContactEmail(e.target.value)}
                       placeholder="you@domain.com"
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-medium"
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-normal"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Subject / AWB Number</label>
+                    <label className="block text-[11px] font-medium text-gray-700 mb-1">Subject / AWB Number</label>
                     <input
                       type="text"
                       value={contactSubject}
                       onChange={e => setContactSubject(e.target.value)}
                       placeholder="e.g. Query on parcel AWB-260920-..."
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-medium"
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-normal"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Message *</label>
+                    <label className="block text-[11px] font-medium text-gray-700 mb-1">Message *</label>
                     <textarea
                       required
                       value={contactMessage}
                       onChange={e => setContactMessage(e.target.value)}
                       placeholder="Describe your question or shipment issue in detail..."
                       rows={3}
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-medium resize-none"
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-normal resize-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={submitting || !contactEmail.trim() || !contactMessage.trim()}
-                    className="w-full py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                    className="w-full py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
                   >
                     {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={14} />}
                     <span>Submit Help Request</span>

@@ -105,8 +105,8 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
               <Warehouse size={18} />
             </div>
             <div>
-              <h3 className="text-base font-black text-[#171A17]">Hub Inward & Handover</h3>
-              <p className="text-xs text-gray-500 font-medium">AWB / Booking #{job.booking_number}</p>
+              <h3 className="text-base font-semibold text-[#171A17]">Hub Inward & Handover</h3>
+              <p className="text-xs text-gray-500 font-normal">AWB / Booking #{job.booking_number}</p>
             </div>
           </div>
           <button
@@ -120,7 +120,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
         {/* Content Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-2">
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700 flex items-start gap-2">
               <AlertTriangle size={15} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -129,20 +129,20 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
           {/* Shipment Meta Card */}
           <div className="grid grid-cols-2 gap-3 p-3.5 bg-gray-50 rounded-2xl border border-gray-100 text-xs">
             <div>
-              <span className="text-gray-400 uppercase font-bold text-[10px]">Sender / Origin</span>
-              <p className="font-bold text-gray-800 mt-0.5 truncate">{job.contact_name || 'Customer'}</p>
+              <span className="text-gray-400 uppercase font-medium text-[10px]">Sender / Origin</span>
+              <p className="font-medium text-gray-800 mt-0.5 truncate">{job.contact_name || 'Customer'}</p>
               <p className="text-gray-500 text-[11px] truncate">{job.city || 'Origin Hub'}</p>
             </div>
             <div>
-              <span className="text-gray-400 uppercase font-bold text-[10px]">Destination Country</span>
-              <p className="font-bold text-gray-800 mt-0.5">{job.country || 'International'}</p>
+              <span className="text-gray-400 uppercase font-medium text-[10px]">Destination Country</span>
+              <p className="font-medium text-gray-800 mt-0.5">{job.country || 'International'}</p>
               <p className="text-gray-500 text-[11px]">Booked Wt: <strong className="text-gray-700">{bookedWeight.toFixed(2)} kg</strong></p>
             </div>
           </div>
 
           {/* 1. Calibrated Scale Weight Input */}
           <div>
-            <label className="flex items-center justify-between text-xs font-bold text-gray-700 mb-1.5">
+            <label className="flex items-center justify-between text-xs font-medium text-gray-700 mb-1.5">
               <span className="flex items-center gap-1.5">
                 <Scale size={14} className="text-[var(--brand-dark,#1A4A22)]" />
                 Calibrated Scale Weight (kg) *
@@ -157,24 +157,24 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                 required
                 value={scaleWeight}
                 onChange={(e) => setScaleWeight(e.target.value)}
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/25"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-base font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/25"
                 placeholder="e.g. 2.50"
               />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400">
                 KG
               </span>
             </div>
 
             {/* Live Weight Discrepancy Indicator */}
             {isDiscrepancy ? (
-              <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
+              <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-normal text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
                 <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
                 <div>
                   <strong>Weight Discrepancy Detected:</strong> Measured weight is +{diffKg} kg higher than booked. This shipment will require extra freight settlement.
                 </div>
               </div>
             ) : (
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium">
                 <CheckCircle2 size={13} />
                 <span>Weight verification compliant (matches declared range)</span>
               </div>
@@ -183,7 +183,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
 
           {/* 2. Parcel & Scale Evidence Photo Capture */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1.5">
+            <label className="block text-xs font-medium text-gray-700 mb-1.5">
               Parcel &amp; Scale Photo (Proof of Weight &amp; Condition)
             </label>
 
@@ -199,7 +199,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                 >
                   <X size={14} />
                 </button>
-                <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
+                <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] font-medium px-2.5 py-1 rounded-lg">
                   {photoName || 'Evidence Photo Attached'}
                 </div>
               </div>
@@ -208,7 +208,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                 <div className="w-10 h-10 rounded-full bg-white shadow-xs flex items-center justify-center text-gray-500 mb-2">
                   <Camera size={20} />
                 </div>
-                <span className="text-xs font-bold text-gray-700">Capture or Upload Photo</span>
+                <span className="text-xs font-medium text-gray-700">Capture or Upload Photo</span>
                 <span className="text-[11px] text-gray-400 mt-0.5">Scale dial and packaging condition (PNG / JPG)</span>
                 <input
                   type="file"
@@ -223,7 +223,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
 
           {/* 3. Hub Notes & Seal Number */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-medium text-gray-700 mb-1">
               Hub Inward Notes / Seal &amp; Security Bag ID
             </label>
             <input
@@ -231,7 +231,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
               value={hubNotes}
               onChange={(e) => setHubNotes(e.target.value)}
               placeholder="e.g. Seal #UNX-9982 · Packaging sound · Counter scale #2"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/25"
+              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/25"
             />
           </div>
 
@@ -240,14 +240,14 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-colors"
+              className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 flex items-center justify-center gap-2 py-3 bg-[#1A4A22] hover:bg-[#143B1B] text-white rounded-xl text-xs font-bold shadow-md transition-colors disabled:opacity-60"
+              className="flex-1 flex items-center justify-center gap-2 py-3 bg-[#1A4A22] hover:bg-[#143B1B] text-white rounded-xl text-xs font-medium shadow-md transition-colors disabled:opacity-60"
             >
               {submitting ? (
                 <>

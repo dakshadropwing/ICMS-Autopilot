@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Outfit } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -7,9 +7,9 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 
-const inter = Inter({
+const outfit = Outfit({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-outfit",
   display: "swap",
 });
 
@@ -65,7 +65,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
       <head>
         <meta name="theme-color" content="#1F7A3D" />
       </head>

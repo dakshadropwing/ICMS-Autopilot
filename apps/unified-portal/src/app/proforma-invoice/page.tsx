@@ -190,7 +190,7 @@ function ProformaInvoiceContent() {
           <Loader2 size={26} className="text-emerald-700 animate-spin" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-bold text-slate-800">Generating Official Performa Invoice…</p>
+          <p className="text-sm font-medium text-slate-800">Generating Official Performa Invoice…</p>
           <p className="text-xs text-slate-500 mt-0.5">Structuring customs declaration and goods classification</p>
         </div>
       </div>
@@ -213,7 +213,7 @@ export default function ProformaInvoicePage() {
     <Suspense fallback={
       <div className="flex flex-col items-center justify-center min-h-[70vh] gap-3 bg-[#F0F2F0]">
         <Loader2 size={24} className="text-emerald-700 animate-spin" />
-        <p className="text-xs text-slate-600 font-bold">Loading Performa Invoice...</p>
+        <p className="text-xs text-slate-600 font-medium">Loading Performa Invoice...</p>
       </div>
     }>
       <ProformaInvoiceContent />

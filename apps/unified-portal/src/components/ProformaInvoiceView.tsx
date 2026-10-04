@@ -288,12 +288,12 @@ export default function ProformaInvoiceView({
           <div className="flex items-center gap-2">
             <Link
               href={backUrl}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-emerald-700 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition-all"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-emerald-700 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl transition-all"
             >
               <ArrowLeft size={14} /> Back
             </Link>
             <div className="hidden sm:block h-5 w-[1px] bg-slate-200" />
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-800">
               <ShieldCheck size={16} className="text-emerald-600" />
               <span>Customs Performa Invoice</span>
             </div>
@@ -303,7 +303,7 @@ export default function ProformaInvoiceView({
             {allowEdit && (
               <button
                 onClick={() => setIsEditing(!isEditing)}
-                className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-2 rounded-xl transition-all cursor-pointer ${
                   isEditing
                     ? 'bg-amber-500 text-white shadow-xs'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
@@ -324,7 +324,7 @@ export default function ProformaInvoiceView({
             <button
               onClick={handleResetToReference}
               title="Reset to 91318522 Reference Data"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all cursor-pointer"
             >
               <RotateCcw size={13} /> Sample 91318522
             </button>
@@ -332,7 +332,7 @@ export default function ProformaInvoiceView({
             <button
               onClick={handleCopyLink}
               title="Copy link to invoice"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all cursor-pointer"
             >
               {copied ? <CheckCircle2 size={13} className="text-emerald-600" /> : <Share2 size={13} />}
               {copied ? 'Copied' : 'Share'}
@@ -340,7 +340,7 @@ export default function ProformaInvoiceView({
 
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-black hover:bg-slate-800 px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-black hover:bg-slate-800 px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer"
             >
               <Printer size={14} /> Print A4
             </button>
@@ -348,7 +348,7 @@ export default function ProformaInvoiceView({
             <button
               onClick={handleDownloadPdf}
               disabled={isDownloading}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-60"
             >
               <Download size={14} /> {isDownloading ? 'Generating...' : 'Download PDF'}
             </button>
@@ -359,7 +359,7 @@ export default function ProformaInvoiceView({
           <div className="mt-2.5 bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 flex items-start gap-2">
             <Info size={16} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold">Interactive Edit Mode Active</p>
+              <p className="font-medium">Interactive Edit Mode Active</p>
               <p className="text-[11px] text-amber-900 mt-0.5">
                 You can modify Shipper, Consignee, KYC ID, Airwaybill, Box Weight, and Line Items. Totals and amount in words recalculate in real-time.
               </p>

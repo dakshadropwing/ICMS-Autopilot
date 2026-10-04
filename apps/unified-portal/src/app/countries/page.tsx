@@ -46,7 +46,7 @@ export default function CountriesPage() {
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.span
               variants={popIn}
-              className="glass-dark-strong inline-flex items-center gap-2 text-emerald-300 text-[11px] font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-7"
+              className="glass-dark-strong inline-flex items-center gap-2 text-emerald-300 text-[11px] font-medium uppercase tracking-widest px-4 py-1.5 rounded-full mb-7"
             >
               <Globe2 size={14} /> 180+ Countries &amp; Territories
             </motion.span>
@@ -56,7 +56,7 @@ export default function CountriesPage() {
             </motion.h1>
             <motion.p
               variants={fadeUp}
-              className="text-lg font-medium text-white/60 max-w-2xl mx-auto mb-10"
+              className="text-lg font-normal text-white/60 max-w-2xl mx-auto mb-10"
             >
               From express international deliveries to economy options — UniEx connects
               India to the world with reliable, trackable courier services.
@@ -93,10 +93,10 @@ export default function CountriesPage() {
                   className="glass-dark group flex flex-col items-center gap-2.5 hover:bg-brand/20 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200 h-full"
                 >
                   <CountryFlag code={c.code} country={c.name} size="lg" className="shadow-xs" />
-                  <span className="text-sm font-medium text-white/80 group-hover:text-white text-center leading-tight">
+                  <span className="text-sm font-normal text-white/80 group-hover:text-white text-center leading-tight">
                     {c.name}
                   </span>
-                  <span className="text-xs text-[#4ade80] font-medium">{c.transitDays} days</span>
+                  <span className="text-xs text-[#4ade80] font-normal">{c.transitDays} days</span>
                 </Link>
               </motion.div>
             ))}
@@ -124,7 +124,7 @@ export default function CountriesPage() {
               <button
                 key={r}
                 onClick={() => setRegion(r)}
-                className={`px-4 py-2.5 rounded-xl text-sm font-medium border transition-all duration-150 ${
+                className={`px-4 py-2.5 rounded-xl text-sm font-normal border transition-all duration-150 ${
                   region === r
                     ? 'bg-brand border-brand text-white shadow-lg shadow-brand/20'
                     : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-white/20'
@@ -147,7 +147,7 @@ export default function CountriesPage() {
         ) : (
           <>
             <p className="text-white/40 text-sm mb-5">
-              Showing <span className="text-white/70 font-medium">{filtered.length}</span> countries
+              Showing <span className="text-white/70 font-normal">{filtered.length}</span> countries
             </p>
             <motion.div
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
@@ -164,13 +164,13 @@ export default function CountriesPage() {
                   >
                     <CountryFlag code={c.code} country={c.name} size="md" className="shrink-0 shadow-xs" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-white group-hover:text-[#4ade80] transition-colors truncate">
+                      <p className="font-medium text-white group-hover:text-[#4ade80] transition-colors truncate">
                         {c.name}
                       </p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <MapPin size={11} className="text-white/30 shrink-0" />
                         <span className="text-xs text-white/40">{c.region}</span>
-                        <span className="text-xs text-[#4ade80] ml-auto font-medium">{c.transitDays}d</span>
+                        <span className="text-xs text-[#4ade80] ml-auto font-normal">{c.transitDays}d</span>
                       </div>
                     </div>
                     <ArrowRight size={14} className="text-white/20 group-hover:text-[#4ade80] shrink-0 transition-colors" />
@@ -188,12 +188,12 @@ export default function CountriesPage() {
           <h2 className="h2-section text-white mb-3">
             Don&apos;t see your country?
           </h2>
-          <p className="text-white/60 font-medium mb-6 max-w-xl mx-auto">
+          <p className="text-white/60 font-normal mb-6 max-w-xl mx-auto">
             We cover 180+ countries. Contact our team for a custom quote to any destination.
           </p>
           <Link
             href="/contact"
-            className="inline-flex items-center gap-2 bg-white text-[#0C2510] hover:bg-[#4ade80] font-semibold px-7 py-3 rounded-xl transition-all duration-200"
+            className="inline-flex items-center gap-2 bg-white text-[#0C2510] hover:bg-[#4ade80] font-medium px-7 py-3 rounded-xl transition-all duration-200"
           >
             Contact Us <ArrowRight size={16} />
           </Link>

@@ -19,7 +19,7 @@ export default async function GenericPage({ params }: { params: Promise<{ slug: 
           >
             <ArrowLeft size={14} /> Home
           </Link>
-          <h1 className="text-4xl font-bold">{title}</h1>
+          <h1 className="text-4xl font-medium">{title}</h1>
         </div>
       </section>
 
@@ -34,19 +34,19 @@ export default async function GenericPage({ params }: { params: Promise<{ slug: 
           <div className="flex flex-wrap gap-4">
             <a
               href="mailto:uniexam@gmail.com"
-              className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
             >
               <Mail size={14} /> Email Us
             </a>
             <a
               href="tel:+919600879666"
-              className="inline-flex items-center gap-2 border border-[#2C6E35] text-[#2C6E35] hover:bg-[#2C6E35] hover:text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 border border-[#2C6E35] text-[#2C6E35] hover:bg-[#2C6E35] hover:text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
             >
               <Phone size={14} /> Call Us
             </a>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 hover:border-gray-400 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 hover:border-gray-400 px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
             >
               <ArrowLeft size={14} /> Back to Home
             </Link>

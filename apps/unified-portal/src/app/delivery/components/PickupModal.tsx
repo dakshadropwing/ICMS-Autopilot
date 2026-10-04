@@ -176,8 +176,8 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               <PackageCheck size={20} />
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-bold text-gray-900 leading-tight">Pickup Verification Flow</h3>
-              <p className="text-xs text-gray-500 font-medium truncate">
+              <h3 className="text-base font-medium text-gray-900 leading-tight">Pickup Verification Flow</h3>
+              <p className="text-xs text-gray-500 font-normal truncate">
                 {job.booking_number} · {job.contact_name}
               </p>
             </div>
@@ -195,11 +195,11 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
         <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* STEP 1: Assignment Banner */}
           <div className="p-3.5 bg-white rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">
-              <span className="w-5 h-5 rounded-full bg-gray-900 text-white flex items-center justify-center text-[10px] font-bold">1</span>
+            <div className="flex items-center gap-2.5 text-xs font-medium text-gray-700">
+              <span className="w-5 h-5 rounded-full bg-gray-900 text-white flex items-center justify-center text-[10px] font-medium">1</span>
               <span>Pickup Assigned & Reached Sender</span>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               Rider at Location
             </span>
           </div>
@@ -212,15 +212,15 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
           }`}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-medium ${
                   pickupVerified ? 'bg-emerald-600 text-white' : 'bg-[var(--brand-primary)] text-white'
                 }`}>2</span>
-                <span className="text-sm font-bold text-gray-900">
+                <span className="text-sm font-medium text-gray-900">
                   {pickupVerified ? 'Customer Handover Verified' : 'Customer Handover Verification'}
                 </span>
               </div>
               {pickupVerified && (
-                <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
                   <CheckCircle2 size={13} /> Verified
                 </span>
               )}
@@ -237,7 +237,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                     type="button"
                     onClick={handleRequestPickupOtp}
                     disabled={requestingPickupOtp || pickupCooldown > 0}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-light)] text-[var(--brand-dark)] border border-[var(--brand-tint-border)] hover:bg-[var(--brand-light)] disabled:opacity-60 transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium bg-[var(--brand-light)] text-[var(--brand-dark)] border border-[var(--brand-tint-border)] hover:bg-[var(--brand-light)] disabled:opacity-60 transition-colors"
                   >
                     {requestingPickupOtp ? (
                       <Loader2 size={13} className="animate-spin" />
@@ -261,13 +261,13 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                       value={pickupOtp}
                       onChange={(e) => setPickupOtp(e.target.value.replace(/\D/g, ''))}
                       placeholder="Enter 6-digit OTP"
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-tint-border)] focus:border-[var(--brand-tint-border)] outline-none"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-medium tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-tint-border)] focus:border-[var(--brand-tint-border)] outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleVerifyPickupOtp}
                       disabled={verifyingPickupOtp || pickupOtp.length < 4}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary)] disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                      className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary)] disabled:opacity-50 transition-colors flex items-center gap-1.5"
                     >
                       {verifyingPickupOtp ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
                       Verify
@@ -276,14 +276,14 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                 )}
 
                 {pickupError && (
-                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700 flex items-start gap-1.5">
                     <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
                     <span>{pickupError}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="mt-2 text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+              <div className="mt-2 text-xs text-emerald-800 font-normal flex items-center gap-1.5">
                 <CheckCircle2 size={14} className="text-emerald-600" />
                 Physical parcel handover authorized by customer.
               </div>
@@ -299,19 +299,19 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
             }`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-medium ${
                     cashCollected ? 'bg-emerald-600 text-white' : 'bg-[var(--brand-primary)] text-white'
                   }`}>3</span>
-                  <span className="text-sm font-bold text-gray-900">
+                  <span className="text-sm font-medium text-gray-900">
                     {cashCollected ? 'Cash Verified & Collected' : 'Cash-on-Pickup Collection'}
                   </span>
                 </div>
                 {cashCollected ? (
-                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                  <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
                     <CheckCircle2 size={13} /> ₹{(job.amount_due ?? 0).toLocaleString('en-IN')} Paid
                   </span>
                 ) : (
-                  <span className="text-xs font-bold text-[var(--brand-dark)] bg-[var(--brand-light)] px-2 py-0.5 rounded-lg">
+                  <span className="text-xs font-medium text-[var(--brand-dark)] bg-[var(--brand-light)] px-2 py-0.5 rounded-lg">
                     Due: ₹{(job.amount_due ?? 0).toLocaleString('en-IN')}
                   </span>
                 )}
@@ -319,9 +319,9 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
 
               {!cashCollected ? (
                 <div className="mt-3 space-y-3">
-                  <div className="p-3 bg-[var(--brand-light)] rounded-xl border border-[var(--brand-tint-border)]/80 flex items-center justify-between text-xs font-semibold text-[var(--brand-dark)]">
+                  <div className="p-3 bg-[var(--brand-light)] rounded-xl border border-[var(--brand-tint-border)]/80 flex items-center justify-between text-xs font-medium text-[var(--brand-dark)]">
                     <span>Authoritative Amount:</span>
-                    <span className="text-sm font-bold text-[var(--brand-dark)]">₹{(job.amount_due ?? 0).toLocaleString('en-IN')}</span>
+                    <span className="text-sm font-medium text-[var(--brand-dark)]">₹{(job.amount_due ?? 0).toLocaleString('en-IN')}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -329,7 +329,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                       type="button"
                       onClick={handleRequestCashOtp}
                       disabled={requestingCashOtp || cashCooldown > 0}
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-light)] text-[var(--brand-dark)] border border-[var(--brand-tint-border)] hover:bg-[var(--brand-light)] disabled:opacity-60 transition-colors"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium bg-[var(--brand-light)] text-[var(--brand-dark)] border border-[var(--brand-tint-border)] hover:bg-[var(--brand-light)] disabled:opacity-60 transition-colors"
                     >
                       {requestingCashOtp ? (
                         <Loader2 size={13} className="animate-spin" />
@@ -354,13 +354,13 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                           value={cashOtp}
                           onChange={(e) => setCashOtp(e.target.value.replace(/\D/g, ''))}
                           placeholder="4-digit Cash OTP"
-                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-tint-border)] focus:border-[var(--brand-tint-border)] outline-none"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-medium tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-tint-border)] focus:border-[var(--brand-tint-border)] outline-none"
                         />
                         <button
                           type="button"
                           onClick={handleVerifyCashOtp}
                           disabled={verifyingCashOtp || cashOtp.length < 4}
-                          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#2C6E35] text-white hover:bg-[#245C2C] disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                          className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#2C6E35] text-white hover:bg-[#245C2C] disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           {verifyingCashOtp ? <Loader2 size={14} className="animate-spin" /> : <BadgeIndianRupee size={14} />}
                           Confirm Cash
@@ -372,36 +372,36 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                         value={receiptNumber}
                         onChange={(e) => setReceiptNumber(e.target.value)}
                         placeholder="Manual Receipt No. (Optional)"
-                        className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs font-medium outline-none focus:border-gray-400 bg-white"
+                        className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs font-normal outline-none focus:border-gray-400 bg-white"
                       />
                     </div>
                   )}
 
                   {cashError && (
-                    <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                    <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700 flex items-start gap-1.5">
                       <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
                       <span>{cashError}</span>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="mt-2 text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+                <div className="mt-2 text-xs text-emerald-800 font-normal flex items-center gap-1.5">
                   <CheckCircle2 size={14} className="text-emerald-600" />
                   Cash payment confirmed via customer OTP. Transaction recorded.
                 </div>
               )}
             </div>
           ) : (
-            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-200 flex items-center justify-between text-xs font-medium text-gray-500">
+            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-200 flex items-center justify-between text-xs font-normal text-gray-500">
               <span>Step 3: Cash Collection</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 bg-gray-200/70 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-gray-400 bg-gray-200/70 px-2 py-0.5 rounded-md">
                 Not Applicable (Prepaid)
               </span>
             </div>
           )}
 
           {completeError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-start gap-2">
+            <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-medium text-red-700 flex items-start gap-2">
               <ShieldAlert size={16} className="mt-0.5 flex-shrink-0" />
               <span>{completeError}</span>
             </div>
@@ -414,7 +414,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
             type="button"
             onClick={onClose}
             disabled={completing}
-            className="px-4 py-3.5 rounded-2xl text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+            className="px-4 py-3.5 rounded-2xl text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
           >
             Close
           </button>
@@ -423,7 +423,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
             type="button"
             onClick={handleCompletePickup}
             disabled={!isReadyToComplete || completing}
-            className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[#171A17] hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_4px_14px_rgba(0,0,0,0.15)] transition-all"
+            className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-medium text-white bg-[#171A17] hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_4px_14px_rgba(0,0,0,0.15)] transition-all"
           >
             {completing ? (
               <>

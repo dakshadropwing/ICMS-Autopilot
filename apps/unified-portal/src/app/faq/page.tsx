@@ -152,12 +152,12 @@ export default function FAQPage() {
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
               <HelpCircle size={14} className="text-[var(--accent-primary)]" />
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white">FAQ Knowledge Base</span>
+              <span className="text-[11px] font-medium uppercase tracking-widest text-white">FAQ Knowledge Base</span>
             </motion.div>
             <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
               Frequently Asked <span className="gradient-text-accent">Questions</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="mx-auto mb-10 max-w-2xl text-lg font-medium text-white/85">
+            <motion.p variants={staggerItem} className="mx-auto mb-10 max-w-2xl text-lg font-normal text-white/85">
               Everything you need to know about shipping internationally, customs, packaging, and pricing with UniEx.
             </motion.p>
 
@@ -177,7 +177,7 @@ export default function FAQPage() {
                     }
                   }}
                   placeholder="Search for an answer..."
-                  className="w-full rounded-xl border-2 border-white/20 bg-white py-4 pl-6 pr-12 text-base font-medium text-ink shadow-lg transition-all placeholder-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                  className="w-full rounded-xl border-2 border-white/20 bg-white py-4 pl-6 pr-12 text-base font-normal text-ink shadow-lg transition-all placeholder-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                 />
                 {searchQ ? (
                   <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-ink-soft transition-colors">
@@ -201,7 +201,7 @@ export default function FAQPage() {
             <button
               key={cat}
               onClick={() => { setActiveCategory(cat); setOpenIdx(null); setVisibleCount(6); }}
-              className={`px-5 py-2.5 rounded-full text-[11px] font-bold uppercase tracking-wide transition-all ${
+              className={`px-5 py-2.5 rounded-full text-[11px] font-medium uppercase tracking-wide transition-all ${
                 activeCategory === cat
                   ? 'bg-[var(--ink-deep)] text-white shadow-md'
                   : 'bg-gray-50 text-ink-soft border border-transparent hover:border-gray-200 hover:bg-gray-100'
@@ -214,7 +214,7 @@ export default function FAQPage() {
 
         {/* Results count */}
         {searchQ && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-bold text-ink-muted uppercase tracking-wide text-center mb-6">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-medium text-ink-muted uppercase tracking-wide text-center mb-6">
             Found {filtered.length} matching result{filtered.length !== 1 ? 's' : ''}
           </motion.p>
         )}
@@ -223,8 +223,8 @@ export default function FAQPage() {
         {filtered.length === 0 ? (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center py-12 bg-[#F9FBF9] rounded-3xl border border-gray-100">
             <HelpCircle size={48} className="text-gray-300 mx-auto mb-4" strokeWidth={1.5} />
-            <p className="text-xl font-bold text-ink tracking-wide mb-2">No answers found</p>
-            <p className="text-sm text-ink-soft font-medium">Try adjusting your search term or select a different category.</p>
+            <p className="text-xl font-medium text-ink tracking-wide mb-2">No answers found</p>
+            <p className="text-sm text-ink-soft font-normal">Try adjusting your search term or select a different category.</p>
           </motion.div>
         ) : (
           <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
@@ -237,7 +237,7 @@ export default function FAQPage() {
                     onClick={() => setOpenIdx(isOpen ? null : globalIdx)}
                     className="w-full flex items-center justify-between p-6 text-left focus:outline-none rounded-2xl"
                   >
-                    <span className="font-bold text-base pr-4 transition-colors text-ink">{faq.q}</span>
+                    <span className="font-medium text-base pr-4 transition-colors text-ink">{faq.q}</span>
                     <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.3 }} className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${isOpen ? 'bg-brand-light' : 'bg-gray-50 group-hover:bg-gray-100'}`}>
                       <ChevronDown
                         size={16}
@@ -253,7 +253,7 @@ export default function FAQPage() {
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.3, ease: "easeInOut" }}
-                        className="px-6 pb-6 text-sm text-ink-soft font-medium leading-relaxed"
+                        className="px-6 pb-6 text-sm text-ink-soft font-normal leading-relaxed"
                       >
                         <div className="pt-4 border-t border-gray-100">{faq.a}</div>
                       </motion.div>
@@ -270,7 +270,7 @@ export default function FAQPage() {
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex justify-center mt-10">
             <button
               onClick={() => setVisibleCount(prev => prev + itemsPerPage)}
-              className="px-8 py-3.5 rounded-full text-sm font-bold bg-white border-2 border-gray-100 shadow-sm text-ink-soft hover:text-ink hover:border-brand transition-all hover:shadow-md"
+              className="px-8 py-3.5 rounded-full text-sm font-medium bg-white border-2 border-gray-100 shadow-sm text-ink-soft hover:text-ink hover:border-brand transition-all hover:shadow-md"
             >
               Load More FAQs
             </button>
@@ -284,24 +284,24 @@ export default function FAQPage() {
 
           <div className="relative z-10">
             <h2 className="h2-section text-white mb-3">Still need help?</h2>
-            <p className="text-ink-muted text-base font-medium mb-6 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
+            <p className="text-ink-muted text-base font-normal mb-6 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
                 href="https://wa.me/919600879666?text=Hi UniEx, I need help with my shipment"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center space-x-2 bg-[#25D366] hover:bg-[#20b558] text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 w-full sm:w-auto text-sm tracking-wide uppercase"
+                className="flex items-center justify-center space-x-2 bg-[#25D366] hover:bg-[#20b558] text-white font-medium px-8 py-4 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 w-full sm:w-auto text-sm tracking-wide uppercase"
               >
                 <WhatsAppIcon size={18} />
                 <span>WhatsApp Us</span>
               </a>
               <a href="tel:+919600879666"
-                className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white font-bold px-8 py-4 rounded-xl transition-all border border-white/10 hover:border-white/20 w-full sm:w-auto text-sm tracking-wide uppercase">
+                className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white font-medium px-8 py-4 rounded-xl transition-all border border-white/10 hover:border-white/20 w-full sm:w-auto text-sm tracking-wide uppercase">
                 <Phone size={18} strokeWidth={2.5} />
                 <span>Call Us</span>
               </a>
               <a href="mailto:uniexam@gmail.com"
-                className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white font-bold px-8 py-4 rounded-xl transition-all border border-white/10 hover:border-white/20 w-full sm:w-auto text-sm tracking-wide uppercase">
+                className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white font-medium px-8 py-4 rounded-xl transition-all border border-white/10 hover:border-white/20 w-full sm:w-auto text-sm tracking-wide uppercase">
                 <Mail size={18} strokeWidth={2.5} />
                 <span>Email Us</span>
               </a>

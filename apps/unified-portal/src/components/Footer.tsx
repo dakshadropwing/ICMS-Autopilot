@@ -85,7 +85,7 @@ export default function Footer() {
             ] as const
           ).map(([heading, links]) => (
             <div key={heading}>
-              <h4 className="mb-6 text-sm font-semibold uppercase tracking-widest text-white">
+              <h4 className="mb-6 text-sm font-medium uppercase tracking-widest text-white">
                 {heading}
               </h4>
               <ul className="space-y-3 text-sm">
@@ -128,9 +128,9 @@ export default function Footer() {
             legal line, which matters on white-labelled portals where
             companyName is the customer's brand. */}
         <div className="mt-4 flex justify-center border-t border-[#17451E]/60 pt-4">
-          <p className="text-[11px] font-medium tracking-wide text-emerald-100/45">
+          <p className="text-[11px] font-normal tracking-wide text-emerald-100/45">
             Powered by{' '}
-            <span className="font-semibold text-emerald-200/80">Fenixa Solutions</span>
+            <span className="font-medium text-emerald-200/80">Fenixa Solutions</span>
           </p>
         </div>
       </div>

@@ -61,14 +61,14 @@ export default function NavbarClient() {
   const desktopLinkClass = (href: string) =>
     `border-b-2 py-1 transition-colors ${
       isActive(href)
-        ? 'border-brand font-semibold text-brand'
+        ? 'border-brand font-medium text-brand'
         : 'border-transparent hover:border-brand/30 hover:text-brand'
     }`;
 
   const mobileLinkClass = (href: string) =>
     `flex min-h-12 items-center rounded-md px-3 text-sm transition-colors ${
       isActive(href)
-        ? 'bg-brand-light font-semibold text-brand'
+        ? 'bg-brand-light font-medium text-brand'
         : 'text-ink hover:bg-brand-light/60'
     }`;
 
@@ -77,7 +77,7 @@ export default function NavbarClient() {
       {config?.payment_mock_mode && (
         <div
           role="status"
-          className="flex items-center justify-center gap-2 bg-[var(--brand-primary)] px-4 py-2 text-center text-xs font-semibold text-[var(--ink-deep)]"
+          className="flex items-center justify-center gap-2 bg-[var(--brand-primary)] px-4 py-2 text-center text-xs font-medium text-[var(--ink-deep)]"
         >
           <AlertTriangle size={13} strokeWidth={2} aria-hidden="true" />
           Payment mock mode is active. No real transactions will be processed.
@@ -109,7 +109,7 @@ export default function NavbarClient() {
             )}
           </div>
           <div className="hidden items-center gap-4 text-white/70 sm:flex">
-            <Link href="/#rate-calculator" className="font-medium transition-colors hover:text-white">
+            <Link href="/#rate-calculator" className="font-normal transition-colors hover:text-white">
               Get a Quote
             </Link>
             <span className="text-white/30" aria-hidden="true">
@@ -136,7 +136,7 @@ export default function NavbarClient() {
               <Logo size="md" variant="dark" priority />
             </Link>
 
-            <div className="hidden items-center gap-6 text-sm font-medium text-ink-soft lg:flex">
+            <div className="hidden items-center gap-6 text-sm font-normal text-ink-soft lg:flex">
               {NAV_LINKS.map((link) => (
                 <Link
                   key={link.href}
@@ -170,7 +170,7 @@ export default function NavbarClient() {
             <div className="flex items-center gap-3">
               <Link
                 href="/book"
-                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md bg-brand px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.98] md:inline-flex"
+                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md bg-brand px-5 text-sm font-medium text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.98] md:inline-flex"
               >
                 <Package size={14} strokeWidth={2} aria-hidden="true" />
                 Book Now
@@ -184,12 +184,12 @@ export default function NavbarClient() {
                       className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
                       title={isAdmin ? 'Admin Panel' : 'My Profile'}
                     >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
                         {user?.full_name?.charAt(0)?.toUpperCase() ??
                           user?.email?.charAt(0)?.toUpperCase() ??
                           'A'}
                       </span>
-                      <span className="max-w-[100px] truncate text-sm font-medium text-ink">
+                      <span className="max-w-[100px] truncate text-sm font-normal text-ink">
                         {user?.role === 'superadmin'
                           ? 'Admin'
                           : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
@@ -208,13 +208,13 @@ export default function NavbarClient() {
                   <>
                     <Link
                       href="/login"
-                      className="flex min-h-11 items-center px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-brand"
+                      className="flex min-h-11 items-center px-3 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
                     >
                       Customer Login
                     </Link>
                     <a
                       href="/admin"
-                      className="flex min-h-11 items-center px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-brand"
+                      className="flex min-h-11 items-center px-3 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
                     >
                       Agent Login
                     </a>
@@ -279,7 +279,7 @@ export default function NavbarClient() {
                 <Link
                   href="/book"
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-brand text-sm font-medium text-white transition-colors hover:bg-brand-dark"
                 >
                   <Package size={14} strokeWidth={2} aria-hidden="true" />
                   Book Now
@@ -295,16 +295,16 @@ export default function NavbarClient() {
                       className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
                           {user?.full_name?.charAt(0)?.toUpperCase() ??
                             user?.email?.charAt(0)?.toUpperCase() ??
                             'U'}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-ink">
+                          <p className="truncate text-sm font-medium text-ink">
                             {user?.full_name ?? user?.email}
                           </p>
-                          <p className="truncate text-xs text-brand font-medium">
+                          <p className="truncate text-xs text-brand font-normal">
                             {isAdmin ? 'Admin Panel' : 'My Profile & Settings'} →
                           </p>
                         </div>
@@ -313,7 +313,7 @@ export default function NavbarClient() {
                     </Link>
                     <button
                       onClick={handleLogout}
-                      className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50/50 px-3 text-xs font-bold text-red-600 hover:bg-red-100/60 transition-colors"
+                      className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50/50 px-3 text-xs font-medium text-red-600 hover:bg-red-100/60 transition-colors"
                     >
                       <LogOut size={13} aria-hidden="true" /> Sign out
                     </button>
@@ -324,21 +324,21 @@ export default function NavbarClient() {
                       <Link
                         href="/login"
                         onClick={() => setMobileOpen(false)}
-                        className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-semibold text-white"
+                        className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-medium text-white"
                       >
                         Customer Login
                       </Link>
                       <Link
                         href="/register"
                         onClick={() => setMobileOpen(false)}
-                        className="glass glass-interactive flex min-h-12 flex-1 items-center justify-center rounded-md text-sm font-semibold text-ink"
+                        className="glass glass-interactive flex min-h-12 flex-1 items-center justify-center rounded-md text-sm font-medium text-ink"
                       >
                         Register
                       </Link>
                     </div>
                     <a
                       href="/admin"
-                      className="flex min-h-12 items-center justify-center rounded-md border border-hairline bg-white text-sm font-semibold text-ink shadow-sm"
+                      className="flex min-h-12 items-center justify-center rounded-md border border-hairline bg-white text-sm font-medium text-ink shadow-sm"
                     >
                       Agent Login
                     </a>

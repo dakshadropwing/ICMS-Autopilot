@@ -79,24 +79,24 @@ function ConfirmationContent() {
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle size={44} className="text-brand" />
           </div>
-          <h1 className="text-3xl font-bold text-ink mb-2">Booking Confirmed!</h1>
+          <h1 className="text-3xl font-medium text-ink mb-2">Booking Confirmed!</h1>
           <p className="text-ink-soft mb-6">
             Your shipment has been successfully booked. We'll contact you shortly to schedule pickup.
           </p>
 
           {booking && (
             <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-6">
-              <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Air Waybill (AWB) Number</div>
-              <div className="text-2xl font-bold font-mono text-brand break-all">{booking}</div>
+              <div className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Air Waybill (AWB) Number</div>
+              <div className="text-2xl font-medium font-mono text-brand break-all">{booking}</div>
               <div className="text-xs text-ink-soft mt-1">Save your AWB number to track live customs & transit progress</div>
             </div>
           )}
 
           {(courier || country || total) && (
             <div className="bg-gray-50 rounded-xl p-4 mb-6 text-left space-y-2">
-              {courier && <div className="flex justify-between text-sm"><span className="text-ink-soft">Courier</span><span className="font-semibold text-ink">{courier}</span></div>}
-              {country && <div className="flex justify-between text-sm"><span className="text-ink-soft">Destination</span><span className="font-semibold text-ink">{country}</span></div>}
-              {total && <div className="flex justify-between text-sm"><span className="text-ink-soft">Amount Paid</span><span className="font-bold text-brand text-base">₹{total}</span></div>}
+              {courier && <div className="flex justify-between text-sm"><span className="text-ink-soft">Courier</span><span className="font-medium text-ink">{courier}</span></div>}
+              {country && <div className="flex justify-between text-sm"><span className="text-ink-soft">Destination</span><span className="font-medium text-ink">{country}</span></div>}
+              {total && <div className="flex justify-between text-sm"><span className="text-ink-soft">Amount Paid</span><span className="font-medium text-brand text-base">₹{total}</span></div>}
             </div>
           )}
 
@@ -106,7 +106,7 @@ function ConfirmationContent() {
               <button
                 onClick={downloadAwb}
                 disabled={loadingDocs}
-                className="flex-1 flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
+                className="flex-1 flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white px-4 py-3 rounded-xl font-medium text-sm transition"
               >
                 {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download size={16} />}
                 Download AWB
@@ -116,7 +116,7 @@ function ConfirmationContent() {
 
           {/* Next steps */}
           <div className="bg-[#F8FAF8] border border-[#E5E8E5] rounded-xl p-4 mb-6 text-left">
-            <div className="flex items-center gap-2 font-semibold text-ink text-sm mb-3">
+            <div className="flex items-center gap-2 font-medium text-ink text-sm mb-3">
               <ClipboardList size={15} className="text-brand" />
               What happens next?
             </div>
@@ -129,21 +129,21 @@ function ConfirmationContent() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <Link href={`/track?q=${booking}`} className="btn-primary font-bold">
+            <Link href={`/track?q=${booking}`} className="btn-primary font-medium">
               <Package size={18} />
               <span>Track Shipment</span>
             </Link>
             <a href={waMsg} target="_blank" rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-3.5 rounded-xl font-bold transition-colors">
+              className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-3.5 rounded-xl font-medium transition-colors">
               <WhatsAppIcon size={18} />
               <span>WhatsApp Us</span>
             </a>
             <div className="flex flex-wrap gap-3">
-              <Link href="/dashboard" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-semibold transition-colors text-sm">
+              <Link href="/dashboard" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-medium transition-colors text-sm">
                 <span>Dashboard</span>
                 <ArrowRight size={16} />
               </Link>
-              <Link href="/" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-semibold transition-colors text-sm">
+              <Link href="/" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-medium transition-colors text-sm">
                 <Home size={16} />
                 <span>Home</span>
               </Link>
@@ -154,7 +154,7 @@ function ConfirmationContent() {
 
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-300 py-8 px-6 text-center">
-        <div className="text-sm font-bold text-white mb-1">UniEx Courier</div>
+        <div className="text-sm font-medium text-white mb-1">UniEx Courier</div>
         <p className="text-xs text-gray-400">uniex international courier and Freight Services Pvt Ltd · uniexam@gmail.com · +91 96008 79666</p>
       </footer>
     </div>

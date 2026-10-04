@@ -123,7 +123,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3">
         <RefreshCw size={28} className="text-emerald-700 animate-spin" />
-        <span className="text-xs font-semibold text-slate-500">Loading your profile...</span>
+        <span className="text-xs font-medium text-slate-500">Loading your profile...</span>
       </div>
     );
   }
@@ -189,16 +189,16 @@ export default function ProfilePage() {
         <motion.div variants={staggerItem} className="flex items-center justify-between gap-4">
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50/50 shadow-2xs transition-all group"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-gray-200 text-xs font-medium text-gray-700 hover:text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50/50 shadow-2xs transition-all group"
           >
             <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform text-emerald-700" />
             <span>Back to Dashboard</span>
           </Link>
           
-          <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-gray-400">
+          <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-gray-400">
             <Link href="/dashboard" className="hover:text-emerald-700 transition-colors">Dashboard</Link>
             <ChevronRight size={13} />
-            <span className="text-gray-800 font-bold">My Profile</span>
+            <span className="text-gray-800 font-medium">My Profile</span>
           </div>
         </motion.div>
 
@@ -208,28 +208,28 @@ export default function ProfilePage() {
           className="bg-gradient-to-r from-[#1A4A22] via-[#245D2D] to-[#2C6E35] rounded-3xl p-6 sm:p-8 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6"
         >
           <div className="flex items-center gap-5">
-            <div className="w-18 h-18 sm:w-20 sm:h-20 bg-white/15 border-2 border-white/30 rounded-3xl flex items-center justify-center text-3xl font-black text-white shrink-0 shadow-inner">
+            <div className="w-18 h-18 sm:w-20 sm:h-20 bg-white/15 border-2 border-white/30 rounded-3xl flex items-center justify-center text-3xl font-semibold text-white shrink-0 shadow-inner">
               {initialLetter}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight break-words">
+                <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight break-words">
                   {profile?.full_name || 'Customer Account'}
                 </h1>
-                <span className="bg-white/20 border border-white/30 text-white text-[11px] font-bold px-3 py-0.5 rounded-full capitalize">
+                <span className="bg-white/20 border border-white/30 text-white text-[11px] font-medium px-3 py-0.5 rounded-full capitalize">
                   {profile?.role?.replace(/_/g, ' ') || 'Customer'}
                 </span>
               </div>
-              <p className="text-white/80 text-sm font-medium mt-1 break-all flex items-center gap-2">
+              <p className="text-white/80 text-sm font-normal mt-1 break-all flex items-center gap-2">
                 <Mail size={14} className="text-emerald-300 shrink-0" />
                 {profile?.email}
               </p>
-              <div className="flex items-center gap-4 text-xs text-white/70 mt-2 font-medium">
+              <div className="flex items-center gap-4 text-xs text-white/70 mt-2 font-normal">
                 <span className="flex items-center gap-1.5">
                   <Calendar size={13} className="text-emerald-300" />
                   Member since {memberSince}
                 </span>
-                <span className="flex items-center gap-1 text-emerald-300 font-bold">
+                <span className="flex items-center gap-1 text-emerald-300 font-medium">
                   <ShieldCheck size={14} />
                   Verified Account
                 </span>
@@ -240,7 +240,7 @@ export default function ProfilePage() {
           <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/dashboard"
-              className="bg-white text-emerald-900 hover:bg-emerald-50 px-5 py-2.5 rounded-xl text-xs font-black shadow-xs transition-all flex items-center gap-2 border border-white/20"
+              className="bg-white text-emerald-900 hover:bg-emerald-50 px-5 py-2.5 rounded-xl text-xs font-semibold shadow-xs transition-all flex items-center gap-2 border border-white/20"
             >
               <ArrowLeft size={14} className="text-emerald-700" />
               <span>Back to Dashboard</span>
@@ -262,7 +262,7 @@ export default function ProfilePage() {
                     <User size={18} />
                   </div>
                   <div>
-                    <h2 className="text-base font-black text-gray-900">Personal Information</h2>
+                    <h2 className="text-base font-semibold text-gray-900">Personal Information</h2>
                     <p className="text-xs text-gray-500">Your registered account details and contact information</p>
                   </div>
                 </div>
@@ -271,53 +271,53 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Full Name */}
                 <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <User size={12} />
                     <span>Full Name</span>
                   </div>
-                  <p className="text-sm font-bold text-gray-900">
+                  <p className="text-sm font-medium text-gray-900">
                     {profile?.full_name || 'Not specified'}
                   </p>
                 </div>
 
                 {/* Email Address */}
                 <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <Mail size={12} />
                     <span>Email Address</span>
                   </div>
-                  <p className="text-sm font-bold text-gray-900 break-all">
+                  <p className="text-sm font-medium text-gray-900 break-all">
                     {profile?.email}
                   </p>
-                  <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100/60 px-2 py-0.5 rounded-md">
+                  <span className="inline-block text-[10px] font-medium text-emerald-700 bg-emerald-100/60 px-2 py-0.5 rounded-md">
                     Primary Login &amp; Alerts
                   </span>
                 </div>
 
                 {/* Phone Number */}
                 <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <Phone size={12} />
                     <span>Phone Number</span>
                   </div>
-                  <p className="text-sm font-bold text-gray-900">
+                  <p className="text-sm font-medium text-gray-900">
                     {profile?.phone || 'Not provided'}
                   </p>
-                  <span className="inline-block text-[10px] font-bold text-slate-600 bg-slate-200/60 px-2 py-0.5 rounded-md">
+                  <span className="inline-block text-[10px] font-medium text-slate-600 bg-slate-200/60 px-2 py-0.5 rounded-md">
                     WhatsApp &amp; SMS Updates
                   </span>
                 </div>
 
                 {/* KYC Status */}
                 <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <ShieldCheck size={12} />
                     <span>KYC Status</span>
                   </div>
-                  <p className="text-sm font-bold text-gray-900">
+                  <p className="text-sm font-medium text-gray-900">
                     {kycDisplay.label}
                   </p>
-                  <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-md ${kycDisplay.badgeClass}`}>
+                  <span className={`inline-block text-[10px] font-medium px-2 py-0.5 rounded-md ${kycDisplay.badgeClass}`}>
                     {kycDisplay.badgeText}
                   </span>
                 </div>
@@ -326,7 +326,7 @@ export default function ProfilePage() {
 
             {/* Quick Access Shortcuts */}
             <div className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-wider text-gray-400">Quick Shortcuts</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400">Quick Shortcuts</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Link
                   href="/dashboard"
@@ -337,7 +337,7 @@ export default function ProfilePage() {
                       <Package size={16} />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-gray-900 group-hover:text-emerald-900">My Shipments</div>
+                      <div className="text-xs font-medium text-gray-900 group-hover:text-emerald-900">My Shipments</div>
                       <div className="text-[11px] text-gray-500">Track and manage bookings</div>
                     </div>
                   </div>
@@ -353,7 +353,7 @@ export default function ProfilePage() {
                       <Headphones size={16} />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-gray-900 group-hover:text-emerald-900">Support Desk</div>
+                      <div className="text-xs font-medium text-gray-900 group-hover:text-emerald-900">Support Desk</div>
                       <div className="text-[11px] text-gray-500">Tickets &amp; live staff chat</div>
                     </div>
                   </div>
@@ -372,7 +372,7 @@ export default function ProfilePage() {
                   <Lock size={18} />
                 </div>
                 <div>
-                  <h2 className="text-base font-black text-gray-900">Change Password</h2>
+                  <h2 className="text-base font-semibold text-gray-900">Change Password</h2>
                   <p className="text-xs text-gray-500">Update your credentials to keep your account secure</p>
                 </div>
               </div>
@@ -381,13 +381,13 @@ export default function ProfilePage() {
                 {/* Current Password */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="profile-current-pw" className="block text-xs font-bold text-gray-700">
+                    <label htmlFor="profile-current-pw" className="block text-xs font-medium text-gray-700">
                       Current Password *
                     </label>
                     <Link
                       href="/login?tab=forgot"
                       target="_blank"
-                      className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
+                      className="text-[11px] font-medium text-emerald-700 hover:text-emerald-900 hover:underline"
                     >
                       Forgot password?
                     </Link>
@@ -401,7 +401,7 @@ export default function ProfilePage() {
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Enter current password"
-                      className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-medium"
+                      className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-normal"
                     />
                     <button
                       type="button"
@@ -416,7 +416,7 @@ export default function ProfilePage() {
 
                 {/* New Password */}
                 <div>
-                  <label htmlFor="profile-new-pw" className="block text-xs font-bold text-gray-700 mb-1.5">
+                  <label htmlFor="profile-new-pw" className="block text-xs font-medium text-gray-700 mb-1.5">
                     New Password *
                   </label>
                   <div className="flex items-center border border-gray-200 rounded-xl px-3.5 py-2.5 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-100 bg-[#F8FAF8] transition-all">
@@ -428,7 +428,7 @@ export default function ProfilePage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Minimum 8 characters (with uppercase & number)"
-                      className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-medium"
+                      className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-normal"
                     />
                     <button
                       type="button"
@@ -443,7 +443,7 @@ export default function ProfilePage() {
 
                 {/* Confirm New Password */}
                 <div>
-                  <label htmlFor="profile-confirm-pw" className="block text-xs font-bold text-gray-700 mb-1.5">
+                  <label htmlFor="profile-confirm-pw" className="block text-xs font-medium text-gray-700 mb-1.5">
                     Confirm New Password *
                   </label>
                   <div className={`flex items-center border rounded-xl px-3.5 py-2.5 bg-[#F8FAF8] transition-all ${
@@ -459,7 +459,7 @@ export default function ProfilePage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
-                      className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-medium"
+                      className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-normal"
                     />
                     <button
                       type="button"
@@ -487,14 +487,14 @@ export default function ProfilePage() {
                 {pwdSuccess && (
                   <div className="flex items-center gap-2 text-emerald-800 text-xs bg-emerald-50 border border-emerald-300 rounded-xl px-3.5 py-2.5">
                     <CheckCircle size={15} className="shrink-0 text-emerald-600" />
-                    <span className="font-bold">Password updated successfully!</span>
+                    <span className="font-medium">Password updated successfully!</span>
                   </div>
                 )}
 
                 <button
                   type="submit"
                   disabled={savingPwd || !currentPassword || !newPassword || !confirmPassword || newPassword !== confirmPassword}
-                  className="w-full py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                  className="w-full py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
                 >
                   {savingPwd ? <RefreshCw size={15} className="animate-spin" /> : <Lock size={14} />}
                   <span>{savingPwd ? 'Updating Password…' : 'Update Password'}</span>

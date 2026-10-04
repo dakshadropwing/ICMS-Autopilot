@@ -148,7 +148,7 @@ function SvgBarcode({ code }: { code: string }) {
           ) : null;
         })}
       </svg>
-      <span className="font-mono text-[10px] sm:text-[11px] font-extrabold text-slate-800 tracking-widest mt-0.5">
+      <span className="font-mono text-[10px] sm:text-[11px] font-semibold text-slate-800 tracking-widest mt-0.5">
         *{cleanCode}*
       </span>
     </div>
@@ -202,7 +202,7 @@ function SvgQrCode({ text }: { text: string }) {
           )
         )}
       </svg>
-      <span className="text-[8px] font-black uppercase text-slate-500 tracking-wider mt-1">Scan to Verify</span>
+      <span className="text-[8px] font-semibold uppercase text-slate-500 tracking-wider mt-1">Scan to Verify</span>
     </div>
   );
 }
@@ -285,7 +285,7 @@ function ReceiptContent() {
         <RefreshCw size={26} className="text-brand animate-spin" />
       </div>
       <div className="text-center">
-        <p className="text-sm font-bold text-ink">Generating Official Tax Receipt…</p>
+        <p className="text-sm font-medium text-ink">Generating Official Tax Receipt…</p>
         <p className="text-xs text-ink-soft mt-0.5">Fetching verified shipment and invoice breakdown</p>
       </div>
     </div>
@@ -296,7 +296,7 @@ function ReceiptContent() {
       <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mb-4">
         <AlertCircle size={32} />
       </div>
-      <h2 className="text-xl font-bold text-ink mb-2">Receipt Not Found</h2>
+      <h2 className="text-xl font-medium text-ink mb-2">Receipt Not Found</h2>
       <p className="text-ink-soft text-sm max-w-sm mb-6">{error || 'Unable to retrieve shipment record for this receipt number.'}</p>
       <Link href="/dashboard" className="btn-primary">
         Back to Dashboard
@@ -360,7 +360,7 @@ function ReceiptContent() {
       <div className="max-w-4xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link 
           href="/dashboard" 
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-brand bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-2xs transition-all hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-brand bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-2xs transition-all hover:bg-slate-50"
         >
           <ArrowLeft size={14} /> Back to Dashboard
         </Link>
@@ -370,7 +370,7 @@ function ReceiptContent() {
             <>
               <Link
                 href={`/dashboard/shipments/${shipment.id}/aero-bill`}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-dark)] px-4 py-2.5 rounded-xl shadow-xs transition-all"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-dark)] px-4 py-2.5 rounded-xl shadow-xs transition-all"
                 title="Print official consignment note"
               >
                 <Printer size={13} strokeWidth={2.5} />
@@ -378,7 +378,7 @@ function ReceiptContent() {
               </Link>
               <Link
                 href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
                 title="View and print official Performa Invoice matching 91318522 customs format"
               >
                 <FileText size={13} className="text-emerald-700" />
@@ -388,7 +388,7 @@ function ReceiptContent() {
           ) : (
             <Link
               href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
               title="View and print official Performa Invoice"
             >
               <FileText size={13} className="text-emerald-700" />
@@ -399,7 +399,7 @@ function ReceiptContent() {
           <button
             onClick={() => handleDownloadDoc('invoice')}
             disabled={downloadingDoc === 'invoice'}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer disabled:opacity-50"
             title="Download commercial tax invoice PDF"
           >
             {downloadingDoc === 'invoice' ? <RefreshCw size={13} className="animate-spin" /> : <FileText size={13} className="text-brand" />}
@@ -408,7 +408,7 @@ function ReceiptContent() {
 
           <button
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer"
             title="Copy public link to this receipt"
           >
             {copied ? <Check size={13} className="text-emerald-600" strokeWidth={3} /> : <Copy size={13} className="text-gray-500" />}
@@ -417,7 +417,7 @@ function ReceiptContent() {
 
           <button 
             onClick={handlePrint} 
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0A1D0D] hover:bg-black px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-[#0A1D0D] hover:bg-black px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer"
           >
             <Printer size={14} />
             <span>Print Tax Receipt</span>
@@ -443,20 +443,20 @@ function ReceiptContent() {
             {/* Company Letterhead */}
             <div className="space-y-2">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white font-black shadow-lg shadow-emerald-950/50 ring-2 ring-emerald-300/30">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white font-semibold shadow-lg shadow-emerald-950/50 ring-2 ring-emerald-300/30">
                   <Package size={26} strokeWidth={2.5} />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">
+                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white leading-none">
                     UniEx Express
                   </h1>
-                  <p className="text-xs font-bold text-emerald-300 tracking-wider uppercase mt-1">
+                  <p className="text-xs font-medium text-emerald-300 tracking-wider uppercase mt-1">
                     International Courier & Freight Services
                   </p>
                 </div>
               </div>
 
-              <div className="text-[11px] text-white/75 space-y-0.5 pt-1.5 leading-relaxed font-medium">
+              <div className="text-[11px] text-white/75 space-y-0.5 pt-1.5 leading-relaxed font-normal">
                 <p className="flex items-center gap-1.5">
                   <Building2 size={12} className="text-emerald-400 shrink-0" />
                   <span>Doorstep Courier Hub: Chennai · Bangalore · Mumbai · Delhi · Hyderabad</span>
@@ -475,13 +475,13 @@ function ReceiptContent() {
             {/* Receipt Meta Box & Barcode */}
             <div className="flex flex-col items-start sm:items-end gap-3 shrink-0">
               <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl sm:text-right min-w-[240px]">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-[10px] font-black uppercase tracking-wider mb-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-[10px] font-semibold uppercase tracking-wider mb-2">
                   <ShieldCheck size={12} /> Official Tax Invoice & Consignment Receipt
                 </div>
-                <p className="text-[11px] text-white/70 font-medium">Air Waybill / AWB No.</p>
-                <p className="font-mono text-lg sm:text-xl font-black text-white tracking-wide">{shipment.awb_number || shipment.booking_number}</p>
+                <p className="text-[11px] text-white/70 font-normal">Air Waybill / AWB No.</p>
+                <p className="font-mono text-lg sm:text-xl font-semibold text-white tracking-wide">{shipment.awb_number || shipment.booking_number}</p>
                 
-                <div className="mt-2 pt-2 border-t border-white/15 text-[11px] text-white/80 space-y-0.5 font-medium">
+                <div className="mt-2 pt-2 border-t border-white/15 text-[11px] text-white/80 space-y-0.5 font-normal">
                   <p>Date: <strong className="text-white">{bookedDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></p>
                   <p>Time: <strong className="text-white">{bookedDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</strong></p>
                 </div>
@@ -492,16 +492,16 @@ function ReceiptContent() {
 
         {/* Status & Verification Ribbon */}
         <div className="bg-[#EAF5EB] border-y border-[#C6E6C9] px-6 sm:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 font-bold text-[var(--brand-dark)]">
+          <div className="flex items-center gap-2.5 font-medium text-[var(--brand-dark)]">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse shrink-0" />
             <span>Shipment Status: <strong className="uppercase bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded-md border border-emerald-300">{shipment.status.replace(/_/g, ' ')}</strong></span>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-emerald-700 text-white shadow-2xs">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-700 text-white shadow-2xs">
               <CheckCircle2 size={14} strokeWidth={2.5} /> {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
             </span>
-            <span className="text-[11px] font-semibold text-emerald-900 bg-white px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
+            <span className="text-[11px] font-medium text-emerald-900 bg-white px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
               Mode: <strong>{paymentModeLabel}</strong>
             </span>
           </div>
@@ -514,9 +514,9 @@ function ReceiptContent() {
             <div className="flex items-center gap-4">
               <SvgQrCode text={trackingUrl} />
               <div>
-                <p className="text-xs font-extrabold text-slate-800">Direct Verification & Tracking</p>
+                <p className="text-xs font-semibold text-slate-800">Direct Verification & Tracking</p>
                 <p className="text-[11px] text-slate-500 mt-0.5">Scan QR code using any phone camera to trace live consignment customs & transit status.</p>
-                <p className="text-[10px] font-mono text-emerald-700 font-semibold mt-1 truncate max-w-xs">{trackingUrl}</p>
+                <p className="text-[10px] font-mono text-emerald-700 font-medium mt-1 truncate max-w-xs">{trackingUrl}</p>
               </div>
             </div>
 
@@ -531,20 +531,20 @@ function ReceiptContent() {
             {/* Shipper Card */}
             <div className="bg-[#F8FAF8] rounded-2xl p-5 border border-slate-200/90 shadow-2xs relative">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
                   <MapPin size={14} className="text-brand" /> Shipper (Origin: India 🇮🇳)
                 </span>
-                <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-300">
+                <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-300">
                   KYC Verified
                 </span>
               </div>
-              <p className="font-black text-base text-slate-950">{shipment.sender_name}</p>
-              <div className="text-xs text-slate-600 mt-2 space-y-1 leading-relaxed font-medium">
+              <p className="font-semibold text-base text-slate-950">{shipment.sender_name}</p>
+              <div className="text-xs text-slate-600 mt-2 space-y-1 leading-relaxed font-normal">
                 {shipment.sender_address && <p>{shipment.sender_address}</p>}
                 <p>{[shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ')}</p>
-                <p className="font-bold text-slate-800">India</p>
+                <p className="font-medium text-slate-800">India</p>
                 <div className="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
-                  {shipment.sender_phone && <p className="font-mono text-slate-800 font-semibold">📞 {shipment.sender_phone}</p>}
+                  {shipment.sender_phone && <p className="font-mono text-slate-800 font-medium">📞 {shipment.sender_phone}</p>}
                   {shipment.sender_email && <p className="font-mono text-slate-600 truncate">✉️ {shipment.sender_email}</p>}
                 </div>
               </div>
@@ -553,20 +553,20 @@ function ReceiptContent() {
             {/* Consignee Card */}
             <div className="bg-[#F8FAF8] rounded-2xl p-5 border border-slate-200/90 shadow-2xs relative">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
                   <MapPin size={14} className="text-emerald-700" /> Consignee (Destination)
                 </span>
-                <span className="text-[10px] font-black text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                <span className="text-[10px] font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
                   Door Delivery
                 </span>
               </div>
-              <p className="font-black text-base text-slate-950">{shipment.receiver_name}</p>
-              <div className="text-xs text-slate-600 mt-2 space-y-1 leading-relaxed font-medium">
+              <p className="font-semibold text-base text-slate-950">{shipment.receiver_name}</p>
+              <div className="text-xs text-slate-600 mt-2 space-y-1 leading-relaxed font-normal">
                 {shipment.receiver_address && <p>{shipment.receiver_address}</p>}
                 <p>{[shipment.receiver_city, shipment.receiver_state, shipment.receiver_pincode].filter(Boolean).join(', ')}</p>
-                <p className="font-extrabold text-emerald-800">{shipment.receiver_country?.toUpperCase()}</p>
+                <p className="font-semibold text-emerald-800">{shipment.receiver_country?.toUpperCase()}</p>
                 <div className="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
-                  {shipment.receiver_phone && <p className="font-mono text-slate-800 font-semibold">📞 {shipment.receiver_phone}</p>}
+                  {shipment.receiver_phone && <p className="font-mono text-slate-800 font-medium">📞 {shipment.receiver_phone}</p>}
                   {shipment.receiver_email && <p className="font-mono text-slate-600 truncate">✉️ {shipment.receiver_email}</p>}
                 </div>
               </div>
@@ -582,13 +582,13 @@ function ReceiptContent() {
                   <Clock size={20} />
                 </div>
                 <div>
-                  <h4 className="text-xs font-black text-emerald-950 uppercase tracking-wider">Scheduled Doorstep Pickup</h4>
-                  <p className="text-xs text-emerald-800 font-medium mt-0.5">
+                  <h4 className="text-xs font-semibold text-emerald-950 uppercase tracking-wider">Scheduled Doorstep Pickup</h4>
+                  <p className="text-xs text-emerald-800 font-normal mt-0.5">
                     Appointment Slot: <strong className="text-emerald-950">{shipment.pickup_slot || 'Standard Daytime Pickup'}</strong> on <strong className="text-emerald-950">{shipment.pickup_date || 'Requested Date'}</strong>
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold text-emerald-900 bg-white px-3 py-1.5 rounded-xl border border-emerald-300 shrink-0">
+              <span className="text-[11px] font-medium text-emerald-900 bg-white px-3 py-1.5 rounded-xl border border-emerald-300 shrink-0">
                 Hub Dispatch Assigned
               </span>
             </div>
@@ -596,45 +596,45 @@ function ReceiptContent() {
 
           {/* ── Consignment & Logistics Specifications ── */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
-            <h3 className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
               <Truck size={15} className="text-brand" /> Consignment & Logistics Specifications
             </h3>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs bg-[#F9FBF9] p-4 rounded-xl border border-gray-100">
               <div>
-                <p className="text-[11px] text-gray-500 font-medium">Carrier / Partner</p>
-                <p className="font-black text-slate-900 mt-0.5">{shipment.courier_name || 'UniEx Express Network'}</p>
+                <p className="text-[11px] text-gray-500 font-normal">Carrier / Partner</p>
+                <p className="font-semibold text-slate-900 mt-0.5">{shipment.courier_name || 'UniEx Express Network'}</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500 font-medium">Service Priority</p>
-                <p className="font-black text-slate-900 mt-0.5">{shipment.service_name || 'Air Express Priority'}</p>
+                <p className="text-[11px] text-gray-500 font-normal">Service Priority</p>
+                <p className="font-semibold text-slate-900 mt-0.5">{shipment.service_name || 'Air Express Priority'}</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500 font-medium">Package Classification</p>
-                <p className="font-black text-slate-900 mt-0.5">{shipment.item_type || shipment.category || 'Documents & Goods'}</p>
+                <p className="text-[11px] text-gray-500 font-normal">Package Classification</p>
+                <p className="font-semibold text-slate-900 mt-0.5">{shipment.item_type || shipment.category || 'Documents & Goods'}</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500 font-medium">Air Waybill (AWB)</p>
-                <p className="font-mono font-black text-brand mt-0.5">{shipment.awb_number || shipment.booking_number}</p>
+                <p className="text-[11px] text-gray-500 font-normal">Air Waybill (AWB)</p>
+                <p className="font-mono font-semibold text-brand mt-0.5">{shipment.awb_number || shipment.booking_number}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Dead Weight</p>
-                <p className="text-sm sm:text-base font-black text-slate-950">{actWt.toFixed(2)} kg</p>
+                <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Dead Weight</p>
+                <p className="text-sm sm:text-base font-semibold text-slate-950">{actWt.toFixed(2)} kg</p>
               </div>
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Volumetric Weight</p>
-                <p className="text-sm sm:text-base font-black text-slate-950">{volWt > 0 ? `${volWt.toFixed(2)} kg` : '—'}</p>
+                <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Volumetric Weight</p>
+                <p className="text-sm sm:text-base font-semibold text-slate-950">{volWt > 0 ? `${volWt.toFixed(2)} kg` : '—'}</p>
               </div>
               <div className="bg-emerald-50/80 p-3 rounded-xl border border-emerald-300">
-                <p className="text-[10px] text-emerald-800 font-black uppercase tracking-wider">Billed Chargeable</p>
-                <p className="text-sm sm:text-base font-black text-emerald-950">{chgWt.toFixed(2)} kg</p>
+                <p className="text-[10px] text-emerald-800 font-semibold uppercase tracking-wider">Billed Chargeable</p>
+                <p className="text-sm sm:text-base font-semibold text-emerald-950">{chgWt.toFixed(2)} kg</p>
               </div>
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Dimensions (L×W×H)</p>
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5">
+                <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Dimensions (L×W×H)</p>
+                <p className="text-xs sm:text-sm font-semibold text-slate-900 mt-0.5">
                   {shipment.length && shipment.width && shipment.height ? `${shipment.length} × ${shipment.width} × ${shipment.height} cm` : 'Standard Box'}
                 </p>
               </div>
@@ -642,8 +642,8 @@ function ReceiptContent() {
 
             {shipment.description && (
               <div className="text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-slate-700 leading-relaxed">
-                <span className="font-extrabold text-slate-900">Declared Goods:</span> {shipment.description}
-                {shipment.declared_value ? <span className="ml-2 font-bold text-emerald-800">(Commercial Declared Value: ₹{shipment.declared_value.toLocaleString('en-IN')})</span> : null}
+                <span className="font-semibold text-slate-900">Declared Goods:</span> {shipment.description}
+                {shipment.declared_value ? <span className="ml-2 font-medium text-emerald-800">(Commercial Declared Value: ₹{shipment.declared_value.toLocaleString('en-IN')})</span> : null}
               </div>
             )}
           </div>
@@ -651,83 +651,83 @@ function ReceiptContent() {
           {/* ── Financial Charges Breakdown Table ── */}
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
             <div className="bg-slate-100/90 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Hash size={14} className="text-brand" /> Itemized Commercial Tax Breakdown
               </span>
-              <span className="text-[11px] font-bold text-slate-600 font-mono">HSN / SAC: 996812 · INR (₹)</span>
+              <span className="text-[11px] font-medium text-slate-600 font-mono">HSN / SAC: 996812 · INR (₹)</span>
             </div>
 
-            <div className="divide-y divide-slate-100 text-xs font-medium">
+            <div className="divide-y divide-slate-100 text-xs font-normal">
               <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                 <div>
-                  <p className="font-bold text-slate-900">International Base Freight Tariff</p>
+                  <p className="font-medium text-slate-900">International Base Freight Tariff</p>
                   <p className="text-[10px] text-slate-400">Includes international airline uplift, handling and customs document clearance</p>
                 </div>
-                <span className="font-mono font-bold text-slate-950 text-sm">{fmt(basePrice)}</span>
+                <span className="font-mono font-medium text-slate-950 text-sm">{fmt(basePrice)}</span>
               </div>
 
               {fuelPrice > 0 && (
                 <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                   <div>
-                    <p className="font-bold text-slate-900">Carrier Fuel Surcharge</p>
+                    <p className="font-medium text-slate-900">Carrier Fuel Surcharge</p>
                     <p className="text-[10px] text-slate-400">Variable aviation fuel indexing applied per carrier tariff card</p>
                   </div>
-                  <span className="font-mono font-bold text-slate-950 text-sm">{fmt(fuelPrice)}</span>
+                  <span className="font-mono font-medium text-slate-950 text-sm">{fmt(fuelPrice)}</span>
                 </div>
               )}
 
               {grossSurcharges > 0 && (
                 <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                   <div>
-                    <p className="font-bold text-slate-900">Regulatory & Special Handling Surcharges</p>
+                    <p className="font-medium text-slate-900">Regulatory & Special Handling Surcharges</p>
                     <p className="text-[10px] text-slate-400">Remote area delivery / medical or electronics special clearance</p>
                   </div>
-                  <span className="font-mono font-bold text-slate-950 text-sm">{fmt(grossSurcharges)}</span>
+                  <span className="font-mono font-medium text-slate-950 text-sm">{fmt(grossSurcharges)}</span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center px-5 py-2.5 bg-slate-50/70 text-slate-800 font-semibold">
+              <div className="flex justify-between items-center px-5 py-2.5 bg-slate-50/70 text-slate-800 font-medium">
                 <span>Gross Freight Subtotal</span>
-                <span className="font-mono font-bold text-slate-950">{fmt(grossSubtotal)}</span>
+                <span className="font-mono font-medium text-slate-950">{fmt(grossSubtotal)}</span>
               </div>
 
               {discF > 0 && (
-                <div className="flex justify-between items-center px-5 py-3 text-emerald-800 font-semibold bg-emerald-50/40">
+                <div className="flex justify-between items-center px-5 py-3 text-emerald-800 font-medium bg-emerald-50/40">
                   <div className="flex items-center gap-2">
                     <Sparkles size={14} className="text-emerald-600" />
                     <span>Special Promotional Discount {shipment.coupon_code ? `(${shipment.coupon_code})` : ''}</span>
                   </div>
-                  <span className="font-mono font-black text-emerald-800 text-sm">- {fmt(discF)}</span>
+                  <span className="font-mono font-semibold text-emerald-800 text-sm">- {fmt(discF)}</span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center px-5 py-2.5 bg-slate-100/70 text-slate-900 font-bold">
+              <div className="flex justify-between items-center px-5 py-2.5 bg-slate-100/70 text-slate-900 font-medium">
                 <span>Taxable Value (SAC 996812 Subtotal)</span>
-                <span className="font-mono font-bold text-slate-950">{fmt(taxableAmount)}</span>
+                <span className="font-mono font-medium text-slate-950">{fmt(taxableAmount)}</span>
               </div>
 
               <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                 <div>
-                  <p className="font-bold text-slate-900">Integrated GST (IGST @ 18.00%)</p>
+                  <p className="font-medium text-slate-900">Integrated GST (IGST @ 18.00%)</p>
                   <p className="text-[10px] text-slate-400">Applicable on cross-border express courier transportation service</p>
                 </div>
-                <span className="font-mono font-bold text-slate-950 text-sm">{fmt(gst)}</span>
+                <span className="font-mono font-medium text-slate-950 text-sm">{fmt(gst)}</span>
               </div>
 
               {walletF > 0 && (
-                <div className="flex justify-between items-center px-5 py-3 text-emerald-900 font-semibold bg-emerald-50/60">
+                <div className="flex justify-between items-center px-5 py-3 text-emerald-900 font-medium bg-emerald-50/60">
                   <span>UniEx Wallet Credits Applied</span>
-                  <span className="font-mono font-bold text-emerald-900 text-sm">- {fmt(walletF)}</span>
+                  <span className="font-mono font-medium text-emerald-900 text-sm">- {fmt(walletF)}</span>
                 </div>
               )}
 
               {/* Total Grand */}
-              <div className="flex justify-between items-center px-5 py-4 bg-emerald-50/80 border-t-2 border-emerald-600 text-slate-900 font-extrabold text-sm sm:text-base">
+              <div className="flex justify-between items-center px-5 py-4 bg-emerald-50/80 border-t-2 border-emerald-600 text-slate-900 font-semibold text-sm sm:text-base">
                 <div className="space-y-0.5">
-                  <span className="text-slate-950 font-black tracking-tight text-base sm:text-lg">Total Amount Paid</span>
-                  <p className="text-[11px] text-emerald-900 font-semibold capitalize font-sans">{numberToIndianWords(total)}</p>
+                  <span className="text-slate-950 font-semibold tracking-tight text-base sm:text-lg">Total Amount Paid</span>
+                  <p className="text-[11px] text-emerald-900 font-medium capitalize font-sans">{numberToIndianWords(total)}</p>
                 </div>
-                <span className="text-2xl sm:text-3xl font-black text-brand font-mono">{fmt(total)}</span>
+                <span className="text-2xl sm:text-3xl font-semibold text-brand font-mono">{fmt(total)}</span>
               </div>
             </div>
           </div>
@@ -735,7 +735,7 @@ function ReceiptContent() {
           {/* ── Statutory Agreement & Security Verification ── */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
             <div className="sm:col-span-2 space-y-1.5 text-slate-600 text-[10px] leading-relaxed border border-slate-200 p-4 rounded-2xl bg-[#F9FBF9]">
-              <p className="font-bold text-slate-900 uppercase tracking-wider">Statutory Shipper Terms & Conditions</p>
+              <p className="font-medium text-slate-900 uppercase tracking-wider">Statutory Shipper Terms & Conditions</p>
               <p>1. <strong>Conditions of Carriage:</strong> Standard carriage terms and Warsaw/Montreal conventions apply. Standard liability is capped at ₹5,000 or as per carrier contract unless additional transit insurance is opted.</p>
               <p>2. <strong>Security Certification:</strong> The shipper certifies that this consignment does not contain dangerous goods, currency, precious bullion, or contraband prohibited under IATA regulations and the Indian Customs Act 1962.</p>
               <p>3. <strong>Customs Duties:</strong> Any destination customs duty, import VAT, or local broker handling fee assessed by the receiving country is payable directly by the consignee upon arrival.</p>
@@ -743,13 +743,13 @@ function ReceiptContent() {
 
             <div className="border border-slate-200 p-4 rounded-2xl bg-white flex flex-col justify-between text-center shadow-2xs">
               <div>
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Official Digital Seal</p>
+                <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Official Digital Seal</p>
                 <div className="w-14 h-14 mx-auto my-2 rounded-full border-2 border-emerald-600 border-dashed flex items-center justify-center text-brand bg-emerald-50/50">
                   <Award size={26} />
                 </div>
-                <p className="text-xs font-black text-brand uppercase tracking-wide">UniEx Authorized</p>
+                <p className="text-xs font-semibold text-brand uppercase tracking-wide">UniEx Authorized</p>
               </div>
-              <p className="text-[9px] text-slate-400 mt-2 font-medium">Digitally Signed & Certified Valid</p>
+              <p className="text-[9px] text-slate-400 mt-2 font-normal">Digitally Signed & Certified Valid</p>
             </div>
           </div>
 
@@ -757,9 +757,9 @@ function ReceiptContent() {
 
         {/* ── Document Footer ── */}
         <div className="bg-[#0A1D0D] text-slate-300 px-6 sm:px-10 py-5 text-center text-xs space-y-1.5 border-t border-slate-800 print:bg-[#0A1D0D] print:text-slate-300">
-          <p className="font-black text-white text-sm">Thank you for shipping with UniEx International Courier & Freight Services</p>
-          <p className="text-[11px] text-slate-400 font-medium">Corporate Hub: UniEx Logistics Center, 100 Feet Road, Chennai, Tamil Nadu - 600032</p>
-          <p className="text-[10px] text-emerald-400 font-medium pt-0.5">This is an authentic, computer-generated tax invoice receipt and does not require a physical signature.</p>
+          <p className="font-semibold text-white text-sm">Thank you for shipping with UniEx International Courier & Freight Services</p>
+          <p className="text-[11px] text-slate-400 font-normal">Corporate Hub: UniEx Logistics Center, 100 Feet Road, Chennai, Tamil Nadu - 600032</p>
+          <p className="text-[10px] text-emerald-400 font-normal pt-0.5">This is an authentic, computer-generated tax invoice receipt and does not require a physical signature.</p>
         </div>
 
       </motion.div>
@@ -772,7 +772,7 @@ export default function ReceiptPage() {
     <Suspense fallback={
       <div className="flex flex-col items-center justify-center min-h-screen gap-3 bg-slate-50">
         <RefreshCw size={28} className="text-brand animate-spin" />
-        <p className="text-xs font-bold text-ink-soft">Loading Tax Receipt…</p>
+        <p className="text-xs font-medium text-ink-soft">Loading Tax Receipt…</p>
       </div>
     }>
       <ReceiptContent />

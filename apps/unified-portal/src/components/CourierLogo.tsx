@@ -26,7 +26,7 @@ export default function CourierLogo({ name, size = 36 }: { name: string; size?: 
 
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-lg font-extrabold tracking-tight shadow-sm"
+      className="flex shrink-0 items-center justify-center rounded-lg font-semibold tracking-tight shadow-sm"
       style={{ width: size, height: size, backgroundColor: bg, color: fg, fontSize: size * 0.32 }}
       aria-hidden="true"
     >
