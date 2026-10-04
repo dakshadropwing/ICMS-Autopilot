@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Button, cn } from "@uniex/shared-ui";
+import { useRouter } from "next/navigation";
 import { crmApi, type CRMActivity, type CRMLead } from "@/lib/api";
 import PortalModal from "../PortalModal";
 import {
@@ -255,29 +256,6 @@ export function LeadFormDialog({
           )}
           {lead &&
             field(
-              "customer_type",
-              "Customer type",
-              <select
-                id={`${prefix}-customer_type`}
-                value={values.customer_type}
-                onChange={(e) => change("customer_type", e.target.value)}
-                className={cn(leadControlClass, "w-full")}
-              >
-                {[
-                  ...new Set(["individual", "business", values.customer_type]),
-                ].map((type) => (
-                  <option key={type} value={type}>
-                    {type === "individual"
-                      ? "Individual"
-                      : type === "business"
-                        ? "Business"
-                        : type}
-                  </option>
-                ))}
-              </select>,
-            )}
-          {lead &&
-            field(
               "pipeline_stage",
               "Pipeline stage",
               <select
@@ -390,34 +368,42 @@ export function LeadDetailDialog({
   onQuote?: () => void;
   onFollowup?: () => void;
 }) {
+  const router = useRouter();
   const [activities, setActivities] = useState<CRMActivity[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const requestVersion = useRef(0);
-  const loadActivities = useCallback(async () => {
+  const loadActivities = useCallback(() => {
     const version = ++requestVersion.current;
-    setLoading(true);
-    setError("");
-    try {
-      const result = await crmApi.listActivities({ lead_id: lead.id });
-      if (requestVersion.current === version) setActivities(result);
-    } catch (reason) {
-      if (requestVersion.current === version) {
-        setActivities(null);
-        setError(leadErrorMessage(reason, "Couldn't load lead activities."));
-      }
-    } finally {
-      if (requestVersion.current === version) setLoading(false);
-    }
+    return crmApi
+      .listActivities({ lead_id: lead.id })
+      .then((result) => {
+        if (requestVersion.current === version) setActivities(result);
+      })
+      .catch((reason: unknown) => {
+        if (requestVersion.current === version) {
+          setActivities(null);
+          setError(leadErrorMessage(reason, "Couldn't load lead activities."));
+        }
+      })
+      .finally(() => {
+        if (requestVersion.current === version) setLoading(false);
+      });
   }, [lead.id]);
   useEffect(() => {
+    const requests = requestVersion;
     void loadActivities();
     return () => {
-      requestVersion.current++;
+      requests.current++;
     };
   }, [loadActivities]);
+  const retryActivities = () => {
+    setLoading(true);
+    setError("");
+    void loadActivities();
+  };
   const addNote = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!note.trim() || saving) return;
@@ -448,7 +434,7 @@ export function LeadDetailDialog({
         lead.preferred_destination_countries?.split(",")[0].trim() ||
         "United Kingdom",
     });
-    window.location.href = `/booking?${query.toString()}`;
+    router.push(`/booking?${query.toString()}`);
   };
   return (
     <DialogFrame
@@ -583,10 +569,7 @@ export function LeadDetailDialog({
           </form>
           {error && (
             <div className="mb-3">
-              <PanelError
-                message={error}
-                onRetry={() => void loadActivities()}
-              />
+              <PanelError message={error} onRetry={retryActivities} />
             </div>
           )}
           {loading ? (

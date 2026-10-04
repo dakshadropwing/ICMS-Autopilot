@@ -14,6 +14,21 @@ import type {
   Customer360Data,
 } from './types';
 
+interface PipelineLead extends Pick<CRMLead,
+  'id' | 'full_name' | 'company_name' | 'phone' | 'lead_score' |
+  'score_category' | 'priority' | 'assigned_user_name'
+> {
+  estimated_monthly_value: number | null;
+  updated_at: string | null;
+}
+
+interface PipelineStage {
+  stage: string;
+  count: number;
+  total_value: number;
+  leads: PipelineLead[];
+}
+
 export const crmApi = {
   getDashboard: () => request<CRMDashboardStats>('/api/crm/dashboard'),
 
@@ -83,13 +98,7 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
-  getPipeline: () =>
-    request<
-      Record<
-        string,
-        { stage: string; count: number; total_value: number; leads: any[] }
-      >
-    >('/api/crm/pipeline'),
+  getPipeline: () => request<Record<string, PipelineStage>>('/api/crm/pipeline'),
 
   listFollowups: (status?: string) =>
     request<CRMFollowUp[]>(`/api/crm/followups${status ? `?status=${status}` : ''}`),

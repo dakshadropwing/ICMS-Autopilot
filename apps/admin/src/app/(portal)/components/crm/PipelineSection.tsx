@@ -1,208 +1,226 @@
-'use client';
+"use client";
 
-import { useEffect, useState, useCallback } from 'react';
-import { crmApi } from '@/lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Plus, RefreshCw, X } from "lucide-react";
+import { Button } from "@uniex/shared-ui";
+import { crmApi } from "@/lib/api";
+import { leadErrorMessage, type ScoreFilter } from "./leadModel";
+import { STAGE_ORDER } from "./crmMetrics";
 import {
-  TrendingUp, RefreshCw, ChevronRight, ChevronLeft, Building,
-  DollarSign, User, Phone, CheckCircle2, AlertCircle
-} from 'lucide-react';
-import PageIntro from '../PageIntro';
+  PipelineSkeleton,
+  PipelineSummary,
+  PipelineWorkspace,
+} from "./PipelineWorkspace";
+import {
+  filterPipeline,
+  pipelineLeads,
+  type PipelineLead,
+  type PipelineScope,
+  type PipelineSort,
+} from "./pipelineModel";
 
-interface StageBoard {
-  stage: string;
-  count: number;
-  total_value: number;
-  leads: any[];
+interface PipelineSectionProps {
+  onNewLead: () => void;
+  onStageLeads: (stage: string) => void;
 }
 
-const STAGES = [
-  'New', 'Contacted', 'Qualified', 'Requirement Identified',
-  'Quotation Sent', 'Negotiation', 'Won', 'Lost'
-];
-
-export default function PipelineSection() {
-  const [board, setBoard] = useState<Record<string, StageBoard>>({});
+export default function PipelineSection({
+  onNewLead,
+  onStageLeads,
+}: PipelineSectionProps) {
+  const [leads, setLeads] = useState<PipelineLead[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [moveErrors, setMoveErrors] = useState<Record<number, string>>({});
+  const [pending, setPending] = useState<number[]>([]);
+  const saving = useRef(new Set<number>());
+  const requestVersion = useRef(0);
+  const [search, setSearch] = useState("");
+  const [score, setScore] = useState<ScoreFilter>("");
+  const [scope, setScope] = useState<PipelineScope>("all");
+  const [sort, setSort] = useState<PipelineSort>("recent");
 
-  const loadPipeline = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await crmApi.getPipeline();
-      setBoard(data || {});
-    } catch (e: any) {
-      setError(e?.message || 'Unable to load pipeline. Please check your connection.');
-      setBoard({});
-    } finally {
-      setLoading(false);
-    }
+  const loadPipeline = useCallback(() => {
+    const version = ++requestVersion.current;
+    return crmApi
+      .getPipeline()
+      .then((data) => {
+        if (requestVersion.current === version)
+          setLeads(pipelineLeads(data ?? {}));
+      })
+      .catch((reason: unknown) => {
+        if (requestVersion.current === version)
+          setError(
+            leadErrorMessage(
+              reason,
+              "Unable to load the pipeline. Please check your connection.",
+            ),
+          );
+      })
+      .finally(() => {
+        if (requestVersion.current === version) setLoading(false);
+      });
   }, []);
-
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await crmApi.getPipeline();
-        if (isMounted) {
-          setBoard(data || {});
-        }
-      } catch (e: any) {
-        if (isMounted) {
-          setError(e?.message || 'Unable to load pipeline. Please check your connection.');
-          setBoard({});
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
+    const requests = requestVersion;
+    void loadPipeline();
     return () => {
-      isMounted = false;
+      requests.current++;
     };
-  }, []);
+  }, [loadPipeline]);
 
-  const moveStage = async (leadId: number, currentStage: string, direction: 'next' | 'prev') => {
-    const currentIndex = STAGES.indexOf(currentStage);
-    if (currentIndex === -1) return;
-    const newIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
-    if (newIndex < 0 || newIndex >= STAGES.length) return;
+  const refresh = () => {
+    if (saving.current.size > 0) return;
+    setLoading(true);
+    setError("");
+    setMoveErrors({});
+    setSuccess("");
+    void loadPipeline();
+  };
+  const clearFilters = () => {
+    setSearch("");
+    setScore("");
+    setScope("all");
+  };
+  const filterSummary = (next: PipelineScope) => {
+    clearFilters();
+    setScope(next);
+  };
+  const visible = useMemo(
+    () => filterPipeline(leads, search, score, scope, sort),
+    [leads, search, score, scope, sort],
+  );
 
-    const newStage = STAGES[newIndex];
+  const moveStage = async (lead: PipelineLead, nextStage: string) => {
+    if (
+      saving.current.has(lead.id) ||
+      Math.abs(
+        STAGE_ORDER.indexOf(lead.pipeline_stage) -
+          STAGE_ORDER.indexOf(nextStage),
+      ) !== 1 ||
+      !STAGE_ORDER.includes(nextStage)
+    )
+      return;
+    saving.current.add(lead.id);
+    setPending([...saving.current]);
+    setSuccess("");
+    setMoveErrors((previous) => {
+      const next = { ...previous };
+      delete next[lead.id];
+      return next;
+    });
+    setLeads((previous) =>
+      previous.map((item) =>
+        item.id === lead.id ? { ...item, pipeline_stage: nextStage } : item,
+      ),
+    );
     try {
-      await crmApi.updateLeadStage(leadId, { pipeline_stage: newStage });
-      loadPipeline();
-    } catch (err: any) {
-      alert(err.message || 'Failed to move lead stage');
+      const updated = await crmApi.updateLeadStage(lead.id, {
+        pipeline_stage: nextStage,
+      });
+      setLeads((previous) =>
+        previous.map((item) =>
+          item.id === lead.id ? { ...item, ...updated } : item,
+        ),
+      );
+      setSuccess(`${lead.full_name} moved to ${updated.pipeline_stage}.`);
+    } catch (reason) {
+      setLeads((previous) =>
+        previous.map((item) => (item.id === lead.id ? lead : item)),
+      );
+      setMoveErrors((previous) => ({
+        ...previous,
+        [lead.id]: `${leadErrorMessage(reason, "Couldn't move this lead.")} Restored to ${lead.pipeline_stage}. Try the move again.`,
+      }));
+    } finally {
+      saving.current.delete(lead.id);
+      setPending([...saving.current]);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <RefreshCw className="animate-spin text-[var(--brand-hover)]" size={32} />
-        <span className="ml-3 text-gray-600 font-medium">Loading Kanban Pipeline...</span>
-      </div>
-    );
-  }
-
-  const totalDeals = Object.values(board).reduce((sum, col) => sum + (col?.count || 0), 0);
-
   return (
-    <div className="flex flex-col gap-6">
-      <PageIntro
-        icon={TrendingUp}
-        title="Sales Pipeline"
-        description="Visualize every deal on a Kanban board and move leads forward or backward through the sales qualification stages."
-        stat={`${totalDeals} deals in pipeline`}
-        actions={
-          <button
-            onClick={loadPipeline}
-            className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50 transition-colors"
+    <div className="crm-smooth flex min-w-0 flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            Sales Pipeline
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            See where opportunities stand and move conversations toward a win.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            className="btn-compact"
+            onClick={refresh}
+            disabled={loading || pending.length > 0}
           >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-          </button>
-        }
-      />
-
-      {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
-          <span className="text-sm">{error}</span>
-          <button onClick={loadPipeline} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold">
-            Retry
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </Button>
+          <Button
+            variant="primary"
+            className="btn-compact order-first sm:order-last"
+            onClick={onNewLead}
+          >
+            <Plus size={14} aria-hidden="true" />
+            Add lead
+          </Button>
+        </div>
+      </header>
+      {success && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+        >
+          {success}
+          <button
+            type="button"
+            aria-label="Dismiss update"
+            onClick={() => setSuccess("")}
+            className="rounded-md p-1"
+          >
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
       )}
-
-      {/* Kanban Board Container */}
-      <div className="flex gap-4 overflow-x-auto pb-6 scrollbar-thin">
-        {STAGES.map((stageName) => {
-          const col = board[stageName] || { stage: stageName, count: 0, total_value: 0, leads: [] };
-          const isWon = stageName === 'Won';
-          const isLost = stageName === 'Lost';
-
-          return (
-            <div
-              key={stageName}
-              className={`min-w-[280px] max-w-[280px] flex-shrink-0 flex flex-col rounded-xl border p-4 shadow-sm ${
-                isWon ? 'bg-emerald-50/40 border-emerald-200' :
-                isLost ? 'bg-red-50/40 border-red-200' :
-                'bg-gray-50/80 border-gray-200/80'
-              }`}
-            >
-              {/* Column Header */}
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-200/60">
-                <div>
-                  <h3 className="text-xs font-bold text-[#171A17] uppercase tracking-wider">{stageName}</h3>
-                  <span className="text-[11px] font-bold text-[var(--brand-hover)]">₹{col.total_value.toLocaleString()}</span>
-                </div>
-                <span className="w-6 h-6 rounded-full bg-white text-gray-700 flex items-center justify-center text-xs font-bold shadow-xs border border-gray-200">
-                  {col.count}
-                </span>
-              </div>
-
-              {/* Lead Cards List */}
-              <div className="space-y-3 flex-1 overflow-y-auto max-h-[650px] pr-1">
-                {col.leads && col.leads.length > 0 ? (
-                  col.leads.map((lead) => (
-                    <div
-                      key={lead.id}
-                      className="bg-white p-4 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all space-y-2.5"
-                    >
-                      <div className="flex justify-between items-start">
-                        <div className="font-bold text-sm text-[#171A17] line-clamp-1">{lead.full_name}</div>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'
-                        }`}>
-                          {lead.lead_score} pts
-                        </span>
-                      </div>
-
-                      {lead.company_name && (
-                        <div className="text-xs text-gray-500 flex items-center">
-                          <Building size={12} className="mr-1 text-gray-400" />
-                          <span className="truncate">{lead.company_name}</span>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-gray-50">
-                        <span className="font-bold text-gray-900">₹{(lead.estimated_monthly_value || 0).toLocaleString()}</span>
-                        <span className="text-gray-400 text-[11px]">{lead.phone}</span>
-                      </div>
-
-                      {/* Stage Movement Controls */}
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          disabled={stageName === STAGES[0]}
-                          onClick={() => moveStage(lead.id, stageName, 'prev')}
-                          className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-20"
-                          title="Previous stage"
-                        >
-                          <ChevronLeft size={16} />
-                        </button>
-                        <button
-                          disabled={stageName === STAGES[STAGES.length - 1]}
-                          onClick={() => moveStage(lead.id, stageName, 'next')}
-                          className="p-1 rounded-lg text-gray-400 hover:text-[var(--brand-hover)] hover:bg-[var(--brand-hover)]/10 disabled:opacity-20"
-                          title="Next stage"
-                        >
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-xs text-gray-400 italic">No deals in this stage</div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {loading ? (
+        <PipelineSkeleton />
+      ) : error ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-500/30 dark:bg-red-500/10"
+        >
+          <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
+          <Button variant="outline" className="btn-compact" onClick={refresh}>
+            Retry
+          </Button>
+        </div>
+      ) : (
+        <>
+          <PipelineSummary leads={leads} onScope={filterSummary} />
+          <PipelineWorkspace
+            leads={leads}
+            visible={visible}
+            search={search}
+            score={score}
+            scope={scope}
+            sort={sort}
+            pending={pending}
+            errors={moveErrors}
+            onSearch={setSearch}
+            onScore={setScore}
+            onScope={setScope}
+            onSort={setSort}
+            onClear={clearFilters}
+            onMove={(lead, next) => void moveStage(lead, next)}
+            onNew={onNewLead}
+            onStageLeads={onStageLeads}
+          />
+        </>
+      )}
     </div>
   );
 }

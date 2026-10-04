@@ -2,6 +2,16 @@
  * Customer Relationship Management APIs
  */
 import type { CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation, QuotationBreakdown, CRMDashboardStats, Customer360Data } from './types';
+interface PipelineLead extends Pick<CRMLead, 'id' | 'full_name' | 'company_name' | 'phone' | 'lead_score' | 'score_category' | 'priority' | 'assigned_user_name'> {
+    estimated_monthly_value: number | null;
+    updated_at: string | null;
+}
+interface PipelineStage {
+    stage: string;
+    count: number;
+    total_value: number;
+    leads: PipelineLead[];
+}
 export declare const crmApi: {
     getDashboard: () => Promise<CRMDashboardStats>;
     listLeads: (params?: {
@@ -34,12 +44,7 @@ export declare const crmApi: {
         message: string;
         customer_id: number;
     }>;
-    getPipeline: () => Promise<Record<string, {
-        stage: string;
-        count: number;
-        total_value: number;
-        leads: any[];
-    }>>;
+    getPipeline: () => Promise<Record<string, PipelineStage>>;
     listFollowups: (status?: string) => Promise<CRMFollowUp[]>;
     createFollowup: (data: Partial<CRMFollowUp>) => Promise<CRMFollowUp>;
     updateFollowup: (id: number, data: Partial<CRMFollowUp>) => Promise<CRMFollowUp>;
@@ -94,4 +99,5 @@ export declare const crmApi: {
     }>;
     getCustomer360: (customerId: number) => Promise<Customer360Data>;
 };
+export {};
 //# sourceMappingURL=crm.d.ts.map

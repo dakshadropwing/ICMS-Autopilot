@@ -191,6 +191,7 @@ interface LeadsWorkspaceProps {
   onStatus: (value: "" | "open" | "converted") => void;
   onColumns: (value: LeadColumnFilters) => void;
   onSort: (key: LeadSortKey) => void;
+  onSetSort: (sort: LeadSort) => void;
   onClear: () => void;
   onOpen: (lead: CRMLead) => void;
   onEdit: (lead: CRMLead) => void;
@@ -462,7 +463,12 @@ export function LeadsWorkspace(props: LeadsWorkspaceProps) {
               className={cn(leadControlClass, "flex-1")}
               value={props.sort?.key ?? ""}
               onChange={(e) => {
-                if (e.target.value) props.onSort(e.target.value as LeadSortKey);
+                const header = HEADERS.find(
+                  (item) => item.key === e.target.value,
+                );
+                props.onSetSort(
+                  header ? { key: header.key, dir: "asc" } : null,
+                );
               }}
             >
               <option value="">Original order</option>
@@ -478,7 +484,11 @@ export function LeadsWorkspace(props: LeadsWorkspaceProps) {
               disabled={!props.sort}
               aria-label="Reverse sort order"
               onClick={() => {
-                if (props.sort) props.onSort(props.sort.key);
+                if (props.sort)
+                  props.onSetSort({
+                    ...props.sort,
+                    dir: props.sort.dir === "asc" ? "desc" : "asc",
+                  });
               }}
             >
               {props.sort?.dir === "asc" ? (

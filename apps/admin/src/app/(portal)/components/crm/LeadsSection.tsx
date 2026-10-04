@@ -32,14 +32,22 @@ export default function LeadsSection({
   onOpenCreateFollowup,
 }: LeadsSectionProps) {
   const searchParams = useSearchParams();
+  const urlStage = searchParams?.get("stage") ?? "";
+  const urlSource = searchParams?.get("source") ?? "";
+  const urlAction = searchParams?.get("action") ?? "";
+  const [syncedQuery, setSyncedQuery] = useState({
+    stage: urlStage,
+    source: urlSource,
+    action: urlAction,
+  });
   const [leads, setLeads] = useState<CRMLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [search, setSearch] = useState("");
-  const [stage, setStage] = useState("");
-  const [source, setSource] = useState("");
+  const [stage, setStage] = useState(urlStage);
+  const [source, setSource] = useState(urlSource);
   const [score, setScore] = useState<ScoreFilter>("");
   const [status, setStatus] = useState<"" | "open" | "converted">("");
   const [columns, setColumns] =
@@ -51,44 +59,57 @@ export default function LeadsSection({
   const [selectedLead, setSelectedLead] = useState<CRMLead | null>(null);
   const [editingLead, setEditingLead] = useState<CRMLead | null>(null);
   const [deletingLead, setDeletingLead] = useState<CRMLead | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(urlAction === "new");
   const [showConvert, setShowConvert] = useState(false);
   const [savingStages, setSavingStages] = useState<number[]>([]);
   const pendingStages = useRef(new Set<number>());
   const loadVersion = useRef(0);
 
-  useEffect(() => {
-    if (searchParams?.get("action") === "new") setShowAdd(true);
-    setStage(searchParams?.get("stage") ?? "");
-    setSource(searchParams?.get("source") ?? "");
-  }, [searchParams]);
+  if (
+    syncedQuery.stage !== urlStage ||
+    syncedQuery.source !== urlSource ||
+    syncedQuery.action !== urlAction
+  ) {
+    setSyncedQuery({ stage: urlStage, source: urlSource, action: urlAction });
+    setStage(urlStage);
+    setSource(urlSource);
+    if (urlAction === "new") setShowAdd(true);
+  }
 
-  const loadLeads = useCallback(async () => {
+  const loadLeads = useCallback(() => {
     const version = ++loadVersion.current;
-    setLoading(true);
-    setLoadError("");
-    try {
-      const data = await crmApi.listLeads();
-      if (loadVersion.current === version) setLeads(data);
-    } catch (reason) {
-      if (loadVersion.current === version)
-        setLoadError(
-          leadErrorMessage(
-            reason,
-            "Unable to load leads. Please check your connection.",
-          ),
-        );
-    } finally {
-      if (loadVersion.current === version) setLoading(false);
-    }
+    return crmApi
+      .listLeads()
+      .then((data) => {
+        if (loadVersion.current === version) setLeads(data);
+      })
+      .catch((reason: unknown) => {
+        if (loadVersion.current === version)
+          setLoadError(
+            leadErrorMessage(
+              reason,
+              "Unable to load leads. Please check your connection.",
+            ),
+          );
+      })
+      .finally(() => {
+        if (loadVersion.current === version) setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
+    const requests = loadVersion;
     void loadLeads();
     return () => {
-      loadVersion.current++;
+      requests.current++;
     };
   }, [loadLeads]);
+
+  const refreshLeads = () => {
+    setLoading(true);
+    setLoadError("");
+    void loadLeads();
+  };
 
   const clearFilters = () => {
     setSearch("");
@@ -277,7 +298,7 @@ export default function LeadsSection({
             variant="outline"
             className="btn-compact"
             disabled={loading || savingStages.length > 0}
-            onClick={() => void loadLeads()}
+            onClick={refreshLeads}
           >
             <RefreshCw size={14} aria-hidden="true" />
             Refresh
@@ -327,7 +348,7 @@ export default function LeadsSection({
           <Button
             variant="outline"
             className="btn-compact"
-            onClick={() => void loadLeads()}
+            onClick={refreshLeads}
           >
             Retry
           </Button>
@@ -353,6 +374,7 @@ export default function LeadsSection({
             onStatus={setStatus}
             onColumns={setColumns}
             onSort={handleSort}
+            onSetSort={setSort}
             onClear={clearFilters}
             onOpen={setSelectedLead}
             onEdit={setEditingLead}
