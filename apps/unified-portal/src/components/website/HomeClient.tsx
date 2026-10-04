@@ -4,7 +4,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import HeroAirplane from '../HeroAirplane';
+import dynamic from 'next/dynamic';
+const HeroAirplane = dynamic(() => import('../HeroAirplane'), { ssr: false });
+import { ErrorBoundary } from '../ErrorBoundary';
+
 
 import { 
   ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock, 
@@ -689,7 +692,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           {/* Grain, from the inline data URI in globals.css — no third-party
               request for a texture. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 fx fx-grain" />
-          <HeroAirplane />
+          <ErrorBoundary><HeroAirplane /></ErrorBoundary>
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">

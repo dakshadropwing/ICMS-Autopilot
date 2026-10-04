@@ -51,4 +51,4 @@ export default function HeroAirplane() {
 }
 
 // Preload to avoid blocking
-useGLTF.preload('/models/airplane.glb');
+// useGLTF.preload('/models/airplane.glb');
