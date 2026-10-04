@@ -491,589 +491,598 @@ function CreateBookingInner() {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto flex flex-col gap-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <PageIntro
-          icon={Package}
-          title="Quick Admin Booking Console"
-          description="Single-screen dispatch terminal: enter origin, destination, and parcel details for instant 1-click booking."
-        />
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() => calculateRates(false)}
-            disabled={calculating}
-            className="premium-bezel px-3.5 py-2 hover:border-[var(--brand-primary)] text-xs font-bold text-gray-700 flex items-center gap-2 transition-all hover: cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={calculating ? 'animate-spin text-[var(--brand-primary)]' : 'text-gray-500'} />
-            {calculating ? 'Updating Rates...' : 'Recalculate Rates'}
-          </button>
+    <div className="min-h-screen bg-[#f4f6f8] text-[#333] font-sans pb-10">
+      {/* Top Tabs */}
+      <div className="flex items-center gap-1 px-4 py-2 bg-white border-b border-gray-200 shadow-sm sticky top-0 z-10">
+        <button className="px-4 py-1.5 bg-[#1c2438] text-white rounded text-[11px] font-bold shadow">AWB</button>
+        <button className="px-4 py-1.5 text-gray-600 hover:bg-gray-100 rounded text-[11px] font-bold">KYC</button>
+        <div className="ml-auto flex items-center gap-3 text-[11px] font-semibold">
+          <span className="text-emerald-600 bg-emerald-50 px-2 py-1 rounded">Limit: 50000</span>
+          <span className="text-orange-600 bg-orange-50 px-2 py-1 rounded">Used: 130763</span>
+          <span className="text-red-600 bg-red-50 px-2 py-1 rounded">Balance: 80763</span>
+          <div className="flex items-center gap-1 border-l pl-3 ml-2 border-gray-300 text-gray-700">
+             <User size={14} /> Welcome P0050 ▾
+          </div>
         </div>
       </div>
 
-      {/* Validation Error Alert */}
-      {validationError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-xs flex items-center gap-2.5 animate-in fade-in">
-          <AlertCircle size={16} className="shrink-0 text-red-600" />
-          <span>{validationError}</span>
-        </div>
-      )}
-
-      {/* 3-COLUMN BOOKING FORM (EQUAL HEIGHTS & BALANCED SIZING) */}
-      <form onSubmit={handleBookingSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          
-          {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
-          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
-            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
-                    1
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <User size={15} className="text-[var(--brand-primary)]" /> Sender Details
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">Pickup Origin (India)</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  India (IN)
-                </span>
-              </div>
-
-              <div className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Sender Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. Abilash Kumar" 
-                    required 
-                    value={formData.sender_name} 
-                    onChange={e => updateField('sender_name', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Mobile Phone (+91) <span className="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="tel" 
-                    placeholder="e.g. 9840123456" 
-                    required 
-                    value={formData.sender_phone} 
-                    onChange={e => updateField('sender_phone', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Sender Email (Optional)
-                  </label>
-                  <input 
-                    type="email" 
-                    placeholder="sender@company.com" 
-                    value={formData.sender_email} 
-                    onChange={e => updateField('sender_email', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                      Pickup PIN Code <span className="text-red-500">*</span>
-                    </label>
-                    {pincodeLoading && (
-                      <span className="text-[10px] text-[var(--brand-primary)] font-semibold flex items-center gap-1">
-                        <Loader2 size={10} className="animate-spin" /> Verifying...
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <input 
-                      type="text" 
-                      maxLength={6} 
-                      placeholder="600001" 
-                      required 
-                      value={formData.sender_pincode} 
-                      onChange={e => updateField('sender_pincode', e.target.value.replace(/\D/g, ''))} 
-                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_pincode || pincodeError 
-                          ? 'border-red-500 ring-2 ring-red-100' 
-                          : pincodeSuccess 
-                          ? 'border-emerald-500 ring-2 ring-emerald-100' 
-                          : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                      }`} 
-                    />
-                    {pincodeSuccess && (
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    )}
-                  </div>
-                  {pincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{pincodeError}</p>}
-                  {pincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      City <span className="text-red-500">*</span>
-                    </label>
-                    <input 
-                      type="text" 
-                      placeholder="Chennai" 
-                      required 
-                      value={formData.sender_city} 
-                      onChange={e => updateField('sender_city', e.target.value)} 
-                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                      }`} 
-                    />
-                    {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      State <span className="text-red-500">*</span>
-                    </label>
-                    <select 
-                      value={formData.sender_state} 
-                      onChange={e => updateField('sender_state', e.target.value)} 
-                      className={`w-full px-2.5 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                      }`}
-                    >
-                      <option value="">Select State</option>
-                      {INDIAN_STATES.map(st => (
-                        <option key={st} value={st}>{st}</option>
-                      ))}
-                    </select>
-                    {fieldErrors.sender_state && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_state}</p>}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Pickup Street Address <span className="text-red-500">*</span>
-                  </label>
-                  <textarea 
-                    rows={2}
-                    placeholder="Door/Flat No, Building, Street, Landmark" 
-                    required 
-                    value={formData.sender_address} 
-                    onChange={e => updateField('sender_address', e.target.value)} 
-                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                      fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
-                </div>
-              </div>
-            </div>
-            </div>
-          </div>
-
-          {/* ================= COLUMN 2: RECEIVER (DESTINATION) ================= */}
-          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
-            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
-                    2
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Globe size={15} className="text-[var(--brand-primary)]" /> Receiver Details
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  Destination
-                </span>
-              </div>
-
-              <div className="space-y-3.5 text-xs">
-                {/* Destination Country Select */}
-                <div>
-                  <SearchableCountrySelect
-                    label="Destination Country"
-                    required
-                    value={formData.receiver_country}
-                    onChange={handleCountryChange}
-                    showPopularShortcuts={true}
-                    error={fieldErrors.receiver_country}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. John Doe / Sarah Smith" 
-                    required 
-                    value={formData.receiver_name} 
-                    onChange={e => updateField('receiver_name', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Phone Number <span className="text-red-500">*</span>
-                  </label>
-                  <div className="flex shadow-2xs rounded-xl overflow-hidden">
-                    <span className="inline-flex items-center px-2.5 bg-[var(--brand-light)] border border-r-0 border-gray-200 text-xs font-black text-[var(--brand-hover)] whitespace-nowrap">
-                      {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
-                    </span>
-                    <input 
-                      type="tel" 
-                      placeholder={getPhonePlaceholder(formData.receiver_country)} 
-                      required 
-                      value={(() => {
-                        const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                        const stored = formData.receiver_phone || '';
-                        if (dialCode && stored.startsWith(dialCode)) {
-                          return stored.slice(dialCode.length).trimStart();
-                        }
-                        return stored;
-                      })()} 
-                      onChange={e => {
-                        const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                        const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
-                        updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
-                      }} 
-                      className={`flex-1 px-3 py-2.5 bg-[#F8FAFC] border rounded-r-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                      }`} 
-                    />
-                  </div>
-                  {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Email (Optional)
-                  </label>
-                  <input 
-                    type="email" 
-                    placeholder="receiver@client.com" 
-                    value={formData.receiver_email} 
-                    onChange={e => updateField('receiver_email', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                      Postal / ZIP Code <span className="text-red-500">*</span>
-                    </label>
-                    {receiverPincodeLoading && (
-                      <span className="text-[10px] text-[var(--brand-primary)] font-semibold flex items-center gap-1">
-                        <Loader2 size={10} className="animate-spin" /> Resolving...
-                      </span>
-                    )}
-                  </div>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. 90210 / SW1A 1AA" 
-                    required 
-                    value={formData.receiver_pincode} 
-                    onChange={e => updateField('receiver_pincode', e.target.value.toUpperCase())} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_pincode || receiverPincodeError 
-                        ? 'border-red-500 ring-2 ring-red-100' 
-                        : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
-                  {receiverPincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{receiverPincodeError}</p>}
-                  {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      City <span className="text-red-500">*</span>
-                    </label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. London" 
-                      required 
-                      value={formData.receiver_city} 
-                      onChange={e => updateField('receiver_city', e.target.value)} 
-                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                      }`} 
-                    />
-                    {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      State / Province
-                    </label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. CA / Greater London" 
-                      value={formData.receiver_state} 
-                      onChange={e => updateField('receiver_state', e.target.value)} 
-                      className="premium-bezel w-full px-3 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus: focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20 transition-all" 
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Full Address <span className="text-red-500">*</span>
-                  </label>
-                  <textarea 
-                    rows={2}
-                    placeholder="Suite, Unit, Building, Street Address" 
-                    required 
-                    value={formData.receiver_address} 
-                    onChange={e => updateField('receiver_address', e.target.value)} 
-                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                      fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
-                </div>
-              </div>
-            </div>
-            </div>
-          </div>
-
-          {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
-          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
-            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
-                    3
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Package size={15} className="text-[var(--brand-primary)]" /> Parcel &amp; Carrier Selection
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  Live Rates
-                </span>
-              </div>
-
-            <div className="space-y-3.5 text-xs">
+      <div className="p-3 space-y-4">
+        
+        {/* Account Details */}
+        <div className="border border-gray-300 rounded bg-white relative pt-4 pb-3 px-3 shadow-sm">
+          <span className="absolute -top-2.5 left-3 bg-[#1c2438] text-white px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide">Account Details</span>
+          <div className="flex items-center gap-6">
+            <div className="flex gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Cargo Category <span className="text-red-500">*</span>
-                </label>
-                <select 
-                  value={formData.category} 
-                  onChange={e => updateField('category', e.target.value)} 
-                  className="premium-bezel w-full px-3 py-2 bg-[#F8FAFC] text-xs font-semibold text-gray-900 focus:outline-none focus: focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20 transition-all"
-                >
-                  {CARGO_CATEGORIES.map(c => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Book Date <span className="text-red-500">*</span></label>
+                <input type="text" defaultValue="04/10/2026" className="w-32 border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <input type="text" defaultValue="2234" className="w-24 border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-gray-50" />
+              </div>
+            </div>
+            
+            <div className="flex gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Client Name <span className="text-red-500">*</span></label>
+                <input type="text" defaultValue="UCL CHENNAI (MUJEEB)" className="w-64 border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <input type="text" defaultValue="P0050" className="w-20 border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none bg-gray-50" disabled />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 3-Column Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          
+          {/* Shipper Details */}
+          <div className="border border-gray-300 rounded bg-white relative pt-4 pb-3 px-3 shadow-sm flex flex-col gap-2">
+            <span className="absolute -top-2.5 left-3 bg-[#1c2438] text-white px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide">Shipper Details</span>
+            
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Origin <span className="text-red-500">*</span></label>
+                <input type="text" defaultValue="MUMBAI" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <div className="flex gap-1">
+                  <input type="text" defaultValue="BOM" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                  <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Company Name <span className="text-red-500">*</span></label>
+              <div className="flex gap-1">
+                <input type="text" value={formData.sender_name} onChange={e => updateField('sender_name', e.target.value)} className="w-full border border-red-400 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Contact Name</label>
+                <input type="text" value={formData.sender_name} onChange={e => updateField('sender_name', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Address 1</label>
+                <input type="text" value={formData.sender_address} onChange={e => updateField('sender_address', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Address 2</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Pincode</label>
+                <input type="text" value={formData.sender_pincode} onChange={e => updateField('sender_pincode', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">City</label>
+                <input type="text" value={formData.sender_city} onChange={e => updateField('sender_city', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">State</label>
+                <input type="text" value={formData.sender_state} onChange={e => updateField('sender_state', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Telephone</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Mobile No.</label>
+                <input type="text" value={formData.sender_phone} onChange={e => updateField('sender_phone', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">E-Mail</label>
+                <input type="text" value={formData.sender_email} onChange={e => updateField('sender_email', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Country</label>
+                <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>INDIA</option>
                 </select>
               </div>
-
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Actual Scale Weight (kg) <span className="text-red-500">*</span>
-                </label>
-                <input 
-                  type="number" 
-                  step="0.1" 
-                  min="0.1" 
-                  required 
-                  value={formData.actual_weight} 
-                  onChange={e => updateField('actual_weight', e.target.value)} 
-                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
-                  }`} 
-                />
-                {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">IEC No.</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
               </div>
+            </div>
 
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Dimensions (L × W × H cm) - Optional
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <input 
-                    type="number" 
-                    min="1" 
-                    placeholder="L" 
-                    value={formData.length} 
-                    onChange={e => updateField('length', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[var(--brand-primary)]" 
-                  />
-                  <input 
-                    type="number" 
-                    min="1" 
-                    placeholder="W" 
-                    value={formData.width} 
-                    onChange={e => updateField('width', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[var(--brand-primary)]" 
-                  />
-                  <input 
-                    type="number" 
-                    min="1" 
-                    placeholder="H" 
-                    value={formData.height} 
-                    onChange={e => updateField('height', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[var(--brand-primary)]" 
-                  />
-                </div>
-                {volumetricWeight !== null && (
-                  <p className="text-[10px] font-semibold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2.5 py-1 rounded-md mt-1.5">
-                    Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at actual weight {formData.actual_weight} kg)
-                  </p>
-                )}
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Document Type</label>
+                <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>Select</option>
+                </select>
               </div>
-
-              {/* Carrier Selection List */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                    Available Carrier Services
-                  </label>
-                  {calculating && (
-                    <span className="text-[10px] text-[var(--brand-primary)] font-semibold flex items-center gap-1">
-                      <Loader2 size={10} className="animate-spin" /> Fetching rates...
-                    </span>
-                  )}
-                </div>
-
-                {calculating && options.length === 0 ? (
-                  <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
-                    <Loader2 className="animate-spin text-[var(--brand-primary)] mb-2" size={24} />
-                    <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
-                  </div>
-                ) : options.length === 0 ? (
-                  <div className="py-6 text-center bg-amber-50/60 rounded-xl border border-amber-100 text-amber-800 font-semibold text-xs px-3">
-                    Enter destination & weight to fetch live carrier quotes.
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {options.map((opt, i) => {
-                      const isSelected = selectedOption?.courier_name === opt.courier_name && selectedOption?.service_name === opt.service_name;
-                      return (
-                        <div 
-                          key={i} 
-                          onClick={() => setSelectedOption(opt)}
-                          className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-[var(--brand-primary)] bg-[var(--brand-light)]/70 shadow-2xs' 
-                              : 'border-gray-100 hover:border-[var(--brand-hover)] bg-white'
-                          }`}
-                        >
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <div className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
-                                {opt.courier_name}
-                                <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded">
-                                  {opt.service_name}
-                                </span>
-                                {opt.zone && (
-                                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
-                                    Z{opt.zone}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[10px] font-medium text-gray-500 mt-0.5">
-                                Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <div className="font-black text-sm text-[var(--brand-primary)]">₹{opt.total.toFixed(0)}</div>
-                              <div className="text-[9px] font-bold text-gray-400">Chargeable: {opt.chargeable_weight}kg</div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Document No.</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
               </div>
-
-              {/* Summary & Confirm Button */}
-              {selectedOption && (
-                <div className="bg-[var(--brand-light)] p-3 rounded-xl border border-[var(--brand-hover)] flex items-center justify-between mt-2">
-                  <div>
-                    <span className="text-[9px] font-black uppercase text-[var(--brand-hover)]">Carrier Selected</span>
-                    <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[9px] font-black uppercase text-[var(--brand-hover)]">Total Payable</span>
-                    <div className="font-black text-base text-[var(--brand-hover)]">₹{selectedOption.total.toFixed(0)}</div>
-                  </div>
-                </div>
-              )}
-
-              <button 
-                type="submit" 
-                disabled={loading || !selectedOption}
-                className="w-full mt-3 py-3.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="animate-spin" size={16} /> Creating Booking...
-                  </>
-                ) : (
-                  <>
-                    <Check size={16} strokeWidth={3} /> Confirm & Dispatch Booking
-                  </>
-                )}
-              </button>
             </div>
-            </div>
-          </div>
+            
           </div>
 
+          {/* Consignee Details */}
+          <div className="border border-gray-300 rounded bg-white relative pt-4 pb-3 px-3 shadow-sm flex flex-col gap-2">
+            <span className="absolute -top-2.5 left-3 bg-[#1c2438] text-white px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide">Consignee Details</span>
+            
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Destination <span className="text-red-500">*</span></label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <div className="flex gap-1">
+                  <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                  <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Company Name <span className="text-red-500">*</span></label>
+              <div className="flex gap-1">
+                <input type="text" value={formData.receiver_name} onChange={e => updateField('receiver_name', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Contact Name</label>
+                <input type="text" value={formData.receiver_name} onChange={e => updateField('receiver_name', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Address 1 <span className="text-red-500">*</span></label>
+                <input type="text" value={formData.receiver_address} onChange={e => updateField('receiver_address', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Address 2</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Pincode *</label>
+                <input type="text" value={formData.receiver_pincode} onChange={e => updateField('receiver_pincode', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">City *</label>
+                <input type="text" value={formData.receiver_city} onChange={e => updateField('receiver_city', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">State *</label>
+                <input type="text" value={formData.receiver_state} onChange={e => updateField('receiver_state', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Telephone *</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Mobile No.</label>
+                <input type="text" value={formData.receiver_phone} onChange={e => updateField('receiver_phone', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">E-Mail</label>
+                <input type="text" value={formData.receiver_email} onChange={e => updateField('receiver_email', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Country</label>
+                <select value={formData.receiver_country} onChange={e => updateField('receiver_country', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>UNITED STATES</option>
+                  <option>UNITED KINGDOM</option>
+                  <option>AUSTRALIA</option>
+                  <option>CANADA</option>
+                  <option>UAE</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">IEC No.</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Document Type</label>
+                <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>Select</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Document No.</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+            </div>
+          </div>
+
+          {/* Service Details */}
+          <div className="border border-gray-300 rounded bg-white relative pt-4 pb-3 px-3 shadow-sm flex flex-col gap-2">
+            <span className="absolute -top-2.5 left-3 bg-[#1c2438] text-white px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide">Services Details</span>
+            
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Product <span className="text-red-500">*</span></label>
+              <div className="flex gap-1">
+                <input type="text" value={formData.category.toUpperCase()} readOnly className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Vendor <span className="text-red-500">*</span></label>
+              <div className="flex gap-1">
+                <input type="text" defaultValue="Pacific Express Corporation" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                <input type="text" defaultValue="PC" className="w-16 border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none bg-gray-50 text-center" />
+                <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Service <span className="text-red-500">*</span></label>
+              <div className="flex gap-1">
+                <input type="text" defaultValue="SELF" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+                <button className="bg-[#1c2438] text-white p-1.5 rounded"><Search size={12} /></button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Shipment Value</label>
+                <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>INR</option>
+                  <option>USD</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Pieces <span className="text-red-500">*</span></label>
+                <input type="text" defaultValue="1" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 text-right" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">&nbsp;</label>
+                <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>DOX</option>
+                  <option>SPX</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Actual Weight <span className="text-red-500">*</span></label>
+                <input type="text" value={formData.actual_weight} onChange={e => updateField('actual_weight', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 text-right" />
+              </div>
+              <div className="flex items-end">
+                <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                  <option>Kgs</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Volumetric Weight</label>
+                <input type="text" defaultValue="0" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none bg-gray-50 text-right" readOnly />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Charge Weight <span className="text-red-500">*</span></label>
+                <input type="text" defaultValue="0" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none bg-gray-50 text-right" readOnly />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="commercial" className="rounded border-gray-300" />
+                <label htmlFor="commercial" className="text-[11px] text-gray-700 font-medium">Commercial</label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="oda" className="rounded border-gray-300" />
+                <label htmlFor="oda" className="text-[11px] text-gray-700 font-medium">ODA</label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="medical" className="rounded border-gray-300" />
+                <label htmlFor="medical" className="text-[11px] text-gray-700 font-medium">Medical Charges</label>
+              </div>
+              <div className="flex justify-end">
+                <button type="button" onClick={() => calculateRates(false)} className="bg-[#1c2438] text-white px-3 py-1 rounded-full text-[10px] font-bold">Rate Compare</button>
+              </div>
+            </div>
+            
+          </div>
         </div>
-      </form>
+
+        {/* Pieces Details Grid */}
+        <div className="border border-gray-300 rounded bg-white shadow-sm overflow-hidden">
+          <div className="bg-gray-200 px-3 py-1.5 border-b border-gray-300">
+            <span className="text-[11px] font-bold text-gray-700">Click here to enter Pieces details</span>
+          </div>
+          <div className="p-2 overflow-x-auto">
+            <table className="w-full text-[10px] text-left border-collapse">
+              <thead>
+                <tr className="bg-[#1c2438] text-white">
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Child AWB</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Actl Weight/PCS</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Pieces</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Length</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Breadth</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Height</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Volumetric Weight</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Charge Weight</th>
+                  <th className="p-1.5 font-semibold text-center w-10">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" value={formData.actual_weight} onChange={e => updateField('actual_weight', e.target.value)} className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" defaultValue="1" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" value={formData.length} onChange={e => updateField('length', e.target.value)} className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" value={formData.width} onChange={e => updateField('width', e.target.value)} className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" value={formData.height} onChange={e => updateField('height', e.target.value)} className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" defaultValue="0" className="w-full outline-none text-[10px] p-0.5 bg-gray-50 text-right" readOnly /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" defaultValue="0" className="w-full outline-none text-[10px] p-0.5 bg-gray-50 text-right" readOnly /></td>
+                  <td className="p-1 border border-gray-200 text-center"><button className="bg-[#1c2438] text-white px-2 py-0.5 rounded text-[10px]">+ Add</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Manifest GST Detail */}
+        <div className="border border-gray-300 rounded bg-white relative pt-4 pb-3 px-3 shadow-sm">
+          <span className="absolute -top-2.5 left-3 bg-[#1c2438] text-white px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide">Manifest GST Detail</span>
+          <div className="grid grid-cols-12 gap-3 items-center">
+            <div className="col-span-2">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">CSB_Type</label>
+              <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                <option>CSB 4</option>
+                <option>CSB 5</option>
+              </select>
+            </div>
+            <div className="col-span-2">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Invoice Date</label>
+              <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Term Of Invoice</label>
+              <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                <option>Select</option>
+              </select>
+            </div>
+            <div className="col-span-2">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Department No</label>
+              <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+            </div>
+            <div className="col-span-2 flex items-center pt-3 gap-2">
+              <span className="text-[10px] text-gray-600 font-medium">GST Invoice</span>
+              <div className="flex rounded border border-gray-300 overflow-hidden">
+                <button className="px-3 py-1 bg-gray-100 text-[10px] border-r border-gray-300 hover:bg-gray-200">Yes</button>
+                <button className="px-3 py-1 bg-green-600 text-white text-[10px] font-bold">No</button>
+              </div>
+            </div>
+            <div className="col-span-2">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Invoice No</label>
+              <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-12 gap-3 mt-3 items-center">
+            <div className="col-span-4 col-start-5">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Export Reason</label>
+              <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                <option>UNSOLICITED GIFT - NOT FOR SALE</option>
+              </select>
+            </div>
+            <div className="col-span-2 col-start-11">
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Format</label>
+              <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                <option>Select</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-[10px] text-left border-collapse">
+              <thead>
+                <tr className="bg-[#1c2438] text-white">
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Box No</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Package</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Description</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">HS Code</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Quantity</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Weight</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Unit</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Rate</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">Amount</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">IGST %</th>
+                  <th className="p-1.5 font-semibold border-r border-[#2d3a5a]">IGST Amount</th>
+                  <th className="p-1.5 font-semibold text-center w-10">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200">
+                    <select className="w-full outline-none text-[10px] p-0.5 bg-white">
+                      <option>PCS</option>
+                    </select>
+                  </td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200"><input type="text" className="w-full outline-none text-[10px] p-0.5 text-right" /></td>
+                  <td className="p-1 border border-gray-200 text-center"><button className="bg-[#1c2438] text-white px-2 py-0.5 rounded text-[10px]">+ Add</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Charge Details */}
+        <div className="border border-gray-300 rounded bg-white shadow-sm overflow-hidden">
+          <div className="bg-gray-200 px-3 py-1.5 border-b border-gray-300 flex justify-between items-center">
+            <span className="text-[11px] font-bold text-gray-700">Click here to enter Charge details</span>
+            <span className="text-gray-500">▼</span>
+          </div>
+          <div className="p-3">
+            <div className="grid grid-cols-7 gap-3 mb-3">
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Contract Charges</label>
+                <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Other Charges</label>
+                <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Total</label>
+                <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right bg-gray-50" readOnly />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Surcharge</label>
+                <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">IGST</label>
+                <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">CGST / SGST</label>
+                <div className="flex gap-1">
+                  <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right" />
+                  <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Total Amount</label>
+                <input type="text" defaultValue="0.00" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none text-right bg-gray-50 font-bold text-blue-600" readOnly />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Shipment Details */}
+        <div className="border border-gray-300 rounded bg-white relative pt-4 pb-3 px-3 shadow-sm">
+          <span className="absolute -top-2.5 left-3 bg-[#1c2438] text-white px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide">Shipment Details</span>
+          <div className="grid grid-cols-4 gap-4">
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Payment Type <span className="text-red-500">*</span></label>
+              <select className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500 bg-white">
+                <option>CASH (SOA)</option>
+                <option>CREDIT</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Reference No.</label>
+              <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Content</label>
+              <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label className="block text-[10px] text-gray-600 mb-0.5 font-medium">Instruction</label>
+              <input type="text" className="w-full border border-gray-300 rounded px-2 py-1.5 text-[11px] outline-none focus:border-blue-500" />
+            </div>
+          </div>
+        </div>
+        
+        {/* Footer Actions */}
+        <div className="flex justify-between items-center pt-2">
+          <div className="flex gap-4 text-[10px] text-gray-500">
+            <span>AWD UserID: P0050</span>
+            <span>POD UserID:</span>
+            <span>Manifest No: 0</span>
+            <span>Invoice No:</span>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={handleCreateShipment} disabled={submitting} className="bg-[#48bb78] hover:bg-[#38a169] text-white px-6 py-1.5 rounded-full text-[12px] font-bold shadow transition-colors">
+              {submitting ? 'Saving...' : 'Save'}
+            </button>
+            <button className="bg-[#e53e3e] hover:bg-[#c53030] text-white px-6 py-1.5 rounded-full text-[12px] font-bold shadow transition-colors">
+              Cancel
+            </button>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
-}
 
-export default function CreateBookingSection() {
-  return (
-    <Suspense fallback={<div className="p-8 text-center text-gray-500 font-semibold">Loading booking console...</div>}>
-      <CreateBookingInner />
-    </Suspense>
-  );
 }
-
+export default CreateBookingSection;
