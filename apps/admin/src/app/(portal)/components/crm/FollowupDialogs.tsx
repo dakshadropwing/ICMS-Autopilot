@@ -92,7 +92,7 @@ export function FollowupFormDialog({
               Lead (optional)
               <select
                 aria-label="Lead (optional)"
-              value={values.lead_id ?? ""}
+                value={values.lead_id ?? ""}
                 disabled={leads === null}
                 onChange={(e) =>
                   set(
@@ -186,7 +186,7 @@ export function FollowupFormDialog({
               Status
               <select
                 aria-label="Status"
-              value={values.status}
+                value={values.status}
                 onChange={(e) => set("status", e.target.value)}
                 className={crmFormControlClass}
               >

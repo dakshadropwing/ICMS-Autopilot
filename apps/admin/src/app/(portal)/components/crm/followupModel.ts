@@ -17,16 +17,8 @@ export const FOLLOWUP_STATUSES = [
 ];
 export const FOLLOWUP_PRIORITIES = ["low", "medium", "high", "urgent"];
 
-export const localDay = (date = new Date()) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-export function followupDate(raw: string): Date {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    const [year, month, day] = raw.split("-").map(Number);
-    return new Date(year, month - 1, day);
-  }
-  return new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`);
-}
+export { localDay, parseCrmDate as followupDate } from "./crmDates";
+import { localDay, parseCrmDate as followupDate } from "./crmDates";
 
 export function dueDay(item: CRMFollowUp): string {
   const date = followupDate(item.due_date);
@@ -95,7 +87,9 @@ export function filterFollowups(
     )
     .sort(
       (a, b) =>
-        Number(!actionable(a) && !pinned.includes(a.id)) - Number(!actionable(b) && !pinned.includes(b.id)) || followupDate(a.due_date).getTime() - followupDate(b.due_date).getTime(),
+        Number(!actionable(a) && !pinned.includes(a.id)) -
+          Number(!actionable(b) && !pinned.includes(b.id)) ||
+        followupDate(a.due_date).getTime() - followupDate(b.due_date).getTime(),
     );
 }
 

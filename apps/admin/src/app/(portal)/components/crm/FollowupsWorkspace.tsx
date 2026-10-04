@@ -250,7 +250,7 @@ export function FollowupsWorkspace({
             <select
               className={cn(crmFormControlClass, "w-full @lg:w-44")}
               aria-label="Filter by type"
-                value={type}
+              value={type}
               onChange={(e) => onType(e.target.value)}
             >
               <option value="">All types</option>
@@ -333,7 +333,15 @@ export function FollowupsWorkspace({
                     : CalendarClock;
             const day = dueDay(item);
             const date = followupDate(item.due_date);
-            const dueTime = item.due_time?.slice(0, 5) || date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+            const overdueDays = Math.round(
+              (Date.parse(today) - Date.parse(day)) / 86_400_000,
+            );
+            const dueTime =
+              item.due_time?.slice(0, 5) ||
+              date.toLocaleTimeString("en-IN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              });
             const dueLabel = !day
               ? "Date unavailable"
               : day === today
@@ -404,7 +412,7 @@ export function FollowupsWorkspace({
                           : cancelled
                             ? "Cancelled"
                             : overdue
-                              ? `Overdue · ${dueLabel}`
+                              ? `${overdueDays}d overdue · ${dueLabel}`
                               : dueLabel}
                       </Tag>
                       {item.priority !== "medium" && (

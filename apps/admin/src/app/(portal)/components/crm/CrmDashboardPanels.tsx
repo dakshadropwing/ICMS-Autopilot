@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  CheckSquare,
   IndianRupee,
   Layers,
   type LucideIcon,
@@ -188,10 +189,11 @@ function avatarTone(name: string): ToneClasses {
 }
 
 const PANEL_STYLE: Record<
-  'pipeline' | 'followups' | 'leads' | 'sources' | 'team' | 'trend',
+  'pipeline' | 'followups' | 'leads' | 'sources' | 'team' | 'trend' | 'tasks',
   { icon: LucideIcon; tone: Tone }
 > = {
   pipeline: { icon: Layers, tone: 'indigo' },
+  tasks: { icon: CheckSquare, tone: 'teal' },
   followups: { icon: CalendarClock, tone: 'amber' },
   leads: { icon: UserPlus, tone: 'sky' },
   sources: { icon: PieChart, tone: 'violet' },

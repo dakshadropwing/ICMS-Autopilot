@@ -173,6 +173,11 @@ export default function FollowupsSection() {
       setItems((current) =>
         current.map((item) => (item.id === editing.id ? updated : item)),
       );
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[editing.id];
+        return next;
+      });
       setSuccess("Follow-up updated.");
     } else {
       const created = await crmApi.createFollowup(payload);
