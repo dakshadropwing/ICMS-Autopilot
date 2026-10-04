@@ -48,9 +48,10 @@ function Model() {
     
     // 3. Define the static "Hero" rest pose (facing straight at user)
     // Placed slightly to the right so it doesn't block the main text on desktop
-    const restCenterX = isMobile ? 0 : 0.5;
-    const restPos = new THREE.Vector3(restCenterX, 0.0, 1.0);
-    const restTarget = new THREE.Vector3(restCenterX, 0.0, 10); // Look straight out (+Z)
+    const restCenterX = isMobile ? 0 : 1.8;
+    const restCenterY = isMobile ? 0 : -0.2;
+    const restPos = new THREE.Vector3(restCenterX, restCenterY, 1.0);
+    const restTarget = new THREE.Vector3(restCenterX, restCenterY, 10); // Look straight out (+Z)
     
     // 4. Blend based on scroll (0 at top, 1 after 300px of scroll)
     const blend = THREE.MathUtils.clamp(scrollY / 300, 0, 1);
