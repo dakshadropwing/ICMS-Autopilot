@@ -52,15 +52,15 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/',
       '/shipments',
       '/booking',
-      '/pickup-executives',
+      
       '/pickup-ops',
-      '/tracking',
+      
       '/manifest',
       '/reports/day-end',
       '/delivery',
       '/hubs',
       '/cash-reconciliation',
-      '/master',
+      
       '/customers',
       '/kyc',
       '/support',

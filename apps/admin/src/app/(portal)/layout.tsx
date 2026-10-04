@@ -83,10 +83,8 @@ const NAV_CATEGORIES = [
       { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
       { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
-      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog,       roles: ['operations'] },
-      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
-      { href: '/tracking',       label: 'Tracking',            icon: Radar,           roles: ['operations'] },
-      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
+            { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
+            { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
     ],
@@ -127,18 +125,12 @@ const NAV_CATEGORIES = [
       { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance'] },
     ],
   },
-  {
-    name: 'Master Data',
-    items: [
-      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin, roles: ['operations'] },
-      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin, roles: ['operations'] },
-    ],
-  },
+  
   {
     name: 'People',
     items: [
       { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm', 'marketing'] },
-      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: [] },
+      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: ['operations'] },
       { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
     ],
   },
