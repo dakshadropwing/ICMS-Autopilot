@@ -19,7 +19,7 @@ import {
   FileText, 
   CreditCard, 
   AlertTriangle, 
-  CheckCircle2, 
+  CheckCircle2, CloudDownload, 
   Clock, 
   Calendar, 
   DollarSign, 
@@ -66,6 +66,7 @@ export default function VendorBillsPage() {
   const [summary, setSummary] = useState<VendorBillSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncingCarrier, setSyncingCarrier] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -369,6 +370,21 @@ export default function VendorBillsPage() {
   };
 
   // Export to CSV
+  
+  const handleSyncShiprocket = async () => {
+    if (!confirm('This will fetch completed shipments from Shiprocket for the last 7 days and generate a consolidated Vendor Bill. Proceed?')) return;
+    try {
+      setSyncingCarrier(true);
+      await vendorBillsApi.syncFromCarrier('shiprocket', 7);
+      await loadData();
+      alert('Successfully synced bills from Shiprocket!');
+    } catch (err: any) {
+      alert(err.response?.data?.detail || err.message || 'Failed to sync from Shiprocket');
+    } finally {
+      setSyncingCarrier(false);
+    }
+  };
+
   const handleExportCSV = () => {
     if (!bills.length) {
       alert('No bill records to export');
@@ -478,6 +494,17 @@ export default function VendorBillsPage() {
             <Download size={15} />
             <span>Export CSV</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleSyncShiprocket}
+            disabled={syncingCarrier}
+            className="border border-indigo-200 rounded-lg shadow-sm bg-indigo-50 inline-flex items-center gap-2 px-4 py-2.5 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition-all cursor-pointer"
+          >
+            {syncingCarrier ? <Loader2 size={15} className="animate-spin" /> : <CloudDownload size={15} />}
+            <span>Sync Shiprocket</span>
+          </button>
+
 
           <button
             type="button"
