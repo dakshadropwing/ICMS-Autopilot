@@ -460,7 +460,7 @@ function TrackContent() {
                           {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
                             <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
                               <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-medium text-xs">
-                                {arr.length - idx}
+                                {idx + 1}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between flex-wrap gap-2 mb-1">

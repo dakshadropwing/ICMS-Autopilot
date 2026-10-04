@@ -292,6 +292,25 @@ def assign_pickup(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
+    # ── Bug #13: Block assignment if sender address/pincode missing ──
+    if (
+        getattr(shipment, "sender_address_pending", False)
+        or not (shipment.sender_address and shipment.sender_address.strip())
+        or not (shipment.sender_pincode and shipment.sender_pincode.strip())
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot assign pickup executive until sender address and pincode are filled.",
+        )
+
+    # ── Bug #17: Block assignment if KYC is not approved ──
+    from app.services.kyc_helper import is_shipment_kyc_completed
+    if not is_shipment_kyc_completed(db, shipment):
+        raise HTTPException(
+            status_code=400,
+            detail="Customer KYC is pending or not approved. KYC must be verified before moving to pickup assignment.",
+        )
+
     rider_user = None
     if body.rider_id:
         rider_user = db.query(User).filter(

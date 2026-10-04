@@ -678,6 +678,14 @@ def complete_pickup(
     shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
 
+    # ── Bug #17: Block pickup if KYC is missing ──
+    from app.services.kyc_helper import is_shipment_kyc_completed
+    if not is_shipment_kyc_completed(db, shipment):
+        raise HTTPException(
+            status_code=400,
+            detail="Customer KYC is pending or not approved. KYC must be verified before completing pickup.",
+        )
+
     # Idempotency: already picked_up → return success (safe to retry)
     if shipment.status == "picked_up":
         out_data = CompletePickupOut(
@@ -733,7 +741,7 @@ def complete_pickup(
         if body.scale_photo_url:
             shipment.scale_photo_url = body.scale_photo_url
         if body.notes:
-            shipment.notes = body.notes
+            shipment.pickup_notes = body.notes
 
     # Atomic state transition
     shipment.status = "picked_up"
@@ -936,6 +944,13 @@ def list_cash(
     tenant_id: int = Depends(get_tenant_id),
 ):
     query = db.query(CashTransaction).join(Shipment, CashTransaction.shipment_id == Shipment.id).filter(Shipment.tenant_id == tenant_id)
+    
+    # Hub Managers should only see cash transactions for shipments originating from or handled by their hub
+    # Since cash is collected by drivers assigned to hubs, we can join User to check the collector's hub_id
+    if current_user.role == "hub_manager":
+        from app.models.user import User as UserModel
+        query = query.join(UserModel, CashTransaction.collector_id == UserModel.id).filter(UserModel.hub_id == current_user.hub_id)
+        
     if reconciled is not None:
         query = query.filter(CashTransaction.is_reconciled.is_(reconciled))
     return query.order_by(CashTransaction.collected_at.desc()).limit(500).all()

@@ -298,8 +298,6 @@ export default function InvoiceEditorPage() {
 
     if (Number(invoice.grand_total) <= 0) {
       errs.push('Invoice Grand Total must be greater than 0');
-    } else if (Number(invoice.grand_total) > MAX_PERFORMA_INVOICE_VALUE) {
-      errs.push(`Declared goods value (₹${Number(invoice.grand_total).toLocaleString('en-IN')}) exceeds the ₹${MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service Performa Invoice limit`);
     }
     return errs;
   };
@@ -555,13 +553,13 @@ export default function InvoiceEditorPage() {
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={isDraft || downloadingPdf}
+            disabled={downloadingPdf}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
               isConfirmed
-                ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
-                : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed opacity-50'
+                ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 shadow-xs'
             }`}
-            title={isDraft ? 'Performa Invoice must be confirmed by admin to download PDF' : 'Download official Proforma Invoice PDF'}
+            title={isDraft ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
           >
             {downloadingPdf ? <RefreshCw size={13} className="animate-spin" /> : <Printer size={13} />}
             Download PDF
@@ -960,16 +958,10 @@ export default function InvoiceEditorPage() {
               <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
             </div>
             <div className="text-xs text-right space-y-1 w-full sm:w-auto">
-              <div className="text-gray-500">Declared Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
+              <div className="text-gray-500">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
               <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-                Customer Product Value: <span className={`font-mono text-base ${Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE ? 'text-rose-700' : 'text-emerald-700'}`}>₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                Total Shipping Charges: <span className="font-mono text-base text-emerald-700">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
-              {Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE && (
-                <div className="text-[11px] font-bold text-rose-700 flex items-center justify-end gap-1">
-                  <AlertCircle size={12} />
-                  Exceeds ₹{MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service limit
-                </div>
-              )}
             </div>
           </div>
         </div>

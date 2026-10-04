@@ -49,13 +49,7 @@ function parseMinDays(estimate: string): number {
   return match ? parseInt(match[0], 10) : 999;
 }
 
-const CATEGORIES = [
-  { id: 'documents', label: 'Documents', desc: 'Passports, legal papers, certificates' },
-  { id: 'clothing', label: 'Apparel & Garments', desc: 'Textiles, fashion items, fabrics' },
-  { id: 'parcel', label: 'General Parcel', desc: 'Books, personal items, household gifts' },
-  { id: 'electronics', label: 'Electronics & Spares', desc: 'Gadgets, circuit boards, components' },
-  { id: 'other', label: 'Commercial Cargo', desc: 'B2B export samples, trade consignments' },
-];
+
 
 const WEIGHT_PRESETS = ['0.5', '1.0', '2.0', '5.0', '10.0', '20.0'];
 
@@ -98,6 +92,24 @@ export default function PricingPage() {
   const [results, setResults] = useState<CourierOption[] | null>(null);
   const [sortFilter, setSortFilter] = useState<'cheapest' | 'fastest' | 'all'>('cheapest');
   const [carrierFilter, setCarrierFilter] = useState<string>('all');
+
+  // Dynamic Categories
+  const [categories, setCategories] = useState<{code: string, label: string}[]>([]);
+  useEffect(() => {
+    fetch('/api/package-categories?active_only=true')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+          // Set default to the first dynamic category if the current default ('documents') isn't in there
+          setForm(prev => ({
+            ...prev,
+            category: prev.category === 'documents' ? data[0].label : prev.category
+          }));
+        }
+      })
+      .catch(console.error);
+  }, []);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [showGoogleMap, setShowGoogleMap] = useState(false);
   const [expandedDetailsIdx, setExpandedDetailsIdx] = useState<number | null>(null);
@@ -621,13 +633,13 @@ export default function PricingPage() {
                   <div>
                     <label className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Shipment Category</label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {CATEGORIES.map(c => (
+                      {categories.map(c => (
                         <button
-                          key={c.id}
+                          key={c.code}
                           type="button"
-                          onClick={() => set('category', c.id)}
+                          onClick={() => set('category', c.label)}
                           className={`rounded-xl border p-2 text-left shadow-sm transition-all ${
-                            form.category === c.id
+                            form.category === c.label
                               ? 'border-brand bg-brand-light/60 text-brand ring-1 ring-brand'
                               : 'border-gray-200 bg-white text-ink-soft hover:border-brand/40'
                           }`}

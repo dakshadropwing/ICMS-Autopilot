@@ -433,6 +433,15 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
     if shipment.assigned_rider_id and not force:
         return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
 
+    # ── Bug #13 Guard: Do NOT auto-assign rider until sender address & pincode are present ──
+    has_address = bool(shipment.sender_address and shipment.sender_address.strip())
+    has_pincode = bool(shipment.sender_pincode and shipment.sender_pincode.strip())
+    is_pending = getattr(shipment, "sender_address_pending", False)
+
+    if is_pending or not has_address or not has_pincode:
+        shipment.assignment_pending_reason = "Sender address and pincode required before rider assignment"
+        return None
+
     # Geocode sender if coordinates are not yet set
     if (shipment.sender_lat is None or shipment.sender_lng is None) and shipment.sender_address and shipment.sender_pincode:
         try:

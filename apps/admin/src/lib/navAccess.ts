@@ -7,8 +7,14 @@
  * - Admin & Superadmin have full platform control including staff credential management.
  */
 
-export function canSeeNavItem(item: { roles?: string[] }, role: string | undefined): boolean {
+export function canSeeNavItem(item: { roles?: string[], href?: string }, role: string | undefined): boolean {
   if (!role) return false;
+  
+  // Explicitly hide Field Operations (delivery UI) from admins - it's a mobile interface for drivers
+  if (item.href === '/delivery' && (role === 'admin' || role === 'superadmin')) {
+    return false;
+  }
+  
   if (role === 'admin' || role === 'superadmin') return true;
   return !!item.roles && item.roles.includes(role);
 }
@@ -60,7 +66,9 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/reports/day-end',
       '/delivery',
       '/hubs',
+      '/vendor-bills',
       '/cash-reconciliation',
+      '/reports',
       
       '/customers',
       '/kyc',
@@ -95,6 +103,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/incentives',
       '/wallet',
       '/cash-reconciliation',
+      '/reports',
       '/pricing',
       '/analytics',
       '/shipments',
@@ -107,7 +116,9 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
   if (role === 'hub_manager') {
     const allowedPrefixes = [
       '/hubs',
+      '/vendor-bills',
       '/cash-reconciliation',
+      '/reports',
       '/manifest',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));

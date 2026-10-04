@@ -447,7 +447,7 @@ def mark_hub_inward(
         # Here we just save it so it's viewable.
         shipment.package_photo_url = req.photo_data
     if req.hub_notes:
-        shipment.notes = req.hub_notes
+        shipment.pickup_notes = req.hub_notes
         
     shipment.updated_at = datetime.datetime.utcnow()
 

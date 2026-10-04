@@ -93,6 +93,14 @@ class TrackingEventCreate(BaseModel):
     description: Optional[str] = None
 
 
+class TrackingEventUpdate(BaseModel):
+    status: Optional[str] = None
+    title: Optional[str] = None
+    location: Optional[str] = None
+    description: Optional[str] = None
+    timestamp: Optional[datetime.datetime] = None
+
+
 class StatusUpdate(BaseModel):
     status: ShipmentStatus
     title: Optional[str] = None
@@ -371,6 +379,7 @@ class ShipmentOut(BaseModel):
     verified_scale_weight: Optional[float] = None
     weight_mismatch_pct: Optional[float] = None
     scale_photo_url: Optional[str] = None
+    pickup_notes: Optional[str] = None
     package_photo_url: Optional[str] = None
 
     # Booked vs Measured weights

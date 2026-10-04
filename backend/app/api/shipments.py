@@ -16,6 +16,7 @@ from app.schemas.shipment import (
     ShipmentOut,
     StatusUpdate,
     TrackingEventCreate,
+    TrackingEventUpdate,
     TrackingEventOut,
     AWBUpdate,
     ShipmentStatus,
@@ -473,6 +474,20 @@ def update_shipment_status(
             ),
         )
 
+    # ── Bug #17: KYC Guard ──
+    KYC_REQUIRED_STATUSES = {
+        "pickup_assigned", "assigned", "driver_assigned", "picked_up", "received_hub", 
+        "weight_verified", "docs_verified", "awb_generated", "vendor_allocated", 
+        "manifested", "dispatched", "in_transit", "customs_cleared"
+    }
+    if status_str in KYC_REQUIRED_STATUSES:
+        from app.services.kyc_helper import is_shipment_kyc_completed
+        if not is_shipment_kyc_completed(db, shipment):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Customer KYC is pending or not approved. Complete KYC before moving shipment to '{status_str}'.",
+            )
+
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
@@ -729,6 +744,59 @@ def list_shipment_events(
         events.append(e)
     return [TrackingEventOut.model_validate(e) for e in events]
 
+
+@router.patch("/{shipment_id}/tracking/{event_id}", response_model=TrackingEventOut)
+def update_tracking_event(
+    shipment_id: int,
+    event_id: int,
+    body: TrackingEventUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Bug #14: Allow editing existing tracking timeline events at any time."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    event = db.query(TrackingEvent).filter(
+        TrackingEvent.id == event_id,
+        TrackingEvent.shipment_id == shipment.id,
+    ).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Tracking event not found")
+
+    if body.status is not None:
+        event.status = body.status
+    if body.title is not None:
+        event.title = body.title
+    if body.location is not None:
+        event.location = body.location
+    if body.description is not None:
+        event.description = body.description
+    if body.timestamp is not None:
+        event.timestamp = body.timestamp
+
+    db.commit()
+    db.refresh(event)
+    return TrackingEventOut.model_validate(event)
+
+
+@router.delete("/{shipment_id}/tracking/{event_id}", status_code=204)
+def delete_tracking_event(
+    shipment_id: int,
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Delete an accidental or duplicate tracking event."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    event = db.query(TrackingEvent).filter(
+        TrackingEvent.id == event_id,
+        TrackingEvent.shipment_id == shipment.id,
+    ).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Tracking event not found")
+    db.delete(event)
+    db.commit()
 
 
 @router.patch("/{shipment_id}/awb", response_model=ShipmentOut)

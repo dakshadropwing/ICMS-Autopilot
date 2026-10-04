@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 
-const CAN_RECONCILE_ROLES = ['finance', 'admin', 'superadmin'];
+const CAN_RECONCILE_ROLES = ['finance', 'admin', 'superadmin', 'hub_manager'];
 
 export default function CashReconciliationPage() {
   const { user } = useAuth();

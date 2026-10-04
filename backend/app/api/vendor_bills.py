@@ -26,6 +26,7 @@ ALLOWED_ROLES = ("superadmin", "admin", "finance", "operations")
 def get_vendor_bill_summary(
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role(*ALLOWED_ROLES)),
 ):
     """Retrieve high-level summary KPIs and per-vendor billing stats."""
@@ -43,12 +44,14 @@ def list_vendor_bills(
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role(*ALLOWED_ROLES)),
 ):
     """List vendor bills with multi-dimensional filtering, searching and pagination."""
     items, total = vendor_bill_service.list_vendor_bills(
         db=db,
         tenant_id=tenant_id,
+        hub_id=hub_id if current_user.role != 'hub_manager' else current_user.hub_id,
         vendor_code=vendor_code,
         payment_status=payment_status,
         search=search,
@@ -72,6 +75,7 @@ def get_vendor_bill(
     bill_id: int,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role(*ALLOWED_ROLES)),
 ):
     """Get single vendor bill details with its full payment history."""
@@ -89,6 +93,7 @@ def create_vendor_bill(
     payload: VendorBillCreate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role(*ALLOWED_ROLES)),
 ):
     """Record a new third-party vendor bill / dealer invoice."""
@@ -96,6 +101,7 @@ def create_vendor_bill(
         db=db,
         payload=payload,
         tenant_id=tenant_id,
+        hub_id=hub_id if current_user.role != 'hub_manager' else current_user.hub_id,
         user_id=current_user.id,
     )
 
@@ -106,6 +112,7 @@ def update_vendor_bill(
     payload: VendorBillUpdate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role(*ALLOWED_ROLES)),
 ):
     """Update details of a vendor bill."""
@@ -115,6 +122,7 @@ def update_vendor_bill(
             bill_id=bill_id,
             payload=payload,
             tenant_id=tenant_id,
+        hub_id=hub_id if current_user.role != 'hub_manager' else current_user.hub_id,
         )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -126,6 +134,7 @@ def record_bill_payment(
     payload: VendorBillPaymentCreate,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role(*ALLOWED_ROLES)),
 ):
     """Record a payment installment made to a third-party vendor."""
@@ -135,6 +144,7 @@ def record_bill_payment(
             bill_id=bill_id,
             payload=payload,
             tenant_id=tenant_id,
+        hub_id=hub_id if current_user.role != 'hub_manager' else current_user.hub_id,
             user_id=current_user.id,
         )
         return bill
@@ -147,6 +157,7 @@ def delete_vendor_bill(
     bill_id: int,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
+    hub_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_role("superadmin", "admin")),
 ):
     """Delete a vendor bill record."""

@@ -554,24 +554,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     <span className="text-[11px] font-semibold text-slate-500">Live Rate Matrix</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">Base Vendor Tariff:</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.vendor_base_cost?.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">Fuel Surcharge (FSC):</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.fuel_surcharge?.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">GST (18% Input/Output):</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.gst_amount?.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">Special Surcharges:</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.special_surcharges?.toLocaleString()}</span>
-                    </div>
-                  </div>
+
 
                   <div className="flex justify-between items-center pt-2 text-sm font-black text-slate-900 bg-slate-200/60 p-3 rounded-xl">
                     <span>Total Accrued Vendor Cost:</span>

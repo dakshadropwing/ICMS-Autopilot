@@ -266,6 +266,17 @@ export const adminApi = {
       }
     ),
 
+  updateTracking: (shipmentId: number, eventId: number, data: Partial<TrackingEventCreate> & { timestamp?: string }) =>
+    request<any>(`/api/shipments/${shipmentId}/tracking/${eventId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteTracking: (shipmentId: number, eventId: number) =>
+    request<void>(`/api/shipments/${shipmentId}/tracking/${eventId}`, {
+      method: 'DELETE',
+    }),
+
   setAWB: (id: number, data: AWBUpdate) =>
     request<ShipmentOut>(`/api/shipments/${id}/awb`, {
       method: 'PATCH',

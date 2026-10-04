@@ -173,11 +173,8 @@ def download_proforma_invoice(
     
     from app.models.invoice import Invoice
     inv_rec = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
-    if not inv_rec or inv_rec.status != "confirmed":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Invoice must be confirmed before download. Please review and confirm the Performa Invoice first.",
-        )
+    # Bug #34: If inv_rec is None, generate_proforma_invoice_pdf will safely fallback to shipment data.
+    # We no longer block this with a 404 or 403.
 
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()

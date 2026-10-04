@@ -91,22 +91,26 @@ const NAV_CATEGORIES = [
     ],
   },
   {
-    name: 'Hub Management',
+    name: 'Hub Management & Operations',
     items: [
-      { href: '/hubs', label: 'Hubs', icon: Building2, roles: ['operations', 'hub_manager'] },
+      { href: '/hubs', label: 'Hub Workspaces', icon: Building2, roles: ['operations', 'hub_manager'] },
+      { href: '/manifest', label: 'Inward & Dispatch', icon: FileSpreadsheet, roles: ['operations', 'hub_manager'] },
+      { href: '/cash-reconciliation', label: 'Cash Reconciliation', icon: Banknote, roles: ['operations', 'hub_manager'] },
+      { href: '/vendor-bills', label: 'Vendor / Linehaul Bills', icon: Landmark, roles: ['operations', 'hub_manager'] },
+      { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, roles: ['operations', 'hub_manager'] },
     ],
   },
   {
     name: 'Finance',
     feature: 'invoices' as const,
     items: [
-      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance'] },
+      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance'] },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance'] },
-      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance'] },
-      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance'] },
-      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance'] },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/my-incentives',             label: 'My Incentives',           icon: Award,           roles: ['pickup_executive', 'driver'] },
       { href: '/my-wallet',                 label: 'My Wallet',               icon: Wallet,          roles: ['pickup_executive', 'driver'] },
@@ -123,7 +127,7 @@ const NAV_CATEGORIES = [
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance'] },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   

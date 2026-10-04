@@ -67,6 +67,7 @@ export function filterTasks(
 }
 export interface TaskFormValues {
   lead_id?: number;
+  assigned_user_id?: number;
   title: string;
   description: string;
   priority: string;
@@ -75,6 +76,7 @@ export interface TaskFormValues {
 }
 export const taskForm = (task?: CRMTask): TaskFormValues => ({
   lead_id: task?.lead_id ?? undefined,
+  assigned_user_id: task?.assigned_user_id ?? undefined,
   title: task?.title ?? "",
   description: task?.description ?? "",
   priority: task?.priority ?? "medium",
@@ -94,5 +96,5 @@ export function taskPayload(values: TaskFormValues): Partial<CRMTask> {
       throw new Error("Choose a valid due date.");
     due_date = date.toISOString();
   }
-  return { ...values, title: values.title.trim(), due_date };
+  return { ...values, title: values.title.trim(), due_date, assigned_user_id: values.assigned_user_id };
 }

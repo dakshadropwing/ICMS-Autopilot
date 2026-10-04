@@ -89,8 +89,8 @@ export default function InvoicesSection() {
 
   const handleDownloadProforma = async (shipmentId: number, bookingNumber: string) => {
     const inv = invoicesMap[shipmentId];
-    if (!inv || inv.status !== 'confirmed') {
-      setError('Performa Invoice must be reviewed and confirmed by an admin before downloading.');
+    if (!inv) {
+      setError('Invoice not found.');
       return;
     }
     try {

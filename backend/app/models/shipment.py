@@ -112,6 +112,7 @@ class Shipment(Base):
     pickup_slot = Column(String, nullable=True)
 
     # Payment
+    pickup_notes = Column(Text, nullable=True)
     payment_mode = Column(String, default="prepaid_online")  # prepaid_online, cash_on_pickup, etc.
     payment_status = Column(String, default="pending")       # pending, paid, failed, refunded
     payment_id = Column(String, nullable=True)               # Gateway payment_id after capture

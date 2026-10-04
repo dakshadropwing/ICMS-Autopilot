@@ -598,23 +598,24 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
-  const handleUpdateStatus = async () => {
-    if (statusVal === shipment.status) return;
+  const handleUpdateStatus = async (newStatus: string) => {
+    if (!newStatus || newStatus === shipment.status || newStatus === currentShipment?.status) return;
     setUpdatingStatus(true);
     setStatusMsg('');
     try {
-      const updated = await adminApi.updateStatus(shipment.id, { status: statusVal });
+      const updated = await adminApi.updateStatus(shipment.id, { status: newStatus });
+      setStatusVal(newStatus);
       setStatusMsg('Status updated successfully!');
       setCurrentShipment((prev: any) => ({
         ...prev,
-        status: statusVal,
+        status: newStatus,
         tracking_events: updated?.tracking_events || [
           ...(prev?.tracking_events || prev?.events || []),
           {
             id: Date.now(),
-            status: statusVal,
+            status: newStatus,
             location: prev?.sender_city || prev?.receiver_city || 'Chennai Hub',
-            description: `Status updated to ${statusVal.replace(/_/g, ' ')}.`,
+            description: `Status updated to ${newStatus.replace(/_/g, ' ')}.`,
             timestamp: new Date().toISOString(),
           }
         ],
@@ -1266,8 +1267,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Next Step:</span>
                       <select
                         value={statusVal}
-                        onChange={e => setStatusVal(e.target.value)}
-                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        onChange={e => handleUpdateStatus(e.target.value)}
+                        disabled={updatingStatus}
+                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] disabled:opacity-50"
                       >
                         <option value={currentShipment?.status || shipment.status}>
                           -- Select Next Transition --
@@ -1303,15 +1305,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             ))}
                         </optgroup>
                       </select>
-                      {statusVal !== (currentShipment?.status || shipment.status) && (
-                        <button
-                          onClick={handleUpdateStatus}
-                          disabled={updatingStatus}
-                          className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-sm"
-                        >
-                          {updatingStatus ? 'Updating…' : `Confirm Transition ➔ ${(STATUS_LABELS[statusVal] || statusVal).replace(/^\d+\.\s*/, '')}`}
-                        </button>
-                      )}
+                      {updatingStatus && <span className="text-xs font-bold text-gray-500 flex items-center gap-1.5"><RefreshCw size={13} className="animate-spin" /> Updating…</span>}
                     </div>
                   )}
                 </div>
@@ -1792,13 +1786,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <button
                         type="button"
                         onClick={handleDownloadProforma}
-                        disabled={invoice.status === 'draft' || downloadingProforma}
+                        disabled={downloadingProforma}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
                           invoice.status === 'confirmed'
-                            ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
-                            : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed opacity-50'
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                            : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 shadow-xs'
                         }`}
-                        title={invoice.status === 'draft' ? 'Confirm invoice to enable PDF download' : 'Download official Proforma Invoice PDF'}
+                        title={invoice.status === 'draft' ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
                       >
                         {downloadingProforma ? <RefreshCw size={13} className="animate-spin" /> : <Printer size={13} />}
                         Download PDF

@@ -507,6 +507,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   // "1.2") without a clamp fighting the keystrokes. Parsed at submit time.
   const [weight, setWeight] = useState('2.5');
   const [itemType, setItemType] = useState('Document & Parcels');
+  const [categories, setCategories] = useState<{code: string, label: string}[]>([]);
+  useEffect(() => {
+    fetch('/api/package-categories?active_only=true')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setCategories(data);
+      })
+      .catch(console.error);
+  }, []);
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [height, setHeight] = useState('');
@@ -1255,7 +1264,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       </div>
 
                       <Link
-                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(ITEM_TYPE_TO_BOOKING_CATEGORY[itemType] || itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
+                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
                         className="bg-brand hover:bg-brand-dark text-white text-xs font-medium px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
                         Book with {opt.courier_name} <ArrowRight size={14} className="shrink-0" />
