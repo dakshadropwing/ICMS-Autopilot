@@ -38,6 +38,8 @@ def list_shipments_ops(
 ):
     """Return tenant shipments with support for multi-status comma-separated filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if status:
         values = [s.strip() for s in status.split(",") if s.strip()]
         if len(values) == 1:
@@ -71,6 +73,8 @@ def list_my_shipments(
 ):
     """Return shipments assigned to the current rider, scoped to the current tenant."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if current_user.role in ("driver", "pickup_executive"):
         q = q.filter(Shipment.assigned_rider_id == current_user.id)
     elif current_user.role in OPS_ROLES and current_user.id:
@@ -117,6 +121,8 @@ def lookup_shipment_ops(
     shipment = resolve_shipment(db, needle)
     if not shipment or shipment.tenant_id != tenant_id:
         raise HTTPException(status_code=404, detail=f"Shipment '{needle}' not found.")
+    if current_user.role == "hub_manager" and current_user.hub_id and shipment.hub_id != current_user.hub_id:
+        raise HTTPException(status_code=404, detail=f"Shipment '{needle}' not found in your hub.")
     return _to_admin_out(shipment)
 
 
@@ -128,10 +134,13 @@ def get_shipment_ops(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Operations / Rider single shipment detail fetch (tenant-scoped)."""
-    shipment = db.query(Shipment).filter(
+    q = db.query(Shipment).filter(
         Shipment.id == shipment_id,
         Shipment.tenant_id == tenant_id,
-    ).first()
+    )
+    if current_user.role == "hub_manager" and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return _to_admin_out(shipment)

@@ -76,6 +76,8 @@ def list_all_shipments(
 ):
     """Return shipments for the current tenant (paginated) with optional status filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if needs_address:
         # Server-side on purpose: the admin list is a single capped fetch, so a
         # client-side filter would silently miss older pending shipments.
@@ -133,8 +135,12 @@ def list_pending_pickups(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
+    q = db.query(Shipment)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
+    
     shipments = (
-        db.query(Shipment)
+        q
         .options(
             selectinload(Shipment.tracking_events),
             joinedload(Shipment.customer),
@@ -194,7 +200,9 @@ def list_pickup_partners(
         q = q.filter(
             (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
         )
-    if hub_id is not None:
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(User.hub_id == current_user.hub_id)
+    elif hub_id is not None:
         q = q.filter(User.hub_id == hub_id)
 
     riders = q.all()
@@ -234,6 +242,8 @@ def suggest_pickup_partner(
     )
     if tenant_id is not None:
         execs = execs.filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        execs = execs.filter(User.hub_id == current_user.hub_id)
     execs = execs.order_by(User.full_name.asc(), User.id.asc()).all()
 
     if not execs:
@@ -475,10 +485,12 @@ def list_all_users(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return all registered users for the current tenant (paginated)."""
+    q = db.query(User).filter(User.tenant_id == tenant_id)
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        # A Hub Manager only sees users assigned to their hub
+        q = q.filter(User.hub_id == current_user.hub_id)
     return (
-        db.query(User)
-        .filter(User.tenant_id == tenant_id)
-        .order_by(User.created_at.desc())
+        q.order_by(User.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -1102,6 +1114,8 @@ def reports_shipments(
 ):
     """Return per-country, per-courier, per-status aggregates and orders for a time period or date range (tenant-scoped)."""
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        base_q = base_q.filter(Shipment.hub_id == current_user.hub_id)
 
     if from_date and to_date:
         try:

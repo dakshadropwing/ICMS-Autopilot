@@ -858,6 +858,8 @@ def get_shipment_by_id(db: Session, shipment_id: int, current_user_or_id) -> Shi
             q = q.filter(Shipment.customer_id == current_user_or_id.id)
         if current_user_or_id.role != "superadmin":
             q = q.filter(Shipment.tenant_id == current_user_or_id.tenant_id)
+        if current_user_or_id.role == "hub_manager" and getattr(current_user_or_id, "hub_id", None):
+            q = q.filter(Shipment.hub_id == current_user_or_id.hub_id)
     elif isinstance(current_user_or_id, int):
         q = q.filter(Shipment.customer_id == current_user_or_id)
     shipment = q.first()
