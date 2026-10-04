@@ -28,16 +28,19 @@ function Model() {
     currentCenter.current.x = THREE.MathUtils.lerp(currentCenter.current.x, targetX, delta * 2);
     currentCenter.current.y = THREE.MathUtils.lerp(currentCenter.current.y, targetY, delta * 2);
 
-    const speed = 0.35;
-    const radiusX = isMobile ? viewport.width * 0.4 : 5.0;
-    const radiusZ = 3.5;
+    const speed = 0.25;
+    const radiusX = isMobile ? viewport.width * 0.4 : 4.5;
+    const radiusZ = 4.0;
     
     // Get position along the figure-8 curve
     const getPos = (time: number) => {
       return new THREE.Vector3(
-        Math.sin(time * speed) * radiusX,
-        Math.cos(time * speed * 1.5) * 0.8,
-        Math.sin(time * speed * 2) * radiusZ
+        // Zigzag: fast left-right sweeping (3x frequency)
+        Math.sin(time * speed * 3) * radiusX,
+        // Altitude bobbing
+        Math.cos(time * speed * 2) * 1.0,
+        // Slow depth orbit (1x frequency)
+        Math.cos(time * speed) * radiusZ
       );
     };
 
@@ -51,11 +54,11 @@ function Model() {
     outerGroup.current.position.copy(pos);
     outerGroup.current.lookAt(nextPos);
     
-    // 2. Calculate dynamic banking (roll)
-    const dx = Math.cos(t * speed) * radiusX * speed;
-    const dz = Math.cos(t * speed * 2) * 2 * radiusZ * speed;
-    const ddx = -Math.sin(t * speed) * radiusX * speed * speed;
-    const ddz = -Math.sin(t * speed * 2) * 4 * radiusZ * speed * speed;
+    // 2. Calculate dynamic banking (roll) matching the zigzag derivatives
+    const dx = Math.cos(t * speed * 3) * 3 * radiusX * speed;
+    const dz = -Math.sin(t * speed) * radiusZ * speed;
+    const ddx = -Math.sin(t * speed * 3) * 9 * radiusX * speed * speed;
+    const ddz = -Math.cos(t * speed) * radiusZ * speed * speed;
     
     const turnRate = (dz * ddx - dx * ddz) / (dx * dx + dz * dz);
     const maxBank = Math.PI / 3; 
