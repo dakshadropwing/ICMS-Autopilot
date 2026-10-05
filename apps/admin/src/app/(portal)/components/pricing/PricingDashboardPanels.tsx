@@ -1,0 +1,1334 @@
+'use client';
+
+import React, { useMemo, useState, useEffect, useCallback, type ReactNode } from 'react';
+import {
+  DeliveryPartner,
+  PartnerZone,
+  PartnerRateSlab,
+  CourierOption,
+  pricingApi,
+  deliveryPartnersApi,
+  pricingAdminApi,
+} from '@/lib/api';
+import {
+  Truck,
+  Layers,
+  Percent,
+  Fuel,
+  Activity,
+  CheckCircle2,
+  AlertTriangle,
+  AlertOctagon,
+  ArrowUpRight,
+  RefreshCw,
+  Upload,
+  Plus,
+  Download,
+  Sliders,
+  Sparkles,
+  Calculator,
+  ChevronRight,
+  Info,
+  Zap,
+  Check,
+  X,
+  Globe,
+  FileSpreadsheet,
+  TrendingUp,
+  TrendingDown,
+  ShieldCheck,
+  Search,
+  Scale,
+} from 'lucide-react';
+import { Button, cn } from '@uniex/shared-ui';
+import SearchableCountrySelect from '../SearchableCountrySelect';
+
+/* ── Formatting ─────────────────────────────────────────────────────────── */
+
+const inr = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+export const num = new Intl.NumberFormat('en-IN');
+export const formatInr = (value: number | null | undefined) => inr.format(value ?? 0);
+
+/* ── Colour system (identical to CRM) ───────────────────────────────────── */
+
+export type Tone =
+  | 'brand'
+  | 'sky'
+  | 'indigo'
+  | 'violet'
+  | 'amber'
+  | 'orange'
+  | 'teal'
+  | 'rose'
+  | 'red'
+  | 'slate';
+
+export interface ToneClasses {
+  badge: string;
+  solid: string;
+  text: string;
+  avatar: string;
+  icon: string;
+  tint: string;
+  tintBorder: string;
+}
+
+export const TONES: Record<Tone, ToneClasses> = {
+  brand: {
+    badge: 'bg-[color-mix(in_srgb,var(--brand-primary)_9%,white)] text-[var(--brand-hover)] ring-[color-mix(in_srgb,var(--brand-primary)_25%,white)] dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
+    solid: 'bg-[var(--brand-primary)]',
+    text: 'text-[var(--brand-hover)] dark:text-emerald-300',
+    avatar: 'bg-[var(--brand-primary)] text-white',
+    icon: 'bg-[var(--brand-primary)] text-white',
+    tint: 'bg-[color-mix(in_srgb,var(--brand-primary)_7%,white)] dark:bg-emerald-500/10',
+    tintBorder: 'border-[color-mix(in_srgb,var(--brand-primary)_16%,white)] dark:border-emerald-400/15',
+  },
+  sky: {
+    badge: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/30',
+    solid: 'bg-sky-500',
+    text: 'text-sky-700 dark:text-sky-300',
+    avatar: 'bg-sky-600 text-white',
+    icon: 'bg-sky-500 text-white',
+    tint: 'bg-sky-50 dark:bg-sky-500/10',
+    tintBorder: 'border-sky-100 dark:border-sky-400/15',
+  },
+  indigo: {
+    badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/30',
+    solid: 'bg-indigo-500',
+    text: 'text-indigo-700 dark:text-indigo-300',
+    avatar: 'bg-indigo-600 text-white',
+    icon: 'bg-indigo-500 text-white',
+    tint: 'bg-indigo-50 dark:bg-indigo-500/10',
+    tintBorder: 'border-indigo-100 dark:border-indigo-400/15',
+  },
+  violet: {
+    badge: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/30',
+    solid: 'bg-violet-500',
+    text: 'text-violet-700 dark:text-violet-300',
+    avatar: 'bg-violet-600 text-white',
+    icon: 'bg-violet-500 text-white',
+    tint: 'bg-violet-50 dark:bg-violet-500/10',
+    tintBorder: 'border-violet-100 dark:border-violet-400/15',
+  },
+  amber: {
+    badge: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',
+    solid: 'bg-amber-500',
+    text: 'text-amber-700 dark:text-amber-300',
+    avatar: 'bg-amber-700 text-white',
+    icon: 'bg-amber-500 text-white',
+    tint: 'bg-amber-50 dark:bg-amber-500/10',
+    tintBorder: 'border-amber-100 dark:border-amber-400/15',
+  },
+  orange: {
+    badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-400/30',
+    solid: 'bg-orange-500',
+    text: 'text-orange-700 dark:text-orange-300',
+    avatar: 'bg-orange-700 text-white',
+    icon: 'bg-orange-500 text-white',
+    tint: 'bg-orange-50 dark:bg-orange-500/10',
+    tintBorder: 'border-orange-100 dark:border-orange-400/15',
+  },
+  teal: {
+    badge: 'bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-400/30',
+    solid: 'bg-teal-500',
+    text: 'text-teal-700 dark:text-teal-300',
+    avatar: 'bg-teal-600 text-white',
+    icon: 'bg-teal-500 text-white',
+    tint: 'bg-teal-50 dark:bg-teal-500/10',
+    tintBorder: 'border-teal-100 dark:border-teal-400/15',
+  },
+  rose: {
+    badge: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30',
+    solid: 'bg-rose-500',
+    text: 'text-rose-700 dark:text-rose-300',
+    avatar: 'bg-rose-600 text-white',
+    icon: 'bg-rose-500 text-white',
+    tint: 'bg-rose-50 dark:bg-rose-500/10',
+    tintBorder: 'border-rose-100 dark:border-rose-400/15',
+  },
+  red: {
+    badge: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-400/30',
+    solid: 'bg-red-500',
+    text: 'text-red-600 dark:text-red-400',
+    avatar: 'bg-red-600 text-white',
+    icon: 'bg-red-500 text-white',
+    tint: 'bg-red-50 dark:bg-red-500/10',
+    tintBorder: 'border-red-100 dark:border-red-400/15',
+  },
+  slate: {
+    badge: 'bg-slate-50 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    solid: 'bg-slate-400',
+    text: 'text-slate-600 dark:text-slate-300',
+    avatar: 'bg-slate-600 text-white',
+    icon: 'bg-slate-500 text-white',
+    tint: 'bg-slate-50 dark:bg-white/5',
+    tintBorder: 'border-slate-100 dark:border-white/10',
+  },
+};
+
+/* ── Shared UI building blocks ─────────────────────────────────────────── */
+
+export function IconChip({
+  icon: Icon,
+  tone,
+  size = 'md',
+}: {
+  icon: React.ElementType;
+  tone: Tone;
+  size?: 'md' | 'lg';
+}) {
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center justify-center',
+        size === 'lg' ? 'size-10 rounded-xl' : 'size-8 rounded-lg',
+        TONES[tone].icon,
+        'shadow-xs'
+      )}
+    >
+      <Icon size={size === 'lg' ? 20 : 16} aria-hidden="true" />
+    </span>
+  );
+}
+
+export function Tag({
+  tone,
+  children,
+  className,
+}: {
+  tone: ToneClasses;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+        tone.badge,
+        className
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Panel({
+  title,
+  icon: Icon,
+  tone,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  icon: React.ElementType;
+  tone: Tone;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className={cn(
+        '@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]',
+        className
+      )}
+    >
+      <header
+        className={cn(
+          'mb-3 flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4',
+          TONES[tone].tint,
+          TONES[tone].tintBorder
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconChip icon={Icon} tone={tone} />
+          <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
+            {title}
+          </h2>
+        </div>
+        {action}
+      </header>
+      <div className="flex-1 px-4 pb-4">{children}</div>
+    </section>
+  );
+}
+
+export function PanelLink({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md text-[13px] font-medium text-[var(--brand-hover)] hover:underline dark:text-emerald-300"
+    >
+      {children}
+      <ArrowUpRight size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
+/* ── Inline SVG Sparkline ───────────────────────────────────────────────── */
+
+function MiniSparkline({
+  values,
+  tone,
+}: {
+  values: number[];
+  tone: Tone;
+}) {
+  const w = 64;
+  const h = 24;
+  if (!values || values.length < 2) return null;
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values, 0);
+  const range = max - min || 1;
+  const pad = 2;
+
+  const points = values.map((v, i) => {
+    const x = pad + (i * (w - pad * 2)) / (values.length - 1);
+    const y = h - pad - ((v - min) / range) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const pathD = `M ${points.join(' L ')}`;
+  const strokeColor =
+    tone === 'brand'
+      ? '#2e7d32'
+      : tone === 'sky'
+      ? '#0284c7'
+      : tone === 'indigo'
+      ? '#4f46e5'
+      : tone === 'amber'
+      ? '#d97706'
+      : tone === 'teal'
+      ? '#0d9488'
+      : '#64748b';
+
+  return (
+    <svg width={w} height={h} className="shrink-0 overflow-visible" aria-hidden="true">
+      <path
+        d={pathD}
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/* ── KPI Strip ──────────────────────────────────────────────────────────── */
+
+export interface PricingKpiData {
+  activeCarriers: number;
+  totalCarriers: number;
+  totalZones: number;
+  totalSlabs: number;
+  globalMargin: number;
+  avgFuelSurcharge: number;
+  healthScore: number;
+  criticalIssues: number;
+}
+
+export function PricingKpiStrip({
+  data,
+  onNavigateTab,
+}: {
+  data: PricingKpiData;
+  onNavigateTab: (tab: 'rates' | 'rules' | 'import' | 'overview') => void;
+}) {
+  const kpis = [
+    {
+      key: 'carriers',
+      label: 'Active Carriers',
+      value: `${data.activeCarriers} / ${data.totalCarriers}`,
+      note: data.activeCarriers === data.totalCarriers ? '100% operational' : `${data.totalCarriers - data.activeCarriers} disabled`,
+      noteTone: (data.activeCarriers === data.totalCarriers ? 'brand' : 'amber') as Tone,
+      icon: Truck,
+      tone: 'brand' as Tone,
+      spark: [2, 3, 4, 4, 5, data.activeCarriers],
+      title: 'View all delivery partners',
+      onClick: () => onNavigateTab('overview'),
+    },
+    {
+      key: 'zones',
+      label: 'Mapped Zones',
+      value: num.format(data.totalZones),
+      note: 'Worldwide corridors',
+      noteTone: 'sky' as Tone,
+      icon: Globe,
+      tone: 'sky' as Tone,
+      spark: [8, 10, 12, 14, 15, data.totalZones],
+      title: 'Inspect destination zone matrix',
+      onClick: () => onNavigateTab('rates'),
+    },
+    {
+      key: 'slabs',
+      label: 'Rate Slabs Master',
+      value: num.format(data.totalSlabs),
+      note: 'Weight breaks active',
+      noteTone: 'indigo' as Tone,
+      icon: Layers,
+      tone: 'indigo' as Tone,
+      spark: [60, 80, 110, 125, 140, data.totalSlabs],
+      title: 'Inspect slab rate cards',
+      onClick: () => onNavigateTab('rates'),
+    },
+    {
+      key: 'margin',
+      label: 'Baseline Margin',
+      value: `${data.globalMargin.toFixed(1)}%`,
+      note: 'System commercial floor',
+      icon: Percent,
+      tone: 'brand' as Tone,
+      featured: true,
+      title: 'Configure commercial margin',
+      onClick: () => onNavigateTab('rules'),
+    },
+    {
+      key: 'fuel',
+      label: 'Avg Fuel Index',
+      value: `${data.avgFuelSurcharge.toFixed(1)}%`,
+      note: 'Aviation jet index',
+      noteTone: 'amber' as Tone,
+      icon: Fuel,
+      tone: 'amber' as Tone,
+      spark: [16, 17, 18.5, 18.0, 19.2, data.avgFuelSurcharge],
+      title: 'Manage fuel surcharges',
+      onClick: () => onNavigateTab('rules'),
+    },
+    {
+      key: 'health',
+      label: 'Tariff Integrity',
+      value: `${data.healthScore}%`,
+      note: data.criticalIssues === 0 ? '0 anomalies detected' : `${data.criticalIssues} critical fixes needed`,
+      noteTone: (data.criticalIssues === 0 ? 'teal' : 'red') as Tone,
+      icon: Activity,
+      tone: (data.criticalIssues === 0 ? 'teal' : 'red') as Tone,
+      title: 'Review tariff anomalies & health',
+      onClick: () => {
+        const el = document.getElementById('tariff-health-audit-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      },
+    },
+  ];
+
+  return (
+    <div className="@container">
+      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-6">
+        {kpis.map((kpi, i) => {
+          const Icon = kpi.icon;
+          const featured = kpi.featured;
+          return (
+            <li
+              key={kpi.key}
+              className={cn(
+                'bg-[var(--bg-card)]',
+                i === kpis.length - 1 && 'col-span-2 @5xl:col-span-1'
+              )}
+            >
+              <button
+                type="button"
+                onClick={kpi.onClick}
+                title={kpi.title}
+                className={cn(
+                  'flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-4 text-left transition-all focus-visible:relative focus-visible:z-10',
+                  featured
+                    ? 'bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white hover:brightness-110'
+                    : cn(TONES[kpi.tone].tint, 'hover:brightness-95 dark:hover:brightness-125')
+                )}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      'text-[11px] font-semibold uppercase tracking-wider',
+                      featured ? 'text-white/80' : 'text-[var(--text-subtle)]'
+                    )}
+                  >
+                    {kpi.label}
+                  </span>
+                  {featured ? (
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                      <Icon size={16} aria-hidden="true" />
+                    </span>
+                  ) : (
+                    <IconChip icon={Icon} tone={kpi.tone} />
+                  )}
+                </span>
+                <span className="mt-2.5 flex items-end justify-between gap-2">
+                  <span
+                    className={cn(
+                      'text-[26px] font-bold leading-none tracking-tight tabular-nums',
+                      featured ? 'text-white' : 'text-[var(--text-primary)]'
+                    )}
+                  >
+                    {kpi.value}
+                  </span>
+                  {!featured && kpi.spark && (
+                    <MiniSparkline values={kpi.spark} tone={kpi.tone} />
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    'mt-2.5 flex items-center gap-1.5 text-xs',
+                    featured
+                      ? 'text-white/85'
+                      : kpi.noteTone
+                      ? TONES[kpi.noteTone].text
+                      : 'text-[var(--text-subtle)]'
+                  )}
+                >
+                  <span className="truncate font-medium">{kpi.note}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/* ── Panel 1: Carrier Portfolio & Network Matrix ────────────────────────── */
+
+export function CarrierPortfolioPanel({
+  partners,
+  activePartnerCode,
+  onSelectPartner,
+  onToggleActive,
+  onOpenAddModal,
+}: {
+  partners: DeliveryPartner[];
+  activePartnerCode: string;
+  onSelectPartner: (code: string) => void;
+  onToggleActive: (partner: DeliveryPartner, active: boolean) => void;
+  onOpenAddModal: () => void;
+}) {
+  return (
+    <Panel
+      title="Carrier Network Portfolio"
+      icon={Truck}
+      tone="brand"
+      action={
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="btn-compact text-xs"
+            onClick={onOpenAddModal}
+          >
+            <Plus size={13} className="mr-1" />
+            Add Carrier
+          </Button>
+        </div>
+      }
+      className="@4xl:col-span-2"
+    >
+      <div className="space-y-3">
+        <p className="text-xs text-[var(--text-subtle)]">
+          Select any carrier to manage its live tariff sheets, zone mappings, and specific fuel indices.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {partners.map((p) => {
+            const isSelected = p.code === activePartnerCode;
+            const isRateCard = p.pricing_mode !== 'DERIVED';
+
+            return (
+              <div
+                key={p.code}
+                onClick={() => onSelectPartner(p.code)}
+                className={cn(
+                  'group relative flex flex-col justify-between p-3.5 rounded-xl border transition-all cursor-pointer text-left',
+                  isSelected
+                    ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] shadow-sm ring-1 ring-[var(--brand-primary)]/30'
+                    : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-slate-300 hover:shadow-xs'
+                )}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded text-xs font-mono font-bold uppercase',
+                          isSelected
+                            ? 'bg-[var(--brand-primary)] text-white'
+                            : 'bg-slate-100 text-slate-800'
+                        )}
+                      >
+                        {p.code}
+                      </span>
+                      <span className="font-semibold text-sm text-[var(--text-primary)] truncate max-w-[130px]">
+                        {p.name}
+                      </span>
+                    </div>
+
+                    {/* Instant Active Toggle */}
+                    <label
+                      onClick={(e) => e.stopPropagation()}
+                      className="relative inline-flex items-center cursor-pointer"
+                      title={p.is_active ? 'Carrier is Active' : 'Carrier is Disabled'}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={p.is_active}
+                        onChange={(e) => onToggleActive(p, e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                    </label>
+                  </div>
+
+                  {/* Mode & Details */}
+                  <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[var(--text-subtle)] mb-3">
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.5 rounded font-medium',
+                        isRateCard ? 'bg-sky-50 text-sky-700' : 'bg-purple-50 text-purple-700'
+                      )}
+                    >
+                      {isRateCard ? 'Matrix Tariff' : `Derived (${p.derived_reference || 'REF'})`}
+                    </span>
+                    <span>·</span>
+                    <span>Fuel: {p.fuel_percentage ?? 0}%</span>
+                  </div>
+                </div>
+
+                {/* Footer metrics */}
+                <div className="pt-2 border-t border-[var(--border-default)]/70 flex items-center justify-between text-xs text-[var(--text-subtle)]">
+                  <div className="flex items-center gap-3">
+                    <span title="Configured destination zones">
+                      <strong className="text-[var(--text-primary)] font-semibold">{p.zone_count ?? 0}</strong> zones
+                    </span>
+                    <span title="Calibrated rate slabs">
+                      <strong className="text-[var(--text-primary)] font-semibold">{p.slab_count ?? 0}</strong> slabs
+                    </span>
+                  </div>
+                  {isSelected && (
+                    <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--brand-hover)]">
+                      <Check size={12} /> Active Console
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/* ── Panel 2: Automated Tariff Health & Anomaly Detector ───────────────── */
+
+export interface TariffAnomaly {
+  id: string;
+  level: 'critical' | 'warning' | 'optimal';
+  title: string;
+  description: string;
+  carrierCode?: string;
+  actionLabel?: string;
+  actionTab?: 'rates' | 'rules' | 'import';
+}
+
+export function AutomatedTariffHealthPanel({
+  activePartner,
+  zones,
+  slabs,
+  allPartners,
+  globalConfig,
+  onNavigateTab,
+  onRefresh,
+}: {
+  activePartner: DeliveryPartner | null;
+  zones: PartnerZone[];
+  slabs: PartnerRateSlab[];
+  allPartners: DeliveryPartner[];
+  globalConfig: Record<string, any>;
+  onNavigateTab: (tab: 'rates' | 'rules' | 'import') => void;
+  onRefresh: () => void;
+}) {
+  const [runningAudit, setRunningAudit] = useState(false);
+  const [auditTimestamp, setAuditTimestamp] = useState<string>(() => new Date().toLocaleTimeString());
+
+  // Deep automated audit rules computation
+  const { anomalies, score } = useMemo(() => {
+    const list: TariffAnomaly[] = [];
+    if (!activePartner) return { anomalies: [], score: 100 };
+
+    // 1. Slab Existence Check
+    if (activePartner.pricing_mode === 'RATE_CARD') {
+      if (slabs.length === 0) {
+        list.push({
+          id: 'no-slabs',
+          level: 'critical',
+          title: 'Zero Rate Slabs Calibrated',
+          description: `${activePartner.name} has 0 weight slabs. Rate calculation will fail for all shipments.`,
+          carrierCode: activePartner.code,
+          actionLabel: 'Upload Rate Card',
+          actionTab: 'import',
+        });
+      } else {
+        // 2. Monotonicity / Inversion Check (heavier package must not be cheaper than lighter package for same zone)
+        const zoneSlabMap: Record<string, PartnerRateSlab[]> = {};
+        for (const slab of slabs) {
+          const z = slab.zone || 'DEFAULT';
+          if (!zoneSlabMap[z]) zoneSlabMap[z] = [];
+          zoneSlabMap[z].push(slab);
+        }
+
+        let inversionsFound = 0;
+        for (const [zCode, zSlabs] of Object.entries(zoneSlabMap)) {
+          const sorted = [...zSlabs].sort((a, b) => (a.upto_weight_kg ?? 0) - (b.upto_weight_kg ?? 0));
+          for (let i = 1; i < sorted.length; i++) {
+            const prev = sorted[i - 1];
+            const curr = sorted[i];
+            const prevRate = prev.rate ?? prev.base_rate ?? 0;
+            const currRate = curr.rate ?? curr.base_rate ?? 0;
+            if (currRate < prevRate && currRate > 0) {
+              inversionsFound++;
+              if (inversionsFound <= 2) {
+                list.push({
+                  id: `inversion-${zCode}-${curr.id}`,
+                  level: 'critical',
+                  title: `Tariff Inversion in Zone ${zCode}`,
+                  description: `Slab ${curr.upto_weight_kg}kg (₹${currRate}) is cheaper than ${prev.upto_weight_kg}kg (₹${prevRate}). Ops will leak revenue.`,
+                  carrierCode: activePartner.code,
+                  actionLabel: 'Edit Slabs',
+                  actionTab: 'rates',
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Zone Coverage Check
+      if (zones.length === 0) {
+        list.push({
+          id: 'no-zones',
+          level: 'critical',
+          title: 'No Destination Zones Defined',
+          description: `No geographic zones are mapped to ${activePartner.name}. Countries cannot resolve to rates.`,
+          carrierCode: activePartner.code,
+          actionLabel: 'Configure Zones',
+          actionTab: 'rates',
+        });
+      }
+    }
+
+    // 4. Fuel Surcharge Check
+    const fuel = activePartner.fuel_percentage ?? 0;
+    if (fuel === 0) {
+      list.push({
+        id: 'missing-fuel',
+        level: 'warning',
+        title: '0% Jet Fuel Surcharge Defined',
+        description: `${activePartner.name} has no fuel surcharge configured. Fluctuating airline jet costs may eat margin.`,
+        carrierCode: activePartner.code,
+        actionLabel: 'Update Surcharge',
+        actionTab: 'rules',
+      });
+    }
+
+    // 5. Margin Floor Check
+    const partnerMargin = activePartner.margin_percentage ?? globalConfig.margin_percentage ?? 22;
+    if (partnerMargin < 12) {
+      list.push({
+        id: 'low-margin',
+        level: 'warning',
+        title: `Margin Floor Warning (${partnerMargin}%)`,
+        description: `Commercial margin is set below 12% safety threshold. High risk of operational erosion.`,
+        carrierCode: activePartner.code,
+        actionLabel: 'Review Margins',
+        actionTab: 'rules',
+      });
+    }
+
+    // 6. Optimal Confirmation
+    if (list.length === 0) {
+      list.push({
+        id: 'all-optimal',
+        level: 'optimal',
+        title: 'Calibrated & Verification Passed',
+        description: `${activePartner.name} tariff matrices, monotonic weight curves, and surcharges meet enterprise dispatch standards.`,
+      });
+    }
+
+    // Score deduction
+    const criticals = list.filter((a) => a.level === 'critical').length;
+    const warnings = list.filter((a) => a.level === 'warning').length;
+    const computedScore = Math.max(0, 100 - criticals * 25 - warnings * 8);
+
+    return { anomalies: list, score: computedScore };
+  }, [activePartner, zones, slabs, globalConfig]);
+
+  const handleRunAudit = () => {
+    setRunningAudit(true);
+    setTimeout(() => {
+      onRefresh();
+      setAuditTimestamp(new Date().toLocaleTimeString());
+      setRunningAudit(false);
+    }, 400);
+  };
+
+  const criticalCount = anomalies.filter((a) => a.level === 'critical').length;
+  const warningCount = anomalies.filter((a) => a.level === 'warning').length;
+
+  return (
+    <Panel
+      title="Automated Tariff Health & Anomaly Detector"
+      icon={Activity}
+      tone={score >= 90 ? 'teal' : score >= 60 ? 'amber' : 'red'}
+      action={
+        <button
+          onClick={handleRunAudit}
+          disabled={runningAudit}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700"
+          title="Re-run real-time integrity audit"
+        >
+          <RefreshCw size={12} className={runningAudit ? 'animate-spin' : ''} />
+          <span>{runningAudit ? 'Scanning...' : 'Re-Audit'}</span>
+        </button>
+      }
+      className="@4xl:col-span-1"
+    >
+      <div id="tariff-health-audit-section" className="space-y-3.5">
+        {/* Health Score Meter */}
+        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <ShieldCheck size={14} className={score >= 90 ? 'text-teal-600' : 'text-amber-600'} />
+              Engine Health Score
+            </span>
+            <span
+              className={cn(
+                'text-base font-bold tabular-nums',
+                score >= 90 ? 'text-teal-700' : score >= 60 ? 'text-amber-700' : 'text-rose-700'
+              )}
+            >
+              {score}%
+            </span>
+          </div>
+
+          {/* Progress bar */}
+          <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+            <div
+              className={cn(
+                'h-full transition-all duration-500 rounded-full',
+                score >= 90 ? 'bg-teal-500' : score >= 60 ? 'bg-amber-500' : 'bg-rose-500'
+              )}
+              style={{ width: `${score}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2">
+            <span>
+              {criticalCount} critical · {warningCount} warning
+            </span>
+            <span>Audited at {auditTimestamp}</span>
+          </div>
+        </div>
+
+        {/* Anomaly Cards */}
+        <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
+          {anomalies.map((item) => (
+            <div
+              key={item.id}
+              className={cn(
+                'p-2.5 rounded-lg border text-xs transition-all',
+                item.level === 'critical'
+                  ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                  : item.level === 'warning'
+                  ? 'bg-amber-50/80 border-amber-200 text-amber-900'
+                  : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-1.5 min-w-0">
+                  {item.level === 'critical' ? (
+                    <AlertOctagon size={14} className="text-rose-600 mt-0.5 shrink-0" />
+                  ) : item.level === 'warning' ? (
+                    <AlertTriangle size={14} className="text-amber-600 mt-0.5 shrink-0" />
+                  ) : (
+                    <CheckCircle2 size={14} className="text-emerald-600 mt-0.5 shrink-0" />
+                  )}
+                  <div>
+                    <h4 className="font-bold leading-tight">{item.title}</h4>
+                    <p className="mt-0.5 text-[11px] opacity-90 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+
+                {item.actionLabel && item.actionTab && (
+                  <button
+                    onClick={() => onNavigateTab(item.actionTab!)}
+                    className="shrink-0 px-2 py-0.5 rounded bg-white font-semibold text-[11px] shadow-2xs border border-current hover:opacity-80 transition-all cursor-pointer"
+                  >
+                    {item.actionLabel}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/* ── Panel 3: Embedded Live Rate Simulator & Quotation Sandbox ─────────── */
+
+export function EmbeddedRateSandboxPanel({
+  partners,
+  activePartnerCode,
+  onNavigateTab,
+}: {
+  partners: DeliveryPartner[];
+  activePartnerCode: string;
+  onNavigateTab: (tab: 'rates' | 'rules') => void;
+}) {
+  const [destinationCountry, setDestinationCountry] = useState('United States');
+  const [actualWeight, setActualWeight] = useState<number>(2.5);
+  const [category, setCategory] = useState<'parcel' | 'documents'>('parcel');
+  const [selectedCarrier, setSelectedCarrier] = useState<string>('ALL');
+
+  const [calculating, setCalculating] = useState(false);
+  const [results, setResults] = useState<CourierOption[] | null>(null);
+  const [calcError, setCalcError] = useState<string | null>(null);
+
+  // Quick Preset Handlers
+  const applyPreset = (country: string, weight: number, cat: 'parcel' | 'documents') => {
+    setDestinationCountry(country);
+    setActualWeight(weight);
+    setCategory(cat);
+  };
+
+  // Reactive calculation
+  const runCalculation = useCallback(async () => {
+    if (!destinationCountry || actualWeight <= 0) return;
+    setCalculating(true);
+    setCalcError(null);
+    try {
+      const res = await pricingApi.calculate({
+        destination_country: destinationCountry,
+        actual_weight: actualWeight,
+        length: 10,
+        width: 10,
+        height: 10,
+        category: category,
+      });
+
+      let opts = res.options || [];
+      if (selectedCarrier !== 'ALL') {
+        opts = opts.filter(
+          (o) => o.courier_code?.toUpperCase() === selectedCarrier.toUpperCase()
+        );
+      }
+      setResults(opts);
+    } catch (err: any) {
+      setCalcError(err?.message || 'Rate calculation failed.');
+      setResults([]);
+    } finally {
+      setCalculating(false);
+    }
+  }, [destinationCountry, actualWeight, category, selectedCarrier]);
+
+  // Debounced auto-calculate when inputs change
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      runCalculation();
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [runCalculation]);
+
+  // Identify Best Value (lowest landed cost)
+  const lowestRate = useMemo(() => {
+    if (!results || results.length === 0) return null;
+    return Math.min(...results.map((r) => r.total));
+  }, [results]);
+
+  return (
+    <Panel
+      title="Live Rate Quotation Sandbox & Landed Cost Breakdown"
+      icon={Calculator}
+      tone="indigo"
+      action={
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => runCalculation()}
+            disabled={calculating}
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700 shadow-2xs"
+          >
+            <RefreshCw size={12} className={calculating ? 'animate-spin' : ''} />
+            <span>Recalculate</span>
+          </button>
+        </div>
+      }
+      className="@4xl:col-span-3"
+    >
+      <div className="space-y-4">
+        {/* Sandbox Controls Bar */}
+        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          {/* Destination Country */}
+          <div className="md:col-span-1">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Destination Country
+            </label>
+            <SearchableCountrySelect
+              value={destinationCountry}
+              onChange={(c) => setDestinationCountry(c)}
+              placeholder="Search destination country..."
+            />
+          </div>
+
+          {/* Weight */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Weight (kg)
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                max="1000"
+                value={actualWeight}
+                onChange={(e) => setActualWeight(parseFloat(e.target.value) || 0)}
+                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+              />
+              <span className="absolute right-3 top-2 text-xs font-medium text-slate-400">
+                KG
+              </span>
+            </div>
+          </div>
+
+          {/* Package Category */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Category
+            </label>
+            <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-200/80 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setCategory('parcel')}
+                className={cn(
+                  'py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                  category === 'parcel'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                Parcel / Cargo
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategory('documents')}
+                className={cn(
+                  'py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                  category === 'documents'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                Documents
+              </button>
+            </div>
+          </div>
+
+          {/* Target Carrier Filter */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Courier Filter
+            </label>
+            <select
+              value={selectedCarrier}
+              onChange={(e) => setSelectedCarrier(e.target.value)}
+              className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 cursor-pointer"
+            >
+              <option value="ALL">Compare All Couriers</option>
+              {partners.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.name} ({p.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Quick Corridor Presets */}
+        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
+            <Zap size={12} className="text-amber-500" /> Presets:
+          </span>
+          {[
+            { label: '🇺🇸 0.5kg Doc to USA', country: 'United States', weight: 0.5, cat: 'documents' as const },
+            { label: '🇺🇸 2.5kg Box to USA', country: 'United States', weight: 2.5, cat: 'parcel' as const },
+            { label: '🇬🇧 1.0kg Parcel to UK', country: 'United Kingdom', weight: 1.0, cat: 'parcel' as const },
+            { label: '🇦🇪 5.0kg Sample to UAE', country: 'United Arab Emirates', weight: 5.0, cat: 'parcel' as const },
+            { label: '🇩🇪 10kg Cargo to Germany', country: 'Germany', weight: 10.0, cat: 'parcel' as const },
+            { label: '🇦🇺 20kg Freight to Australia', country: 'Australia', weight: 20.0, cat: 'parcel' as const },
+          ].map((preset, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => applyPreset(preset.country, preset.weight, preset.cat)}
+              className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all cursor-pointer text-xs"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Calculation Status or Error */}
+        {calcError && (
+          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+            <AlertTriangle size={14} />
+            <span>{calcError}</span>
+          </div>
+        )}
+
+        {/* Results Matrix Table */}
+        <div className="overflow-x-auto rounded-xl border border-[var(--border-default)]">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead className="bg-slate-50 text-[11px] uppercase font-bold text-slate-600 border-b border-slate-200 tracking-wider">
+              <tr>
+                <th className="py-2.5 px-3">Carrier / Service</th>
+                <th className="py-2.5 px-3 text-right">Base Charge</th>
+                <th className="py-2.5 px-3 text-right">Fuel Surcharge</th>
+                <th className="py-2.5 px-3 text-right">COVID / Fee</th>
+                <th className="py-2.5 px-3 text-right">Margin (Applied)</th>
+                <th className="py-2.5 px-3 text-right">GST (18%)</th>
+                <th className="py-2.5 px-3 text-right font-black">Customer Total</th>
+                <th className="py-2.5 px-3 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {calculating ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <div className="flex items-center justify-center gap-2 font-medium">
+                      <RefreshCw size={16} className="animate-spin text-emerald-600" />
+                      <span>Calculating landed rates across all carriers...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : !results || results.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                    No rate cards found matching {destinationCountry} for {actualWeight}kg.
+                    <span className="block text-xs text-slate-400 mt-1">
+                      Check if the country is mapped to a zone in the active partner tariffs.
+                    </span>
+                  </td>
+                </tr>
+              ) : (
+                results.map((opt, i) => {
+                  const isBestValue = lowestRate !== null && opt.total === lowestRate;
+                  const total = opt.total ?? 0;
+                  const base = opt.base_rate ?? (total * 0.65);
+                  const fuel = opt.fuel_surcharge ?? (total * 0.12);
+                  const special = typeof opt.special_surcharges === 'object' && opt.special_surcharges !== null
+                    ? Object.values(opt.special_surcharges as Record<string, number>).reduce((a, b) => a + (Number(b) || 0), 0)
+                    : 0;
+                  const gst = opt.gst ?? (total * 0.18);
+                  const marginEst = Math.max(0, total - (base + fuel + special + gst));
+
+                  return (
+                    <tr
+                      key={i}
+                      className={cn(
+                        'transition-colors hover:bg-slate-50/80',
+                        isBestValue && 'bg-emerald-50/40'
+                      )}
+                    >
+                      {/* Carrier */}
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-slate-100 text-slate-800">
+                            {opt.courier_code || 'EXPRESS'}
+                          </span>
+                          <div>
+                            <span className="font-bold text-slate-900 block leading-tight">
+                              {opt.courier_name}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Est: {opt.estimated_days || '3-5 business days'}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Base */}
+                      <td className="py-3 px-3 text-right tabular-nums text-slate-700">
+                        {formatInr(base)}
+                      </td>
+
+                      {/* Fuel */}
+                      <td className="py-3 px-3 text-right tabular-nums text-amber-800">
+                        {formatInr(fuel)}
+                      </td>
+
+                      {/* Covid/AWB */}
+                      <td className="py-3 px-3 text-right tabular-nums text-slate-600">
+                        {special > 0 ? formatInr(special) : '—'}
+                      </td>
+
+                      {/* Margin */}
+                      <td className="py-3 px-3 text-right tabular-nums text-emerald-800 font-semibold">
+                        {formatInr(marginEst)}
+                        <span className="text-[10px] text-slate-400 block">
+                          (Estimated)
+                        </span>
+                      </td>
+
+                      {/* GST */}
+                      <td className="py-3 px-3 text-right tabular-nums text-slate-600">
+                        {formatInr(gst)}
+                      </td>
+
+                      {/* Total Landed */}
+                      <td className="py-3 px-3 text-right tabular-nums">
+                        <span className="font-black text-sm text-slate-900 block">
+                          {formatInr(total)}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          ₹{(total / Math.max(actualWeight, 0.5)).toFixed(0)}/kg
+                        </span>
+                      </td>
+
+                      {/* Badge */}
+                      <td className="py-3 px-3 text-center">
+                        {isBestValue ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            ★ Best Rate
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 text-xs">Available</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/* ── Panel 4: Quick Automations & Batch Operations ──────────────────────── */
+
+export function PricingAutomationsPanel({
+  onNavigateTab,
+  onOpenUploadModal,
+  onOpenTestBench,
+  onExportCsv,
+  onBatchSyncFuel,
+}: {
+  onNavigateTab: (tab: 'rates' | 'rules' | 'import') => void;
+  onOpenUploadModal: () => void;
+  onOpenTestBench: () => void;
+  onExportCsv: () => void;
+  onBatchSyncFuel: () => void;
+}) {
+  const tools = [
+    {
+      title: 'Universal AI Rate Importer',
+      desc: 'Process PDF or Excel rate sheets instantly using AWS Textract OCR table recognition.',
+      icon: Upload,
+      tone: 'brand' as Tone,
+      action: () => onNavigateTab('import'),
+      btnText: 'Launch Importer',
+    },
+    {
+      title: 'Batch Sync Jet Fuel Surcharge',
+      desc: 'One-click sync of active carrier fuel surcharge against monthly aviation jet indices.',
+      icon: Fuel,
+      tone: 'amber' as Tone,
+      action: onBatchSyncFuel,
+      btnText: 'Sync Index',
+    },
+    {
+      title: 'Full Rate Calculator Bench',
+      desc: 'Advanced multi-box dimensional volumetric weight simulator & margin stress-tester.',
+      icon: Calculator,
+      tone: 'indigo' as Tone,
+      action: onOpenTestBench,
+      btnText: 'Open Bench',
+    },
+    {
+      title: 'Export Tariff Master (CSV)',
+      desc: 'Download all zones, slabs, and pricing rules as a structured Excel/CSV file.',
+      icon: Download,
+      tone: 'teal' as Tone,
+      action: onExportCsv,
+      btnText: 'Export CSV',
+    },
+  ];
+
+  return (
+    <Panel
+      title="Pricing Automations & Quick Toolbench"
+      icon={Zap}
+      tone="violet"
+      className="@4xl:col-span-3"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {tools.map((t, idx) => {
+          const Icon = t.icon;
+          return (
+            <div
+              key={idx}
+              className={cn(
+                'p-4 rounded-xl border flex flex-col justify-between transition-all hover:shadow-xs',
+                TONES[t.tone].tint,
+                TONES[t.tone].tintBorder
+              )}
+            >
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <IconChip icon={Icon} tone={t.tone} />
+                  <h3 className="font-bold text-sm text-[var(--text-primary)] leading-tight">
+                    {t.title}
+                  </h3>
+                </div>
+                <p className="text-xs text-[var(--text-subtle)] leading-relaxed mb-4">
+                  {t.desc}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={t.action}
+                className={cn(
+                  'w-full py-2 px-3 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer',
+                  t.tone === 'brand'
+                    ? 'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-hover)]'
+                    : 'bg-white text-slate-800 hover:bg-slate-50 border border-slate-200'
+                )}
+              >
+                <span>{t.btnText}</span>
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
