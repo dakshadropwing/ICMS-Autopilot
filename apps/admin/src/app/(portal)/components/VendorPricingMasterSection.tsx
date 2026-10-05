@@ -456,7 +456,7 @@ export default function VendorPricingMasterSection({
 
       {/* ── Context Carrier Selector Ribbon (Shown on non-overview tabs) ── */}
       {activeTab !== 'overview' && (
-        <div className="flex flex-col gap-2.5 p-3 sm:p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+        <div className="flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900/80 shadow-xs">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 max-w-full">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)] shrink-0 mr-0.5 flex items-center gap-1.5">

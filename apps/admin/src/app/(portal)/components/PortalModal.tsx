@@ -90,10 +90,10 @@ export default function PortalModal({
   if (!mounted || typeof document === 'undefined' || !isOpen) return null;
 
   return createPortal(
-    <div data-app-theme={compact ? appTheme : undefined} className={`fixed inset-0 z-[100] ${compact ? 'crm-smooth text-[var(--text-primary)]' : ''} ${className}`}>
+    <div data-app-theme={appTheme} className={`fixed inset-0 z-[100] ${compact ? 'crm-smooth text-[var(--text-primary)]' : ''} ${className}`}>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 transition-opacity ${backdropClassName}`}
+        className={`fixed inset-0 transition-opacity bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs ${backdropClassName}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -103,26 +103,26 @@ export default function PortalModal({
         <div
           role="dialog"
           aria-modal="true"
-          className={`premium-bezel relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto`}
+          className={`relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_65px_-12px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.06)] dark:shadow-[0_25px_65px_-12px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] transition-all animate-in fade-in zoom-in-95 duration-200`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800/50">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-              {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">{title}</h3>
+              {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
             </div>
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 aria-label="Close modal"
               >
                 <X size={16} />
               </button>
             )}
           </div>
-          <div className="p-5 overflow-y-auto">
+          <div className="p-6 overflow-y-auto">
             {children}
           </div>
         </div>

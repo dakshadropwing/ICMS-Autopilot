@@ -152,7 +152,7 @@ function FuelGstMarginSubpanel({
       {/* Form Cards Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Card 1: Commercial Margins & Tax Index */}
-        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)] space-y-4">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900/80 p-6 shadow-xs hover:shadow-sm transition-all space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
             <span className="p-1.5 rounded-lg bg-emerald-50 text-[var(--brand-primary)] dark:bg-emerald-500/15 dark:text-emerald-300">
               <Percent size={16} />
@@ -222,7 +222,7 @@ function FuelGstMarginSubpanel({
         </div>
 
         {/* Card 2: Operational Safety Gates & Weight Rules */}
-        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)] space-y-4">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900/80 p-6 shadow-xs hover:shadow-sm transition-all space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
             <span className="p-1.5 rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
               <Shield size={16} />
@@ -290,14 +290,14 @@ function FuelGstMarginSubpanel({
       </div>
 
       {/* Save Action Bar */}
-      <div className="flex items-center justify-between p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xs">
+      <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900/80 shadow-xs">
         <div className="text-xs text-[var(--text-subtle)]">
           Changes apply to all future quotations routed through <strong>{partner.name}</strong>.
         </div>
         <button
           type="submit"
           disabled={saving}
-          className="px-5 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
+          className="px-5 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-all active:scale-[0.98]"
         >
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
           <span>Save Pricing Rubric</span>
@@ -391,152 +391,160 @@ function GlobalDefaultsSubpanel({
       {/* Sections Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Tax Config */}
-        <div className="premium-bezel p-4 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
-            <Percent size={14} className="text-emerald-600" />
+        <div className="bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xs p-5 space-y-3.5">
+          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 dark:text-white pb-2.5 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+              <Percent size={14} />
+            </span>
             <span>Tax Configuration</span>
           </div>
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Baseline GST %</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Baseline GST %</span>
               <input
                 type="number"
                 step="0.1"
                 value={config.gst_percentage ?? 18}
                 onChange={(e) => handleChange('gst_percentage', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-bold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">GST Mode</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">GST Mode</span>
               <select
                 value={config.gst_mode || 'inclusive'}
                 onChange={(e) => handleChange('gst_mode', e.target.value)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold cursor-pointer"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none cursor-pointer transition-all"
               >
                 <option value="inclusive">inclusive (baked in)</option>
                 <option value="exclusive">exclusive (on top)</option>
               </select>
             </label>
-            <label className="flex flex-col gap-1 col-span-2">
-              <span className="font-semibold text-slate-700">Fuel Surcharge % (fallback)</span>
+            <label className="flex flex-col gap-1.5 col-span-2">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Fuel Surcharge % (fallback)</span>
               <input
                 type="number"
                 step="0.1"
                 value={config.fuel_surcharge_percentage ?? 22}
                 onChange={(e) => handleChange('fuel_surcharge_percentage', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
           </div>
         </div>
 
         {/* Protected Price Margin */}
-        <div className="premium-bezel p-4 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
-            <Shield size={14} className="text-emerald-600" />
+        <div className="bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xs p-5 space-y-3.5">
+          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 dark:text-white pb-2.5 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+              <Shield size={14} />
+            </span>
             <span>Protected Price (Margin)</span>
           </div>
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Baseline Margin %</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Baseline Margin %</span>
               <input
                 id="global-baseline-margin-input"
                 type="number"
                 step="0.1"
                 value={config.margin_percentage ?? 22}
                 onChange={(e) => handleChange('margin_percentage', parseFloat(e.target.value) || 0)}
-                className="premium-bezel px-3 py-1.5 bg-slate-50 text-xs font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-500 focus:"
+                className="px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/60 rounded-xl text-xs font-bold text-emerald-900 dark:text-emerald-300 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Margin Flat (₹)</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Margin Flat (₹)</span>
               <input
                 type="number"
                 step="10"
                 value={config.margin_flat_inr ?? 1200}
                 onChange={(e) => handleChange('margin_flat_inr', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Margin Per kg (₹)</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Margin Per kg (₹)</span>
               <input
                 type="number"
                 step="5"
                 value={config.margin_per_kg_inr ?? 150}
                 onChange={(e) => handleChange('margin_per_kg_inr', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Min Margin Floor %</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Min Margin Floor %</span>
               <input
                 type="number"
                 step="0.5"
                 value={config.min_margin_floor_pct ?? 3}
                 onChange={(e) => handleChange('min_margin_floor_pct', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
           </div>
         </div>
 
         {/* Weight Rules */}
-        <div className="premium-bezel p-4 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
-            <Weight size={14} className="text-emerald-600" />
+        <div className="bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xs p-5 space-y-3.5">
+          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 dark:text-white pb-2.5 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+              <Weight size={14} />
+            </span>
             <span>Weight Rules</span>
           </div>
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Volumetric Divisor</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Volumetric Divisor</span>
               <input
                 type="number"
                 step="100"
                 value={config.volumetric_divisor ?? 5000}
                 onChange={(e) => handleChange('volumetric_divisor', parseFloat(e.target.value) || 5000)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Min Weight (kg)</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Min Weight (kg)</span>
               <input
                 type="number"
                 step="0.1"
                 value={config.min_chargeable_weight_kg ?? 0.5}
                 onChange={(e) => handleChange('min_chargeable_weight_kg', parseFloat(e.target.value) || 0.5)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
           </div>
         </div>
 
         {/* Special Surcharges */}
-        <div className="premium-bezel p-4 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
-            <Zap size={14} className="text-emerald-600" />
+        <div className="bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xs p-5 space-y-3.5">
+          <div className="flex items-center gap-2 font-bold text-xs text-slate-900 dark:text-white pb-2.5 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+              <Zap size={14} />
+            </span>
             <span>Special Surcharges</span>
           </div>
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Food/Herbal Flat (₹)</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Food/Herbal Flat (₹)</span>
               <input
                 type="number"
                 step="50"
                 value={config.food_herbal_flat_inr ?? 250}
                 onChange={(e) => handleChange('food_herbal_flat_inr', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold text-slate-700">Insurance %</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-slate-700 dark:text-slate-300">Insurance %</span>
               <input
                 type="number"
                 step="0.1"
                 value={config.insurance_percentage ?? 1.5}
                 onChange={(e) => handleChange('insurance_percentage', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-semibold"
+                className="px-3 py-2 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
               />
             </label>
           </div>
@@ -1160,75 +1168,103 @@ function CustomerRulesSubpanel({
   });
 
   return (
-    <div className="premium-bezel p-5 space-y-4">
+    <div className="bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-sm p-5 sm:p-6 space-y-5 transition-all">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">
-            Customer Pricing Rules for {partner.name}
-          </h3>
-          <p className="text-xs text-slate-500">
-            Specific client margins or discounts applying when {partner.name} is quoted.
-          </p>
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+            <Users size={18} />
+          </div>
+          <div>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+              Customer Pricing Rules for {partner.name}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Specific client margins or discounts applying when {partner.name} is quoted.
+            </p>
+          </div>
         </div>
         <button
           onClick={() => {
             setForm({ customer_id: '', customer_search: '', partner_code: partner.code, zone: '', margin_override_percentage: '', discount_percentage: '' });
             setShowAddModal(true);
           }}
-          className="px-3 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all active:scale-[0.98]"
         >
-          <Plus size={13} />
+          <Plus size={14} />
           <span>Add Customer Rule</span>
         </button>
       </div>
 
       {msg && (
-        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
+        <div className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
+          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40'
         }`}>
-          {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+          {msg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
           <span>{msg.text}</span>
           <button onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl">
-        <table className="w-full text-xs text-left border-collapse border-2 border-slate-300">
-          <thead className="bg-slate-100/90 text-slate-700 font-bold uppercase text-[10px]">
+      <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10 shadow-2xs">
+        <table className="w-full text-xs text-left border-collapse">
+          <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-white/10">
             <tr>
-              <th className="px-3 py-2.5 border-2 border-slate-300">Customer</th>
-              <th className="px-3 py-2.5 border-2 border-slate-300">Vendor</th>
-              <th className="px-3 py-2.5 border-2 border-slate-300">Zone</th>
-              <th className="px-3 py-2.5 border-2 border-slate-300">Margin Override %</th>
-              <th className="px-3 py-2.5 border-2 border-slate-300">Discount %</th>
-              <th className="px-3 py-2.5 text-right border-2 border-slate-300">Actions</th>
+              <th className="px-4 py-3.5">Customer</th>
+              <th className="px-4 py-3.5">Vendor</th>
+              <th className="px-4 py-3.5">Zone Scope</th>
+              <th className="px-4 py-3.5">Margin Override</th>
+              <th className="px-4 py-3.5">Discount</th>
+              <th className="px-4 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400 border-2 border-slate-300">
-                  No customer-specific rules configured for {partner.name}.
+                <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <Users size={24} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm">No customer-specific rules configured for {partner.name}.</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Standard global tariffs and vendor margins apply automatically.</p>
                 </td>
               </tr>
             ) : (
               filtered.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-semibold text-slate-900 border-2 border-slate-300">{getCustomerLabel(r.customer_id)}</td>
-                  <td className="px-3 py-2 font-mono border-2 border-slate-300">{r.partner_code || 'All Vendors'}</td>
-                  <td className="px-3 py-2 border-2 border-slate-300">{r.zone || 'All Zones'}</td>
-                  <td className="px-3 py-2 font-bold text-emerald-800 border-2 border-slate-300">
-                    {r.margin_override_percentage != null ? `${r.margin_override_percentage}%` : '—'}
+                <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors">
+                  <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{getCustomerLabel(r.customer_id)}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-slate-600 dark:text-slate-300">{r.partner_code || 'All Vendors'}</td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                    {r.zone ? (
+                      <span className="font-mono bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded text-xs font-bold text-slate-800 dark:text-slate-200">
+                        {r.zone}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500 italic">All Zones</span>
+                    )}
                   </td>
-                  <td className="px-3 py-2 font-bold text-sky-800 border-2 border-slate-300">
-                    {r.discount_percentage != null ? `${r.discount_percentage}%` : '—'}
+                  <td className="px-4 py-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    {r.margin_override_percentage != null ? (
+                      <span className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 px-2 py-0.5 rounded-md">
+                        {r.margin_override_percentage}%
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500 select-none">—</span>
+                    )}
                   </td>
-                  <td className="px-3 py-2 text-right border-2 border-slate-300">
+                  <td className="px-4 py-3 font-mono font-bold text-sky-700 dark:text-sky-400">
+                    {r.discount_percentage != null ? (
+                      <span className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/40 px-2 py-0.5 rounded-md">
+                        {r.discount_percentage}%
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500 select-none">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
                     <button
                       onClick={() => handleDelete(r.customer_id, r.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer transition-colors"
+                      title="Delete Rule"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={13} />
                     </button>
                   </td>
                 </tr>
@@ -1244,21 +1280,42 @@ function CustomerRulesSubpanel({
           isOpen={showAddModal}
           onClose={() => setShowAddModal(false)}
           title="Add Customer Pricing Rule"
-          maxWidth="max-w-md"
+          subtitle={`Configure margin override or discount tier for ${partner.name}`}
+          maxWidth="max-w-lg"
         >
-          <form onSubmit={handleSaveRule} className="space-y-3 text-xs">
-            <div className="relative flex flex-col gap-1 font-semibold text-slate-700">
-              <span>Customer Search *</span>
-              <input
-                type="text"
-                value={form.customer_search}
-                onChange={(e) => handleCustomerSearch(e.target.value)}
-                placeholder="Type name or email to search..."
-                className="px-3 py-2 bg-slate-50 border rounded-xl"
-                required={!form.customer_id}
-              />
+          <form onSubmit={handleSaveRule} className="space-y-4 text-xs">
+            {/* Customer Search Field */}
+            <div className="relative flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+              <label className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Users size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <span>Customer Account *</span>
+                </span>
+                {searchingCustomer && (
+                  <span className="text-[11px] font-normal text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <Loader2 size={11} className="animate-spin" />
+                    Searching directory...
+                  </span>
+                )}
+              </label>
+
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Search size={14} />
+                </div>
+                <input
+                  type="text"
+                  value={form.customer_search}
+                  onChange={(e) => handleCustomerSearch(e.target.value)}
+                  placeholder="Type customer name, company, or email address..."
+                  className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 font-medium text-xs focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
+                  required={!form.customer_id}
+                />
+              </div>
+
+              {/* Floating Customer Options Dropdown */}
               {customerOptions.length > 0 && (
-                <div className="premium-bezel absolute top-full left-0 right-0 z-20 mt-1 max-h-40 overflow-y-auto">
+                <div className="absolute top-full left-0 right-0 z-30 mt-1.5 max-h-52 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-2xl shadow-xl divide-y divide-slate-100 dark:divide-white/5 backdrop-blur-md">
                   {customerOptions.map((c) => (
                     <button
                       key={c.id}
@@ -1267,74 +1324,113 @@ function CustomerRulesSubpanel({
                         setForm((p) => ({ ...p, customer_id: String(c.id), customer_search: `${c.full_name} (${c.email})` }));
                         setCustomerOptions([]);
                       }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer"
+                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-3 group"
                     >
-                      <div className="font-bold text-slate-900">{c.full_name}</div>
-                      <div className="text-[10px] text-slate-500">{c.email}</div>
+                      <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
+                        {c.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-slate-900 dark:text-white truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
+                          {c.full_name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{c.email}</div>
+                      </div>
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Vendor Code</span>
+            {/* Grid 2x2: Vendor, Zone, Margin, Discount */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+              {/* Vendor Code */}
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <Truck size={13} className="text-slate-400" />
+                  <span>Vendor Code</span>
+                </span>
                 <input
                   type="text"
                   value={form.partner_code}
                   onChange={(e) => setForm({ ...form, partner_code: e.target.value })}
-                  className="px-3 py-2 bg-slate-50 border rounded-xl uppercase font-mono"
+                  placeholder="e.g. FEDEX"
+                  className="px-3.5 py-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl uppercase font-mono font-bold text-slate-900 dark:text-white text-xs focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all"
                 />
               </label>
-              <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Zone (leave blank = all)</span>
+
+              {/* Zone Scope */}
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <Globe size={13} className="text-slate-400" />
+                  <span>Zone (blank = all)</span>
+                </span>
                 <input
                   type="text"
-                  placeholder="e.g. Zone 1"
+                  placeholder="e.g. Zone 1 or blank"
                   value={form.zone}
                   onChange={(e) => setForm({ ...form, zone: e.target.value })}
-                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                  className="px-3.5 py-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl font-medium text-slate-900 dark:text-white text-xs focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all placeholder:text-slate-400"
                 />
               </label>
-              <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Margin Override %</span>
+
+              {/* Margin Override % */}
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <Percent size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <span>Margin Override %</span>
+                </span>
                 <input
                   type="number"
                   step="0.1"
                   placeholder="e.g. 15.0"
                   value={form.margin_override_percentage}
                   onChange={(e) => setForm({ ...form, margin_override_percentage: e.target.value })}
-                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                  className="px-3.5 py-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl font-mono font-bold text-slate-900 dark:text-white text-xs focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all placeholder:text-slate-400"
                 />
               </label>
-              <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Discount %</span>
+
+              {/* Discount % */}
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <Percent size={13} className="text-sky-600 dark:text-sky-400" />
+                  <span>Discount %</span>
+                </span>
                 <input
                   type="number"
                   step="0.1"
                   placeholder="e.g. 5.0"
                   value={form.discount_percentage}
                   onChange={(e) => setForm({ ...form, discount_percentage: e.target.value })}
-                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                  className="px-3.5 py-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl font-mono font-bold text-slate-900 dark:text-white text-xs focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none transition-all placeholder:text-slate-400"
                 />
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            {/* Modal Footer Actions */}
+            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-white/10 mt-2">
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting || !form.customer_id}
-                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] cursor-pointer transition-colors shadow-xs"
+                className="px-5 py-2 rounded-xl font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] disabled:opacity-50 cursor-pointer transition-all shadow-sm active:scale-[0.98] flex items-center gap-1.5"
               >
-                {submitting ? 'Saving...' : 'Save Rule'}
+                {submitting ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={14} />
+                    <span>Save Rule</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
