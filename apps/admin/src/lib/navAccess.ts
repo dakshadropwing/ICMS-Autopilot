@@ -10,8 +10,9 @@
 export function canSeeNavItem(item: { roles?: string[], href?: string }, role: string | undefined): boolean {
   if (!role) return false;
   
-  // Explicitly hide Field Operations (delivery UI) from admins - it's a mobile interface for drivers
-  if (item.href === '/delivery' && (role === 'admin' || role === 'superadmin')) {
+  // Explicitly hide Field Operations and rider personal self-service pages from admins
+  const RIDER_ONLY_ROUTES = ['/delivery', '/my-incentives', '/my-wallet', '/cash-handover'];
+  if (item.href && RIDER_ONLY_ROUTES.includes(item.href) && (role === 'admin' || role === 'superadmin')) {
     return false;
   }
   
@@ -66,6 +67,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/reports/day-end',
       '/delivery',
       '/hubs',
+      '/hub-reports',
       '/vendor-bills',
       '/cash-reconciliation',
       '/reports',
@@ -116,10 +118,17 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
   if (role === 'hub_manager') {
     const allowedPrefixes = [
       '/hubs',
+      '/hub-reports',
       '/vendor-bills',
       '/cash-reconciliation',
       '/reports',
       '/manifest',
+      '/finance',
+      '/invoices',
+      '/payments',
+      '/incentives',
+      '/wallet',
+      '/pricing',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }

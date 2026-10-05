@@ -91,12 +91,9 @@ const NAV_CATEGORIES = [
     ],
   },
   {
-    name: 'Hub Management & Operations',
+    name: 'Hub Management',
     items: [
       { href: '/hubs', label: 'Hub Workspaces', icon: Building2, roles: ['operations', 'hub_manager'] },
-      { href: '/manifest', label: 'Inward & Dispatch', icon: FileSpreadsheet, roles: ['operations', 'hub_manager'] },
-      { href: '/cash-reconciliation', label: 'Cash Reconciliation', icon: Banknote, roles: ['operations', 'hub_manager'] },
-      { href: '/vendor-bills', label: 'Vendor / Linehaul Bills', icon: Landmark, roles: ['operations', 'hub_manager'] },
       { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, roles: ['operations', 'hub_manager'] },
     ],
   },
@@ -430,9 +427,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }[user?.role ?? ''] ?? 'Staff';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
+  const seenNavHrefs = new Set<string>();
   const navCategories = NAV_CATEGORIES
     .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
-    .map(cat => ({ ...cat, items: cat.items.filter(item => canSeeNavItem(item, user?.role)) }))
+    .map(cat => ({
+      ...cat,
+      items: cat.items.filter(item => {
+        if (!canSeeNavItem(item, user?.role)) return false;
+        if (seenNavHrefs.has(item.href)) return false;
+        seenNavHrefs.add(item.href);
+        return true;
+      }),
+    }))
     .filter(cat => cat.items.length > 0);
 
   // A raw `pathname.startsWith(item.href)` check highlights every ancestor

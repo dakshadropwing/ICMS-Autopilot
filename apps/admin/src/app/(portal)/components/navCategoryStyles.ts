@@ -40,6 +40,7 @@ export const CATEGORY_STYLES: Record<string, CategoryStyle> = {
 // The sidebar group is named "Marketing & Content" in layout.tsx; "Content & System" is the name
 // PageIntro's route table still uses. Both share one style so neither falls back to the default.
 CATEGORY_STYLES['Marketing & Content'] = CATEGORY_STYLES['Content & System'];
+CATEGORY_STYLES['Hub Management & Operations'] = CATEGORY_STYLES['Hub Management'];
 
 export const DEFAULT_CATEGORY_STYLE: CategoryStyle = {
   gradient: 'var(--brand-gradient)', iconBg: 'bg-slate-100', iconText: 'text-slate-600',
@@ -54,6 +55,7 @@ export const DEFAULT_CATEGORY_STYLE: CategoryStyle = {
 const ROUTE_CATEGORY: [string, string][] = [
   ['/', 'Operations'],
   ['/shipments', 'Operations'],
+  ['/package-categories', 'Operations'],
   ['/booking', 'Operations'],
   ['/pickup-executives', 'Operations'],
   ['/pickup-ops', 'Operations'],
@@ -63,6 +65,7 @@ const ROUTE_CATEGORY: [string, string][] = [
   ['/delivery', 'Operations'],
   ['/crm', 'CRM & Sales'],
   ['/hubs', 'Hub Management'],
+  ['/hub-reports', 'Hub Management'],
   ['/finance', 'Finance'],
   ['/invoices', 'Finance'],
   ['/payments', 'Finance'],
