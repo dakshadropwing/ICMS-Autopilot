@@ -394,7 +394,7 @@ export default function PaymentsSection() {
                   </th>
                 </tr>
                 {/* Column Filters Row */}
-                <tr className="bg-[var(--bg-surface-hover)] border-y border-[var(--border-default)]">
+                <tr className="bg-gray-50/50 dark:bg-gray-900/50 border-y border-gray-100 dark:border-gray-800">
                   <td className="p-1.5">
                     <input
                       type="text"
@@ -446,7 +446,7 @@ export default function PaymentsSection() {
                       placeholder="Filter amount..."
                       value={colFilters.amount}
                       onChange={e => setColFilters(f => ({ ...f, amount: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none text-right"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none text-right"
                     />
                   </td>
                   <td className="p-1.5">

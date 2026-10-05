@@ -90,12 +90,12 @@ export default function FinanceDashboardSection() {
             </div>
           )}
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--bg-card)] border border-[var(--border-default)] text-emerald-600 shadow-sm rounded-xl">
+            <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 p-3 rounded-xl shadow-sm border border-emerald-100 dark:border-emerald-500/20">
               <DollarSign size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest">Total Revenue</p>
-              <h3 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums mt-1 text-[var(--text-primary)]">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] text-[10px] uppercase tracking-widest font-bold text-gray-500 dark:text-gray-400">Total Revenue</p>
+              <h3 className="text-3xl font-black tracking-tighter text-gray-900 dark:text-white tabular-nums mt-1">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
@@ -119,12 +119,12 @@ export default function FinanceDashboardSection() {
             </div>
           )}
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--bg-card)] border border-[var(--border-default)] text-amber-600 shadow-sm rounded-xl">
+            <div className="p-3 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 p-3 rounded-xl shadow-sm border border-amber-100 dark:border-amber-500/20">
               <Clock size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest">Pending Receivables</p>
-              <h3 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums mt-1 text-[var(--text-primary)]">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] text-[10px] uppercase tracking-widest font-bold text-gray-500 dark:text-gray-400">Pending Receivables</p>
+              <h3 className="text-3xl font-black tracking-tighter text-gray-900 dark:text-white tabular-nums mt-1">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
@@ -133,14 +133,14 @@ export default function FinanceDashboardSection() {
           </div>
         </button>
 
-        <div className="stat-card stat-card--indigo">
+        <div className="relative p-6 rounded-2xl bg-white dark:bg-[#111] border border-gray-100 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700 transition-all duration-300 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] overflow-hidden group">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl">
+            <div className="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 p-3 rounded-xl shadow-sm border border-indigo-100 dark:border-indigo-500/20">
               <Percent size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest">Gross Margin</p>
-              <h3 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums mt-1 text-[var(--text-primary)]">{data.gross_margin_percentage.toFixed(1)}%</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] text-[10px] uppercase tracking-widest font-bold text-gray-500 dark:text-gray-400">Gross Margin</p>
+              <h3 className="text-3xl font-black tracking-tighter text-gray-900 dark:text-white tabular-nums mt-1">{data.gross_margin_percentage.toFixed(1)}%</h3>
             </div>
           </div>
           <p className="text-xs text-[var(--text-muted)] font-medium">Overall system profitability</p>
@@ -148,12 +148,12 @@ export default function FinanceDashboardSection() {
 
         <div className="relative p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--border-hover)] transition-colors overflow-hidden group">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--bg-card)] border border-[var(--border-default)] text-rose-600 shadow-sm rounded-xl">
+            <div className="p-3 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 p-3 rounded-xl shadow-sm border border-rose-100 dark:border-rose-500/20">
               <TrendingUp size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-widest">Carrier Cost</p>
-              <h3 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums mt-1 text-[var(--text-primary)]">₹{data.carrier_cost_accrued.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] text-[10px] uppercase tracking-widest font-bold text-gray-500 dark:text-gray-400">Carrier Cost</p>
+              <h3 className="text-3xl font-black tracking-tighter text-gray-900 dark:text-white tabular-nums mt-1">₹{data.carrier_cost_accrued.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
           <p className="text-xs text-[var(--text-muted)] font-medium">Base costs + surcharges accrued</p>
@@ -165,7 +165,7 @@ export default function FinanceDashboardSection() {
         
         {/* Left Column: Invoices & Alerts */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] shadow-sm">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#111] border border-gray-100 dark:border-gray-800 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
             <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
               <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <Receipt className="w-5 h-5 text-[var(--brand-hover)]" />
@@ -200,9 +200,9 @@ export default function FinanceDashboardSection() {
                 </button>
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+              <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#111]">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[var(--bg-surface)]/80 text-[var(--text-muted)] text-xs uppercase font-bold tracking-wider border-b border-slate-100">
+                  <thead className="bg-gray-50/50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-[10px] uppercase font-black tracking-widest border-b border-gray-100 dark:border-gray-800">
                     <tr>
                       <th className="px-4 py-3">Invoice #</th>
                       <th className="px-4 py-3">Customer</th>
@@ -254,7 +254,7 @@ export default function FinanceDashboardSection() {
 
         {/* Right Column: Payments */}
         <div className="space-y-6">
-          <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] shadow-sm">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#111] border border-gray-100 dark:border-gray-800 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <CreditCard className="w-5 h-5 text-emerald-500" />
