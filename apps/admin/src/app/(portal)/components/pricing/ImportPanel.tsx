@@ -5,7 +5,7 @@ import {
   deliveryPartnersApi, DeliveryPartner, ImportResult,
   RateCardImportPreview, RateCardFieldMapping,
 } from '@/lib/api';
-import { Upload, AlertTriangle, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, Wand2 } from 'lucide-react';
+import { Upload, AlertTriangle, CheckCircle2, Loader2, FileSpreadsheet, Wand2 } from 'lucide-react';
 
 interface ImportPanelProps {
   partner: DeliveryPartner;
@@ -214,7 +214,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         <div>
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-lg bg-emerald-50 text-[var(--brand-primary)] dark:bg-emerald-500/15 dark:text-emerald-300">
-              <Sparkles size={16} />
+              <FileSpreadsheet size={16} />
             </span>
             <h2 className="text-base font-bold text-[var(--text-primary)]">AI Universal Rate Sheet Importer</h2>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30">
@@ -417,7 +417,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
               className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               title="Auto-seed sample rate cards for demo/testing"
             >
-              {seedingDoc ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} className="text-emerald-700" />}
+              {seedingDoc ? <Loader2 size={12} className="animate-spin" /> : <FileSpreadsheet size={12} className="text-emerald-700" />}
               <span>Seed from Sample Cards</span>
             </button>
           </div>

@@ -17,7 +17,6 @@ import {
   XCircle, 
   ShieldAlert,
   ArrowUpRight,
-  Sparkles,
   Info,
   Layers,
   MapPin,
@@ -397,7 +396,7 @@ export default function AnalyticsPage() {
           <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary)] flex items-center justify-center text-white shadow-xs">
-                <Sparkles size={20} />
+                <Activity size={20} />
               </div>
               <div>
                 <h3 className="text-base font-bold text-white">What This Analytics Dashboard is Meant For</h3>

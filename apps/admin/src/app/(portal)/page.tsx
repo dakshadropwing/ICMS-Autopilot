@@ -52,7 +52,6 @@ import {
   Send,
   Shield,
   ShieldCheck,
-  Sparkles,
   Tag,
   Trash2,
   TrendingUp,
@@ -1115,7 +1114,7 @@ function CreateStaffModal({
               onClick={handleGeneratePassword}
               className="text-[11px] font-semibold text-[var(--brand-hover)] hover:underline flex items-center gap-1"
             >
-              <Sparkles size={12} />
+              <KeyRound size={12} />
               <span>Generate Strong Password</span>
             </button>
           </div>
@@ -1518,7 +1517,7 @@ function EditStaffModal({
                 onClick={handleGeneratePassword}
                 className="text-[11px] font-semibold text-[var(--brand-hover)] hover:underline flex items-center gap-1"
               >
-                <Sparkles size={12} />
+                <KeyRound size={12} />
                 <span>Generate Password</span>
               </button>
             )}

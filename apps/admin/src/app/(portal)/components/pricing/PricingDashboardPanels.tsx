@@ -25,7 +25,6 @@ import {
   Plus,
   Download,
   Sliders,
-  Sparkles,
   Calculator,
   ChevronRight,
   Info,

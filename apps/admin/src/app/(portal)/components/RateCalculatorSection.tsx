@@ -6,7 +6,7 @@ import { CANONICAL_COUNTRIES, resolveCanonicalCountry, getCountryFlag, getCountr
 import { validatePostalCode } from '@/lib/validation';
 import {
   Loader2, Calculator, Search, Globe, AlertCircle, Package,
-  CheckCircle2, AlertTriangle, ChevronDown, Check, Sparkles, MapPin, Tag
+  CheckCircle2, AlertTriangle, ChevronDown, Check, MapPin, Tag
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 

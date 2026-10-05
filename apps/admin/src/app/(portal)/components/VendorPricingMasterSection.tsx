@@ -12,7 +12,7 @@ import {
 import {
   Truck, Upload, Plus, RefreshCw, Layers, Sliders, FileSpreadsheet,
   CheckCircle2, AlertTriangle, Loader2, Trash2, Edit2, Check, X, Calculator,
-  Fuel, Download, ShieldCheck, ArrowUpRight, Activity, Sparkles, Percent
+  Fuel, Download, ShieldCheck, ArrowUpRight, Activity, Percent
 } from 'lucide-react';
 import { Button, cn } from '@uniex/shared-ui';
 import PortalModal from './PortalModal';
@@ -424,7 +424,7 @@ export default function VendorPricingMasterSection({
           { id: 'overview' as const, label: 'Overview & Automations', desc: 'KPIs · simulator · health', icon: Activity, badge: `${partners.length} Carriers` },
           { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map', icon: Layers, badge: `${zones.length} Zones` },
           { id: 'rules' as const, label: 'Pricing Rules', desc: 'margins · surcharges', icon: Sliders, badge: `${globalConfig.margin_percentage}% Margin` },
-          { id: 'import' as const, label: 'AI Import (Textract)', desc: 'universal rate sheets', icon: Sparkles, badge: 'OCR' },
+          { id: 'import' as const, label: 'AI Import (Textract)', desc: 'universal rate sheets', icon: FileSpreadsheet, badge: 'OCR' },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;

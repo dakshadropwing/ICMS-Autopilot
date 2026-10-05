@@ -9,7 +9,7 @@ import {
   ZoneResolutionResult,
 } from '@/lib/api';
 import { validatePostalCode } from '@/lib/countries';
-import { Calculator, Sparkles, Loader2, Globe, Shield, Check, AlertTriangle, ArrowRight, X } from 'lucide-react';
+import { Calculator, Loader2, Globe, Shield, Check, AlertTriangle, ArrowRight, X } from 'lucide-react';
 import SearchableCountrySelect from '../SearchableCountrySelect';
 
 interface LiveRateTestBenchProps {
@@ -280,7 +280,7 @@ export default function LiveRateTestBench({
           disabled={testingRate}
           className="w-full py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-1.5"
         >
-          {testingRate ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} className="text-emerald-400" />}
+          {testingRate ? <Loader2 size={15} className="animate-spin" /> : <Calculator size={15} className="text-emerald-400" />}
           <span>{testingRate ? 'Computing Live...' : 'Calculate Live Test Rate'}</span>
         </button>
       </form>

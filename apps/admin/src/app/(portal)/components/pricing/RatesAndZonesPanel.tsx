@@ -11,7 +11,7 @@ import {
 import {
   Search, Plus, Layers, Globe, Pencil, Trash2, Check, X,
   AlertTriangle, CheckCircle2, Loader2, ChevronDown, ChevronRight,
-  Info, Sparkles, Percent, Truck, Fuel, ArrowUpRight
+  Info, Percent, Truck, Fuel, ArrowUpRight
 } from 'lucide-react';
 import PortalModal from '../PortalModal';
 
@@ -750,7 +750,7 @@ export default function RatesAndZonesPanel({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-100 dark:border-indigo-900/40 pb-4">
             <div className="flex items-start gap-3">
               <span className="p-2.5 rounded-xl bg-indigo-600 text-white shadow-xs">
-                <Sparkles size={20} />
+                <Layers size={20} />
               </span>
               <div>
                 <div className="flex items-center gap-2">

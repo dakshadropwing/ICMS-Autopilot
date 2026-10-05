@@ -7,7 +7,7 @@ import {
   Shield, Bell, Key, Loader2, CheckCircle2, AlertCircle, AlertTriangle,
   Settings, Lock, Smartphone, Laptop, Globe, Eye, EyeOff, RefreshCw,
   LogOut, Copy, Check, Download, ShieldCheck, ShieldAlert, Clock,
-  Save, CheckSquare, Sparkles, UserCheck, HardDrive
+  Save, CheckSquare, UserCheck, HardDrive
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';

@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/api';
 import { 
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
-  Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight,
+  Globe, AlertCircle, Check, RefreshCw, Copy, PlusCircle, ArrowRight,
   Zap, CheckCircle2
 } from 'lucide-react';
 import { 
