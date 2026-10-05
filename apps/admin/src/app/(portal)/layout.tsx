@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/zz-tasks-preview'];
+const DARK_READY_ROUTES = ['/crm', '/pricing', '/analytics'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -173,7 +173,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, []);
   // The sidebar always follows the toggle; the page area only re-themes on routes that have been
   // migrated to the dark palette. Other pages use hard-coded light surfaces and stay light.
-  const appTheme = DARK_READY_ROUTES.includes((pathname ?? '').replace(/\/+$/, '') || '/') ? sidebarTheme : 'light';
+  const isDarkReady = DARK_READY_ROUTES.some((r) => {
+    const clean = (pathname ?? '').replace(/\/+$/, '') || '/';
+    return clean === r || clean.startsWith(r + '/');
+  });
+  const appTheme = isDarkReady ? sidebarTheme : 'light';
   const toggleSidebarTheme = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const next = sidebarTheme === 'dark' ? 'light' : 'dark';
     const apply = () => {
@@ -846,7 +850,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               )}
             </div>
 
-            <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+            {/* Topbar Theme Switch Toggle */}
+            <button
+              onClick={toggleSidebarTheme}
+              className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors flex items-center justify-center cursor-pointer"
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              <span key={sidebarTheme} className="theme-icon-in flex">
+                {sidebarTheme === 'dark' ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
+              </span>
+            </button>
+
+            <div className="h-6 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
 
             {/* Role Badge — full pill on larger screens; on mobile just the
                 avatar, since the role text is redundant with the sidebar's
