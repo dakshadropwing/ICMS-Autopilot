@@ -377,7 +377,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             <div className="flex items-center gap-2 pt-2">
               <button
                 onClick={() => handleCommit(true)}
-                disabled={committing || activeMapping.zone == null}
+                disabled={committing || (activeMapping.zone == null && activeMapping.country == null)}
                 className="premium-bezel px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {committing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -386,7 +386,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
 
               <button
                 onClick={() => handleCommit(false)}
-                disabled={committing || activeMapping.zone == null}
+                disabled={committing || (activeMapping.zone == null && activeMapping.country == null)}
                 className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {committing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
