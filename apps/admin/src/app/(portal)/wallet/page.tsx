@@ -8,8 +8,8 @@ import PageIntro from '../components/PageIntro';
 function getTxnBadge(type: string) {
   const isCredit = ['credit', 'refund', 'bonus'].includes(type);
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-      isCredit ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+      isCredit ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:text-rose-400'
     }`}>
       {isCredit ? <ArrowDownCircle size={10} /> : <ArrowUpCircle size={10} />}
       {type.replace(/_/g, ' ')}
@@ -50,7 +50,7 @@ export default function WalletLookupPage() {
         description="Look up any customer or staff member's wallet balance and transaction history by id, email, or phone."
       />
 
-      <form onSubmit={handleSearch} className="premium-bezel p-4 flex items-center gap-3">
+      <form onSubmit={handleSearch} className="p-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl flex items-center gap-3 shadow-sm">
         <div className="relative flex-1">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
@@ -84,7 +84,7 @@ export default function WalletLookupPage() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-black text-[var(--text-primary)] truncate">{result.full_name || result.email}</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--bg-surface-hover)] text-[var(--text-secondary)]">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[var(--bg-surface-hover)] text-[var(--text-secondary)]">
                   {result.role.replace(/_/g, ' ')}
                 </span>
               </div>

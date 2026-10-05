@@ -424,27 +424,27 @@ export default function VendorBillsPage() {
     const s = (status || '').toLowerCase();
     if (s === 'paid') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-400">
           <CheckCircle2 size={12} /> PAID
         </span>
       );
     }
     if (s === 'partially_paid') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-300">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-sky-500/10 text-sky-700 border-sky-500/20 dark:text-sky-400">
           <Clock size={12} /> PARTIALLY PAID
         </span>
       );
     }
     if (s === 'overdue') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-red-100 text-red-800 border border-red-300 animate-pulse">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-700 border-rose-500/20 dark:text-rose-400 animate-pulse">
           <AlertTriangle size={12} /> OVERDUE
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400">
         <Clock size={12} /> UNPAID
       </span>
     );
@@ -464,7 +464,7 @@ export default function VendorBillsPage() {
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16">
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16 animate-in fade-in duration-300">
       
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

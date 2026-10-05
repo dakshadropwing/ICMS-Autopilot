@@ -8,8 +8,8 @@ import PageIntro from '../components/PageIntro';
 function getTxnBadge(type: string) {
   const isCredit = ['credit', 'refund', 'bonus'].includes(type);
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-      isCredit ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+      isCredit ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:text-rose-400'
     }`}>
       {isCredit ? <ArrowDownCircle size={10} /> : <ArrowUpCircle size={10} />}
       {type.replace(/_/g, ' ')}

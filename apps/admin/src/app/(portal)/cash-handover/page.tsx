@@ -249,15 +249,15 @@ export default function CashHandoverPage() {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_reconciled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 dark:text-emerald-400">
                           <CheckCircle2 size={10} /> RECONCILED
                         </span>
                       ) : t.is_handed_over ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-500/10 text-amber-700 border border-amber-500/20 dark:text-amber-400">
                           <Send size={10} /> HANDED OVER
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:text-rose-400">
                           <Clock size={10} /> WITH ME
                         </span>
                       )}
