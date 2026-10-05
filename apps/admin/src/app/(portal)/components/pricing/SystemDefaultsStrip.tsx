@@ -43,13 +43,13 @@ export default function SystemDefaultsStrip({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900/80 shadow-xs text-xs sm:text-sm flex-wrap">
+    <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[var(--border-soft)]/90 dark:border-white/10 bg-[var(--bg-card)] dark:bg-slate-900/80 shadow-xs text-xs sm:text-sm flex-wrap">
       <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
         <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-[var(--text-subtle)]">
           <span className="flex size-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
             <ShieldCheck size={14} />
           </span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">System Defaults</span>
+          <span className="font-semibold text-[var(--text-primary)] dark:text-slate-200">System Defaults</span>
         </div>
 
         <div className="h-4 w-px bg-[var(--border-default)] hidden sm:block" />
@@ -59,7 +59,7 @@ export default function SystemDefaultsStrip({
           <button
             type="button"
             onClick={() => onNavigateToChip?.('global')}
-            className="font-bold text-[var(--text-primary)] hover:text-[var(--brand-hover)] transition-colors cursor-pointer px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-white/5"
+            className="font-bold text-[var(--text-primary)] hover:text-[var(--brand-hover)] transition-colors cursor-pointer px-1.5 py-0.5 rounded bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-[var(--bg-card)]/5"
             title="Configure Global GST default"
           >
             {globalGst != null ? `${globalGst}%` : '18%'}
@@ -76,10 +76,10 @@ export default function SystemDefaultsStrip({
           <button
             type="button"
             onClick={() => onNavigateToChip?.('global')}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:text-[var(--brand-hover)] bg-slate-100 hover:bg-slate-200 rounded-md transition-all cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-hover)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 rounded-md transition-all cursor-pointer shadow-2xs"
             title="Jump to Global Defaults"
           >
-            <Pencil size={11} className="text-slate-500" />
+            <Pencil size={11} className="text-[var(--text-muted)]" />
             <span>Edit</span>
           </button>
         </div>
@@ -102,7 +102,7 @@ export default function SystemDefaultsStrip({
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium text-[var(--text-secondary)] dark:text-slate-300 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10">
             <span className={cn('size-1.5 rounded-full', activePartner?.pricing_mode === 'DERIVED' ? 'bg-purple-500' : 'bg-emerald-500')} />
             <span>
               {activePartner?.pricing_mode === 'DERIVED'

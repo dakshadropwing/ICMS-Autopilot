@@ -452,13 +452,13 @@ export default function VendorBillsPage() {
 
   const getVendorBadge = (code: string, name: string) => {
     const opt = VENDOR_OPTIONS.find(v => v.code === code.toUpperCase());
-    const colorClass = opt?.color || 'bg-slate-100 text-slate-800 border-slate-300';
+    const colorClass = opt?.color || 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]';
     return (
       <div className="flex items-center gap-2">
         <span className={`px-2 py-0.5 rounded-md text-[11px] font-black tracking-wider uppercase border ${colorClass}`}>
           {code}
         </span>
-        <span className="text-xs font-bold text-slate-800 truncate max-w-[150px]">{name}</span>
+        <span className="text-xs font-bold text-[var(--text-primary)] truncate max-w-[150px]">{name}</span>
       </div>
     );
   };
@@ -480,7 +480,7 @@ export default function VendorBillsPage() {
             type="button"
             onClick={() => loadData(true)}
             disabled={refreshing}
-            className="premium-bezel p-2.5 text-slate-600 hover:text-emerald-700 hover:bg-slate-50 transition-all cursor-pointer"
+            className="premium-bezel p-2.5 text-[var(--text-secondary)] hover:text-emerald-700 hover:bg-[var(--bg-surface)] transition-all cursor-pointer"
             title="Refresh Data"
           >
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
@@ -489,7 +489,7 @@ export default function VendorBillsPage() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="border border-slate-200 rounded-lg shadow-sm bg-white inline-flex items-center gap-2 px-4 py-2.5 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer"
+            className="border border-[var(--border-soft)] rounded-lg shadow-sm bg-[var(--bg-card)] inline-flex items-center gap-2 px-4 py-2.5 text-[var(--text-secondary)] text-xs font-bold hover:bg-[var(--bg-surface)] transition-all cursor-pointer"
           >
             <Download size={15} />
             <span>Export CSV</span>
@@ -522,11 +522,11 @@ export default function VendorBillsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <div className="premium-bezel p-5 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Billed by Dealers</p>
-              <h3 className="text-2xl font-black text-slate-900 mt-1">₹{summary.total_billed_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5 font-medium">{summary.total_bills} Total Dealer Invoices</p>
+              <p className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Total Billed by Dealers</p>
+              <h3 className="text-2xl font-black text-[var(--text-primary)] mt-1">₹{summary.total_billed_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5 font-medium">{summary.total_bills} Total Dealer Invoices</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] flex items-center justify-center shrink-0">
               <Receipt size={24} />
             </div>
           </div>
@@ -570,10 +570,10 @@ export default function VendorBillsPage() {
       {summary && summary.vendor_breakdown.length > 0 && (
         <div className="premium-bezel p-4">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
               <Building2 size={14} className="text-emerald-700" /> Carrier / Dealer Breakdown
             </span>
-            <span className="text-[11px] font-bold text-slate-400">Click pill to filter</span>
+            <span className="text-[11px] font-bold text-[var(--text-muted)]">Click pill to filter</span>
           </div>
 
           <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
@@ -583,7 +583,7 @@ export default function VendorBillsPage() {
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                 selectedVendor === 'ALL'
                   ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  : 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:bg-slate-200'
               }`}
             >
               All Vendors ({summary.total_bills})
@@ -597,11 +597,11 @@ export default function VendorBillsPage() {
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-2 cursor-pointer border ${
                   selectedVendor === v.vendor_code
                     ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                    : 'bg-[var(--bg-card)] border-[var(--border-soft)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 <span className="uppercase">{v.vendor_code}</span>
-                <span className={selectedVendor === v.vendor_code ? 'text-emerald-100' : 'text-slate-500'}>
+                <span className={selectedVendor === v.vendor_code ? 'text-emerald-100' : 'text-[var(--text-muted)]'}>
                   ₹{v.total_billed.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                 </span>
                 {v.total_due > 0 && (
@@ -639,7 +639,7 @@ export default function VendorBillsPage() {
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   selectedStatus === tab.id
                     ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:bg-slate-200'
                 }`}
               >
                 {tab.label}
@@ -650,19 +650,19 @@ export default function VendorBillsPage() {
           {/* Search and Date Range */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative min-w-[220px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
                 placeholder="Search Bill #, UTR, Dealer..."
                 value={searchQuery}
                 onChange={e => { setSearchQuery(e.target.value); setPage(1); }}
-                className="w-full pl-9 pr-3 py-1.5 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-600 bg-slate-50/50"
+                className="w-full pl-9 pr-3 py-1.5 border border-[var(--border-soft)] rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-600 bg-[var(--bg-surface)]/50"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                 >
                   <X size={12} />
                 </button>
@@ -673,7 +673,7 @@ export default function VendorBillsPage() {
               type="date"
               value={dateFrom}
               onChange={e => { setDateFrom(e.target.value); setPage(1); }}
-              className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 focus:outline-none focus:border-emerald-600 bg-slate-50/50"
+              className="border border-[var(--border-soft)] rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] focus:outline-none focus:border-emerald-600 bg-[var(--bg-surface)]/50"
               title="From Date"
             />
             <span className="text-slate-300 text-xs">to</span>
@@ -681,7 +681,7 @@ export default function VendorBillsPage() {
               type="date"
               value={dateTo}
               onChange={e => { setDateTo(e.target.value); setPage(1); }}
-              className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 focus:outline-none focus:border-emerald-600 bg-slate-50/50"
+              className="border border-[var(--border-soft)] rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] focus:outline-none focus:border-emerald-600 bg-[var(--bg-surface)]/50"
               title="To Date"
             />
 
@@ -696,7 +696,7 @@ export default function VendorBillsPage() {
                   setDateTo('');
                   setPage(1);
                 }}
-                className="p-1.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 transition-all"
+                className="p-1.5 rounded-xl border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] transition-all"
                 title="Reset Filters"
               >
                 <RotateCcw size={14} />
@@ -707,17 +707,17 @@ export default function VendorBillsPage() {
 
         {/* Table Content */}
         {loading ? (
-          <div className="p-16 flex flex-col items-center justify-center text-slate-400 space-y-3">
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
             <Loader2 size={32} className="animate-spin text-emerald-600" />
             <p className="text-xs font-bold">Loading vendor bills...</p>
           </div>
         ) : bills.length === 0 ? (
           <div className="p-16 text-center space-y-3">
-            <div className="w-14 h-14 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 bg-[var(--bg-surface-hover)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto">
               <Landmark size={28} />
             </div>
-            <h4 className="text-sm font-black text-slate-800">No Vendor Bills Found</h4>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            <h4 className="text-sm font-black text-[var(--text-primary)]">No Vendor Bills Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
               {searchQuery || selectedVendor !== 'ALL' || selectedStatus !== 'ALL'
                 ? 'No bills match your active filters. Try clearing search or vendor filters.'
                 : 'No vendor invoices have been recorded yet. Click "+ Record Vendor Bill" to add your first linehaul cost.'}
@@ -732,9 +732,9 @@ export default function VendorBillsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-[var(--bg-surface)] border-b-2 border-[var(--border-default)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-xs">
                   <th className="py-3 px-4">Vendor / Dealer</th>
                   <th className="py-3 px-4">Bill # & Date</th>
                   <th className="py-3 px-4">Shipments</th>
@@ -747,30 +747,30 @@ export default function VendorBillsPage() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+              <tbody className="divide-y divide-slate-100 text-[var(--text-secondary)] font-medium">
                 {bills.map(bill => {
                   const percentPaid = bill.total_amount > 0 ? Math.min(100, Math.round((bill.paid_amount / bill.total_amount) * 100)) : 0;
                   return (
-                    <tr key={bill.id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={bill.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                       <td className="py-3.5 px-4">
                         {getVendorBadge(bill.vendor_code, bill.vendor_name)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{bill.bill_number}</div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                          <Calendar size={11} className="text-slate-400" /> {bill.bill_date}
-                          {bill.due_date && <span className="text-slate-400">· Due {bill.due_date}</span>}
+                        <div className="font-bold text-[var(--text-primary)]">{bill.bill_number}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1 mt-0.5">
+                          <Calendar size={11} className="text-[var(--text-muted)]" /> {bill.bill_date}
+                          {bill.due_date && <span className="text-[var(--text-muted)]">· Due {bill.due_date}</span>}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                          <Package size={12} className="text-slate-500" /> {bill.awb_count || 1} AWB{bill.awb_count !== 1 ? 's' : ''}
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-2 py-0.5 rounded-md">
+                          <Package size={12} className="text-[var(--text-muted)]" /> {bill.awb_count || 1} AWB{bill.awb_count !== 1 ? 's' : ''}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right font-black text-slate-900">
+                      <td className="py-3.5 px-4 text-right font-black text-[var(--text-primary)]">
                         ₹{bill.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         {(bill.tax_amount > 0 || bill.other_charges > 0) && (
-                          <div className="text-[10px] font-medium text-slate-400">
+                          <div className="text-[10px] font-medium text-[var(--text-muted)]">
                             Sub: ₹{bill.subtotal.toLocaleString('en-IN')}
                           </div>
                         )}
@@ -779,28 +779,28 @@ export default function VendorBillsPage() {
                         <div className="font-bold text-emerald-700">
                           ₹{bill.paid_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
-                        <div className="w-16 h-1.5 bg-slate-100 rounded-full ml-auto mt-1 overflow-hidden">
+                        <div className="w-16 h-1.5 bg-[var(--bg-surface-hover)] rounded-full ml-auto mt-1 overflow-hidden">
                           <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${percentPaid}%` }} />
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <span className={`font-black ${bill.balance_amount > 0 ? 'text-red-600' : 'text-slate-400'}`}>
+                        <span className={`font-black ${bill.balance_amount > 0 ? 'text-red-600' : 'text-[var(--text-muted)]'}`}>
                           ₹{bill.balance_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {getStatusBadge(bill.payment_status)}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                      <td className="py-3.5 px-4 text-[var(--text-secondary)] font-mono text-[11px]">
                         {bill.payment_reference ? (
-                          <div className="font-bold text-slate-800 truncate max-w-[120px]" title={bill.payment_reference}>
+                          <div className="font-bold text-[var(--text-primary)] truncate max-w-[120px]" title={bill.payment_reference}>
                             {bill.payment_reference}
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic">None</span>
+                          <span className="text-[var(--text-muted)] italic">None</span>
                         )}
                         {bill.payment_method && (
-                          <div className="text-[10px] text-slate-400 uppercase font-sans">{bill.payment_method.replace(/_/g, ' ')}</div>
+                          <div className="text-[10px] text-[var(--text-muted)] uppercase font-sans">{bill.payment_method.replace(/_/g, ' ')}</div>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
@@ -809,11 +809,11 @@ export default function VendorBillsPage() {
                             href={bill.attachment_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center gap-1 transition-all"
+                            className="p-1.5 rounded-lg bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] inline-flex items-center gap-1 transition-all"
                             title="View Invoice PDF"
                           >
                             <FileText size={13} className="text-emerald-700" />
-                            <ExternalLink size={10} className="text-slate-400" />
+                            <ExternalLink size={10} className="text-[var(--text-muted)]" />
                           </a>
                         ) : (
                           <span className="text-slate-300">—</span>
@@ -834,7 +834,7 @@ export default function VendorBillsPage() {
                           <button
                             type="button"
                             onClick={() => handleViewDetails(bill)}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] transition-all cursor-pointer"
                             title="View Details & Payment Ledger"
                           >
                             <Eye size={14} />
@@ -859,14 +859,14 @@ export default function VendorBillsPage() {
 
         {/* Pagination Footer */}
         {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-[var(--text-muted)]">
             <span>Showing page {page} of {totalPages} ({totalCount} total bills)</span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage(p => Math.max(1, p - 1))}
-                className="px-3 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+                className="px-3 py-1 rounded-lg border border-[var(--border-soft)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-40 disabled:cursor-not-allowed font-bold"
               >
                 Previous
               </button>
@@ -874,7 +874,7 @@ export default function VendorBillsPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                className="px-3 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+                className="px-3 py-1 rounded-lg border border-[var(--border-soft)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-40 disabled:cursor-not-allowed font-bold"
               >
                 Next
               </button>
@@ -895,14 +895,14 @@ export default function VendorBillsPage() {
                   <Landmark size={20} />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">Record Vendor Bill / Invoice</h3>
-                  <p className="text-xs text-slate-500 font-medium">Log courier invoice received from third-party dealer</p>
+                  <h3 className="text-base font-black text-[var(--text-primary)]">Record Vendor Bill / Invoice</h3>
+                  <p className="text-xs text-[var(--text-muted)] font-medium">Log courier invoice received from third-party dealer</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100"
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] rounded-xl hover:bg-[var(--bg-surface-hover)]"
               >
                 <X size={18} />
               </button>
@@ -913,13 +913,13 @@ export default function VendorBillsPage() {
               {/* Vendor & Bill Number */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Vendor / Courier Partner *
                   </label>
                   <select
                     value={newBill.vendor_code}
                     onChange={e => handleVendorCodeChange(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-slate-50 focus:outline-none focus:border-emerald-600"
+                    className="w-full border border-[var(--border-soft)] rounded-xl px-3.5 py-2.5 text-xs font-bold bg-[var(--bg-surface)] focus:outline-none focus:border-emerald-600"
                     required
                   >
                     {VENDOR_OPTIONS.map(v => (
@@ -929,7 +929,7 @@ export default function VendorBillsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Vendor Invoice / Bill # *
                   </label>
                   <input
@@ -945,7 +945,7 @@ export default function VendorBillsPage() {
 
               {newBill.vendor_code === 'CUSTOM' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Custom Vendor / Dealer Name *
                   </label>
                   <input
@@ -962,7 +962,7 @@ export default function VendorBillsPage() {
               {/* Dates & Cycle */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Invoice Date *
                   </label>
                   <input
@@ -975,7 +975,7 @@ export default function VendorBillsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Payment Due Date
                   </label>
                   <input
@@ -987,7 +987,7 @@ export default function VendorBillsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     AWB / Shipments Count
                   </label>
                   <input
@@ -1002,12 +1002,12 @@ export default function VendorBillsPage() {
               </div>
 
               {/* Financial Breakdown */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <p className="text-[11px] font-black text-slate-700 uppercase tracking-wider">Financial Breakdown (₹ INR)</p>
+              <div className="bg-[var(--bg-surface)] p-4 rounded-2xl border border-[var(--border-soft)] space-y-3">
+                <p className="text-[11px] font-black text-[var(--text-secondary)] uppercase tracking-wider">Financial Breakdown (₹ INR)</p>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Subtotal (Base)</label>
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">Subtotal (Base)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1019,7 +1019,7 @@ export default function VendorBillsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">GST / Taxes</label>
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">GST / Taxes</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1031,7 +1031,7 @@ export default function VendorBillsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Surcharges / Fuel</label>
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">Surcharges / Fuel</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1043,8 +1043,8 @@ export default function VendorBillsPage() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-800">Total Invoice Amount (₹) *</span>
+                <div className="pt-2 border-t border-[var(--border-soft)] flex items-center justify-between">
+                  <span className="text-xs font-black text-[var(--text-primary)]">Total Invoice Amount (₹) *</span>
                   <input
                     type="number"
                     step="0.01"
@@ -1053,21 +1053,21 @@ export default function VendorBillsPage() {
                     placeholder="Total Amount"
                     value={newBill.total_amount}
                     onChange={e => setNewBill(prev => ({ ...prev, total_amount: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 }))}
-                    className="w-40 border-2 border-emerald-600 rounded-xl px-3.5 py-1.5 text-sm font-black text-emerald-800 text-right bg-white focus:outline-none"
+                    className="w-40 border-2 border-emerald-600 rounded-xl px-3.5 py-1.5 text-sm font-black text-emerald-800 text-right bg-[var(--bg-card)] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Optional Upfront Payment Entry */}
-              <div className="border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="border border-[var(--border-soft)] rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700">Already Paid Any Amount for this Bill?</span>
-                  <span className="text-[10px] text-slate-400 uppercase font-bold">Optional</span>
+                  <span className="text-xs font-bold text-[var(--text-secondary)]">Already Paid Any Amount for this Bill?</span>
+                  <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold">Optional</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Amount Paid (₹)</label>
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">Amount Paid (₹)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1079,11 +1079,11 @@ export default function VendorBillsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Payment Method</label>
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">Payment Method</label>
                     <select
                       value={newBill.payment_method}
                       onChange={e => setNewBill(prev => ({ ...prev, payment_method: e.target.value }))}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50 focus:outline-none"
+                      className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg-surface)] focus:outline-none"
                     >
                       {PAYMENT_METHODS.map(m => (
                         <option key={m.id} value={m.id}>{m.label}</option>
@@ -1092,7 +1092,7 @@ export default function VendorBillsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">UTR / Ref #</label>
+                    <label className="block text-[10px] font-bold text-[var(--text-muted)] uppercase mb-1">UTR / Ref #</label>
                     <input
                       type="text"
                       placeholder="e.g. UTR-9821839"
@@ -1107,7 +1107,7 @@ export default function VendorBillsPage() {
               {/* Upload Invoice File & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Upload Vendor Bill (PDF / Scan)
                   </label>
                   <div className="relative">
@@ -1115,7 +1115,7 @@ export default function VendorBillsPage() {
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
                       onChange={e => handleFileUpload(e, false)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
+                      className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
                     />
                     {uploadingFile && (
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
@@ -1131,7 +1131,7 @@ export default function VendorBillsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Notes / Remarks
                   </label>
                   <input
@@ -1149,7 +1149,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[var(--border-soft)] text-[var(--text-secondary)] text-xs font-bold hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1179,31 +1179,31 @@ export default function VendorBillsPage() {
                   <CreditCard size={20} />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">Record Payment to Vendor</h3>
-                  <p className="text-xs text-slate-500 font-medium">Log settlement for {activeBill.vendor_name} ({activeBill.bill_number})</p>
+                  <h3 className="text-base font-black text-[var(--text-primary)]">Record Payment to Vendor</h3>
+                  <p className="text-xs text-[var(--text-muted)] font-medium">Log settlement for {activeBill.vendor_name} ({activeBill.bill_number})</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPaymentModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100"
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] rounded-xl hover:bg-[var(--bg-surface-hover)]"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Bill Summary Alert Banner */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="bg-[var(--bg-surface)] p-4 rounded-2xl border border-[var(--border-soft)] grid grid-cols-3 gap-2 text-center text-xs">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Billed</span>
-                <span className="font-black text-slate-900">₹{activeBill.total_amount.toLocaleString('en-IN')}</span>
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block">Total Billed</span>
+                <span className="font-black text-[var(--text-primary)]">₹{activeBill.total_amount.toLocaleString('en-IN')}</span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Already Paid</span>
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block">Already Paid</span>
                 <span className="font-black text-emerald-700">₹{activeBill.paid_amount.toLocaleString('en-IN')}</span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Remaining Due</span>
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block">Remaining Due</span>
                 <span className="font-black text-red-600">₹{activeBill.balance_amount.toLocaleString('en-IN')}</span>
               </div>
             </div>
@@ -1212,7 +1212,7 @@ export default function VendorBillsPage() {
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Amount Paid (₹) *
                   </label>
                   <input
@@ -1223,12 +1223,12 @@ export default function VendorBillsPage() {
                     placeholder="e.g. 25000"
                     value={paymentData.amount_paid}
                     onChange={e => setPaymentData(prev => ({ ...prev, amount_paid: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 }))}
-                    className="w-full border-2 border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm font-black text-emerald-800 bg-white focus:outline-none"
+                    className="w-full border-2 border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm font-black text-emerald-800 bg-[var(--bg-card)] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Payment Date *
                   </label>
                   <input
@@ -1243,13 +1243,13 @@ export default function VendorBillsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Payment Method *
                   </label>
                   <select
                     value={paymentData.payment_method}
                     onChange={e => setPaymentData(prev => ({ ...prev, payment_method: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-slate-50 focus:outline-none"
+                    className="w-full border border-[var(--border-soft)] rounded-xl px-3.5 py-2.5 text-xs font-bold bg-[var(--bg-surface)] focus:outline-none"
                   >
                     {PAYMENT_METHODS.map(m => (
                       <option key={m.id} value={m.id}>{m.label}</option>
@@ -1258,7 +1258,7 @@ export default function VendorBillsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                     Bank Ref / UTR / Cheque # *
                   </label>
                   <input
@@ -1273,7 +1273,7 @@ export default function VendorBillsPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                   Upload Bank Transfer Receipt (Optional)
                 </label>
                 <div className="relative">
@@ -1281,7 +1281,7 @@ export default function VendorBillsPage() {
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     onChange={e => handleFileUpload(e, true)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
+                    className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
                   />
                   {uploadingFile && (
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
@@ -1297,7 +1297,7 @@ export default function VendorBillsPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1">
                   Payment Notes
                 </label>
                 <input
@@ -1313,7 +1313,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowPaymentModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[var(--border-soft)] text-[var(--text-secondary)] text-xs font-bold hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1335,7 +1335,7 @@ export default function VendorBillsPage() {
       {/* ── BILL DETAILS & PAYMENT LEDGER SLIDE-OVER DRAWER ─────────────── */}
       {showDetailDrawer && activeBill && (
         <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-xl h-full shadow-2xl p-6 sm:p-8 flex flex-col justify-between overflow-y-auto space-y-6">
+          <div className="bg-[var(--bg-card)] w-full max-w-xl h-full shadow-2xl p-6 sm:p-8 flex flex-col justify-between overflow-y-auto space-y-6">
             
             <div className="space-y-6">
               
@@ -1343,59 +1343,59 @@ export default function VendorBillsPage() {
               <div className="flex items-start justify-between border-b border-slate-100 pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-base font-black text-slate-900">{activeBill.bill_number}</span>
+                    <span className="text-base font-black text-[var(--text-primary)]">{activeBill.bill_number}</span>
                     {getStatusBadge(activeBill.payment_status)}
                   </div>
-                  <p className="text-xs font-bold text-slate-500 mt-1">{activeBill.vendor_name} ({activeBill.vendor_code})</p>
+                  <p className="text-xs font-bold text-[var(--text-muted)] mt-1">{activeBill.vendor_name} ({activeBill.vendor_code})</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowDetailDrawer(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100"
+                  className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] rounded-xl hover:bg-[var(--bg-surface-hover)]"
                 >
                   <X size={18} />
                 </button>
               </div>
 
               {/* Financial Balance Summary Card */}
-              <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-4">
+              <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-soft)] p-5 space-y-4">
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Billed</span>
-                    <span className="text-sm font-black text-slate-900">₹{activeBill.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block">Total Billed</span>
+                    <span className="text-sm font-black text-[var(--text-primary)]">₹{activeBill.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Paid</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block">Total Paid</span>
                     <span className="text-sm font-black text-emerald-700">₹{activeBill.paid_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Balance Due</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block">Balance Due</span>
                     <span className="text-sm font-black text-red-600">₹{activeBill.balance_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs text-slate-600">
+                <div className="pt-3 border-t border-[var(--border-soft)] grid grid-cols-2 gap-3 text-xs text-[var(--text-secondary)]">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">Subtotal</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] block">Subtotal</span>
                     <span className="font-semibold">₹{activeBill.subtotal.toLocaleString('en-IN')}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">GST / Taxes</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] block">GST / Taxes</span>
                     <span className="font-semibold">₹{activeBill.tax_amount.toLocaleString('en-IN')}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">Bill Date</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] block">Bill Date</span>
                     <span className="font-semibold">{activeBill.bill_date}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">Due Date</span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] block">Due Date</span>
                     <span className="font-semibold">{activeBill.due_date || 'None'}</span>
                   </div>
                 </div>
 
                 {activeBill.attachment_url && (
-                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <div className="pt-2 border-t border-[var(--border-soft)] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
                       <FileText size={14} className="text-emerald-700" /> Attached Invoice Document
                     </span>
                     <a
@@ -1413,7 +1413,7 @@ export default function VendorBillsPage() {
               {/* Payment History / Ledger */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
                     <CreditCard size={14} className="text-emerald-700" /> Payment History Ledger
                   </h4>
                   {activeBill.balance_amount > 0 && (
@@ -1428,7 +1428,7 @@ export default function VendorBillsPage() {
                 </div>
 
                 {(!activeBill.payments || activeBill.payments.length === 0) ? (
-                  <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl text-center text-xs text-slate-500">
+                  <div className="p-6 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl text-center text-xs text-[var(--text-muted)]">
                     No payment transactions logged against this bill yet.
                   </div>
                 ) : (
@@ -1439,10 +1439,10 @@ export default function VendorBillsPage() {
                           <span className="font-black text-xs text-emerald-700">
                             + ₹{p.amount_paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </span>
-                          <span className="text-[11px] font-bold text-slate-500">{p.payment_date}</span>
+                          <span className="text-[11px] font-bold text-[var(--text-muted)]">{p.payment_date}</span>
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-600">
-                          <span className="uppercase font-mono font-bold text-slate-800">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                          <span className="uppercase font-mono font-bold text-[var(--text-primary)]">
                             {p.transaction_reference ? `UTR: ${p.transaction_reference}` : (p.payment_method || '').replace(/_/g, ' ')}
                           </span>
                           {p.receipt_attachment_url && (
@@ -1457,7 +1457,7 @@ export default function VendorBillsPage() {
                           )}
                         </div>
                         {p.notes && (
-                          <p className="text-[10px] text-slate-400 italic mt-0.5">{p.notes}</p>
+                          <p className="text-[10px] text-[var(--text-muted)] italic mt-0.5">{p.notes}</p>
                         )}
                       </div>
                     ))}
@@ -1479,7 +1479,7 @@ export default function VendorBillsPage() {
               <button
                 type="button"
                 onClick={() => setShowDetailDrawer(false)}
-                className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
+                className="px-5 py-2 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] text-xs font-bold transition-all"
               >
                 Close
               </button>

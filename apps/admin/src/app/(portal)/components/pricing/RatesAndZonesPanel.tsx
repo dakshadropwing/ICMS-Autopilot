@@ -827,14 +827,14 @@ export default function RatesAndZonesPanel({
               </span>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] dark:text-white">
                     Derived Dynamic Tariff Architecture
                   </h3>
                   <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300">
                     Inherited Matrix
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-3xl leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] dark:text-slate-300 mt-1 max-w-3xl leading-relaxed">
                   <strong>{partner.name}</strong> computes rates dynamically from{' '}
                   <strong>{partner.derived_reference || 'DHL'}</strong> with an automated commercial adjustment of{' '}
                   <strong>{partner.derived_multiplier != null && partner.derived_multiplier !== 1 ? `${partner.derived_multiplier > 1 ? '+' : ''}${Math.round((partner.derived_multiplier - 1) * 100 * 10) / 10}% (${partner.derived_multiplier}x)` : partner.margin_percentage ? `+${partner.margin_percentage}%` : 'Standard 1.0x'}</strong>.
@@ -858,41 +858,41 @@ export default function RatesAndZonesPanel({
 
           {/* Bento specs grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-4">
-            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-card)] dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-semibold mb-1">
                 <Truck size={13} className="text-indigo-600" />
                 <span>Underlying Base Carrier</span>
               </div>
-              <div className="text-sm font-bold text-slate-900 dark:text-white">
+              <div className="text-sm font-bold text-[var(--text-primary)] dark:text-white">
                 {partner.derived_reference || 'DHL Express Worldwide'}
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 Inherits destination zones &amp; weight break tables
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-card)] dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-semibold mb-1">
                 <Percent size={13} className="text-purple-600" />
                 <span>Commercial Margin Index</span>
               </div>
-              <div className="text-sm font-bold text-slate-900 dark:text-white">
+              <div className="text-sm font-bold text-[var(--text-primary)] dark:text-white">
                 {partner.derived_multiplier != null && partner.derived_multiplier !== 1 ? `${partner.derived_multiplier > 1 ? '+' : ''}${Math.round((partner.derived_multiplier - 1) * 100 * 10) / 10}% (${partner.derived_multiplier}x)` : partner.margin_percentage ? `+${partner.margin_percentage}% margin` : 'Standard 1.0x'}
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 Applied to base carrier landed rates before fuel &amp; tax
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-card)] dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-semibold mb-1">
                 <Fuel size={13} className="text-amber-600" />
                 <span>Surcharges &amp; Cost Floor</span>
               </div>
-              <div className="text-sm font-bold text-slate-900 dark:text-white">
+              <div className="text-sm font-bold text-[var(--text-primary)] dark:text-white">
                 Fuel: {partner.fuel_percentage ?? 0}% · Min ₹{partner.min_cost ?? 0}
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 Min weight: {partner.min_chargeable_weight_kg ?? 0.5}kg · AWB: ₹{partner.awb_fee ?? 0}
               </div>
             </div>
@@ -900,7 +900,7 @@ export default function RatesAndZonesPanel({
 
           {/* Secondary Actions Footer */}
           <div className="flex items-center justify-between pt-4 mt-4 border-t border-indigo-100 dark:border-indigo-900/30 text-xs flex-wrap gap-2">
-            <span className="text-slate-500">
+            <span className="text-[var(--text-muted)]">
               Need dedicated custom rate slabs for {partner.name}?
             </span>
             <div className="flex items-center gap-2">
@@ -917,7 +917,7 @@ export default function RatesAndZonesPanel({
                 <button
                   type="button"
                   onClick={onOpenEditPartner}
-                  className="font-bold text-slate-700 dark:text-slate-300 hover:underline cursor-pointer ml-3"
+                  className="font-bold text-[var(--text-secondary)] dark:text-slate-300 hover:underline cursor-pointer ml-3"
                 >
                   Switch to Direct Rate Card Mode
                 </button>
@@ -982,15 +982,15 @@ export default function RatesAndZonesPanel({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Rates &amp; zones master</h2>
+              <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] dark:text-white">Rates &amp; zones master</h2>
               <span className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/40 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30">
                 {existingZoneNames.length} {existingZoneNames.length === 1 ? 'Zone' : 'Zones'}
               </span>
-              <span className="text-xs sm:text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-xs sm:text-[13px] font-semibold text-[var(--text-muted)] dark:text-[var(--text-muted)]">
                 ({zones.length} country mappings · {slabs.length} rate slabs)
               </span>
             </div>
-            <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 font-medium mt-1 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-[13px] text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-medium mt-1 max-w-2xl leading-relaxed">
               Every zone {partner.name} uses, its destination corridor mapping, and the weight-based tariff that applies. Click cells to edit inline or expand detail drawers.
             </p>
           </div>
@@ -1031,14 +1031,14 @@ export default function RatesAndZonesPanel({
         {/* Toolbar Row: View Mode Switcher, Category Pills, Search */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
           {/* View Mode Segmented Controls */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 overflow-x-auto shrink-0 shadow-2xs">
+          <div className="flex items-center gap-1 p-1 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 rounded-xl border border-[var(--border-soft)] dark:border-white/10 overflow-x-auto shrink-0 shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode('ALL')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                 viewMode === 'ALL'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-[var(--text-primary)] dark:text-white font-bold shadow-2xs'
+                  : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
               }`}
             >
               All Records ({mergedRows.length})
@@ -1048,8 +1048,8 @@ export default function RatesAndZonesPanel({
               onClick={() => setViewMode('SLABS')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                 viewMode === 'SLABS'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 font-bold shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 font-bold shadow-2xs'
+                  : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
               }`}
             >
               <Layers size={13} />
@@ -1060,8 +1060,8 @@ export default function RatesAndZonesPanel({
               onClick={() => setViewMode('ZONES')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                 viewMode === 'ZONES'
-                  ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-bold shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-bold shadow-2xs'
+                  : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
               }`}
             >
               <Globe size={13} />
@@ -1071,7 +1071,7 @@ export default function RatesAndZonesPanel({
 
           <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
             {/* Category Filter Pills */}
-            <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 overflow-x-auto">
+            <div className="flex items-center gap-1 p-0.5 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 rounded-xl border border-[var(--border-soft)] dark:border-white/10 overflow-x-auto">
               {[
                 { value: 'ALL', label: 'All' },
                 { value: 'PARCEL', label: 'Parcel' },
@@ -1084,8 +1084,8 @@ export default function RatesAndZonesPanel({
                   onClick={() => setSelectedCategory(cat.value as any)}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                     selectedCategory === cat.value
-                      ? 'bg-white dark:bg-slate-800 text-[var(--brand-hover)] dark:text-emerald-300 font-bold shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-[var(--brand-hover)] dark:text-emerald-300 font-bold shadow-2xs'
+                      : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
                   }`}
                 >
                   {cat.label}
@@ -1095,13 +1095,13 @@ export default function RatesAndZonesPanel({
 
             {/* Search Input */}
             <div className="relative w-full sm:w-60 shrink-0">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] dark:text-[var(--text-muted)]" />
               <input
                 type="text"
                 placeholder="Search zone, country, category..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500 font-medium text-slate-900 dark:text-white"
+                className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 transition-all placeholder:text-[var(--text-muted)] dark:placeholder:text-[var(--text-muted)] font-medium text-[var(--text-primary)] dark:text-white"
               />
             </div>
           </div>
@@ -1112,7 +1112,7 @@ export default function RatesAndZonesPanel({
       <div className="table-card flex flex-col">
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] sm:text-sm text-left border-collapse">
-            <thead className="bg-slate-50/80 dark:bg-slate-900/80 backdrop-blur-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-slate-200 dark:border-white/10">
+            <thead className="bg-[var(--bg-surface)]/80 dark:bg-slate-900/80 backdrop-blur-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-bold uppercase tracking-wider text-xs border-b border-[var(--border-soft)] dark:border-white/10">
               <tr>
                 <th className="px-4 py-3.5 w-[130px]">Zone</th>
                 <th className="px-4 py-3.5 min-w-[240px]">Destination / Corridor</th>
@@ -1126,23 +1126,23 @@ export default function RatesAndZonesPanel({
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-600 dark:text-slate-400 font-medium">
+                  <td colSpan={7} className="py-16 text-center text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-medium">
                     <Loader2 size={22} className="animate-spin mx-auto mb-2 text-[var(--brand-hover)]" />
                     Loading rates and zone mappings...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-slate-600 dark:text-slate-400">
-                    <Layers size={26} className="mx-auto mb-2 text-slate-400 dark:text-slate-500" />
-                    <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">
+                  <td colSpan={7} className="py-14 text-center text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+                    <Layers size={26} className="mx-auto mb-2 text-[var(--text-muted)] dark:text-[var(--text-muted)]" />
+                    <p className="font-bold text-[var(--text-secondary)] dark:text-slate-200 text-sm">
                       {partner.pricing_mode === 'DERIVED'
                         ? `${partner.name} is configured in Derived Tariff Mode.`
                         : search
                         ? 'No matching rows found.'
                         : `No rate slabs or zone mappings configured for ${partner.name} yet.`}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                    <p className="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-medium mt-1">
                       {partner.pricing_mode === 'DERIVED'
                         ? `All shipping rates reference ${partner.derived_reference || 'DHL'} Express directly with a commercial index adjustment.`
                         : 'Use the "Add Zone / Rate Entry" button below to add rates or map countries.'}
@@ -1168,7 +1168,7 @@ export default function RatesAndZonesPanel({
                     const cInfo = formatCountryDisplay(z.country || (z.match_type === 'COUNTRY' ? z.match_value : ''));
 
                     return (
-                      <tr key={`zone-${z.id}-${idx}`} className="bg-slate-50/40 dark:bg-slate-900/30 hover:bg-slate-50/90 dark:hover:bg-white/[0.04] transition-colors group">
+                      <tr key={`zone-${z.id}-${idx}`} className="bg-[var(--bg-surface)]/40 dark:bg-slate-900/30 hover:bg-[var(--bg-surface)]/90 dark:hover:bg-[var(--bg-card)]/[0.04] transition-colors group">
                         {/* 1. Zone Column (Pure Zone, No Chevron) */}
                         <td className="px-4 py-3.5 font-bold whitespace-nowrap">
                           {isEditingZone ? (
@@ -1184,7 +1184,7 @@ export default function RatesAndZonesPanel({
                                 }}
                                 onBlur={handleZoneCommit}
                                 className={`px-2 py-1 text-xs font-mono font-bold rounded border ${
-                                  editingZoneRow.error ? 'border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white'
+                                  editingZoneRow.error ? 'border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white'
                                 } outline-none shadow-xs`}
                               />
                               {editingZoneRow.error && (
@@ -1204,11 +1204,11 @@ export default function RatesAndZonesPanel({
                         </td>
 
                         {/* 2. Country / Postcode Column (Validated 2-Field Form) */}
-                        <td className="px-4 py-3.5 text-slate-800 dark:text-slate-200 font-medium">
+                        <td className="px-4 py-3.5 text-[var(--text-primary)] dark:text-slate-200 font-medium">
                           {isEditingCountry ? (
-                            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl p-3 shadow-md space-y-2.5 my-1">
+                            <div className="bg-[var(--bg-card)] dark:bg-slate-800 border border-[var(--border-soft)] dark:border-white/10 rounded-xl p-3 shadow-md space-y-2.5 my-1">
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">Country Name *</label>
+                                <label className="text-[11px] font-bold text-[var(--text-secondary)] dark:text-slate-300 block">Country Name *</label>
                                 <input
                                   type="text"
                                   autoFocus
@@ -1216,7 +1216,7 @@ export default function RatesAndZonesPanel({
                                   placeholder="e.g. United States, Germany"
                                   value={editingCountryRow.country}
                                   onChange={(e) => handleCountryChange(e.target.value)}
-                                  className="w-full px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-lg outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white"
+                                  className="w-full px-2.5 py-1.5 text-xs font-semibold bg-[var(--bg-surface)] dark:bg-slate-900 border border-[var(--border-strong)] dark:border-white/10 rounded-lg outline-none focus:bg-[var(--bg-card)] dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 text-[var(--text-primary)] dark:text-white"
                                 />
                                 {editingCountryRow.countryWarning && (
                                   <div className="flex items-center gap-1 text-[10.5px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 rounded border border-amber-200 dark:border-amber-800/40">
@@ -1227,14 +1227,14 @@ export default function RatesAndZonesPanel({
                               </div>
 
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">Postcode Prefix / Range (optional)</label>
+                                <label className="text-[11px] font-bold text-[var(--text-secondary)] dark:text-slate-300 block">Postcode Prefix / Range (optional)</label>
                                 <input
                                   type="text"
                                   placeholder="e.g. 90 (prefix) or 10001-10020 (range)"
                                   value={editingCountryRow.postcode}
                                   onChange={(e) => handlePostcodeChange(e.target.value)}
-                                  className={`w-full px-2.5 py-1.5 text-xs font-mono font-semibold bg-slate-50 dark:bg-slate-900 border rounded-lg outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 ${
-                                    editingCountryRow.postcodeError ? 'border-rose-400 ring-1 ring-rose-400 text-rose-900 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-300 dark:border-white/10 focus:ring-emerald-500 text-slate-900 dark:text-white'
+                                  className={`w-full px-2.5 py-1.5 text-xs font-mono font-semibold bg-[var(--bg-surface)] dark:bg-slate-900 border rounded-lg outline-none focus:bg-[var(--bg-card)] dark:focus:bg-slate-900 focus:ring-2 ${
+                                    editingCountryRow.postcodeError ? 'border-rose-400 ring-1 ring-rose-400 text-rose-900 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/40' : 'border-[var(--border-strong)] dark:border-white/10 focus:ring-emerald-500 text-[var(--text-primary)] dark:text-white'
                                   }`}
                                 />
                                 {editingCountryRow.postcodeError && (
@@ -1249,7 +1249,7 @@ export default function RatesAndZonesPanel({
                                 <button
                                   type="button"
                                   onClick={() => setEditingCountryRow(null)}
-                                  className="px-2.5 py-1 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg cursor-pointer"
+                                  className="px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 rounded-lg cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -1272,16 +1272,16 @@ export default function RatesAndZonesPanel({
                                 countryWarning: null,
                                 postcodeError: null,
                               })}
-                              className="flex items-center gap-2.5 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-white/[0.06] p-1.5 rounded-lg transition-colors group/c"
+                              className="flex items-center gap-2.5 cursor-pointer hover:bg-[var(--bg-surface-hover)]/80 dark:hover:bg-[var(--bg-card)]/[0.06] p-1.5 rounded-lg transition-colors group/c"
                               title="Click to edit country or postcode"
                             >
                               <span className="text-lg shrink-0 leading-none" role="img" aria-label={cInfo.name}>
                                 {cInfo.flag}
                               </span>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-semibold text-slate-900 dark:text-white">{cInfo.name}</span>
+                                <span className="font-semibold text-[var(--text-primary)] dark:text-white">{cInfo.name}</span>
                                 {cInfo.code && (
-                                  <span className="font-mono text-[10px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
+                                  <span className="font-mono text-[10px] text-[var(--text-secondary)] dark:text-slate-300 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/10 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
                                     {cInfo.code}
                                   </span>
                                 )}
@@ -1291,25 +1291,25 @@ export default function RatesAndZonesPanel({
                                   </span>
                                 )}
                               </div>
-                              <Pencil size={11} className="text-slate-400 dark:text-slate-500 opacity-0 group-hover/c:opacity-100 ml-auto transition-opacity shrink-0" />
+                              <Pencil size={11} className="text-[var(--text-muted)] dark:text-[var(--text-muted)] opacity-0 group-hover/c:opacity-100 ml-auto transition-opacity shrink-0" />
                             </div>
                           )}
                         </td>
 
                         {/* 3. Weight Range (Pure Zone) */}
-                        <td className="px-4 py-3.5 text-slate-400 dark:text-slate-500 font-medium select-none text-xs italic">
+                        <td className="px-4 py-3.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] font-medium select-none text-xs italic">
                           All weight slabs
                         </td>
 
                         {/* 4. Basis (Pure Zone -> Geographic Rule badge) */}
                         <td className="px-4 py-3.5">
-                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 uppercase tracking-wider">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/10 text-[var(--text-secondary)] dark:text-slate-300 border border-[var(--border-soft)] dark:border-white/10 uppercase tracking-wider">
                             GEOGRAPHIC
                           </span>
                         </td>
 
                         {/* 5. Category (Pure Zone) */}
-                        <td className="px-4 py-3.5 text-slate-400 dark:text-slate-500 font-medium select-none text-xs italic">
+                        <td className="px-4 py-3.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] font-medium select-none text-xs italic">
                           Universal
                         </td>
 
@@ -1334,14 +1334,14 @@ export default function RatesAndZonesPanel({
                           <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                             <button
                               onClick={() => openEditForZone(z)}
-                              className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-[var(--brand-hover)] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-transparent hover:border-slate-300 dark:hover:border-white/10 rounded-lg cursor-pointer transition-all"
+                              className="p-1.5 text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--brand-hover)] dark:hover:text-white hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 border border-transparent hover:border-[var(--border-strong)] dark:hover:border-white/10 rounded-lg cursor-pointer transition-all"
                               title="Edit in full form"
                             >
                               <Pencil size={13} />
                             </button>
                             <button
                               onClick={() => setDeletingZoneId(z.id)}
-                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
+                              className="p-1.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
                               title="Delete Mapping"
                             >
                               <Trash2 size={13} />
@@ -1394,18 +1394,18 @@ export default function RatesAndZonesPanel({
                       cat === 'PARCEL' ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/40' :
                       cat === 'CLOTHING' ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40' :
                       cat === 'ELECTRONICS' ? 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/40' :
-                      'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10';
+                      'bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/10 text-[var(--text-secondary)] dark:text-slate-300 border-[var(--border-soft)] dark:border-white/10';
 
                     return (
                       <React.Fragment key={`slab-${s.id}-${idx}`}>
-                        <tr className={`transition-colors group ${isExpanded ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : 'hover:bg-slate-50/90 dark:hover:bg-white/[0.04]'}`}>
+                        <tr className={`transition-colors group ${isExpanded ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : 'hover:bg-[var(--bg-surface)]/90 dark:hover:bg-[var(--bg-card)]/[0.04]'}`}>
                           {/* 1. Zone with Chevron Toggle */}
                           <td className="px-4 py-3.5 font-bold whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(s.id)}
-                                className="p-0.5 text-slate-400 dark:text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-100/60 dark:hover:bg-white/10 rounded transition-colors cursor-pointer"
+                                className="p-0.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-100/60 dark:hover:bg-[var(--bg-card)]/10 rounded transition-colors cursor-pointer"
                                 title={isExpanded ? 'Collapse slab details' : 'Expand slab details'}
                               >
                                 {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -1424,7 +1424,7 @@ export default function RatesAndZonesPanel({
                                     }}
                                     onBlur={handleZoneCommit}
                                     className={`px-2 py-0.5 text-xs font-mono font-bold rounded border ${
-                                      editingZoneRow.error ? 'border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white'
+                                      editingZoneRow.error ? 'border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white'
                                     } outline-none shadow-xs`}
                                   />
                                   {editingZoneRow.error && (
@@ -1445,10 +1445,10 @@ export default function RatesAndZonesPanel({
                           </td>
 
                           {/* 2. Country / Postcode (Slab row -> Universal for Zone) */}
-                          <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 font-medium">
+                          <td className="px-4 py-3.5 text-[var(--text-secondary)] dark:text-slate-300 font-medium">
                             <div className="flex items-center gap-2">
-                              <span className="text-slate-400 dark:text-slate-500 text-sm">🌐</span>
-                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Universal for Zone {s.zone}</span>
+                              <span className="text-[var(--text-muted)] dark:text-[var(--text-muted)] text-sm">🌐</span>
+                              <span className="text-xs font-semibold text-[var(--text-secondary)] dark:text-slate-300">Universal for Zone {s.zone}</span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1466,7 +1466,7 @@ export default function RatesAndZonesPanel({
                           {/* 3. Basis-Aware Weight Range (Click toggles expand) */}
                           <td
                             onClick={() => toggleExpand(s.id)}
-                            className="px-4 py-3.5 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400"
+                            className="px-4 py-3.5 font-mono font-bold text-[var(--text-primary)] dark:text-slate-200 whitespace-nowrap cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400"
                             title="Click to view & edit slab fields"
                           >
                             <span className="hover:underline decoration-slate-400 underline-offset-2">{weightRangeText}</span>
@@ -1480,7 +1480,7 @@ export default function RatesAndZonesPanel({
                                 defaultValue={s.rate_basis}
                                 onChange={(e) => handleBasisChange(s, e.target.value)}
                                 onBlur={() => setEditingBasisSlabId(null)}
-                                className="px-2 py-1 text-xs font-bold rounded-lg border-2 border-emerald-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none shadow-xs"
+                                className="px-2 py-1 text-xs font-bold rounded-lg border-2 border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white outline-none shadow-xs"
                               >
                                 <option value="FLAT">FLAT (Ceiling)</option>
                                 <option value="PER_KG">PER_KG (Bracket)</option>
@@ -1513,7 +1513,7 @@ export default function RatesAndZonesPanel({
                                 defaultValue={s.category || 'PARCEL'}
                                 onChange={(e) => handleCategoryChange(s, e.target.value as any)}
                                 onBlur={() => setEditingCategorySlabId(null)}
-                                className="px-2 py-1 text-xs font-semibold rounded border border-emerald-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none"
+                                className="px-2 py-1 text-xs font-semibold rounded border border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white outline-none"
                               >
                                 {CATEGORY_OPTIONS.map((c) => (
                                   <option key={c.value} value={c.value}>
@@ -1536,7 +1536,7 @@ export default function RatesAndZonesPanel({
                           {/* 6. Basis-Aware Rate (Click toggles expand) */}
                           <td
                             onClick={() => toggleExpand(s.id)}
-                            className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap text-sm cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400"
+                            className="px-4 py-3.5 text-right font-mono font-bold text-[var(--text-primary)] dark:text-white whitespace-nowrap text-sm cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400"
                             title="Click to view & edit slab fields"
                           >
                             <span className="hover:underline decoration-slate-400 underline-offset-2">{rateText}</span>
@@ -1547,14 +1547,14 @@ export default function RatesAndZonesPanel({
                             <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                               <button
                                 onClick={() => openEditForSlab(s)}
-                                className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-[var(--brand-hover)] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-transparent hover:border-slate-300 dark:hover:border-white/10 rounded-lg cursor-pointer transition-all"
+                                className="p-1.5 text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--brand-hover)] dark:hover:text-white hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 border border-transparent hover:border-[var(--border-strong)] dark:hover:border-white/10 rounded-lg cursor-pointer transition-all"
                                 title="Edit in full form"
                               >
                                 <Pencil size={13} />
                               </button>
                               <button
                                 onClick={() => setDeletingSlabId(s.id)}
-                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
+                                className="p-1.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
                                 title="Delete Slab"
                               >
                                 <Trash2 size={13} />
@@ -1565,14 +1565,14 @@ export default function RatesAndZonesPanel({
 
                         {/* ── §4: Expandable Detail Sub-Row ── */}
                         {isExpanded && (
-                          <tr className="bg-slate-50/95 dark:bg-slate-900/90 border-b-2 border-slate-300 dark:border-white/10 animate-in fade-in duration-150">
+                          <tr className="bg-[var(--bg-surface)]/95 dark:bg-slate-900/90 border-b-2 border-[var(--border-strong)] dark:border-white/10 animate-in fade-in duration-150">
                             <td colSpan={7} className="px-4 py-3.5 pl-10 border-b border-slate-100 dark:border-white/5">
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-3 flex-wrap">
-                                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                  <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--text-secondary)] dark:text-slate-300 uppercase tracking-wider">
                                     <span className="w-2 h-2 rounded-full bg-emerald-600" />
                                     <span>{s.rate_basis} Slab Configuration (Zone {s.zone})</span>
-                                    <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400 normal-case">
+                                    <span className="text-[11px] font-normal text-[var(--text-muted)] dark:text-[var(--text-muted)] normal-case">
                                       — click any value to edit inline or use Update
                                     </span>
                                   </div>
@@ -1806,7 +1806,7 @@ export default function RatesAndZonesPanel({
         </div>
 
         {/* ── Action Toolbar below table with full pagination & quick jump controls ── */}
-        <div className="p-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 flex-wrap z-10 shrink-0">
+        <div className="p-3.5 bg-[var(--bg-surface)] dark:bg-slate-900 border-t border-[var(--border-soft)] dark:border-white/10 flex items-center justify-between gap-3 flex-wrap z-10 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => {
@@ -1840,12 +1840,12 @@ export default function RatesAndZonesPanel({
           {/* Pagination Controls */}
           <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
             {/* Range text */}
-            <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 shrink-0">
+            <div className="text-xs font-semibold text-[var(--text-secondary)] dark:text-[var(--text-muted)] shrink-0">
               {filteredRows.length === 0 ? (
                 '0 records'
               ) : (
                 <>
-                  Showing <span className="font-bold text-slate-900 dark:text-white">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredRows.length)}</span> of <span className="font-bold text-slate-900 dark:text-white">{filteredRows.length}</span> entries (25 per page)
+                  Showing <span className="font-bold text-[var(--text-primary)] dark:text-white">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredRows.length)}</span> of <span className="font-bold text-[var(--text-primary)] dark:text-white">{filteredRows.length}</span> entries (25 per page)
                 </>
               )}
             </div>
@@ -1857,18 +1857,18 @@ export default function RatesAndZonesPanel({
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer disabled:cursor-not-allowed transition-all shadow-2xs"
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--bg-card)] dark:bg-slate-800 hover:bg-[var(--bg-surface-hover)] dark:hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-[var(--bg-card)] dark:disabled:hover:bg-slate-800 text-[var(--text-secondary)] dark:text-slate-300 cursor-pointer disabled:cursor-not-allowed transition-all shadow-2xs"
                 >
                   Prev
                 </button>
-                <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/10 text-xs font-mono font-bold text-slate-900 dark:text-white shadow-2xs">
+                <div className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] dark:bg-slate-800 border border-[var(--border-strong)] dark:border-white/10 text-xs font-mono font-bold text-[var(--text-primary)] dark:text-white shadow-2xs">
                   Page {page} of {totalPages}
                 </div>
                 <button
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer disabled:cursor-not-allowed transition-all shadow-2xs"
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--bg-card)] dark:bg-slate-800 hover:bg-[var(--bg-surface-hover)] dark:hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-[var(--bg-card)] dark:disabled:hover:bg-slate-800 text-[var(--text-secondary)] dark:text-slate-300 cursor-pointer disabled:cursor-not-allowed transition-all shadow-2xs"
                 >
                   Next
                 </button>
@@ -1892,14 +1892,14 @@ export default function RatesAndZonesPanel({
         <form onSubmit={handleSaveEntry} className="space-y-4">
           {/* Mode Switcher when creating new */}
           {!editingEntry && (
-            <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 gap-1">
+            <div className="grid grid-cols-2 p-1 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 rounded-xl border border-[var(--border-soft)] dark:border-white/10 gap-1">
               <button
                 type="button"
                 onClick={() => setEntryModalMode('SLAB')}
                 className={`py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   entryModalMode === 'SLAB'
-                    ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                    : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
                 }`}
               >
                 <Layers size={14} />
@@ -1910,8 +1910,8 @@ export default function RatesAndZonesPanel({
                 onClick={() => setEntryModalMode('ZONE')}
                 className={`py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   entryModalMode === 'ZONE'
-                    ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-2xs'
+                    : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
                 }`}
               >
                 <Globe size={14} />
@@ -1922,7 +1922,7 @@ export default function RatesAndZonesPanel({
 
           {/* Common Zone Identifier Field */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+            <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
               <span>Zone Identifier *</span>
               <input
                 type="text"
@@ -1930,32 +1930,32 @@ export default function RatesAndZonesPanel({
                 placeholder="e.g. 1, 2, 3A"
                 value={entryForm.zone}
                 onChange={(e) => setEntryForm({ ...entryForm, zone: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+            <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
               <span>Service Identifier (optional)</span>
               <input
                 type="text"
                 placeholder="e.g. Express Worldwide, Economy"
                 value={entryForm.service}
                 onChange={(e) => setEntryForm({ ...entryForm, service: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-medium text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </label>
           </div>
 
           {/* Conditional Mode: Rate Slab Fields */}
           {entryModalMode === 'SLAB' && (
-            <div className="space-y-3.5 pt-2 border-t border-slate-200 dark:border-white/10">
+            <div className="space-y-3.5 pt-2 border-t border-[var(--border-soft)] dark:border-white/10">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+                <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
                   <span>Product Category *</span>
                   <select
                     value={entryForm.category}
                     onChange={(e) => setEntryForm({ ...entryForm, category: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
                     <option value="PARCEL">PARCEL (General Cargo)</option>
                     <option value="DOC">DOC (Documents &amp; Letters)</option>
@@ -1963,12 +1963,12 @@ export default function RatesAndZonesPanel({
                   </select>
                 </label>
 
-                <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+                <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
                   <span>Rate Calculation Basis *</span>
                   <select
                     value={entryForm.rate_basis}
                     onChange={(e) => setEntryForm({ ...entryForm, rate_basis: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
                     <option value="FLAT">FLAT (Ceiling Rate)</option>
                     <option value="PER_KG">PER_KG (Tiered Bracket)</option>
@@ -1979,7 +1979,7 @@ export default function RatesAndZonesPanel({
 
               {/* Weight brackets and Rate with Live Validation */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <label className="flex flex-col gap-1 font-bold text-slate-700 dark:text-slate-300 text-xs">
+                <label className="flex flex-col gap-1 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs">
                   <span>From Weight (kg)</span>
                   <input
                     type="number"
@@ -1988,11 +1988,11 @@ export default function RatesAndZonesPanel({
                     placeholder="0.0"
                     value={entryForm.from_weight_kg}
                     onChange={(e) => setEntryForm({ ...entryForm, from_weight_kg: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1 font-bold text-slate-700 dark:text-slate-300 text-xs">
+                <label className="flex flex-col gap-1 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs">
                   <span>Up to Weight (kg) *</span>
                   <input
                     type="number"
@@ -2002,15 +2002,15 @@ export default function RatesAndZonesPanel({
                     placeholder="e.g. 0.5 or 30"
                     value={entryForm.upto_weight_kg}
                     onChange={(e) => setEntryForm({ ...entryForm, upto_weight_kg: e.target.value })}
-                    className={`w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 ${
                       parseFloat(entryForm.upto_weight_kg) > 0 && parseFloat(entryForm.upto_weight_kg) <= (parseFloat(entryForm.from_weight_kg) || 0)
                         ? 'border-rose-500 ring-1 ring-rose-500/20'
-                        : 'border-slate-200 dark:border-white/10 focus:ring-emerald-500/20'
+                        : 'border-[var(--border-soft)] dark:border-white/10 focus:ring-emerald-500/20'
                     }`}
                   />
                 </label>
 
-                <label className="flex flex-col gap-1 font-bold text-slate-700 dark:text-slate-300 text-xs">
+                <label className="flex flex-col gap-1 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs">
                   <span>{entryForm.rate_basis === 'PER_KG' ? 'Rate / kg (₹) *' : 'Base Rate (₹) *'}</span>
                   <input
                     type="number"
@@ -2020,7 +2020,7 @@ export default function RatesAndZonesPanel({
                     placeholder="e.g. 850.00"
                     value={entryForm.rate}
                     onChange={(e) => setEntryForm({ ...entryForm, rate: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </label>
               </div>
@@ -2035,7 +2035,7 @@ export default function RatesAndZonesPanel({
 
               {/* Optional Floor & Incremental Params */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)] dark:text-slate-300">
                   <span>Minimum Charge Floor (₹) (optional)</span>
                   <input
                     type="number"
@@ -2044,12 +2044,12 @@ export default function RatesAndZonesPanel({
                     placeholder="e.g. 500.00"
                     value={entryForm.min_charge}
                     onChange={(e) => setEntryForm({ ...entryForm, min_charge: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </label>
 
                 {entryForm.rate_basis === 'INCREMENTAL_PER_KG' && (
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)] dark:text-slate-300">
                     <span>Increment Step (kg)</span>
                     <input
                       type="number"
@@ -2058,7 +2058,7 @@ export default function RatesAndZonesPanel({
                       placeholder="1.0"
                       value={entryForm.increment_step_kg}
                       onChange={(e) => setEntryForm({ ...entryForm, increment_step_kg: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                     />
                   </label>
                 )}
@@ -2068,9 +2068,9 @@ export default function RatesAndZonesPanel({
 
           {/* Conditional Mode: Zone Country Mapping Fields */}
           {entryModalMode === 'ZONE' && (
-            <div className="space-y-3.5 pt-2 border-t border-slate-200 dark:border-white/10">
+            <div className="space-y-3.5 pt-2 border-t border-[var(--border-soft)] dark:border-white/10">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+                <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
                   <span>Destination Country Name *</span>
                   <div className="relative">
                     <input
@@ -2080,7 +2080,7 @@ export default function RatesAndZonesPanel({
                       placeholder="e.g. United Arab Emirates, Germany"
                       value={entryForm.country}
                       onChange={(e) => setEntryForm({ ...entryForm, country: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      className="w-full pl-9 pr-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                     />
                     <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm select-none">
                       {getCountryFlag(entryForm.country)}
@@ -2088,12 +2088,12 @@ export default function RatesAndZonesPanel({
                   </div>
                 </label>
 
-                <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+                <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
                   <span>Geographic Match Type *</span>
                   <select
                     value={entryForm.match_type}
                     onChange={(e) => setEntryForm({ ...entryForm, match_type: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
                     <option value="COUNTRY">COUNTRY (Whole Nation Coverage)</option>
                     <option value="POSTCODE_PREFIX">POSTCODE_PREFIX (e.g. 902 for California)</option>
@@ -2103,7 +2103,7 @@ export default function RatesAndZonesPanel({
               </div>
 
               {entryForm.match_type !== 'COUNTRY' && (
-                <label className="flex flex-col gap-1.5 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-[12.5px]">
+                <label className="flex flex-col gap-1.5 font-bold text-[var(--text-secondary)] dark:text-slate-300 text-xs sm:text-[12.5px]">
                   <span>Postal Code Pattern or Range *</span>
                   <input
                     type="text"
@@ -2111,18 +2111,18 @@ export default function RatesAndZonesPanel({
                     placeholder="e.g. 902 (prefix) or 10001-10020 (range)"
                     value={entryForm.match_value}
                     onChange={(e) => setEntryForm({ ...entryForm, match_value: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full px-3 py-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs sm:text-sm font-mono font-bold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </label>
               )}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-white/10">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-soft)] dark:border-white/10">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl cursor-pointer transition-colors"
+              className="px-4 py-2 text-xs sm:text-sm font-bold text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 rounded-xl cursor-pointer transition-colors"
             >
               Cancel
             </button>
@@ -2149,7 +2149,7 @@ export default function RatesAndZonesPanel({
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] dark:text-slate-300">
             Are you sure you want to delete this {deletingSlabId ? 'rate slab' : 'zone mapping'}? This action cannot be undone.
           </p>
           <div className="flex justify-end gap-2 pt-2">
@@ -2159,7 +2159,7 @@ export default function RatesAndZonesPanel({
                 setDeletingSlabId(null);
                 setDeletingZoneId(null);
               }}
-              className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg cursor-pointer"
+              className="px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 rounded-lg cursor-pointer"
             >
               Cancel
             </button>
@@ -2222,8 +2222,8 @@ function DrawerField({
   const displayVal = value ? `${prefix || ''}${value}${unit ? ` ${unit}` : ''}` : placeholder;
 
   return (
-    <div className="flex flex-col gap-1 px-3 py-2 min-w-[125px] bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xs">
-      <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{label}</span>
+    <div className="flex flex-col gap-1 px-3 py-2 min-w-[125px] bg-[var(--bg-card)] dark:bg-slate-800/90 border border-[var(--border-soft)] dark:border-white/10 rounded-xl shadow-2xs">
+      <span className="text-[10.5px] font-bold text-[var(--text-muted)] dark:text-[var(--text-muted)] uppercase tracking-wider">{label}</span>
       {isEditing ? (
         <div className="flex items-center gap-1">
           <input
@@ -2235,7 +2235,7 @@ function DrawerField({
               if (e.key === 'Enter') onCommit(draft);
               if (e.key === 'Escape') onCancel();
             }}
-            className="w-24 px-2 py-0.5 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-900 border-2 border-emerald-500 rounded outline-none text-slate-900 dark:text-white"
+            className="w-24 px-2 py-0.5 text-xs font-mono font-bold bg-[var(--bg-surface)] dark:bg-slate-900 border-2 border-emerald-500 rounded outline-none text-[var(--text-primary)] dark:text-white"
           />
           <button
             type="button"
@@ -2254,7 +2254,7 @@ function DrawerField({
               e.preventDefault();
               onCancel();
             }}
-            className="p-1 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer"
+            className="p-1 rounded bg-slate-200 dark:bg-slate-700 text-[var(--text-secondary)] dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer"
             title="Cancel"
           >
             <X size={11} />
@@ -2264,11 +2264,11 @@ function DrawerField({
         <button
           type="button"
           onClick={onStartEdit}
-          className="text-left font-mono text-xs font-bold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-white/5 px-1 py-0.5 rounded transition-colors cursor-pointer group flex items-center justify-between gap-1"
+          className="text-left font-mono text-xs font-bold text-[var(--text-primary)] dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-[var(--bg-surface)] dark:hover:bg-[var(--bg-card)]/5 px-1 py-0.5 rounded transition-colors cursor-pointer group flex items-center justify-between gap-1"
           title="Click to edit value"
         >
           <span>{displayVal}</span>
-          <Pencil size={10} className="text-slate-400 dark:text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <Pencil size={10} className="text-[var(--text-muted)] dark:text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
         </button>
       )}
     </div>

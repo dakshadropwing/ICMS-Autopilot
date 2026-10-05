@@ -175,14 +175,14 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                           ? 'border-[var(--brand-hover)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
                           ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
-                          : 'border-gray-200 bg-white text-gray-400 opacity-50'
+                          : 'border-gray-200 bg-[var(--bg-card)] text-gray-400 opacity-50'
                       }`}
                     >
                       <div className="flex justify-center mb-1">
                         {isDone ? (
                           <CheckCircle size={14} className="text-emerald-600" />
                         ) : (
-                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-hover)] bg-white ring-2 ring-[var(--brand-hover)]' : 'border-gray-300'}`} />
+                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-hover)] bg-[var(--bg-card)] ring-2 ring-[var(--brand-hover)]' : 'border-gray-300'}`} />
                         )}
                       </div>
                       <p className="text-[10px] leading-tight">{st.label}</p>

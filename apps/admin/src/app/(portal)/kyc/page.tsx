@@ -292,7 +292,7 @@ export default function KYCPage() {
           <span>Document Verification</span>
           {verificationPendingCount > 0 && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-              activeTab === 'verification' ? 'bg-white text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800'
+              activeTab === 'verification' ? 'bg-[var(--bg-card)] text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800'
             }`}>
               {verificationPendingCount}
             </span>
@@ -308,7 +308,7 @@ export default function KYCPage() {
           <span>Updation Queue</span>
           {updationPendingCount > 0 && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-              activeTab === 'updation' ? 'bg-white text-[var(--brand-hover)]' : 'bg-amber-100 text-amber-900'
+              activeTab === 'updation' ? 'bg-[var(--bg-card)] text-[var(--brand-hover)]' : 'bg-amber-100 text-amber-900'
             }`}>
               {updationPendingCount}
             </span>
@@ -339,7 +339,7 @@ export default function KYCPage() {
       )}
 
       {/* ── Table View ────────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
+      <div className="bg-[var(--bg-card)] rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48">
             <RefreshCw size={24} className="animate-spin text-[var(--brand-hover)] mb-2" />
@@ -683,11 +683,11 @@ export default function KYCPage() {
               </div>
 
               {/* Customer's statement / reason */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl p-4">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
                   Customer's Reason for Update
                 </div>
-                <p className="text-sm text-slate-800 font-medium whitespace-pre-wrap">
+                <p className="text-sm text-[var(--text-primary)] font-medium whitespace-pre-wrap">
                   &ldquo;{selectedUpdateRequest.reason}&rdquo;
                 </p>
               </div>

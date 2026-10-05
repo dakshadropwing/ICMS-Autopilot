@@ -83,10 +83,10 @@ function Toast({
 function Metric({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
     <div className="premium-bezel p-4 min-w-0">
-      <div className={`text-xl font-extrabold tracking-tight truncate ${accent ?? 'text-slate-900'}`}>
+      <div className={`text-xl font-extrabold tracking-tight truncate ${accent ?? 'text-[var(--text-primary)]'}`}>
         {value}
       </div>
-      <div className="text-[10px] uppercase tracking-widest font-bold text-slate-400 mt-1 truncate">
+      <div className="text-[10px] uppercase tracking-widest font-bold text-[var(--text-muted)] mt-1 truncate">
         {label}
       </div>
     </div>
@@ -209,7 +209,7 @@ export default function DeliveryPage() {
       </div>
 
       <div className="premium-bezel overflow-hidden">
-        <div className="flex items-center border-b border-slate-100 bg-slate-50/60 px-4 overflow-x-auto">
+        <div className="flex items-center border-b border-slate-100 bg-[var(--bg-surface)]/60 px-4 overflow-x-auto">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -218,14 +218,14 @@ export default function DeliveryPage() {
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 className={`relative flex items-center gap-2 px-4 py-3.5 text-sm font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
-                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'
+                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-[var(--bg-card)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon size={16} />
                 <span>{t.label}</span>
                 {counts[t.id] > 0 && (
                   <span className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold ${
-                    active ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-200 text-slate-600'
+                    active ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-200 text-[var(--text-secondary)]'
                   }`}>
                     {counts[t.id]}
                   </span>
@@ -246,7 +246,7 @@ export default function DeliveryPage() {
           ) : fetching && !runSheet ? (
             <div className="space-y-3">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="bg-slate-50 rounded-2xl border border-slate-100 h-36 animate-pulse" />
+                <div key={i} className="bg-[var(--bg-surface)] rounded-2xl border border-slate-100 h-36 animate-pulse" />
               ))}
             </div>
           ) : (

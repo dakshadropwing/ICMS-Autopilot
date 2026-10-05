@@ -40,7 +40,7 @@ export default function FinanceDashboardSection() {
 
   if (loading) {
     return (
-      <div className="p-10 flex flex-col items-center justify-center text-slate-400 space-y-4">
+      <div className="p-10 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-4">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
         <p className="text-sm font-medium">Loading financial metrics...</p>
       </div>
@@ -81,7 +81,7 @@ export default function FinanceDashboardSection() {
           className={`stat-card stat-card--emerald text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
             invoiceStatusFilter === 'paid'
               ? 'ring-2 ring-emerald-600 shadow-md bg-emerald-50/60 border-emerald-500'
-              : 'hover:border-slate-300'
+              : 'hover:border-[var(--border-strong)]'
           }`}
         >
           {invoiceStatusFilter === 'paid' && (
@@ -94,13 +94,13 @@ export default function FinanceDashboardSection() {
               <DollarSign size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Revenue</p>
-              <h3 className="text-2xl font-black text-slate-900">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Total Revenue</p>
+              <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
             <span>From delivered & transit shipments</span>
-            <span className="text-[10px] text-slate-400">↳ filter paid</span>
+            <span className="text-[10px] text-[var(--text-muted)]">↳ filter paid</span>
           </div>
         </button>
 
@@ -110,7 +110,7 @@ export default function FinanceDashboardSection() {
           className={`stat-card stat-card--amber text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
             invoiceStatusFilter === 'pending'
               ? 'ring-2 ring-amber-500 shadow-md bg-amber-50/60 border-amber-500'
-              : 'hover:border-slate-300'
+              : 'hover:border-[var(--border-strong)]'
           }`}
         >
           {invoiceStatusFilter === 'pending' && (
@@ -123,13 +123,13 @@ export default function FinanceDashboardSection() {
               <Clock size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Receivables</p>
-              <h3 className="text-2xl font-black text-slate-900">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Pending Receivables</p>
+              <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
             <span>Unpaid invoices & pending cash</span>
-            <span className="text-[10px] text-slate-400">↳ filter pending</span>
+            <span className="text-[10px] text-[var(--text-muted)]">↳ filter pending</span>
           </div>
         </button>
 
@@ -139,11 +139,11 @@ export default function FinanceDashboardSection() {
               <Percent size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gross Margin</p>
-              <h3 className="text-2xl font-black text-slate-900">{data.gross_margin_percentage.toFixed(1)}%</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Gross Margin</p>
+              <h3 className="text-2xl font-black text-[var(--text-primary)]">{data.gross_margin_percentage.toFixed(1)}%</h3>
             </div>
           </div>
-          <p className="text-xs text-slate-500 font-medium">Overall system profitability</p>
+          <p className="text-xs text-[var(--text-muted)] font-medium">Overall system profitability</p>
         </div>
 
         <div className="stat-card stat-card--rose">
@@ -152,11 +152,11 @@ export default function FinanceDashboardSection() {
               <TrendingUp size={20} />
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Carrier Cost</p>
-              <h3 className="text-2xl font-black text-slate-900">₹{data.carrier_cost_accrued.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Carrier Cost</p>
+              <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{data.carrier_cost_accrued.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
-          <p className="text-xs text-slate-500 font-medium">Base costs + surcharges accrued</p>
+          <p className="text-xs text-[var(--text-muted)] font-medium">Base costs + surcharges accrued</p>
         </div>
       </div>
 
@@ -167,7 +167,7 @@ export default function FinanceDashboardSection() {
         <div className="lg:col-span-2 space-y-6">
           <div className="card p-6 border border-slate-100">
             <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-              <div className="flex items-center gap-2 text-slate-800">
+              <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <Receipt className="w-5 h-5 text-[var(--brand-hover)]" />
                 <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
                 {invoiceStatusFilter !== 'all' && (
@@ -193,7 +193,7 @@ export default function FinanceDashboardSection() {
             </div>
             
             {filteredInvoices.length === 0 ? (
-              <p className="text-sm text-slate-500 italic py-4 text-center">
+              <p className="text-sm text-[var(--text-muted)] italic py-4 text-center">
                 No invoices match the selected filter.
                 <button onClick={() => setInvoiceStatusFilter('all')} className="ml-2 text-xs text-[var(--brand-hover)] font-bold underline">
                   Show All
@@ -202,7 +202,7 @@ export default function FinanceDashboardSection() {
             ) : (
               <div className="table-card overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase font-bold tracking-wider border-b border-slate-100">
+                  <thead className="bg-[var(--bg-surface)]/80 text-[var(--text-muted)] text-xs uppercase font-bold tracking-wider border-b border-slate-100">
                     <tr>
                       <th className="px-4 py-3">Invoice #</th>
                       <th className="px-4 py-3">Customer</th>
@@ -212,10 +212,10 @@ export default function FinanceDashboardSection() {
                   </thead>
                   <tbody className="divide-y divide-slate-50">
                     {filteredInvoices.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-4 py-3 font-mono font-medium text-slate-700">{inv.invoice_number}</td>
-                        <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>
-                        <td className="px-4 py-3 font-bold text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</td>
+                      <tr key={inv.id} className="hover:bg-[var(--bg-surface)]/50 transition-colors">
+                        <td className="px-4 py-3 font-mono font-medium text-[var(--text-secondary)]">{inv.invoice_number}</td>
+                        <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">{inv.customer_name}</td>
+                        <td className="px-4 py-3 font-bold text-[var(--text-primary)]">₹{inv.amount.toLocaleString('en-IN')}</td>
                         <td className="px-4 py-3">
                           <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'}`}>
                             {inv.status}
@@ -239,7 +239,7 @@ export default function FinanceDashboardSection() {
                 {data.alerts.map((alert, idx) => (
                   <div key={idx} className="premium-bezel flex items-center justify-between p-3">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{alert.name} ({alert.code})</p>
+                      <p className="text-xs font-bold text-[var(--text-primary)]">{alert.name} ({alert.code})</p>
                       <p className="text-xs text-rose-600 font-medium">{alert.issue}</p>
                     </div>
                     <Link href="/delivery-partners" className="text-[10px] font-bold uppercase px-3 py-1.5 bg-rose-100 text-rose-700 rounded-lg hover:bg-rose-200 transition-colors">
@@ -256,7 +256,7 @@ export default function FinanceDashboardSection() {
         <div className="space-y-6">
           <div className="card p-6 border border-slate-100">
             <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2 text-slate-800">
+              <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <CreditCard className="w-5 h-5 text-emerald-500" />
                 <h2 className="text-sm font-black uppercase tracking-wide">Inbound Payments</h2>
               </div>
@@ -266,14 +266,14 @@ export default function FinanceDashboardSection() {
             </div>
 
             {data.recent_payments.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">No recent payments.</p>
+              <p className="text-sm text-[var(--text-muted)] italic">No recent payments.</p>
             ) : (
               <div className="space-y-3">
                 {data.recent_payments.map((pay) => (
-                  <div key={pay.id} className="premium-bezel flex items-center justify-between p-3 bg-slate-50/50 hover: hover: transition-all">
+                  <div key={pay.id} className="premium-bezel flex items-center justify-between p-3 bg-[var(--bg-surface)]/50 hover: hover: transition-all">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{pay.customer_name || 'Walk-in'}</p>
-                      <p className="text-[10px] font-mono text-slate-500 mt-0.5">{pay.transaction_ref}</p>
+                      <p className="text-xs font-bold text-[var(--text-primary)]">{pay.customer_name || 'Walk-in'}</p>
+                      <p className="text-[10px] font-mono text-[var(--text-muted)] mt-0.5">{pay.transaction_ref}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-black text-emerald-600">+₹{pay.amount.toLocaleString('en-IN')}</p>

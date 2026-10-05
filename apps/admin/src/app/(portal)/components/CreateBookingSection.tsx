@@ -1,21 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/api';
-import { 
-  Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
-  Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight,
-  Zap, CheckCircle2
+import {
+  Loader2, CheckCircle, Package, MapPin, User, Phone, Mail,
+  Globe, AlertCircle, Check, RefreshCw, Copy, PlusCircle, ArrowRight,
+  Zap, CheckCircle2, Search, FileText, Receipt, DollarSign, Truck,
+  Trash2, Plus, ShieldCheck, Calendar, Info, Layers, ChevronDown, ChevronUp
 } from 'lucide-react';
-import { 
-  lookupIndianPincode, 
+import { cn, Button } from '@uniex/shared-ui';
+import { TONES, IconChip, Tag, type Tone } from './crm/CrmDashboardPanels';
+import {
+  lookupIndianPincode,
   lookupGlobalPincode,
-  validateIndianCity, 
-  validateIndianState, 
-  validateIndianPhone, 
+  validateIndianCity,
+  validateIndianState,
+  validateIndianPhone,
   validateEmail,
-  INDIAN_STATES 
+  INDIAN_STATES
 } from '@/lib/pincode';
 import {
   validateFullName,
@@ -40,15 +43,161 @@ const CARGO_CATEGORIES = [
   { value: 'excess_baggage', label: 'Personal Effects & Baggage', desc: 'Relocation items, personal belongings' },
 ];
 
+export interface PieceItem {
+  childAwb: string;
+  actualWeight: string;
+  pieces: string;
+  length: string;
+  width: string;
+  height: string;
+  volumetricWeight: string;
+  chargeWeight: string;
+}
+
+export interface PerformaItem {
+  boxNo: string;
+  package: string;
+  description: string;
+  hsCode: string;
+  quantity: string;
+  weight: string;
+  unit: string;
+  rate: string;
+  amount: string;
+  igstPercent: string;
+  igstAmount: string;
+}
+
 function CreateBookingInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [copiedBooking, setCopiedBooking] = useState(false);
-  
-  const [validationError, setValidationError] = useState('');
+
+  // Form Data State
+  const [formData, setFormData] = useState({
+    // Account details
+    book_date: searchParams?.get('book_date') || new Date().toISOString().slice(0, 10),
+    booking_time: searchParams?.get('booking_time') || new Date().toTimeString().slice(0, 5).replace(':', ''),
+    client_name: searchParams?.get('client_name') || 'UCL CHENNAI (MUJEEB)',
+    client_code: searchParams?.get('client_code') || 'P0050',
+    credit_limit: '50000',
+    credit_used: '130763',
+    credit_balance: '80763',
+
+    // Shipper details
+    sender_origin: 'MUMBAI',
+    sender_origin_code: 'BOM',
+    sender_company: searchParams?.get('sender_company') || 'UCL CHENNAI',
+    sender_name: searchParams?.get('sender_name') || searchParams?.get('name') || '',
+    sender_address: searchParams?.get('sender_address') || '',
+    sender_address_2: searchParams?.get('sender_address_2') || '',
+    sender_pincode: searchParams?.get('sender_pincode') || '',
+    sender_city: searchParams?.get('sender_city') || '',
+    sender_state: searchParams?.get('sender_state') || '',
+    sender_telephone: searchParams?.get('sender_telephone') || '',
+    sender_phone: searchParams?.get('sender_phone') || searchParams?.get('phone') || '',
+    sender_email: searchParams?.get('sender_email') || searchParams?.get('email') || '',
+    sender_country: 'INDIA',
+    sender_iec_no: searchParams?.get('sender_iec_no') || '',
+    sender_document_type: 'PAN',
+    sender_document_no: '',
+
+    // Consignee details
+    receiver_destination: searchParams?.get('receiver_destination') || 'NEW YORK',
+    receiver_destination_code: 'JFK',
+    receiver_company: searchParams?.get('receiver_company') || '',
+    receiver_name: searchParams?.get('receiver_name') || '',
+    receiver_address: searchParams?.get('receiver_address') || '',
+    receiver_address_2: searchParams?.get('receiver_address_2') || '',
+    receiver_country: searchParams?.get('receiver_country') || searchParams?.get('country') || 'United States',
+    receiver_pincode: searchParams?.get('receiver_pincode') || '',
+    receiver_city: searchParams?.get('receiver_city') || '',
+    receiver_state: searchParams?.get('receiver_state') || '',
+    receiver_telephone: searchParams?.get('receiver_telephone') || '',
+    receiver_phone: searchParams?.get('receiver_phone') || '',
+    receiver_email: searchParams?.get('receiver_email') || '',
+    receiver_iec_no: '',
+    receiver_document_type: 'PASSPORT',
+    receiver_document_no: '',
+
+    // Services details
+    category: searchParams?.get('category') || 'documents',
+    shipment_value: searchParams?.get('shipment_value') || '',
+    shipment_currency: 'INR',
+    pieces: searchParams?.get('pieces') || '1',
+    pieces_type: 'DOX',
+    actual_weight: searchParams?.get('weight') || searchParams?.get('actual_weight') || '1',
+    length: searchParams?.get('length') || '',
+    width: searchParams?.get('width') || '',
+    height: searchParams?.get('height') || '',
+    commercial: false,
+    oda: false,
+    medical_charges: false,
+
+    // Manifest GST / Commercial invoice details
+    csb_type: 'CSB 4',
+    invoice_date: new Date().toISOString().slice(0, 10),
+    term_of_invoice: 'FOB',
+    department_no: '',
+    gst_invoice: false,
+    invoice_no: '',
+    export_reason: 'UNSOLICITED GIFT - NOT FOR SALE',
+    format: 'STANDARD',
+
+    // Charge details
+    contract_charges: '0.00',
+    other_charges: '0.00',
+    surcharge: '0.00',
+    igst: '0.00',
+    cgst: '0.00',
+    sgst: '0.00',
+
+    // Shipment / Dispatch details
+    payment_type: 'CASH (SOA)',
+    reference_no: '',
+    content: 'Export documents and business correspondence',
+    instruction: 'Handle with care. Deliver directly to consignee address.',
+  });
+
+  // Pieces List State
+  const [piecesList, setPiecesList] = useState<PieceItem[]>([]);
+  const [newPiece, setNewPiece] = useState<PieceItem>({
+    childAwb: '',
+    actualWeight: '',
+    pieces: '1',
+    length: '',
+    width: '',
+    height: '',
+    volumetricWeight: '0',
+    chargeWeight: '0'
+  });
+
+  // Performa List State
+  const [performaList, setPerformaList] = useState<PerformaItem[]>([]);
+  const [newPerforma, setNewPerforma] = useState<PerformaItem>({
+    boxNo: '1',
+    package: 'Box',
+    description: '',
+    hsCode: '',
+    quantity: '1',
+    weight: '1',
+    unit: 'PCS',
+    rate: '0',
+    amount: '0',
+    igstPercent: '18',
+    igstAmount: '0'
+  });
+
+  // Collapsible section toggles
+  const [showManifestSection, setShowManifestSection] = useState(true);
+  const [showChargeSection, setShowChargeSection] = useState(true);
+
+  // Field Validation Errors
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  
+  const [validationError, setValidationError] = useState('');
+
   // Pincode lookup state for sender
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeSuccess, setPincodeSuccess] = useState('');
@@ -59,35 +208,13 @@ function CreateBookingInner() {
   const [receiverPincodeSuccess, setReceiverPincodeSuccess] = useState('');
   const [receiverPincodeError, setReceiverPincodeError] = useState('');
 
-  const [formData, setFormData] = useState({
-    sender_name: searchParams.get('sender_name') || searchParams.get('name') || '',
-    sender_phone: searchParams.get('sender_phone') || searchParams.get('phone') || '',
-    sender_email: searchParams.get('sender_email') || searchParams.get('email') || '',
-    sender_address: searchParams.get('sender_address') || '',
-    sender_city: searchParams.get('sender_city') || '',
-    sender_pincode: searchParams.get('sender_pincode') || '',
-    sender_state: searchParams.get('sender_state') || '',
-    receiver_name: searchParams.get('receiver_name') || '',
-    receiver_phone: searchParams.get('receiver_phone') || '',
-    receiver_email: searchParams.get('receiver_email') || '',
-    receiver_address: searchParams.get('receiver_address') || '',
-    receiver_city: searchParams.get('receiver_city') || '',
-    receiver_state: searchParams.get('receiver_state') || '',
-    receiver_pincode: searchParams.get('receiver_pincode') || '',
-    receiver_country: searchParams.get('receiver_country') || searchParams.get('country') || 'United States',
-    actual_weight: searchParams.get('weight') || searchParams.get('actual_weight') || '1',
-    length: searchParams.get('length') || '',
-    width: searchParams.get('width') || '',
-    height: searchParams.get('height') || '',
-    category: searchParams.get('category') || 'documents',
-  });
-
+  // Courier Rates
   const [options, setOptions] = useState<CourierOption[]>([]);
   const [selectedOption, setSelectedOption] = useState<CourierOption | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState('');
 
-  // Clear specific field error when user modifies that field
-  const updateField = (field: string, value: string) => {
+  // Update Field Handler
+  const updateField = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (fieldErrors[field]) {
       setFieldErrors(prev => {
@@ -95,12 +222,16 @@ function CreateBookingInner() {
         delete next[field];
         return next;
       });
+      // Clear main banner if no errors remain
+      if (Object.keys(fieldErrors).length <= 1) {
+        setValidationError('');
+      }
     }
   };
 
-  // Indian PIN code auto-lookup effect
+  // Sender Indian PIN code auto-lookup
   useEffect(() => {
-    const pin = formData.sender_pincode.trim().replace(/\D/g, '');
+    const pin = (formData.sender_pincode || '').trim().replace(/\D/g, '');
     if (pin.length === 6) {
       let active = true;
       setPincodeLoading(true);
@@ -113,16 +244,16 @@ function CreateBookingInner() {
           if (result.valid) {
             setFormData(prev => ({
               ...prev,
-              sender_city: result.city,
-              sender_state: result.state,
+              sender_city: result.city || prev.sender_city,
+              sender_state: result.state || prev.sender_state,
             }));
             setPincodeSuccess(result.message || `Verified: ${result.city}, ${result.state}`);
             setPincodeError('');
             setFieldErrors(prev => {
               const next = { ...prev };
               delete next['sender_pincode'];
-              delete next['sender_city'];
-              delete next['sender_state'];
+              if (result.city) delete next['sender_city'];
+              if (result.state) delete next['sender_state'];
               return next;
             });
           } else {
@@ -153,9 +284,9 @@ function CreateBookingInner() {
     }
   }, [formData.sender_pincode]);
 
-  // Global PIN code auto-lookup effect for receiver (country-scoped)
+  // Global Postal Code auto-lookup for Receiver
   useEffect(() => {
-    const pin = formData.receiver_pincode.trim();
+    const pin = (formData.receiver_pincode || '').trim();
     if (pin.length < 3) {
       setReceiverPincodeLoading(false);
       setReceiverPincodeSuccess('');
@@ -180,12 +311,13 @@ function CreateBookingInner() {
             }));
             const city = result.city || '';
             const country = formData.receiver_country || result.country || '';
-            setReceiverPincodeSuccess(`Found: ${city}${city && country ? ', ' : ''}${country}`);
+            setReceiverPincodeSuccess(`Matched: ${city}${city && country ? ', ' : ''}${country}`);
             setReceiverPincodeError('');
             setFieldErrors(prev => {
               const next = { ...prev };
               delete next['receiver_pincode'];
               if (result.city) delete next['receiver_city'];
+              if (result.state) delete next['receiver_state'];
               return next;
             });
           } else {
@@ -199,7 +331,7 @@ function CreateBookingInner() {
         .finally(() => {
           if (active) setReceiverPincodeLoading(false);
         });
-    }, 800);
+    }, 700);
 
     return () => {
       active = false;
@@ -207,13 +339,13 @@ function CreateBookingInner() {
     };
   }, [formData.receiver_pincode, formData.receiver_country]);
 
-  // Reset postal lookup message when destination country changes
+  // Reset postal messages when destination country changes
   useEffect(() => {
     setReceiverPincodeSuccess('');
     setReceiverPincodeError('');
   }, [formData.receiver_country]);
 
-  // Handle Country selection with automatic phone dial code update
+  // Country Change Handler with Dial Code Sync
   const handleCountryChange = (newCountry: string) => {
     const oldDial = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
     const newDial = COUNTRY_DIAL_CODES[newCountry] || '';
@@ -227,12 +359,22 @@ function CreateBookingInner() {
       receiver_country: newCountry,
       receiver_phone: updatedPhone,
     }));
+    if (fieldErrors['receiver_country']) {
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        delete next['receiver_country'];
+        return next;
+      });
+    }
   };
 
-  // Rate calculation trigger
+  // Calculate Rates from API
   const calculateRates = useCallback(async (silent = false) => {
     const weightNum = Number(formData.actual_weight);
     if (!formData.receiver_country || !weightNum || weightNum <= 0) {
+      if (!silent) {
+        setValidationError('Please enter a destination country and actual weight (> 0) to calculate rates.');
+      }
       return;
     }
 
@@ -249,7 +391,6 @@ function CreateBookingInner() {
       });
       setOptions(res.options || []);
       if (res.options && res.options.length > 0) {
-        // Keep current selected option if still present in options, otherwise select the first
         setSelectedOption(prev => {
           if (prev) {
             const match = res.options.find(
@@ -259,19 +400,26 @@ function CreateBookingInner() {
           }
           return res.options[0];
         });
+        if (fieldErrors['selectedOption']) {
+          setFieldErrors(prev => {
+            const next = { ...prev };
+            delete next['selectedOption'];
+            return next;
+          });
+        }
       } else {
         setSelectedOption(null);
       }
     } catch (err: any) {
       if (!silent) {
-        alert('Failed to calculate rates: ' + (err.message || 'Unknown error'));
+        setValidationError('Failed to calculate rates: ' + (err.message || 'Unknown network error'));
       }
     } finally {
       setCalculating(false);
     }
-  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category]);
+  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, fieldErrors]);
 
-  // Debounced rate recalculation whenever package/destination fields change
+  // Auto-calculate rates debounced
   useEffect(() => {
     const timer = setTimeout(() => {
       if (formData.receiver_country && Number(formData.actual_weight) > 0) {
@@ -281,21 +429,141 @@ function CreateBookingInner() {
     return () => clearTimeout(timer);
   }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
 
-  // Comprehensive Single-Page Validation
+  // Main package Volumetric Weight Calculation
+  const mainVolumetricWeight = useMemo(() => {
+    const l = Number(formData.length) || 0;
+    const w = Number(formData.width) || 0;
+    const h = Number(formData.height) || 0;
+    const p = Number(formData.pieces) || 1;
+    if (l > 0 && w > 0 && h > 0) {
+      return Number(((l * w * h * p) / 5000).toFixed(2));
+    }
+    return 0;
+  }, [formData.length, formData.width, formData.height, formData.pieces]);
+
+  // Main package Chargeable Weight Calculation
+  const mainChargeWeight = useMemo(() => {
+    const act = Number(formData.actual_weight) || 0;
+    return Number(Math.max(act, mainVolumetricWeight).toFixed(2));
+  }, [formData.actual_weight, mainVolumetricWeight]);
+
+  // Piece Auto Calculation on Typing
+  const handlePieceDimensionChange = (key: keyof PieceItem, value: string) => {
+    const updated = { ...newPiece, [key]: value };
+    const l = Number(updated.length) || 0;
+    const w = Number(updated.width) || 0;
+    const h = Number(updated.height) || 0;
+    const p = Number(updated.pieces) || 1;
+    const act = Number(updated.actualWeight) || 0;
+
+    const vol = (l > 0 && w > 0 && h > 0) ? Number(((l * w * h * p) / 5000).toFixed(2)) : 0;
+    const chg = Number(Math.max(act, vol).toFixed(2));
+
+    updated.volumetricWeight = vol.toString();
+    updated.chargeWeight = chg.toString();
+    setNewPiece(updated);
+  };
+
+  // Add Piece
+  const handleAddPiece = () => {
+    const act = Number(newPiece.actualWeight);
+    if (!act || act <= 0) {
+      alert('Please enter a valid actual weight for this piece.');
+      return;
+    }
+    setPiecesList(prev => [...prev, newPiece]);
+    setNewPiece({
+      childAwb: '',
+      actualWeight: '',
+      pieces: '1',
+      length: '',
+      width: '',
+      height: '',
+      volumetricWeight: '0',
+      chargeWeight: '0'
+    });
+  };
+
+  // Remove Piece
+  const handleRemovePiece = (idx: number) => {
+    setPiecesList(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  // Apply Pieces Table Totals to Main Form
+  const handleApplyPiecesTotal = () => {
+    if (piecesList.length === 0) return;
+    const totalPcs = piecesList.reduce((acc, p) => acc + (Number(p.pieces) || 1), 0);
+    const totalAct = piecesList.reduce((acc, p) => acc + (Number(p.actualWeight) || 0), 0);
+    setFormData(prev => ({
+      ...prev,
+      pieces: totalPcs.toString(),
+      actual_weight: totalAct.toFixed(2),
+    }));
+  };
+
+  // Performa Item Calculation
+  const handlePerformaChange = (key: keyof PerformaItem, value: string) => {
+    const updated = { ...newPerforma, [key]: value };
+    const qty = Number(updated.quantity) || 0;
+    const rate = Number(updated.rate) || 0;
+    const igstPct = Number(updated.igstPercent) || 0;
+
+    const amt = qty * rate;
+    const igstAmt = (amt * igstPct) / 100;
+
+    updated.amount = amt.toFixed(2);
+    updated.igstAmount = igstAmt.toFixed(2);
+    setNewPerforma(updated);
+  };
+
+  const handleAddPerforma = () => {
+    if (!newPerforma.description.trim()) {
+      alert('Please enter a description for the performa item.');
+      return;
+    }
+    setPerformaList(prev => [...prev, newPerforma]);
+    setNewPerforma({
+      boxNo: (performaList.length + 2).toString(),
+      package: 'Box',
+      description: '',
+      hsCode: '',
+      quantity: '1',
+      weight: '1',
+      unit: 'PCS',
+      rate: '0',
+      amount: '0',
+      igstPercent: '18',
+      igstAmount: '0'
+    });
+  };
+
+  const handleRemovePerforma = (idx: number) => {
+    setPerformaList(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  // Comprehensive Input Validation
   const validateAll = (): boolean => {
     const errors: Record<string, string> = {};
 
-    // 1. Sender Validations
-    const senderNameCheck = validateFullName(formData.sender_name, 'Sender Name');
+    // 1. Account Details
+    const bookDateCheck = validateRequiredText(formData.book_date, 'Book Date', 1);
+    if (!bookDateCheck.valid) errors.book_date = bookDateCheck.message!;
+
+    const clientNameCheck = validateRequiredText(formData.client_name, 'Client Name', 2);
+    if (!clientNameCheck.valid) errors.client_name = clientNameCheck.message!;
+
+    // 2. Shipper Details
+    const originCheck = validateRequiredText(formData.sender_origin, 'Origin City', 2);
+    if (!originCheck.valid) errors.sender_origin = originCheck.message!;
+
+    const shipperCompanyCheck = validateRequiredText(formData.sender_company, 'Company Name', 2);
+    if (!shipperCompanyCheck.valid) errors.sender_company = shipperCompanyCheck.message!;
+
+    const senderNameCheck = validateFullName(formData.sender_name, 'Contact Name');
     if (!senderNameCheck.valid) errors.sender_name = senderNameCheck.message!;
 
-    const senderPhoneCheck = validateIndianPhone(formData.sender_phone);
-    if (!senderPhoneCheck.valid) errors.sender_phone = senderPhoneCheck.message!;
-
-    if (formData.sender_email.trim()) {
-      const emailCheck = validateEmail(formData.sender_email);
-      if (!emailCheck.valid) errors.sender_email = emailCheck.message!;
-    }
+    const senderAddressCheck = validateRequiredText(formData.sender_address, 'Pickup Address 1', 5);
+    if (!senderAddressCheck.valid) errors.sender_address = senderAddressCheck.message!;
 
     const senderPinCheck = validatePincode(formData.sender_pincode, true);
     if (!senderPinCheck.valid) {
@@ -311,17 +579,41 @@ function CreateBookingInner() {
     if (!senderStateCheck.valid) {
       errors.sender_state = senderStateCheck.message!;
     } else if (senderStateCheck.canonical && senderStateCheck.canonical !== formData.sender_state) {
-      // Accept loose spelling/casing ("tamilnadu", "TN") but store the
-      // canonical name so downstream data stays consistent.
       setFormData(prev => ({ ...prev, sender_state: senderStateCheck.canonical! }));
     }
 
-    const senderAddrCheck = validateRequiredText(formData.sender_address, 'Pickup Address', 5);
-    if (!senderAddrCheck.valid) errors.sender_address = senderAddrCheck.message!;
+    const senderPhoneCheck = validateIndianPhone(formData.sender_phone);
+    if (!senderPhoneCheck.valid) errors.sender_phone = senderPhoneCheck.message!;
 
-    // 2. Receiver Validations
-    const receiverNameCheck = validateFullName(formData.receiver_name, 'Receiver Name');
+    if (formData.sender_email.trim()) {
+      const emailCheck = validateEmail(formData.sender_email);
+      if (!emailCheck.valid) errors.sender_email = emailCheck.message!;
+    }
+
+    // 3. Consignee Details
+    const destCheck = validateRequiredText(formData.receiver_destination, 'Destination', 2);
+    if (!destCheck.valid) errors.receiver_destination = destCheck.message!;
+
+    const consigneeCompanyCheck = validateRequiredText(formData.receiver_company, 'Company Name', 2);
+    if (!consigneeCompanyCheck.valid) errors.receiver_company = consigneeCompanyCheck.message!;
+
+    const receiverNameCheck = validateFullName(formData.receiver_name, 'Contact Name');
     if (!receiverNameCheck.valid) errors.receiver_name = receiverNameCheck.message!;
+
+    const receiverAddressCheck = validateRequiredText(formData.receiver_address, 'Delivery Address 1', 5);
+    if (!receiverAddressCheck.valid) errors.receiver_address = receiverAddressCheck.message!;
+
+    const countryCheck = validateRequiredText(formData.receiver_country, 'Destination Country', 2);
+    if (!countryCheck.valid) errors.receiver_country = countryCheck.message!;
+
+    const receiverPinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
+    if (!receiverPinCheck.valid) errors.receiver_pincode = receiverPinCheck.message!;
+
+    const receiverCityCheck = validateRequiredText(formData.receiver_city, 'City', 2);
+    if (!receiverCityCheck.valid) errors.receiver_city = receiverCityCheck.message!;
+
+    const receiverStateCheck = validateRequiredText(formData.receiver_state, 'State', 2);
+    if (!receiverStateCheck.valid) errors.receiver_state = receiverStateCheck.message!;
 
     const receiverPhoneCheck = validatePhone(formData.receiver_phone, true, formData.receiver_country);
     if (!receiverPhoneCheck.valid) errors.receiver_phone = receiverPhoneCheck.message!;
@@ -331,38 +623,29 @@ function CreateBookingInner() {
       if (!emailCheck.valid) errors.receiver_email = emailCheck.message!;
     }
 
-    const countryCheck = validateRequiredText(formData.receiver_country, 'Destination Country', 2);
-    if (!countryCheck.valid) errors.receiver_country = countryCheck.message!;
-
-    const receiverPinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
-    if (!receiverPinCheck.valid) errors.receiver_pincode = receiverPinCheck.message!;
-
-    const receiverCityCheck = validateRequiredText(formData.receiver_city, 'Receiver City', 2);
-    if (!receiverCityCheck.valid) errors.receiver_city = receiverCityCheck.message!;
-
-    const receiverAddrCheck = validateRequiredText(formData.receiver_address, 'Delivery Address', 5);
-    if (!receiverAddrCheck.valid) errors.receiver_address = receiverAddrCheck.message!;
-
-    // 3. Package Validations
-    const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 30);
+    // 4. Services & Rates
+    const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 500);
     if (!wtCheck.valid) errors.actual_weight = wtCheck.message!;
 
-    if (formData.length || formData.width || formData.height) {
-      if (!formData.length || Number(formData.length) <= 0) errors.length = 'Enter valid length';
-      if (!formData.width || Number(formData.width) <= 0) errors.width = 'Enter valid width';
-      if (!formData.height || Number(formData.height) <= 0) errors.height = 'Enter valid height';
+    const pcsCheck = validatePositiveNumber(formData.pieces, 'Pieces', 1, 9999);
+    if (!pcsCheck.valid) errors.pieces = pcsCheck.message!;
+
+    if (!selectedOption) {
+      errors.selectedOption = 'Please select a live courier rate from the Available Rates list.';
     }
 
     setFieldErrors(errors);
-    const hasErrors = Object.keys(errors).length > 0;
-    if (hasErrors) {
-      const firstError = Object.values(errors)[0];
-      setValidationError(firstError);
-      return false;
-    }
+    const errorKeys = Object.keys(errors);
+    if (errorKeys.length > 0) {
+      const firstKey = errorKeys[0];
+      setValidationError(`Please resolve ${errorKeys.length} issue(s) before saving. First error: ${errors[firstKey]}`);
 
-    if (!selectedOption) {
-      setValidationError('Please select a live courier option in Column 3 before confirming.');
+      // Smooth scroll & focus to the first invalid field
+      const element = document.getElementById(`field-${firstKey}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        element.focus?.();
+      }
       return false;
     }
 
@@ -370,6 +653,7 @@ function CreateBookingInner() {
     return true;
   };
 
+  // Submit Handler
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateAll()) return;
@@ -378,53 +662,130 @@ function CreateBookingInner() {
     setLoading(true);
     try {
       const payload: ShipmentCreate = {
-        ...formData,
+        sender_name: formData.sender_name,
+        sender_phone: formData.sender_phone,
+        sender_email: formData.sender_email || undefined,
+        sender_address: formData.sender_address,
+        sender_city: formData.sender_city,
+        sender_state: formData.sender_state,
+        sender_pincode: formData.sender_pincode,
+        receiver_name: formData.receiver_name,
+        receiver_phone: formData.receiver_phone,
+        receiver_email: formData.receiver_email || undefined,
+        receiver_address: formData.receiver_address,
+        receiver_city: formData.receiver_city,
+        receiver_state: formData.receiver_state,
+        receiver_pincode: formData.receiver_pincode,
+        receiver_country: formData.receiver_country,
         actual_weight: Number(formData.actual_weight),
         length: formData.length ? Number(formData.length) : undefined,
         width: formData.width ? Number(formData.width) : undefined,
         height: formData.height ? Number(formData.height) : undefined,
+        category: formData.category,
         courier_name: selectedOption.courier_name,
         service_name: selectedOption.service_name,
         total_price: selectedOption.total,
         estimated_days: selectedOption.estimated_days,
+        payment_mode: formData.payment_type.toLowerCase().includes('cash') ? 'cash_on_pickup' : 'prepaid_online',
+        item_description: formData.content || `${formData.pieces} pcs ${formData.category}`,
+        declared_value: formData.shipment_value ? Number(formData.shipment_value) : undefined,
       };
+
       const res = await shipmentsApi.create(payload);
       setBookingSuccess(res.booking_number);
     } catch (err: any) {
-      alert('Failed to create booking: ' + (err.message || 'Unknown error'));
+      setValidationError('Failed to create booking: ' + (err.message || 'Unknown server error'));
     } finally {
       setLoading(false);
     }
   };
 
+  // Reset Form Handler
   const handleResetForm = () => {
     setBookingSuccess('');
     setFormData({
+      book_date: new Date().toISOString().slice(0, 10),
+      booking_time: new Date().toTimeString().slice(0, 5).replace(':', ''),
+      client_name: 'UCL CHENNAI (MUJEEB)',
+      client_code: 'P0050',
+      credit_limit: '50000',
+      credit_used: '130763',
+      credit_balance: '80763',
+
+      sender_origin: 'MUMBAI',
+      sender_origin_code: 'BOM',
+      sender_company: 'UCL CHENNAI',
       sender_name: '',
+      sender_address: '',
+      sender_address_2: '',
+      sender_pincode: '',
+      sender_city: '',
+      sender_state: '',
+      sender_telephone: '',
       sender_phone: '',
       sender_email: '',
-      sender_address: '',
-      sender_city: '',
-      sender_pincode: '',
-      sender_state: '',
+      sender_country: 'INDIA',
+      sender_iec_no: '',
+      sender_document_type: 'PAN',
+      sender_document_no: '',
+
+      receiver_destination: 'NEW YORK',
+      receiver_destination_code: 'JFK',
+      receiver_company: '',
       receiver_name: '',
-      receiver_phone: '',
-      receiver_email: '',
       receiver_address: '',
+      receiver_address_2: '',
+      receiver_country: 'United States',
+      receiver_pincode: '',
       receiver_city: '',
       receiver_state: '',
-      receiver_pincode: '',
-      receiver_country: 'United States',
+      receiver_telephone: '',
+      receiver_phone: '',
+      receiver_email: '',
+      receiver_iec_no: '',
+      receiver_document_type: 'PASSPORT',
+      receiver_document_no: '',
+
+      category: 'documents',
+      shipment_value: '',
+      shipment_currency: 'INR',
+      pieces: '1',
+      pieces_type: 'DOX',
       actual_weight: '1',
       length: '',
       width: '',
       height: '',
-      category: 'documents',
+      commercial: false,
+      oda: false,
+      medical_charges: false,
+
+      csb_type: 'CSB 4',
+      invoice_date: new Date().toISOString().slice(0, 10),
+      term_of_invoice: 'FOB',
+      department_no: '',
+      gst_invoice: false,
+      invoice_no: '',
+      export_reason: 'UNSOLICITED GIFT - NOT FOR SALE',
+      format: 'STANDARD',
+
+      contract_charges: '0.00',
+      other_charges: '0.00',
+      surcharge: '0.00',
+      igst: '0.00',
+      cgst: '0.00',
+      sgst: '0.00',
+
+      payment_type: 'CASH (SOA)',
+      reference_no: '',
+      content: 'Export documents and business correspondence',
+      instruction: 'Handle with care. Deliver directly to consignee address.',
     });
+    setPiecesList([]);
+    setPerformaList([]);
     setOptions([]);
     setSelectedOption(null);
-    setValidationError('');
     setFieldErrors({});
+    setValidationError('');
     setPincodeSuccess('');
     setPincodeError('');
     setReceiverPincodeSuccess('');
@@ -439,45 +800,86 @@ function CreateBookingInner() {
     }
   };
 
-  // Volumetric weight computation preview
-  const volumetricWeight = (formData.length && formData.width && formData.height)
-    ? (Number(formData.length) * Number(formData.width) * Number(formData.height)) / 5000
-    : null;
+  // Helper Input Styling Generator
+  const inputClass = (hasError?: boolean, disabled?: boolean) =>
+    cn(
+      'w-full rounded-lg border bg-[var(--bg-card)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all shadow-xs',
+      hasError
+        ? 'border-rose-400 dark:border-rose-500 bg-rose-50/20 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+        : 'border-[var(--border-default)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15',
+      disabled && 'bg-[var(--bg-surface)] text-[var(--text-muted)] cursor-not-allowed border-dashed'
+    );
 
+  // Success Confirmation Screen (CRM Themed)
   if (bookingSuccess) {
     return (
-      <div className="max-w-[1500px] mx-auto px-2">
-        <div className="premium-bezel ,0,0,0.07)] p-10 md:p-14 text-center max-w-xl mx-auto mt-8">
-          <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle size={48} className="text-emerald-600" />
+      <div className="crm-smooth max-w-2xl mx-auto px-4 py-10">
+        <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-8 md:p-12 text-center shadow-lg">
+          <div className="size-20 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-6 shadow-xs border border-emerald-200 dark:border-emerald-800/40">
+            <CheckCircle2 size={44} strokeWidth={2.2} />
           </div>
-          <h2 className="text-2xl md:text-3xl font-black text-gray-900 mb-2">Shipment Booked Successfully!</h2>
-          <p className="text-sm font-medium text-gray-500 mb-6">
-            The booking has been registered in the system with immediate AWB reservation.
+
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Shipment Booked Successfully!
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-subtle)] max-w-md mx-auto">
+            The Air Waybill has been registered and verified with carrier reservation.
           </p>
 
-          <div className="bg-gray-50 border border-gray-200/80 rounded-2xl p-5 mb-8 flex items-center justify-between">
+          <div className="mt-8 p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-left">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">Booking Reference</span>
-              <div className="text-xl font-mono font-black text-[#2C6E35]">{bookingSuccess}</div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Booking Reference AWB
+              </span>
+              <div className="text-2xl font-mono font-bold text-[var(--brand-primary)]">
+                {bookingSuccess}
+              </div>
             </div>
-            <button
+            <Button
+              variant="outline"
+              
               onClick={handleCopyBooking}
-              type="button"
-              className="premium-bezel px-4 py-2 hover:border-gray-300 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-all cursor-pointer"
+              className="gap-1.5"
             >
               {copiedBooking ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-              {copiedBooking ? 'Copied!' : 'Copy'}
-            </button>
+              {copiedBooking ? 'Copied' : 'Copy AWB'}
+            </Button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
+            <div className="p-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)]">
+              <span className="block text-[11px] text-[var(--text-muted)]">Sender</span>
+              <span className="text-xs font-semibold text-[var(--text-primary)] truncate block">{formData.sender_name || 'UCL Client'}</span>
+            </div>
+            <div className="p-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)]">
+              <span className="block text-[11px] text-[var(--text-muted)]">Destination</span>
+              <span className="text-xs font-semibold text-[var(--text-primary)] truncate block">{formData.receiver_country}</span>
+            </div>
+            <div className="p-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)]">
+              <span className="block text-[11px] text-[var(--text-muted)]">Weight</span>
+              <span className="text-xs font-semibold text-[var(--text-primary)] block">{formData.actual_weight} Kgs</span>
+            </div>
+            <div className="p-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)]">
+              <span className="block text-[11px] text-[var(--text-muted)]">Total Tariff</span>
+              <span className="text-xs font-semibold text-emerald-600 block">₹{selectedOption?.total || '0'}</span>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+            <Button
+              variant="primary"
               onClick={handleResetForm}
-              className="px-6 py-3 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-sm font-extrabold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+              className="gap-2"
             >
               <PlusCircle size={16} /> Create Another Booking
-            </button>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.push('/shipments')}
+              className="gap-2"
+            >
+              <Package size={16} /> View in Shipments
+            </Button>
           </div>
         </div>
       </div>
@@ -485,589 +887,1678 @@ function CreateBookingInner() {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <PageIntro
-          icon={Package}
-          title="Quick Admin Booking Console"
-          description="Single-screen dispatch terminal: enter origin, destination, and parcel details for instant 1-click booking."
-        />
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() => calculateRates(false)}
-            disabled={calculating}
-            className="premium-bezel px-3.5 py-2 hover:border-[#2C6E35] text-xs font-bold text-gray-700 flex items-center gap-2 transition-all hover: cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={calculating ? 'animate-spin text-[#2C6E35]' : 'text-gray-500'} />
-            {calculating ? 'Updating Rates...' : 'Recalculate Rates'}
-          </button>
+    <div className="crm-smooth flex flex-col gap-6 pb-16">
+      {/* ── Page Header (CRM Intro Pattern) ────────────────────────── */}
+      <PageIntro
+        icon={Package}
+        title="New Booking"
+        description="Air Waybill consignment entry, tariff calculator, and carrier manifest booking."
+        stat="Desk AWB"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              
+              onClick={handleResetForm}
+              className="gap-1.5"
+            >
+              <RefreshCw size={13} /> Reset Form
+            </Button>
+            <Button
+              variant="outline"
+              
+              onClick={() => calculateRates(false)}
+              disabled={calculating}
+              className="gap-1.5"
+            >
+              <Zap size={13} className={calculating ? 'animate-spin text-amber-500' : 'text-amber-500'} />
+              {calculating ? 'Calculating...' : 'Recalculate Rates'}
+            </Button>
+            <Button
+              variant="primary"
+              
+              onClick={handleBookingSubmit}
+              disabled={loading}
+              className="gap-1.5"
+            >
+              {loading ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+              {loading ? 'Saving...' : 'Save Booking'}
+            </Button>
+          </div>
+        }
+      />
+
+      {/* ── CRM Account Status & Credit Limit Strip ──────────────────── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-white shadow-xs">
+            <User size={15} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)]">
+                Account: {formData.client_name}
+              </span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] px-1.5 py-0.5 rounded border border-[var(--border-default)]">
+                Code: {formData.client_code}
+              </span>
+            </div>
+            <span className="text-[11px] text-[var(--text-subtle)]">
+              Authorized Staff Desk · Desk User: {formData.client_code}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Tag tone={TONES.brand}>
+            <span>Limit: ₹{Number(formData.credit_limit).toLocaleString('en-IN')}</span>
+          </Tag>
+          <Tag tone={TONES.amber}>
+            <span>Used: ₹{Number(formData.credit_used).toLocaleString('en-IN')}</span>
+          </Tag>
+          <Tag tone={TONES.rose}>
+            <span>Balance: ₹{Number(formData.credit_balance).toLocaleString('en-IN')}</span>
+          </Tag>
+          {selectedOption && (
+            <Tag tone={TONES.teal} className="font-semibold">
+              Selected: {selectedOption.courier_name} (₹{selectedOption.total})
+            </Tag>
+          )}
         </div>
       </div>
 
-      {/* Validation Error Alert */}
+      {/* ── Top Validation Error Banner ─────────────────────────────── */}
       {validationError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-xs flex items-center gap-2.5 animate-in fade-in">
-          <AlertCircle size={16} className="shrink-0 text-red-600" />
-          <span>{validationError}</span>
+        <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-4 text-rose-800 dark:text-rose-200 shadow-xs flex items-start gap-3 animate-in fade-in duration-200">
+          <AlertCircle size={18} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          <div className="text-xs">
+            <p className="font-semibold">{validationError}</p>
+            <p className="mt-0.5 text-rose-700/80 dark:text-rose-300/80">
+              Please inspect the highlighted fields below with red borders and fix the errors.
+            </p>
+          </div>
         </div>
       )}
 
-      {/* 3-COLUMN BOOKING FORM (EQUAL HEIGHTS & BALANCED SIZING) */}
-      <form onSubmit={handleBookingSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          
-          {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
-          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
-            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
-                    1
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <User size={15} className="text-[#2C6E35]" /> Sender Details
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">Pickup Origin (India)</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  India (IN)
-                </span>
-              </div>
-
-              <div className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Sender Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. Abilash Kumar" 
-                    required 
-                    value={formData.sender_name} 
-                    onChange={e => updateField('sender_name', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Mobile Phone (+91) <span className="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="tel" 
-                    placeholder="e.g. 9840123456" 
-                    required 
-                    value={formData.sender_phone} 
-                    onChange={e => updateField('sender_phone', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Sender Email (Optional)
-                  </label>
-                  <input 
-                    type="email" 
-                    placeholder="sender@company.com" 
-                    value={formData.sender_email} 
-                    onChange={e => updateField('sender_email', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                      Pickup PIN Code <span className="text-red-500">*</span>
-                    </label>
-                    {pincodeLoading && (
-                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
-                        <Loader2 size={10} className="animate-spin" /> Verifying...
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <input 
-                      type="text" 
-                      maxLength={6} 
-                      placeholder="600001" 
-                      required 
-                      value={formData.sender_pincode} 
-                      onChange={e => updateField('sender_pincode', e.target.value.replace(/\D/g, ''))} 
-                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_pincode || pincodeError 
-                          ? 'border-red-500 ring-2 ring-red-100' 
-                          : pincodeSuccess 
-                          ? 'border-emerald-500 ring-2 ring-emerald-100' 
-                          : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                      }`} 
-                    />
-                    {pincodeSuccess && (
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    )}
-                  </div>
-                  {pincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{pincodeError}</p>}
-                  {pincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      City <span className="text-red-500">*</span>
-                    </label>
-                    <input 
-                      type="text" 
-                      placeholder="Chennai" 
-                      required 
-                      value={formData.sender_city} 
-                      onChange={e => updateField('sender_city', e.target.value)} 
-                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                      }`} 
-                    />
-                    {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      State <span className="text-red-500">*</span>
-                    </label>
-                    <select 
-                      value={formData.sender_state} 
-                      onChange={e => updateField('sender_state', e.target.value)} 
-                      className={`w-full px-2.5 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                      }`}
-                    >
-                      <option value="">Select State</option>
-                      {INDIAN_STATES.map(st => (
-                        <option key={st} value={st}>{st}</option>
-                      ))}
-                    </select>
-                    {fieldErrors.sender_state && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_state}</p>}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Pickup Street Address <span className="text-red-500">*</span>
-                  </label>
-                  <textarea 
-                    rows={2}
-                    placeholder="Door/Flat No, Building, Street, Landmark" 
-                    required 
-                    value={formData.sender_address} 
-                    onChange={e => updateField('sender_address', e.target.value)} 
-                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                      fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
-                </div>
-              </div>
-            </div>
+      {/* ── 1. Account Details Panel ────────────────────────────────── */}
+      <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden">
+        <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.brand.tint, TONES.brand.tintBorder)}>
+          <div className="flex items-center gap-2.5">
+            <IconChip icon={FileText} tone="brand" size="md" />
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Account Details</h2>
+              <p className="text-[11px] text-[var(--text-subtle)]">Booking schedule, client association, and desk ledger identity</p>
             </div>
           </div>
+          <span className="text-[11px] font-medium text-[var(--brand-hover)] dark:text-emerald-400 bg-white/70 dark:bg-black/20 px-2 py-0.5 rounded-md border border-[var(--border-default)]">
+            Primary Register
+          </span>
+        </header>
 
-          {/* ================= COLUMN 2: RECEIVER (DESTINATION) ================= */}
-          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
-            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
-                    2
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Globe size={15} className="text-[#2C6E35]" /> Receiver Details
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  Destination
-                </span>
-              </div>
-
-              <div className="space-y-3.5 text-xs">
-                {/* Destination Country Select */}
-                <div>
-                  <SearchableCountrySelect
-                    label="Destination Country"
-                    required
-                    value={formData.receiver_country}
-                    onChange={handleCountryChange}
-                    showPopularShortcuts={true}
-                    error={fieldErrors.receiver_country}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. John Doe / Sarah Smith" 
-                    required 
-                    value={formData.receiver_name} 
-                    onChange={e => updateField('receiver_name', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Phone Number <span className="text-red-500">*</span>
-                  </label>
-                  <div className="flex shadow-2xs rounded-xl overflow-hidden">
-                    <span className="inline-flex items-center px-2.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
-                      {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
-                    </span>
-                    <input 
-                      type="tel" 
-                      placeholder={getPhonePlaceholder(formData.receiver_country)} 
-                      required 
-                      value={(() => {
-                        const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                        const stored = formData.receiver_phone || '';
-                        if (dialCode && stored.startsWith(dialCode)) {
-                          return stored.slice(dialCode.length).trimStart();
-                        }
-                        return stored;
-                      })()} 
-                      onChange={e => {
-                        const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                        const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
-                        updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
-                      }} 
-                      className={`flex-1 px-3 py-2.5 bg-[#F8FAFC] border rounded-r-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                      }`} 
-                    />
-                  </div>
-                  {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Email (Optional)
-                  </label>
-                  <input 
-                    type="email" 
-                    placeholder="receiver@client.com" 
-                    value={formData.receiver_email} 
-                    onChange={e => updateField('receiver_email', e.target.value)} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                      Postal / ZIP Code <span className="text-red-500">*</span>
-                    </label>
-                    {receiverPincodeLoading && (
-                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
-                        <Loader2 size={10} className="animate-spin" /> Resolving...
-                      </span>
-                    )}
-                  </div>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. 90210 / SW1A 1AA" 
-                    required 
-                    value={formData.receiver_pincode} 
-                    onChange={e => updateField('receiver_pincode', e.target.value.toUpperCase())} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_pincode || receiverPincodeError 
-                        ? 'border-red-500 ring-2 ring-red-100' 
-                        : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
-                  {receiverPincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{receiverPincodeError}</p>}
-                  {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      City <span className="text-red-500">*</span>
-                    </label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. London" 
-                      required 
-                      value={formData.receiver_city} 
-                      onChange={e => updateField('receiver_city', e.target.value)} 
-                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                      }`} 
-                    />
-                    {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                      State / Province
-                    </label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. CA / Greater London" 
-                      value={formData.receiver_state} 
-                      onChange={e => updateField('receiver_state', e.target.value)} 
-                      className="premium-bezel w-full px-3 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus: focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Recipient Full Address <span className="text-red-500">*</span>
-                  </label>
-                  <textarea 
-                    rows={2}
-                    placeholder="Suite, Unit, Building, Street Address" 
-                    required 
-                    value={formData.receiver_address} 
-                    onChange={e => updateField('receiver_address', e.target.value)} 
-                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                      fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
-                </div>
-              </div>
-            </div>
-            </div>
+        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Book Date */}
+          <div className="min-w-0">
+            <label htmlFor="field-book_date" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Book Date <span className="text-rose-500 font-bold">*</span>
+            </label>
+            <input
+              id="field-book_date"
+              type="date"
+              value={formData.book_date}
+              onChange={e => updateField('book_date', e.target.value)}
+              className={inputClass(!!fieldErrors.book_date)}
+            />
+            {fieldErrors.book_date && (
+              <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                <AlertCircle size={12} /> {fieldErrors.book_date}
+              </p>
+            )}
           </div>
 
-          {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
-          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
-            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
-                    3
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  Live Rates
-                </span>
-              </div>
+          {/* Booking Time */}
+          <div className="min-w-0">
+            <label htmlFor="field-booking_time" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Booking Time (HHMM)
+            </label>
+            <input
+              id="field-booking_time"
+              type="text"
+              value={formData.booking_time}
+              onChange={e => updateField('booking_time', e.target.value)}
+              placeholder="e.g. 2234"
+              className={inputClass()}
+            />
+          </div>
 
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Cargo Category <span className="text-red-500">*</span>
-                </label>
-                <select 
-                  value={formData.category} 
-                  onChange={e => updateField('category', e.target.value)} 
-                  className="premium-bezel w-full px-3 py-2 bg-[#F8FAFC] text-xs font-semibold text-gray-900 focus:outline-none focus: focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
-                >
-                  {CARGO_CATEGORIES.map(c => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </select>
-              </div>
+          {/* Client Name */}
+          <div className="min-w-0">
+            <label htmlFor="field-client_name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Client Name <span className="text-rose-500 font-bold">*</span>
+            </label>
+            <input
+              id="field-client_name"
+              type="text"
+              value={formData.client_name}
+              onChange={e => updateField('client_name', e.target.value)}
+              placeholder="Enter client company/name"
+              className={inputClass(!!fieldErrors.client_name)}
+            />
+            {fieldErrors.client_name && (
+              <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                <AlertCircle size={12} /> {fieldErrors.client_name}
+              </p>
+            )}
+          </div>
 
+          {/* Client Code */}
+          <div className="min-w-0">
+            <label htmlFor="field-client_code" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Client Code
+            </label>
+            <input
+              id="field-client_code"
+              type="text"
+              value={formData.client_code}
+              readOnly
+              className={inputClass(false, true)}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ── 2. Three-Column Main Consignment Grid ────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        {/* ── COLUMN 1: Shipper Details ──────────────────────────────── */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden flex flex-col">
+          <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.indigo.tint, TONES.indigo.tintBorder)}>
+            <div className="flex items-center gap-2.5">
+              <IconChip icon={MapPin} tone="indigo" size="md" />
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Actual Scale Weight (kg) <span className="text-red-500">*</span>
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Shipper Details</h2>
+                <p className="text-[11px] text-[var(--text-subtle)]">Sender contact, pickup point & origin</p>
+              </div>
+            </div>
+            <Tag tone={TONES.indigo}>Origin</Tag>
+          </header>
+
+          <div className="p-4 space-y-3.5 flex-1">
+            {/* Origin & Port Code */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-sender_origin" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Origin City <span className="text-rose-500 font-bold">*</span>
                 </label>
-                <input 
-                  type="number" 
-                  step="0.1" 
-                  min="0.1" 
-                  required 
-                  value={formData.actual_weight} 
-                  onChange={e => updateField('actual_weight', e.target.value)} 
-                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
+                <input
+                  id="field-sender_origin"
+                  type="text"
+                  value={formData.sender_origin}
+                  onChange={e => updateField('sender_origin', e.target.value)}
+                  placeholder="e.g. MUMBAI"
+                  className={inputClass(!!fieldErrors.sender_origin)}
                 />
-                {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Dimensions (L × W × H cm) - Optional
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <input 
-                    type="number" 
-                    min="1" 
-                    placeholder="L" 
-                    value={formData.length} 
-                    onChange={e => updateField('length', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
-                  />
-                  <input 
-                    type="number" 
-                    min="1" 
-                    placeholder="W" 
-                    value={formData.width} 
-                    onChange={e => updateField('width', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
-                  />
-                  <input 
-                    type="number" 
-                    min="1" 
-                    placeholder="H" 
-                    value={formData.height} 
-                    onChange={e => updateField('height', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
-                  />
-                </div>
-                {volumetricWeight !== null && (
-                  <p className="text-[10px] font-semibold text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-md mt-1.5">
-                    Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at actual weight {formData.actual_weight} kg)
+                {fieldErrors.sender_origin && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_origin}
                   </p>
                 )}
               </div>
+              <div>
+                <label htmlFor="field-sender_origin_code" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Port Code
+                </label>
+                <input
+                  id="field-sender_origin_code"
+                  type="text"
+                  value={formData.sender_origin_code}
+                  onChange={e => updateField('sender_origin_code', e.target.value)}
+                  placeholder="e.g. BOM"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
 
-              {/* Carrier Selection List */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                    Available Carrier Services
-                  </label>
-                  {calculating && (
-                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
-                      <Loader2 size={10} className="animate-spin" /> Fetching rates...
-                    </span>
-                  )}
-                </div>
+            {/* Shipper Company Name */}
+            <div>
+              <label htmlFor="field-sender_company" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Shipper Company Name <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <input
+                id="field-sender_company"
+                type="text"
+                value={formData.sender_company}
+                onChange={e => updateField('sender_company', e.target.value)}
+                placeholder="Company or Business Name"
+                className={inputClass(!!fieldErrors.sender_company)}
+              />
+              {fieldErrors.sender_company && (
+                <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                  <AlertCircle size={12} /> {fieldErrors.sender_company}
+                </p>
+              )}
+            </div>
 
-                {calculating && options.length === 0 ? (
-                  <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
-                    <Loader2 className="animate-spin text-[#2C6E35] mb-2" size={24} />
-                    <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
-                  </div>
-                ) : options.length === 0 ? (
-                  <div className="py-6 text-center bg-amber-50/60 rounded-xl border border-amber-100 text-amber-800 font-semibold text-xs px-3">
-                    Enter destination & weight to fetch live carrier quotes.
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {options.map((opt, i) => {
-                      const isSelected = selectedOption?.courier_name === opt.courier_name && selectedOption?.service_name === opt.service_name;
-                      return (
-                        <div 
-                          key={i} 
-                          onClick={() => setSelectedOption(opt)}
-                          className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs' 
-                              : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
-                          }`}
-                        >
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <div className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
-                                {opt.courier_name}
-                                <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded">
-                                  {opt.service_name}
-                                </span>
-                                {opt.zone && (
-                                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
-                                    Z{opt.zone}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[10px] font-medium text-gray-500 mt-0.5">
-                                Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <div className="font-black text-sm text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>
-                              <div className="text-[9px] font-bold text-gray-400">Chargeable: {opt.chargeable_weight}kg</div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+            {/* Contact Person & Address 1 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-sender_name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Contact Person <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-sender_name"
+                  type="text"
+                  value={formData.sender_name}
+                  onChange={e => updateField('sender_name', e.target.value)}
+                  placeholder="Full contact name"
+                  className={inputClass(!!fieldErrors.sender_name)}
+                />
+                {fieldErrors.sender_name && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_name}
+                  </p>
                 )}
               </div>
-
-              {/* Summary & Confirm Button */}
-              {selectedOption && (
-                <div className="bg-[#EAF5EB] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
-                  <div>
-                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Carrier Selected</span>
-                    <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Total Payable</span>
-                    <div className="font-black text-base text-[#1A4A22]">₹{selectedOption.total.toFixed(0)}</div>
-                  </div>
-                </div>
-              )}
-
-              <button 
-                type="submit" 
-                disabled={loading || !selectedOption}
-                className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="animate-spin" size={16} /> Creating Booking...
-                  </>
-                ) : (
-                  <>
-                    <Check size={16} strokeWidth={3} /> Confirm & Dispatch Booking
-                  </>
+              <div>
+                <label htmlFor="field-sender_address" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Address Line 1 <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-sender_address"
+                  type="text"
+                  value={formData.sender_address}
+                  onChange={e => updateField('sender_address', e.target.value)}
+                  placeholder="Street / Building No."
+                  className={inputClass(!!fieldErrors.sender_address)}
+                />
+                {fieldErrors.sender_address && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_address}
+                  </p>
                 )}
-              </button>
+              </div>
             </div>
+
+            {/* Address Line 2 */}
+            <div>
+              <label htmlFor="field-sender_address_2" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Address Line 2 (Optional)
+              </label>
+              <input
+                id="field-sender_address_2"
+                type="text"
+                value={formData.sender_address_2}
+                onChange={e => updateField('sender_address_2', e.target.value)}
+                placeholder="Suite, Landmark, Area"
+                className={inputClass()}
+              />
+            </div>
+
+            {/* Pincode & City */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-sender_pincode" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  PIN Code <span className="text-rose-500 font-bold">*</span>
+                  {pincodeLoading && <span className="ml-1 text-[10px] text-blue-500 font-normal">Checking...</span>}
+                </label>
+                <input
+                  id="field-sender_pincode"
+                  type="text"
+                  value={formData.sender_pincode}
+                  onChange={e => updateField('sender_pincode', e.target.value)}
+                  placeholder="6-digit PIN"
+                  maxLength={6}
+                  className={inputClass(!!fieldErrors.sender_pincode || !!pincodeError)}
+                />
+                {pincodeSuccess && (
+                  <p className="mt-1 text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+                    <Check size={12} /> {pincodeSuccess}
+                  </p>
+                )}
+                {(fieldErrors.sender_pincode || pincodeError) && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_pincode || pincodeError}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-sender_city" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  City <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-sender_city"
+                  type="text"
+                  value={formData.sender_city}
+                  onChange={e => updateField('sender_city', e.target.value)}
+                  placeholder="City"
+                  className={inputClass(!!fieldErrors.sender_city)}
+                />
+                {fieldErrors.sender_city && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_city}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* State & Telephone */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-sender_state" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  State <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-sender_state"
+                  type="text"
+                  value={formData.sender_state}
+                  onChange={e => updateField('sender_state', e.target.value)}
+                  placeholder="e.g. Maharashtra"
+                  className={inputClass(!!fieldErrors.sender_state)}
+                />
+                {fieldErrors.sender_state && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_state}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-sender_telephone" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Telephone (Landline)
+                </label>
+                <input
+                  id="field-sender_telephone"
+                  type="text"
+                  value={formData.sender_telephone}
+                  onChange={e => updateField('sender_telephone', e.target.value)}
+                  placeholder="Office landline"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+
+            {/* Mobile No & Email */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-sender_phone" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Mobile No. <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-sender_phone"
+                  type="text"
+                  value={formData.sender_phone}
+                  onChange={e => updateField('sender_phone', e.target.value)}
+                  placeholder="10-digit mobile"
+                  className={inputClass(!!fieldErrors.sender_phone)}
+                />
+                {fieldErrors.sender_phone && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_phone}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-sender_email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  E-Mail
+                </label>
+                <input
+                  id="field-sender_email"
+                  type="email"
+                  value={formData.sender_email}
+                  onChange={e => updateField('sender_email', e.target.value)}
+                  placeholder="client@company.com"
+                  className={inputClass(!!fieldErrors.sender_email)}
+                />
+                {fieldErrors.sender_email && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.sender_email}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Country & IEC No */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Country
+                </label>
+                <input
+                  type="text"
+                  value="INDIA"
+                  readOnly
+                  className={inputClass(false, true)}
+                />
+              </div>
+              <div>
+                <label htmlFor="field-sender_iec_no" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  IEC No.
+                </label>
+                <input
+                  id="field-sender_iec_no"
+                  type="text"
+                  value={formData.sender_iec_no}
+                  onChange={e => updateField('sender_iec_no', e.target.value)}
+                  placeholder="10-digit IEC"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+
+            {/* Document Type & Document No */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-sender_document_type" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  KYC Doc Type
+                </label>
+                <select
+                  id="field-sender_document_type"
+                  value={formData.sender_document_type}
+                  onChange={e => updateField('sender_document_type', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="PAN">PAN Card</option>
+                  <option value="GSTIN">GSTIN Certificate</option>
+                  <option value="AADHAAR">Aadhaar Card</option>
+                  <option value="PASSPORT">Passport</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="field-sender_document_no" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Document No.
+                </label>
+                <input
+                  id="field-sender_document_no"
+                  type="text"
+                  value={formData.sender_document_no}
+                  onChange={e => updateField('sender_document_no', e.target.value)}
+                  placeholder="Doc identification #"
+                  className={inputClass()}
+                />
+              </div>
             </div>
           </div>
+        </section>
+
+        {/* ── COLUMN 2: Consignee Details ────────────────────────────── */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden flex flex-col">
+          <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.sky.tint, TONES.sky.tintBorder)}>
+            <div className="flex items-center gap-2.5">
+              <IconChip icon={Globe} tone="sky" size="md" />
+              <div>
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Consignee Details</h2>
+                <p className="text-[11px] text-[var(--text-subtle)]">Recipient address & international destination</p>
+              </div>
+            </div>
+            <Tag tone={TONES.sky}>Destination</Tag>
+          </header>
+
+          <div className="p-4 space-y-3.5 flex-1">
+            {/* Destination & Port Code */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-receiver_destination" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Destination City <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-receiver_destination"
+                  type="text"
+                  value={formData.receiver_destination}
+                  onChange={e => updateField('receiver_destination', e.target.value)}
+                  placeholder="e.g. NEW YORK"
+                  className={inputClass(!!fieldErrors.receiver_destination)}
+                />
+                {fieldErrors.receiver_destination && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_destination}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-receiver_destination_code" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Port Code
+                </label>
+                <input
+                  id="field-receiver_destination_code"
+                  type="text"
+                  value={formData.receiver_destination_code}
+                  onChange={e => updateField('receiver_destination_code', e.target.value)}
+                  placeholder="e.g. JFK"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+
+            {/* Consignee Company Name */}
+            <div>
+              <label htmlFor="field-receiver_company" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Consignee Company Name <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <input
+                id="field-receiver_company"
+                type="text"
+                value={formData.receiver_company}
+                onChange={e => updateField('receiver_company', e.target.value)}
+                placeholder="Company / Recipient Entity"
+                className={inputClass(!!fieldErrors.receiver_company)}
+              />
+              {fieldErrors.receiver_company && (
+                <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                  <AlertCircle size={12} /> {fieldErrors.receiver_company}
+                </p>
+              )}
+            </div>
+
+            {/* Contact Person & Address Line 1 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-receiver_name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Contact Person <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-receiver_name"
+                  type="text"
+                  value={formData.receiver_name}
+                  onChange={e => updateField('receiver_name', e.target.value)}
+                  placeholder="Recipient Contact Name"
+                  className={inputClass(!!fieldErrors.receiver_name)}
+                />
+                {fieldErrors.receiver_name && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_name}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-receiver_address" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Delivery Address 1 <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-receiver_address"
+                  type="text"
+                  value={formData.receiver_address}
+                  onChange={e => updateField('receiver_address', e.target.value)}
+                  placeholder="Street / Unit No."
+                  className={inputClass(!!fieldErrors.receiver_address)}
+                />
+                {fieldErrors.receiver_address && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_address}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Address Line 2 */}
+            <div>
+              <label htmlFor="field-receiver_address_2" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Address Line 2 (Optional)
+              </label>
+              <input
+                id="field-receiver_address_2"
+                type="text"
+                value={formData.receiver_address_2}
+                onChange={e => updateField('receiver_address_2', e.target.value)}
+                placeholder="Suite, Apt, Building"
+                className={inputClass()}
+              />
+            </div>
+
+            {/* Destination Country Select */}
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Destination Country <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <SearchableCountrySelect
+                value={formData.receiver_country}
+                onChange={handleCountryChange}
+                showPopularShortcuts={false}
+                error={fieldErrors.receiver_country}
+              />
+            </div>
+
+            {/* Postal Code & City */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-receiver_pincode" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Postal / ZIP Code <span className="text-rose-500 font-bold">*</span>
+                  {receiverPincodeLoading && <span className="ml-1 text-[10px] text-blue-500">Searching...</span>}
+                </label>
+                <input
+                  id="field-receiver_pincode"
+                  type="text"
+                  value={formData.receiver_pincode}
+                  onChange={e => updateField('receiver_pincode', e.target.value)}
+                  placeholder="Postal Code"
+                  className={inputClass(!!fieldErrors.receiver_pincode || !!receiverPincodeError)}
+                />
+                {receiverPincodeSuccess && (
+                  <p className="mt-1 text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+                    <Check size={12} /> {receiverPincodeSuccess}
+                  </p>
+                )}
+                {(fieldErrors.receiver_pincode || receiverPincodeError) && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_pincode || receiverPincodeError}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-receiver_city" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  City <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-receiver_city"
+                  type="text"
+                  value={formData.receiver_city}
+                  onChange={e => updateField('receiver_city', e.target.value)}
+                  placeholder="City"
+                  className={inputClass(!!fieldErrors.receiver_city)}
+                />
+                {fieldErrors.receiver_city && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_city}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* State & Telephone */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-receiver_state" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  State / Province <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-receiver_state"
+                  type="text"
+                  value={formData.receiver_state}
+                  onChange={e => updateField('receiver_state', e.target.value)}
+                  placeholder="State / Region"
+                  className={inputClass(!!fieldErrors.receiver_state)}
+                />
+                {fieldErrors.receiver_state && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_state}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-receiver_telephone" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Telephone (Landline)
+                </label>
+                <input
+                  id="field-receiver_telephone"
+                  type="text"
+                  value={formData.receiver_telephone}
+                  onChange={e => updateField('receiver_telephone', e.target.value)}
+                  placeholder="Local telephone"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+
+            {/* Mobile No & Email */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-receiver_phone" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Mobile No. <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-receiver_phone"
+                  type="text"
+                  value={formData.receiver_phone}
+                  onChange={e => updateField('receiver_phone', e.target.value)}
+                  placeholder={getPhonePlaceholder(formData.receiver_country)}
+                  className={inputClass(!!fieldErrors.receiver_phone)}
+                />
+                {fieldErrors.receiver_phone && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_phone}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-receiver_email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  E-Mail
+                </label>
+                <input
+                  id="field-receiver_email"
+                  type="email"
+                  value={formData.receiver_email}
+                  onChange={e => updateField('receiver_email', e.target.value)}
+                  placeholder="consignee@domain.com"
+                  className={inputClass(!!fieldErrors.receiver_email)}
+                />
+                {fieldErrors.receiver_email && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.receiver_email}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* IEC No & Document Type */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-receiver_document_type" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  ID Document Type
+                </label>
+                <select
+                  id="field-receiver_document_type"
+                  value={formData.receiver_document_type}
+                  onChange={e => updateField('receiver_document_type', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="PASSPORT">Passport</option>
+                  <option value="NATIONAL_ID">National ID / SSN</option>
+                  <option value="TAX_ID">Federal Tax ID / VAT</option>
+                  <option value="DRIVING_LICENSE">Driving License</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="field-receiver_document_no" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Document No.
+                </label>
+                <input
+                  id="field-receiver_document_no"
+                  type="text"
+                  value={formData.receiver_document_no}
+                  onChange={e => updateField('receiver_document_no', e.target.value)}
+                  placeholder="Tax/Passport #"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── COLUMN 3: Services & Rates Details ─────────────────────── */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden flex flex-col">
+          <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.amber.tint, TONES.amber.tintBorder)}>
+            <div className="flex items-center gap-2.5">
+              <IconChip icon={Zap} tone="amber" size="md" />
+              <div>
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Services & Rates</h2>
+                <p className="text-[11px] text-[var(--text-subtle)]">Commodity, carrier selection & billable weight</p>
+              </div>
+            </div>
+            <Tag tone={TONES.amber}>Tariffs</Tag>
+          </header>
+
+          <div className="p-4 space-y-3.5 flex-1">
+            {/* Cargo Product / Category */}
+            <div>
+              <label htmlFor="field-category" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Product Category <span className="text-rose-500 font-bold">*</span>
+              </label>
+              <select
+                id="field-category"
+                value={formData.category}
+                onChange={e => updateField('category', e.target.value)}
+                className={inputClass()}
+              >
+                {CARGO_CATEGORIES.map(cat => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Available Rates Selector */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="field-selectedOption" className="block text-xs font-medium text-[var(--text-secondary)]">
+                  Available Rates <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => calculateRates(false)}
+                  disabled={calculating}
+                  className="text-[11px] font-medium text-[var(--brand-hover)] dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw size={11} className={calculating ? 'animate-spin' : ''} />
+                  {calculating ? 'Fetching...' : 'Refresh'}
+                </button>
+              </div>
+
+              <div className="flex gap-2">
+                <select
+                  id="field-selectedOption"
+                  value={selectedOption ? `${selectedOption.courier_name}|${selectedOption.service_name}` : ''}
+                  onChange={e => {
+                    const [c, s] = e.target.value.split('|');
+                    const opt = options.find(o => o.courier_name === c && o.service_name === s);
+                    if (opt) {
+                      setSelectedOption(opt);
+                      if (fieldErrors.selectedOption) {
+                        setFieldErrors(prev => {
+                          const next = { ...prev };
+                          delete next.selectedOption;
+                          return next;
+                        });
+                      }
+                    }
+                  }}
+                  disabled={options.length === 0}
+                  className={inputClass(!!fieldErrors.selectedOption)}
+                >
+                  {options.length === 0 ? (
+                    <option value="">
+                      {calculating ? 'Calculating courier rates...' : 'No rates found (verify country & weight)'}
+                    </option>
+                  ) : (
+                    options.map((opt, i) => (
+                      <option key={i} value={`${opt.courier_name}|${opt.service_name}`}>
+                        {opt.courier_name} {opt.service_name} — ₹{opt.total.toLocaleString()}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+              {fieldErrors.selectedOption && (
+                <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                  <AlertCircle size={12} /> {fieldErrors.selectedOption}
+                </p>
+              )}
+            </div>
+
+            {/* Estimated Delivery Time */}
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                Estimated Delivery Time
+              </label>
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <Truck size={14} />
+                <span>
+                  {selectedOption ? `${selectedOption.estimated_days} (Business Days)` : 'Awaiting rate calculation...'}
+                </span>
+              </div>
+            </div>
+
+            {/* Shipment Declared Value & Currency */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label htmlFor="field-shipment_value" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Shipment Declared Value
+                </label>
+                <input
+                  id="field-shipment_value"
+                  type="number"
+                  value={formData.shipment_value}
+                  onChange={e => updateField('shipment_value', e.target.value)}
+                  placeholder="0.00"
+                  className={inputClass()}
+                />
+              </div>
+              <div>
+                <label htmlFor="field-shipment_currency" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Currency
+                </label>
+                <select
+                  id="field-shipment_currency"
+                  value={formData.shipment_currency}
+                  onChange={e => updateField('shipment_currency', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Pieces Count & Type */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="field-pieces" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Pieces <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-pieces"
+                  type="number"
+                  min="1"
+                  value={formData.pieces}
+                  onChange={e => updateField('pieces', e.target.value)}
+                  className={inputClass(!!fieldErrors.pieces)}
+                />
+                {fieldErrors.pieces && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.pieces}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="field-pieces_type" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Package Type
+                </label>
+                <select
+                  id="field-pieces_type"
+                  value={formData.pieces_type}
+                  onChange={e => updateField('pieces_type', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="DOX">DOX (Documents)</option>
+                  <option value="SPX">SPX (Sample Parcel)</option>
+                  <option value="BOX">BOX (Carton)</option>
+                  <option value="PAL">PAL (Pallet)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Actual Weight & Unit */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label htmlFor="field-actual_weight" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Actual Weight <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  id="field-actual_weight"
+                  type="number"
+                  step="0.01"
+                  min="0.05"
+                  value={formData.actual_weight}
+                  onChange={e => updateField('actual_weight', e.target.value)}
+                  placeholder="1.0"
+                  className={inputClass(!!fieldErrors.actual_weight)}
+                />
+                {fieldErrors.actual_weight && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.actual_weight}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Unit
+                </label>
+                <input
+                  type="text"
+                  value="Kgs"
+                  readOnly
+                  className={inputClass(false, true)}
+                />
+              </div>
+            </div>
+
+            {/* Volumetric Weight & Charge Weight */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Volumetric Wt (Kg)
+                </label>
+                <input
+                  type="text"
+                  value={mainVolumetricWeight}
+                  readOnly
+                  className={inputClass(false, true)}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Charge Weight (Kg) <span className="text-rose-500 font-bold">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={mainChargeWeight}
+                  readOnly
+                  className={cn(inputClass(false, true), 'font-bold text-[var(--brand-primary)]')}
+                />
+              </div>
+            </div>
+
+            {/* Additional Surcharges Checkboxes */}
+            <div className="pt-2 border-t border-[var(--border-default)] space-y-2">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Special Handling Surcharges
+              </span>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={formData.commercial}
+                    onChange={e => updateField('commercial', e.target.checked)}
+                    className="size-4 rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
+                  />
+                  <span>Commercial Cargo</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={formData.oda}
+                    onChange={e => updateField('oda', e.target.checked)}
+                    className="size-4 rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
+                  />
+                  <span>ODA (Out of Area)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={formData.medical_charges}
+                    onChange={e => updateField('medical_charges', e.target.checked)}
+                    className="size-4 rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
+                  />
+                  <span>Medical Inspection</span>
+                </label>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    
+                    onClick={() => calculateRates(false)}
+                    className="h-7 text-xs"
+                  >
+                    Rate Compare
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* ── 3. Pieces Details Panel (Interactive CRM Table) ──────────── */}
+      <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden">
+        <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.violet.tint, TONES.violet.tintBorder)}>
+          <div className="flex items-center gap-2.5">
+            <IconChip icon={Package} tone="violet" size="md" />
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Pieces Details (Multi-Box Entry)</h2>
+              <p className="text-[11px] text-[var(--text-subtle)]">Dimensional weight calculation for multi-piece shipments</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {piecesList.length > 0 && (
+              <Button
+                variant="outline"
+                
+                onClick={handleApplyPiecesTotal}
+                className="h-7 text-xs gap-1"
+                title="Update main actual weight with sum of pieces"
+              >
+                Apply Totals to Weight
+              </Button>
+            )}
+            <Tag tone={TONES.violet}>{piecesList.length} Pieces Added</Tag>
+          </div>
+        </header>
+
+        <div className="p-4 overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-[var(--bg-surface)] text-[var(--text-secondary)] border-b border-[var(--border-default)] text-[11px] font-semibold uppercase tracking-wider">
+                <th className="py-2.5 px-3">Child AWB</th>
+                <th className="py-2.5 px-3">Act Weight (Kg)</th>
+                <th className="py-2.5 px-3">Pieces</th>
+                <th className="py-2.5 px-3">Length (cm)</th>
+                <th className="py-2.5 px-3">Breadth (cm)</th>
+                <th className="py-2.5 px-3">Height (cm)</th>
+                <th className="py-2.5 px-3">Vol Wt (Kg)</th>
+                <th className="py-2.5 px-3">Charge Wt (Kg)</th>
+                <th className="py-2.5 px-3 text-center w-16">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Entry Row */}
+              <tr className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]/50">
+                <td className="p-2">
+                  <input
+                    type="text"
+                    value={newPiece.childAwb}
+                    onChange={e => handlePieceDimensionChange('childAwb', e.target.value)}
+                    placeholder="AWB-001"
+                    className="w-full text-xs rounded border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 focus:outline-none focus:border-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={newPiece.actualWeight}
+                    onChange={e => handlePieceDimensionChange('actualWeight', e.target.value)}
+                    placeholder="1.0"
+                    className="w-full text-xs rounded border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 focus:outline-none focus:border-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="number"
+                    min="1"
+                    value={newPiece.pieces}
+                    onChange={e => handlePieceDimensionChange('pieces', e.target.value)}
+                    placeholder="1"
+                    className="w-full text-xs rounded border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 focus:outline-none focus:border-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="number"
+                    value={newPiece.length}
+                    onChange={e => handlePieceDimensionChange('length', e.target.value)}
+                    placeholder="L"
+                    className="w-full text-xs rounded border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 focus:outline-none focus:border-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="number"
+                    value={newPiece.width}
+                    onChange={e => handlePieceDimensionChange('width', e.target.value)}
+                    placeholder="W"
+                    className="w-full text-xs rounded border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 focus:outline-none focus:border-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="number"
+                    value={newPiece.height}
+                    onChange={e => handlePieceDimensionChange('height', e.target.value)}
+                    placeholder="H"
+                    className="w-full text-xs rounded border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 focus:outline-none focus:border-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="text"
+                    value={newPiece.volumetricWeight}
+                    readOnly
+                    className="w-full text-xs rounded border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-center text-[var(--text-muted)]"
+                  />
+                </td>
+                <td className="p-2">
+                  <input
+                    type="text"
+                    value={newPiece.chargeWeight}
+                    readOnly
+                    className="w-full text-xs rounded border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-center font-bold text-[var(--brand-primary)]"
+                  />
+                </td>
+                <td className="p-2 text-center">
+                  <Button
+                    type="button"
+                    
+                    variant="primary"
+                    onClick={handleAddPiece}
+                    className="h-7 text-xs px-2 gap-1"
+                  >
+                    <Plus size={12} /> Add
+                  </Button>
+                </td>
+              </tr>
+
+              {/* Added Pieces List */}
+              {piecesList.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-6 text-center text-xs text-[var(--text-muted)]">
+                    No custom child pieces added yet. Default single package configuration is active above.
+                  </td>
+                </tr>
+              ) : (
+                piecesList.map((piece, idx) => (
+                  <tr key={idx} className="border-b border-[var(--border-default)] hover:bg-[var(--bg-hover)] transition-colors">
+                    <td className="py-2.5 px-3 font-mono">{piece.childAwb || `AWB-${idx + 1}`}</td>
+                    <td className="py-2.5 px-3">{piece.actualWeight} Kg</td>
+                    <td className="py-2.5 px-3">{piece.pieces}</td>
+                    <td className="py-2.5 px-3">{piece.length || '-'}</td>
+                    <td className="py-2.5 px-3">{piece.width || '-'}</td>
+                    <td className="py-2.5 px-3">{piece.height || '-'}</td>
+                    <td className="py-2.5 px-3 font-mono text-[var(--text-subtle)]">{piece.volumetricWeight} Kg</td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--brand-primary)]">{piece.chargeWeight} Kg</td>
+                    <td className="py-2.5 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePiece(idx)}
+                        className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                        title="Delete piece"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* ── 4. Manifest GST & Commercial Performa (Collapsible Panel) ── */}
+      <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden">
+        <header
+          onClick={() => setShowManifestSection(!showManifestSection)}
+          className={cn('px-4 py-3 border-b flex items-center justify-between cursor-pointer select-none', TONES.slate.tint, TONES.slate.tintBorder)}
+        >
+          <div className="flex items-center gap-2.5">
+            <IconChip icon={Receipt} tone="slate" size="md" />
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Manifest & Customs GST Detail</h2>
+              <p className="text-[11px] text-[var(--text-subtle)]">CSB export category, commercial invoice & performa list</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Tag tone={TONES.slate}>{formData.csb_type}</Tag>
+            {showManifestSection ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </div>
+        </header>
+
+        {showManifestSection && (
+          <div className="p-4 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">CSB Type</label>
+                <select
+                  value={formData.csb_type}
+                  onChange={e => updateField('csb_type', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="CSB 4">CSB 4 (Documents/Gift)</option>
+                  <option value="CSB 5">CSB 5 (Commercial Export)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Invoice Date</label>
+                <input
+                  type="date"
+                  value={formData.invoice_date}
+                  onChange={e => updateField('invoice_date', e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Term of Invoice</label>
+                <select
+                  value={formData.term_of_invoice}
+                  onChange={e => updateField('term_of_invoice', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="FOB">FOB</option>
+                  <option value="CIF">CIF</option>
+                  <option value="C&F">C&F</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Department No.</label>
+                <input
+                  type="text"
+                  value={formData.department_no}
+                  onChange={e => updateField('department_no', e.target.value)}
+                  placeholder="Dept ID"
+                  className={inputClass()}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">GST Invoice?</label>
+                <div className="flex rounded-lg border border-[var(--border-default)] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => updateField('gst_invoice', true)}
+                    className={cn(
+                      'flex-1 py-1.5 text-xs font-semibold transition-colors',
+                      formData.gst_invoice ? 'bg-[var(--brand-primary)] text-white' : 'bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    )}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateField('gst_invoice', false)}
+                    className={cn(
+                      'flex-1 py-1.5 text-xs font-semibold transition-colors',
+                      !formData.gst_invoice ? 'bg-[var(--brand-primary)] text-white' : 'bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    )}
+                  >
+                    No
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Invoice No.</label>
+                <input
+                  type="text"
+                  value={formData.invoice_no}
+                  onChange={e => updateField('invoice_no', e.target.value)}
+                  placeholder="INV-XXXX"
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Export Reason</label>
+                <select
+                  value={formData.export_reason}
+                  onChange={e => updateField('export_reason', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="UNSOLICITED GIFT - NOT FOR SALE">UNSOLICITED GIFT - NOT FOR SALE</option>
+                  <option value="COMMERCIAL SAMPLES">COMMERCIAL SAMPLES</option>
+                  <option value="SALE OF GOODS">SALE OF GOODS</option>
+                  <option value="RETURN FOR REPAIR">RETURN FOR REPAIR</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Invoice Format</label>
+                <select
+                  value={formData.format}
+                  onChange={e => updateField('format', e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="STANDARD">STANDARD DECLARATION</option>
+                  <option value="CUSTOMS_FORM_12B">CUSTOMS FORM 12B (PHARMA)</option>
+                  <option value="ANNEXURE_A">ANNEXURE A (COMMERCIAL)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Performa Items Table */}
+            <div className="pt-2 border-t border-[var(--border-default)]">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                Customs Performa Item List
+              </span>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[var(--bg-surface)] text-[var(--text-secondary)] border-b border-[var(--border-default)] text-[11px] font-semibold">
+                      <th className="py-2 px-2.5">Box</th>
+                      <th className="py-2 px-2.5">Pkg</th>
+                      <th className="py-2 px-2.5">Description</th>
+                      <th className="py-2 px-2.5">HS Code</th>
+                      <th className="py-2 px-2.5">Qty</th>
+                      <th className="py-2 px-2.5">Weight</th>
+                      <th className="py-2 px-2.5">Unit</th>
+                      <th className="py-2 px-2.5">Rate</th>
+                      <th className="py-2 px-2.5">Amount</th>
+                      <th className="py-2 px-2.5">IGST %</th>
+                      <th className="py-2 px-2.5">IGST Amt</th>
+                      <th className="py-2 px-2.5 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]/50">
+                      <td className="p-1"><input type="text" value={newPerforma.boxNo} onChange={e => handlePerformaChange('boxNo', e.target.value)} className="w-12 text-xs rounded border border-[var(--border-default)] px-1.5 py-1" /></td>
+                      <td className="p-1"><input type="text" value={newPerforma.package} onChange={e => handlePerformaChange('package', e.target.value)} className="w-16 text-xs rounded border border-[var(--border-default)] px-1.5 py-1" /></td>
+                      <td className="p-1"><input type="text" value={newPerforma.description} onChange={e => handlePerformaChange('description', e.target.value)} placeholder="Description" className="w-32 text-xs rounded border border-[var(--border-default)] px-1.5 py-1" /></td>
+                      <td className="p-1"><input type="text" value={newPerforma.hsCode} onChange={e => handlePerformaChange('hsCode', e.target.value)} placeholder="HS Code" className="w-20 text-xs rounded border border-[var(--border-default)] px-1.5 py-1" /></td>
+                      <td className="p-1"><input type="number" value={newPerforma.quantity} onChange={e => handlePerformaChange('quantity', e.target.value)} className="w-14 text-xs rounded border border-[var(--border-default)] px-1.5 py-1 text-right" /></td>
+                      <td className="p-1"><input type="number" value={newPerforma.weight} onChange={e => handlePerformaChange('weight', e.target.value)} className="w-14 text-xs rounded border border-[var(--border-default)] px-1.5 py-1 text-right" /></td>
+                      <td className="p-1"><span className="text-xs px-2 text-[var(--text-muted)]">PCS</span></td>
+                      <td className="p-1"><input type="number" value={newPerforma.rate} onChange={e => handlePerformaChange('rate', e.target.value)} className="w-16 text-xs rounded border border-[var(--border-default)] px-1.5 py-1 text-right" /></td>
+                      <td className="p-1"><span className="text-xs px-2 font-mono">{newPerforma.amount}</span></td>
+                      <td className="p-1"><input type="number" value={newPerforma.igstPercent} onChange={e => handlePerformaChange('igstPercent', e.target.value)} className="w-14 text-xs rounded border border-[var(--border-default)] px-1.5 py-1 text-right" /></td>
+                      <td className="p-1"><span className="text-xs px-2 font-mono">{newPerforma.igstAmount}</span></td>
+                      <td className="p-1 text-center">
+                        <Button type="button"  variant="primary" onClick={handleAddPerforma} className="h-6 text-xs px-2">
+                          Add
+                        </Button>
+                      </td>
+                    </tr>
+                    {performaList.map((perf, idx) => (
+                      <tr key={idx} className="border-b border-[var(--border-default)] hover:bg-[var(--bg-hover)]">
+                        <td className="py-2 px-2.5 font-mono">{perf.boxNo}</td>
+                        <td className="py-2 px-2.5">{perf.package}</td>
+                        <td className="py-2 px-2.5">{perf.description}</td>
+                        <td className="py-2 px-2.5 font-mono">{perf.hsCode || '-'}</td>
+                        <td className="py-2 px-2.5 text-right">{perf.quantity}</td>
+                        <td className="py-2 px-2.5 text-right">{perf.weight}</td>
+                        <td className="py-2 px-2.5">{perf.unit}</td>
+                        <td className="py-2 px-2.5 text-right">₹{perf.rate}</td>
+                        <td className="py-2 px-2.5 font-mono font-semibold text-right">₹{perf.amount}</td>
+                        <td className="py-2 px-2.5 text-right">{perf.igstPercent}%</td>
+                        <td className="py-2 px-2.5 font-mono text-right">₹{perf.igstAmount}</td>
+                        <td className="py-2 px-2.5 text-center">
+                          <button type="button" onClick={() => handleRemovePerforma(idx)} className="text-rose-500 hover:text-rose-700">
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ── 5. Billing & Charge Details (Collapsible Panel) ─────────── */}
+      <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden">
+        <header
+          onClick={() => setShowChargeSection(!showChargeSection)}
+          className={cn('px-4 py-3 border-b flex items-center justify-between cursor-pointer select-none', TONES.teal.tint, TONES.teal.tintBorder)}
+        >
+          <div className="flex items-center gap-2.5">
+            <IconChip icon={DollarSign} tone="teal" size="md" />
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Billing & Charge Details</h2>
+              <p className="text-[11px] text-[var(--text-subtle)]">Customer invoice breakdown, tax schedule and total billed amount</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Tag tone={TONES.teal}>
+              Total: ₹{selectedOption?.total || '0.00'}
+            </Tag>
+            {showChargeSection ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </div>
+        </header>
+
+        {showChargeSection && (
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Contract Charges</label>
+              <input
+                type="text"
+                value={formData.contract_charges}
+                onChange={e => updateField('contract_charges', e.target.value)}
+                className={inputClass()}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Other Charges</label>
+              <input
+                type="text"
+                value={formData.other_charges}
+                onChange={e => updateField('other_charges', e.target.value)}
+                className={inputClass()}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Surcharge</label>
+              <input
+                type="text"
+                value={formData.surcharge}
+                onChange={e => updateField('surcharge', e.target.value)}
+                className={inputClass()}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">IGST (18%)</label>
+              <input
+                type="text"
+                value={formData.igst}
+                onChange={e => updateField('igst', e.target.value)}
+                className={inputClass()}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">CGST / SGST</label>
+              <input
+                type="text"
+                value={formData.cgst}
+                onChange={e => updateField('cgst', e.target.value)}
+                className={inputClass()}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Base Carrier Fee</label>
+              <input
+                type="text"
+                value={`₹${selectedOption?.base_rate || '0.00'}`}
+                readOnly
+                className={inputClass(false, true)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Total Amount</label>
+              <input
+                type="text"
+                value={`₹${selectedOption?.total || '0.00'}`}
+                readOnly
+                className={cn(inputClass(false, true), 'font-bold text-[var(--brand-primary)] text-sm')}
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ── 6. Shipment Dispatch & Special Instructions Panel ─────────── */}
+      <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden">
+        <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.brand.tint, TONES.brand.tintBorder)}>
+          <div className="flex items-center gap-2.5">
+            <IconChip icon={Truck} tone="brand" size="md" />
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Shipment Finalization & Handling</h2>
+              <p className="text-[11px] text-[var(--text-subtle)]">Payment mode, reference tracking numbers and operational directives</p>
+            </div>
+          </div>
+          <Tag tone={TONES.brand}>Ready to Dispatch</Tag>
+        </header>
+
+        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Payment Type <span className="text-rose-500 font-bold">*</span>
+            </label>
+            <select
+              value={formData.payment_type}
+              onChange={e => updateField('payment_type', e.target.value)}
+              className={inputClass()}
+            >
+              <option value="CASH (SOA)">CASH ON PICKUP (SOA)</option>
+              <option value="CREDIT">MONTHLY CREDIT ACCOUNT</option>
+              <option value="PREPAID">PREPAID ONLINE</option>
+            </select>
           </div>
 
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Customer Reference No.
+            </label>
+            <input
+              type="text"
+              value={formData.reference_no}
+              onChange={e => updateField('reference_no', e.target.value)}
+              placeholder="e.g. PO-98421 / REF-001"
+              className={inputClass()}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Goods Content Summary
+            </label>
+            <input
+              type="text"
+              value={formData.content}
+              onChange={e => updateField('content', e.target.value)}
+              placeholder="e.g. Commercial documents"
+              className={inputClass()}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+              Special Handling Directives
+            </label>
+            <input
+              type="text"
+              value={formData.instruction}
+              onChange={e => updateField('instruction', e.target.value)}
+              placeholder="e.g. Fragile, Urgent delivery"
+              className={inputClass()}
+            />
+          </div>
         </div>
-      </form>
+      </section>
+
+      {/* ── Bottom Validation Error Banner (if any) ─────────────────── */}
+      {validationError && (
+        <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-4 text-rose-800 dark:text-rose-200 shadow-xs flex items-center justify-between gap-3 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle size={18} className="text-rose-600 dark:text-rose-400 shrink-0" />
+            <p className="text-xs font-medium">{validationError}</p>
+          </div>
+          <Button
+            variant="outline"
+            
+            onClick={() => {
+              const firstKey = Object.keys(fieldErrors)[0];
+              if (firstKey) {
+                const el = document.getElementById(`field-${firstKey}`);
+                el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el?.focus?.();
+              }
+            }}
+            className="text-xs shrink-0"
+          >
+            Go to First Error
+          </Button>
+        </div>
+      )}
+
+      {/* ── Footer Actions Bar ──────────────────────────────────────── */}
+      <footer className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]/90 backdrop-blur-md shadow-lg">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-emerald-500" />
+            AWB Desk: <strong className="text-[var(--text-primary)]">{formData.client_code}</strong>
+          </span>
+          <span>Manifest No: <strong className="text-[var(--text-primary)]">0</strong></span>
+          <span>
+            Tariff Rate:{' '}
+            <strong className="text-emerald-600">
+              {selectedOption ? `₹${selectedOption.total} (${selectedOption.courier_name})` : 'Unselected'}
+            </strong>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleResetForm}
+            className="gap-1.5"
+          >
+            <RefreshCw size={14} /> Clear Form
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleBookingSubmit}
+            disabled={loading}
+            className="gap-2 px-6 shadow-sm"
+          >
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+            {loading ? 'Creating Consignment...' : 'Save & Dispatch Booking'}
+          </Button>
+        </div>
+      </footer>
     </div>
   );
 }
 
 export default function CreateBookingSection() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-gray-500 font-semibold">Loading booking console...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-12 text-center">
+          <Loader2 className="size-8 animate-spin mx-auto text-emerald-600 mb-2" />
+          <p className="text-xs text-[var(--text-muted)]">Loading booking terminal...</p>
+        </div>
+      }
+    >
       <CreateBookingInner />
     </Suspense>
   );
 }
-

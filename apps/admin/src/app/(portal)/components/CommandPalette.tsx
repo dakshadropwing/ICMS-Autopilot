@@ -33,7 +33,6 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
   { label: 'Shipments', href: '/shipments', group: 'Operations', roles: ['operations', 'finance'] },
   { label: 'New Booking', href: '/booking', group: 'Operations', roles: ['operations'] },
   { label: 'Pickup Executives', href: '/pickup-executives', group: 'Operations', roles: ['operations'] },
-  { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations', roles: ['operations'] },
   { label: 'Tracking', href: '/tracking', group: 'Operations', roles: ['operations'] },
   { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations', roles: ['operations'] },
   { label: 'Field Operations', href: '/delivery', group: 'Operations', roles: ['operations', 'pickup_executive', 'driver'] },
@@ -144,7 +143,7 @@ export default function CommandPalette() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl bg-white"
+        className="w-full max-w-xl overflow-hidden rounded-xl bg-[var(--bg-card)]"
         style={{ boxShadow: 'var(--shadow-elevated)' }}
         onClick={e => e.stopPropagation()}
       >

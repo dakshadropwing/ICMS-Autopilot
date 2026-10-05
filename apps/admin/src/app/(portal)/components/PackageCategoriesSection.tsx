@@ -89,19 +89,19 @@ export default function PackageCategoriesSection() {
         }
       />
       
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="table-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-700">
-            <thead className="bg-gray-50/50 border-b border-gray-200 text-xs text-gray-500 uppercase tracking-wider">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-6 py-4 font-semibold">Code / Label</th>
-                <th className="px-6 py-4 font-semibold">Description</th>
-                <th className="px-6 py-4 font-semibold">Flags</th>
-                <th className="px-6 py-4 font-semibold">Status</th>
-                <th className="px-6 py-4 font-semibold text-right">Actions</th>
+                <th>Code / Label</th>
+                <th>Description</th>
+                <th>Flags</th>
+                <th>Status</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-gray-400">Loading categories...</td>
@@ -111,7 +111,7 @@ export default function PackageCategoriesSection() {
                   <td colSpan={5} className="px-6 py-12 text-center text-gray-400">No categories found. Add one above.</td>
                 </tr>
               ) : categories.map((cat) => (
-                <tr key={cat.id} className="hover:bg-gray-50/50 transition-colors group">
+                <tr key={cat.id}>
                   <td className="px-6 py-4">
                     <div className="font-semibold text-gray-900">{cat.label}</div>
                     <div className="text-xs text-gray-500 font-mono mt-0.5">{cat.code}</div>

@@ -251,7 +251,7 @@ export default function ManifestSection() {
               <button
                 onClick={handlePrint}
                 disabled={selectedShipments.length === 0}
-                className="btn-outline flex items-center gap-1.5 text-xs font-bold text-slate-800 border-slate-300 hover:bg-slate-100 px-3.5 py-2 shadow-2xs"
+                className="btn-outline flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] px-3.5 py-2 shadow-2xs"
               >
                 <Printer size={15} />
                 Print Manifest
@@ -288,13 +288,13 @@ export default function ManifestSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {/* Carrier Filter */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
                 Carrier / Co-Loader
               </label>
               <select
                 value={carrier}
                 onChange={(e) => setCarrier(e.target.value)}
-                className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500"
+                className="w-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:border-blue-500"
               >
                 {CARRIER_OPTIONS.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -306,45 +306,45 @@ export default function ManifestSection() {
 
             {/* From Date */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
                 From Date
               </label>
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Calendar size={13} className="text-slate-400" />
+              <div className="flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl px-2.5 py-1.5">
+                <Calendar size={13} className="text-[var(--text-muted)]" />
                 <input
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="w-full text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+                  className="w-full text-xs font-bold text-[var(--text-primary)] bg-transparent outline-none cursor-pointer"
                 />
               </div>
             </div>
 
             {/* To Date */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
                 To Date
               </label>
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Calendar size={13} className="text-slate-400" />
+              <div className="flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl px-2.5 py-1.5">
+                <Calendar size={13} className="text-[var(--text-muted)]" />
                 <input
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="w-full text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+                  className="w-full text-xs font-bold text-[var(--text-primary)] bg-transparent outline-none cursor-pointer"
                 />
               </div>
             </div>
 
             {/* Status Filter */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
                 Status
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500"
+                className="w-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:border-blue-500"
               >
                 <option value="ALL">All Dispatchable</option>
                 <option value="booked">Booked</option>
@@ -356,17 +356,17 @@ export default function ManifestSection() {
 
             {/* Search Input */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
                 Search
               </label>
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Search size={13} className="text-slate-400" />
+              <div className="flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl px-2.5 py-1.5">
+                <Search size={13} className="text-[var(--text-muted)]" />
                 <input
                   type="text"
                   placeholder="AWB, Receiver, City, ISO..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full text-xs text-slate-800 bg-transparent outline-none placeholder:text-slate-400"
+                  className="w-full text-xs text-[var(--text-primary)] bg-transparent outline-none placeholder:text-[var(--text-muted)]"
                 />
               </div>
             </div>
@@ -381,56 +381,56 @@ export default function ManifestSection() {
                 <UserCheck size={15} className="text-blue-600" />
                 Manifest Header &amp; Sign-off Information
               </h4>
-              <span className="text-[11px] text-slate-400 italic">
+              <span className="text-[11px] text-[var(--text-muted)] italic">
                 * These values format the top header boxes on the printed/downloaded dispatch manifest.
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Manifest Number:</label>
+                <label className="font-semibold text-[var(--text-secondary)] block mb-1">Manifest Number:</label>
                 <input
                   type="text"
                   value={manifestNo}
                   onChange={(e) => setManifestNo(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold"
+                  className="w-full border border-[var(--border-soft)] rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Manifest Date:</label>
+                <label className="font-semibold text-[var(--text-secondary)] block mb-1">Manifest Date:</label>
                 <input
                   type="text"
                   value={manifestDate}
                   onChange={(e) => setManifestDate(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                  className="w-full border border-[var(--border-soft)] rounded-lg px-2.5 py-1.5 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Company / Hub Name:</label>
+                <label className="font-semibold text-[var(--text-secondary)] block mb-1">Company / Hub Name:</label>
                 <input
                   type="text"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                  className="w-full border border-[var(--border-soft)] rounded-lg px-2.5 py-1.5 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Dispatched By Staff:</label>
+                <label className="font-semibold text-[var(--text-secondary)] block mb-1">Dispatched By Staff:</label>
                 <input
                   type="text"
                   placeholder="e.g. Arun Prakash / Ops Lead"
                   value={manifestStaffName}
                   onChange={(e) => setManifestStaffName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                  className="w-full border border-[var(--border-soft)] rounded-lg px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
             <div>
-              <label className="font-semibold text-slate-700 block mb-1 text-xs">Company / Hub Address:</label>
+              <label className="font-semibold text-[var(--text-secondary)] block mb-1 text-xs">Company / Hub Address:</label>
               <input
                 type="text"
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
-                className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                className="w-full border border-[var(--border-soft)] rounded-lg px-2.5 py-1.5 text-xs"
               />
             </div>
           </div>
@@ -439,37 +439,37 @@ export default function ManifestSection() {
         {/* Aggregate KPI Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-[var(--text-muted)] font-bold block uppercase tracking-wider text-[10px]">
               Selected Shipments
             </span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-slate-900">{stats.count}</span>
-              <span className="text-slate-400 font-medium text-[11px]">/ {shipments.length} total</span>
+              <span className="text-xl font-black text-[var(--text-primary)]">{stats.count}</span>
+              <span className="text-[var(--text-muted)] font-medium text-[11px]">/ {shipments.length} total</span>
             </div>
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-[var(--text-muted)] font-bold block uppercase tracking-wider text-[10px]">
               Total Packages / Pcs
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-blue-700">{stats.totalPcs}</span>
-              <span className="text-slate-400 font-medium text-[11px]">boxes</span>
+              <span className="text-[var(--text-muted)] font-medium text-[11px]">boxes</span>
             </div>
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-[var(--text-muted)] font-bold block uppercase tracking-wider text-[10px]">
               Total Weight
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-emerald-700">{stats.totalWeight.toFixed(3)}</span>
-              <span className="text-slate-400 font-medium text-[11px]">kg</span>
+              <span className="text-[var(--text-muted)] font-medium text-[11px]">kg</span>
             </div>
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-[var(--text-muted)] font-bold block uppercase tracking-wider text-[10px]">
               Total Amount
             </span>
             <div className="flex items-baseline gap-2 mt-1">
@@ -478,23 +478,23 @@ export default function ManifestSection() {
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-[var(--text-muted)] font-bold block uppercase tracking-wider text-[10px]">
               Destination Countries
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-indigo-700">{stats.uniqueDestinations}</span>
-              <span className="text-slate-400 font-medium text-[11px]">unique</span>
+              <span className="text-[var(--text-muted)] font-medium text-[11px]">unique</span>
             </div>
           </div>
         </div>
 
         {/* View Toggle Bar */}
-        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+        <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-2">
+          <div className="flex items-center gap-1 bg-[var(--bg-surface-hover)] p-1 rounded-xl">
             <button
               onClick={() => setViewMode('both')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'both' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'both' ? 'bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Split View (Selection &amp; Sheet)
@@ -502,7 +502,7 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('table')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'table' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'table' ? 'bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Shipment Candidates ({shipments.length})
@@ -510,53 +510,53 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('sheet')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'sheet' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'sheet' ? 'bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Official Sheet Preview
             </button>
           </div>
 
-          <div className="text-xs text-slate-500 font-medium">
-            Showing <b className="text-slate-900">{selectedShipments.length}</b> included in current manifest
+          <div className="text-xs text-[var(--text-muted)] font-medium">
+            Showing <b className="text-[var(--text-primary)]">{selectedShipments.length}</b> included in current manifest
           </div>
         </div>
 
         {/* Candidate Shipments Selector Table */}
         {(viewMode === 'both' || viewMode === 'table') && (
           <div className="premium-bezel overflow-hidden">
-            <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div className="p-3 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleToggleSelectAll}
-                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600"
+                  className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)] hover:text-blue-600"
                 >
                   {selectedIds.size === shipments.length && shipments.length > 0 ? (
                     <CheckSquare size={16} className="text-blue-600" />
                   ) : (
-                    <Square size={16} className="text-slate-400" />
+                    <Square size={16} className="text-[var(--text-muted)]" />
                   )}
                   Select All ({shipments.length})
                 </button>
               </div>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-[var(--text-muted)]">
                 Tick/untick boxes to include or exclude parcels from this carrier handover.
               </span>
             </div>
 
             {loading ? (
-              <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2">
+              <div className="py-12 text-center text-xs text-[var(--text-muted)] flex flex-col items-center justify-center gap-2">
                 <RefreshCw size={20} className="animate-spin text-blue-600" />
                 Loading dispatchable shipments...
               </div>
             ) : shipments.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400">
+              <div className="py-12 text-center text-xs text-[var(--text-muted)]">
                 No shipments found matching the selected carrier and date criteria.
               </div>
             ) : (
               <div className="overflow-x-auto max-h-[380px]">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200">
+                  <thead className="bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] sticky top-0 z-10 border-b border-[var(--border-soft)]">
                     <tr>
                       <th className="p-2.5 w-10 text-center"></th>
                       <th className="p-2.5 w-12 text-center">#</th>
@@ -580,7 +580,7 @@ export default function ManifestSection() {
                           key={s.id}
                           onClick={() => handleToggleSelect(s.id)}
                           className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-slate-50'
+                            isSelected ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-[var(--bg-surface)]'
                           }`}
                         >
                           <td className="p-2.5 text-center" onClick={(e) => e.stopPropagation()}>
@@ -591,12 +591,12 @@ export default function ManifestSection() {
                               className="rounded cursor-pointer accent-blue-600"
                             />
                           </td>
-                          <td className="p-2.5 text-center text-slate-500 font-semibold">{idx + 1}</td>
+                          <td className="p-2.5 text-center text-[var(--text-muted)] font-semibold">{idx + 1}</td>
                           <td className="p-2.5 font-mono font-bold text-blue-700">{s.awb}</td>
-                          <td className="p-2.5 font-semibold text-slate-900 truncate max-w-[150px]">
+                          <td className="p-2.5 font-semibold text-[var(--text-primary)] truncate max-w-[150px]">
                             {s.consignee}
                           </td>
-                          <td className="p-2.5 text-slate-600 truncate max-w-[140px]">
+                          <td className="p-2.5 text-[var(--text-secondary)] truncate max-w-[140px]">
                             {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
                           </td>
                           <td className="p-2.5 text-center">
@@ -604,21 +604,21 @@ export default function ManifestSection() {
                               {s.destination}
                             </span>
                           </td>
-                          <td className="p-2.5 font-medium text-slate-700">{s.service}</td>
-                          <td className="p-2.5 text-right font-medium text-slate-800">
+                          <td className="p-2.5 font-medium text-[var(--text-secondary)]">{s.service}</td>
+                          <td className="p-2.5 text-right font-medium text-[var(--text-primary)]">
                             {s.actual_weight.toFixed(3)}
                           </td>
-                          <td className="p-2.5 text-center font-mono text-[11px] text-slate-600">
+                          <td className="p-2.5 text-center font-mono text-[11px] text-[var(--text-secondary)]">
                             {s.length && s.width && s.height ? `[${s.length}x${s.width}x${s.height}]` : '—'}
                           </td>
-                          <td className="p-2.5 text-right font-bold text-slate-900">
+                          <td className="p-2.5 text-right font-bold text-[var(--text-primary)]">
                             {s.chargeable_weight.toFixed(3)}
                           </td>
                           <td className="p-2.5 text-right font-bold text-emerald-700">
                             ₹{(s.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </td>
                           <td className="p-2.5 text-center">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-surface-hover)] text-[var(--text-secondary)]">
                               {s.status}
                             </span>
                           </td>
@@ -639,11 +639,11 @@ export default function ManifestSection() {
       {(viewMode === 'both' || viewMode === 'sheet') && (
         <div
           id="uniex-dispatch-manifest-sheet"
-          className="bg-white border-2 border-black rounded-xs p-6 shadow-md max-w-[1050px] mx-auto text-black font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
+          className="bg-[var(--bg-card)] border-2 border-black rounded-xs p-6 shadow-md max-w-[1050px] mx-auto text-black font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
           style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
         >
           {/* 1. Centered Title Banner */}
-          <div className="border border-black py-1 px-4 text-center font-black text-sm tracking-wider uppercase bg-white">
+          <div className="border border-black py-1 px-4 text-center font-black text-sm tracking-wider uppercase bg-[var(--bg-card)]">
             DISPATCH MANIFEST
           </div>
 
@@ -652,7 +652,7 @@ export default function ManifestSection() {
             {/* Left Header */}
             <div>
               <h2 className="text-xl font-black uppercase tracking-tight leading-tight">{companyName}</h2>
-              <p className="text-[11px] font-semibold text-slate-800 mt-1 max-w-[440px] leading-tight">
+              <p className="text-[11px] font-semibold text-[var(--text-primary)] mt-1 max-w-[440px] leading-tight">
                 {companyAddress}
               </p>
             </div>
@@ -679,7 +679,7 @@ export default function ManifestSection() {
           {/* 3. Main Manifest 10-Column Table */}
           <table className="w-full border-collapse border-x border-b border-black text-[11px] leading-tight">
             <thead>
-              <tr className="border-b border-black bg-white font-bold text-center text-[10px]">
+              <tr className="border-b border-black bg-[var(--bg-card)] font-bold text-center text-[10px]">
                 <th className="border-r border-black p-1.5 w-[30px]">
                   Sr.<br />No.
                 </th>
@@ -715,7 +715,7 @@ export default function ManifestSection() {
             <tbody>
               {selectedShipments.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="p-6 text-center text-slate-400 italic">
+                  <td colSpan={10} className="p-6 text-center text-[var(--text-muted)] italic">
                     No shipments selected for this manifest. Select candidate shipments from above.
                   </td>
                 </tr>
@@ -789,13 +789,13 @@ export default function ManifestSection() {
           <div className="border-x border-b border-black grid grid-cols-2 mt-0">
             <div className="border-r border-black p-2 flex flex-col justify-between h-20">
               <span className="font-black text-[11px] uppercase tracking-wider">MENIFEST BY</span>
-              <span className="text-[9px] text-slate-500 border-t border-dashed border-slate-300 pt-0.5">
+              <span className="text-[9px] text-[var(--text-muted)] border-t border-dashed border-[var(--border-strong)] pt-0.5">
                 Signature / Stamp / Date
               </span>
             </div>
             <div className="p-2 flex flex-col justify-between h-20">
               <span className="font-black text-[11px] uppercase tracking-wider">CHECKED BY</span>
-              <span className="text-[9px] text-slate-500 border-t border-dashed border-slate-300 pt-0.5">
+              <span className="text-[9px] text-[var(--text-muted)] border-t border-dashed border-[var(--border-strong)] pt-0.5">
                 Carrier Sign / Stamp / Date
               </span>
             </div>

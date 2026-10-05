@@ -159,7 +159,7 @@ export default function LiveSupportPage() {
                     key={f}
                     onClick={() => setFilter(f)}
                     className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                      filter === f ? 'bg-white text-[var(--brand-hover)] shadow-sm ring-1 ring-black/5' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+                      filter === f ? 'bg-[var(--bg-card)] text-[var(--brand-hover)] shadow-sm ring-1 ring-black/5' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
                     }`}
                   >
                     {f === 'inbox' ? 'Inbox' : 'All'}
@@ -168,7 +168,7 @@ export default function LiveSupportPage() {
               </div>
               <button 
                 onClick={loadList} 
-                className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 hover: hover: transition-all"
+                className="border border-[var(--border-soft)] rounded-lg shadow-sm bg-[var(--bg-card)] flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 hover: hover: transition-all"
                 title="Refresh conversations list"
               >
                 <RefreshCw size={14} className={loading ? 'animate-spin text-[var(--brand-hover)]' : ''} />
@@ -201,7 +201,7 @@ export default function LiveSupportPage() {
         
         {/* Sidebar: Conversation List */}
         <div className="premium-bezel flex flex-col /40 ,0,0,0.02)] overflow-hidden relative">
-          <div className="px-5 py-4 border-b border-gray-100/50 bg-white/40 backdrop-blur-sm flex justify-between items-center z-10">
+          <div className="px-5 py-4 border-b border-gray-100/50 bg-[var(--bg-card)]/40 backdrop-blur-sm flex justify-between items-center z-10">
             <span className="text-xs font-black text-gray-800 uppercase tracking-widest">
               {filter === 'inbox' ? 'Awaiting Response' : 'Conversations'}
             </span>
@@ -213,7 +213,7 @@ export default function LiveSupportPage() {
               <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-gray-400" /></div>
             ) : conversations.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center px-6 text-gray-400">
-                <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm mb-3">
+                <div className="w-12 h-12 bg-[var(--bg-card)] rounded-2xl flex items-center justify-center shadow-sm mb-3">
                   <CheckCircle2 size={20} className="text-emerald-500" />
                 </div>
                 <div className="text-sm font-bold text-gray-800">Inbox Zero!</div>
@@ -234,8 +234,8 @@ export default function LiveSupportPage() {
                       whileTap={{ scale: 0.96 }}
                       className={`w-full text-left flex flex-col p-4 rounded-2xl transition-all duration-200 border ${
                         isActive 
-                          ? 'bg-white border-[var(--brand-hover)] shadow-[0_4px_12px_rgb(0,0,0,0.04)] ring-1 ring-[var(--brand-hover)]' 
-                          : 'bg-transparent border-transparent hover:bg-white/60 hover:shadow-sm'
+                          ? 'bg-[var(--bg-card)] border-[var(--brand-hover)] shadow-[0_4px_12px_rgb(0,0,0,0.04)] ring-1 ring-[var(--brand-hover)]' 
+                          : 'bg-transparent border-transparent hover:bg-[var(--bg-card)]/60 hover:shadow-sm'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1 gap-2">
@@ -302,7 +302,7 @@ export default function LiveSupportPage() {
           ) : (
             <>
               {/* Active Thread Header */}
-              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/95 backdrop-blur-md z-10 shadow-xs relative">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[var(--bg-card)]/95 backdrop-blur-md z-10 shadow-xs relative">
                 <div className="flex items-center gap-3.5">
                   {/* Customer Avatar Icon with proper contrast */}
                   <div className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-2xl flex items-center justify-center shadow-xs border border-emerald-200">
@@ -363,7 +363,7 @@ export default function LiveSupportPage() {
               {/* Chat Thread */}
               <div 
                 ref={scrollRef} 
-                className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50 scroll-smooth relative"
+                className="flex-1 overflow-y-auto p-6 space-y-6 bg-[var(--bg-surface)]/50 scroll-smooth relative"
                 style={{ backgroundImage: 'radial-gradient(circle at 100% 100%, #f1f5f9 0, transparent 40%), radial-gradient(circle at 0% 0%, #f8fafc 0, transparent 40%)' }}
               >
                 {loadingThread ? (
@@ -426,8 +426,8 @@ export default function LiveSupportPage() {
                   <span>This conversation is <strong>Resolved &amp; Closed</strong>. Messaging is disabled for this thread.</span>
                 </div>
               ) : (
-                <div className="p-4 bg-white border-t border-gray-100 z-10">
-                  <div className="flex items-end gap-3 bg-slate-50 border border-gray-200 focus-within:border-[var(--brand-hover)] focus-within:ring-4 focus-within:ring-[var(--brand-hover)]/10 rounded-[1.5rem] p-2 transition-all">
+                <div className="p-4 bg-[var(--bg-card)] border-t border-gray-100 z-10">
+                  <div className="flex items-end gap-3 bg-[var(--bg-surface)] border border-gray-200 focus-within:border-[var(--brand-hover)] focus-within:ring-4 focus-within:ring-[var(--brand-hover)]/10 rounded-[1.5rem] p-2 transition-all">
                     <textarea
                       value={draft}
                       onChange={e => setDraft(e.target.value)}

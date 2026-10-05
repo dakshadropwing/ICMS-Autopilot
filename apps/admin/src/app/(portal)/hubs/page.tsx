@@ -1268,16 +1268,16 @@ export default function HubsPage() {
       </div>
 
       {/* ── Toolbar: Search, Filters & View Toggle ───────────────────────── */}
-      <div className="crm-card p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="crm-card border border-[var(--border-default)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs bg-[var(--bg-card)]">
         {/* Search Input */}
         <div className="relative flex-1 min-w-[240px]">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"
             placeholder="Search by facility name, code (e.g. BLR01), city, or pincode..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="crm-input pl-9 pr-8 w-full text-xs"
+            className="crm-input pl-9.5 pr-8 w-full text-sm font-medium"
           />
           {search && (
             <button
@@ -1285,14 +1285,14 @@ export default function HubsPage() {
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           )}
         </div>
 
         {/* Status Filter Tabs & View Mode Switcher */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center p-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs font-semibold">
+          <div className="flex items-center p-0.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold">
             <button
               type="button"
               onClick={() => setStatusFilter('all')}
@@ -1560,20 +1560,20 @@ export default function HubsPage() {
         </div>
       ) : (
         /* ── Table View ─────────────────────────────────────────────────── */
-        <div className="crm-card overflow-hidden">
+        <div className="crm-card border border-[var(--border-default)] rounded-2xl overflow-hidden shadow-xs bg-[var(--bg-card)]">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
-                  <th className="py-3 px-4">Hub Facility</th>
-                  <th className="py-3 px-4">Code</th>
-                  <th className="py-3 px-4">City / State</th>
-                  <th className="py-3 px-4 text-center">Staff Roster</th>
-                  <th className="py-3 px-4 text-center">In Hub</th>
-                  <th className="py-3 px-4">Daily Capacity</th>
-                  <th className="py-3 px-4">Operating Hours</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+            <table className="w-full text-left text-sm border-collapse">
+              <thead className="sticky top-0 z-10">
+                <tr className="border-b-2 border-[var(--border-default)] bg-slate-100/90 dark:bg-slate-900/80 text-[var(--text-secondary)] font-bold text-xs uppercase tracking-wider">
+                  <th className="py-3.5 px-4.5">Hub Facility</th>
+                  <th className="py-3.5 px-4.5">Code</th>
+                  <th className="py-3.5 px-4.5">City / State</th>
+                  <th className="py-3.5 px-4.5 text-center">Staff Roster</th>
+                  <th className="py-3.5 px-4.5 text-center">In Hub</th>
+                  <th className="py-3.5 px-4.5">Daily Capacity</th>
+                  <th className="py-3.5 px-4.5">Operating Hours</th>
+                  <th className="py-3.5 px-4.5">Status</th>
+                  <th className="py-3.5 px-4.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
@@ -1586,64 +1586,66 @@ export default function HubsPage() {
                     <tr
                       key={hub.id}
                       onClick={() => router.push(`/hubs/${hub.id}`)}
-                      className="hover:bg-[var(--bg-surface)] cursor-pointer transition-colors group"
+                      className="hover:bg-slate-50 dark:hover:bg-white/[0.03] cursor-pointer transition-colors group"
                     >
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
+                      <td className="py-3.5 px-4.5">
+                        <div className="font-bold text-[14px] text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
                           {hub.name}
                         </div>
                         {hub.pincode && (
-                          <div className="text-[11px] text-[var(--text-muted)] font-mono">PIN: {hub.pincode}</div>
+                          <div className="text-xs text-[var(--text-muted)] font-mono font-medium mt-0.5">PIN: {hub.pincode}</div>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono font-semibold text-[var(--text-secondary)]">
-                        {hub.code || '—'}
-                      </td>
-                      <td className="py-3 px-4 text-[var(--text-secondary)]">
-                        {[hub.city, hub.state].filter(Boolean).join(', ') || '—'}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full text-xs',
-                            staffCount === 0
-                              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                          )}
-                        >
-                          <Users size={11} /> {staffCount}
+                      <td className="py-3.5 px-4.5">
+                        <span className="font-mono text-xs font-bold text-[var(--text-primary)] px-2.5 py-1 rounded-md border border-[var(--border-soft)] bg-slate-100 dark:bg-slate-800">
+                          {hub.code || '—'}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-center font-bold text-[var(--text-primary)]">
+                      <td className="py-3.5 px-4.5 text-sm font-medium text-[var(--text-secondary)]">
+                        {[hub.city, hub.state].filter(Boolean).join(', ') || '—'}
+                      </td>
+                      <td className="py-3.5 px-4.5 text-center">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 font-bold px-2.5 py-1 rounded-full text-xs',
+                            staffCount === 0
+                              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40'
+                              : 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40'
+                          )}
+                        >
+                          <Users size={12} /> {staffCount} Staff
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4.5 text-center font-bold text-sm text-[var(--text-primary)]">
                         {inHub}
                       </td>
-                      <td className="py-3 px-4 font-semibold text-[var(--text-secondary)]">
+                      <td className="py-3.5 px-4.5 text-sm font-semibold text-[var(--text-secondary)]">
                         {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} / day` : 'Flexible'}
                       </td>
-                      <td className="py-3 px-4 text-[var(--text-muted)]">
+                      <td className="py-3.5 px-4.5 text-xs font-medium text-[var(--text-muted)]">
                         {hub.operating_hours || '08:00 AM - 08:00 PM'}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4.5">
                         <Tag tone={hub.is_active ? 'brand' : 'slate'}>
                           {hub.is_active ? 'Active' : 'Inactive'}
                         </Tag>
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3.5 px-4.5 text-right">
+                        <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           {canManage && (
                             <button
                               type="button"
                               onClick={() => setEditingHub(hub)}
-                              className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                              className="p-1.5 rounded-lg border border-transparent hover:border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-all"
                               title="Edit"
                             >
-                              <Pencil size={13} />
+                              <Pencil size={14} />
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => router.push(`/hubs/${hub.id}`)}
-                            className="p-1 rounded-md text-[var(--brand-primary)] hover:bg-[var(--bg-hover)]"
+                            className="p-1.5 rounded-lg border border-[var(--brand-primary)]/20 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white transition-all"
                             title="Open Workspace"
                           >
                             <ChevronRight size={15} />
@@ -1655,7 +1657,7 @@ export default function HubsPage() {
                 })}
                 {!loading && filteredHubs.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)] font-medium">
                       No operations hubs match your query.
                     </td>
                   </tr>

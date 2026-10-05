@@ -123,7 +123,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
         <div className="bg-[#F8FAFC] relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border border-gray-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white flex-shrink-0">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-[var(--bg-card)] flex-shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100">
                 <Warehouse size={20} />
@@ -151,7 +151,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             )}
 
             {/* Shipment Meta Card */}
-            <div className="grid grid-cols-2 gap-3 p-3.5 bg-white rounded-2xl border border-gray-200 text-xs">
+            <div className="grid grid-cols-2 gap-3 p-3.5 bg-[var(--bg-card)] rounded-2xl border border-gray-200 text-xs">
               <div>
                 <span className="text-gray-400 uppercase font-bold text-[10px]">Sender / Origin</span>
                 <p className="font-bold text-gray-800 mt-0.5 truncate">{job.contact_name || 'Customer'}</p>
@@ -167,7 +167,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             </div>
 
             {/* 1. VERIFY PICKUP EXECUTIVE EVIDENCE PHOTOS */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+            <div className="bg-[var(--bg-card)] rounded-2xl border border-gray-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <FileCheck size={16} className="text-emerald-700" />
@@ -248,8 +248,8 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   </div>
 
                   {job.pickup_notes && (
-                    <div className="mt-2.5 p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700">
-                      <span className="font-bold text-slate-900">Rider Notes: </span>
+                    <div className="mt-2.5 p-2 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl text-xs text-[var(--text-secondary)]">
+                      <span className="font-bold text-[var(--text-primary)]">Rider Notes: </span>
                       <span>{job.pickup_notes}</span>
                     </div>
                   )}
@@ -275,7 +275,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             </div>
 
             {/* 2. CAPTURE PHOTO OF PARCEL WHILE HANDOVER */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+            <div className="bg-[var(--bg-card)] rounded-2xl border border-gray-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Camera size={16} className="text-indigo-600" />
@@ -314,7 +314,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                 </div>
               ) : (
                 <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-200 hover:border-emerald-600 rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 transition-colors">
-                  <div className="w-10 h-10 rounded-full bg-white shadow-xs flex items-center justify-center text-gray-500 mb-2">
+                  <div className="w-10 h-10 rounded-full bg-[var(--bg-card)] shadow-xs flex items-center justify-center text-gray-500 mb-2">
                     <Camera size={20} />
                   </div>
                   <span className="text-xs font-bold text-gray-900">Take or Upload Handover Photo</span>
@@ -331,7 +331,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             </div>
 
             {/* 3. CALIBRATED SCALE WEIGHT INPUT */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+            <div className="bg-[var(--bg-card)] rounded-2xl border border-gray-200 p-4 space-y-3">
               <label className="flex items-center justify-between text-xs font-bold text-gray-700">
                 <span className="flex items-center gap-1.5">
                   <Scale size={14} className="text-emerald-700" />
@@ -350,7 +350,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   required
                   value={scaleWeight}
                   onChange={(e) => setScaleWeight(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-4 py-3 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   placeholder="e.g. 2.50"
                 />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
@@ -375,7 +375,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             </div>
 
             {/* 4. HUB NOTES & SECURITY SEAL */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+            <div className="bg-[var(--bg-card)] rounded-2xl border border-gray-200 p-4 space-y-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
                   Security Seal # / Barcode Tag
@@ -385,7 +385,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   value={sealNumber}
                   onChange={(e) => setSealNumber(e.target.value)}
                   placeholder="e.g. SEAL-9842"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -398,7 +398,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   value={hubNotes}
                   onChange={(e) => setHubNotes(e.target.value)}
                   placeholder="e.g. Packaging intact, verified at Counter #1"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             </div>
@@ -436,11 +436,11 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
           {previewingPhoto && (
             <div className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4">
               <div className="relative max-w-2xl w-full bg-black rounded-2xl overflow-hidden border border-white/20">
-                <div className="flex items-center justify-between p-3 bg-white/10 text-white text-xs font-bold">
+                <div className="flex items-center justify-between p-3 bg-[var(--bg-card)]/10 text-white text-xs font-bold">
                   <span>{previewingPhoto.title}</span>
                   <button
                     onClick={() => setPreviewingPhoto(null)}
-                    className="p-1 rounded-full hover:bg-white/20 text-white transition-colors"
+                    className="p-1 rounded-full hover:bg-[var(--bg-card)]/20 text-white transition-colors"
                   >
                     <X size={16} />
                   </button>

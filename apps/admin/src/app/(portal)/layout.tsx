@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/pricing', '/analytics'];
+const DARK_READY_ROUTES = ['/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/customers', '/staff', '/kyc', '/support', '/live-support'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -84,7 +84,6 @@ const NAV_CATEGORIES = [
       { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
             { href: '/package-categories', label: 'Package Categories', icon: Package, roles: ['operations', 'admin', 'superadmin'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
-            { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
             { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
@@ -464,19 +463,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-slate-900 antialiased">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-[var(--text-primary)] antialiased">
       <CommandPalette />
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
         <div className="bg-[var(--accent-primary)] text-white px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 shadow-sm">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-[var(--bg-card)] animate-ping" />
             <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
           </div>
           <button
             onClick={handleExitImpersonation}
-            className="bg-white/15 hover:bg-white/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            className="bg-[var(--bg-card)]/15 hover:bg-[var(--bg-card)]/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
           >
             Exit impersonation
           </button>
@@ -625,7 +624,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <span
                           className={`flex-shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors ${
                             isActive
-                              ? 'bg-white/15'
+                              ? 'bg-[var(--bg-card)]/15'
                               : sidebarTheme === 'dark'
                               ? `${style.iconBgDark} ${style.iconTextDark} group-hover:brightness-110`
                               : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
@@ -735,16 +734,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-11 pr-14 py-2 text-sm rounded-full bg-white border border-[var(--border-default)] shadow-sm focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  className="w-full pl-11 pr-14 py-2 text-sm rounded-full bg-[var(--bg-card)] border border-[var(--border-default)] shadow-sm focus:bg-[var(--bg-card)] focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                 />
                 {searchLoading ? (
-                  <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
+                  <span className="absolute right-3 text-[var(--text-muted)] text-[10px] font-semibold animate-pulse">...</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
                     title="Open command palette (⌘K)"
-                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-[var(--brand-hover)] hover:border-[var(--brand-muted)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
+                    className="absolute right-2 px-1.5 py-0.5 rounded border border-[var(--border-soft)] bg-[var(--bg-card)] text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--brand-hover)] hover:border-[var(--brand-muted)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
                   >
                     ⌘K
                   </button>
@@ -759,7 +758,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       key={i}
                       href={r.url}
                       onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]); }}
-                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-slate-50 transition-colors text-left"
+                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-[var(--bg-surface)] transition-colors text-left"
                     >
                       <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
                         r.type === 'customer'
@@ -769,15 +768,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         {r.type}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-slate-900 truncate">{r.title}</div>
-                        <div className="text-[11px] text-slate-500 truncate">{r.subtitle}</div>
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{r.title}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">{r.subtitle}</div>
                       </div>
                     </Link>
                   ))}
                 </div>
               )}
               {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
-                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 p-4 text-xs text-slate-500 text-center z-50">
+                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 p-4 text-xs text-[var(--text-muted)] text-center z-50">
                   No results found for &ldquo;{searchQuery}&rdquo;
                 </div>
               )}
@@ -790,7 +789,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div ref={notifRef} className="relative">
               <button
                 onClick={() => { setNotifOpen(v => !v); if (!notifOpen) fetchNotifications(); }}
-                className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors relative flex items-center justify-center cursor-pointer"
+                className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors relative flex items-center justify-center cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell size={18} strokeWidth={2} />
@@ -804,8 +803,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {/* Notification Popover Panel */}
               {notifOpen && (
                 <div className="premium-bezel fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
-                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-[var(--bg-surface)]/50">
+                    <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                       Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
                     </span>
                     {unreadCount > 0 && (
@@ -819,26 +818,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </div>
                   <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
                     {notifications.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-slate-400">
+                      <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                         No notifications to show
                       </div>
                     ) : notifications.map(n => (
                       <div
                         key={n.id}
-                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-[var(--brand-light)]/50'}`}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-[var(--bg-card)]' : 'bg-[var(--brand-light)]/50'}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {!n.is_read && (
                             <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] flex-shrink-0 mt-1.5" />
                           )}
                           <div className="flex-1 min-w-0">
-                            <div className={`text-xs ${n.is_read ? 'font-medium text-slate-800' : 'font-bold text-slate-900'}`}>
+                            <div className={`text-xs ${n.is_read ? 'font-medium text-[var(--text-primary)]' : 'font-bold text-[var(--text-primary)]'}`}>
                               {n.title}
                             </div>
-                            <div className="text-[11px] text-slate-600 mt-0.5 leading-normal">
+                            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-normal">
                               {n.message}
                             </div>
-                            <div className="text-[10px] text-slate-400 mt-1">
+                            <div className="text-[10px] text-[var(--text-muted)] mt-1">
                               {new Date(n.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </div>
                           </div>
@@ -853,7 +852,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             {/* Topbar Theme Switch Toggle */}
             <button
               onClick={toggleSidebarTheme}
-              className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors flex items-center justify-center cursor-pointer"
+              className="p-2 rounded-xl text-[var(--text-secondary)] dark:text-slate-300 hover:text-[var(--text-primary)] dark:hover:text-white hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 transition-colors flex items-center justify-center cursor-pointer"
               aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             >
@@ -862,7 +861,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </span>
             </button>
 
-            <div className="h-6 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
+            <div className="h-6 w-px bg-slate-200 dark:bg-[var(--bg-card)]/10 hidden sm:block" />
 
             {/* Role Badge — full pill on larger screens; on mobile just the
                 avatar, since the role text is redundant with the sidebar's

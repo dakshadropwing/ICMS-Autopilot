@@ -88,13 +88,13 @@ export default function MediaLibraryPage() {
         actions={
           <>
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search assets..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-[var(--text-muted)]"
               />
             </div>
             <div>
@@ -133,7 +133,7 @@ export default function MediaLibraryPage() {
               placeholder="Search files..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-[var(--bg-card)] transition-all"
             />
           </div>
           <div className="text-xs text-gray-500 font-medium">
@@ -166,10 +166,10 @@ export default function MediaLibraryPage() {
                   
                   {/* Hover Overlay */}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                    <button onClick={() => copyToClipboard(asset.url)} className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all">
+                    <button onClick={() => copyToClipboard(asset.url)} className="bg-[var(--bg-card)]/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-[var(--bg-card)] transform translate-y-2 group-hover:translate-y-0 transition-all">
                       <Copy size={12} /> {copied === asset.url ? 'Copied!' : 'Copy URL'}
                     </button>
-                    <a href={asset.url} target="_blank" rel="noreferrer" className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all delay-75">
+                    <a href={asset.url} target="_blank" rel="noreferrer" className="bg-[var(--bg-card)]/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-[var(--bg-card)] transform translate-y-2 group-hover:translate-y-0 transition-all delay-75">
                       <ExternalLink size={12} /> Open
                     </a>
                   </div>

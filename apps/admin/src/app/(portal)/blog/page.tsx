@@ -185,18 +185,18 @@ export default function BlogAdminPage() {
       ) : (
         <div className="premium-bezel overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-gray-600">
-              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider">
+            <table className="w-full text-left text-sm text-[var(--text-secondary)]">
+              <thead className="bg-[var(--bg-surface)] border-b-2 border-[var(--border-default)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-xs">
                 <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Author</th>
-                  <th className="px-4 py-3">Views</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3.5">Title</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5">Author</th>
+                  <th className="px-4 py-3.5">Views</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {posts.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50/80 transition-colors">
                     <td className="px-4 py-3">
@@ -243,7 +243,7 @@ export default function BlogAdminPage() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-white rounded-3xl p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
               <X size={18} />
             </button>

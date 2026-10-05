@@ -123,7 +123,7 @@ function NdrForm({
                 className={`px-3 py-2.5 rounded-xl text-xs font-bold text-left border transition-colors ${
                   reason === r
                     ? 'bg-[#171A17] text-white border-[#171A17]'
-                    : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+                    : 'bg-[var(--bg-card)] text-gray-600 border-gray-200 hover:border-gray-400'
                 }`}
               >
                 {REASON_LABELS[r]}
@@ -201,7 +201,7 @@ function NdrForm({
         )}
       </div>
 
-      <div className="px-5 py-4 bg-white border-t border-gray-200 flex gap-3 flex-shrink-0">
+      <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 flex gap-3 flex-shrink-0">
         <button
           onClick={onClose}
           disabled={saving}
@@ -364,7 +364,7 @@ function CashForm({
         )}
       </div>
 
-      <div className="px-5 py-4 bg-white border-t border-gray-200 flex gap-3 flex-shrink-0">
+      <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 flex gap-3 flex-shrink-0">
         <button
           onClick={onClose}
           disabled={saving}
@@ -400,7 +400,7 @@ export default function ExceptionSheet({
     <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="bg-[#F4F6F8] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
-        <div className="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between rounded-t-3xl flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 flex items-center justify-between rounded-t-3xl flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {mode === 'cash' ? (
               <BadgeIndianRupee size={18} className="text-[var(--brand-primary)] flex-shrink-0" />

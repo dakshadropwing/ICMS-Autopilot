@@ -162,12 +162,12 @@ export const TONES: Record<Tone, ToneClasses> = {
     tintBorder: 'border-red-100 dark:border-red-400/15',
   },
   slate: {
-    badge: 'bg-slate-50 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    badge: 'bg-[var(--bg-surface)] text-[var(--text-secondary)] ring-slate-200 dark:bg-[var(--bg-card)]/5 dark:text-slate-300 dark:ring-white/10',
     solid: 'bg-slate-400',
-    text: 'text-slate-600 dark:text-slate-300',
+    text: 'text-[var(--text-secondary)] dark:text-slate-300',
     avatar: 'bg-slate-600 text-white',
     icon: 'bg-slate-500 text-white',
-    tint: 'bg-slate-50 dark:bg-white/5',
+    tint: 'bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5',
     tintBorder: 'border-slate-100 dark:border-white/10',
   },
 };
@@ -459,7 +459,7 @@ export function PricingKpiStrip({
                     {kpi.label}
                   </span>
                   {featured ? (
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-card)]/20 text-white">
                       <Icon size={16} aria-hidden="true" />
                     </span>
                   ) : (
@@ -578,7 +578,7 @@ export function CarrierPortfolioPanel({
             const brand = CARRIER_BRAND_CONFIG[codeKey] || {
               badge: isSelected
                 ? 'bg-[var(--brand-primary)] text-white font-bold'
-                : 'bg-slate-100 text-slate-800 dark:bg-white/10 dark:text-slate-200 font-bold',
+                : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] dark:bg-[var(--bg-card)]/10 dark:text-slate-200 font-bold',
               borderAccent: isSelected ? 'border-l-[3px] border-l-[var(--brand-primary)]' : '',
             };
 
@@ -591,7 +591,7 @@ export function CarrierPortfolioPanel({
                   brand.borderAccent,
                   isSelected
                     ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] shadow-xs ring-1 ring-[var(--brand-primary)]/30'
-                    : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-slate-300 hover:shadow-2xs'
+                    : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:shadow-2xs'
                 )}
               >
                 <div>
@@ -628,7 +628,7 @@ export function CarrierPortfolioPanel({
                         onChange={(e) => onToggleActive(p, e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                      <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-[var(--border-strong)] after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
                     </label>
                   </div>
 
@@ -861,7 +861,7 @@ export function AutomatedTariffHealthPanel({
         <button
           onClick={handleRunAudit}
           disabled={runningAudit}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700 shadow-2xs"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[var(--bg-card)] border border-[var(--border-default)] hover:bg-[var(--bg-surface)] transition-all cursor-pointer text-[var(--text-secondary)] shadow-2xs"
           title="Re-run real-time integrity audit"
         >
           <RefreshCw size={12} className={runningAudit ? 'animate-spin' : ''} />
@@ -872,9 +872,9 @@ export function AutomatedTariffHealthPanel({
     >
       <div id="tariff-health-audit-section" className="space-y-3.5">
         {/* Health Score Meter */}
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 dark:bg-white/5 dark:border-white/10">
+        <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-soft)]/80 dark:bg-[var(--bg-card)]/5 dark:border-white/10">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <span className="text-xs font-bold text-[var(--text-secondary)] dark:text-slate-300 flex items-center gap-1.5">
               <ShieldCheck size={14} className={score >= 90 ? 'text-teal-600' : 'text-amber-600'} />
               Engine Health Score
             </span>
@@ -889,7 +889,7 @@ export function AutomatedTariffHealthPanel({
           </div>
 
           {/* Progress bar */}
-          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[var(--bg-card)]/10 overflow-hidden">
             <div
               className={cn(
                 'h-full transition-all duration-500 rounded-full',
@@ -899,7 +899,7 @@ export function AutomatedTariffHealthPanel({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2">
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mt-2">
             <span>
               {criticalCount} critical · {warningCount} warning
             </span>
@@ -915,8 +915,8 @@ export function AutomatedTariffHealthPanel({
             className={cn(
               'px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer',
               activeFilter === 'all'
-                ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400'
+                ? 'bg-slate-800 text-white dark:bg-[var(--bg-card)] dark:text-[var(--text-primary)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] dark:text-[var(--text-muted)]'
             )}
           >
             All ({anomalies.length})
@@ -985,7 +985,7 @@ export function AutomatedTariffHealthPanel({
                 {item.actionLabel && item.actionTab && (
                   <button
                     onClick={() => onNavigateTab(item.actionTab!)}
-                    className="shrink-0 px-2 py-0.5 rounded bg-white font-semibold text-[11px] shadow-2xs border border-current hover:opacity-80 transition-all cursor-pointer dark:bg-slate-900"
+                    className="shrink-0 px-2 py-0.5 rounded bg-[var(--bg-card)] font-semibold text-[11px] shadow-2xs border border-current hover:opacity-80 transition-all cursor-pointer dark:bg-slate-900"
                   >
                     {item.actionLabel}
                   </button>
@@ -1102,7 +1102,7 @@ Generated via UNiEx Pricing Intelligence`;
           <button
             onClick={() => runCalculation()}
             disabled={calculating}
-            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700 shadow-2xs dark:bg-white/5 dark:text-slate-300"
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg bg-[var(--bg-card)] border border-[var(--border-default)] hover:bg-[var(--bg-surface)] transition-all cursor-pointer text-[var(--text-secondary)] shadow-2xs dark:bg-[var(--bg-card)]/5 dark:text-slate-300"
           >
             <RefreshCw size={12} className={calculating ? 'animate-spin' : ''} />
             <span>Recalculate</span>
@@ -1113,10 +1113,10 @@ Generated via UNiEx Pricing Intelligence`;
     >
       <div className="space-y-4">
         {/* Sandbox Controls Bar */}
-        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 dark:bg-white/5 dark:border-white/10 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+        <div className="p-3.5 rounded-xl bg-[var(--bg-surface)]/70 border border-[var(--border-soft)]/90 dark:bg-[var(--bg-card)]/5 dark:border-white/10 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           {/* Destination Country */}
           <div className="md:col-span-1">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] dark:text-slate-300 mb-1">
               Destination Country
             </label>
             <SearchableCountrySelect
@@ -1128,7 +1128,7 @@ Generated via UNiEx Pricing Intelligence`;
 
           {/* Weight */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] dark:text-slate-300 mb-1">
               Weight (kg)
             </label>
             <div className="relative">
@@ -1139,9 +1139,9 @@ Generated via UNiEx Pricing Intelligence`;
                 max="1000"
                 value={actualWeight}
                 onChange={(e) => setActualWeight(parseFloat(e.target.value) || 0)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                className="w-full bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-soft)] dark:border-white/10 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
               />
-              <span className="absolute right-3 top-2 text-xs font-medium text-slate-400">
+              <span className="absolute right-3 top-2 text-xs font-medium text-[var(--text-muted)]">
                 KG
               </span>
             </div>
@@ -1149,18 +1149,18 @@ Generated via UNiEx Pricing Intelligence`;
 
           {/* Package Category */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] dark:text-slate-300 mb-1">
               Category
             </label>
-            <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-200/80 dark:bg-white/10 rounded-lg">
+            <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-200/80 dark:bg-[var(--bg-card)]/10 rounded-lg">
               <button
                 type="button"
                 onClick={() => setCategory('parcel')}
                 className={cn(
                   'py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
                   category === 'parcel'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-[var(--text-primary)] dark:text-white shadow-2xs'
+                    : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 )}
               >
                 Parcel / Cargo
@@ -1171,8 +1171,8 @@ Generated via UNiEx Pricing Intelligence`;
                 className={cn(
                   'py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
                   category === 'documents'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-[var(--text-primary)] dark:text-white shadow-2xs'
+                    : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 )}
               >
                 Documents
@@ -1182,13 +1182,13 @@ Generated via UNiEx Pricing Intelligence`;
 
           {/* Target Carrier Filter */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] dark:text-slate-300 mb-1">
               Courier Filter
             </label>
             <select
               value={selectedCarrier}
               onChange={(e) => setSelectedCarrier(e.target.value)}
-              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 cursor-pointer"
+              className="w-full bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-soft)] dark:border-white/10 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)] dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 cursor-pointer"
             >
               <option value="ALL">Compare All Couriers</option>
               {partners.map((p) => (
@@ -1202,7 +1202,7 @@ Generated via UNiEx Pricing Intelligence`;
 
         {/* Quick Corridor Presets */}
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mr-1 flex items-center gap-1">
             <Zap size={12} className="text-amber-500" /> Quick Presets:
           </span>
           {[
@@ -1217,7 +1217,7 @@ Generated via UNiEx Pricing Intelligence`;
               key={idx}
               type="button"
               onClick={() => applyPreset(preset.country, preset.weight, preset.cat)}
-              className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 font-medium transition-all cursor-pointer text-xs"
+              className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 hover:bg-slate-200 dark:hover:bg-[var(--bg-card)]/10 text-[var(--text-secondary)] dark:text-slate-300 font-medium transition-all cursor-pointer text-xs"
             >
               {preset.label}
             </button>
@@ -1235,7 +1235,7 @@ Generated via UNiEx Pricing Intelligence`;
         {/* Results Matrix Table */}
         <div className="overflow-x-auto rounded-xl border border-[var(--border-default)]">
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-50 dark:bg-white/5 text-[11px] uppercase font-bold text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-white/10 tracking-wider">
+            <thead className="bg-[var(--bg-surface)] dark:bg-[var(--bg-card)]/5 text-[11px] uppercase font-bold text-[var(--text-secondary)] dark:text-[var(--text-muted)] border-b border-[var(--border-soft)] dark:border-white/10 tracking-wider">
               <tr>
                 <th className="py-2.5 px-3">Carrier / Service</th>
                 <th className="py-2.5 px-3 text-right">Base Charge</th>
@@ -1247,10 +1247,10 @@ Generated via UNiEx Pricing Intelligence`;
                 <th className="py-2.5 px-3 text-center">Breakdown & Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/5 bg-white dark:bg-transparent">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5 bg-[var(--bg-card)] dark:bg-transparent">
               {calculating ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">
                     <div className="flex items-center justify-center gap-2 font-medium">
                       <RefreshCw size={16} className="animate-spin text-emerald-600" />
                       <span>Calculating landed rates across all carriers...</span>
@@ -1259,9 +1259,9 @@ Generated via UNiEx Pricing Intelligence`;
                 </tr>
               ) : !results || results.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">
                     No rate cards found matching {destinationCountry} for {actualWeight}kg.
-                    <span className="block text-xs text-slate-400 mt-1">
+                    <span className="block text-xs text-[var(--text-muted)] mt-1">
                       Check if the country is mapped to a zone in the active partner tariffs.
                     </span>
                   </td>
@@ -1289,21 +1289,21 @@ Generated via UNiEx Pricing Intelligence`;
                     <tr
                       key={i}
                       className={cn(
-                        'transition-colors hover:bg-slate-50/80 dark:hover:bg-white/5',
+                        'transition-colors hover:bg-[var(--bg-surface)]/80 dark:hover:bg-[var(--bg-card)]/5',
                         isBestValue && 'bg-emerald-50/40 dark:bg-emerald-500/10'
                       )}
                     >
                       {/* Carrier */}
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200">
+                          <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/10 text-[var(--text-primary)] dark:text-slate-200">
                             {opt.courier_code || 'EXPRESS'}
                           </span>
                           <div>
-                            <span className="font-bold text-slate-900 dark:text-white block leading-tight">
+                            <span className="font-bold text-[var(--text-primary)] dark:text-white block leading-tight">
                               {opt.courier_name}
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[11px] text-[var(--text-muted)]">
                               Est: {opt.estimated_days || '3-5 business days'}
                             </span>
                           </div>
@@ -1311,7 +1311,7 @@ Generated via UNiEx Pricing Intelligence`;
                       </td>
 
                       {/* Base */}
-                      <td className="py-3 px-3 text-right tabular-nums text-slate-700 dark:text-slate-300">
+                      <td className="py-3 px-3 text-right tabular-nums text-[var(--text-secondary)] dark:text-slate-300">
                         {formatInr(base)}
                       </td>
 
@@ -1321,29 +1321,29 @@ Generated via UNiEx Pricing Intelligence`;
                       </td>
 
                       {/* Covid/AWB */}
-                      <td className="py-3 px-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                      <td className="py-3 px-3 text-right tabular-nums text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                         {special > 0 ? formatInr(special) : '—'}
                       </td>
 
                       {/* Margin */}
                       <td className="py-3 px-3 text-right tabular-nums text-emerald-800 dark:text-emerald-300 font-semibold">
                         {formatInr(marginEst)}
-                        <span className="text-[10px] text-slate-400 block font-normal">
+                        <span className="text-[10px] text-[var(--text-muted)] block font-normal">
                           ({marginPct}%)
                         </span>
                       </td>
 
                       {/* GST */}
-                      <td className="py-3 px-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                      <td className="py-3 px-3 text-right tabular-nums text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                         {formatInr(gst)}
                       </td>
 
                       {/* Total Landed */}
                       <td className="py-3 px-3 text-right tabular-nums">
-                        <span className="font-black text-sm text-slate-900 dark:text-white block">
+                        <span className="font-black text-sm text-[var(--text-primary)] dark:text-white block">
                           {formatInr(total)}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-[var(--text-muted)]">
                           ₹{(total / Math.max(actualWeight, 0.5)).toFixed(0)}/kg
                         </span>
                       </td>
@@ -1364,7 +1364,7 @@ Generated via UNiEx Pricing Intelligence`;
                               'p-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1',
                               isCopied
                                 ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 hover:bg-slate-100 text-slate-700 dark:text-slate-300'
+                                : 'bg-[var(--bg-card)] dark:bg-[var(--bg-card)]/5 border-[var(--border-soft)] dark:border-white/10 hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] dark:text-slate-300'
                             )}
                             title="Copy formatted quotation to clipboard"
                           >
@@ -1491,7 +1491,7 @@ export function PricingAutomationsPanel({
                   'w-full py-1.5 px-3 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer',
                   t.tone === 'brand'
                     ? 'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-hover)]'
-                    : 'bg-white dark:bg-white/10 text-slate-800 dark:text-slate-200 hover:bg-slate-50 border border-slate-200 dark:border-white/10'
+                    : 'bg-[var(--bg-card)] dark:bg-[var(--bg-card)]/10 text-[var(--text-primary)] dark:text-slate-200 hover:bg-[var(--bg-surface)] border border-[var(--border-soft)] dark:border-white/10'
                 )}
               >
                 <span>{t.btnText}</span>

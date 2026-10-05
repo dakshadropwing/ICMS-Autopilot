@@ -169,7 +169,7 @@ function SignaturePad({
         onPointerUp={end}
         onPointerLeave={end}
         onPointerCancel={end}
-        className="w-full h-40 bg-white border-2 border-dashed border-gray-300 rounded-2xl touch-none cursor-crosshair"
+        className="w-full h-40 bg-[var(--bg-card)] border-2 border-dashed border-gray-300 rounded-2xl touch-none cursor-crosshair"
       />
       <p className="text-[11px] text-gray-400 mt-1.5">
         Ask the receiver to sign above with a finger or stylus.
@@ -268,7 +268,7 @@ export default function PodSheet({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="bg-[#F4F6F8] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between sm:rounded-t-3xl rounded-t-3xl flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 flex items-center justify-between sm:rounded-t-3xl rounded-t-3xl flex-shrink-0">
           <div className="min-w-0">
             <div className="font-bold text-[#171A17] leading-tight">Proof of Delivery</div>
             <div className="text-xs text-gray-500 font-medium truncate">
@@ -394,7 +394,7 @@ export default function PodSheet({
                 </button>
               </div>
             ) : (
-              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-white border-2 border-dashed border-gray-300 rounded-2xl text-sm font-bold text-gray-500 cursor-pointer hover:border-[var(--brand-muted)] hover:text-[var(--brand-hover)] transition-colors">
+              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-[var(--bg-card)] border-2 border-dashed border-gray-300 rounded-2xl text-sm font-bold text-gray-500 cursor-pointer hover:border-[var(--brand-muted)] hover:text-[var(--brand-hover)] transition-colors">
                 <Camera size={16} />
                 Take / attach photo
                 <input
@@ -429,7 +429,7 @@ export default function PodSheet({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 bg-white border-t border-gray-200 flex gap-3 flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 flex gap-3 flex-shrink-0">
           <button
             onClick={onClose}
             disabled={saving}

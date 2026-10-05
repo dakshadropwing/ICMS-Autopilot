@@ -245,7 +245,7 @@ export default function RateCalculatorSection() {
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                     isActive
                       ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                      : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100'
+                      : 'bg-[var(--bg-card)] text-gray-700 border border-gray-200 hover:bg-gray-100'
                   }`}
                 >
                   <span>{c.flag}</span>
@@ -272,7 +272,7 @@ export default function RateCalculatorSection() {
               <button
                 type="button"
                 onClick={() => setCountryDropdownOpen(!countryDropdownOpen)}
-                className="w-full px-3.5 py-2.5 border-2 border-gray-200 hover:border-gray-300 rounded-xl text-sm font-semibold text-gray-900 bg-white flex items-center justify-between transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+                className="w-full px-3.5 py-2.5 border-2 border-gray-200 hover:border-gray-300 rounded-xl text-sm font-semibold text-gray-900 bg-[var(--bg-card)] flex items-center justify-between transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
               >
                 <div className="flex items-center gap-2 truncate">
                   <span className="text-lg">{getCountryFlag(destinationCountry)}</span>
@@ -297,7 +297,7 @@ export default function RateCalculatorSection() {
                         placeholder="Search destination country (e.g. US, Canada, UK)..."
                         value={countrySearch}
                         onChange={e => setCountrySearch(e.target.value)}
-                        className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       />
                     </div>
                   </div>
@@ -357,7 +357,7 @@ export default function RateCalculatorSection() {
                     destinationCountry.toLowerCase().includes('india') ? 'e.g. 600001' :
                     'e.g. 90210, M5V 2T6, etc.'
                   }
-                  className={`w-full pl-9 pr-3.5 py-2.5 border-2 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 ${
+                  className={`w-full pl-9 pr-3.5 py-2.5 border-2 rounded-xl text-sm font-semibold text-gray-900 bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 ${
                     postalError ? 'border-red-300 focus:border-red-500 bg-red-50/20' : 'border-gray-200 focus:border-[var(--brand-primary)]'
                   }`}
                 />
@@ -372,7 +372,7 @@ export default function RateCalculatorSection() {
           </div>
 
           {/* Live Reactive Zone Resolution Feedback Banner */}
-          <div className="rounded-xl border transition-all p-3 text-xs flex items-center justify-between bg-slate-50 border-slate-200">
+          <div className="rounded-xl border transition-all p-3 text-xs flex items-center justify-between bg-[var(--bg-surface)] border-[var(--border-soft)]">
             <div className="flex items-center gap-2">
               {resolvingZone ? (
                 <>
@@ -431,7 +431,7 @@ export default function RateCalculatorSection() {
                   setResponse(null);
                   setOptions([]);
                 }} 
-                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]" 
+                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]" 
               />
             </div>
 
@@ -447,7 +447,7 @@ export default function RateCalculatorSection() {
                   setResponse(null);
                   setOptions([]);
                 }} 
-                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
               >
                 <option value="documents">Documents & Printed Papers</option>
                 <option value="parcel">Commercial Sample / Non-Document Parcel</option>
@@ -563,7 +563,7 @@ export default function RateCalculatorSection() {
         </form>
 
         {/* Results Area */}
-        <div className="p-6 border-t border-slate-100 bg-slate-50/50">
+        <div className="p-6 border-t border-slate-100 bg-[var(--bg-surface)]/50">
           
           {error && (
             <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-bold flex items-center gap-2 mb-4">
@@ -575,13 +575,13 @@ export default function RateCalculatorSection() {
           {options.length > 0 && (
             <div className="space-y-4 animate-in fade-in duration-200">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+                <h3 className="font-extrabold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
                   <Package size={16} className="text-emerald-600" />
                   Available Carrier Options ({options.length})
                 </h3>
                 {response && (
-                  <span className="text-[11px] font-semibold text-slate-600 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-2xs">
-                    Destination: <strong className="text-slate-900">{response.destination_country}</strong>
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] bg-[var(--bg-card)] px-3 py-1 rounded-full border border-[var(--border-soft)] shadow-2xs">
+                    Destination: <strong className="text-[var(--text-primary)]">{response.destination_country}</strong>
                     {response.destination_postal_code ? ` (${response.destination_postal_code})` : ''} · Billed for {response.chargeable_weight} kg
                   </span>
                 )}
@@ -603,7 +603,7 @@ export default function RateCalculatorSection() {
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-black text-base text-slate-900 group-hover:text-emerald-700 transition-colors">
+                              <span className="font-black text-base text-[var(--text-primary)] group-hover:text-emerald-700 transition-colors">
                                 {opt.courier_name}
                               </span>
                               {opt.carrier_code && (
@@ -612,8 +612,8 @@ export default function RateCalculatorSection() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-500 font-medium mt-0.5">
-                              {opt.service_name} • Transit: <b className="text-slate-800">{opt.estimated_days}</b>
+                            <div className="text-xs text-[var(--text-muted)] font-medium mt-0.5">
+                              {opt.service_name} • Transit: <b className="text-[var(--text-primary)]">{opt.estimated_days}</b>
                             </div>
                           </div>
 
@@ -627,19 +627,19 @@ export default function RateCalculatorSection() {
                           </div>
                         </div>
 
-                        <div className="space-y-1.5 text-xs text-slate-600 pt-3 border-t border-slate-100">
+                        <div className="space-y-1.5 text-xs text-[var(--text-secondary)] pt-3 border-t border-slate-100">
                           <div className="flex justify-between">
                             <span>Base Tariff:</span>
-                            <span className="font-bold text-slate-800">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                            <span className="font-bold text-[var(--text-primary)]">₹{opt.base_rate.toLocaleString('en-IN')}</span>
                           </div>
                           {opt.fuel_surcharge > 0 && (
-                            <div className="flex justify-between text-slate-500">
+                            <div className="flex justify-between text-[var(--text-muted)]">
                               <span>Fuel Surcharge:</span>
                               <span>+₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
                             </div>
                           )}
                           {opt.gst > 0 && (
-                            <div className="flex justify-between text-slate-500">
+                            <div className="flex justify-between text-[var(--text-muted)]">
                               <span>GST (18%):</span>
                               <span>+₹{opt.gst.toLocaleString('en-IN')}</span>
                             </div>
@@ -654,7 +654,7 @@ export default function RateCalculatorSection() {
                       </div>
 
                       <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Invoiced</span>
+                        <span className="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">Total Invoiced</span>
                         <div className="font-black text-2xl text-emerald-700">
                           ₹{opt.total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                         </div>
@@ -667,9 +667,9 @@ export default function RateCalculatorSection() {
           )}
 
           {!loading && options.length === 0 && !error && (
-            <div className="text-center py-12 text-slate-400">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <Search size={36} className="mx-auto mb-3 text-slate-300" />
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">
                 Select destination country, optional destination postcode, and package weight above to calculate live carrier rates.
               </p>
             </div>

@@ -288,37 +288,37 @@ export default function SenderMasterSection() {
                 <Filter size={12} /> Active Filters ({activeFilterCount}):
               </span>
               {globalSearch && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
                   Search: "{globalSearch}"
                   <button onClick={() => setGlobalSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.name && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
                   Name: "{colFilters.name}"
                   <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.phone && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
                   Phone: "{colFilters.phone}"
                   <button onClick={() => setColFilters(f => ({ ...f, phone: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.address && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
                   Address: "{colFilters.address}"
                   <button onClick={() => setColFilters(f => ({ ...f, address: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.location && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
                   Location: "{colFilters.location}"
                   <button onClick={() => setColFilters(f => ({ ...f, location: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.user && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
                   User ID: "{colFilters.user}"
                   <button onClick={() => setColFilters(f => ({ ...f, user: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
                 </span>
@@ -343,8 +343,8 @@ export default function SenderMasterSection() {
           <div className="p-8 flex justify-center text-gray-400"><Loader2 className="animate-spin" /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="text-xs font-bold text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
+            <table className="w-full text-left text-sm text-[var(--text-secondary)]">
+              <thead className="text-xs font-bold text-[var(--text-secondary)] uppercase bg-[var(--bg-surface)] border-b-2 border-[var(--border-default)]">
                 <tr>
                   <th onClick={() => handleSort('full_name')} className="px-6 py-4 cursor-pointer group select-none">
                     <div className="flex items-center gap-1.5">
@@ -379,14 +379,14 @@ export default function SenderMasterSection() {
                   <th className="px-6 py-4 text-right">Action</th>
                 </tr>
                 {/* Per column search row */}
-                <tr className="bg-gray-50/70 border-t border-b border-gray-200">
+                <tr className="bg-[var(--bg-surface)]/70 border-t border-b border-[var(--border-default)]">
                   <td className="px-4 py-1.5">
                     <input 
                       type="text" 
                       placeholder="Filter name..." 
                       value={colFilters.name}
                       onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -395,7 +395,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter phone..." 
                       value={colFilters.phone}
                       onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -404,7 +404,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter address..." 
                       value={colFilters.address}
                       onChange={e => setColFilters(f => ({ ...f, address: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -413,7 +413,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter location..." 
                       value={colFilters.location}
                       onChange={e => setColFilters(f => ({ ...f, location: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -422,13 +422,13 @@ export default function SenderMasterSection() {
                       placeholder="Filter user..." 
                       value={colFilters.user}
                       onChange={e => setColFilters(f => ({ ...f, user: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5"></td>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {sorted.map(a => (
                   <tr key={a.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 font-bold text-gray-900 flex items-center gap-2">
@@ -474,7 +474,7 @@ export default function SenderMasterSection() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Add New Sender</h3>
@@ -647,7 +647,7 @@ export default function SenderMasterSection() {
                       setFormData(f => ({ ...f, state: e.target.value }));
                       clearFieldError('state');
                     }}
-                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors bg-white ${
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors bg-[var(--bg-card)] ${
                       formErrors.state
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                         : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'

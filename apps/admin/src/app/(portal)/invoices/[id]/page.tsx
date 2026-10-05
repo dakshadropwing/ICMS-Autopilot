@@ -419,7 +419,7 @@ export default function InvoiceEditorPage() {
   if (error || !invoice) {
     return (
       <div className="min-h-screen bg-gray-50 p-8 flex flex-col items-center justify-center">
-        <div className="bg-white border border-gray-200 rounded-2xl p-8 max-w-lg w-full text-center space-y-4 shadow-sm">
+        <div className="bg-[var(--bg-card)] border border-gray-200 rounded-2xl p-8 max-w-lg w-full text-center space-y-4 shadow-sm">
           <AlertCircle className="mx-auto text-rose-500" size={44} />
           <h2 className="text-lg font-bold text-gray-900">Invoice Not Found</h2>
           <p className="text-xs text-gray-500">{error || 'Could not locate invoice for this ID.'}</p>
@@ -460,7 +460,7 @@ export default function InvoiceEditorPage() {
       )}
 
       {/* Top Banner / Navigation Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+      <header className="sticky top-0 z-40 bg-[var(--bg-card)] border-b border-gray-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <Link
             href="/invoices"
@@ -557,7 +557,7 @@ export default function InvoiceEditorPage() {
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
               isConfirmed
                 ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 shadow-xs'
+                : 'bg-[var(--bg-card)] text-gray-700 border border-gray-300 hover:bg-gray-50 shadow-xs'
             }`}
             title={isDraft ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
           >
@@ -583,13 +583,13 @@ export default function InvoiceEditorPage() {
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 block">Courier Bill Amount</span>
-              <p className="text-xs text-slate-600 font-medium mt-0.5">Shipping charges & tariffs billed for express booking</p>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)] block">Courier Bill Amount</span>
+              <p className="text-xs text-[var(--text-secondary)] font-medium mt-0.5">Shipping charges & tariffs billed for express booking</p>
             </div>
             <div className="text-right">
-              <span className="font-mono text-xl font-black text-slate-900">
+              <span className="font-mono text-xl font-black text-[var(--text-primary)]">
                 {invoice.bill_amount != null || invoice.courier_total_price != null ? `₹${Number(invoice.bill_amount ?? invoice.courier_total_price).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
               </span>
             </div>
@@ -613,7 +613,7 @@ export default function InvoiceEditorPage() {
         {/* Shipper & Consignee Row */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Shipper Box */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-[var(--bg-card)] border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <span className="text-xs font-extrabold text-[var(--brand-hover)] uppercase tracking-wider flex items-center gap-1.5">
                 <User size={14} /> Shipper / Exporter
@@ -726,7 +726,7 @@ export default function InvoiceEditorPage() {
           </div>
 
           {/* Consignee Box */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-[var(--bg-card)] border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <span className="text-xs font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
                 <Building2 size={14} /> Consignee / Receiver
@@ -840,7 +840,7 @@ export default function InvoiceEditorPage() {
             )}
           </div>
 
-          <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white shadow-xs">
+          <div className="overflow-x-auto border border-gray-200 rounded-xl bg-[var(--bg-card)] shadow-xs">
             <table className="w-full text-xs text-left">
               <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200">
                 <tr>
@@ -952,7 +952,7 @@ export default function InvoiceEditorPage() {
           </div>
 
           {/* Summary Bar */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white border border-gray-200 p-4 rounded-xl shadow-xs">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-[var(--bg-card)] border border-gray-200 p-4 rounded-xl shadow-xs">
             <div className="text-xs text-gray-600">
               <span className="font-bold text-gray-700 block">Amount in Words:</span>
               <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
@@ -967,7 +967,7 @@ export default function InvoiceEditorPage() {
         </div>
 
         {/* Customs Declaration Block */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-1.5 shadow-xs">
+        <div className="bg-[var(--bg-card)] border border-gray-200 rounded-xl p-4 space-y-1.5 shadow-xs">
           <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block">Customs Declaration Statement</label>
           {isConfirmed ? (
             <p className="text-xs text-gray-600 leading-relaxed italic">{invoice.declaration_text}</p>

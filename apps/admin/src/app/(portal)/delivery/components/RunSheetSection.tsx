@@ -80,7 +80,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-white text-[#171A17] border-gray-200 hover:border-gray-400 active:bg-gray-50'
+            ? 'bg-[var(--bg-card)] text-[#171A17] border-gray-200 hover:border-gray-400 active:bg-gray-50'
             : 'bg-gray-50 text-gray-300 border-gray-100 pointer-events-none'
         }`}
       >
@@ -93,7 +93,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-white text-[#25D366] border-gray-200 hover:border-[#25D366] active:bg-gray-50'
+            ? 'bg-[var(--bg-card)] text-[#25D366] border-gray-200 hover:border-[#25D366] active:bg-gray-50'
             : 'bg-gray-50 text-gray-300 border-gray-100 pointer-events-none'
         }`}
       >

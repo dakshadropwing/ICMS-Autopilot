@@ -236,23 +236,23 @@ export default function HubReportsPage() {
       </div>
 
       {/* ── Utilization Table ─────────────────────────────────────────────── */}
-      <div className="crm-card overflow-hidden">
-        <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between">
+      <div className="crm-card border border-[var(--border-default)] rounded-2xl overflow-hidden shadow-xs bg-[var(--bg-card)]">
+        <div className="p-4 border-b border-[var(--border-default)] bg-slate-50/50 dark:bg-slate-900/30 flex items-center justify-between">
           <h2 className="text-sm font-bold text-[var(--text-primary)]">
             Hub Capacity Utilization & Daily Volume
           </h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
-                <th className="py-3 px-4">Hub Facility</th>
-                <th className="py-3 px-4">Daily Capacity</th>
-                <th className="py-3 px-4">Current In-Hub Load</th>
-                <th className="py-3 px-4">Throughput Utilization</th>
-                <th className="py-3 px-4 text-center">Staff Count</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
+          <table className="w-full text-left text-sm border-collapse">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-b-2 border-[var(--border-default)] bg-slate-100/90 dark:bg-slate-900/80 text-[var(--text-secondary)] font-bold text-xs uppercase tracking-wider">
+                <th className="py-3.5 px-4.5">Hub Facility</th>
+                <th className="py-3.5 px-4.5">Daily Capacity</th>
+                <th className="py-3.5 px-4.5">Current In-Hub Load</th>
+                <th className="py-3.5 px-4.5">Throughput Utilization</th>
+                <th className="py-3.5 px-4.5 text-center">Staff Count</th>
+                <th className="py-3.5 px-4.5">Status</th>
+                <th className="py-3.5 px-4.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-soft)]">

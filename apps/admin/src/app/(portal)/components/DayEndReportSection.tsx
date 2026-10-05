@@ -257,12 +257,12 @@ export default function DayEndReportSection() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <div className="premium-bezel flex items-center gap-2 px-3 py-1.5">
-                <Calendar size={14} className="text-gray-400" />
+                <Calendar size={14} className="text-[var(--text-muted)]" />
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="text-xs font-bold text-gray-700 outline-none cursor-pointer"
+                  className="text-xs font-bold text-[var(--text-secondary)] outline-none cursor-pointer"
                 />
               </div>
 
@@ -303,30 +303,30 @@ export default function DayEndReportSection() {
 
         {/* Header fields editor bar */}
         <div className="premium-bezel p-4 flex flex-wrap items-center gap-6">
-          <span className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+          <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
             <UserCheck size={15} className="text-blue-600" /> Print Header Settings:
           </span>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-gray-700">Staff Name:</label>
+            <label className="text-xs font-semibold text-[var(--text-secondary)]">Staff Name:</label>
             <input
               type="text"
               placeholder="e.g. John Doe / Admin"
               value={staffName}
               onChange={(e) => setStaffName(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
+              className="text-xs border border-[var(--border-strong)] bg-[var(--bg-card)] rounded-md px-2.5 py-1.5 w-44 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] shadow-xs transition-shadow"
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-gray-700">Area / Branch:</label>
+            <label className="text-xs font-semibold text-[var(--text-secondary)]">Area / Branch:</label>
             <input
               type="text"
               placeholder="e.g. Chennai Central / Airport"
               value={staffArea}
               onChange={(e) => setStaffArea(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
+              className="text-xs border border-[var(--border-strong)] bg-[var(--bg-card)] rounded-md px-2.5 py-1.5 w-44 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] shadow-xs transition-shadow"
             />
           </div>
-          <div className="text-xs text-gray-400 italic">
+          <div className="text-xs text-[var(--text-muted)] italic">
             * These entries will be printed in the top right box of the Daily Report.
           </div>
         </div>
@@ -336,11 +336,11 @@ export default function DayEndReportSection() {
           <div className="premium-bezel p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <h4 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <Banknote size={16} className="text-green-600" />
                   Expenses Editor (Max 10 Rows)
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Custom entries will populate Table 2 on the printed sheet.
                 </p>
               </div>
@@ -354,14 +354,14 @@ export default function DayEndReportSection() {
             </div>
 
             {expenses.length === 0 ? (
-              <div className="text-center py-6 text-xs text-gray-400 border border-dashed border-gray-200 rounded-xl">
+              <div className="text-center py-6 text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-soft)] rounded-xl">
                 No expenses logged for this day. Click &ldquo;Add Row&rdquo; to add custom expenses.
               </div>
             ) : (
               <div className="space-y-2 overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead>
-                    <tr className="bg-gray-50 text-gray-600 border-b border-gray-200">
+                    <tr className="bg-[var(--bg-surface)] text-[var(--text-secondary)] border-b border-[var(--border-soft)]">
                       <th className="p-2 w-10 text-center">#</th>
                       <th className="p-2 w-32">Category</th>
                       <th className="p-2 w-40">Vendor / Payee</th>
@@ -375,13 +375,13 @@ export default function DayEndReportSection() {
                   <tbody>
                     {expenses.map((exp, idx) => (
                       <tr key={exp.id || idx} className="border-b border-gray-100">
-                        <td className="p-2 text-center font-bold text-gray-500">{idx + 1}</td>
+                        <td className="p-2 text-center font-bold text-[var(--text-muted)]">{idx + 1}</td>
                         <td className="p-1">
                           <input
                             type="text"
                             value={exp.category}
                             onChange={(e) => handleUpdateExpense(idx, 'category', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-[var(--border-soft)] rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -389,7 +389,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.vendor}
                             onChange={(e) => handleUpdateExpense(idx, 'vendor', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-[var(--border-soft)] rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -397,7 +397,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.description}
                             onChange={(e) => handleUpdateExpense(idx, 'description', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-[var(--border-soft)] rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -407,7 +407,7 @@ export default function DayEndReportSection() {
                             onChange={(e) =>
                               handleUpdateExpense(idx, 'amount', parseFloat(e.target.value) || 0)
                             }
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs font-semibold text-right"
+                            className="w-full border border-[var(--border-soft)] rounded px-2 py-1 text-xs font-semibold text-right"
                           />
                         </td>
                         <td className="p-1">
@@ -415,7 +415,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.paid_by}
                             onChange={(e) => handleUpdateExpense(idx, 'paid_by', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-[var(--border-soft)] rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -423,7 +423,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.remarks}
                             onChange={(e) => handleUpdateExpense(idx, 'remarks', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-[var(--border-soft)] rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1 text-center">
@@ -446,44 +446,44 @@ export default function DayEndReportSection() {
         {/* Analytics & P&L Cards (Collapsible) */}
         {showAnalyticsCards && report && (
           <div className="premium-bezel p-6 space-y-4">
-            <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+            <h4 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
               <TrendingUp size={16} className="text-indigo-600" />
               Executive Financial P&L & Volume Audit
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Total Bookings</span>
-                <span className="text-lg font-black text-gray-900">{report.total_bookings}</span>
+              <div className="bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-soft)]">
+                <span className="text-[var(--text-muted)] block font-medium">Total Bookings</span>
+                <span className="text-lg font-black text-[var(--text-primary)]">{report.total_bookings}</span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Gross Booked Revenue</span>
+              <div className="bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-soft)]">
+                <span className="text-[var(--text-muted)] block font-medium">Gross Booked Revenue</span>
                 <span className="text-lg font-black text-emerald-700">
                   ₹{report.total_revenue.toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Net Revenue (-18% GST)</span>
-                <span className="text-lg font-black text-gray-900">
+              <div className="bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-soft)]">
+                <span className="text-[var(--text-muted)] block font-medium">Net Revenue (-18% GST)</span>
+                <span className="text-lg font-black text-[var(--text-primary)]">
                   ₹{(report.net_revenue ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Linehaul Carrier Cost</span>
-                <span className="text-lg font-black text-gray-900">
+              <div className="bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-soft)]">
+                <span className="text-[var(--text-muted)] block font-medium">Linehaul Carrier Cost</span>
+                <span className="text-lg font-black text-[var(--text-primary)]">
                   ₹{(report.carrier_costs ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Gross Profit</span>
+              <div className="bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-soft)]">
+                <span className="text-[var(--text-muted)] block font-medium">Gross Profit</span>
                 <span className="text-lg font-black text-emerald-700">
                   ₹{(report.gross_profit ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Cash Unreconciled</span>
+              <div className="bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-soft)]">
+                <span className="text-[var(--text-muted)] block font-medium">Cash Unreconciled</span>
                 <span
                   className={`text-lg font-black ${
-                    report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-gray-900'
+                    report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   ₹{report.cash_unreconciled.toLocaleString('en-IN')}
@@ -505,7 +505,7 @@ export default function DayEndReportSection() {
       ══════════════════════════════════════════════════════════════ */}
       <div
         id="uniex-daily-report-sheet"
-        className="bg-white border-2 border-slate-300 rounded-xl p-4 shadow-md max-w-[1360px] mx-auto text-slate-900 font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
+        className="bg-[var(--bg-card)] border-2 border-[var(--border-strong)] rounded-xl p-4 shadow-md max-w-[1360px] mx-auto text-[var(--text-primary)] font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
         style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
       >
         {/* ── 1. HEADER SECTION (Logo | Daily Report Banner | Meta Box) ── */}
@@ -558,25 +558,25 @@ export default function DayEndReportSection() {
           </div>
 
           {/* Right Meta Info Card */}
-          <div className="border-2 border-[#004c99] rounded-xl p-2 px-3 text-[11px] font-bold text-[#004c99] flex flex-col justify-between h-[82px] bg-white">
+          <div className="border-2 border-[#004c99] rounded-xl p-2 px-3 text-[11px] font-bold text-[#004c99] flex flex-col justify-between h-[82px] bg-[var(--bg-card)]">
             <div className="flex items-center gap-1">
               <span className="w-20 shrink-0">Date</span>
               <span className="font-black">:</span>
-              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-slate-900 font-semibold truncate">
+              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-[var(--text-primary)] font-semibold truncate">
                 {displayDateStr}
               </div>
             </div>
             <div className="flex items-center gap-1">
               <span className="w-20 shrink-0">Staff Name</span>
               <span className="font-black">:</span>
-              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-slate-900 font-semibold truncate">
+              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-[var(--text-primary)] font-semibold truncate">
                 {staffName || '\u00A0'}
               </div>
             </div>
             <div className="flex items-center gap-1">
               <span className="w-20 shrink-0">Area</span>
               <span className="font-black">:</span>
-              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-slate-900 font-semibold truncate">
+              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-[var(--text-primary)] font-semibold truncate">
                 {staffArea || '\u00A0'}
               </div>
             </div>
@@ -684,7 +684,7 @@ export default function DayEndReportSection() {
                   key={`pickup-${row.s_no}`}
                   className="h-[18px] hover:bg-blue-50/40 transition-colors"
                 >
-                  <td className="border border-[#7eb0dc] text-center font-bold text-slate-700 px-0.5 py-0.5">
+                  <td className="border border-[#7eb0dc] text-center font-bold text-[var(--text-secondary)] px-0.5 py-0.5">
                     {row.s_no}
                   </td>
                   <td className="border border-[#7eb0dc] px-1 py-0.5 font-mono text-[9px] font-bold text-[#004c99] text-center truncate max-w-[100px]">
@@ -796,7 +796,7 @@ export default function DayEndReportSection() {
                   key={`exp-${row.s_no}`}
                   className="h-[18px] hover:bg-green-50/40 transition-colors"
                 >
-                  <td className="border border-[#7ec794] text-center font-bold text-slate-700 px-0.5 py-0.5">
+                  <td className="border border-[#7ec794] text-center font-bold text-[var(--text-secondary)] px-0.5 py-0.5">
                     {row.s_no}
                   </td>
                   <td className="border border-[#7ec794] px-1 py-0.5 text-center">
@@ -878,7 +878,7 @@ export default function DayEndReportSection() {
             </thead>
             <tbody>
               <tr className="h-[22px] font-bold text-center">
-                <td className="border border-[#b8aaf0] text-slate-700 px-1 py-1">1</td>
+                <td className="border border-[#b8aaf0] text-[var(--text-secondary)] px-1 py-1">1</td>
                 <td className="border border-[#b8aaf0] px-2 py-1 font-semibold">
                   {displayDateStr}
                 </td>

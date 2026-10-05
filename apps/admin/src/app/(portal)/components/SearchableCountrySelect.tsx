@@ -155,7 +155,7 @@ export default function SearchableCountrySelect({
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}
-        className={`w-full px-3 py-2 bg-white border rounded-xl text-left flex items-center justify-between transition-all duration-150 shadow-2xs cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] ${
+        className={`w-full px-3 py-2 bg-[var(--bg-card)] border rounded-xl text-left flex items-center justify-between transition-all duration-150 shadow-2xs cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] ${
           error
             ? 'border-red-300 bg-red-50/30'
             : isOpen
@@ -223,7 +223,7 @@ export default function SearchableCountrySelect({
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Type country name, ISO code, alias..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] text-gray-900 font-medium placeholder-gray-400"
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] text-gray-900 font-medium placeholder-gray-400"
               />
             </div>
           </div>
@@ -245,7 +245,7 @@ export default function SearchableCountrySelect({
                       className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
                         isSelected
                           ? 'bg-[var(--brand-primary)] text-white shadow-2xs'
-                          : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100'
+                          : 'bg-[var(--bg-card)] text-gray-700 border border-gray-200 hover:bg-gray-100'
                       }`}
                     >
                       <span>{c.flag}</span>

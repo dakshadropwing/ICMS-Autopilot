@@ -339,19 +339,19 @@ export default function SettingsSection() {
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-center">
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-emerald-400">Enabled</div>
                     <div className="text-[11px] text-slate-300 mt-0.5">2-Factor Auth</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-white">{sessions.length} Active</div>
                     <div className="text-[11px] text-slate-300 mt-0.5">Connected Devices</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-white">14 Days Ago</div>
                     <div className="text-[11px] text-slate-300 mt-0.5">Password Changed</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-emerald-400">0 Alerts</div>
                     <div className="text-[11px] text-slate-300 mt-0.5">Threat Warnings</div>
                   </div>
@@ -543,7 +543,7 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShow2FAModal(true)}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-[var(--bg-card)] border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
                       >
                         Reconfigure App
                       </button>
@@ -564,7 +564,7 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowBackupCodesModal(true)}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-[var(--bg-card)] border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
                       >
                         View Backup Keys
                       </button>
@@ -602,7 +602,7 @@ export default function SettingsSection() {
                         checked={sessionTimeout}
                         onChange={(e) => setSessionTimeout(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
 
@@ -618,7 +618,7 @@ export default function SettingsSection() {
                         checked={suspiciousAlerts}
                         onChange={(e) => setSuspiciousAlerts(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
 
@@ -634,7 +634,7 @@ export default function SettingsSection() {
                         checked={strictIpCheck}
                         onChange={(e) => setStrictIpCheck(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
                 </div>
@@ -807,7 +807,7 @@ export default function SettingsSection() {
                       checked={trackingAlerts}
                       onChange={(e) => setTrackingAlerts(e.target.checked)}
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                   </label>
                 </div>
               </div>
@@ -850,7 +850,7 @@ export default function SettingsSection() {
       {/* 2FA Reconfiguration Modal */}
       {show2FAModal && (
         <PortalModal onClose={() => setShow2FAModal(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
               <div className="w-12 h-12 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center mx-auto">
                 <Smartphone size={24} />
@@ -860,9 +860,9 @@ export default function SettingsSection() {
             </div>
 
             <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col items-center justify-center space-y-3">
-              <div className="w-36 h-36 bg-white border border-gray-200 rounded-lg p-2 flex items-center justify-center shadow-inner">
+              <div className="w-36 h-36 bg-[var(--bg-card)] border border-gray-200 rounded-lg p-2 flex items-center justify-center shadow-inner">
                 {/* SVG QR Code Pattern */}
-                <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900 fill-current">
+                <svg viewBox="0 0 100 100" className="w-full h-full text-[var(--text-primary)] fill-current">
                   <rect x="10" y="10" width="25" height="25" fill="black" />
                   <rect x="15" y="15" width="15" height="15" fill="white" />
                   <rect x="18" y="18" width="9" height="9" fill="black" />
@@ -883,7 +883,7 @@ export default function SettingsSection() {
               </div>
               <div className="text-center">
                 <div className="text-[10px] text-gray-400 uppercase font-bold">Manual Key</div>
-                <code className="text-xs font-mono font-bold text-gray-800 bg-white px-2 py-0.5 rounded border">
+                <code className="text-xs font-mono font-bold text-gray-800 bg-[var(--bg-card)] px-2 py-0.5 rounded border">
                   UNIEX-ADM7-992K-410Z
                 </code>
               </div>
@@ -922,7 +922,7 @@ export default function SettingsSection() {
       {/* Backup Codes Modal */}
       {showBackupCodesModal && (
         <PortalModal onClose={() => setShowBackupCodesModal(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
               <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
                 <Key size={24} />
@@ -933,7 +933,7 @@ export default function SettingsSection() {
 
             <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-200 font-mono text-xs font-bold text-gray-800 text-center">
               {backupCodes.map((code, idx) => (
-                <div key={idx} className="bg-white p-2 rounded border border-gray-200 shadow-2xs">
+                <div key={idx} className="bg-[var(--bg-card)] p-2 rounded border border-gray-200 shadow-2xs">
                   {code}
                 </div>
               ))}

@@ -31,9 +31,9 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
   const crossCountryCount = rows.filter((r) => r.status === 'CROSS_COUNTRY_SAFE').length;
 
   return (
-    <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
+    <div className="mt-4 space-y-2 border-t border-[var(--border-soft)] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold text-slate-900 text-xs">
+        <span className="font-bold text-[var(--text-primary)] text-xs">
           Country &amp; Postcode Mappings Preview ({rows.length} rows)
         </span>
         <div className="flex items-center gap-2">
@@ -49,16 +49,16 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
           )}
         </div>
       </div>
-      <div className="max-h-60 overflow-y-auto rounded-xl bg-white shadow-inner">
-        <table className="w-full border-collapse text-left text-xs border-2 border-slate-300">
-          <thead className="bg-slate-100/90 text-slate-700 font-semibold sticky top-0 z-10 text-[11px]">
+      <div className="max-h-60 overflow-y-auto rounded-xl bg-[var(--bg-card)] shadow-inner">
+        <table className="w-full border-collapse text-left text-xs border-2 border-[var(--border-strong)]">
+          <thead className="bg-[var(--bg-surface-hover)]/90 text-[var(--text-secondary)] font-semibold sticky top-0 z-10 text-[11px]">
             <tr>
-              <th className="p-2.5 border-2 border-slate-300">Status</th>
-              <th className="p-2.5 border-2 border-slate-300">Country</th>
-              <th className="p-2.5 border-2 border-slate-300">Type</th>
-              <th className="p-2.5 border-2 border-slate-300">Postcode / Pattern</th>
-              <th className="p-2.5 border-2 border-slate-300">Zone</th>
-              <th className="p-2.5 border-2 border-slate-300">Details</th>
+              <th className="p-2.5 border-2 border-[var(--border-strong)]">Status</th>
+              <th className="p-2.5 border-2 border-[var(--border-strong)]">Country</th>
+              <th className="p-2.5 border-2 border-[var(--border-strong)]">Type</th>
+              <th className="p-2.5 border-2 border-[var(--border-strong)]">Postcode / Pattern</th>
+              <th className="p-2.5 border-2 border-[var(--border-strong)]">Zone</th>
+              <th className="p-2.5 border-2 border-[var(--border-strong)]">Details</th>
             </tr>
           </thead>
           <tbody className="text-[11px]">
@@ -70,10 +70,10 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
                     ? 'bg-rose-50 text-rose-950 font-medium'
                     : row.status === 'CROSS_COUNTRY_SAFE'
                     ? 'bg-sky-50 text-sky-950'
-                    : 'hover:bg-slate-50 text-slate-800'
+                    : 'hover:bg-[var(--bg-surface)] text-[var(--text-primary)]'
                 }
               >
-                <td className="p-2.5 border-2 border-slate-300">
+                <td className="p-2.5 border-2 border-[var(--border-strong)]">
                   {row.status === 'VALID' && (
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
                       Valid
@@ -95,11 +95,11 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
                     </span>
                   )}
                 </td>
-                <td className="p-2.5 font-bold border-2 border-slate-300">{row.country}</td>
-                <td className="p-2.5 text-slate-500 border-2 border-slate-300">{row.match_type}</td>
-                <td className="p-2.5 font-mono font-bold text-slate-900 border-2 border-slate-300">{row.match_value}</td>
-                <td className="p-2.5 font-black text-[var(--brand-hover)] border-2 border-slate-300">{row.zone}</td>
-                <td className="p-2.5 text-slate-500 border-2 border-slate-300">
+                <td className="p-2.5 font-bold border-2 border-[var(--border-strong)]">{row.country}</td>
+                <td className="p-2.5 text-[var(--text-muted)] border-2 border-[var(--border-strong)]">{row.match_type}</td>
+                <td className="p-2.5 font-mono font-bold text-[var(--text-primary)] border-2 border-[var(--border-strong)]">{row.match_value}</td>
+                <td className="p-2.5 font-black text-[var(--brand-hover)] border-2 border-[var(--border-strong)]">{row.zone}</td>
+                <td className="p-2.5 text-[var(--text-muted)] border-2 border-[var(--border-strong)]">
                   {row.conflict_detail || (row.status === 'CROSS_COUNTRY_SAFE' ? 'Resolves independently' : '—')}
                 </td>
               </tr>
@@ -227,10 +227,10 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         </div>
 
         {/* Format Badges */}
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-wrap">
-          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">.xlsx / .csv</span>
-          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">PDF Tables</span>
-          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">Scanned JPG/PNG</span>
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-muted)] flex-wrap">
+          <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10">.xlsx / .csv</span>
+          <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10">PDF Tables</span>
+          <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10">Scanned JPG/PNG</span>
         </div>
       </div>
 
@@ -255,7 +255,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         {!preview && (
           <div
             onClick={() => !analyzing && document.getElementById('rate-card-file-input')?.click()}
-            className="border-2 border-dashed border-slate-300 dark:border-white/20 hover:border-[var(--brand-primary)] rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all bg-slate-50/50 dark:bg-white/5 hover:bg-emerald-50/20 dark:hover:bg-emerald-500/5 group"
+            className="border-2 border-dashed border-[var(--border-strong)] dark:border-white/20 hover:border-[var(--brand-primary)] rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all bg-[var(--bg-surface)]/50 dark:bg-[var(--bg-card)]/5 hover:bg-emerald-50/20 dark:hover:bg-emerald-500/5 group"
           >
             <input
               id="rate-card-file-input"
@@ -267,24 +267,24 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
               }}
             />
 
-            <div className="size-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 group-hover:border-[var(--brand-primary)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-primary)] shadow-2xs transition-all">
+            <div className="size-12 rounded-2xl bg-[var(--bg-card)] dark:bg-slate-800 border border-[var(--border-soft)] dark:border-white/10 group-hover:border-[var(--brand-primary)] flex items-center justify-center mx-auto mb-3 text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] shadow-2xs transition-all">
               {analyzing ? <Loader2 size={22} className="animate-spin text-[var(--brand-primary)]" /> : <Upload size={22} />}
             </div>
 
             {analyzing ? (
               <div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center justify-center gap-2">
+                <p className="text-sm font-bold text-[var(--text-primary)] dark:text-white flex items-center justify-center gap-2">
                   <Wand2 size={16} className="text-[var(--brand-primary)] animate-pulse" />
                   <span>Analyzing Rate Card with AWS Textract OCR…</span>
                 </p>
-                <p className="text-xs text-slate-400 mt-1">{file?.name}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-1">{file?.name}</p>
               </div>
             ) : (
               <div>
-                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                <p className="text-sm font-bold text-[var(--text-primary)] dark:text-slate-200">
                   Drop a tariff spreadsheet, PDF or rate sheet image here, or <span className="text-[var(--brand-hover)] dark:text-emerald-300 underline font-extrabold">browse files</span>
                 </p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-md mx-auto">
+                <p className="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] mt-1 max-w-md mx-auto">
                   Automatic header detection, zone recognition, and weight slab mapping powered by machine learning.
                 </p>
               </div>
@@ -296,16 +296,16 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         {preview && activeTable && (
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <p className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <FileSpreadsheet size={16} className="text-emerald-700" />
                 <span>{preview.filename}</span>
-                <span className="text-xs text-slate-400 font-normal">
+                <span className="text-xs text-[var(--text-muted)] font-normal">
                   ({preview.tables.length} table{preview.tables.length > 1 ? 's' : ''} detected)
                 </span>
               </p>
               <button
                 onClick={resetImport}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] underline cursor-pointer"
               >
                 Upload a different file
               </button>
@@ -320,7 +320,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                       t.table_index === activeTableIndex
                         ? 'bg-[var(--brand-primary)] text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        : 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:bg-slate-200'
                     }`}
                   >
                     Table {t.table_index + 1} of {preview.tables.length}
@@ -332,12 +332,12 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             {/* Column mapping form */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {TARGET_FIELDS.map((f) => (
-                <label key={f.key} className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+                <label key={f.key} className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)]">
                   <span>{f.label}{f.required && <span className="text-rose-500"> *</span>}</span>
                   <select
                     value={activeMapping[f.key] ?? ''}
                     onChange={(e) => updateMapping(f.key, e.target.value)}
-                    className="bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-medium text-xs px-2 py-1.5 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                    className="bg-[var(--bg-surface)] border border-[var(--border-soft)] hover:border-[var(--border-strong)] text-[var(--text-primary)] font-medium text-xs px-2 py-1.5 rounded-lg focus:bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
                   >
                     <option value="">— none —</option>
                     {headerCells.map((cell, colIdx) => (
@@ -352,14 +352,14 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
 
             {/* Live preview of mapped columns */}
             {dataRows.length > 0 && (
-              <div className="rounded-xl border border-slate-200 overflow-x-auto">
+              <div className="rounded-xl border border-[var(--border-soft)] overflow-x-auto">
                 <table className="w-full text-[11px] text-left border-collapse">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wide">
+                  <thead className="bg-[var(--bg-surface)] text-[var(--text-muted)] font-bold uppercase tracking-wide">
                     <tr>
                       {headerCells.map((cell, colIdx) => {
                         const mappedField = TARGET_FIELDS.find((f) => activeMapping[f.key] === colIdx);
                         return (
-                          <th key={colIdx} className="px-2.5 py-2 border-b border-slate-200 whitespace-nowrap">
+                          <th key={colIdx} className="px-2.5 py-2 border-b border-[var(--border-soft)] whitespace-nowrap">
                             <div>{cell || `Col ${colIdx + 1}`}</div>
                             {mappedField && (
                               <div className="text-[9px] font-black text-[var(--brand-hover)] normal-case">
@@ -373,9 +373,9 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
                   </thead>
                   <tbody>
                     {dataRows.map((row, rIdx) => (
-                      <tr key={rIdx} className="hover:bg-slate-50">
+                      <tr key={rIdx} className="hover:bg-[var(--bg-surface)]">
                         {row.map((cell, cIdx) => (
-                          <td key={cIdx} className="px-2.5 py-1.5 border-b border-slate-100 text-slate-700 whitespace-nowrap">
+                          <td key={cIdx} className="px-2.5 py-1.5 border-b border-slate-100 text-[var(--text-secondary)] whitespace-nowrap">
                             {cell || '—'}
                           </td>
                         ))}
@@ -391,7 +391,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
               <button
                 onClick={() => handleCommit(true)}
                 disabled={committing || (activeMapping.zone == null && activeMapping.country == null)}
-                className="premium-bezel px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="premium-bezel px-4 py-2 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {committing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                 <span>Preview import</span>
@@ -414,7 +414,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             <button
               onClick={handleSeedFromDoc}
               disabled={seedingDoc}
-              className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               title="Auto-seed sample rate cards for demo/testing"
             >
               {seedingDoc ? <Loader2 size={12} className="animate-spin" /> : <FileSpreadsheet size={12} className="text-emerald-700" />}
@@ -425,9 +425,9 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
 
         {/* Result summary */}
         {importResult && (
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex flex-col gap-3">
+          <div className="bg-[var(--bg-surface)] rounded-2xl p-4 border border-[var(--border-soft)] flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {importResult.dry_run ? 'Dry Run Validation Results' : 'Import Complete'}
               </span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -439,19 +439,19 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div className="premium-bezel p-2.5">
-                <div className="text-[10px] text-slate-400">Total Rows Processed</div>
-                <div className="text-sm font-bold text-slate-900">{(importResult as any).total_rows_processed ?? ((importResult.zones_found ?? 0) + (importResult.slabs_found ?? 0))}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Total Rows Processed</div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">{(importResult as any).total_rows_processed ?? ((importResult.zones_found ?? 0) + (importResult.slabs_found ?? 0))}</div>
               </div>
               <div className="premium-bezel p-2.5">
-                <div className="text-[10px] text-slate-400">Zones Parsed</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Zones Parsed</div>
                 <div className="text-sm font-bold text-emerald-800">{importResult.zones_found ?? importResult.zones_imported ?? (importResult as any).zones_parsed ?? 0}</div>
               </div>
               <div className="premium-bezel p-2.5">
-                <div className="text-[10px] text-slate-400">Slabs Parsed</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Slabs Parsed</div>
                 <div className="text-sm font-bold text-emerald-800">{importResult.slabs_found ?? importResult.slabs_imported ?? (importResult as any).slabs_parsed ?? 0}</div>
               </div>
               <div className="premium-bezel p-2.5">
-                <div className="text-[10px] text-slate-400">Errors</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Errors</div>
                 <div className="text-sm font-bold text-rose-600">{((importResult as any).errors || importResult.warnings || []).length}</div>
               </div>
             </div>
