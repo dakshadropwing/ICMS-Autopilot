@@ -67,11 +67,38 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
   const [weightExpanded, setWeightExpanded] = useState(false);
   const [scaleWeight, setScaleWeight] = useState<string>(bookedWeight > 0 ? bookedWeight.toFixed(2) : '1.00');
   const [scalePhoto, setScalePhoto] = useState<File | null>(null);
-  const [scalePhotoPreview, setScalePhotoPreview] = useState<string | null>(null);
-  const [weightSaved, setWeightSaved] = useState(false);
+  const [scalePhotoPreview, setScalePhotoPreview] = useState<string | null>(job.scale_photo_url || null);
+  const [weightSaved, setWeightSaved] = useState(Boolean(job.scale_photo_url));
   const [savingWeight, setSavingWeight] = useState(false);
   const [weightError, setWeightError] = useState<string | null>(null);
   const [savedMismatchPct, setSavedMismatchPct] = useState<number | null>(null);
+
+  // Parcel condition photo state
+  const [packagePhoto, setPackagePhoto] = useState<File | null>(null);
+  const [packagePhotoPreview, setPackagePhotoPreview] = useState<string | null>(job.package_photo_url || null);
+  const [packagePhotoSaved, setPackagePhotoSaved] = useState(Boolean(job.package_photo_url));
+  const [savingPackagePhoto, setSavingPackagePhoto] = useState(false);
+  const [packagePhotoError, setPackagePhotoError] = useState<string | null>(null);
+
+  const handlePackagePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPackagePhoto(file);
+    const reader = new FileReader();
+    reader.onload = () => setPackagePhotoPreview(reader.result as string);
+    reader.readAsDataURL(file);
+
+    setSavingPackagePhoto(true);
+    setPackagePhotoError(null);
+    try {
+      await documentsApi.uploadPackagePhoto(job.id, file);
+      setPackagePhotoSaved(true);
+    } catch (err) {
+      setPackagePhotoError(err instanceof Error ? err.message : 'Could not upload parcel photo.');
+    } finally {
+      setSavingPackagePhoto(false);
+    }
+  };
 
   const parsedScaleWeight = parseFloat(scaleWeight) || 0;
   const weightMismatchPct = bookedWeight > 0 ? Math.abs(parsedScaleWeight - bookedWeight) / bookedWeight * 100 : 0;
@@ -447,6 +474,61 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               </span>
             </div>
           )}
+
+          {/* STEP 3.5: Doorstep Parcel Condition Photo Capture */}
+          <div className={`rounded-2xl border transition-all overflow-hidden ${
+            packagePhotoSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-gray-200 shadow-sm'
+          }`}>
+            <div className="p-4.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Camera size={16} className={packagePhotoSaved ? 'text-emerald-700' : 'text-gray-600'} />
+                  <span className="text-sm font-bold text-gray-900">Parcel Condition Photo</span>
+                </div>
+                {packagePhotoSaved && (
+                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                    <CheckCircle2 size={13} /> Photo Recorded
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Capture photo of the box / package at sender&apos;s doorstep before loading for transit.
+              </p>
+
+              {packagePhotoPreview ? (
+                <div className="relative rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 aspect-video flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={packagePhotoPreview} alt="Parcel condition" className="w-full h-full object-cover" />
+                  <label className="absolute bottom-2 right-2 flex items-center gap-1.5 px-3 py-1.5 bg-black/70 hover:bg-black text-white text-[11px] font-bold rounded-xl cursor-pointer transition-colors">
+                    <Camera size={12} /> Retake
+                    <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePackagePhotoSelect} />
+                  </label>
+                </div>
+              ) : (
+                <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-200 hover:border-[var(--brand-hover)] rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 transition-colors">
+                  <Camera size={20} className="text-gray-500 mb-1.5" />
+                  <span className="text-xs font-bold text-gray-800">Take Photo of Parcel</span>
+                  <span className="text-[11px] text-gray-400 mt-0.5">Captures packaging condition at customer doorstep</span>
+                  <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePackagePhotoSelect} />
+                </label>
+              )}
+
+              {savingPackagePhoto && (
+                <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
+                  <Loader2 size={13} className="animate-spin text-emerald-600" />
+                  <span>Uploading doorstep parcel photo...</span>
+                </div>
+              )}
+
+              {packagePhotoError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                  <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+                  <span>{packagePhotoError}</span>
+                </div>
+              )}
+            </div>
+          </div>
 
           {/* OPTIONAL: On-Site Parcel Weight Verification */}
           <div className={`rounded-2xl border transition-all overflow-hidden ${

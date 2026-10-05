@@ -140,6 +140,13 @@ export const adminApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateTracking: (shipmentId, eventId, data) => request(`/api/shipments/${shipmentId}/tracking/${eventId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteTracking: (shipmentId, eventId) => request(`/api/shipments/${shipmentId}/tracking/${eventId}`, {
+        method: 'DELETE',
+    }),
     setAWB: (id, data) => request(`/api/shipments/${id}/awb`, {
         method: 'PATCH',
         body: JSON.stringify(data),

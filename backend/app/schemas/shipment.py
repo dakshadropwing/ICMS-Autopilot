@@ -381,6 +381,7 @@ class ShipmentOut(BaseModel):
     scale_photo_url: Optional[str] = None
     pickup_notes: Optional[str] = None
     package_photo_url: Optional[str] = None
+    handover_photo_url: Optional[str] = None
 
     # Booked vs Measured weights
     booked_chargeable_weight: Optional[float] = None

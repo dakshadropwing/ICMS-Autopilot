@@ -89,6 +89,7 @@ class Shipment(Base):
     weight_mismatch_pct = Column(Float, nullable=True)
     scale_photo_url = Column(String, nullable=True)
     package_photo_url = Column(String, nullable=True)
+    handover_photo_url = Column(String, nullable=True)
 
     # Booked vs Measured weights — preserved for weight-mismatch audit
     booked_chargeable_weight = Column(Float, nullable=True)   # captured at first doorstep weighing

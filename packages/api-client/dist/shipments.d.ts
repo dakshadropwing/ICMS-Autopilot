@@ -98,6 +98,10 @@ export declare const adminApi: {
         description: string | null;
         timestamp: string;
     }>;
+    updateTracking: (shipmentId: number, eventId: number, data: Partial<TrackingEventCreate> & {
+        timestamp?: string;
+    }) => Promise<any>;
+    deleteTracking: (shipmentId: number, eventId: number) => Promise<void>;
     setAWB: (id: number, data: AWBUpdate) => Promise<ShipmentOut>;
     updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     getUsers: (skip?: number, limit?: number, kyc_status?: string) => Promise<UserOut[]>;

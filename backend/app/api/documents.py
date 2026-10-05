@@ -416,6 +416,26 @@ def upload_package_photo(
     }
 
 
+@router.post("/{shipment_id}/photos/handover")
+def upload_handover_photo(
+    shipment_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations", "pickup_executive", "driver", "admin", "hub_manager", "hub_staff")),
+):
+    """Upload parcel handover / inward condition photo captured during hub receipt."""
+    shipment = _get_shipment(shipment_id, current_user, db)
+    stored = get_storage().save(file, f"shipments/{shipment.id}/photos")
+    shipment.handover_photo_url = stored.url
+    db.commit()
+    db.refresh(shipment)
+    return {
+        "success": True,
+        "shipment_id": shipment.id,
+        "handover_photo_url": stored.url,
+    }
+
+
 # --- Document OCR Verification Endpoint ---
 
 @router.post("/ocr/process")

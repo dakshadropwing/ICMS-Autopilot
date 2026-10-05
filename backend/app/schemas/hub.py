@@ -111,3 +111,34 @@ class HubBulkShipmentAssign(BaseModel):
 
 class HubMergeRequest(BaseModel):
     target_hub_id: int
+
+
+class HubHandoverIn(BaseModel):
+    shipment_id: Optional[int] = None
+    booking_number: Optional[str] = None
+    verified_scale_weight: float
+    handover_photo_url: Optional[str] = None
+    seal_number: Optional[str] = None
+    hub_notes: Optional[str] = None
+    verify_pickup_photos: Optional[bool] = True
+
+
+class HubDispatchIn(BaseModel):
+    shipment_ids: List[int]
+    dispatch_type: str = "3pl_carrier"  # "3pl_carrier" | "inter_hub" | "last_mile"
+    carrier_name: Optional[str] = None
+    carrier_awb: Optional[str] = None
+    destination_hub_id: Optional[int] = None
+    driver_id: Optional[int] = None
+    manifest_no: Optional[str] = None
+    vehicle_no: Optional[str] = None
+    dispatch_notes: Optional[str] = None
+
+
+class HubDispatchOut(BaseModel):
+    success: bool
+    dispatched_count: int
+    message: str
+    manifest_no: Optional[str] = None
+    shipments: List[ShipmentAdminOut] = []
+

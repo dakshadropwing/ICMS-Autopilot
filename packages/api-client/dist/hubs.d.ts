@@ -1,7 +1,7 @@
 /**
  * Hub management APIs
  */
-import type { HubOut, HubDetailOut, HubStatsOut, HubCreatePayload, HubUpdatePayload, HubStaffCreatePayload, HubBulkStaffPayload, HubShipmentAssignPayload, HubBulkShipmentAssignPayload, HubMergePayload, UserOut } from './types';
+import type { HubOut, HubDetailOut, HubStatsOut, HubCreatePayload, HubUpdatePayload, HubStaffCreatePayload, HubBulkStaffPayload, HubShipmentAssignPayload, HubBulkShipmentAssignPayload, HubMergePayload, HubHandoverPayload, HubDispatchPayload, HubDispatchOut, UserOut } from './types';
 export declare const hubsApi: {
     list: () => Promise<HubOut[]>;
     get: (id: number) => Promise<HubDetailOut>;
@@ -20,5 +20,7 @@ export declare const hubsApi: {
     assignShipment: (hubId: number, data: HubShipmentAssignPayload) => Promise<any>;
     bulkAssignShipments: (hubId: number, data: HubBulkShipmentAssignPayload) => Promise<any[]>;
     unassignShipment: (hubId: number, shipmentId: number) => Promise<any>;
+    inwardHandover: (hubId: number, data: HubHandoverPayload) => Promise<any>;
+    dispatchShipments: (hubId: number, data: HubDispatchPayload) => Promise<HubDispatchOut>;
 };
 //# sourceMappingURL=hubs.d.ts.map

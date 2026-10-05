@@ -160,6 +160,9 @@ export type {
   HubShipmentAssignPayload,
   HubBulkShipmentAssignPayload,
   HubMergePayload,
+  HubHandoverPayload,
+  HubDispatchPayload,
+  HubDispatchOut,
 } from '@uniex/api-client';
 
 export type {

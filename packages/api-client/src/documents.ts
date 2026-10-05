@@ -19,6 +19,28 @@ export const documentsApi = {
     }>(`/api/shipments/${shipmentId}/photos/scale`, { method: 'POST', body: form });
   },
 
+  /** Pickup executive captured parcel condition photo at doorstep pickup. */
+  uploadPackagePhoto: (shipmentId: number, file: File | Blob) => {
+    const form = new FormData();
+    form.append('file', file, file instanceof File ? file.name : 'package.jpg');
+    return request<{
+      success: boolean;
+      shipment_id: number;
+      package_photo_url: string;
+    }>(`/api/shipments/${shipmentId}/photos/package`, { method: 'POST', body: form });
+  },
+
+  /** Hub operator / receiver captured parcel condition photo during hub handover / inward. */
+  uploadHandoverPhoto: (shipmentId: number, file: File | Blob) => {
+    const form = new FormData();
+    form.append('file', file, file instanceof File ? file.name : 'handover.jpg');
+    return request<{
+      success: boolean;
+      shipment_id: number;
+      handover_photo_url: string;
+    }>(`/api/shipments/${shipmentId}/photos/handover`, { method: 'POST', body: form });
+  },
+
 
   awbUrl: (shipmentId: number) => {
     const token =

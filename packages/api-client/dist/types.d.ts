@@ -135,6 +135,33 @@ export interface HubBulkShipmentAssignPayload {
 export interface HubMergePayload {
     target_hub_id: number;
 }
+export interface HubHandoverPayload {
+    shipment_id?: number;
+    booking_number?: string;
+    verified_scale_weight: number;
+    handover_photo_url?: string | null;
+    seal_number?: string | null;
+    hub_notes?: string | null;
+    verify_pickup_photos?: boolean;
+}
+export interface HubDispatchPayload {
+    shipment_ids: number[];
+    dispatch_type: '3pl_carrier' | 'inter_hub' | 'last_mile';
+    carrier_name?: string | null;
+    carrier_awb?: string | null;
+    destination_hub_id?: number | null;
+    driver_id?: number | null;
+    manifest_no?: string | null;
+    vehicle_no?: string | null;
+    dispatch_notes?: string | null;
+}
+export interface HubDispatchOut {
+    success: boolean;
+    dispatched_count: number;
+    message: string;
+    manifest_no?: string | null;
+    shipments: ShipmentAdminOut[];
+}
 export interface PricingRequest {
     destination_country: string;
     actual_weight: number;
@@ -352,6 +379,8 @@ export interface ShipmentOut {
     weight_mismatch_pct?: number | null;
     scale_photo_url?: string | null;
     package_photo_url?: string | null;
+    handover_photo_url?: string | null;
+    pickup_notes?: string | null;
     created_at: string;
     updated_at: string;
     tracking_events: TrackingEvent[];
@@ -675,6 +704,10 @@ export interface RunSheetJob {
     ndr_attempts: number;
     last_ndr_reason: string | null;
     rescheduled_date: string | null;
+    package_photo_url?: string | null;
+    scale_photo_url?: string | null;
+    handover_photo_url?: string | null;
+    pickup_notes?: string | null;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -801,10 +834,12 @@ export interface RetryNotificationOut {
 }
 export interface HubInwardPayload {
     booking_number: string;
+    hub_id?: number | null;
     actual_weight?: number | null;
     hub_notes?: string | null;
     seal_number?: string | null;
     photo_data?: string | null;
+    handover_photo_url?: string | null;
 }
 export interface HubInwardOut {
     success: boolean;

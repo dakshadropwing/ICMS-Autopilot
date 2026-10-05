@@ -110,6 +110,12 @@ class RunSheetJob(BaseModel):
     measured_weight: Optional[float] = None
     is_weight_mismatched: bool = False
 
+    # Photos & Handover verification
+    package_photo_url: Optional[str] = None
+    scale_photo_url: Optional[str] = None
+    handover_photo_url: Optional[str] = None
+    pickup_notes: Optional[str] = None
+
     created_at: Optional[datetime.datetime] = None
     updated_at: Optional[datetime.datetime] = None
 
@@ -221,6 +227,10 @@ def _to_job(shipment: Shipment, leg: str) -> RunSheetJob:
             and shipment.measured_chargeable_weight
             and shipment.measured_chargeable_weight > shipment.booked_chargeable_weight * 1.10
         ),
+        package_photo_url=shipment.package_photo_url,
+        scale_photo_url=shipment.scale_photo_url,
+        handover_photo_url=shipment.handover_photo_url,
+        pickup_notes=shipment.pickup_notes,
         created_at=shipment.created_at,
         updated_at=shipment.updated_at,
     )
@@ -413,6 +423,7 @@ class HubInwardRequest(BaseModel):
     hub_notes: Optional[str] = None
     actual_weight: Optional[float] = None
     photo_data: Optional[str] = None
+    handover_photo_url: Optional[str] = None
     seal_number: Optional[str] = None
 
 
@@ -441,13 +452,18 @@ def mark_hub_inward(
     if target_hub_id:
         shipment.hub_id = target_hub_id
     if req.actual_weight is not None and req.actual_weight > 0:
+        shipment.verified_scale_weight = req.actual_weight
         shipment.actual_weight = req.actual_weight
-    if req.photo_data:
-        # Assuming photo_data is a URL or base64. In a real app we'd upload base64 to S3.
-        # Here we just save it so it's viewable.
-        shipment.package_photo_url = req.photo_data
+        booked_w = shipment.chargeable_weight or shipment.actual_weight or 1.0
+        shipment.weight_mismatch_pct = round(abs(req.actual_weight - booked_w) / booked_w * 100.0, 2)
+
+    handover_photo = req.handover_photo_url or req.photo_data
+    if handover_photo:
+        shipment.handover_photo_url = handover_photo
+        if not shipment.package_photo_url:
+            shipment.package_photo_url = handover_photo
     if req.hub_notes:
-        shipment.pickup_notes = req.hub_notes
+        shipment.pickup_notes = f"{shipment.pickup_notes + ' · ' if shipment.pickup_notes else ''}[Hub Inward] {req.hub_notes}"
         
     shipment.updated_at = datetime.datetime.utcnow()
 

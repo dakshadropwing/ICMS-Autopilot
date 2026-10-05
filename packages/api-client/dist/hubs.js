@@ -53,5 +53,13 @@ export const hubsApi = {
     unassignShipment: (hubId, shipmentId) => request(`/api/hubs/${hubId}/shipments/${shipmentId}`, {
         method: 'DELETE',
     }),
+    inwardHandover: (hubId, data) => request(`/api/hubs/${hubId}/handover`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    dispatchShipments: (hubId, data) => request(`/api/hubs/${hubId}/dispatch`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
 };
 //# sourceMappingURL=hubs.js.map

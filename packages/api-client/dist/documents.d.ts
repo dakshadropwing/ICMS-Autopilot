@@ -10,6 +10,18 @@ export declare const documentsApi: {
         verified_scale_weight: number | null;
         weight_mismatch_pct: number | null;
     }>;
+    /** Pickup executive captured parcel condition photo at doorstep pickup. */
+    uploadPackagePhoto: (shipmentId: number, file: File | Blob) => Promise<{
+        success: boolean;
+        shipment_id: number;
+        package_photo_url: string;
+    }>;
+    /** Hub operator / receiver captured parcel condition photo during hub handover / inward. */
+    uploadHandoverPhoto: (shipmentId: number, file: File | Blob) => Promise<{
+        success: boolean;
+        shipment_id: number;
+        handover_photo_url: string;
+    }>;
     awbUrl: (shipmentId: number) => string;
     labelUrl: (shipmentId: number) => string;
     mergedUrl: (shipmentId: number) => string;

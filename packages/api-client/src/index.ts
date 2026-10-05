@@ -89,6 +89,9 @@ export type {
   HubShipmentAssignPayload,
   HubBulkShipmentAssignPayload,
   HubMergePayload,
+  HubHandoverPayload,
+  HubDispatchPayload,
+  HubDispatchOut,
 
   // Pricing
   PricingRequest,
