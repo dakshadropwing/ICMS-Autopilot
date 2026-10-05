@@ -102,9 +102,13 @@ export default function SystemDefaultsStrip({
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2 px-3 py-0.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100/80 border border-slate-200/80">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-            <span>{activePartner?.name || 'Selected vendor'} inherits standard system defaults</span>
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+            <span className={cn('size-1.5 rounded-full', activePartner?.pricing_mode === 'DERIVED' ? 'bg-purple-500' : 'bg-emerald-500')} />
+            <span>
+              {activePartner?.pricing_mode === 'DERIVED'
+                ? `${activePartner?.name || 'Selected carrier'} derives from ${activePartner?.derived_reference || 'DHL'} with standard system defaults`
+                : `${activePartner?.name || 'Selected carrier'} inherits standard system defaults`}
+            </span>
           </div>
         )}
       </div>

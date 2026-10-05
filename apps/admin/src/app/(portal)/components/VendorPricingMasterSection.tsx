@@ -28,6 +28,7 @@ import {
   EmbeddedRateSandboxPanel,
   PricingAutomationsPanel,
   PricingKpiData,
+  CARRIER_BRAND_CONFIG,
 } from './pricing/PricingDashboardPanels';
 
 export type PricingTab = 'overview' | 'rates' | 'rules' | 'import';
@@ -455,40 +456,55 @@ export default function VendorPricingMasterSection({
 
       {/* ── Context Carrier Selector Ribbon (Shown on non-overview tabs) ── */}
       {activeTab !== 'overview' && (
-        <div className="flex flex-col gap-2 p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs">
+        <div className="flex flex-col gap-2.5 p-3 sm:p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)] shrink-0 mr-1 flex items-center gap-1">
-                <Truck size={13} className="text-emerald-600" /> Carrier:
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 max-w-full">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)] shrink-0 mr-0.5 flex items-center gap-1.5">
+                <Truck size={14} className="text-[var(--brand-primary)]" />
+                <span>Active Carrier:</span>
               </span>
               {partners.map((p) => {
                 const isSelected = p.code === activePartnerCode;
+                const isRateCard = p.pricing_mode !== 'DERIVED';
+                const codeKey = (p.code || '').toUpperCase();
+                const brand = CARRIER_BRAND_CONFIG[codeKey] || {
+                  badge: isSelected
+                    ? 'bg-[var(--brand-primary)] text-white font-bold'
+                    : 'bg-slate-100 text-slate-800 dark:bg-white/10 dark:text-slate-200 font-bold',
+                  borderAccent: '',
+                };
+
                 return (
                   <button
                     key={p.code}
                     type="button"
                     onClick={() => handleVendorSelect(p.code)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                      'group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border shadow-2xs',
                       isSelected
-                        ? 'bg-[var(--brand-primary)] text-white shadow-xs ring-2 ring-[var(--brand-primary)]/20 font-bold'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/5 dark:text-slate-300'
+                        ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] text-[var(--brand-hover)] dark:text-emerald-300 ring-2 ring-[var(--brand-primary)]/20 font-bold shadow-xs'
+                        : 'border-[var(--border-default)] bg-slate-50 hover:bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-slate-300'
                     )}
                   >
                     <span
                       className={cn(
-                        'size-1.5 rounded-full',
-                        p.is_active ? (isSelected ? 'bg-white' : 'bg-emerald-500') : 'bg-rose-500'
+                        'size-2 rounded-full shrink-0',
+                        p.is_active ? (isSelected ? 'bg-emerald-500 animate-pulse' : 'bg-emerald-500') : 'bg-rose-500'
                       )}
                     />
-                    <span>{p.name}</span>
+                    <span className={cn('px-1.5 py-0.2 rounded text-[10px] font-mono shrink-0', brand.badge)}>
+                      {p.code}
+                    </span>
+                    <span className="truncate max-w-[130px] sm:max-w-[160px]">{p.name}</span>
                     <span
                       className={cn(
-                        'text-[10px] font-mono font-bold px-1 py-0.2 rounded',
-                        isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600 dark:bg-white/10'
+                        'text-[10px] px-1.5 py-0.2 rounded-full font-mono font-medium',
+                        isRateCard
+                          ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                          : 'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300'
                       )}
                     >
-                      {p.code}
+                      {isRateCard ? `${p.zone_count ?? 0}z` : `Derived (${p.derived_reference || 'REF'})`}
                     </span>
                   </button>
                 );
@@ -497,14 +513,15 @@ export default function VendorPricingMasterSection({
 
             {/* Carrier Action Buttons */}
             {activePartner && (
-              <div className="flex items-center gap-1.5 ml-auto shrink-0">
+              <div className="flex items-center gap-2 ml-auto shrink-0">
                 <span className={cn(
-                  'text-xs font-medium px-2 py-0.5 rounded-full border',
+                  'text-xs font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1.5',
                   activePartner.is_active
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300'
                     : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300'
                 )}>
-                  {activePartner.is_active ? 'Live in Engine' : 'Disabled'}
+                  <span className={cn('size-1.5 rounded-full', activePartner.is_active ? 'bg-emerald-500' : 'bg-rose-500')} />
+                  <span>{activePartner.is_active ? 'Live in Engine' : 'Disabled'}</span>
                 </span>
 
                 <button
@@ -637,6 +654,14 @@ export default function VendorPricingMasterSection({
               slabs={slabs}
               loading={loadingTables}
               onRefresh={loadPartnerTables}
+              onSelectPartner={handleVendorSelect}
+              onNavigateTab={setActiveTab}
+              onOpenEditPartner={() => {
+                setEditVendorName(activePartner.name);
+                setEditVendorMode(activePartner.pricing_mode || 'RATE_CARD');
+                setEditVendorRef(activePartner.derived_reference || '');
+                setShowEditVendorModal(true);
+              }}
             />
           ) : (
             <div className="p-12 text-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">

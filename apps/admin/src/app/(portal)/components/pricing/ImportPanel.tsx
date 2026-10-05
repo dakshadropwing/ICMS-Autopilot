@@ -210,16 +210,29 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
   return (
     <div className="flex flex-col gap-4">
       {/* Block Header */}
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-extrabold text-slate-900">Bulk rate sheet import</h2>
-        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]">
-          {partner.name}
-        </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-emerald-50 text-[var(--brand-primary)] dark:bg-emerald-500/15 dark:text-emerald-300">
+              <Sparkles size={16} />
+            </span>
+            <h2 className="text-base font-bold text-[var(--text-primary)]">AI Universal Rate Sheet Importer</h2>
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30">
+              {partner.name}
+            </span>
+          </div>
+          <p className="text-xs text-[var(--text-subtle)] mt-1">
+            Upload {partner.name}&rsquo;s Excel, CSV, PDF, or scanned rate card. AWS Textract recognizes tables and maps columns automatically.
+          </p>
+        </div>
+
+        {/* Format Badges */}
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-wrap">
+          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">.xlsx / .csv</span>
+          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">PDF Tables</span>
+          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">Scanned JPG/PNG</span>
+        </div>
       </div>
-      <p className="text-xs text-slate-500">
-        Upload {partner.name}&rsquo;s Excel, CSV, PDF, or scanned image tariff card in any layout. AWS Textract
-        reads every table and suggests a column mapping — confirm or adjust it, then preview or commit.
-      </p>
 
       {error && (
         <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
@@ -237,12 +250,12 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         </div>
       )}
 
-      <div className="premium-bezel p-6 flex flex-col gap-4">
+      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-6 flex flex-col gap-4 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
         {/* Dropzone area */}
         {!preview && (
           <div
             onClick={() => !analyzing && document.getElementById('rate-card-file-input')?.click()}
-            className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-hover)] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light)]/20 group"
+            className="border-2 border-dashed border-slate-300 dark:border-white/20 hover:border-[var(--brand-primary)] rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all bg-slate-50/50 dark:bg-white/5 hover:bg-emerald-50/20 dark:hover:bg-emerald-500/5 group"
           >
             <input
               id="rate-card-file-input"
@@ -254,25 +267,25 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
               }}
             />
 
-            <div className="premium-bezel w-12 h-12 group-hover:border-[var(--brand-hover)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-hover)]">
-              {analyzing ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
+            <div className="size-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 group-hover:border-[var(--brand-primary)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-primary)] shadow-2xs transition-all">
+              {analyzing ? <Loader2 size={22} className="animate-spin text-[var(--brand-primary)]" /> : <Upload size={22} />}
             </div>
 
             {analyzing ? (
               <div>
-                <p className="text-sm font-bold text-slate-900 flex items-center justify-center gap-2">
-                  <Wand2 size={16} className="text-[var(--brand-hover)]" />
-                  <span>Analyzing with AWS Textract…</span>
+                <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center justify-center gap-2">
+                  <Wand2 size={16} className="text-[var(--brand-primary)] animate-pulse" />
+                  <span>Analyzing Rate Card with AWS Textract OCR…</span>
                 </p>
                 <p className="text-xs text-slate-400 mt-1">{file?.name}</p>
               </div>
             ) : (
               <div>
-                <p className="text-sm font-bold text-slate-800">
-                  Drop a .xlsx, .csv, .pdf, or image rate card here, or <span className="text-[var(--brand-hover)] underline">browse files</span>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Drop a tariff spreadsheet, PDF or rate sheet image here, or <span className="text-[var(--brand-hover)] dark:text-emerald-300 underline font-extrabold">browse files</span>
                 </p>
-                <p className="text-xs text-slate-400 mt-1">
-                  Any layout — AWS Textract extracts the tables and auto-suggests a column mapping.
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-md mx-auto">
+                  Automatic header detection, zone recognition, and weight slab mapping powered by machine learning.
                 </p>
               </div>
             )}

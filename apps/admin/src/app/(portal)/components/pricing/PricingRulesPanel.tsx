@@ -149,130 +149,159 @@ function FuelGstMarginSubpanel({
         </div>
       )}
 
-      {/* Grid Form */}
-      <div className="premium-bezel p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>Fuel surcharge %</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              value={draft.fuel_percentage ?? ''}
-              onChange={(e) => setDraft({ ...draft, fuel_percentage: parseFloat(e.target.value) || 0 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder="e.g. 22.0"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>GST % (inherits {globalGst}%)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              value={draft.gst_percentage ?? ''}
-              onChange={(e) => setDraft({ ...draft, gst_percentage: e.target.value ? parseFloat(e.target.value) : null })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder={`Default (${globalGst}%)`}
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>AWB fee (₹)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={draft.awb_fee ?? ''}
-              onChange={(e) => setDraft({ ...draft, awb_fee: parseFloat(e.target.value) || 0 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder="e.g. 100"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>Margin % (override)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              value={draft.margin_percentage ?? ''}
-              onChange={(e) => setDraft({ ...draft, margin_percentage: parseFloat(e.target.value) || 0 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-bold text-emerald-800 focus: outline-none"
-              placeholder={`Global (${globalMargin}%)`}
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>Min chargeable weight (kg)</span>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              value={draft.min_chargeable_weight_kg ?? ''}
-              onChange={(e) => setDraft({ ...draft, min_chargeable_weight_kg: parseFloat(e.target.value) || 0.5 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder="0.5"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>Min cost gate (₹)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={draft.min_cost ?? ''}
-              onChange={(e) => setDraft({ ...draft, min_cost: parseFloat(e.target.value) || 0 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder="500"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>Per-kg surcharge (₹)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={draft.per_kg_surcharge ?? ''}
-              onChange={(e) => setDraft({ ...draft, per_kg_surcharge: parseFloat(e.target.value) || 0 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder="0.00"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
-            <span>Emergency surcharge (₹)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={draft.emergency_surcharge ?? ''}
-              onChange={(e) => setDraft({ ...draft, emergency_surcharge: parseFloat(e.target.value) || 0 })}
-              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
-              placeholder="0"
-            />
-          </label>
-        </div>
-
-        <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-          <div className="text-[11px] text-slate-500">
-            Changes apply to all future quotations routed through <strong>{partner.name}</strong>.
+      {/* Form Cards Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Card 1: Commercial Margins & Tax Index */}
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)] space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-emerald-50 text-[var(--brand-primary)] dark:bg-emerald-500/15 dark:text-emerald-300">
+              <Percent size={16} />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Commercial Margin &amp; Tax Index</h3>
+              <p className="text-[11px] text-[var(--text-subtle)]">Carrier-level dynamic markup and aviation surcharges</p>
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-            <span>Save pricing rubric</span>
-          </button>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>Fuel Surcharge %</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={draft.fuel_percentage ?? ''}
+                onChange={(e) => setDraft({ ...draft, fuel_percentage: parseFloat(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder="e.g. 22.0"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>GST % (default: {globalGst}%)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={draft.gst_percentage ?? ''}
+                onChange={(e) => setDraft({ ...draft, gst_percentage: e.target.value ? parseFloat(e.target.value) : null })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder={`Default (${globalGst}%)`}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>Margin % (override)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={draft.margin_percentage ?? ''}
+                onChange={(e) => setDraft({ ...draft, margin_percentage: parseFloat(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-emerald-50/60 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 rounded-lg text-sm font-bold text-emerald-800 dark:text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder={`Global (${globalMargin}%)`}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>AWB Documentation Fee (₹)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={draft.awb_fee ?? ''}
+                onChange={(e) => setDraft({ ...draft, awb_fee: parseFloat(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder="e.g. 100"
+              />
+            </label>
+          </div>
         </div>
+
+        {/* Card 2: Operational Safety Gates & Weight Rules */}
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)] space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+              <Shield size={16} />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Operational Safety Gates &amp; Cost Floors</h3>
+              <p className="text-[11px] text-[var(--text-subtle)]">Weight minimums, emergency fees &amp; revenue guardrails</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>Min Chargeable Weight (kg)</span>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                value={draft.min_chargeable_weight_kg ?? ''}
+                onChange={(e) => setDraft({ ...draft, min_chargeable_weight_kg: parseFloat(e.target.value) || 0.5 })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder="0.5"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>Min Cost Floor Gate (₹)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={draft.min_cost ?? ''}
+                onChange={(e) => setDraft({ ...draft, min_cost: parseFloat(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder="500"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>Per-kg Surcharge (₹)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={draft.per_kg_surcharge ?? ''}
+                onChange={(e) => setDraft({ ...draft, per_kg_surcharge: parseFloat(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder="0.00"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span>Emergency Surcharge (₹)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={draft.emergency_surcharge ?? ''}
+                onChange={(e) => setDraft({ ...draft, emergency_surcharge: parseFloat(e.target.value) || 0 })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                placeholder="0"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Save Action Bar */}
+      <div className="flex items-center justify-between p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xs">
+        <div className="text-xs text-[var(--text-subtle)]">
+          Changes apply to all future quotations routed through <strong>{partner.name}</strong>.
+        </div>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-5 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
+        >
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          <span>Save Pricing Rubric</span>
+        </button>
       </div>
     </form>
   );
@@ -1467,34 +1496,36 @@ export default function PricingRulesPanel({
   return (
     <div className="space-y-4">
       {/* Chip / Segmented Row */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-white/5 rounded-xl border border-[var(--border-default)] overflow-x-auto shadow-2xs">
         {[
-          { id: 'surcharges', label: 'Fuel, GST & Margin', scope: partner.code },
-          { id: 'global', label: 'Global Defaults', scope: 'system' },
-          { id: 'lane', label: 'Country/Lane', scope: partner.code },
-          { id: 'customer', label: 'Customer Rules', scope: partner.code },
-          { id: 'legacy', label: 'Legacy Lanes', scope: 'legacy' },
+          { id: 'surcharges', label: 'Fuel, GST & Margin', icon: Percent, scope: partner.code },
+          { id: 'global', label: 'Global Defaults', icon: Sliders, scope: 'system' },
+          { id: 'lane', label: 'Country/Lane', icon: Globe, scope: partner.code },
+          { id: 'customer', label: 'Customer Rules', icon: Users, scope: partner.code },
+          { id: 'legacy', label: 'Legacy Lanes', icon: Layers, scope: 'legacy' },
         ].map((chip) => {
           const isActive = activeChip === chip.id;
+          const Icon = chip.icon;
           return (
             <button
               key={chip.id}
               type="button"
               onClick={() => setActiveChip(chip.id as PricingRulesChip)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer border ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${
                 isActive
-                  ? 'bg-[var(--brand-hover)] text-white border-[var(--brand-hover)] shadow-sm'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-[var(--brand-hover)] dark:text-emerald-300 font-bold shadow-xs ring-1 ring-black/5 dark:ring-white/10'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50'
               }`}
             >
+              <Icon size={13} className={isActive ? 'text-[var(--brand-primary)]' : 'text-slate-400'} />
               <span>{chip.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider ${
                   isActive
-                    ? 'bg-white/20 text-white'
+                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
                     : chip.scope === 'system'
                     ? 'bg-amber-100 text-amber-800'
-                    : 'bg-slate-100 text-slate-500'
+                    : 'bg-slate-200/80 text-slate-600 dark:bg-white/10'
                 }`}
               >
                 {chip.scope}

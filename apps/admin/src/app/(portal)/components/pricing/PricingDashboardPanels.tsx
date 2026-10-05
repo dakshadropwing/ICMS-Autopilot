@@ -503,7 +503,7 @@ export function PricingKpiStrip({
 
 /* ── Panel 1: Carrier Portfolio & Network Matrix ────────────────────────── */
 
-const CARRIER_BRAND_CONFIG: Record<
+export const CARRIER_BRAND_CONFIG: Record<
   string,
   {
     badge: string;

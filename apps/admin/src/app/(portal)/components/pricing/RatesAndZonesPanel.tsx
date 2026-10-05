@@ -11,7 +11,7 @@ import {
 import {
   Search, Plus, Layers, Globe, Pencil, Trash2, Check, X,
   AlertTriangle, CheckCircle2, Loader2, ChevronDown, ChevronRight,
-  Info
+  Info, Sparkles, Percent, Truck, Fuel, ArrowUpRight
 } from 'lucide-react';
 import PortalModal from '../PortalModal';
 
@@ -101,6 +101,9 @@ interface RatesAndZonesPanelProps {
   slabs: PartnerRateSlab[];
   loading: boolean;
   onRefresh: () => Promise<void>;
+  onSelectPartner?: (code: string) => void;
+  onNavigateTab?: (tab: 'rates' | 'rules' | 'import' | 'overview') => void;
+  onOpenEditPartner?: () => void;
 }
 
 type MergedRow =
@@ -172,8 +175,12 @@ export default function RatesAndZonesPanel({
   slabs,
   loading,
   onRefresh,
+  onSelectPartner,
+  onNavigateTab,
+  onOpenEditPartner,
 }: RatesAndZonesPanelProps) {
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | PartnerRateCategory>('ALL');
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
 
   // Expand state for detail drawers
@@ -292,9 +299,13 @@ export default function RatesAndZonesPanel({
 
   // Filtered rows
   const filteredRows = useMemo(() => {
-    if (!search.trim()) return mergedRows;
+    let rows = mergedRows;
+    if (selectedCategory !== 'ALL') {
+      rows = rows.filter((r) => r.type === 'zone' || (r.type === 'slab' && r.data.category === selectedCategory));
+    }
+    if (!search.trim()) return rows;
     const q = search.toLowerCase();
-    return mergedRows.filter((r) => {
+    return rows.filter((r) => {
       if (r.type === 'zone') {
         return (
           r.data.zone.toLowerCase().includes(q) ||
@@ -311,7 +322,7 @@ export default function RatesAndZonesPanel({
         );
       }
     });
-  }, [mergedRows, search]);
+  }, [mergedRows, search, selectedCategory]);
 
   const existingZoneNames = useMemo(() => {
     const set = new Set<string>();
@@ -682,7 +693,7 @@ export default function RatesAndZonesPanel({
     if (tableContainerRef.current) {
       tableContainerRef.current.scrollTop = 0;
     }
-  }, [search, partner.code]);
+  }, [search, partner.code, selectedCategory]);
 
   useEffect(() => {
     if (tableContainerRef.current) {
@@ -733,6 +744,166 @@ export default function RatesAndZonesPanel({
         </div>
       )}
 
+      {/* ── Condition A: Derived Carrier Architecture Card ── */}
+      {partner.pricing_mode === 'DERIVED' && (
+        <div className="rounded-2xl border border-indigo-200 dark:border-indigo-500/20 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/50 dark:from-indigo-950/20 dark:via-slate-900 dark:to-purple-950/20 p-5 sm:p-6 shadow-xs">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-100 dark:border-indigo-900/40 pb-4">
+            <div className="flex items-start gap-3">
+              <span className="p-2.5 rounded-xl bg-indigo-600 text-white shadow-xs">
+                <Sparkles size={20} />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    Derived Dynamic Tariff Architecture
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300">
+                    Inherited Matrix
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-3xl leading-relaxed">
+                  <strong>{partner.name}</strong> computes rates dynamically from{' '}
+                  <strong>{partner.derived_reference || 'DHL'}</strong> with an automated commercial adjustment of{' '}
+                  <strong>{partner.derived_multiplier != null && partner.derived_multiplier !== 1 ? `${partner.derived_multiplier > 1 ? '+' : ''}${Math.round((partner.derived_multiplier - 1) * 100 * 10) / 10}% (${partner.derived_multiplier}x)` : partner.margin_percentage ? `+${partner.margin_percentage}%` : 'Standard 1.0x'}</strong>.
+                  Destination countries and weight slabs resolve directly against the reference carrier's master matrix.
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Action: Jump to reference carrier */}
+            {onSelectPartner && (
+              <button
+                type="button"
+                onClick={() => onSelectPartner(partner.derived_reference || 'DHL')}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 cursor-pointer shrink-0 self-start md:self-center"
+              >
+                <Layers size={14} />
+                <span>Inspect {partner.derived_reference || 'DHL'} Master Tariffs →</span>
+              </button>
+            )}
+          </div>
+
+          {/* Bento specs grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-4">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1">
+                <Truck size={13} className="text-indigo-600" />
+                <span>Underlying Base Carrier</span>
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                {partner.derived_reference || 'DHL Express Worldwide'}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Inherits destination zones &amp; weight break tables
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1">
+                <Percent size={13} className="text-purple-600" />
+                <span>Commercial Margin Index</span>
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                {partner.derived_multiplier != null && partner.derived_multiplier !== 1 ? `${partner.derived_multiplier > 1 ? '+' : ''}${Math.round((partner.derived_multiplier - 1) * 100 * 10) / 10}% (${partner.derived_multiplier}x)` : partner.margin_percentage ? `+${partner.margin_percentage}% margin` : 'Standard 1.0x'}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Applied to base carrier landed rates before fuel &amp; tax
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/60 border border-indigo-100/80 dark:border-indigo-900/30">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1">
+                <Fuel size={13} className="text-amber-600" />
+                <span>Surcharges &amp; Cost Floor</span>
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                Fuel: {partner.fuel_percentage ?? 0}% · Min ₹{partner.min_cost ?? 0}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Min weight: {partner.min_chargeable_weight_kg ?? 0.5}kg · AWB: ₹{partner.awb_fee ?? 0}
+              </div>
+            </div>
+          </div>
+
+          {/* Secondary Actions Footer */}
+          <div className="flex items-center justify-between pt-4 mt-4 border-t border-indigo-100 dark:border-indigo-900/30 text-xs flex-wrap gap-2">
+            <span className="text-slate-500">
+              Need dedicated custom rate slabs for {partner.name}?
+            </span>
+            <div className="flex items-center gap-2">
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('rules')}
+                  className="font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
+                >
+                  Edit Rules &amp; Surcharges →
+                </button>
+              )}
+              {onOpenEditPartner && (
+                <button
+                  type="button"
+                  onClick={onOpenEditPartner}
+                  className="font-bold text-slate-700 dark:text-slate-300 hover:underline cursor-pointer ml-3"
+                >
+                  Switch to Direct Rate Card Mode
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Condition B: Direct Rate Card KPI Strip ── */}
+      {partner.pricing_mode !== 'DERIVED' && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xs flex items-center gap-3">
+            <div className="size-10 rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 flex items-center justify-center shrink-0">
+              <Globe size={18} />
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-subtle)]">Destination Corridors</div>
+              <div className="text-base font-bold text-[var(--text-primary)]">
+                {existingZoneNames.length} {existingZoneNames.length === 1 ? 'Zone' : 'Zones'}
+              </div>
+              <div className="text-[11px] text-[var(--text-subtle)]">
+                {zones.length} country / postcode mappings
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xs flex items-center gap-3">
+            <div className="size-10 rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 flex items-center justify-center shrink-0">
+              <Layers size={18} />
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-subtle)]">Rate Slabs Master</div>
+              <div className="text-base font-bold text-[var(--text-primary)]">
+                {slabs.length} Calibrated Slabs
+              </div>
+              <div className="text-[11px] text-[var(--text-subtle)]">
+                Weight breaks across categories
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xs flex items-center gap-3">
+            <div className="size-10 rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Fuel size={18} />
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-subtle)]">Fuel &amp; Surcharges</div>
+              <div className="text-base font-bold text-[var(--text-primary)]">
+                {partner.fuel_percentage ?? 0}% Dynamic Index
+              </div>
+              <div className="text-[11px] text-[var(--text-subtle)]">
+                Min Cost: ₹{partner.min_cost ?? 0} · Min Wt: {partner.min_chargeable_weight_kg ?? 0.5}kg
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Block Header & Description */}
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3">
         <div>
@@ -777,8 +948,31 @@ export default function RatesAndZonesPanel({
             className="px-3 py-1.5 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
           >
             <Plus size={14} />
-            <span>+ Add entry</span>
+            <span>Add Entry</span>
           </button>
+
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 overflow-x-auto">
+            {[
+              { value: 'ALL', label: 'All' },
+              { value: 'PARCEL', label: 'Parcel' },
+              { value: 'DOC', label: 'Docs' },
+              { value: 'CLOTHING', label: 'Clothing' },
+            ].map((cat) => (
+              <button
+                key={cat.value}
+                type="button"
+                onClick={() => setSelectedCategory(cat.value as any)}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                  selectedCategory === cat.value
+                    ? 'bg-white dark:bg-slate-800 text-[var(--brand-hover)] dark:text-emerald-300 font-bold shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
 
           {/* Search */}
           <div className="relative w-full sm:w-56 shrink-0">
@@ -788,7 +982,7 @@ export default function RatesAndZonesPanel({
               placeholder="Search zone, country, category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="premium-bezel w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
+              className="premium-bezel w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
             />
           </div>
         </div>
@@ -822,11 +1016,27 @@ export default function RatesAndZonesPanel({
                   <td colSpan={7} className="py-14 text-center text-slate-600 border-b border-slate-100">
                     <Layers size={26} className="mx-auto mb-2 text-slate-400" />
                     <p className="font-bold text-slate-700 text-sm">
-                      {search ? 'No matching rows found.' : `No rate slabs or zone mappings configured for ${partner.name} yet.`}
+                      {partner.pricing_mode === 'DERIVED'
+                        ? `${partner.name} is configured in Derived Tariff Mode.`
+                        : search
+                        ? 'No matching rows found.'
+                        : `No rate slabs or zone mappings configured for ${partner.name} yet.`}
                     </p>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      Use the &ldquo;+ Add zone / rate entry&rdquo; button below to add rates or map countries.
+                      {partner.pricing_mode === 'DERIVED'
+                        ? `All shipping rates reference ${partner.derived_reference || 'DHL'} Express directly with a commercial index adjustment.`
+                        : 'Use the "Add Zone / Rate Entry" button below to add rates or map countries.'}
                     </p>
+                    {partner.pricing_mode === 'DERIVED' && onSelectPartner && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectPartner(partner.derived_reference || 'DHL')}
+                        className="mt-3 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                      >
+                        <Layers size={13} />
+                        <span>Inspect {partner.derived_reference || 'DHL'} Base Tariffs</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -1452,7 +1662,7 @@ export default function RatesAndZonesPanel({
               className="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shadow-2xs flex items-center gap-2 cursor-pointer bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
             >
               <Plus size={15} />
-              <span>+ Add zone / rate entry</span>
+              <span>Add Zone / Rate Entry</span>
             </button>
           </div>
 
