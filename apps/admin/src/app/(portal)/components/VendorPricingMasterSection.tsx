@@ -356,7 +356,7 @@ export default function VendorPricingMasterSection({
   }, [partners, zones, slabs, globalConfig, activePartner]);
 
   return (
-    <div className="crm-smooth flex flex-col gap-5 max-w-[1440px] mx-auto pb-10">
+    <div className="crm-smooth flex flex-col gap-6 w-full sm:-m-4 lg:-m-8 pb-16">
       {/* ── CRM-Style Header Row ── */}
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
@@ -575,8 +575,8 @@ export default function VendorPricingMasterSection({
           <PricingKpiStrip data={kpiData} onNavigateTab={setActiveTab} />
 
           {/* Panels Grid */}
-          <div className="@container">
-            <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-3">
+          <div className="@container w-full">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 @4xl:grid-cols-3">
               {/* Carrier Network Portfolio */}
               <CarrierPortfolioPanel
                 partners={partners}

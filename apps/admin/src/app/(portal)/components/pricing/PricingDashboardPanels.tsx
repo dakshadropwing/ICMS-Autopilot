@@ -429,18 +429,15 @@ export function PricingKpiStrip({
   ];
 
   return (
-    <div className="@container">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-6">
-        {kpis.map((kpi, i) => {
+    <div className="w-full">
+      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+        {kpis.map((kpi) => {
           const Icon = kpi.icon;
           const featured = kpi.featured;
           return (
             <li
               key={kpi.key}
-              className={cn(
-                'bg-[var(--bg-card)]',
-                i === kpis.length - 1 && 'col-span-2 @5xl:col-span-1'
-              )}
+              className="bg-[var(--bg-card)]"
             >
               <button
                 type="button"
@@ -506,6 +503,35 @@ export function PricingKpiStrip({
 
 /* ── Panel 1: Carrier Portfolio & Network Matrix ────────────────────────── */
 
+const CARRIER_BRAND_CONFIG: Record<
+  string,
+  {
+    badge: string;
+    borderAccent: string;
+  }
+> = {
+  DHL: {
+    badge: 'bg-[#FFCC00] text-[#D40511] font-black border border-[#D40511]/30 shadow-2xs',
+    borderAccent: 'border-l-[3px] border-l-[#FFCC00]',
+  },
+  FEDEX: {
+    badge: 'bg-gradient-to-r from-[#4D148C] to-[#FF6200] text-white font-black shadow-2xs',
+    borderAccent: 'border-l-[3px] border-l-[#4D148C]',
+  },
+  ATLANTIC: {
+    badge: 'bg-gradient-to-r from-sky-600 to-blue-700 text-white font-black shadow-2xs',
+    borderAccent: 'border-l-[3px] border-l-sky-500',
+  },
+  UPS: {
+    badge: 'bg-[#351C15] text-[#FFB500] font-black border border-[#FFB500]/30 shadow-2xs',
+    borderAccent: 'border-l-[3px] border-l-[#FFB500]',
+  },
+  ARAMEX: {
+    badge: 'bg-[#E31B23] text-white font-black shadow-2xs',
+    borderAccent: 'border-l-[3px] border-l-[#E31B23]',
+  },
+};
+
 export function CarrierPortfolioPanel({
   partners,
   activePartnerCode,
@@ -538,7 +564,7 @@ export function CarrierPortfolioPanel({
           </Button>
         </div>
       }
-      className="@4xl:col-span-2"
+      className="lg:col-span-2 @4xl:col-span-2"
     >
       <div className="space-y-3">
         <p className="text-xs text-[var(--text-subtle)]">
@@ -549,6 +575,13 @@ export function CarrierPortfolioPanel({
           {partners.map((p) => {
             const isSelected = p.code === activePartnerCode;
             const isRateCard = p.pricing_mode !== 'DERIVED';
+            const codeKey = (p.code || '').toUpperCase();
+            const brand = CARRIER_BRAND_CONFIG[codeKey] || {
+              badge: isSelected
+                ? 'bg-[var(--brand-primary)] text-white font-bold'
+                : 'bg-slate-100 text-slate-800 dark:bg-white/10 dark:text-slate-200 font-bold',
+              borderAccent: isSelected ? 'border-l-[3px] border-l-[var(--brand-primary)]' : '',
+            };
 
             return (
               <div
@@ -556,6 +589,7 @@ export function CarrierPortfolioPanel({
                 onClick={() => onSelectPartner(p.code)}
                 className={cn(
                   'group relative flex flex-col justify-between p-3.5 rounded-xl border transition-all cursor-pointer text-left',
+                  brand.borderAccent,
                   isSelected
                     ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] shadow-xs ring-1 ring-[var(--brand-primary)]/30'
                     : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-slate-300 hover:shadow-2xs'
@@ -563,26 +597,30 @@ export function CarrierPortfolioPanel({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={cn(
-                          'px-2 py-0.5 rounded text-xs font-mono font-bold uppercase',
-                          isSelected
-                            ? 'bg-[var(--brand-primary)] text-white'
-                            : 'bg-slate-100 text-slate-800 dark:bg-white/10 dark:text-slate-200'
+                          'px-2 py-0.5 rounded text-xs font-mono uppercase tracking-wider shrink-0',
+                          brand.badge
                         )}
                       >
                         {p.code}
                       </span>
-                      <span className="font-semibold text-sm text-[var(--text-primary)] truncate max-w-[130px]">
+                      <span className="font-semibold text-sm text-[var(--text-primary)] truncate max-w-[120px]">
                         {p.name}
                       </span>
+                      {isSelected && (
+                        <span className="hidden xl:inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-1.5 py-0.2 rounded-full border border-emerald-200 dark:border-emerald-500/20">
+                          <Check size={9} strokeWidth={3} />
+                          Active
+                        </span>
+                      )}
                     </div>
 
                     {/* Instant Active Toggle */}
                     <label
                       onClick={(e) => e.stopPropagation()}
-                      className="relative inline-flex items-center cursor-pointer"
+                      className="relative inline-flex items-center cursor-pointer shrink-0 ml-auto"
                       title={p.is_active ? 'Carrier is Active' : 'Carrier is Disabled'}
                     >
                       <input
@@ -606,17 +644,22 @@ export function CarrierPortfolioPanel({
                       {isRateCard ? 'Matrix Tariff' : `Derived (${p.derived_reference || 'REF'})`}
                     </span>
                     <span>·</span>
-                    <span>Fuel: {p.fuel_percentage ?? 0}%</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Fuel size={11} className="text-amber-500" />
+                      Fuel: {p.fuel_percentage ?? 0}%
+                    </span>
                   </div>
                 </div>
 
                 {/* Footer metrics and quick links */}
                 <div className="pt-2 border-t border-[var(--border-default)]/70 flex items-center justify-between text-xs text-[var(--text-subtle)]">
                   <div className="flex items-center gap-3">
-                    <span title="Configured destination zones">
+                    <span title="Configured destination zones" className="inline-flex items-center gap-1">
+                      <Globe size={11} className="text-sky-500" />
                       <strong className="text-[var(--text-primary)] font-semibold">{p.zone_count ?? 0}</strong> zones
                     </span>
-                    <span title="Calibrated rate slabs">
+                    <span title="Calibrated rate slabs" className="inline-flex items-center gap-1">
+                      <Layers size={11} className="text-indigo-500" />
                       <strong className="text-[var(--text-primary)] font-semibold">{p.slab_count ?? 0}</strong> slabs
                     </span>
                   </div>
@@ -632,7 +675,7 @@ export function CarrierPortfolioPanel({
                           }}
                           className="text-[11px] font-bold text-[var(--brand-hover)] hover:underline flex items-center gap-0.5"
                         >
-                          Slabs <ChevronRight size={11} />
+                          Manage Slabs <ChevronRight size={11} />
                         </button>
                       )}
                     </div>
@@ -826,7 +869,7 @@ export function AutomatedTariffHealthPanel({
           <span>{runningAudit ? 'Scanning...' : 'Re-Audit'}</span>
         </button>
       }
-      className="@4xl:col-span-1"
+      className="lg:col-span-1 @4xl:col-span-1"
     >
       <div id="tariff-health-audit-section" className="space-y-3.5">
         {/* Health Score Meter */}
@@ -1067,7 +1110,7 @@ Generated via UNiEx Pricing Intelligence`;
           </button>
         </div>
       }
-      className="@4xl:col-span-3"
+      className="lg:col-span-3 @4xl:col-span-3"
     >
       <div className="space-y-4">
         {/* Sandbox Controls Bar */}
@@ -1416,7 +1459,7 @@ export function PricingAutomationsPanel({
       title="Pricing Automations & Quick Toolbench"
       icon={Zap}
       tone="violet"
-      className="@4xl:col-span-3"
+      className="lg:col-span-3 @4xl:col-span-3"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {tools.map((t, idx) => {
