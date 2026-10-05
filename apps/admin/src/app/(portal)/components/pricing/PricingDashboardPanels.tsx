@@ -39,6 +39,9 @@ import {
   ShieldCheck,
   Search,
   Scale,
+  Copy,
+  ExternalLink,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Button, cn } from '@uniex/shared-ui';
 import SearchableCountrySelect from '../SearchableCountrySelect';
@@ -509,12 +512,14 @@ export function CarrierPortfolioPanel({
   onSelectPartner,
   onToggleActive,
   onOpenAddModal,
+  onNavigateTab,
 }: {
   partners: DeliveryPartner[];
   activePartnerCode: string;
   onSelectPartner: (code: string) => void;
   onToggleActive: (partner: DeliveryPartner, active: boolean) => void;
   onOpenAddModal: () => void;
+  onNavigateTab?: (tab: 'rates' | 'rules') => void;
 }) {
   return (
     <Panel
@@ -552,8 +557,8 @@ export function CarrierPortfolioPanel({
                 className={cn(
                   'group relative flex flex-col justify-between p-3.5 rounded-xl border transition-all cursor-pointer text-left',
                   isSelected
-                    ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] shadow-sm ring-1 ring-[var(--brand-primary)]/30'
-                    : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-slate-300 hover:shadow-xs'
+                    ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] shadow-xs ring-1 ring-[var(--brand-primary)]/30'
+                    : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-slate-300 hover:shadow-2xs'
                 )}
               >
                 <div>
@@ -564,7 +569,7 @@ export function CarrierPortfolioPanel({
                           'px-2 py-0.5 rounded text-xs font-mono font-bold uppercase',
                           isSelected
                             ? 'bg-[var(--brand-primary)] text-white'
-                            : 'bg-slate-100 text-slate-800'
+                            : 'bg-slate-100 text-slate-800 dark:bg-white/10 dark:text-slate-200'
                         )}
                       >
                         {p.code}
@@ -595,7 +600,7 @@ export function CarrierPortfolioPanel({
                     <span
                       className={cn(
                         'px-1.5 py-0.5 rounded font-medium',
-                        isRateCard ? 'bg-sky-50 text-sky-700' : 'bg-purple-50 text-purple-700'
+                        isRateCard ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300' : 'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300'
                       )}
                     >
                       {isRateCard ? 'Matrix Tariff' : `Derived (${p.derived_reference || 'REF'})`}
@@ -605,7 +610,7 @@ export function CarrierPortfolioPanel({
                   </div>
                 </div>
 
-                {/* Footer metrics */}
+                {/* Footer metrics and quick links */}
                 <div className="pt-2 border-t border-[var(--border-default)]/70 flex items-center justify-between text-xs text-[var(--text-subtle)]">
                   <div className="flex items-center gap-3">
                     <span title="Configured destination zones">
@@ -615,11 +620,23 @@ export function CarrierPortfolioPanel({
                       <strong className="text-[var(--text-primary)] font-semibold">{p.slab_count ?? 0}</strong> slabs
                     </span>
                   </div>
-                  {isSelected && (
-                    <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--brand-hover)]">
-                      <Check size={12} /> Active Console
-                    </span>
-                  )}
+
+                  {isSelected ? (
+                    <div className="flex items-center gap-2">
+                      {onNavigateTab && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNavigateTab('rates');
+                          }}
+                          className="text-[11px] font-bold text-[var(--brand-hover)] hover:underline flex items-center gap-0.5"
+                        >
+                          Slabs <ChevronRight size={11} />
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -661,6 +678,7 @@ export function AutomatedTariffHealthPanel({
 }) {
   const [runningAudit, setRunningAudit] = useState(false);
   const [auditTimestamp, setAuditTimestamp] = useState<string>(() => new Date().toLocaleTimeString());
+  const [activeFilter, setActiveFilter] = useState<'all' | 'critical' | 'warning'>('all');
 
   // Deep automated audit rules computation
   const { anomalies, score } = useMemo(() => {
@@ -680,7 +698,7 @@ export function AutomatedTariffHealthPanel({
           actionTab: 'import',
         });
       } else {
-        // 2. Monotonicity / Inversion Check (heavier package must not be cheaper than lighter package for same zone)
+        // 2. Monotonicity / Inversion Check
         const zoneSlabMap: Record<string, PartnerRateSlab[]> = {};
         for (const slab of slabs) {
           const z = slab.zone || 'DEFAULT';
@@ -786,6 +804,12 @@ export function AutomatedTariffHealthPanel({
   const criticalCount = anomalies.filter((a) => a.level === 'critical').length;
   const warningCount = anomalies.filter((a) => a.level === 'warning').length;
 
+  const filteredAnomalies = useMemo(() => {
+    if (activeFilter === 'critical') return anomalies.filter((a) => a.level === 'critical');
+    if (activeFilter === 'warning') return anomalies.filter((a) => a.level === 'warning');
+    return anomalies;
+  }, [anomalies, activeFilter]);
+
   return (
     <Panel
       title="Automated Tariff Health & Anomaly Detector"
@@ -795,7 +819,7 @@ export function AutomatedTariffHealthPanel({
         <button
           onClick={handleRunAudit}
           disabled={runningAudit}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700 shadow-2xs"
           title="Re-run real-time integrity audit"
         >
           <RefreshCw size={12} className={runningAudit ? 'animate-spin' : ''} />
@@ -806,16 +830,16 @@ export function AutomatedTariffHealthPanel({
     >
       <div id="tariff-health-audit-section" className="space-y-3.5">
         {/* Health Score Meter */}
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 dark:bg-white/5 dark:border-white/10">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <ShieldCheck size={14} className={score >= 90 ? 'text-teal-600' : 'text-amber-600'} />
               Engine Health Score
             </span>
             <span
               className={cn(
                 'text-base font-bold tabular-nums',
-                score >= 90 ? 'text-teal-700' : score >= 60 ? 'text-amber-700' : 'text-rose-700'
+                score >= 90 ? 'text-teal-700 dark:text-teal-300' : score >= 60 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300'
               )}
             >
               {score}%
@@ -823,7 +847,7 @@ export function AutomatedTariffHealthPanel({
           </div>
 
           {/* Progress bar */}
-          <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
             <div
               className={cn(
                 'h-full transition-all duration-500 rounded-full',
@@ -841,18 +865,62 @@ export function AutomatedTariffHealthPanel({
           </div>
         </div>
 
-        {/* Anomaly Cards */}
-        <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
-          {anomalies.map((item) => (
+        {/* Severity Filter Pills */}
+        <div className="flex items-center gap-1 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setActiveFilter('all')}
+            className={cn(
+              'px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer',
+              activeFilter === 'all'
+                ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400'
+            )}
+          >
+            All ({anomalies.length})
+          </button>
+          {criticalCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveFilter('critical')}
+              className={cn(
+                'px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer',
+                activeFilter === 'critical'
+                  ? 'bg-rose-600 text-white'
+                  : 'text-rose-700 hover:bg-rose-50'
+              )}
+            >
+              Critical ({criticalCount})
+            </button>
+          )}
+          {warningCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveFilter('warning')}
+              className={cn(
+                'px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer',
+                activeFilter === 'warning'
+                  ? 'bg-amber-600 text-white'
+                  : 'text-amber-700 hover:bg-amber-50'
+              )}
+            >
+              Warnings ({warningCount})
+            </button>
+          )}
+        </div>
+
+        {/* Anomaly Cards List */}
+        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+          {filteredAnomalies.map((item) => (
             <div
               key={item.id}
               className={cn(
                 'p-2.5 rounded-lg border text-xs transition-all',
                 item.level === 'critical'
-                  ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                  ? 'bg-rose-50/80 border-rose-200 text-rose-900 dark:bg-rose-500/10 dark:border-rose-400/20 dark:text-rose-200'
                   : item.level === 'warning'
-                  ? 'bg-amber-50/80 border-amber-200 text-amber-900'
-                  : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                  ? 'bg-amber-50/80 border-amber-200 text-amber-900 dark:bg-amber-500/10 dark:border-amber-400/20 dark:text-amber-200'
+                  : 'bg-emerald-50/80 border-emerald-200 text-emerald-900 dark:bg-emerald-500/10 dark:border-emerald-400/20 dark:text-emerald-200'
               )}
             >
               <div className="flex items-start justify-between gap-2">
@@ -875,7 +943,7 @@ export function AutomatedTariffHealthPanel({
                 {item.actionLabel && item.actionTab && (
                   <button
                     onClick={() => onNavigateTab(item.actionTab!)}
-                    className="shrink-0 px-2 py-0.5 rounded bg-white font-semibold text-[11px] shadow-2xs border border-current hover:opacity-80 transition-all cursor-pointer"
+                    className="shrink-0 px-2 py-0.5 rounded bg-white font-semibold text-[11px] shadow-2xs border border-current hover:opacity-80 transition-all cursor-pointer dark:bg-slate-900"
                   >
                     {item.actionLabel}
                   </button>
@@ -908,6 +976,7 @@ export function EmbeddedRateSandboxPanel({
   const [calculating, setCalculating] = useState(false);
   const [results, setResults] = useState<CourierOption[] | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Quick Preset Handlers
   const applyPreset = (country: string, weight: number, cat: 'parcel' | 'documents') => {
@@ -960,6 +1029,27 @@ export function EmbeddedRateSandboxPanel({
     return Math.min(...results.map((r) => r.total));
   }, [results]);
 
+  // Copy Quotation to Clipboard
+  const handleCopyQuote = (opt: CourierOption) => {
+    const code = opt.courier_code || opt.courier_name;
+    const text = `UNiEx Landed Rate Quotation
+Destination: ${destinationCountry}
+Chargeable Weight: ${actualWeight} kg (${category.toUpperCase()})
+Carrier: ${opt.courier_name} (${code})
+Transit Time: ${opt.estimated_days || '3-5 business days'}
+---------------------------------
+Base Freight:    ₹${Math.round(opt.base_rate)}
+Fuel Surcharge:  ₹${Math.round(opt.fuel_surcharge)}
+GST (18%):       ₹${Math.round(opt.gst)}
+Landed Total:    ₹${Math.round(opt.total)} (₹${Math.round(opt.total / Math.max(actualWeight, 0.5))}/kg)
+---------------------------------
+Generated via UNiEx Pricing Intelligence`;
+
+    navigator.clipboard.writeText(text);
+    setCopiedCode(code);
+    setTimeout(() => setCopiedCode(null), 2500);
+  };
+
   return (
     <Panel
       title="Live Rate Quotation Sandbox & Landed Cost Breakdown"
@@ -970,7 +1060,7 @@ export function EmbeddedRateSandboxPanel({
           <button
             onClick={() => runCalculation()}
             disabled={calculating}
-            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700 shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg bg-white border border-[var(--border-default)] hover:bg-slate-50 transition-all cursor-pointer text-slate-700 shadow-2xs dark:bg-white/5 dark:text-slate-300"
           >
             <RefreshCw size={12} className={calculating ? 'animate-spin' : ''} />
             <span>Recalculate</span>
@@ -981,10 +1071,10 @@ export function EmbeddedRateSandboxPanel({
     >
       <div className="space-y-4">
         {/* Sandbox Controls Bar */}
-        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 dark:bg-white/5 dark:border-white/10 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           {/* Destination Country */}
           <div className="md:col-span-1">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Destination Country
             </label>
             <SearchableCountrySelect
@@ -996,7 +1086,7 @@ export function EmbeddedRateSandboxPanel({
 
           {/* Weight */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Weight (kg)
             </label>
             <div className="relative">
@@ -1007,7 +1097,7 @@ export function EmbeddedRateSandboxPanel({
                 max="1000"
                 value={actualWeight}
                 onChange={(e) => setActualWeight(parseFloat(e.target.value) || 0)}
-                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
               />
               <span className="absolute right-3 top-2 text-xs font-medium text-slate-400">
                 KG
@@ -1017,18 +1107,18 @@ export function EmbeddedRateSandboxPanel({
 
           {/* Package Category */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Category
             </label>
-            <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-200/80 rounded-lg">
+            <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-200/80 dark:bg-white/10 rounded-lg">
               <button
                 type="button"
                 onClick={() => setCategory('parcel')}
                 className={cn(
                   'py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
                   category === 'parcel'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 )}
               >
                 Parcel / Cargo
@@ -1039,8 +1129,8 @@ export function EmbeddedRateSandboxPanel({
                 className={cn(
                   'py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
                   category === 'documents'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 )}
               >
                 Documents
@@ -1050,13 +1140,13 @@ export function EmbeddedRateSandboxPanel({
 
           {/* Target Carrier Filter */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Courier Filter
             </label>
             <select
               value={selectedCarrier}
               onChange={(e) => setSelectedCarrier(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 cursor-pointer"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 cursor-pointer"
             >
               <option value="ALL">Compare All Couriers</option>
               {partners.map((p) => (
@@ -1071,7 +1161,7 @@ export function EmbeddedRateSandboxPanel({
         {/* Quick Corridor Presets */}
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
-            <Zap size={12} className="text-amber-500" /> Presets:
+            <Zap size={12} className="text-amber-500" /> Quick Presets:
           </span>
           {[
             { label: '🇺🇸 0.5kg Doc to USA', country: 'United States', weight: 0.5, cat: 'documents' as const },
@@ -1085,7 +1175,7 @@ export function EmbeddedRateSandboxPanel({
               key={idx}
               type="button"
               onClick={() => applyPreset(preset.country, preset.weight, preset.cat)}
-              className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all cursor-pointer text-xs"
+              className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 font-medium transition-all cursor-pointer text-xs"
             >
               {preset.label}
             </button>
@@ -1103,7 +1193,7 @@ export function EmbeddedRateSandboxPanel({
         {/* Results Matrix Table */}
         <div className="overflow-x-auto rounded-xl border border-[var(--border-default)]">
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-[11px] uppercase font-bold text-slate-600 border-b border-slate-200 tracking-wider">
+            <thead className="bg-slate-50 dark:bg-white/5 text-[11px] uppercase font-bold text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-white/10 tracking-wider">
               <tr>
                 <th className="py-2.5 px-3">Carrier / Service</th>
                 <th className="py-2.5 px-3 text-right">Base Charge</th>
@@ -1112,10 +1202,10 @@ export function EmbeddedRateSandboxPanel({
                 <th className="py-2.5 px-3 text-right">Margin (Applied)</th>
                 <th className="py-2.5 px-3 text-right">GST (18%)</th>
                 <th className="py-2.5 px-3 text-right font-black">Customer Total</th>
-                <th className="py-2.5 px-3 text-center">Status</th>
+                <th className="py-2.5 px-3 text-center">Breakdown & Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5 bg-white dark:bg-transparent">
               {calculating ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-500">
@@ -1146,22 +1236,29 @@ export function EmbeddedRateSandboxPanel({
                   const gst = opt.gst ?? (total * 0.18);
                   const marginEst = Math.max(0, total - (base + fuel + special + gst));
 
+                  // Composition splits
+                  const basePct = Math.round((base / Math.max(total, 1)) * 100);
+                  const fuelPct = Math.round((fuel / Math.max(total, 1)) * 100);
+                  const marginPct = Math.round((marginEst / Math.max(total, 1)) * 100);
+                  const gstPct = Math.max(0, 100 - (basePct + fuelPct + marginPct));
+                  const isCopied = copiedCode === (opt.courier_code || opt.courier_name);
+
                   return (
                     <tr
                       key={i}
                       className={cn(
-                        'transition-colors hover:bg-slate-50/80',
-                        isBestValue && 'bg-emerald-50/40'
+                        'transition-colors hover:bg-slate-50/80 dark:hover:bg-white/5',
+                        isBestValue && 'bg-emerald-50/40 dark:bg-emerald-500/10'
                       )}
                     >
                       {/* Carrier */}
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-slate-100 text-slate-800">
+                          <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200">
                             {opt.courier_code || 'EXPRESS'}
                           </span>
                           <div>
-                            <span className="font-bold text-slate-900 block leading-tight">
+                            <span className="font-bold text-slate-900 dark:text-white block leading-tight">
                               {opt.courier_name}
                             </span>
                             <span className="text-[11px] text-slate-500">
@@ -1172,36 +1269,36 @@ export function EmbeddedRateSandboxPanel({
                       </td>
 
                       {/* Base */}
-                      <td className="py-3 px-3 text-right tabular-nums text-slate-700">
+                      <td className="py-3 px-3 text-right tabular-nums text-slate-700 dark:text-slate-300">
                         {formatInr(base)}
                       </td>
 
                       {/* Fuel */}
-                      <td className="py-3 px-3 text-right tabular-nums text-amber-800">
+                      <td className="py-3 px-3 text-right tabular-nums text-amber-800 dark:text-amber-300 font-medium">
                         {formatInr(fuel)}
                       </td>
 
                       {/* Covid/AWB */}
-                      <td className="py-3 px-3 text-right tabular-nums text-slate-600">
+                      <td className="py-3 px-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
                         {special > 0 ? formatInr(special) : '—'}
                       </td>
 
                       {/* Margin */}
-                      <td className="py-3 px-3 text-right tabular-nums text-emerald-800 font-semibold">
+                      <td className="py-3 px-3 text-right tabular-nums text-emerald-800 dark:text-emerald-300 font-semibold">
                         {formatInr(marginEst)}
-                        <span className="text-[10px] text-slate-400 block">
-                          (Estimated)
+                        <span className="text-[10px] text-slate-400 block font-normal">
+                          ({marginPct}%)
                         </span>
                       </td>
 
                       {/* GST */}
-                      <td className="py-3 px-3 text-right tabular-nums text-slate-600">
+                      <td className="py-3 px-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
                         {formatInr(gst)}
                       </td>
 
                       {/* Total Landed */}
                       <td className="py-3 px-3 text-right tabular-nums">
-                        <span className="font-black text-sm text-slate-900 block">
+                        <span className="font-black text-sm text-slate-900 dark:text-white block">
                           {formatInr(total)}
                         </span>
                         <span className="text-[10px] text-slate-400">
@@ -1209,15 +1306,38 @@ export function EmbeddedRateSandboxPanel({
                         </span>
                       </td>
 
-                      {/* Badge */}
-                      <td className="py-3 px-3 text-center">
-                        {isBestValue ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
-                            ★ Best Rate
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-xs">Available</span>
-                        )}
+                      {/* Breakdown mini bar & Action */}
+                      <td className="py-3 px-3">
+                        <div className="flex items-center justify-center gap-2">
+                          {isBestValue && (
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              ★ Best
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleCopyQuote(opt)}
+                            className={cn(
+                              'p-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1',
+                              isCopied
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 hover:bg-slate-100 text-slate-700 dark:text-slate-300'
+                            )}
+                            title="Copy formatted quotation to clipboard"
+                          >
+                            {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                            <span className="text-[10px] hidden sm:inline">{isCopied ? 'Copied' : 'Quote'}</span>
+                          </button>
+                        </div>
+
+                        {/* Proportional cost split bar */}
+                        <div className="w-24 mx-auto h-1.5 rounded-full bg-slate-200 overflow-hidden flex mt-1.5" title={`Base ${basePct}% · Fuel ${fuelPct}% · Margin ${marginPct}% · GST ${gstPct}%`}>
+                          <div style={{ width: `${basePct}%` }} className="bg-sky-500 h-full" />
+                          <div style={{ width: `${fuelPct}%` }} className="bg-amber-500 h-full" />
+                          <div style={{ width: `${marginPct}%` }} className="bg-emerald-500 h-full" />
+                          <div style={{ width: `${gstPct}%` }} className="bg-indigo-500 h-full" />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1239,12 +1359,14 @@ export function PricingAutomationsPanel({
   onOpenTestBench,
   onExportCsv,
   onBatchSyncFuel,
+  onOpenMarginAdjuster,
 }: {
   onNavigateTab: (tab: 'rates' | 'rules' | 'import') => void;
   onOpenUploadModal: () => void;
   onOpenTestBench: () => void;
   onExportCsv: () => void;
   onBatchSyncFuel: () => void;
+  onOpenMarginAdjuster?: () => void;
 }) {
   const tools = [
     {
@@ -1262,6 +1384,14 @@ export function PricingAutomationsPanel({
       tone: 'amber' as Tone,
       action: onBatchSyncFuel,
       btnText: 'Sync Index',
+    },
+    {
+      title: 'Baseline Margin Quick-Shift',
+      desc: 'Quickly adjust system commercial margin floor across all active booking routes.',
+      icon: Percent,
+      tone: 'brand' as Tone,
+      action: onOpenMarginAdjuster || (() => onNavigateTab('rules')),
+      btnText: 'Adjust Margin',
     },
     {
       title: 'Full Rate Calculator Bench',
@@ -1288,26 +1418,26 @@ export function PricingAutomationsPanel({
       tone="violet"
       className="@4xl:col-span-3"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {tools.map((t, idx) => {
           const Icon = t.icon;
           return (
             <div
               key={idx}
               className={cn(
-                'p-4 rounded-xl border flex flex-col justify-between transition-all hover:shadow-xs',
+                'p-3.5 rounded-xl border flex flex-col justify-between transition-all hover:shadow-xs',
                 TONES[t.tone].tint,
                 TONES[t.tone].tintBorder
               )}
             >
               <div>
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-2 mb-1.5">
                   <IconChip icon={Icon} tone={t.tone} />
-                  <h3 className="font-bold text-sm text-[var(--text-primary)] leading-tight">
+                  <h3 className="font-bold text-xs sm:text-sm text-[var(--text-primary)] leading-tight">
                     {t.title}
                   </h3>
                 </div>
-                <p className="text-xs text-[var(--text-subtle)] leading-relaxed mb-4">
+                <p className="text-[11px] text-[var(--text-subtle)] leading-relaxed mb-3">
                   {t.desc}
                 </p>
               </div>
@@ -1316,10 +1446,10 @@ export function PricingAutomationsPanel({
                 type="button"
                 onClick={t.action}
                 className={cn(
-                  'w-full py-2 px-3 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer',
+                  'w-full py-1.5 px-3 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer',
                   t.tone === 'brand'
                     ? 'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-hover)]'
-                    : 'bg-white text-slate-800 hover:bg-slate-50 border border-slate-200'
+                    : 'bg-white dark:bg-white/10 text-slate-800 dark:text-slate-200 hover:bg-slate-50 border border-slate-200 dark:border-white/10'
                 )}
               >
                 <span>{t.btnText}</span>

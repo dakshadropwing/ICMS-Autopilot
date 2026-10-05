@@ -12,7 +12,7 @@ import {
 import {
   Truck, Upload, Plus, RefreshCw, Layers, Sliders, FileSpreadsheet,
   CheckCircle2, AlertTriangle, Loader2, Trash2, Edit2, Check, X, Calculator,
-  Fuel, Download, ShieldCheck, ArrowUpRight
+  Fuel, Download, ShieldCheck, ArrowUpRight, Activity, Sparkles, Percent
 } from 'lucide-react';
 import { Button, cn } from '@uniex/shared-ui';
 import PortalModal from './PortalModal';
@@ -90,6 +90,11 @@ export default function VendorPricingMasterSection({
   const [showSyncFuelModal, setShowSyncFuelModal] = useState(false);
   const [syncFuelValue, setSyncFuelValue] = useState<number>(18.5);
   const [syncingFuel, setSyncingFuel] = useState(false);
+
+  // Baseline Margin Adjuster Modal
+  const [showMarginModal, setShowMarginModal] = useState(false);
+  const [marginModalValue, setMarginModalValue] = useState<number>(22);
+  const [updatingMargin, setUpdatingMargin] = useState(false);
 
   // Load Partners and Global Config
   const loadInitialData = useCallback(async () => {
@@ -268,6 +273,22 @@ export default function VendorPricingMasterSection({
     }
   };
 
+  // Update Global Baseline Margin
+  const handleUpdateGlobalMargin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpdatingMargin(true);
+    try {
+      await (pricingAdminApi.updateConfig as any)({ margin_percentage: marginModalValue });
+      setGlobalConfig((prev) => ({ ...prev, margin_percentage: marginModalValue }));
+      setShowMarginModal(false);
+      alert(`Successfully updated baseline margin to ${marginModalValue}%!`);
+    } catch (err: any) {
+      alert(`Failed to update baseline margin: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setUpdatingMargin(false);
+    }
+  };
+
   // Export Tariff Master to CSV
   const handleExportCsv = () => {
     if (!activePartner) return;
@@ -335,7 +356,7 @@ export default function VendorPricingMasterSection({
   }, [partners, zones, slabs, globalConfig, activePartner]);
 
   return (
-    <div className="crm-smooth flex flex-col gap-6 max-w-[1440px] mx-auto pb-10">
+    <div className="crm-smooth flex flex-col gap-5 max-w-[1440px] mx-auto pb-10">
       {/* ── CRM-Style Header Row ── */}
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
@@ -396,112 +417,131 @@ export default function VendorPricingMasterSection({
         </div>
       )}
 
-      {/* ── Top-Level Navigation Tabs ── */}
-      <div className="flex items-center gap-1 border-b border-[var(--border-default)] bg-[var(--bg-card)] px-3 pt-1 rounded-t-xl shadow-2xs overflow-x-auto">
+      {/* ── Top-Level Navigation Tabs (High-End Pill Bar) ── */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-white/5 rounded-xl border border-[var(--border-default)] overflow-x-auto shadow-2xs">
         {[
-          { id: 'overview' as const, label: 'Overview & Automations', desc: 'KPIs · simulator · health' },
-          { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map' },
-          { id: 'rules' as const, label: 'Pricing Rules', desc: 'margins · surcharges' },
-          { id: 'import' as const, label: 'AI Import (Textract)', desc: 'universal rate sheets' },
+          { id: 'overview' as const, label: 'Overview & Automations', desc: 'KPIs · simulator · health', icon: Activity, badge: `${partners.length} Carriers` },
+          { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map', icon: Layers, badge: `${zones.length} Zones` },
+          { id: 'rules' as const, label: 'Pricing Rules', desc: 'margins · surcharges', icon: Sliders, badge: `${globalConfig.margin_percentage}% Margin` },
+          { id: 'import' as const, label: 'AI Import (Textract)', desc: 'universal rate sheets', icon: Sparkles, badge: 'OCR' },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
+          const Icon = tab.icon;
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'px-4 py-2.5 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 cursor-pointer whitespace-nowrap',
+                'px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap',
                 isActive
-                  ? 'border-[var(--brand-primary)] text-[var(--brand-hover)] bg-[color-mix(in_srgb,var(--brand-primary)_7%,white)] rounded-t-lg dark:text-emerald-300'
-                  : 'border-transparent text-[var(--text-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rounded-t-lg'
+                  ? 'bg-white dark:bg-slate-900 text-[var(--brand-hover)] shadow-xs ring-1 ring-black/5 dark:ring-white/10 font-bold dark:text-emerald-300'
+                  : 'text-[var(--text-subtle)] hover:text-[var(--text-primary)] hover:bg-white/60 dark:hover:bg-white/5'
               )}
             >
+              <Icon size={14} className={isActive ? 'text-[var(--brand-hover)] dark:text-emerald-400' : 'text-slate-400'} />
               <span>{tab.label}</span>
-              <span className={cn('text-[11px] font-normal hidden md:inline', isActive ? 'text-[var(--brand-hover)] font-medium' : 'text-slate-400')}>
-                {tab.desc}
+              <span className={cn(
+                'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
+                isActive
+                  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold'
+                  : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-400'
+              )}>
+                {tab.badge}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* ── Context Selector Bar (Shown on non-overview tabs to easily switch active partner) ── */}
+      {/* ── Context Carrier Selector Ribbon (Shown on non-overview tabs) ── */}
       {activeTab !== 'overview' && (
-        <div className="premium-bezel px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Partner:</span>
-            <div className="relative min-w-[220px]">
-              <select
-                value={activePartnerCode}
-                onChange={(e) => handleVendorSelect(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer transition-all"
-              >
-                {partners.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
-              </select>
+        <div className="flex flex-col gap-2 p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)] shrink-0 mr-1 flex items-center gap-1">
+                <Truck size={13} className="text-emerald-600" /> Carrier:
+              </span>
+              {partners.map((p) => {
+                const isSelected = p.code === activePartnerCode;
+                return (
+                  <button
+                    key={p.code}
+                    type="button"
+                    onClick={() => handleVendorSelect(p.code)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                      isSelected
+                        ? 'bg-[var(--brand-primary)] text-white shadow-xs ring-2 ring-[var(--brand-primary)]/20 font-bold'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/5 dark:text-slate-300'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        p.is_active ? (isSelected ? 'bg-white' : 'bg-emerald-500') : 'bg-rose-500'
+                      )}
+                    />
+                    <span>{p.name}</span>
+                    <span
+                      className={cn(
+                        'text-[10px] font-mono font-bold px-1 py-0.2 rounded',
+                        isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600 dark:bg-white/10'
+                      )}
+                    >
+                      {p.code}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
+            {/* Carrier Action Buttons */}
             {activePartner && (
-              <span className="px-2 py-0.5 rounded text-xs font-mono font-bold tracking-wider uppercase bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]">
-                {activePartner.code}
-              </span>
-            )}
-
-            {activePartner && (
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <span
-                  className={cn(
-                    'w-2 h-2 rounded-full',
-                    activePartner.is_active ? 'bg-emerald-500 ring-2 ring-emerald-200' : 'bg-rose-500 ring-2 ring-rose-200'
-                  )}
-                />
-                <span className="font-semibold text-slate-700">
+              <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                <span className={cn(
+                  'text-xs font-medium px-2 py-0.5 rounded-full border',
+                  activePartner.is_active
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300'
+                )}>
                   {activePartner.is_active ? 'Live in Engine' : 'Disabled'}
                 </span>
+
+                <button
+                  onClick={() => {
+                    setEditVendorName(activePartner.name);
+                    setEditVendorMode(activePartner.pricing_mode || 'RATE_CARD');
+                    setEditVendorRef(activePartner.derived_reference || '');
+                    setShowEditVendorModal(true);
+                  }}
+                  className="px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <Edit2 size={12} />
+                  <span>Edit</span>
+                </button>
+
+                <button
+                  onClick={() => setShowDeleteVendorModal(true)}
+                  className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <Trash2 size={12} />
+                  <span>Delete</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    loadInitialData();
+                    loadPartnerTables();
+                  }}
+                  disabled={loadingPartners || loadingTables}
+                  className="px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                  title="Refresh"
+                >
+                  <RefreshCw size={12} className={loadingPartners || loadingTables ? 'animate-spin' : ''} />
+                </button>
               </div>
             )}
           </div>
-
-          {activePartner && (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setEditVendorName(activePartner.name);
-                  setEditVendorMode(activePartner.pricing_mode || 'RATE_CARD');
-                  setEditVendorRef(activePartner.derived_reference || '');
-                  setShowEditVendorModal(true);
-                }}
-                className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all cursor-pointer flex items-center gap-1"
-              >
-                <Edit2 size={12} />
-                <span>Edit</span>
-              </button>
-
-              <button
-                onClick={() => setShowDeleteVendorModal(true)}
-                className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1"
-              >
-                <Trash2 size={12} />
-                <span>Delete</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  loadInitialData();
-                  loadPartnerTables();
-                }}
-                disabled={loadingPartners || loadingTables}
-                className="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer flex items-center gap-1"
-                title="Refresh"
-              >
-                <RefreshCw size={12} className={loadingPartners || loadingTables ? 'animate-spin' : ''} />
-                <span>Refresh</span>
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -544,6 +584,7 @@ export default function VendorPricingMasterSection({
                 onSelectPartner={handleVendorSelect}
                 onToggleActive={handleToggleVendorActive}
                 onOpenAddModal={() => setShowAddVendorModal(true)}
+                onNavigateTab={setActiveTab}
               />
 
               {/* Automated Tariff Health & Anomaly Detector */}
@@ -578,6 +619,10 @@ export default function VendorPricingMasterSection({
                 onOpenTestBench={() => setIsBenchOpen(true)}
                 onExportCsv={handleExportCsv}
                 onBatchSyncFuel={() => setShowSyncFuelModal(true)}
+                onOpenMarginAdjuster={() => {
+                  setMarginModalValue(globalConfig.margin_percentage ?? 22);
+                  setShowMarginModal(true);
+                }}
               />
             </div>
           </div>
@@ -594,7 +639,7 @@ export default function VendorPricingMasterSection({
               onRefresh={loadPartnerTables}
             />
           ) : (
-            <div className="premium-bezel p-12 text-center">
+            <div className="p-12 text-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
               <Truck size={32} className="mx-auto text-slate-400 mb-2" />
               <p className="font-bold text-slate-800 text-sm">No delivery partners found.</p>
               <button
@@ -673,7 +718,7 @@ export default function VendorPricingMasterSection({
                   max="100"
                   value={syncFuelValue}
                   onChange={(e) => setSyncFuelValue(parseFloat(e.target.value) || 0)}
-                  className="w-full premium-bezel px-3 py-2 bg-slate-50 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
                 />
                 <span className="absolute right-3 top-2 text-slate-400 font-bold">%</span>
               </div>
@@ -701,6 +746,77 @@ export default function VendorPricingMasterSection({
         </PortalModal>
       )}
 
+      {/* ── Modal: Baseline Margin Quick-Shift ── */}
+      {showMarginModal && (
+        <PortalModal
+          isOpen={showMarginModal}
+          onClose={() => setShowMarginModal(false)}
+          title="Baseline Margin Quick-Shift"
+          subtitle="Adjust enterprise commercial margin floor across all active carriers"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleUpdateGlobalMargin} className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              Update the global system baseline margin. Carriers that inherit defaults will immediately reflect this margin in the live rate engine.
+            </p>
+
+            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+              <span>Baseline Commercial Margin (%)</span>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="0.5"
+                  min="5"
+                  max="80"
+                  value={marginModalValue}
+                  onChange={(e) => setMarginModalValue(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                />
+                <span className="absolute right-3 top-2 text-slate-400 font-bold">%</span>
+              </div>
+            </label>
+
+            {/* Quick Presets */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] text-slate-500 font-medium">Quick Presets:</span>
+              {[18, 20, 22, 25, 28].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => setMarginModalValue(pct)}
+                  className={cn(
+                    'px-2 py-0.5 rounded text-xs font-semibold cursor-pointer transition-all',
+                    marginModalValue === pct
+                      ? 'bg-[var(--brand-primary)] text-white'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                  )}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowMarginModal(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updatingMargin}
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer shadow-xs flex items-center gap-1.5"
+              >
+                {updatingMargin ? <Loader2 size={13} className="animate-spin" /> : <Percent size={13} />}
+                <span>{updatingMargin ? 'Saving...' : 'Apply Margin Shift'}</span>
+              </button>
+            </div>
+          </form>
+        </PortalModal>
+      )}
+
       {/* ── Modal: Add New Vendor ── */}
       {showAddVendorModal && (
         <PortalModal
@@ -719,7 +835,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. SKYNET, DTDC, BLUEDART"
                 value={newVendorCode}
                 onChange={(e) => setNewVendorCode(e.target.value.toUpperCase())}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono uppercase font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
               />
             </label>
 
@@ -731,7 +847,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. Skynet Worldwide Express"
                 value={newVendorName}
                 onChange={(e) => setNewVendorName(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
               />
             </label>
 
@@ -740,7 +856,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={newVendorMode}
                 onChange={(e) => setNewVendorMode(e.target.value as any)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Dedicated Rate Card (Direct Tariffs)</option>
                 <option value="DERIVED">Derived Partner (Calculated off another partner)</option>
@@ -785,7 +901,7 @@ export default function VendorPricingMasterSection({
                 required
                 value={editVendorName}
                 onChange={(e) => setEditVendorName(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
               />
             </label>
 
@@ -794,7 +910,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={editVendorMode}
                 onChange={(e) => setNewVendorMode(e.target.value as any)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Own Rate Card</option>
                 <option value="DERIVED">Derived off reference vendor</option>
@@ -809,7 +925,7 @@ export default function VendorPricingMasterSection({
                   placeholder="e.g. DHL"
                   value={editVendorRef}
                   onChange={(e) => setEditVendorRef(e.target.value.toUpperCase())}
-                  className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
                 />
               </label>
             )}
@@ -885,7 +1001,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={uploadPartnerCode}
                 onChange={(e) => setUploadPartnerCode(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
               >
                 {partners.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -958,7 +1074,7 @@ export default function VendorPricingMasterSection({
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(true)}
-                  className="premium-bezel px-3.5 py-1.5 hover:bg-slate-50 font-bold text-slate-700 disabled:opacity-50 cursor-pointer transition-colors flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 hover:bg-slate-50 font-bold text-slate-700 border border-slate-200 rounded-xl disabled:opacity-50 cursor-pointer transition-colors flex items-center gap-1.5"
                 >
                   {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : null}
                   <span>{uploadingRateCard ? 'Processing...' : 'Dry-Run Test'}</span>
