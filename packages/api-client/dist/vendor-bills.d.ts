@@ -164,5 +164,9 @@ export declare const vendorBillsApi: {
         size_bytes: number;
         mime_type: string;
     }>;
+    /**
+     * Sync vendor bill directly from carrier integration
+     */
+    syncFromCarrier: (carrier_code: string, days?: number) => Promise<VendorBill>;
 };
 //# sourceMappingURL=vendor-bills.d.ts.map

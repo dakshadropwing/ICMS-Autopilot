@@ -88,9 +88,18 @@ export function TaskFormDialog({
   const [executives, setExecutives] = useState<{id: number, first_name: string, last_name: string}[]>([]);
   
   useEffect(() => {
-    import('@/lib/api').then(({ usersApi }) => {
-      usersApi.list({ role: 'sales_executive' })
-        .then(res => setExecutives(res.users || []))
+    import('@/lib/api').then(({ adminApi }) => {
+      adminApi.getUsers(0, 100)
+        .then((users: any[]) => {
+          const salesUsers = (users || []).filter((u: any) => 
+            u.role === 'sales_executive' || u.role === 'admin' || u.role === 'superadmin'
+          );
+          setExecutives(salesUsers.map((u: any) => ({
+            id: u.id,
+            first_name: u.first_name || '',
+            last_name: u.last_name || '',
+          })));
+        })
         .catch(console.error);
     });
   }, []);

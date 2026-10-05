@@ -238,4 +238,14 @@ export const vendorBillsApi = {
 
     return res.json();
   },
+
+  /**
+   * Sync vendor bill directly from carrier integration
+   */
+  syncFromCarrier: (carrier_code: string, days = 7): Promise<VendorBill> => {
+    return request<VendorBill>('/api/vendor-bills/sync-from-carrier', {
+      method: 'POST',
+      body: JSON.stringify({ carrier_code, days }),
+    });
+  },
 };

@@ -51,6 +51,7 @@ import {
   Plane,
   Navigation,
   Loader2,
+  Warehouse,
 } from 'lucide-react';
 import PortalModal from '@/app/(portal)/components/PortalModal';
 
@@ -76,17 +77,17 @@ function MetricCard({
   return (
     <div
       onClick={onClick}
-      className={`bg-white rounded-2xl border p-4 shadow-xs flex items-start gap-3.5 transition-all ${
-        onClick ? 'cursor-pointer hover:shadow-md hover:border-emerald-300' : ''
-      } ${active ? 'ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/20' : 'border-slate-200/80'}`}
+      className={`crm-card p-4 flex items-start gap-3.5 transition-all ${
+        onClick ? 'cursor-pointer hover:border-[var(--brand-primary)]/40 hover:-translate-y-0.5' : ''
+      } ${active ? 'ring-2 ring-[var(--brand-primary)] border-transparent' : ''}`}
     >
-      <div className={`p-2.5 rounded-xl ${accent || 'bg-emerald-50 text-emerald-600'}`}>
+      <div className={`p-2.5 rounded-xl shrink-0 ${accent || 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'}`}>
         <Icon size={20} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-xl font-extrabold text-slate-900 tracking-tight">{value}</div>
-        <div className="text-xs font-semibold text-slate-500 mt-0.5">{label}</div>
-        {sublabel && <div className="text-[10px] text-slate-400 mt-0.5">{sublabel}</div>}
+        <div className="text-xl font-extrabold text-[var(--text-primary)] tracking-tight">{value}</div>
+        <div className="text-xs font-semibold text-[var(--text-secondary)] mt-0.5">{label}</div>
+        {sublabel && <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{sublabel}</div>}
       </div>
     </div>
   );
@@ -1205,6 +1206,7 @@ export default function HubWorkspace({
 
   const stats = hub.stats;
   const allShipments = (hub.shipments || []) as ShipmentAdminOut[];
+  const staffList = (hub.staff || []) as UserOut[];
 
   // Split shipments into queues
   const handoverQueue = useMemo(() => {
@@ -1373,45 +1375,77 @@ export default function HubWorkspace({
 
       {/* Capacity & Specs Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <Gauge size={13} className="text-slate-500" /> Daily Capacity
+        <div className="crm-card p-4">
+          <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-1 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Gauge size={13} className="text-[var(--text-secondary)]" /> Daily Processing Capacity
+            </span>
+            {hub.daily_capacity && (
+              <span className="font-mono text-[10px] font-bold text-[var(--text-secondary)]">
+                {Math.round((inventoryQueue.length / hub.daily_capacity) * 100)}% load
+              </span>
+            )}
           </div>
-          <div className="text-base font-extrabold text-slate-900 mt-1">
-            {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels / day` : 'Unlimited / Not set'}
+          <div className="text-base font-extrabold text-[var(--text-primary)] mt-1">
+            {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels / day` : 'Flexible / Scalable'}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
-            Utilization:{' '}
-            {hub.daily_capacity
-              ? `${Math.round((inventoryQueue.length / hub.daily_capacity) * 100)}% active`
-              : 'Normal operational load'}
-          </div>
+          {hub.daily_capacity ? (
+            <div className="mt-2.5">
+              <div className="w-full bg-[var(--bg-surface)] h-2 rounded-full overflow-hidden border border-[var(--border-soft)]">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    inventoryQueue.length / hub.daily_capacity > 0.85
+                      ? 'bg-rose-500'
+                      : inventoryQueue.length / hub.daily_capacity > 0.6
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.round((inventoryQueue.length / hub.daily_capacity) * 100))}%` }}
+                />
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-1 flex justify-between">
+                <span>{inventoryQueue.length} in hub currently</span>
+                <span>Max: {hub.daily_capacity}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">
+              Normal operational volume ({inventoryQueue.length} parcels in hub)
+            </div>
+          )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <Clock size={13} className="text-slate-500" /> Operating Hours
+        <div className="crm-card p-4">
+          <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-1 flex items-center gap-1.5">
+            <Clock size={13} className="text-[var(--text-secondary)]" /> Operating Schedule & Contact
           </div>
-          <div className="text-base font-extrabold text-slate-900 mt-1">
+          <div className="text-base font-extrabold text-[var(--text-primary)] mt-1">
             {hub.operating_hours || '08:00 AM - 08:00 PM'}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-            <Phone size={11} /> {hub.phone || 'No phone recorded'}
+          <div className="text-xs text-[var(--text-secondary)] mt-1.5 flex items-center gap-1 font-mono">
+            <Phone size={12} className="text-[var(--text-muted)]" /> {hub.phone || 'No phone recorded'}
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <MapPin size={13} className="text-slate-500" /> Serviceable Pincodes ({serviceablePincodesList.length})
+        <div className="crm-card p-4">
+          <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-1 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <MapPin size={13} className="text-[var(--text-secondary)]" /> Serviceable Coverage
+            </span>
+            <span className="text-[11px] font-bold text-[var(--text-muted)]">
+              {serviceablePincodesList.length} PIN codes
+            </span>
           </div>
           {serviceablePincodesList.length === 0 ? (
-            <div className="text-xs text-slate-400 mt-1">Covers default district ({hub.city || 'Regional'})</div>
+            <div className="text-xs text-[var(--text-muted)] mt-2">
+              Covers default district network ({hub.city || 'Regional'})
+            </div>
           ) : (
-            <div className="flex flex-wrap gap-1.5 mt-2 max-h-16 overflow-y-auto">
+            <div className="flex flex-wrap gap-1.5 mt-2.5 max-h-16 overflow-y-auto pr-1">
               {serviceablePincodesList.map((pin) => (
                 <span
                   key={pin}
-                  className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-mono font-semibold"
+                  className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-secondary)] text-[11px] font-mono font-bold border border-[var(--border-soft)]"
                 >
                   {pin}
                 </span>
@@ -1489,7 +1523,7 @@ export default function HubWorkspace({
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                 activeTab === 'staff' ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-700'
               }`}>
-                {hub.staff.length}
+                {staffList.length}
               </span>
             </button>
           </div>
@@ -1814,7 +1848,7 @@ export default function HubWorkspace({
           <div>
             <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-bold text-slate-800">Assigned Roster ({hub.staff.length})</h3>
+                <h3 className="text-xs font-bold text-slate-800">Assigned Roster ({staffList.length})</h3>
                 {selectedStaffIds.length > 0 && (
                   <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                     {selectedStaffIds.length} selected
@@ -1850,10 +1884,10 @@ export default function HubWorkspace({
                       <th className="w-10">
                         <input
                           type="checkbox"
-                          checked={hub.staff.length > 0 && selectedStaffIds.length === hub.staff.length}
+                          checked={staffList.length > 0 && selectedStaffIds.length === staffList.length}
                           onChange={() => {
-                            if (selectedStaffIds.length === hub.staff.length) setSelectedStaffIds([]);
-                            else setSelectedStaffIds(hub.staff.map((s) => s.id));
+                            if (selectedStaffIds.length === staffList.length) setSelectedStaffIds([]);
+                            else setSelectedStaffIds(staffList.map((s) => s.id));
                           }}
                           className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                         />
@@ -1868,7 +1902,7 @@ export default function HubWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {hub.staff.map((s) => {
+                  {staffList.map((s) => {
                     const isSelected = selectedStaffIds.includes(s.id);
                     return (
                       <tr key={s.id} className={isSelected ? 'bg-emerald-50/40' : undefined}>
@@ -1909,7 +1943,7 @@ export default function HubWorkspace({
                       </tr>
                     );
                   })}
-                  {hub.staff.length === 0 && (
+                  {staffList.length === 0 && (
                     <tr>
                       <td colSpan={canManageStaff ? 7 : 6} className="cell-empty">
                         No field executives or drivers assigned to this hub yet. Click &ldquo;Assign Existing Staff&rdquo; or &ldquo;Create New Staff&rdquo; above.
@@ -1940,7 +1974,7 @@ export default function HubWorkspace({
           hubId={hub.id}
           hubName={hub.name}
           allHubs={allHubs}
-          staff={hub.staff}
+          staff={staffList}
           onClose={() => {
             setDispatchShipmentsList(null);
             setSelectedInventoryIds([]);

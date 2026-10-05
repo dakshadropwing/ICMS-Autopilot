@@ -186,9 +186,9 @@ function EditHubModal({
         )}
 
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Name *</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Name *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.name ?? ''}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
@@ -197,7 +197,7 @@ function EditHubModal({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Code *</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Code *</label>
               {isHubCodeComplete && (
                 <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
                   <CheckCircle2 size={12} /> Valid format
@@ -210,34 +210,34 @@ function EditHubModal({
                   ? 'border-amber-400 bg-amber-50/30'
                   : isHubCodeComplete
                   ? 'border-emerald-500 bg-emerald-50/20'
-                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
+                  : 'border-[var(--border-soft)] focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.code ?? ''}
               maxLength={6}
               onChange={(e) => handleCodeChange(e.target.value)}
               placeholder="CHN-01"
             />
-            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+            <div className="text-[10px] text-[var(--text-muted)] mt-1 flex items-center justify-between">
               <span>Format: 3 letters + 2 digits (e.g. CHN-01, KUM-02)</span>
               <span>{form.code?.length || 0}/6</span>
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone *</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Phone *</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
               value={form.phone ?? ''}
               maxLength={15}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
-            <div className="text-[10px] text-slate-400 mt-1">10-digit mobile number</div>
+            <div className="text-[10px] text-[var(--text-muted)] mt-1">10-digit mobile number</div>
           </div>
         </div>
 
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Address</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Address</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.address ?? ''}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />
@@ -246,7 +246,7 @@ function EditHubModal({
         <div className="grid grid-cols-3 gap-3">
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Pincode *</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Pincode *</label>
               {pincodeLoading ? (
                 <Loader2 size={12} className="animate-spin text-emerald-600" />
               ) : isPincodeValid ? (
@@ -259,30 +259,30 @@ function EditHubModal({
                   ? 'border-amber-400 bg-amber-50/30'
                   : isPincodeValid
                   ? 'border-emerald-500 bg-emerald-50/20'
-                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
+                  : 'border-[var(--border-soft)] focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.pincode ?? ''}
               maxLength={6}
               onChange={(e) => handlePincodeChange(e.target.value)}
               placeholder="600001"
             />
-            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+            <div className="text-[10px] text-[var(--text-muted)] mt-1 flex items-center justify-between">
               <span>6 digits (e.g. 600001)</span>
               <span>{form.pincode?.length || 0}/6</span>
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">City</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">City</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.city ?? ''}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">State</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">State</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.state ?? ''}
               onChange={(e) => setForm({ ...form, state: e.target.value })}
             />
@@ -298,13 +298,13 @@ function EditHubModal({
 
         <div className="pt-2 border-t border-slate-100 space-y-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1">
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide flex items-center gap-1">
               <Gauge size={12} /> Daily Capacity (Parcels)
             </label>
             <input
               type="number"
               min={0}
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.daily_capacity ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
@@ -404,7 +404,7 @@ export default function HubDetailPage() {
   };
 
   if (loading && !hub) {
-    return <div className="p-8 text-center text-slate-400">Loading hub workspace…</div>;
+    return <div className="p-8 text-center text-[var(--text-muted)]">Loading hub workspace…</div>;
   }
 
   if (!hub) {
@@ -419,36 +419,49 @@ export default function HubDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <button
-        onClick={() => router.push('/hubs')}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 cursor-pointer w-fit"
-      >
-        <ArrowLeft size={14} /> All Hubs
-      </button>
+    <div className="crm-smooth flex flex-col gap-6">
+      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
+        <button
+          type="button"
+          onClick={() => router.push('/hubs')}
+          className="inline-flex items-center gap-1.5 hover:text-[var(--brand-primary)] cursor-pointer transition-colors"
+        >
+          <ArrowLeft size={13} /> Hubs Network
+        </button>
+        <span>/</span>
+        <span className="text-[var(--text-primary)] font-bold">{hub.name}</span>
+        {hub.code && (
+          <span className="font-mono px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]">
+            {hub.code}
+          </span>
+        )}
+      </div>
 
       <PageIntro
         icon={Building2}
         title={hub.name}
         description={[hub.address, hub.city, hub.state].filter(Boolean).join(', ') || 'No address on file'}
-        stat={hub.is_active ? 'Active Hub' : 'Inactive Hub'}
+        stat={hub.is_active ? 'Active Operations Center' : 'Inactive Operations Center'}
         actions={
           <>
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            <button type="button" onClick={load} className="crm-btn-secondary" title="Refresh workspace data">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
             {canManageHub && (
               <>
-                <button onClick={() => setShowEdit(true)} className="btn-outline">
-                  <Pencil size={14} /> Edit Hub
+                <button type="button" onClick={() => setShowEdit(true)} className="crm-btn-secondary">
+                  <Pencil size={14} />
+                  <span>Edit Hub</span>
                 </button>
                 <button
+                  type="button"
                   onClick={toggleActive}
                   disabled={togglingActive}
-                  className={hub.is_active ? 'btn-danger' : 'btn-primary'}
+                  className={hub.is_active ? 'crm-btn-danger' : 'crm-btn-primary'}
                 >
                   {hub.is_active ? <PowerOff size={14} /> : <Power size={14} />}
-                  {hub.is_active ? 'Deactivate' : 'Activate'}
+                  <span>{hub.is_active ? 'Deactivate Hub' : 'Activate Hub'}</span>
                 </button>
               </>
             )}

@@ -638,6 +638,7 @@ export interface KYCUpdateRequest {
   existing_doc_id?: number | null;
   existing_doc_file_url?: string | null;
   existing_doc_file_name?: string | null;
+  existing_doc_mime_type?: string | null;
   doc_type: string;
   reason: string;
   file_url: string;

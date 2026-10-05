@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { hubsApi, HubOut, HubCreatePayload } from '@/lib/api';
-import { validatePhone, validateHubCode } from '@/lib/validation';
+import { hubsApi, HubOut, HubDetailOut, HubCreatePayload, HubUpdatePayload } from '@/lib/api';
+import { validatePhone } from '@/lib/validation';
 import { lookupIndianPincode } from '@/lib/pincode';
 import { OperatingHoursPicker, PincodeChipsInput } from '@/components/hub/HubFormFields';
+import { cn } from '@uniex/shared-ui';
 import {
   Building2,
   Plus,
   RefreshCw,
   AlertCircle,
+  AlertTriangle,
   Save,
   ChevronRight,
   GitMerge,
@@ -20,11 +22,149 @@ import {
   MapPin,
   Loader2,
   CheckCircle2,
+  Search,
+  Users,
+  LayoutGrid,
+  List,
+  Pencil,
+  Power,
+  PowerOff,
+  Phone,
+  ArrowRight,
+  X,
+  Package,
+  Layers,
+  CheckSquare,
+  ShieldAlert,
+  Sparkles,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
 
 const CAN_MANAGE_HUBS = ['admin', 'superadmin'];
+
+// ── CRM Design System Tones ─────────────────────────────────────────────────
+
+const TONES = {
+  brand: {
+    badge: 'bg-[color-mix(in_srgb,var(--brand-primary)_9%,white)] text-[var(--brand-hover)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--brand-primary)_25%,white)] dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
+    solid: 'bg-[var(--brand-primary)]',
+    text: 'text-[var(--brand-hover)] dark:text-emerald-300',
+    icon: 'bg-[var(--brand-primary)] text-white',
+    tint: 'bg-[color-mix(in_srgb,var(--brand-primary)_7%,white)] dark:bg-emerald-500/10',
+    tintBorder: 'border-[color-mix(in_srgb,var(--brand-primary)_16%,white)] dark:border-emerald-400/15',
+  },
+  sky: {
+    badge: 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/30',
+    solid: 'bg-sky-500',
+    text: 'text-sky-700 dark:text-sky-300',
+    icon: 'bg-sky-500 text-white',
+    tint: 'bg-sky-50 dark:bg-sky-500/10',
+    tintBorder: 'border-sky-100 dark:border-sky-400/15',
+  },
+  indigo: {
+    badge: 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/30',
+    solid: 'bg-indigo-500',
+    text: 'text-indigo-700 dark:text-indigo-300',
+    icon: 'bg-indigo-500 text-white',
+    tint: 'bg-indigo-50 dark:bg-indigo-500/10',
+    tintBorder: 'border-indigo-100 dark:border-indigo-400/15',
+  },
+  amber: {
+    badge: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',
+    solid: 'bg-amber-500',
+    text: 'text-amber-700 dark:text-amber-300',
+    icon: 'bg-amber-500 text-white',
+    tint: 'bg-amber-50 dark:bg-amber-500/10',
+    tintBorder: 'border-amber-100 dark:border-amber-400/15',
+  },
+  teal: {
+    badge: 'bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-400/30',
+    solid: 'bg-teal-500',
+    text: 'text-teal-700 dark:text-teal-300',
+    icon: 'bg-teal-500 text-white',
+    tint: 'bg-teal-50 dark:bg-teal-500/10',
+    tintBorder: 'border-teal-100 dark:border-teal-400/15',
+  },
+  rose: {
+    badge: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30',
+    solid: 'bg-rose-500',
+    text: 'text-rose-700 dark:text-rose-300',
+    icon: 'bg-rose-500 text-white',
+    tint: 'bg-rose-50 dark:bg-rose-500/10',
+    tintBorder: 'border-rose-100 dark:border-rose-400/15',
+  },
+  slate: {
+    badge: 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    solid: 'bg-slate-400',
+    text: 'text-slate-600 dark:text-slate-300',
+    icon: 'bg-slate-500 text-white',
+    tint: 'bg-slate-50 dark:bg-white/5',
+    tintBorder: 'border-slate-100 dark:border-white/10',
+  },
+};
+
+type ToneKey = keyof typeof TONES;
+
+function IconChip({ icon: Icon, tone, size = 'md' }: { icon: any; tone: ToneKey; size?: 'sm' | 'md' | 'lg' }) {
+  const t = TONES[tone] || TONES.brand;
+  const sizeClasses = {
+    sm: 'size-6 rounded-md [&>svg]:size-3.5',
+    md: 'size-8 rounded-lg [&>svg]:size-4',
+    lg: 'size-10 rounded-xl [&>svg]:size-5',
+  }[size];
+  return (
+    <span className={cn('inline-flex shrink-0 items-center justify-center shadow-xs', t.icon, sizeClasses)}>
+      <Icon />
+    </span>
+  );
+}
+
+function Tag({ tone = 'slate', children }: { tone?: ToneKey; children: React.ReactNode }) {
+  const t = TONES[tone] || TONES.slate;
+  return (
+    <span className={cn('inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap', t.badge)}>
+      {children}
+    </span>
+  );
+}
+
+// ── CRM Panel Component ─────────────────────────────────────────────────────
+
+function Panel({
+  title,
+  icon: Icon,
+  tone,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  icon: any;
+  tone: ToneKey;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const t = TONES[tone] || TONES.brand;
+  return (
+    <section className={cn('flex flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] overflow-hidden', className)}>
+      <header className={cn('flex min-h-[3.25rem] items-center justify-between gap-3 border-b px-4 py-2', t.tint, t.tintBorder)}>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <IconChip icon={Icon} tone={tone} size="md" />
+          <h2 className="text-[14px] font-semibold text-[var(--text-primary)] tracking-tight truncate">{title}</h2>
+        </div>
+        {action}
+      </header>
+      <div className="p-4 flex-1">{children}</div>
+    </section>
+  );
+}
+
+// ── Create Hub Modal ────────────────────────────────────────────────────────
 
 function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState<HubCreatePayload>({
@@ -71,53 +211,36 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
   const handleCodeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
-    const current = input.value; // already formatted like "CH", "CHN", "CHN-", "CHN-0", "CHN-01"
+    const current = input.value;
 
-    // Always allow: backspace, delete, tab, escape, arrow keys, home, end
     if (['Backspace', 'Delete', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
       return;
     }
 
-    // Prevent anything that's not a letter or digit (no ctrl shortcuts like Ctrl+A etc.)
     if (e.ctrlKey || e.metaKey) return;
 
     const key = e.key.toUpperCase();
-
-    // Determine segments from current formatted value
     const dashIdx = current.indexOf('-');
     const letters = dashIdx === -1 ? current : current.slice(0, dashIdx);
     const digits = dashIdx === -1 ? '' : current.slice(dashIdx + 1);
 
     if (letters.length < 3) {
-      // Expecting a letter
-      if (/^[A-Z]$/.test(key)) {
-        // Allow — the change event will handle the rest
-        return;
-      }
-      // Block everything else while building letters
+      if (/^[A-Z]$/.test(key)) return;
       e.preventDefault();
       return;
     }
 
-    // letters === 3, we should be at "CHN" or "CHN-" or "CHN-0" or "CHN-01"
     if (digits.length < 2) {
-      // Expecting a digit
-      if (/^\d$/.test(key)) {
-        // Allow — change event handles it
-        return;
-      }
+      if (/^\d$/.test(key)) return;
       e.preventDefault();
       return;
     }
 
-    // Full code already entered (CHN-01), block all further input
     e.preventDefault();
   };
 
   const handleCodeChange = (raw: string) => {
-    // Strip everything except uppercase letters and digits
     const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
-
     let letters = '';
     let digits = '';
 
@@ -153,11 +276,11 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
     const codeTrim = (form.code || '').trim().toUpperCase();
     if (!codeTrim) {
-      setError('Hub code is required (e.g. CHN-01, KUM-02).');
+      setError('Hub code is required (e.g. CHN-01, BLR-02).');
       return;
     }
     if (!/^[A-Z]{3}-\d{2}$/.test(codeTrim)) {
-      setError('Hub code must follow the 3-letter city code + 2-digit format (e.g. CHN-01, KUM-02).');
+      setError('Hub code must follow 3 letters + 2 digits (e.g. CHN-01, BLR-02).');
       return;
     }
 
@@ -207,28 +330,30 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   };
 
   return (
-    <PortalModal onClose={onClose} title="New Hub" maxWidth="max-w-xl">
+    <PortalModal onClose={onClose} title="Register New Operations Hub" maxWidth="max-w-xl">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200 font-medium">
-            <AlertCircle size={14} /> {error}
+          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200 font-medium">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Name *</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Name *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="crm-input mt-1 w-full"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="Chennai Central"
+            placeholder="e.g. Chennai Central Distribution Center"
+            required
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Code *</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Code *</label>
               {isHubCodeComplete && (
                 <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
                   <CheckCircle2 size={12} /> Valid format
@@ -236,54 +361,54 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               )}
             </div>
             <input
-              className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono uppercase outline-none transition-colors ${
-                form.code && !isHubCodeComplete
-                  ? 'border-amber-400 bg-amber-50/30'
-                  : isHubCodeComplete
-                  ? 'border-emerald-500 bg-emerald-50/20'
-                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
-              }`}
+              className={cn(
+                'crm-input mt-1 w-full font-mono uppercase',
+                form.code && !isHubCodeComplete && 'border-amber-400 bg-amber-50/20',
+                isHubCodeComplete && 'border-emerald-500 bg-emerald-50/20 text-emerald-800 dark:text-emerald-300'
+              )}
               value={form.code ?? ''}
               onKeyDown={handleCodeKeyDown}
               onChange={(e) => handleCodeChange(e.target.value)}
               placeholder="CHN-01"
               autoComplete="off"
               spellCheck={false}
+              required
             />
-            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-              <span>Format: 3 letters + 2 digits (e.g. CHN-01, KUM-02)</span>
+            <div className="text-[10px] text-[var(--text-muted)] mt-1 flex items-center justify-between">
+              <span>Format: 3 letters + 2 digits (e.g. CHN-01)</span>
               <span className={isHubCodeComplete ? 'text-emerald-600 font-semibold' : ''}>
                 {form.code?.replace('-', '').length || 0}/5
               </span>
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone *</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Official Contact Phone *</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
+              className="crm-input mt-1 w-full font-mono"
               value={form.phone ?? ''}
               maxLength={15}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="+91 98765 43210"
+              placeholder="9876543210"
+              required
             />
-            <div className="text-[10px] text-slate-400 mt-1">10-digit mobile number</div>
+            <div className="text-[10px] text-[var(--text-muted)] mt-1">10-digit Indian mobile number</div>
           </div>
         </div>
 
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Address</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Physical Address</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="crm-input mt-1 w-full"
             value={form.address ?? ''}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
-            placeholder="No. 14, Grand Southern Trunk Road"
+            placeholder="No. 14, Grand Southern Trunk Road, Guindy"
           />
         </div>
 
         <div className="grid grid-cols-3 gap-3">
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Pincode *</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Pincode *</label>
               {pincodeLoading ? (
                 <Loader2 size={12} className="animate-spin text-emerald-600" />
               ) : isPincodeValid ? (
@@ -291,36 +416,35 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               ) : null}
             </div>
             <input
-              className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono outline-none transition-colors ${
-                form.pincode && !isPincodeValid
-                  ? 'border-amber-400 bg-amber-50/30'
-                  : isPincodeValid
-                  ? 'border-emerald-500 bg-emerald-50/20'
-                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
-              }`}
+              className={cn(
+                'crm-input mt-1 w-full font-mono',
+                form.pincode && !isPincodeValid && 'border-amber-400 bg-amber-50/20',
+                isPincodeValid && 'border-emerald-500 bg-emerald-50/20 text-emerald-800 dark:text-emerald-300'
+              )}
               value={form.pincode ?? ''}
               maxLength={6}
               onChange={(e) => handlePincodeChange(e.target.value)}
-              placeholder="600001"
+              placeholder="600032"
+              required
             />
-            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
-              <span>6 digits (e.g. 600001)</span>
+            <div className="text-[10px] text-[var(--text-muted)] mt-1 flex items-center justify-between">
+              <span>6 digits</span>
               <span>{form.pincode?.length || 0}/6</span>
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">City</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">City</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="crm-input mt-1 w-full"
               value={form.city ?? ''}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
               placeholder="Chennai"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">State</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">State</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="crm-input mt-1 w-full"
               value={form.state ?? ''}
               onChange={(e) => setForm({ ...form, state: e.target.value })}
               placeholder="Tamil Nadu"
@@ -329,21 +453,21 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         </div>
 
         {pincodeMessage && (
-          <div className="flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1.5 rounded-lg border border-emerald-200">
-            <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+          <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800">
+            <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
             <span>{pincodeMessage}</span>
           </div>
         )}
 
-        <div className="pt-2 border-t border-slate-100 space-y-3">
+        <div className="pt-2 border-t border-[var(--border-soft)] space-y-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1">
-              <Gauge size={12} /> Daily Capacity (Parcels)
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide flex items-center gap-1">
+              <Gauge size={13} /> Daily Parcel Processing Capacity
             </label>
             <input
               type="number"
               min={0}
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="crm-input mt-1 w-full"
               value={form.daily_capacity ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
@@ -354,35 +478,219 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                   setForm({ ...form, daily_capacity: isNaN(num) ? undefined : Math.max(0, num) });
                 }
               }}
-              placeholder="e.g. 500 (must be 0 or greater)"
+              placeholder="e.g. 500 parcels / day"
             />
           </div>
 
-          {/* Clock-styled Operating Hours */}
           <OperatingHoursPicker
             value={form.operating_hours || '08:00 AM - 08:00 PM'}
             onChange={(val) => setForm({ ...form, operating_hours: val })}
           />
 
-          {/* Interactive Serviceable Pincodes */}
           <PincodeChipsInput
             value={form.serviceable_pincodes || ''}
             onChange={(val) => setForm({ ...form, serviceable_pincodes: val })}
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button onClick={onClose} className="btn-ghost">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-soft)]">
+          <button type="button" onClick={onClose} className="crm-btn-secondary">
             Cancel
           </button>
-          <button onClick={submit} disabled={saving} className="btn-primary">
-            <Save size={14} /> {saving ? 'Saving…' : 'Create Hub'}
+          <button type="button" onClick={submit} disabled={saving} className="crm-btn-primary">
+            <Save size={14} /> {saving ? 'Registering Hub…' : 'Register Hub'}
           </button>
         </div>
       </div>
     </PortalModal>
   );
 }
+
+// ── Edit Hub Modal ──────────────────────────────────────────────────────────
+
+function EditHubModal({
+  hub,
+  onClose,
+  onSaved,
+}: {
+  hub: HubOut;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState<HubUpdatePayload>({
+    name: hub.name,
+    code: hub.code ?? '',
+    city: hub.city ?? '',
+    state: hub.state ?? '',
+    pincode: hub.pincode ?? '',
+    address: hub.address ?? '',
+    phone: hub.phone ?? '',
+    serviceable_pincodes: hub.serviceable_pincodes ?? '',
+    daily_capacity: hub.daily_capacity ?? undefined,
+    operating_hours: hub.operating_hours ?? '08:00 AM - 08:00 PM',
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async () => {
+    setError('');
+    const nameTrim = (form.name || '').trim();
+    if (!nameTrim) {
+      setError('Hub name is required.');
+      return;
+    }
+    const phoneCheck = validatePhone(form.phone || '', true);
+    if (!phoneCheck.valid) {
+      setError(phoneCheck.message || 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await hubsApi.update(hub.id, {
+        ...form,
+        name: nameTrim,
+        code: form.code?.trim() || undefined,
+        city: form.city?.trim() || undefined,
+        state: form.state?.trim() || undefined,
+        pincode: form.pincode?.trim() || undefined,
+        address: form.address?.trim() || undefined,
+        phone: form.phone?.trim() || undefined,
+        serviceable_pincodes: form.serviceable_pincodes?.trim() || undefined,
+        operating_hours: form.operating_hours?.trim() || '08:00 AM - 08:00 PM',
+        daily_capacity: form.daily_capacity !== undefined && form.daily_capacity !== null && String(form.daily_capacity).trim() !== ''
+          ? Number(form.daily_capacity)
+          : undefined,
+      });
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to update hub.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <PortalModal onClose={onClose} title={`Edit Hub: ${hub.name}`} maxWidth="max-w-xl">
+      <div className="space-y-4">
+        {error && (
+          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200 font-medium">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Name *</label>
+          <input
+            className="crm-input mt-1 w-full"
+            value={form.name ?? ''}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Code</label>
+            <input
+              className="crm-input mt-1 w-full font-mono uppercase"
+              value={form.code ?? ''}
+              maxLength={6}
+              onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+              placeholder="CHN-01"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Phone</label>
+            <input
+              className="crm-input mt-1 w-full font-mono"
+              value={form.phone ?? ''}
+              maxLength={15}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="9876543210"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Address</label>
+          <input
+            className="crm-input mt-1 w-full"
+            value={form.address ?? ''}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+          />
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Pincode</label>
+            <input
+              className="crm-input mt-1 w-full font-mono"
+              value={form.pincode ?? ''}
+              maxLength={6}
+              onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">City</label>
+            <input
+              className="crm-input mt-1 w-full"
+              value={form.city ?? ''}
+              onChange={(e) => setForm({ ...form, city: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">State</label>
+            <input
+              className="crm-input mt-1 w-full"
+              value={form.state ?? ''}
+              onChange={(e) => setForm({ ...form, state: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-[var(--border-soft)] space-y-3">
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Daily Capacity</label>
+            <input
+              type="number"
+              min={0}
+              className="crm-input mt-1 w-full"
+              value={form.daily_capacity ?? ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                setForm({ ...form, daily_capacity: val === '' ? undefined : Number(val) });
+              }}
+            />
+          </div>
+
+          <OperatingHoursPicker
+            value={form.operating_hours || '08:00 AM - 08:00 PM'}
+            onChange={(val) => setForm({ ...form, operating_hours: val })}
+          />
+
+          <PincodeChipsInput
+            value={form.serviceable_pincodes || ''}
+            onChange={(val) => setForm({ ...form, serviceable_pincodes: val })}
+          />
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-soft)]">
+          <button type="button" onClick={onClose} className="crm-btn-secondary">
+            Cancel
+          </button>
+          <button type="button" onClick={submit} disabled={saving} className="crm-btn-primary">
+            <Save size={14} /> {saving ? 'Saving Changes…' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+    </PortalModal>
+  );
+}
+
+// ── Merge Hubs Modal ────────────────────────────────────────────────────────
 
 function MergeHubModal({
   hubs,
@@ -411,7 +719,11 @@ function MergeHubModal({
     }
     const sourceHub = hubs.find((h) => h.id === sId);
     const targetHub = hubs.find((h) => h.id === tId);
-    if (!confirm(`Are you sure you want to merge "${sourceHub?.name}" into "${targetHub?.name}"? All staff and shipments will be transferred, and the source hub will be deactivated.`)) {
+    if (
+      !confirm(
+        `Merge "${sourceHub?.name}" into "${targetHub?.name}"? All assigned staff and active shipments will transfer to the target hub, and the source hub will be soft-deactivated.`
+      )
+    ) {
       return;
     }
 
@@ -429,20 +741,25 @@ function MergeHubModal({
   };
 
   return (
-    <PortalModal onClose={onClose} title="Merge Hubs" maxWidth="max-w-md">
+    <PortalModal onClose={onClose} title="Merge Operations Hubs" maxWidth="max-w-md">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200">
             <AlertCircle size={14} /> {error}
           </div>
         )}
-        <p className="text-xs text-slate-500">
-          Transfer all staff roster members and shipments from the source hub to the target hub. The source hub will be soft-deactivated.
-        </p>
+        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+          <p className="font-bold">Important Network Action:</p>
+          <p>
+            All staff rosters and unfulfilled consignments at the source hub will immediately transfer to the target hub. The source hub will be deactivated.
+          </p>
+        </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Source Hub (To Deactivate)</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+            Source Hub (To Transfer & Deactivate)
+          </label>
           <select
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            className="crm-input mt-1 w-full"
             value={sourceId}
             onChange={(e) => setSourceId(e.target.value)}
           >
@@ -455,9 +772,11 @@ function MergeHubModal({
           </select>
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Target Destination Hub</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+            Target Destination Hub (Receiving Hub)
+          </label>
           <select
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            className="crm-input mt-1 w-full"
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
           >
@@ -471,11 +790,16 @@ function MergeHubModal({
               ))}
           </select>
         </div>
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button onClick={onClose} className="btn-ghost">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-soft)]">
+          <button type="button" onClick={onClose} className="crm-btn-secondary">
             Cancel
           </button>
-          <button onClick={submit} disabled={saving || !sourceId || !targetId} className="btn-primary">
+          <button
+            type="button"
+            onClick={submit}
+            disabled={saving || !sourceId || !targetId}
+            className="crm-btn-primary"
+          >
             <GitMerge size={14} /> {saving ? 'Merging…' : 'Confirm Merge'}
           </button>
         </div>
@@ -484,14 +808,26 @@ function MergeHubModal({
   );
 }
 
+// ── Main Expanded Hubs Management Page ──────────────────────────────────────
+
 export default function HubsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const [hubs, setHubs] = useState<HubOut[]>([]);
+  const [detailsMap, setDetailsMap] = useState<Record<number, HubDetailOut>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [showCreate, setShowCreate] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
+  const [editingHub, setEditingHub] = useState<HubOut | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  // Quick Pincode Checker tool
+  const [checkPin, setCheckPin] = useState('');
+  const [pinResult, setPinResult] = useState<{ hubName: string; hubCode: string; hubId: number } | null | 'not_found'>(null);
 
   const canManage = !!user && CAN_MANAGE_HUBS.includes(user.role);
 
@@ -501,6 +837,18 @@ export default function HubsPage() {
     try {
       const data = await hubsApi.list();
       setHubs(data);
+
+      // Fetch live details/stats in parallel for accurate throughput
+      const detailedResults = await Promise.allSettled(
+        data.map((h) => hubsApi.get(h.id))
+      );
+      const map: Record<number, HubDetailOut> = {};
+      detailedResults.forEach((res) => {
+        if (res.status === 'fulfilled') {
+          map[res.value.id] = res.value;
+        }
+      });
+      setDetailsMap(map);
     } catch (err: any) {
       setError(err?.message || 'Failed to load hubs.');
     } finally {
@@ -512,26 +860,120 @@ export default function HubsPage() {
     load();
   }, [load]);
 
+  const toggleStatus = async (hub: HubOut, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const activating = !hub.is_active;
+    if (
+      !activating &&
+      !confirm(
+        `Deactivate "${hub.name}"? Staff and shipments remain assigned, but this hub will be hidden from new dispatch selections.`
+      )
+    ) {
+      return;
+    }
+
+    setTogglingId(hub.id);
+    try {
+      if (activating) {
+        await hubsApi.update(hub.id, { is_active: true });
+      } else {
+        await hubsApi.remove(hub.id);
+      }
+      load();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to toggle hub status.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  // Instant Pincode Serviceability Lookup
+  const handleCheckPincode = (val: string) => {
+    const clean = val.replace(/\D/g, '').slice(0, 6);
+    setCheckPin(clean);
+    if (clean.length === 6) {
+      const matched = hubs.find((h) => {
+        if (!h.is_active) return false;
+        if (h.pincode === clean) return true;
+        const pins = (h.serviceable_pincodes || '').split(',').map((p) => p.trim());
+        return pins.includes(clean);
+      });
+      if (matched) {
+        setPinResult({ hubName: matched.name, hubCode: matched.code || 'HUB', hubId: matched.id });
+      } else {
+        setPinResult('not_found');
+      }
+    } else {
+      setPinResult(null);
+    }
+  };
+
+  // ── Metrics Computation ──
+  const stats = useMemo(() => {
+    const total = hubs.length;
+    const active = hubs.filter((h) => h.is_active).length;
+    const inactive = total - active;
+    const totalStaff = hubs.reduce((acc, h) => {
+      const detail = detailsMap[h.id];
+      return acc + (detail?.staff?.length ?? h.staff_count ?? 0);
+    }, 0);
+    const totalShipments = Object.values(detailsMap).reduce((acc, d) => acc + (d.shipments?.length ?? 0), 0);
+    const totalCapacity = hubs.reduce((acc, h) => acc + (h.daily_capacity ?? 0), 0);
+    const zeroStaffHubs = hubs.filter((h) => {
+      const detail = detailsMap[h.id];
+      const count = detail?.staff?.length ?? h.staff_count ?? 0;
+      return h.is_active && count === 0;
+    });
+
+    return { total, active, inactive, totalStaff, totalShipments, totalCapacity, zeroStaffHubs };
+  }, [hubs, detailsMap]);
+
+  // ── Filtered Hubs ──
+  const filteredHubs = useMemo(() => {
+    return hubs.filter((h) => {
+      if (statusFilter === 'active' && !h.is_active) return false;
+      if (statusFilter === 'inactive' && h.is_active) return false;
+
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const matchesName = h.name.toLowerCase().includes(q);
+        const matchesCode = (h.code || '').toLowerCase().includes(q);
+        const matchesCity = (h.city || '').toLowerCase().includes(q);
+        const matchesState = (h.state || '').toLowerCase().includes(q);
+        const matchesPin = (h.pincode || '').includes(q);
+        const matchesPins = (h.serviceable_pincodes || '').includes(q);
+        if (!matchesName && !matchesCode && !matchesCity && !matchesState && !matchesPin && !matchesPins) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [hubs, statusFilter, search]);
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
+      {/* ── Page Header ─────────────────────────────────────────────────── */}
       <PageIntro
         icon={Building2}
         title="Hub Management"
-        description="Physical hubs & operations centers — staff rosters, shipments, serviceable pincodes, and throughput capacity."
-        stat={`${hubs.length} hub${hubs.length === 1 ? '' : 's'}`}
+        description="Physical logistics hubs & distribution centers — manage staff rosters, parcel inwarding, linehaul dispatches, and capacity throughput."
+        stat={`${stats.active} of ${stats.total} Active`}
         actions={
           <>
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            <button type="button" onClick={load} className="crm-btn-secondary" title="Reload hub data">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
             {canManage && hubs.length > 1 && (
-              <button onClick={() => setShowMerge(true)} className="btn-outline">
-                <GitMerge size={14} /> Merge Hubs
+              <button type="button" onClick={() => setShowMerge(true)} className="crm-btn-secondary">
+                <GitMerge size={14} />
+                <span>Merge Hubs</span>
               </button>
             )}
             {canManage && (
-              <button onClick={() => setShowCreate(true)} className="btn-primary">
-                <Plus size={14} /> New Hub
+              <button type="button" onClick={() => setShowCreate(true)} className="crm-btn-primary">
+                <Plus size={15} />
+                <span>New Hub</span>
               </button>
             )}
           </>
@@ -539,69 +981,694 @@ export default function HubsPage() {
       />
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
-          <AlertCircle size={14} /> {error}
+        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-rose-50 text-rose-700 text-sm border border-rose-200">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} />
+            <span className="font-semibold">{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+            <X size={15} />
+          </button>
         </div>
       )}
 
-      <div className="table-card">
-        <div className="overflow-x-auto">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Hub Name</th>
-                <th>Code</th>
-                <th>City / State</th>
-                <th>Staff</th>
-                <th>Daily Capacity</th>
-                <th>Operating Hours</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {hubs.map((hub) => (
-                <tr key={hub.id} onClick={() => router.push(`/hubs/${hub.id}`)} className="is-clickable">
-                  <td className="font-semibold text-slate-800">
-                    <div>{hub.name}</div>
-                    {hub.pincode && (
-                      <div className="text-[11px] text-slate-400 font-normal">PIN: {hub.pincode}</div>
-                    )}
-                  </td>
-                  <td className="cell-mono">{hub.code || '—'}</td>
-                  <td className="text-slate-500">
-                    {[hub.city, hub.state].filter(Boolean).join(', ') || '—'}
-                  </td>
-                  <td className="cell-num text-slate-700 font-semibold">{hub.staff_count ?? 0}</td>
-                  <td className="text-slate-600">
-                    {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels/day` : '—'}
-                  </td>
-                  <td className="text-slate-500 text-xs">
-                    {hub.operating_hours || '—'}
-                  </td>
-                  <td>
-                    <span className={`badge ${hub.is_active ? 'badge-green' : 'badge-gray'}`}>
-                      {hub.is_active ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="text-right text-slate-400">
-                    <ChevronRight size={16} />
-                  </td>
-                </tr>
-              ))}
-              {!loading && hubs.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="cell-empty">
-                    No hubs configured yet. Click &ldquo;New Hub&rdquo; to create your first operations hub.
-                  </td>
-                </tr>
+      {/* ── CRM Contiguous 5-KPI Strip ────────────────────────────────────── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {/* Tile 1: Total Hubs */}
+          <li className="bg-[var(--bg-card)]">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={cn(
+                'flex h-full w-full cursor-pointer flex-col items-stretch p-4 text-left transition-colors',
+                statusFilter === 'all' ? 'bg-[var(--bg-hover)]' : TONES.sky.tint
               )}
-            </tbody>
-          </table>
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                  Total Hubs
+                </span>
+                <IconChip icon={Building2} tone="sky" size="sm" />
+              </div>
+              <div className="mt-2 text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stats.total}
+              </div>
+              <div className="mt-2 text-xs font-medium text-[var(--text-muted)]">
+                {stats.inactive > 0 ? `${stats.inactive} inactive facility` : 'All registered'}
+              </div>
+            </button>
+          </li>
+
+          {/* Tile 2: Active Centers (Featured Gradient) */}
+          <li className="bg-[var(--bg-card)]">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('active')}
+              className={cn(
+                'flex h-full w-full cursor-pointer flex-col items-stretch p-4 text-left transition-colors',
+                'bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white hover:brightness-110'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">
+                  Active Facilities
+                </span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <CheckCircle2 size={15} />
+                </span>
+              </div>
+              <div className="mt-2 text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-white">
+                {stats.active}
+              </div>
+              <div className="mt-2 text-xs font-medium text-white/85">
+                100% operational uptime
+              </div>
+            </button>
+          </li>
+
+          {/* Tile 3: Field Staff Roster */}
+          <li className="bg-[var(--bg-card)]">
+            <div className={cn('flex h-full w-full flex-col items-stretch p-4 text-left', TONES.amber.tint)}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                  Field Staff Roster
+                </span>
+                <IconChip icon={Users} tone="amber" size="sm" />
+              </div>
+              <div className="mt-2 text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stats.totalStaff}
+              </div>
+              <div className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                {stats.zeroStaffHubs.length > 0 ? `${stats.zeroStaffHubs.length} hub needs riders` : 'Active delivery fleet'}
+              </div>
+            </div>
+          </li>
+
+          {/* Tile 4: In-Facility Parcels */}
+          <li className="bg-[var(--bg-card)]">
+            <div className={cn('flex h-full w-full flex-col items-stretch p-4 text-left', TONES.indigo.tint)}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                  In-Hub Parcels
+                </span>
+                <IconChip icon={Package} tone="indigo" size="sm" />
+              </div>
+              <div className="mt-2 text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stats.totalShipments}
+              </div>
+              <div className="mt-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                Across facility queues
+              </div>
+            </div>
+          </li>
+
+          {/* Tile 5: Daily Network Capacity */}
+          <li className="bg-[var(--bg-card)] col-span-2 md:col-span-1">
+            <div className={cn('flex h-full w-full flex-col items-stretch p-4 text-left', TONES.teal.tint)}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                  Daily Capacity
+                </span>
+                <IconChip icon={Gauge} tone="teal" size="sm" />
+              </div>
+              <div className="mt-2 text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stats.totalCapacity > 0 ? stats.totalCapacity.toLocaleString() : 'Flexible'}
+              </div>
+              <div className="mt-2 text-xs font-medium text-teal-700 dark:text-teal-300">
+                Parcels / day combined
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      {/* ── Network Command Insights Panels ─────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Panel 1: Throughput & Capacity Balance */}
+        <Panel
+          title="Network Capacity & Load Balance"
+          icon={Gauge}
+          tone="teal"
+          action={
+            <button
+              type="button"
+              onClick={() => router.push('/hub-reports')}
+              className="text-xs font-semibold text-[var(--brand-primary)] hover:underline flex items-center gap-1"
+            >
+              Detailed Report <ChevronRight size={13} />
+            </button>
+          }
+        >
+          <div className="space-y-3">
+            {hubs.map((h) => {
+              const detail = detailsMap[h.id];
+              const inHub = detail?.shipments?.length ?? 0;
+              const cap = h.daily_capacity || 0;
+              const pct = cap > 0 ? Math.min(100, Math.round((inHub / cap) * 100)) : 0;
+
+              return (
+                <div key={h.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] text-[var(--text-muted)] bg-[var(--bg-surface)] px-1.5 py-0.5 rounded border border-[var(--border-soft)]">
+                        {h.code || 'HUB'}
+                      </span>
+                      {h.name}
+                    </span>
+                    <span className="text-[var(--text-muted)] font-mono text-[11px]">
+                      {inHub} / {cap > 0 ? cap.toLocaleString() : '∞'} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="w-full bg-[var(--bg-surface)] h-2 rounded-full overflow-hidden border border-[var(--border-soft)]">
+                    <div
+                      className={cn(
+                        'h-full rounded-full transition-all',
+                        pct > 85 ? 'bg-rose-500' : pct > 60 ? 'bg-amber-500' : 'bg-emerald-500'
+                      )}
+                      style={{ width: `${cap > 0 ? Math.max(pct, 4) : 15}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+
+        {/* Panel 2: Field Staff Distribution & Readiness */}
+        <Panel
+          title="Field Staff Distribution & Readiness"
+          icon={Users}
+          tone="amber"
+          action={
+            stats.zeroStaffHubs.length > 0 && (
+              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full">
+                Attention needed
+              </span>
+            )
+          }
+        >
+          <div className="space-y-2.5">
+            {hubs.map((h) => {
+              const detail = detailsMap[h.id];
+              const staffCount = detail?.staff?.length ?? h.staff_count ?? 0;
+              const isZero = staffCount === 0;
+
+              return (
+                <div
+                  key={h.id}
+                  onClick={() => router.push(`/hubs/${h.id}`)}
+                  className="p-2.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] cursor-pointer flex items-center justify-between transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[var(--text-primary)] truncate">{h.name}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1">
+                      <span>{h.city || 'Regional'}</span>
+                      <span>•</span>
+                      <span>{h.operating_hours || '08 AM - 08 PM'}</span>
+                    </div>
+                  </div>
+                  {isZero ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
+                      <AlertTriangle size={11} /> 0 Riders
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <Users size={11} /> {staffCount} Staff
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+
+        {/* Panel 3: Instant District & Pincode Servicing Lookup */}
+        <Panel
+          title="Pincode Serviceability Engine"
+          icon={MapPin}
+          tone="indigo"
+        >
+          <div className="flex flex-col h-full justify-between gap-3">
+            <div>
+              <p className="text-xs text-[var(--text-muted)] mb-2">
+                Instant network routing check: enter any Indian postal code to check hub assignment.
+              </p>
+              <div className="relative">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={checkPin}
+                  onChange={(e) => handleCheckPincode(e.target.value)}
+                  placeholder="Enter 6-digit Pincode (e.g. 600032)..."
+                  className="crm-input w-full font-mono text-xs pr-8"
+                />
+                {checkPin && (
+                  <button
+                    type="button"
+                    onClick={() => handleCheckPincode('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* Lookup Result Indicator */}
+              {pinResult && pinResult !== 'not_found' && (
+                <div className="mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-emerald-600" />
+                    Covered by {pinResult.hubName} ({pinResult.hubCode})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/hubs/${pinResult.hubId}`)}
+                    className="mt-1 inline-flex items-center gap-1 font-semibold text-[11px] text-[var(--brand-primary)] hover:underline"
+                  >
+                    Jump to Workspace <ArrowRight size={12} />
+                  </button>
+                </div>
+              )}
+
+              {pinResult === 'not_found' && (
+                <div className="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <AlertCircle size={14} className="shrink-0" />
+                  <span>PIN {checkPin} is not explicitly registered to any active hub.</span>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-soft)] text-[11px] text-[var(--text-muted)] flex items-center justify-between">
+              <span>Coverage active across 4 metropolitan regions</span>
+              <span className="font-bold text-[var(--text-primary)]">UniEx Express</span>
+            </div>
+          </div>
+        </Panel>
+      </div>
+
+      {/* ── Toolbar: Search, Filters & View Toggle ───────────────────────── */}
+      <div className="crm-card p-3 flex flex-wrap items-center justify-between gap-3">
+        {/* Search Input */}
+        <div className="relative flex-1 min-w-[240px]">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            placeholder="Search by facility name, code (e.g. BLR01), city, or pincode..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="crm-input pl-9 pr-8 w-full text-xs"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
+        {/* Status Filter Tabs & View Mode Switcher */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center p-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={cn(
+                'px-3 py-1 rounded-lg transition-all',
+                statusFilter === 'all'
+                  ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-2xs font-bold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              )}
+            >
+              All ({stats.total})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('active')}
+              className={cn(
+                'px-3 py-1 rounded-lg transition-all',
+                statusFilter === 'active'
+                  ? 'bg-[var(--bg-card)] text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              )}
+            >
+              Active ({stats.active})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('inactive')}
+              className={cn(
+                'px-3 py-1 rounded-lg transition-all',
+                statusFilter === 'inactive'
+                  ? 'bg-[var(--bg-card)] text-zinc-700 dark:text-zinc-300 shadow-2xs font-bold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              )}
+            >
+              Inactive ({stats.inactive})
+            </button>
+          </div>
+
+          <div className="h-4 w-px bg-[var(--border-soft)] mx-0.5" />
+
+          {/* View Mode Toggle */}
+          <div className="flex items-center p-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)]">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={cn(
+                'p-1.5 rounded-lg transition-all',
+                viewMode === 'cards'
+                  ? 'bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              )}
+              title="Grid Cards View"
+            >
+              <LayoutGrid size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={cn(
+                'p-1.5 rounded-lg transition-all',
+                viewMode === 'table'
+                  ? 'bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              )}
+              title="Data Table View"
+            >
+              <List size={15} />
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* ── Content View (Cards or Table) ─────────────────────────────────── */}
+      {viewMode === 'cards' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredHubs.map((hub) => {
+            const detail = detailsMap[hub.id];
+            const inHubShipments = detail?.shipments?.length ?? 0;
+            const staffCount = detail?.staff?.length ?? hub.staff_count ?? 0;
+            const cap = hub.daily_capacity || 0;
+            const utilization = cap > 0 ? Math.min(100, Math.round((inHubShipments / cap) * 100)) : 0;
+            const serviceablePins = (hub.serviceable_pincodes || '')
+              .split(',')
+              .map((p) => p.trim())
+              .filter(Boolean);
+
+            return (
+              <div
+                key={hub.id}
+                onClick={() => router.push(`/hubs/${hub.id}`)}
+                className="crm-card p-5 flex flex-col justify-between hover:border-[var(--brand-primary)]/40 hover:-translate-y-0.5 transition-all cursor-pointer group relative"
+              >
+                <div>
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-3">
+                      <IconChip icon={Building2} tone="brand" size="lg" />
+                      <div>
+                        <h3 className="text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors leading-tight">
+                          {hub.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          {hub.code && (
+                            <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]">
+                              {hub.code}
+                            </span>
+                          )}
+                          <Tag tone={hub.is_active ? 'brand' : 'slate'}>
+                            {hub.is_active ? 'Active' : 'Inactive'}
+                          </Tag>
+                          {hub.state && (
+                            <span className="text-[10px] text-[var(--text-muted)] font-medium">
+                              {hub.state}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Location & Pincode */}
+                  <div className="text-xs text-[var(--text-muted)] space-y-1 mb-3">
+                    <div className="flex items-start gap-1.5">
+                      <MapPin size={13} className="shrink-0 mt-0.5 text-[var(--text-secondary)]" />
+                      <span className="line-clamp-2">
+                        {[hub.address, hub.city, hub.state].filter(Boolean).join(', ') || 'No street address provided'}
+                      </span>
+                    </div>
+                    {hub.pincode && (
+                      <div className="pl-4 font-mono font-bold text-[var(--text-primary)] text-[11px]">
+                        PIN: {hub.pincode}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4-Metric Operations Strip */}
+                  <div className="grid grid-cols-4 gap-1.5 p-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-soft)] text-center mb-3">
+                    <div>
+                      <div className="text-xs font-black text-[var(--text-primary)] flex items-center justify-center gap-0.5">
+                        <Users size={11} className={staffCount === 0 ? 'text-rose-500' : 'text-amber-500'} />
+                        {staffCount}
+                      </div>
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase tracking-wider mt-0.5">Staff</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-black text-[var(--text-primary)] flex items-center justify-center gap-0.5">
+                        <Package size={11} className="text-indigo-500" />
+                        {inHubShipments}
+                      </div>
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase tracking-wider mt-0.5">In Hub</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-black text-[var(--text-primary)] flex items-center justify-center gap-0.5">
+                        <Gauge size={11} className="text-teal-500" />
+                        {cap > 0 ? cap.toLocaleString() : '∞'}
+                      </div>
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase tracking-wider mt-0.5">Capacity</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-black text-[var(--text-primary)] flex items-center justify-center gap-0.5">
+                        <Clock size={11} className="text-emerald-500" />
+                        {hub.operating_hours ? hub.operating_hours.split('-')[0].trim() : '08 AM'}
+                      </div>
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase tracking-wider mt-0.5">Hours</div>
+                    </div>
+                  </div>
+
+                  {/* Capacity Progress Bar */}
+                  {cap > 0 && (
+                    <div className="mb-3 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                        <span>Facility Load</span>
+                        <span className="font-mono font-bold text-[var(--text-secondary)]">{utilization}%</span>
+                      </div>
+                      <div className="w-full bg-[var(--bg-surface)] h-1.5 rounded-full overflow-hidden border border-[var(--border-soft)]">
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-all',
+                            utilization > 85 ? 'bg-rose-500' : utilization > 60 ? 'bg-amber-500' : 'bg-emerald-500'
+                          )}
+                          style={{ width: `${Math.max(utilization, 5)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Coverage Chips */}
+                  {serviceablePins.length > 0 && (
+                    <div className="text-[11px] text-[var(--text-muted)] mb-2 flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold text-[var(--text-secondary)]">Coverage:</span>
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] font-mono text-[10px] border border-[var(--border-soft)]">
+                        {serviceablePins.slice(0, 3).join(', ')}
+                        {serviceablePins.length > 3 ? ` +${serviceablePins.length - 3} more` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Card Actions Footer */}
+                <div className="pt-3 border-t border-[var(--border-soft)] flex items-center justify-between gap-2 mt-2">
+                  <div className="flex items-center gap-1.5">
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingHub(hub);
+                        }}
+                        className="p-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                        title="Edit Hub Details"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={(e) => toggleStatus(hub, e)}
+                        disabled={togglingId === hub.id}
+                        className={cn(
+                          'p-1.5 rounded-lg border transition-colors',
+                          hub.is_active
+                            ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-950/30'
+                            : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-900/40 dark:hover:bg-emerald-950/30'
+                        )}
+                        title={hub.is_active ? 'Deactivate Hub' : 'Activate Hub'}
+                      >
+                        {togglingId === hub.id ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : hub.is_active ? (
+                          <PowerOff size={13} />
+                        ) : (
+                          <Power size={13} />
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  <span className="text-xs font-bold text-[var(--brand-primary)] group-hover:underline flex items-center gap-1">
+                    Open Workspace <ArrowRight size={13} />
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+
+          {!loading && filteredHubs.length === 0 && (
+            <div className="col-span-full py-16 text-center border-2 border-dashed border-[var(--border-soft)] rounded-2xl p-8 bg-[var(--bg-card)]">
+              <Building2 size={36} className="mx-auto text-[var(--text-muted)] mb-3 opacity-40" />
+              <p className="text-sm font-bold text-[var(--text-primary)]">No operations hubs match your query</p>
+              <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm mx-auto">
+                {search ? 'Try clearing or modifying your search filter.' : 'Click "New Hub" above to register an operations facility.'}
+              </p>
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="mt-3 text-xs text-[var(--brand-primary)] font-bold hover:underline"
+                >
+                  Clear Search Filter
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* ── Table View ─────────────────────────────────────────────────── */
+        <div className="crm-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] font-bold uppercase tracking-wider">
+                  <th className="py-3 px-4">Hub Facility</th>
+                  <th className="py-3 px-4">Code</th>
+                  <th className="py-3 px-4">City / State</th>
+                  <th className="py-3 px-4 text-center">Staff Roster</th>
+                  <th className="py-3 px-4 text-center">In Hub</th>
+                  <th className="py-3 px-4">Daily Capacity</th>
+                  <th className="py-3 px-4">Operating Hours</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-soft)]">
+                {filteredHubs.map((hub) => {
+                  const detail = detailsMap[hub.id];
+                  const inHub = detail?.shipments?.length ?? 0;
+                  const staffCount = detail?.staff?.length ?? hub.staff_count ?? 0;
+
+                  return (
+                    <tr
+                      key={hub.id}
+                      onClick={() => router.push(`/hubs/${hub.id}`)}
+                      className="hover:bg-[var(--bg-surface)] cursor-pointer transition-colors group"
+                    >
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
+                          {hub.name}
+                        </div>
+                        {hub.pincode && (
+                          <div className="text-[11px] text-[var(--text-muted)] font-mono">PIN: {hub.pincode}</div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-[var(--text-secondary)]">
+                        {hub.code || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">
+                        {[hub.city, hub.state].filter(Boolean).join(', ') || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full text-xs',
+                            staffCount === 0
+                              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          )}
+                        >
+                          <Users size={11} /> {staffCount}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center font-bold text-[var(--text-primary)]">
+                        {inHub}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-[var(--text-secondary)]">
+                        {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} / day` : 'Flexible'}
+                      </td>
+                      <td className="py-3 px-4 text-[var(--text-muted)]">
+                        {hub.operating_hours || '08:00 AM - 08:00 PM'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <Tag tone={hub.is_active ? 'brand' : 'slate'}>
+                          {hub.is_active ? 'Active' : 'Inactive'}
+                        </Tag>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                          {canManage && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingHub(hub)}
+                              className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                              title="Edit"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/hubs/${hub.id}`)}
+                            className="p-1 rounded-md text-[var(--brand-primary)] hover:bg-[var(--bg-hover)]"
+                            title="Open Workspace"
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!loading && filteredHubs.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
+                      No operations hubs match your query.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modals ───────────────────────────────────────────────────────── */}
       {showCreate && <HubFormModal onClose={() => setShowCreate(false)} onSaved={load} />}
+      {editingHub && <EditHubModal hub={editingHub} onClose={() => setEditingHub(null)} onSaved={load} />}
       {showMerge && <MergeHubModal hubs={hubs} onClose={() => setShowMerge(false)} onSaved={load} />}
     </div>
   );

@@ -141,6 +141,11 @@ export type {
   CashTransaction,
   CashHandoverPayload,
   ReconcilePayload,
+  ManifestShipmentItem,
+  ManifestShipmentsResponse,
+  GenerateManifestPdfPayload,
+  DispatchManifestPayload,
+  DispatchManifestResponse,
 } from '@uniex/api-client';
 
 export type {

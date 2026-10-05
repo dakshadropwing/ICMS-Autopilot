@@ -104,6 +104,10 @@ export declare const adminApi: {
     deleteTracking: (shipmentId: number, eventId: number) => Promise<void>;
     setAWB: (id: number, data: AWBUpdate) => Promise<ShipmentOut>;
     updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
+    getPackageCategories: (admin_only?: boolean) => Promise<any[]>;
+    createPackageCategory: (data: any) => Promise<any>;
+    updatePackageCategory: (id: number, data: any) => Promise<any>;
+    deletePackageCategory: (id: number) => Promise<void>;
     getUsers: (skip?: number, limit?: number, kyc_status?: string) => Promise<UserOut[]>;
     createStaffUser: (data: StaffCreatePayload) => Promise<UserOut>;
     updateUser: (id: number, data: StaffUpdatePayload) => Promise<UserOut>;
