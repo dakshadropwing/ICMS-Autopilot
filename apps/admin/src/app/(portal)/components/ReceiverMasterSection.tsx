@@ -212,7 +212,7 @@ export default function ReceiverMasterSection() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={UserCheck}
         title="Receiver Master"

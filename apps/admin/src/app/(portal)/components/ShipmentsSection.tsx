@@ -188,7 +188,7 @@ function AddTrackingScanModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+    <div className="crm-smooth fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)]">
           <div className="flex items-center gap-2">

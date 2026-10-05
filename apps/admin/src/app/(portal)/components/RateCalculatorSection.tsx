@@ -219,7 +219,7 @@ export default function RateCalculatorSection() {
   const canonicalCountry = resolveCanonicalCountry(destinationCountry);
 
   return (
-    <div className="max-w-5xl flex flex-col gap-6">
+    <div className="crm-smooth max-w-5xl flex flex-col gap-6">
       <PageIntro
         icon={Calculator}
         title="Freight Rate Calculator"

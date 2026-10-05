@@ -76,7 +76,7 @@ function MetricCard({
 }) {
   const t = TONES[tone] || TONES.emerald;
   return (
-    <div className="crm-card p-4 transition-all relative overflow-hidden">
+    <div className="crm-smooth crm-card p-4 transition-all relative overflow-hidden">
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] truncate">{label}</p>

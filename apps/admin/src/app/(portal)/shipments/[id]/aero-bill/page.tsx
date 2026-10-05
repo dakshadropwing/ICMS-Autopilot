@@ -124,7 +124,7 @@ export default function AeroBillPage() {
   /* ── Loading / Error states ────────────────────────────────────── */
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+      <div className="crm-smooth flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light)] flex items-center justify-center">
           <Loader2 size={24} className="animate-spin text-[var(--brand-hover)]" />
         </div>

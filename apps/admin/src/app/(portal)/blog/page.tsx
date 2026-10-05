@@ -60,7 +60,7 @@ export default function BlogAdminPage() {
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
-      <div className="flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
+      <div className="crm-smooth flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
         Access restricted to admin, superadmin, and CRM roles.
       </div>
     );

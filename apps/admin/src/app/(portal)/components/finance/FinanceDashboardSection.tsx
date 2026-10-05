@@ -40,7 +40,7 @@ export default function FinanceDashboardSection() {
 
   if (loading) {
     return (
-      <div className="p-10 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-4">
+      <div className="crm-smooth p-10 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-4">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
         <p className="text-sm font-medium">Loading financial metrics...</p>
       </div>

@@ -89,7 +89,7 @@ export default function IncentivesPage() {
   }, [summary, statusFilter, searchQuery]);
 
   return (
-    <div className="max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
+    <div className="crm-smooth max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <PageIntro
           icon={Award}

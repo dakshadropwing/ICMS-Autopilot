@@ -1,16 +1,25 @@
 'use client';
 
 /**
- * Hub Workspace — Complete Operations Management:
- * 1. Parcel Handover & Inward Queue: Verify photos submitted by Pickup Executive,
- *    capture photo of parcel while handover, verify calibrated scale weight & seal.
- * 2. In-Hub Inventory & Dispatch Console: Dispatch verified parcels via 3PL carrier,
- *    inter-hub linehaul transfer, or local last-mile delivery.
- * 3. Outward & Dispatched Linehaul tracking.
- * 4. Staff roster & assignment management.
+ * Hub Workspace — Operations Command Center
+ * 
+ * Capabilities:
+ * 1. Executive Contiguous 6-KPI Ribbon with active queue switching.
+ * 2. Real-time Telemetry:
+ *    - Processing Capacity Meter with remaining headroom calculation.
+ *    - Live Operating Schedule & Dispatch Hotline with live shift status.
+ *    - Serviceable Coverage with real-time interactive 6-digit postal code tester.
+ * 3. Fast Barcode / AWB Counter Scanner with auto-trigger for counter verify & inward.
+ * 4. Segmented Operations Navigation with dynamic count badges.
+ * 5. Complete Physical Operations:
+ *    - Handover & Inward Verification (Doorstep photo inspection, handover photo capture, calibrated scale weight).
+ *    - In-Hub Inventory & Multi-mode Dispatch (3PL Partner, Inter-Hub Linehaul, Last-Mile Driver).
+ *    - Outward Dispatched tracking with 3PL tracking numbers.
+ *    - Staff & Rider Roster with 1-hub assignment policy.
+ * 6. Rich Guided SOP Empty States and high-contrast bordered tables.
  */
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   hubsApi,
   documentsApi,
@@ -28,11 +37,13 @@ import {
   AlertTriangle,
   Save,
   Package,
+  PackageCheck,
   MapPin,
   Phone,
   Clock,
   Gauge,
   Search,
+  ScanBarcode,
   CheckCircle2,
   Truck,
   TrendingUp,
@@ -52,45 +63,57 @@ import {
   Navigation,
   Loader2,
   Warehouse,
+  Copy,
+  Check,
+  PhoneCall,
+  Users,
 } from 'lucide-react';
 import PortalModal from '@/app/(portal)/components/PortalModal';
 
 const HUB_STAFF_ROLES = ['pickup_executive', 'driver'];
 
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-  sublabel,
-  accent,
-  onClick,
-  active,
-}: {
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  label: string;
-  value: string | number;
-  sublabel?: string;
-  accent?: string;
-  onClick?: () => void;
-  active?: boolean;
-}) {
-  return (
-    <div
-      onClick={onClick}
-      className={`crm-card p-4 flex items-start gap-3.5 transition-all ${
-        onClick ? 'cursor-pointer hover:border-[var(--brand-primary)]/40 hover:-translate-y-0.5' : ''
-      } ${active ? 'ring-2 ring-[var(--brand-primary)] border-transparent' : ''}`}
-    >
-      <div className={`p-2.5 rounded-xl shrink-0 ${accent || 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'}`}>
-        <Icon size={20} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-xl font-extrabold text-[var(--text-primary)] tracking-tight">{value}</div>
-        <div className="text-xs font-semibold text-[var(--text-secondary)] mt-0.5">{label}</div>
-        {sublabel && <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{sublabel}</div>}
-      </div>
-    </div>
-  );
+/** Determine live operating shift status based on hours string */
+function getOperatingShiftStatus(hoursStr?: string | null): { isOpen: boolean; label: string } {
+  if (!hoursStr) return { isOpen: true, label: 'Shift Active' };
+  const raw = hoursStr.toLowerCase();
+  if (raw.includes('24 hour') || raw.includes('24x7') || raw.includes('24/7') || raw.includes('round the clock')) {
+    return { isOpen: true, label: '24/7 Shift Active' };
+  }
+  try {
+    const parts = hoursStr.split('-');
+    if (parts.length === 2) {
+      const parseMin = (t: string) => {
+        const m = t.trim().match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+        if (!m) return null;
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        const ampm = (m[3] || '').toUpperCase();
+        if (ampm === 'PM' && h < 12) h += 12;
+        if (ampm === 'AM' && h === 12) h = 0;
+        return h * 60 + min;
+      };
+      const startMin = parseMin(parts[0]);
+      const endMin = parseMin(parts[1]);
+      if (startMin !== null && endMin !== null) {
+        const now = new Date();
+        const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+        const istMinutes = (utcMinutes + 330) % 1440; // IST is UTC+5:30
+        let isOpen = false;
+        if (startMin <= endMin) {
+          isOpen = istMinutes >= startMin && istMinutes <= endMin;
+        } else {
+          isOpen = istMinutes >= startMin || istMinutes <= endMin;
+        }
+        return {
+          isOpen,
+          label: isOpen ? 'Open Now (Shift Active)' : 'Off Shift (Closed)',
+        };
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return { isOpen: true, label: 'Shift Active' };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -111,7 +134,11 @@ function HubHandoverModal({
 }) {
   const bookedWeight = Number(shipment.chargeable_weight || shipment.actual_weight || 1.0);
   const [scaleWeight, setScaleWeight] = useState<string>(
-    shipment.verified_scale_weight ? shipment.verified_scale_weight.toFixed(2) : (bookedWeight > 0 ? bookedWeight.toFixed(2) : '1.00')
+    shipment.verified_scale_weight
+      ? shipment.verified_scale_weight.toFixed(2)
+      : bookedWeight > 0
+      ? bookedWeight.toFixed(2)
+      : '1.00'
   );
   const [sealNumber, setSealNumber] = useState('');
   const [hubNotes, setHubNotes] = useState('');
@@ -154,7 +181,7 @@ function HubHandoverModal({
       return;
     }
     if (hasPickupPhotos && !photosVerified) {
-      setError('Please check the verification acknowledgement confirming the parcel condition matches the pickup photos.');
+      setError('Please acknowledge that physical parcel condition matches the pickup photos.');
       return;
     }
 
@@ -203,39 +230,39 @@ function HubHandoverModal({
         )}
 
         {/* Parcel summary banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs">
           <div>
-            <span className="text-[10px] font-bold uppercase text-slate-400">Sender / Origin</span>
-            <p className="font-bold text-slate-800 mt-0.5 truncate">{shipment.sender_name}</p>
-            <p className="text-[11px] text-slate-500 truncate">{shipment.sender_city || 'Origin'}</p>
+            <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Sender / Origin</span>
+            <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.sender_name}</p>
+            <p className="text-[11px] text-[var(--text-secondary)] truncate">{shipment.sender_city || 'Origin'}</p>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-slate-400">Destination</span>
-            <p className="font-bold text-slate-800 mt-0.5 truncate">{shipment.receiver_name}</p>
-            <p className="text-[11px] text-slate-500 truncate">{shipment.receiver_country}</p>
+            <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Destination</span>
+            <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.receiver_name}</p>
+            <p className="text-[11px] text-[var(--text-secondary)] truncate">{shipment.receiver_country}</p>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-bold uppercase text-slate-400">Rider / Booked Weight</span>
-            <p className="font-bold text-slate-800 mt-0.5">{shipment.assigned_rider_name || 'Rider Handover'}</p>
-            <p className="text-[11px] text-emerald-700 font-semibold">{bookedWeight.toFixed(2)} kg declared</p>
+            <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Rider / Booked Weight</span>
+            <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.assigned_rider_name || 'Pickup Rider'}</p>
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">{bookedWeight.toFixed(2)} kg declared</p>
           </div>
         </div>
 
         {/* 1. VERIFY PICKUP EXECUTIVE EVIDENCE PHOTOS */}
-        <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3">
+        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FileCheck size={16} className="text-emerald-700" />
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
+              <FileCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
+              <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
                 1. Inspect Photos Submitted by Pickup Executive
               </h4>
             </div>
             {hasPickupPhotos ? (
-              <span className="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20">
                 Photos on File
               </span>
             ) : (
-              <span className="text-[10px] font-bold uppercase bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/20">
                 No Doorstep Photos
               </span>
             )}
@@ -243,19 +270,19 @@ function HubHandoverModal({
 
           {hasPickupPhotos ? (
             <div>
-              <p className="text-xs text-slate-600 mb-2 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] mb-2.5 leading-relaxed">
                 Compare physical parcel against the doorstep condition and scale photos uploaded by the rider:
               </p>
               <div className="grid grid-cols-2 gap-3">
                 {/* Parcel Condition Photo */}
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block mb-1">
                     Doorstep Parcel Photo
                   </span>
                   {shipment.package_photo_url ? (
                     <div
                       onClick={() => setPreviewingPhoto({ url: shipment.package_photo_url!, title: 'Pickup Executive Parcel Photo' })}
-                      className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video cursor-pointer hover:border-emerald-500 transition-colors"
+                      className="group relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -268,7 +295,7 @@ function HubHandoverModal({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400 bg-slate-50">
+                    <div className="rounded-xl border border-dashed border-[var(--border-default)] p-3 text-center text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface)]">
                       No parcel photo
                     </div>
                   )}
@@ -276,13 +303,13 @@ function HubHandoverModal({
 
                 {/* Scale Weight Photo */}
                 <div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block mb-1">
                     Doorstep Scale Reading
                   </span>
                   {shipment.scale_photo_url ? (
                     <div
                       onClick={() => setPreviewingPhoto({ url: shipment.scale_photo_url!, title: 'Pickup Executive Scale Reading' })}
-                      className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video cursor-pointer hover:border-emerald-500 transition-colors"
+                      className="group relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -295,7 +322,7 @@ function HubHandoverModal({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400 bg-slate-50">
+                    <div className="rounded-xl border border-dashed border-[var(--border-default)] p-3 text-center text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface)]">
                       No scale photo
                     </div>
                   )}
@@ -303,75 +330,75 @@ function HubHandoverModal({
               </div>
 
               {shipment.pickup_notes && (
-                <div className="mt-2.5 p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700">
-                  <span className="font-bold text-slate-900">Rider Doorstep Notes: </span>
+                <div className="mt-2.5 p-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs text-[var(--text-secondary)]">
+                  <span className="font-bold text-[var(--text-primary)]">Rider Doorstep Notes: </span>
                   <span>{shipment.pickup_notes}</span>
                 </div>
               )}
 
               {/* Verification Checklist */}
-              <label className="mt-3 flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+              <label className="mt-3 flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={photosVerified}
                   onChange={(e) => setPhotosVerified(e.target.checked)}
-                  className="mt-0.5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  className="mt-0.5 rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                 />
-                <span className="text-xs font-bold text-emerald-950">
+                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
                   I have physically examined the parcel and verified its packaging condition matches the pickup photos.
                 </span>
               </label>
             </div>
           ) : (
-            <div className="text-xs text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+            <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
               No doorstep photos were submitted for this parcel. Conduct strict visual inspection before accepting handover.
             </div>
           )}
         </div>
 
         {/* 2. CAPTURE PHOTO OF PARCEL WHILE HANDOVER */}
-        <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3">
+        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Camera size={16} className="text-indigo-600" />
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
+              <Camera size={16} className="text-indigo-600 dark:text-indigo-400" />
+              <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
                 2. Capture Photo of Parcel While Handover
               </h4>
             </div>
             {handoverPreview && (
-              <span className="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span className="text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-500/20">
                 <CheckCircle2 size={10} /> Attached
               </span>
             )}
           </div>
 
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Photograph the parcel at the {hubName} receiving counter or scale to establish custody and condition.
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            Photograph the parcel at the {hubName} receiving counter or calibrated scale to establish custody and physical condition.
           </p>
 
           {handoverPreview ? (
-            <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video flex items-center justify-center">
+            <div className="relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={handoverPreview} alt="Hub Handover Evidence" className="w-full h-full object-cover" />
               <div className="absolute top-2 right-2 flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => { setHandoverPreview(null); setHandoverFile(null); setHandoverPhotoName(null); }}
-                  className="p-1.5 bg-black/70 hover:bg-black text-white rounded-full transition-colors"
+                  className="p-1.5 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer"
                   title="Remove Photo"
                 >
                   <X size={14} />
                 </button>
               </div>
-              <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
+              <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
                 {handoverPhotoName || 'Hub Handover Photo Attached'}
               </div>
             </div>
           ) : (
-            <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-slate-200 hover:border-emerald-600 rounded-2xl cursor-pointer bg-slate-50/70 hover:bg-slate-50 transition-colors">
-              <Camera size={20} className="text-slate-500 mb-1.5" />
-              <span className="text-xs font-bold text-slate-800">Capture or Upload Handover Photo</span>
-              <span className="text-[11px] text-slate-400 mt-0.5">Live camera photo of parcel at receiving counter (PNG / JPG)</span>
+            <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-[var(--border-default)] hover:border-[var(--brand-primary)] rounded-xl cursor-pointer bg-[var(--bg-surface)] hover:bg-[var(--bg-card)] transition-colors">
+              <Camera size={22} className="text-[var(--text-muted)] mb-1.5" />
+              <span className="text-xs font-bold text-[var(--text-primary)]">Capture or Upload Handover Photo</span>
+              <span className="text-[11px] text-[var(--text-muted)] mt-0.5">Live camera photo of parcel at receiving counter (PNG / JPG)</span>
               <input
                 type="file"
                 accept="image/*"
@@ -384,13 +411,13 @@ function HubHandoverModal({
         </div>
 
         {/* 3. CALIBRATED SCALE WEIGHT & SEAL */}
-        <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3">
+        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <Scale size={14} className="text-emerald-700" />
+            <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+              <Scale size={14} className="text-emerald-600 dark:text-emerald-400" />
               Calibrated Scale Weight (kg) *
             </label>
-            <span className="text-[11px] text-slate-500">Booked: {bookedWeight.toFixed(2)} kg</span>
+            <span className="text-[11px] text-[var(--text-muted)]">Booked: {bookedWeight.toFixed(2)} kg</span>
           </div>
 
           <div className="relative">
@@ -401,21 +428,21 @@ function HubHandoverModal({
               required
               value={scaleWeight}
               onChange={(e) => setScaleWeight(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-base font-black text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
               placeholder="e.g. 2.50"
             />
-            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">KG</span>
+            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--text-muted)]">KG</span>
           </div>
 
           {isDiscrepancy ? (
-            <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2">
+            <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs font-medium text-amber-900 dark:text-amber-200 flex items-start gap-2">
               <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
               <div>
-                <strong>Weight Discrepancy:</strong> Measured weight is +{diffKg} kg higher than booked. Extra freight invoice will be generated.
+                <strong>Weight Discrepancy:</strong> Measured weight is +{diffKg} kg higher than booked. Extra freight will be reconciled.
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
               <CheckCircle2 size={13} />
               <span>Weight verified compliant</span>
             </div>
@@ -423,37 +450,37 @@ function HubHandoverModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">Security Seal # / Bag Tag</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Security Seal # / Bag Tag</label>
               <input
                 type="text"
                 value={sealNumber}
                 onChange={(e) => setSealNumber(e.target.value)}
                 placeholder="e.g. SEAL-8841"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] font-mono"
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">Inward Remarks / Counter ID</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Inward Remarks / Counter ID</label>
               <input
                 type="text"
                 value={hubNotes}
                 onChange={(e) => setHubNotes(e.target.value)}
                 placeholder="e.g. Counter #2, packaging sound"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
               />
             </div>
           </div>
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="btn-ghost">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
+          <button type="button" onClick={onClose} className="crm-btn-secondary">
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="btn-primary !text-xs !py-2.5"
+            className="crm-btn-primary"
           >
             {saving ? (
               <>
@@ -470,18 +497,18 @@ function HubHandoverModal({
 
       {/* Lightbox photo viewer */}
       {previewingPhoto && (
-        <div className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4">
-          <div className="relative max-w-2xl w-full bg-black rounded-2xl overflow-hidden border border-white/20">
+        <div className="fixed inset-0 z-60 bg-black/85 flex items-center justify-center p-4">
+          <div className="relative max-w-2xl w-full bg-slate-900 rounded-2xl overflow-hidden border border-white/20">
             <div className="flex items-center justify-between p-3 bg-white/10 text-white text-xs font-bold">
               <span>{previewingPhoto.title}</span>
               <button
                 onClick={() => setPreviewingPhoto(null)}
-                className="p-1 rounded-full hover:bg-white/20 text-white transition-colors"
+                className="p-1 rounded-full hover:bg-white/20 text-white transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="p-2 flex items-center justify-center max-h-[75vh]">
+            <div className="p-3 flex items-center justify-center max-h-[75vh]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={previewingPhoto.url} alt="Preview" className="max-h-[70vh] object-contain rounded-lg" />
             </div>
@@ -584,28 +611,28 @@ function HubDispatchModal({
         )}
 
         {/* Batch summary */}
-        <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
+        <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center justify-between text-xs">
           <div>
-            <span className="font-extrabold text-emerald-950 text-sm">
+            <span className="font-extrabold text-[var(--text-primary)] text-sm">
               {shipments.length} Shipment{shipments.length === 1 ? '' : 's'} Selected
             </span>
-            <p className="text-emerald-700 text-[11px] mt-0.5">
+            <p className="text-[var(--text-secondary)] text-[11px] mt-0.5">
               Total Weight: <strong>{totalWeight.toFixed(2)} kg</strong> · Value: ₹{totalValue.toLocaleString('en-IN')}
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-emerald-200 text-emerald-900">
+          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">
             Outward Dispatch
           </span>
         </div>
 
         {/* Dispatch Channel Selector */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+          <label className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wide">
             Select Dispatch Route / Handover Type *
           </label>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { id: '3pl_carrier', label: '3PL Partner Handover', desc: 'DHL / FedEx / Linehaul', icon: Plane },
+              { id: '3pl_carrier', label: '3PL Partner Handover', desc: 'DHL / FedEx / Air Linehaul', icon: Plane },
               { id: 'inter_hub', label: 'Inter-Hub Transfer', desc: 'Linehaul to Gateway Hub', icon: Warehouse },
               { id: 'last_mile', label: 'Out for Delivery', desc: 'Assign local driver', icon: Truck },
             ].map((opt) => {
@@ -616,15 +643,15 @@ function HubDispatchModal({
                   key={opt.id}
                   type="button"
                   onClick={() => setDispatchType(opt.id as any)}
-                  className={`p-3 rounded-xl border text-left transition-all ${
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                     active
-                      ? 'border-emerald-600 bg-emerald-50/70 text-emerald-950 ring-1 ring-emerald-600'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--text-primary)] ring-1 ring-[var(--brand-primary)]'
+                      : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  <Icon size={16} className={active ? 'text-emerald-700' : 'text-slate-500'} />
-                  <div className="font-bold text-xs mt-1.5">{opt.label}</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">{opt.desc}</div>
+                  <Icon size={16} className={active ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'} />
+                  <div className="font-bold text-xs mt-1.5 text-[var(--text-primary)]">{opt.label}</div>
+                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{opt.desc}</div>
                 </button>
               );
             })}
@@ -633,14 +660,14 @@ function HubDispatchModal({
 
         {/* 3PL Mode Inputs */}
         {dispatchType === '3pl_carrier' && (
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 animate-in fade-in duration-150">
+          <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Carrier Partner *</label>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Carrier Partner *</label>
                 <select
                   value={carrierName}
                   onChange={(e) => setCarrierName(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-lg text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                 >
                   <option value="DHL Express">DHL Express</option>
                   <option value="FedEx International">FedEx International</option>
@@ -651,13 +678,13 @@ function HubDispatchModal({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Carrier AWB / Tracking #</label>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Carrier AWB / Tracking #</label>
                 <input
                   type="text"
                   value={carrierAwb}
                   onChange={(e) => setCarrierAwb(e.target.value)}
                   placeholder="e.g. 7842910492"
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-lg text-xs font-mono font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                 />
               </div>
             </div>
@@ -666,14 +693,14 @@ function HubDispatchModal({
 
         {/* Inter-Hub Transfer Inputs */}
         {dispatchType === 'inter_hub' && (
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 animate-in fade-in duration-150">
+          <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Destination Hub *</label>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Destination Hub *</label>
                 <select
                   value={destinationHubId || ''}
                   onChange={(e) => setDestinationHubId(Number(e.target.value))}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-lg text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                 >
                   {availableDestHubs.map((h) => (
                     <option key={h.id} value={h.id}>
@@ -684,13 +711,13 @@ function HubDispatchModal({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Transit Vehicle / Truck #</label>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Transit Vehicle / Truck #</label>
                 <input
                   type="text"
                   value={vehicleNo}
                   onChange={(e) => setVehicleNo(e.target.value)}
-                  placeholder="e.g. TN-09-AK-9842"
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  placeholder="e.g. KA-01-AK-9842"
+                  className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-lg text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                 />
               </div>
             </div>
@@ -699,13 +726,13 @@ function HubDispatchModal({
 
         {/* Last Mile Driver Inputs */}
         {dispatchType === 'last_mile' && (
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 animate-in fade-in duration-150">
+          <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl space-y-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Assign Local Driver / Courier *</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Assign Local Driver / Courier *</label>
               <select
                 value={driverId || ''}
                 onChange={(e) => setDriverId(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-lg text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
               >
                 {drivers.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -721,35 +748,35 @@ function HubDispatchModal({
         {/* Manifest & Notes */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1">Manifest Reference #</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Manifest Reference #</label>
             <input
               type="text"
               value={manifestNo}
               onChange={(e) => setManifestNo(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-mono font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1">Dispatch Notes</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Dispatch Notes</label>
             <input
               type="text"
               value={dispatchNotes}
               onChange={(e) => setDispatchNotes(e.target.value)}
               placeholder="e.g. Bag seal verified"
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
             />
           </div>
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="btn-ghost">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
+          <button type="button" onClick={onClose} className="crm-btn-secondary">
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="btn-primary !text-xs !py-2.5"
+            className="crm-btn-primary"
           >
             {saving ? (
               <>
@@ -780,100 +807,100 @@ function PhotoDossierModal({
   return (
     <PortalModal onClose={onClose} title={`Parcel Photo Evidence Dossier — ${shipment.booking_number}`} maxWidth="max-w-3xl">
       <div className="space-y-4">
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between text-xs">
+        <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl flex items-center justify-between text-xs">
           <div>
-            <span className="font-bold text-slate-900">{shipment.booking_number}</span>
-            {shipment.awb_number && <span className="text-slate-500 font-mono ml-2">AWB: {shipment.awb_number}</span>}
-            <div className="text-slate-500 text-[11px] mt-0.5">
+            <span className="font-bold text-[var(--text-primary)] text-sm font-mono">{shipment.booking_number}</span>
+            {shipment.awb_number && <span className="text-[var(--text-muted)] font-mono ml-2">AWB: {shipment.awb_number}</span>}
+            <div className="text-[var(--text-secondary)] text-[11px] mt-0.5">
               {shipment.sender_name} → {shipment.receiver_name} ({shipment.receiver_country})
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
+          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
             {shipment.status.replace(/_/g, ' ')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Pickup Executive Evidence Column */}
-          <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3">
+          <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-slate-900 tracking-wide flex items-center gap-1.5">
-                <FileCheck size={14} className="text-emerald-700" />
+              <span className="text-xs font-black uppercase text-[var(--text-primary)] tracking-wide flex items-center gap-1.5">
+                <FileCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
                 Pickup Executive Submission
               </span>
-              <span className="text-[10px] text-slate-500 font-bold uppercase">At Sender Doorstep</span>
+              <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase">At Sender Doorstep</span>
             </div>
 
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-600 block">Parcel Condition:</span>
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold text-[var(--text-secondary)] block">Parcel Packaging Condition:</span>
               {shipment.package_photo_url ? (
-                <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video flex items-center justify-center">
+                <div className="rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={shipment.package_photo_url} alt="Pickup parcel" className="w-full h-full object-cover" />
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 bg-slate-50">
+                <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)] bg-[var(--bg-surface)]">
                   No doorstep parcel photo recorded
                 </div>
               )}
             </div>
 
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-600 block">Scale Weight Evidence:</span>
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold text-[var(--text-secondary)] block">Doorstep Scale Reading:</span>
               {shipment.scale_photo_url ? (
-                <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video flex items-center justify-center">
+                <div className="rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={shipment.scale_photo_url} alt="Pickup scale" className="w-full h-full object-cover" />
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 bg-slate-50">
+                <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)] bg-[var(--bg-surface)]">
                   No doorstep scale photo recorded
                 </div>
               )}
             </div>
 
             {shipment.pickup_notes && (
-              <div className="p-2.5 bg-slate-50 rounded-xl text-xs text-slate-700">
-                <span className="font-bold text-slate-900">Rider Notes: </span>
+              <div className="p-2.5 bg-[var(--bg-surface)] rounded-lg text-xs text-[var(--text-secondary)] border border-[var(--border-default)]">
+                <span className="font-bold text-[var(--text-primary)]">Rider Notes: </span>
                 {shipment.pickup_notes}
               </div>
             )}
           </div>
 
           {/* Hub Handover Evidence Column */}
-          <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3">
+          <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-slate-900 tracking-wide flex items-center gap-1.5">
-                <Warehouse size={14} className="text-indigo-600" />
+              <span className="text-xs font-black uppercase text-[var(--text-primary)] tracking-wide flex items-center gap-1.5">
+                <Warehouse size={14} className="text-indigo-600 dark:text-indigo-400" />
                 Hub Inward Handover Evidence
               </span>
-              <span className="text-[10px] text-slate-500 font-bold uppercase">At Operations Counter</span>
+              <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase">At Operations Counter</span>
             </div>
 
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-600 block">Handover Parcel Photo:</span>
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold text-[var(--text-secondary)] block">Handover Parcel Photo:</span>
               {shipment.handover_photo_url ? (
-                <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video flex items-center justify-center">
+                <div className="rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={shipment.handover_photo_url} alt="Hub handover" className="w-full h-full object-cover" />
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 bg-slate-50">
-                  No hub handover photo captured
+                <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-xs text-[var(--text-muted)] bg-[var(--bg-surface)]">
+                  No hub handover photo captured yet
                 </div>
               )}
             </div>
 
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
-              <div className="flex justify-between text-slate-600">
+            <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl space-y-2 text-xs">
+              <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Verified Scale Weight:</span>
-                <strong className="text-slate-900">
+                <strong className="text-[var(--text-primary)] font-mono">
                   {shipment.verified_scale_weight ? `${shipment.verified_scale_weight} kg` : (shipment.actual_weight ? `${shipment.actual_weight} kg` : '—')}
                 </strong>
               </div>
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Weight Discrepancy:</span>
-                <span className={shipment.weight_mismatch_pct ? 'text-amber-700 font-bold' : 'text-emerald-700'}>
+                <span className={shipment.weight_mismatch_pct ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
                   {shipment.weight_mismatch_pct ? `+${shipment.weight_mismatch_pct}% mismatch` : '0% (compliant)'}
                 </span>
               </div>
@@ -881,8 +908,8 @@ function PhotoDossierModal({
           </div>
         </div>
 
-        <div className="flex justify-end pt-2 border-t border-slate-100">
-          <button onClick={onClose} className="btn-primary">
+        <div className="flex justify-end pt-2 border-t border-[var(--border-default)]">
+          <button onClick={onClose} className="crm-btn-primary">
             Close Dossier
           </button>
         </div>
@@ -892,7 +919,7 @@ function PhotoDossierModal({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MODAL: Staff Assignment & Creation modals
+// MODAL: Staff Assignment Modal
 // ─────────────────────────────────────────────────────────────────────────────
 function AssignStaffModal({
   hubId,
@@ -956,21 +983,21 @@ function AssignStaffModal({
             <AlertCircle size={14} /> {error}
           </div>
         )}
-        <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-          <p className="font-semibold text-slate-800 mb-0.5">1 Hub Per Staff Policy</p>
-          <p className="text-slate-500">
+        <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-surface)] p-3 rounded-xl border border-[var(--border-default)]">
+          <p className="font-bold text-[var(--text-primary)] mb-0.5">1 Hub Per Staff Policy</p>
+          <p className="text-[var(--text-muted)]">
             Field staff and drivers can belong to only one hub at a time. Only unassigned eligible staff are listed below.
           </p>
         </div>
 
         {loadingCandidates ? (
-          <div className="p-6 text-center text-slate-400 text-xs">Loading eligible staff…</div>
+          <div className="p-6 text-center text-[var(--text-muted)] text-xs">Loading eligible staff…</div>
         ) : candidates.length === 0 ? (
-          <div className="p-6 text-center text-slate-500 text-xs bg-slate-50 rounded-xl border border-slate-200">
+          <div className="p-6 text-center text-[var(--text-muted)] text-xs bg-[var(--bg-surface)] rounded-xl border border-[var(--border-default)]">
             No unassigned staff available. All registered field executives are currently assigned to hubs, or none exist in your organization.
           </div>
         ) : (
-          <div className="max-h-60 overflow-y-auto space-y-2 border border-slate-200 rounded-xl p-2">
+          <div className="max-h-60 overflow-y-auto space-y-2 border border-[var(--border-default)] rounded-xl p-2 bg-[var(--bg-card)]">
             {candidates.map((c) => {
               const checked = selectedIds.includes(c.id);
               return (
@@ -979,23 +1006,23 @@ function AssignStaffModal({
                   onClick={() => toggleSelect(c.id)}
                   className={`p-2.5 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-colors ${
                     checked
-                      ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950 font-medium'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-[var(--text-primary)] font-medium'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-card)]'
                   }`}
                 >
                   <div>
-                    <div className="font-semibold text-slate-900">{c.full_name || c.email}</div>
-                    <div className="text-[11px] text-slate-500">{c.email}</div>
+                    <div className="font-bold text-[var(--text-primary)]">{c.full_name || c.email}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] font-mono">{c.email}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-600">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-default)]">
                       {c.role.replace(/_/g, ' ')}
                     </span>
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => {}}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      className="rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                     />
                   </div>
                 </div>
@@ -1004,18 +1031,18 @@ function AssignStaffModal({
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-          <div className="text-xs text-slate-500">
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)]">
+          <div className="text-xs text-[var(--text-muted)] font-medium">
             {selectedIds.length} staff selected
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={onClose} className="btn-ghost">
+            <button onClick={onClose} className="crm-btn-secondary">
               Cancel
             </button>
             <button
               onClick={submit}
               disabled={saving || loadingCandidates || selectedIds.length === 0}
-              className="btn-primary"
+              className="crm-btn-primary"
             >
               <Save size={14} /> {saving ? 'Assigning…' : `Assign (${selectedIds.length})`}
             </button>
@@ -1026,6 +1053,9 @@ function AssignStaffModal({
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL: Create New Staff Modal
+// ─────────────────────────────────────────────────────────────────────────────
 function CreateStaffModal({
   hubId,
   onClose,
@@ -1098,18 +1128,18 @@ function CreateStaffModal({
           </div>
         )}
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Full Name *</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Full Name *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="crm-input mt-1 w-full"
             value={form.full_name}
             onChange={(e) => setForm({ ...form, full_name: e.target.value })}
             placeholder="Karthik Raman"
           />
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Email *</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Email *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="crm-input mt-1 w-full font-mono"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             placeholder="rider@uniex.in"
@@ -1117,18 +1147,18 @@ function CreateStaffModal({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone *</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Phone *</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
+              className="crm-input mt-1 w-full font-mono"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="+91 98765 43210"
+              placeholder="9876543210"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Role *</label>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Role *</label>
             <select
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="crm-input mt-1 w-full"
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value })}
             >
@@ -1141,20 +1171,20 @@ function CreateStaffModal({
           </div>
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Password *</label>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Password *</label>
           <input
             type="password"
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="crm-input mt-1 w-full"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             placeholder="Min 8 characters, 1 uppercase, 1 digit"
           />
         </div>
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button onClick={onClose} className="btn-ghost">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
+          <button onClick={onClose} className="crm-btn-secondary">
             Cancel
           </button>
-          <button onClick={submit} disabled={saving} className="btn-primary">
+          <button onClick={submit} disabled={saving} className="crm-btn-primary">
             <Save size={14} /> {saving ? 'Creating…' : 'Create & Assign to Hub'}
           </button>
         </div>
@@ -1193,8 +1223,12 @@ export default function HubWorkspace({
   const [selectedStaffIds, setSelectedStaffIds] = useState<number[]>([]);
   const [bulkUnassigning, setBulkUnassigning] = useState(false);
 
-  // Search filter
+  // Search & Barcode Scanner
   const [search, setSearch] = useState('');
+
+  // Interactive PIN Code Tester in Coverage Card
+  const [testPin, setTestPin] = useState('');
+  const [copiedPins, setCopiedPins] = useState(false);
 
   // Load all hubs for inter-hub dispatch routing
   useEffect(() => {
@@ -1226,6 +1260,39 @@ export default function HubWorkspace({
       (s) => s.status === 'dispatched' || s.status === 'in_transit' || s.status === 'out_for_delivery' || s.status === 'delivered'
     );
   }, [allShipments]);
+
+  // Fast Barcode Match Detection
+  const barcodeMatch = useMemo(() => {
+    const q = search.trim().toUpperCase();
+    if (!q || q.length < 3) return null;
+
+    // Check handover queue
+    const inHandover = handoverQueue.find(
+      (s) => s.awb_number?.toUpperCase() === q || s.booking_number?.toUpperCase() === q
+    );
+    if (inHandover) {
+      return { shipment: inHandover, queue: 'handover' as const };
+    }
+
+    // Check inventory queue
+    const inInventory = inventoryQueue.find(
+      (s) => s.awb_number?.toUpperCase() === q || s.booking_number?.toUpperCase() === q
+    );
+    if (inInventory) {
+      return { shipment: inInventory, queue: 'inventory' as const };
+    }
+
+    return null;
+  }, [search, handoverQueue, inventoryQueue]);
+
+  const handleBarcodeEnter = () => {
+    if (!barcodeMatch) return;
+    if (barcodeMatch.queue === 'handover') {
+      setHandoverShipment(barcodeMatch.shipment);
+    } else if (barcodeMatch.queue === 'inventory') {
+      setDispatchShipmentsList([barcodeMatch.shipment]);
+    }
+  };
 
   // Current filtered list depending on activeTab
   const currentList = useMemo(() => {
@@ -1308,263 +1375,583 @@ export default function HubWorkspace({
       .filter(Boolean);
   }, [hub.serviceable_pincodes]);
 
+  // Tested PIN Result
+  const pinTestResult = useMemo(() => {
+    const clean = testPin.replace(/\D/g, '').slice(0, 6);
+    if (clean.length < 6) return null;
+    const isServiceable = serviceablePincodesList.includes(clean);
+    return { pin: clean, isServiceable };
+  }, [testPin, serviceablePincodesList]);
+
+  const copyAllPins = () => {
+    if (serviceablePincodesList.length === 0) return;
+    navigator.clipboard.writeText(serviceablePincodesList.join(', '));
+    setCopiedPins(true);
+    setTimeout(() => setCopiedPins(false), 2000);
+  };
+
+  const operatingStatus = useMemo(() => {
+    return getOperatingShiftStatus(hub.operating_hours);
+  }, [hub.operating_hours]);
+
+  // Capacity calculation
+  const capacityPct = hub.daily_capacity
+    ? Math.round((inventoryQueue.length / hub.daily_capacity) * 100)
+    : 0;
+  const remainingHeadroom = hub.daily_capacity
+    ? Math.max(0, hub.daily_capacity - inventoryQueue.length)
+    : null;
+
   return (
-    <div className="space-y-4">
+    <div className="crm-smooth flex flex-col gap-6">
       {error && (
-        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-red-500/10 text-red-700 dark:text-red-300 text-sm border border-red-500/20">
           <div className="flex items-center gap-2">
-            <AlertCircle size={14} /> {error}
+            <AlertCircle size={16} /> {error}
           </div>
-          <button onClick={() => setError('')} className="text-red-500 hover:text-red-700">
-            <X size={14} />
+          <button onClick={() => setError('')} className="text-red-500 hover:text-red-700 cursor-pointer">
+            <X size={15} />
           </button>
         </div>
       )}
 
-      {/* Operational Stats Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <MetricCard
-          icon={Send}
-          label="Handover Queue"
-          value={handoverQueue.length}
-          sublabel="Awaiting Inward"
-          accent="bg-amber-50 text-amber-600"
-          onClick={() => setActiveTab('handover')}
-          active={activeTab === 'handover'}
-        />
-        <MetricCard
-          icon={Boxes}
-          label="In-Hub Inventory"
-          value={inventoryQueue.length}
-          sublabel="Ready for dispatch"
-          accent="bg-indigo-50 text-indigo-600"
-          onClick={() => setActiveTab('inventory')}
-          active={activeTab === 'inventory'}
-        />
-        <MetricCard
-          icon={Truck}
-          label="Outward / Dispatched"
-          value={dispatchedQueue.length}
-          sublabel="In-transit linehaul"
-          accent="bg-blue-50 text-blue-600"
-          onClick={() => setActiveTab('dispatched')}
-          active={activeTab === 'dispatched'}
-        />
-        <MetricCard
-          icon={CheckCircle2}
-          label="Delivered Today"
-          value={stats?.delivered_today ?? 0}
-          sublabel="Completed deliveries"
-          accent="bg-emerald-50 text-emerald-600"
-        />
-        <MetricCard
-          icon={TrendingUp}
-          label="Total Shipments"
-          value={allShipments.length}
-          sublabel="Handled at hub"
-          accent="bg-teal-50 text-teal-600"
-        />
-        <MetricCard
-          icon={Banknote}
-          label="Cash Pending"
-          value={`₹${(stats?.cash_pending ?? 0).toLocaleString('en-IN')}`}
-          sublabel={`₹${(stats?.cash_collected_today ?? 0).toLocaleString('en-IN')} collected`}
-          accent="bg-rose-50 text-rose-600"
-        />
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* 1. EXECUTIVE CONTIGUOUS 6-KPI RIBBON (CRM STYLE)                    */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      <div className="crm-kpi-bar @container">
+        <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {/* KPI 1: Handover Queue */}
+          <li className="bg-[var(--bg-card)]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('handover')}
+              className={`relative flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-3.5 text-left transition-all hover:bg-[var(--bg-surface)] ${
+                activeTab === 'handover'
+                  ? 'bg-amber-500/10 dark:bg-amber-500/15 ring-2 ring-inset ring-amber-500'
+                  : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Handover Queue
+                </span>
+                <span className="p-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                  <PackageCheck size={16} />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[var(--text-primary)] tracking-tight mt-1.5 tabular-nums">
+                {handoverQueue.length}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1 truncate">
+                {handoverQueue.length === 1 ? '1 awaiting inward' : `${handoverQueue.length} awaiting inward`}
+              </div>
+              {activeTab === 'handover' && (
+                <span className="absolute bottom-0 left-0 right-0 h-1 bg-amber-500" />
+              )}
+            </button>
+          </li>
+
+          {/* KPI 2: In-Hub Inventory */}
+          <li className="bg-[var(--bg-card)]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('inventory')}
+              className={`relative flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-3.5 text-left transition-all hover:bg-[var(--bg-surface)] ${
+                activeTab === 'inventory'
+                  ? 'bg-indigo-500/10 dark:bg-indigo-500/15 ring-2 ring-inset ring-indigo-500'
+                  : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  In-Hub Inventory
+                </span>
+                <span className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-400">
+                  <Boxes size={16} />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[var(--text-primary)] tracking-tight mt-1.5 tabular-nums">
+                {inventoryQueue.length}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1 truncate">
+                Staged for linehaul
+              </div>
+              {activeTab === 'inventory' && (
+                <span className="absolute bottom-0 left-0 right-0 h-1 bg-indigo-500" />
+              )}
+            </button>
+          </li>
+
+          {/* KPI 3: Outward / Dispatched Linehauls */}
+          <li className="bg-[var(--bg-card)]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('dispatched')}
+              className={`relative flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-3.5 text-left transition-all hover:bg-[var(--bg-surface)] ${
+                activeTab === 'dispatched'
+                  ? 'bg-sky-500/10 dark:bg-sky-500/15 ring-2 ring-inset ring-sky-500'
+                  : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Dispatched
+                </span>
+                <span className="p-1.5 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-400">
+                  <Truck size={16} />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[var(--text-primary)] tracking-tight mt-1.5 tabular-nums">
+                {dispatchedQueue.length}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1 truncate">
+                In-transit linehauls
+              </div>
+              {activeTab === 'dispatched' && (
+                <span className="absolute bottom-0 left-0 right-0 h-1 bg-sky-500" />
+              )}
+            </button>
+          </li>
+
+          {/* KPI 4: Delivered Today */}
+          <li className="bg-[var(--bg-card)]">
+            <div className="relative flex h-full w-full flex-col items-stretch px-4 py-3.5 text-left bg-[var(--bg-card)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Delivered Today
+                </span>
+                <span className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 size={16} />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[var(--text-primary)] tracking-tight mt-1.5 tabular-nums">
+                {stats?.delivered_today ?? 0}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1 truncate">
+                Completed runs
+              </div>
+            </div>
+          </li>
+
+          {/* KPI 5: Total Volume */}
+          <li className="bg-[var(--bg-card)]">
+            <div className="relative flex h-full w-full flex-col items-stretch px-4 py-3.5 text-left bg-[var(--bg-card)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Total Volume
+                </span>
+                <span className="p-1.5 rounded-lg bg-teal-500/15 text-teal-700 dark:text-teal-400">
+                  <TrendingUp size={16} />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[var(--text-primary)] tracking-tight mt-1.5 tabular-nums">
+                {allShipments.length}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1 truncate">
+                Hub throughput
+              </div>
+            </div>
+          </li>
+
+          {/* KPI 6: Pending COD */}
+          <li className="bg-[var(--bg-card)]">
+            <div className="relative flex h-full w-full flex-col items-stretch px-4 py-3.5 text-left bg-[var(--bg-card)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Pending COD
+                </span>
+                <span className="p-1.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400">
+                  <Banknote size={16} />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[var(--text-primary)] tracking-tight mt-1.5 tabular-nums">
+                ₹{(stats?.cash_pending ?? 0).toLocaleString('en-IN')}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1 truncate">
+                ₹{(stats?.cash_collected_today ?? 0).toLocaleString('en-IN')} collected today
+              </div>
+            </div>
+          </li>
+        </ul>
       </div>
 
-      {/* Capacity & Specs Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="crm-card p-4">
-          <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-1 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <Gauge size={13} className="text-[var(--text-secondary)]" /> Daily Processing Capacity
-            </span>
-            {hub.daily_capacity && (
-              <span className="font-mono text-[10px] font-bold text-[var(--text-secondary)]">
-                {Math.round((inventoryQueue.length / hub.daily_capacity) * 100)}% load
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* 2. MID TELEMETRY & CAPABILITY PANELS                                */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Panel 1: Capacity Utilization */}
+        <div className="crm-card p-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide flex items-center gap-1.5">
+                <Gauge size={14} className="text-indigo-600 dark:text-indigo-400" />
+                Daily Processing Capacity
               </span>
+              {hub.daily_capacity ? (
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                  capacityPct > 85
+                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                    : capacityPct > 60
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                }`}>
+                  {capacityPct}% load
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-default)]">
+                  Flexible
+                </span>
+              )}
+            </div>
+
+            <div className="text-xl font-extrabold text-[var(--text-primary)] mt-2">
+              {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels / day` : 'Elastic Volume Facility'}
+            </div>
+
+            {hub.daily_capacity ? (
+              <div className="mt-3">
+                <div className="w-full bg-[var(--bg-surface)] h-2.5 rounded-full overflow-hidden border border-[var(--border-default)]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      capacityPct > 85
+                        ? 'bg-rose-500'
+                        : capacityPct > 60
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${Math.min(100, capacityPct)}%` }}
+                  />
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-1.5 flex justify-between font-medium">
+                  <span>{inventoryQueue.length} parcels in staging</span>
+                  <span>Headroom: {remainingHeadroom?.toLocaleString()} parcels</span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] mt-2 leading-relaxed">
+                Facility handles dynamic volume without fixed ceiling. Currently {inventoryQueue.length} parcels in hub staging.
+              </p>
             )}
           </div>
-          <div className="text-base font-extrabold text-[var(--text-primary)] mt-1">
-            {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels / day` : 'Flexible / Scalable'}
-          </div>
-          {hub.daily_capacity ? (
-            <div className="mt-2.5">
-              <div className="w-full bg-[var(--bg-surface)] h-2 rounded-full overflow-hidden border border-[var(--border-soft)]">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    inventoryQueue.length / hub.daily_capacity > 0.85
-                      ? 'bg-rose-500'
-                      : inventoryQueue.length / hub.daily_capacity > 0.6
-                      ? 'bg-amber-500'
-                      : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${Math.min(100, Math.round((inventoryQueue.length / hub.daily_capacity) * 100))}%` }}
-                />
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)] mt-1 flex justify-between">
-                <span>{inventoryQueue.length} in hub currently</span>
-                <span>Max: {hub.daily_capacity}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">
-              Normal operational volume ({inventoryQueue.length} parcels in hub)
-            </div>
-          )}
-        </div>
 
-        <div className="crm-card p-4">
-          <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <Clock size={13} className="text-[var(--text-secondary)]" /> Operating Schedule & Contact
-          </div>
-          <div className="text-base font-extrabold text-[var(--text-primary)] mt-1">
-            {hub.operating_hours || '08:00 AM - 08:00 PM'}
-          </div>
-          <div className="text-xs text-[var(--text-secondary)] mt-1.5 flex items-center gap-1 font-mono">
-            <Phone size={12} className="text-[var(--text-muted)]" /> {hub.phone || 'No phone recorded'}
+          <div className="mt-3 pt-2.5 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)] font-medium">
+            <span>Intake Status:</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+              <CheckCircle2 size={12} /> Intake Bay Accepting Deliveries
+            </span>
           </div>
         </div>
 
-        <div className="crm-card p-4">
-          <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-1 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <MapPin size={13} className="text-[var(--text-secondary)]" /> Serviceable Coverage
-            </span>
-            <span className="text-[11px] font-bold text-[var(--text-muted)]">
-              {serviceablePincodesList.length} PIN codes
-            </span>
-          </div>
-          {serviceablePincodesList.length === 0 ? (
-            <div className="text-xs text-[var(--text-muted)] mt-2">
-              Covers default district network ({hub.city || 'Regional'})
+        {/* Panel 2: Operating Schedule & Contact */}
+        <div className="crm-card p-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide flex items-center gap-1.5">
+                <Clock size={14} className="text-amber-600 dark:text-amber-400" />
+                Operating Schedule & Hotline
+              </span>
+              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase flex items-center gap-1 ${
+                operatingStatus.isOpen
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+              }`}>
+                <span className={`size-1.5 rounded-full ${operatingStatus.isOpen ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                {operatingStatus.label}
+              </span>
             </div>
-          ) : (
-            <div className="flex flex-wrap gap-1.5 mt-2.5 max-h-16 overflow-y-auto pr-1">
-              {serviceablePincodesList.map((pin) => (
-                <span
-                  key={pin}
-                  className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-secondary)] text-[11px] font-mono font-bold border border-[var(--border-soft)]"
-                >
-                  {pin}
+
+            <div className="text-xl font-extrabold text-[var(--text-primary)] mt-2">
+              {hub.operating_hours || '08:00 AM - 08:00 PM'}
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2 bg-[var(--bg-surface)] p-2.5 rounded-xl border border-[var(--border-default)]">
+              <div className="flex items-center gap-2 min-w-0">
+                <Phone size={14} className="text-[var(--text-muted)] shrink-0" />
+                <span className="text-xs font-bold font-mono text-[var(--text-primary)] truncate">
+                  {hub.phone || 'No phone recorded'}
                 </span>
-              ))}
+              </div>
+              {hub.phone && (
+                <a
+                  href={`tel:${hub.phone}`}
+                  className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[var(--bg-card)] hover:bg-[var(--brand-primary)] hover:text-white text-[var(--text-primary)] border border-[var(--border-default)] transition-colors shrink-0"
+                >
+                  Call Desk
+                </a>
+              )}
             </div>
-          )}
+          </div>
+
+          <div className="mt-3 pt-2.5 border-t border-[var(--border-default)] text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 truncate">
+            <MapPin size={12} className="shrink-0 text-[var(--text-muted)]" />
+            <span className="truncate">{[hub.address, hub.city, hub.state].filter(Boolean).join(', ') || 'Facility address on file'}</span>
+          </div>
+        </div>
+
+        {/* Panel 3: Serviceable Coverage & Real-Time Pincode Tester */}
+        <div className="crm-card p-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide flex items-center gap-1.5">
+                <MapPin size={14} className="text-teal-600 dark:text-teal-400" />
+                Serviceable Coverage
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                  {serviceablePincodesList.length} PINs
+                </span>
+                {serviceablePincodesList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={copyAllPins}
+                    className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    title="Copy all serviceable PIN codes"
+                  >
+                    {copiedPins ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Interactive PIN Tester */}
+            <div className="mt-2.5">
+              <div className="relative">
+                <input
+                  type="text"
+                  maxLength={6}
+                  placeholder="Test 6-digit postal code..."
+                  value={testPin}
+                  onChange={(e) => setTestPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full pl-3 pr-14 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg font-mono focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] text-[var(--text-primary)]"
+                />
+                <span className="absolute right-2.5 top-2 text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                  {testPin.length}/6
+                </span>
+              </div>
+
+              {pinTestResult && (
+                <div className={`mt-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1.5 border ${
+                  pinTestResult.isServiceable
+                    ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/20'
+                    : 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20'
+                }`}>
+                  {pinTestResult.isServiceable ? (
+                    <>
+                      <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
+                      <span>{pinTestResult.pin} is directly serviced by {hub.code || hub.name}</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle size={12} className="text-amber-600 shrink-0" />
+                      <span>{pinTestResult.pin} is outside direct zone (Route via Linehaul)</span>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Serviceable PIN chips */}
+            {serviceablePincodesList.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] mt-2">
+                Covers default district network ({hub.city || 'Regional Hub'}).
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 mt-2.5 max-h-16 overflow-y-auto pr-1">
+                {serviceablePincodesList.map((pin) => (
+                  <span
+                    key={pin}
+                    className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] text-[var(--text-secondary)] text-[11px] font-mono font-bold border border-[var(--border-default)]"
+                  >
+                    {pin}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-3 pt-2.5 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+            <span>Destination Routing:</span>
+            <span className="font-semibold text-[var(--text-primary)]">Last-Mile + Inter-Hub Gateway</span>
+          </div>
         </div>
       </div>
 
-      {/* Main Operations Navigation Bar */}
-      <div className="table-card">
-        <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto">
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* 3. OPERATIONS CONSOLE TOOLBAR & NAVIGATION                          */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      <div className="crm-card overflow-hidden">
+        <div className="p-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
+          {/* Segmented Tab Pill Selector */}
+          <div role="tablist" className="inline-flex p-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl gap-1 overflow-x-auto">
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'handover'}
               onClick={() => setActiveTab('handover')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'handover'
                   ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
               <Send size={14} />
               <span>Handover Queue</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                activeTab === 'handover' ? 'bg-amber-700 text-white' : 'bg-slate-100 text-slate-700'
+                activeTab === 'handover' ? 'bg-amber-700 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}>
                 {handoverQueue.length}
               </span>
             </button>
 
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'inventory'}
               onClick={() => setActiveTab('inventory')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'inventory'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
               <Boxes size={14} />
-              <span>In-Hub Inventory &amp; Dispatch</span>
+              <span>In-Hub Inventory</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                activeTab === 'inventory' ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-700'
+                activeTab === 'inventory' ? 'bg-[var(--brand-hover)] text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}>
                 {inventoryQueue.length}
               </span>
             </button>
 
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'dispatched'}
               onClick={() => setActiveTab('dispatched')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'dispatched'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
-              <Plane size={14} />
+              <Truck size={14} />
               <span>Dispatched Linehauls</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                activeTab === 'dispatched' ? 'bg-blue-800 text-white' : 'bg-slate-100 text-slate-700'
+                activeTab === 'dispatched' ? 'bg-blue-700 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}>
                 {dispatchedQueue.length}
               </span>
             </button>
 
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'staff'}
               onClick={() => setActiveTab('staff')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'staff'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                  ? 'bg-slate-800 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
-              <UserPlus size={14} />
-              <span>Staff &amp; Riders</span>
+              <Users size={14} />
+              <span>Staff & Crew</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                activeTab === 'staff' ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-700'
+                activeTab === 'staff' ? 'bg-slate-900 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}>
                 {staffList.length}
               </span>
             </button>
           </div>
 
+          {/* Right Action Tools: Barcode Scanner & Search */}
           {activeTab !== 'staff' && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {activeTab === 'inventory' && selectedInventoryIds.length > 0 && (
                 <button
                   onClick={handleBulkDispatch}
-                  className="btn-primary !text-xs !py-1.5 flex items-center gap-1.5"
+                  className="crm-btn-primary !text-xs !py-1.5 flex items-center gap-1.5"
                 >
                   <Send size={13} />
                   <span>Dispatch Selected ({selectedInventoryIds.length})</span>
                 </button>
               )}
-              <div className="relative min-w-[240px]">
-                <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
+
+              {/* Barcode Quick Match Auto-Action */}
+              {barcodeMatch && (
+                <button
+                  type="button"
+                  onClick={handleBarcodeEnter}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white shadow-xs hover:bg-amber-600 animate-pulse transition-all cursor-pointer"
+                >
+                  <ScanBarcode size={13} />
+                  <span>
+                    {barcodeMatch.queue === 'handover'
+                      ? `Matched: ${barcodeMatch.shipment.awb_number || barcodeMatch.shipment.booking_number} — Verify & Inward`
+                      : `Matched: ${barcodeMatch.shipment.awb_number || barcodeMatch.shipment.booking_number} — Dispatch`}
+                  </span>
+                </button>
+              )}
+
+              {/* Barcode Search Console */}
+              <div className="relative min-w-[280px]">
+                <ScanBarcode size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
                 <input
                   type="text"
-                  placeholder="Search booking #, AWB or customer…"
+                  placeholder="Scan barcode or search AWB / Consignee…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-3.5 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 placeholder:text-slate-400"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleBarcodeEnter();
+                  }}
+                  className="w-full pl-9 pr-7 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] font-mono"
                 />
+                {search && (
+                  <button
+                    onClick={() => setSearch('')}
+                    className="absolute right-2.5 top-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
             </div>
           )}
         </div>
 
-        {/* TAB 1: PARCEL HANDOVER & INWARD QUEUE */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
+        {/* TAB 1: PARCEL HANDOVER & INWARD QUEUE                              */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
         {activeTab === 'handover' && (
           <div className="overflow-x-auto">
             {currentList.length === 0 ? (
-              <div className="py-14 px-4 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
-                  <CheckCircle2 size={24} />
+              <div className="py-12 px-6 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3 border border-amber-500/20">
+                  <PackageCheck size={24} />
                 </div>
-                <h3 className="text-sm font-bold text-slate-800 mb-1">Handover Queue is Clear</h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Parcels collected by pickup executives will appear here awaiting physical handover and photo verification.
+                <h3 className="text-sm font-bold text-[var(--text-primary)] mb-1">Handover Inward Queue is Clear</h3>
+                <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+                  All field pickups collected by riders have been inwarded and verified into hub storage.
                 </p>
+
+                {/* SOP Flow */}
+                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
+                  <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--brand-primary)]">Step 1 • Doorstep</span>
+                    <p className="text-xs font-semibold text-[var(--text-primary)] mt-1">Pickup Rider Collects</p>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Captures doorstep condition photo and rider scale reading.</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
+                    <span className="text-[10px] font-bold uppercase text-amber-600">Step 2 • Counter Handover</span>
+                    <p className="text-xs font-semibold text-[var(--text-primary)] mt-1">Hub Custody Transfer</p>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Counter agent verifies photos, confirms calibrated weight & seal.</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
+                    <span className="text-[10px] font-bold uppercase text-indigo-600">Step 3 • In-Hub Staging</span>
+                    <p className="text-xs font-semibold text-[var(--text-primary)] mt-1">Ready for Linehaul</p>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Verified parcel moves to dispatch bay for linehaul handover.</p>
+                  </div>
+                </div>
               </div>
             ) : (
               <table className="data-table">
@@ -1582,29 +1969,29 @@ export default function HubWorkspace({
                   {currentList.map((s) => {
                     const hasPhotos = Boolean(s.package_photo_url || s.scale_photo_url);
                     return (
-                      <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={s.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                         <td>
-                          <div className="font-bold text-slate-900 text-sm font-mono">
+                          <div className="font-bold text-[var(--text-primary)] text-sm font-mono">
                             {s.awb_number || s.booking_number}
                           </div>
                           {s.awb_number && s.booking_number && s.awb_number !== s.booking_number && (
-                            <div className="text-[11px] text-slate-500 font-mono">Ref: {s.booking_number}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] font-mono">Ref: {s.booking_number}</div>
                           )}
                           <span className="badge badge-amber !text-[9px] uppercase mt-1">
                             Awaiting Handover
                           </span>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-800 text-xs">
+                          <div className="font-semibold text-[var(--text-primary)] text-xs">
                             {s.assigned_rider_name || 'Pickup Rider'}
                           </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">
+                          <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
                             Status: {s.status.replace(/_/g, ' ')}
                           </div>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-800 text-xs">{s.sender_name}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="font-semibold text-[var(--text-primary)] text-xs">{s.sender_name}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
                             {s.sender_city || 'Origin'} → {s.receiver_city || s.receiver_country}
                           </div>
                         </td>
@@ -1614,7 +2001,7 @@ export default function HubWorkspace({
                               {s.package_photo_url && (
                                 <div
                                   onClick={() => setDossierShipment(s)}
-                                  className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 cursor-pointer hover:border-emerald-500 transition-colors"
+                                  className="w-10 h-10 rounded-lg overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
                                   title="View Doorstep Parcel Photo"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1624,7 +2011,7 @@ export default function HubWorkspace({
                               {s.scale_photo_url && (
                                 <div
                                   onClick={() => setDossierShipment(s)}
-                                  className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 cursor-pointer hover:border-emerald-500 transition-colors"
+                                  className="w-10 h-10 rounded-lg overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
                                   title="View Doorstep Scale Reading"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1633,29 +2020,29 @@ export default function HubWorkspace({
                               )}
                               <button
                                 onClick={() => setDossierShipment(s)}
-                                className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline ml-1"
+                                className="text-[11px] font-bold text-[var(--brand-primary)] hover:underline ml-1 cursor-pointer"
                               >
                                 View Photos
                               </button>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-medium">
+                            <span className="text-[11px] text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md font-medium">
                               No photos submitted
                             </span>
                           )}
                         </td>
                         <td>
-                          <div className="font-bold text-slate-800 text-xs tabular-nums">
+                          <div className="font-bold text-[var(--text-primary)] text-xs tabular-nums font-mono">
                             {(s.actual_weight || s.chargeable_weight || 0).toFixed(2)} kg
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-[var(--text-muted)]">
                             Booked: {(s.chargeable_weight || 0).toFixed(2)} kg
                           </div>
                         </td>
                         <td className="text-right">
                           <button
                             onClick={() => setHandoverShipment(s)}
-                            className="btn-primary !text-xs !py-1.5 inline-flex items-center gap-1.5"
+                            className="crm-btn-primary !text-xs !py-1.5 inline-flex items-center gap-1.5"
                           >
                             <Warehouse size={13} />
                             <span>Verify &amp; Inward</span>
@@ -1670,17 +2057,19 @@ export default function HubWorkspace({
           </div>
         )}
 
-        {/* TAB 2: IN-HUB INVENTORY & DISPATCH CONSOLE */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
+        {/* TAB 2: IN-HUB INVENTORY & DISPATCH CONSOLE                          */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
         {activeTab === 'inventory' && (
           <div className="overflow-x-auto">
             {currentList.length === 0 ? (
-              <div className="py-14 px-4 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+              <div className="py-12 px-6 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3 border border-indigo-500/20">
                   <Boxes size={24} />
                 </div>
-                <h3 className="text-sm font-bold text-slate-800 mb-1">No Parcels in Hub Storage</h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Inwarded parcels will accumulate here ready for linehaul dispatch or 3PL partner handover.
+                <h3 className="text-sm font-bold text-[var(--text-primary)] mb-1">No Parcels Staged in Hub</h3>
+                <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+                  Inwarded parcels will stage here ready for 3PL carrier linehaul (DHL, FedEx), inter-hub transit, or local last-mile dispatch.
                 </p>
               </div>
             ) : (
@@ -1692,7 +2081,7 @@ export default function HubWorkspace({
                         type="checkbox"
                         checked={currentList.length > 0 && selectedInventoryIds.length === currentList.length}
                         onChange={selectAllInventory}
-                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        className="rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                       />
                     </th>
                     <th>AWB / Booking #</th>
@@ -1707,43 +2096,43 @@ export default function HubWorkspace({
                   {currentList.map((s) => {
                     const isSelected = selectedInventoryIds.includes(s.id);
                     return (
-                      <tr key={s.id} className={isSelected ? 'bg-emerald-50/40' : undefined}>
+                      <tr key={s.id} className={isSelected ? 'bg-emerald-500/10' : 'hover:bg-[var(--bg-surface)]/60 transition-colors'}>
                         <td>
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleInventorySelect(s.id)}
-                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                            className="rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                           />
                         </td>
                         <td>
-                          <div className="font-bold text-slate-900 text-sm font-mono">
+                          <div className="font-bold text-[var(--text-primary)] text-sm font-mono">
                             {s.awb_number || s.booking_number}
                           </div>
                           {s.awb_number && s.booking_number && s.awb_number !== s.booking_number && (
-                            <div className="text-[11px] text-slate-500 font-mono">Ref: {s.booking_number}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] font-mono">Ref: {s.booking_number}</div>
                           )}
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-800 text-xs">{s.receiver_name}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="font-semibold text-[var(--text-primary)] text-xs">{s.receiver_name}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
                             {s.sender_city || 'Origin'} → {s.receiver_country}
                           </div>
                         </td>
                         <td>
-                          <div className="font-extrabold text-slate-900 text-xs tabular-nums">
+                          <div className="font-extrabold text-[var(--text-primary)] text-xs tabular-nums font-mono">
                             {s.verified_scale_weight ? `${s.verified_scale_weight} kg` : (s.actual_weight ? `${s.actual_weight} kg` : '—')}
                           </div>
                           {s.weight_mismatch_pct ? (
-                            <span className="text-[10px] text-amber-700 font-bold">+{s.weight_mismatch_pct}% adjusted</span>
+                            <span className="text-[10px] text-amber-700 dark:text-amber-400 font-bold">+{s.weight_mismatch_pct}% adjusted</span>
                           ) : (
-                            <span className="text-[10px] text-emerald-700 font-semibold">Verified compliant</span>
+                            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">Verified compliant</span>
                           )}
                         </td>
                         <td>
                           <button
                             onClick={() => setDossierShipment(s)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--border-default)] text-[var(--text-primary)] text-[11px] font-semibold border border-[var(--border-default)] transition-colors cursor-pointer"
                           >
                             <Eye size={12} />
                             <span>Photo Dossier</span>
@@ -1757,7 +2146,7 @@ export default function HubWorkspace({
                         <td className="text-right">
                           <button
                             onClick={() => setDispatchShipmentsList([s])}
-                            className="btn-outline !text-xs !py-1.5 inline-flex items-center gap-1.5"
+                            className="crm-btn-secondary !text-xs !py-1.5 inline-flex items-center gap-1.5"
                           >
                             <Send size={12} />
                             <span>Dispatch</span>
@@ -1772,17 +2161,19 @@ export default function HubWorkspace({
           </div>
         )}
 
-        {/* TAB 3: DISPATCHED LINEHAULS */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
+        {/* TAB 3: DISPATCHED LINEHAULS                                        */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
         {activeTab === 'dispatched' && (
           <div className="overflow-x-auto">
             {currentList.length === 0 ? (
-              <div className="py-14 px-4 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+              <div className="py-12 px-6 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3 border border-blue-500/20">
                   <Plane size={24} />
                 </div>
-                <h3 className="text-sm font-bold text-slate-800 mb-1">No Outward Linehauls Recorded</h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Dispatched parcels with 3PL tracking references and linehaul vehicles will be catalogued here.
+                <h3 className="text-sm font-bold text-[var(--text-primary)] mb-1">No Outward Linehauls Recorded</h3>
+                <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+                  Dispatched parcels with 3PL tracking references and linehaul manifests will be catalogued here.
                 </p>
               </div>
             ) : (
@@ -1798,28 +2189,28 @@ export default function HubWorkspace({
                 </thead>
                 <tbody>
                   {currentList.map((s) => (
-                    <tr key={s.id}>
+                    <tr key={s.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                       <td>
-                        <div className="font-bold text-slate-900 text-sm font-mono">
+                        <div className="font-bold text-[var(--text-primary)] text-sm font-mono">
                           {s.awb_number || s.booking_number}
                         </div>
                         {s.carrier_awb && (
-                          <div className="text-[11px] text-indigo-700 font-mono font-bold mt-0.5">
+                          <div className="text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-bold mt-0.5">
                             3PL Tracking: {s.carrier_awb}
                           </div>
                         )}
                       </td>
                       <td>
-                        <div className="font-bold text-slate-800 text-xs">
+                        <div className="font-bold text-[var(--text-primary)] text-xs">
                           {s.courier_name || 'Carrier Linehaul'}
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-[var(--text-muted)] font-mono">
                           {s.actual_weight || s.chargeable_weight || 0} kg payload
                         </div>
                       </td>
                       <td>
-                        <div className="font-semibold text-slate-800 text-xs">{s.receiver_name}</div>
-                        <div className="text-[11px] text-slate-500">{s.receiver_country}</div>
+                        <div className="font-semibold text-[var(--text-primary)] text-xs">{s.receiver_name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{s.receiver_country}</div>
                       </td>
                       <td>
                         <span className="badge badge-blue !text-[10px] uppercase font-bold">
@@ -1829,7 +2220,7 @@ export default function HubWorkspace({
                       <td>
                         <button
                           onClick={() => setDossierShipment(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--border-default)] text-[var(--text-primary)] text-[11px] font-semibold border border-[var(--border-default)] transition-colors cursor-pointer"
                         >
                           <Eye size={12} />
                           <span>View Evidence</span>
@@ -1843,14 +2234,16 @@ export default function HubWorkspace({
           </div>
         )}
 
-        {/* TAB 4: STAFF & RIDER ROSTER */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
+        {/* TAB 4: STAFF & RIDER ROSTER                                        */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
         {activeTab === 'staff' && (
           <div>
-            <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div className="p-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-bold text-slate-800">Assigned Roster ({staffList.length})</h3>
+                <h3 className="text-xs font-bold text-[var(--text-primary)]">Assigned Roster ({staffList.length})</h3>
                 {selectedStaffIds.length > 0 && (
-                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                     {selectedStaffIds.length} selected
                   </span>
                 )}
@@ -1861,15 +2254,15 @@ export default function HubWorkspace({
                     <button
                       onClick={handleBulkUnassignStaff}
                       disabled={bulkUnassigning}
-                      className="btn-danger !text-xs !py-1.5"
+                      className="crm-btn-danger !text-xs !py-1.5"
                     >
                       <Trash2 size={13} /> Unassign Selected ({selectedStaffIds.length})
                     </button>
                   )}
-                  <button onClick={() => setShowAssignStaff(true)} className="btn-outline !text-xs !py-1.5">
+                  <button onClick={() => setShowAssignStaff(true)} className="crm-btn-secondary !text-xs !py-1.5">
                     <UserPlus size={13} /> Assign Existing Staff
                   </button>
-                  <button onClick={() => setShowCreateStaff(true)} className="btn-primary !text-xs !py-1.5">
+                  <button onClick={() => setShowCreateStaff(true)} className="crm-btn-primary !text-xs !py-1.5">
                     <Plus size={13} /> Create New Staff
                   </button>
                 </div>
@@ -1889,7 +2282,7 @@ export default function HubWorkspace({
                             if (selectedStaffIds.length === staffList.length) setSelectedStaffIds([]);
                             else setSelectedStaffIds(staffList.map((s) => s.id));
                           }}
-                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                          className="rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                         />
                       </th>
                     )}
@@ -1898,32 +2291,32 @@ export default function HubWorkspace({
                     <th>Role</th>
                     <th>Phone</th>
                     <th>Status</th>
-                    <th className="text-right"></th>
+                    <th className="text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {staffList.map((s) => {
                     const isSelected = selectedStaffIds.includes(s.id);
                     return (
-                      <tr key={s.id} className={isSelected ? 'bg-emerald-50/40' : undefined}>
+                      <tr key={s.id} className={isSelected ? 'bg-emerald-500/10' : 'hover:bg-[var(--bg-surface)]/60 transition-colors'}>
                         {canManageStaff && (
                           <td>
                             <input
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleStaffSelect(s.id)}
-                              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                              className="rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                             />
                           </td>
                         )}
-                        <td className="font-semibold text-slate-900">{s.full_name || '—'}</td>
-                        <td className="text-slate-500 font-mono text-xs">{s.email}</td>
+                        <td className="font-semibold text-[var(--text-primary)]">{s.full_name || '—'}</td>
+                        <td className="text-[var(--text-muted)] font-mono text-xs">{s.email}</td>
                         <td>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-default)]">
                             {s.role.replace(/_/g, ' ')}
                           </span>
                         </td>
-                        <td className="text-slate-500 text-xs">{s.phone || '—'}</td>
+                        <td className="text-[var(--text-secondary)] font-mono text-xs">{s.phone || '—'}</td>
                         <td>
                           <span className={`badge ${s.is_active ? 'badge-green' : 'badge-gray'}`}>
                             {s.is_active ? 'Active' : 'Inactive'}
@@ -1957,7 +2350,9 @@ export default function HubWorkspace({
         )}
       </div>
 
-      {/* MODALS */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* MODALS                                                              */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
       {handoverShipment && (
         <HubHandoverModal
           shipment={handoverShipment}

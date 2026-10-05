@@ -31,7 +31,7 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
   const crossCountryCount = rows.filter((r) => r.status === 'CROSS_COUNTRY_SAFE').length;
 
   return (
-    <div className="mt-4 space-y-2 border-t border-[var(--border-soft)] pt-4">
+    <div className="crm-smooth mt-4 space-y-2 border-t border-[var(--border-soft)] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-[var(--text-primary)] text-xs">
           Country &amp; Postcode Mappings Preview ({rows.length} rows)

@@ -43,7 +43,7 @@ export default function WalletLookupPage() {
   };
 
   return (
-    <div className="max-w-[1000px] mx-auto flex flex-col gap-6 pb-16">
+    <div className="crm-smooth max-w-[1000px] mx-auto flex flex-col gap-6 pb-16">
       <PageIntro
         icon={Wallet}
         title="Wallet Lookup"

@@ -1,26 +1,52 @@
 import re
 
-with open("apps/unified-portal/src/app/book/page.tsx", "r") as f:
+with open('apps/admin/src/app/(portal)/components/DashboardSection.tsx', 'r') as f:
     content = f.read()
 
-# Remove the broken `</>)}` parts that I injected
-content = content.replace("</>\n                        )}\n\n                        {/* Sender Email & Auto-resolving Indian PIN Code */}", "{/* Sender Email & Auto-resolving Indian PIN Code */}")
-content = content.replace("</>\n                        )}\n\n                        {!senderAddressPending && (\n                        <>\n                        {/* City & State (Locked based on PIN code resolution) */}", "{/* City & State (Locked based on PIN code resolution) */}")
-content = content.replace("</>\n                        )}\n\n                        {!senderAddressPending && (\n                        <>\n                        {/* Save Pickup Address to Saved Addresses */}", "{/* Save Pickup Address to Saved Addresses */}")
-content = content.replace("</>\n                        )}\n\n                        {/* Pickup Schedule */}", "{/* Pickup Schedule */}")
-content = content.replace("</>\n                      )}\n\n                      {!receiverAddressPending && (\n                      <>\n                      {/* Receiver Email & Address Line 1 */}", "{/* Receiver Email & Address Line 1 */}")
-content = content.replace("</>\n                      )}\n\n                      {!receiverAddressPending && (\n                      <>\n                      {/* Receiver City & State */}", "{/* Receiver City & State */}")
-content = content.replace("</>\n                      )}\n\n                      {!receiverAddressPending && (\n                      <>\n                      {/* Save Receiver Address */}", "{/* Save Receiver Address */}")
-content = content.replace("</>\n                      )}\n                    </div>\n                  </SectionCard>\n\n                  {/* Column 3:", "                    </div>\n                  </SectionCard>\n\n                  {/* Column 3:")
+# Replace everything from "Secondary stats" up to "Charts row"
+pattern = r"      \{/\* ── Secondary stats.*?(?=      \{/\* ── Charts row)"
+replacement = """      {/* ── Secondary stats (CRM Style) ─────────── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-4">
+          {secondaryStats.map(c => {
+            const Comp = c.onClick ? 'button' : 'div';
+            const Icon = c.icon;
+            return (
+              <li key={c.label} className="bg-[var(--bg-card)]">
+                <Comp
+                  type={c.onClick ? 'button' : undefined}
+                  onClick={c.onClick}
+                  title={c.sub}
+                  className={cn(
+                    'flex h-full w-full flex-col items-stretch px-4 py-4 text-left transition-colors focus-visible:relative focus-visible:z-10',
+                    c.onClick ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--bg-card)_95%,black)] dark:hover:bg-[color-mix(in_srgb,var(--bg-card)_95%,white)]' : '',
+                    c.active ? 'ring-2 ring-[var(--brand-primary)]' : ''
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {c.label}
+                    </span>
+                    <IconChip icon={Icon} tone={(c as any).tone as any} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-xl font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {c.value}
+                    </span>
+                  </span>
+                  <span className="mt-1 text-[10px] text-[var(--text-muted)] truncate">{c.sub}</span>
+                </Comp>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
-# Also remove the `{...}` around the email section if they were dangling
-content = content.replace("{!senderAddressPending && (\n                          <div>\n                            <label className={LABEL}>Email Address</label>", "<div>\n                            <label className={LABEL}>Email Address</label>")
-content = content.replace("                              </p>\n                            )}\n                          </div>\n                          )}", "                              </p>\n                            )}\n                          </div>")
+"""
 
-# And any opening ones that actually succeeded
-content = content.replace("{!senderAddressPending && (\n                        <>\n                        {/* Pickup Address Line 1 & Line 2 */}", "{/* Pickup Address Line 1 & Line 2 */}")
-content = content.replace("{!receiverAddressPending && (\n                      <>\n                      {/* Receiver Name & Phone */}", "{/* Receiver Name & Phone */}")
+content = re.sub(pattern, replacement, content, flags=re.DOTALL)
 
-
-with open("apps/unified-portal/src/app/book/page.tsx", "w") as f:
+with open('apps/admin/src/app/(portal)/components/DashboardSection.tsx', 'w') as f:
     f.write(content)
+
+print("Fixed syntax")

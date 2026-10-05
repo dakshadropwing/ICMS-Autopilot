@@ -58,7 +58,7 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
 function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fileName?: string | null; mimeType?: string | null }) {
   if (!fileUrl) {
     return (
-      <div className="text-xs text-gray-400 italic py-4 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+      <div className="crm-smooth text-xs text-gray-400 italic py-4 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
         No document file available
       </div>
     );

@@ -43,7 +43,7 @@ export default function SystemDefaultsStrip({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[var(--border-soft)]/90 dark:border-white/10 bg-[var(--bg-card)] dark:bg-slate-900/80 shadow-xs text-xs sm:text-sm flex-wrap">
+    <div className="crm-smooth flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[var(--border-soft)]/90 dark:border-white/10 bg-[var(--bg-card)] dark:bg-slate-900/80 shadow-xs text-xs sm:text-sm flex-wrap">
       <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
         <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-[var(--text-subtle)]">
           <span className="flex size-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">

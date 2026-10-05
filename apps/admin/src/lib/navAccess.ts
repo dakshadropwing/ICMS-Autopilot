@@ -60,9 +60,6 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/shipments',
       '/package-categories',
       '/booking',
-      
-      '/pickup-ops',
-      
       '/manifest',
       '/reports/day-end',
       '/delivery',

@@ -77,7 +77,7 @@ export default function PackageCategoriesSection() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="crm-smooth flex flex-col gap-5">
       <PageIntro
         icon={Package}
         title="Package Categories"

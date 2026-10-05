@@ -559,7 +559,7 @@ export function KpiStrip({
   ];
 
   return (
-    <div className="@container">
+    <div className="crm-smooth @container">
       <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-5">
         {kpis.map((kpi, i) => {
           const Icon = kpi.icon;

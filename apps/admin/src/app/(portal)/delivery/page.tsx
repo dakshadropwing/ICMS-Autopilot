@@ -82,7 +82,7 @@ function Toast({
 
 function Metric({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
-    <div className="premium-bezel p-4 min-w-0">
+    <div className="crm-smooth premium-bezel p-4 min-w-0">
       <div className={`text-xl font-extrabold tracking-tight truncate ${accent ?? 'text-[var(--text-primary)]'}`}>
         {value}
       </div>

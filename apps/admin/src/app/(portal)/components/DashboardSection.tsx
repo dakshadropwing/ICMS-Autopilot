@@ -80,7 +80,7 @@ export default function DashboardSection() {
 
   // Shimmer skeleton that mirrors the real layout
   if (loading) return (
-    <div className="w-full mx-auto flex flex-col gap-6">
+    <div className="crm-smooth w-full mx-auto flex flex-col gap-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {[0, 1, 2, 3].map(i => (
           <div key={i} className="stat-card h-[100px]">

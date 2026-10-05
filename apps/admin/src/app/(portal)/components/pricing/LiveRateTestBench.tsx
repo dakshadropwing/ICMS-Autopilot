@@ -123,7 +123,7 @@ export default function LiveRateTestBench({
   const isMarginOverridden = partnerMargin !== null && partnerMargin !== undefined && partnerMargin > 0 && partnerMargin !== globalMargin;
 
   return (
-    <div className="premium-bezel p-4 sm:p-5 space-y-4">
+    <div className="crm-smooth premium-bezel p-4 sm:p-5 space-y-4">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div>

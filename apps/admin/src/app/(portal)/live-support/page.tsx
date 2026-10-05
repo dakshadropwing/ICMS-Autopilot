@@ -145,7 +145,7 @@ export default function LiveSupportPage() {
   const customerEmail = active?.customer_email || active?.requester_email || '';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-90px)]">
+    <div className="crm-smooth flex flex-col h-[calc(100vh-90px)]">
       <div className="shrink-0 mb-4">
         <PageIntro
           icon={MessageSquare}

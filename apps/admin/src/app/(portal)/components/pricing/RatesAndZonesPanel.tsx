@@ -782,7 +782,7 @@ export default function RatesAndZonesPanel({
   }, [filteredRows, page]);
 
   return (
-    <div className="space-y-4">
+    <div className="crm-smooth space-y-4">
       {/* Autocomplete datalist for country names */}
       <datalist id="known-country-list">
         {KNOWN_COUNTRIES.map((c) => (

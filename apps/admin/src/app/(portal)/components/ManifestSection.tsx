@@ -212,7 +212,7 @@ export default function ManifestSection() {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
+    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
       {/* ── Screen-only Toolbar & Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
         <PageIntro

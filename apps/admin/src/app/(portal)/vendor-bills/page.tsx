@@ -454,7 +454,7 @@ export default function VendorBillsPage() {
     const opt = VENDOR_OPTIONS.find(v => v.code === code.toUpperCase());
     const colorClass = opt?.color || 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]';
     return (
-      <div className="flex items-center gap-2">
+      <div className="crm-smooth flex items-center gap-2">
         <span className={`px-2 py-0.5 rounded-md text-[11px] font-black tracking-wider uppercase border ${colorClass}`}>
           {code}
         </span>

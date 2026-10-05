@@ -289,6 +289,27 @@ export const adminApi = {
       body: JSON.stringify(data),
     }),
 
+
+  getPackageCategories: (admin_only = false) =>
+    request<any[]>(`/api/package-categories${admin_only ? '?all=true' : ''}`),
+
+  createPackageCategory: (data: any) =>
+    request<any>(`/api/package-categories`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updatePackageCategory: (id: number, data: any) =>
+    request<any>(`/api/package-categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deletePackageCategory: (id: number) =>
+    request<void>(`/api/package-categories/${id}`, {
+      method: 'DELETE',
+    }),
+
   getUsers: (skip = 0, limit = 50, kyc_status?: string) =>
     request<UserOut[]>(`/api/admin/users?skip=${skip}&limit=${limit}${kyc_status ? `&kyc_status=${kyc_status}` : ''}`),
 

@@ -206,7 +206,7 @@ export default function PaymentsSection() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="crm-smooth flex flex-col gap-5">
       {/* Header */}
       <PageIntro
         icon={DollarSign}

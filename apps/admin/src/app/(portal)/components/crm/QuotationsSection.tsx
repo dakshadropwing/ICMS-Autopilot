@@ -368,7 +368,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={FileText}
         title="Quotations & Margin Verification"

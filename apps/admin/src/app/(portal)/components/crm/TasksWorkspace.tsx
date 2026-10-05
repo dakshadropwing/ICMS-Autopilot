@@ -51,7 +51,7 @@ export function TasksSummary({
   const entries = [queues[0], queues[1], queues[2], queues[3], queues[6]];
   const icons = [CheckSquare, Clock, Bell, Calendar, CheckCircle2];
   return (
-    <div className="@container">
+    <div className="crm-smooth @container">
       <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
         {entries.map((entry, index) => {
           const featured = entry.key === "completed";

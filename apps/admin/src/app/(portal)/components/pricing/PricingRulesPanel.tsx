@@ -110,7 +110,7 @@ function FuelGstMarginSubpanel({
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-4">
+    <form onSubmit={handleSave} className="crm-smooth space-y-4">
       {/* Inline Explanatory Note */}
       <div className="bg-emerald-50/60 border border-[var(--brand-hover)] text-[var(--brand-hover)] rounded-xl p-3.5 text-xs flex items-center justify-between gap-3">
         <div>

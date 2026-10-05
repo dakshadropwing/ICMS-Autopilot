@@ -409,7 +409,7 @@ export default function HubDetailPage() {
 
   if (!hub) {
     return (
-      <div className="p-8 text-center">
+      <div className="crm-smooth p-8 text-center">
         {error && <div className="text-red-600 text-sm mb-3">{error}</div>}
         <button onClick={() => router.push('/hubs')} className="text-sm text-emerald-700 font-semibold cursor-pointer">
           ← Back to Hubs

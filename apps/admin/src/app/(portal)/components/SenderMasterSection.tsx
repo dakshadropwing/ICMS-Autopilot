@@ -250,7 +250,7 @@ export default function SenderMasterSection() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={Users}
         title="Sender Master"

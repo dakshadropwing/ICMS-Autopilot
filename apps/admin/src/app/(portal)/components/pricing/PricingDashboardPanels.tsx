@@ -428,7 +428,7 @@ export function PricingKpiStrip({
   ];
 
   return (
-    <div className="w-full">
+    <div className="crm-smooth w-full">
       <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;

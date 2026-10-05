@@ -409,7 +409,7 @@ export default function InvoiceEditorPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center text-gray-500 gap-4">
+      <div className="crm-smooth min-h-screen bg-gray-50 flex flex-col items-center justify-center text-gray-500 gap-4">
         <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={32} />
         <p className="text-xs font-semibold tracking-wide text-gray-600">Loading Performa Invoice Editor...</p>
       </div>

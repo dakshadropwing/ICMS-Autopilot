@@ -306,7 +306,7 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
             "igst_amount": 0.0
         })
 
-    from app.utils.formatting import num_to_words_inr
+    from app.services.document_service import num_to_words_inr
     calc_total = round(sum(r["total"] for r in rows), 2)
     words = f"INR {num_to_words_inr(calc_total)} ONLY"
     awb_str = shipment.awb_number or shipment.booking_number

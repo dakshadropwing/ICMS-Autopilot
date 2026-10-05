@@ -30,7 +30,7 @@ def _to_admin_out(s: Shipment) -> ShipmentAdminOut:
 @router.get("/shipments", response_model=List[ShipmentAdminOut])
 def list_shipments_ops(
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
@@ -64,7 +64,7 @@ def list_shipments_ops(
 @router.get("/my-shipments", response_model=List[ShipmentAdminOut])
 def list_my_shipments(
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     pickup_date: Optional[datetime.date] = Query(default=None),
     db: Session = Depends(get_db),

@@ -91,7 +91,7 @@ export function PipelineSummary({
     },
   ];
   return (
-    <div className="@container">
+    <div className="crm-smooth @container">
       <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] @5xl:grid-cols-5">
         {cells.map((cell, index) => (
           <li
