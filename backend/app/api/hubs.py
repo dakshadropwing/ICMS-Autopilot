@@ -10,7 +10,8 @@ from app.core.security import get_password_hash, validate_password_strength, Pas
 from app.core.timeutils import ist_today_start_utc
 from app.models.hub import Hub
 from app.models.user import User
-from app.models.shipment import Shipment, TrackingEvent
+from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.schemas.hub import (
     HubOut,
