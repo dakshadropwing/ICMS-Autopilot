@@ -116,7 +116,9 @@ HUBS_DATA = [
 STAFF_USERS = [
     # Core Demo Roles
     {"email": "superadmin@uniex.in", "full_name": "Santhosh V (Super Admin)", "role": "superadmin", "phone": "+91 98765 00001", "password": "SuperAdmin@2026", "hub_id": None},
+    {"email": "superadmin@uniex.com", "full_name": "Super Admin (.com)", "role": "superadmin", "phone": "+91 98765 00099", "password": "SuperAdmin@2026", "hub_id": None},
     {"email": "admin@uniex.in", "full_name": "Arun Prakash (Admin)", "role": "admin", "phone": "+91 98765 00002", "password": "Admin@1234", "hub_id": 1},
+    {"email": "admin@uniex.com", "full_name": "UniEx Admin (.com)", "role": "admin", "phone": "+91 98765 00098", "password": "Admin@1234", "hub_id": 1},
     {"email": "ops@uniex.in", "full_name": "Rajesh Kannan (Operations Staff)", "role": "operations", "phone": "+91 98765 00003", "password": "Ops@1234", "hub_id": 1},
     {"email": "finance@uniex.in", "full_name": "Ramesh Gupta (Finance Manager)", "role": "finance", "phone": "+91 98765 00004", "password": "Finance@1234", "hub_id": 1},
     {"email": "crm@uniex.in", "full_name": "Priya Sharma (CRM Executive)", "role": "crm", "phone": "+91 98765 00005", "password": "Crm@1234", "hub_id": 1},
@@ -235,6 +237,22 @@ def seed_database():
     db: Session = SessionLocal()
 
     try:
+        if "--wipe" in sys.argv:
+            print("\n[WIPE] Truncating all tables for clean re-seed...")
+            bind = db.get_bind()
+            if bind.dialect.name == "postgresql":
+                from sqlalchemy import text
+                rows = db.execute(text("""
+                    SELECT tablename FROM pg_tables
+                    WHERE schemaname = 'public' AND tablename <> 'alembic_version'
+                """)).fetchall()
+                names = [r[0] for r in rows]
+                if names:
+                    joined = ", ".join(f'public."{n}"' for n in names)
+                    db.execute(text(f"TRUNCATE {joined} RESTART IDENTITY CASCADE"))
+                    db.commit()
+                    print(f"   + Wiped {len(names)} tables cleanly.")
+
         ensure_rbac_seeded(db)
 
         # 1. Ensure Tenant 1
