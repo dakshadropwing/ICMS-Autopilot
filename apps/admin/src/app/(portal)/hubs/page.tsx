@@ -21,8 +21,8 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
-import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
+import { Button } from '@uniex/shared-ui';
 
 const CAN_MANAGE_HUBS = ['admin', 'superadmin'];
 
@@ -216,9 +216,9 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         )}
 
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Name *</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Hub Name *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder="Chennai Central"
@@ -228,7 +228,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Code *</label>
+              <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Hub Code *</label>
               {isHubCodeComplete && (
                 <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
                   <CheckCircle2 size={12} /> Valid format
@@ -241,7 +241,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                   ? 'border-amber-400 bg-amber-50/30'
                   : isHubCodeComplete
                   ? 'border-emerald-500 bg-emerald-50/20'
-                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
+                  : 'border-slate-200 dark:border-white/10 focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.code ?? ''}
               onKeyDown={handleCodeKeyDown}
@@ -250,7 +250,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               autoComplete="off"
               spellCheck={false}
             />
-            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+            <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 flex items-center justify-between">
               <span>Format: 3 letters + 2 digits (e.g. CHN-01, KUM-02)</span>
               <span className={isHubCodeComplete ? 'text-emerald-600 font-semibold' : ''}>
                 {form.code?.replace('-', '').length || 0}/5
@@ -258,22 +258,22 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone *</label>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Phone *</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
               value={form.phone ?? ''}
               maxLength={15}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
               placeholder="+91 98765 43210"
             />
-            <div className="text-[10px] text-slate-400 mt-1">10-digit mobile number</div>
+            <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">10-digit mobile number</div>
           </div>
         </div>
 
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Address</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Address</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.address ?? ''}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
             placeholder="No. 14, Grand Southern Trunk Road"
@@ -283,7 +283,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         <div className="grid grid-cols-3 gap-3">
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Pincode *</label>
+              <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Pincode *</label>
               {pincodeLoading ? (
                 <Loader2 size={12} className="animate-spin text-emerald-600" />
               ) : isPincodeValid ? (
@@ -296,31 +296,31 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                   ? 'border-amber-400 bg-amber-50/30'
                   : isPincodeValid
                   ? 'border-emerald-500 bg-emerald-50/20'
-                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
+                  : 'border-slate-200 dark:border-white/10 focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.pincode ?? ''}
               maxLength={6}
               onChange={(e) => handlePincodeChange(e.target.value)}
               placeholder="600001"
             />
-            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+            <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 flex items-center justify-between">
               <span>6 digits (e.g. 600001)</span>
               <span>{form.pincode?.length || 0}/6</span>
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">City</label>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">City</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.city ?? ''}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
               placeholder="Chennai"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">State</label>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">State</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.state ?? ''}
               onChange={(e) => setForm({ ...form, state: e.target.value })}
               placeholder="Tamil Nadu"
@@ -335,15 +335,15 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           </div>
         )}
 
-        <div className="pt-2 border-t border-slate-100 space-y-3">
+        <div className="pt-2 border-t border-slate-100 dark:border-white/10 space-y-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1">
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
               <Gauge size={12} /> Daily Capacity (Parcels)
             </label>
             <input
               type="number"
               min={0}
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.daily_capacity ?? ''}
               onChange={(e) => {
                 const val = e.target.value;
@@ -371,7 +371,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
           <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>
@@ -436,13 +436,13 @@ function MergeHubModal({
             <AlertCircle size={14} /> {error}
           </div>
         )}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Transfer all staff roster members and shipments from the source hub to the target hub. The source hub will be soft-deactivated.
         </p>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Source Hub (To Deactivate)</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Source Hub (To Deactivate)</label>
           <select
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm"
             value={sourceId}
             onChange={(e) => setSourceId(e.target.value)}
           >
@@ -455,9 +455,9 @@ function MergeHubModal({
           </select>
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Target Destination Hub</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Target Destination Hub</label>
           <select
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm"
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
           >
@@ -513,34 +513,42 @@ export default function HubsPage() {
   }, [load]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageIntro
-        icon={Building2}
-        title="Hub Management"
-        description="Physical hubs & operations centers — staff rosters, shipments, serviceable pincodes, and throughput capacity."
-        stat={`${hubs.length} hub${hubs.length === 1 ? '' : 's'}`}
-        actions={
-          <>
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
-            {canManage && hubs.length > 1 && (
-              <button onClick={() => setShowMerge(true)} className="btn-outline">
-                <GitMerge size={14} /> Merge Hubs
-              </button>
-            )}
-            {canManage && (
-              <button onClick={() => setShowCreate(true)} className="btn-primary">
-                <Plus size={14} /> New Hub
-              </button>
-            )}
-          </>
-        }
-      />
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            Hub Management
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            Physical hubs & operations centers — staff rosters, shipments, serviceable pincodes, and throughput capacity. {hubs.length} hub{hubs.length === 1 ? '' : 's'}.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="btn-compact" onClick={load}>
+            <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </Button>
+          {canManage && hubs.length > 1 && (
+            <Button variant="outline" className="btn-compact" onClick={() => setShowMerge(true)}>
+              <GitMerge size={14} aria-hidden="true" />
+              Merge Hubs
+            </Button>
+          )}
+          {canManage && (
+            <Button variant="primary" className="btn-compact" onClick={() => setShowCreate(true)}>
+              <Plus size={14} aria-hidden="true" />
+              New Hub
+            </Button>
+          )}
+        </div>
+      </header>
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
-          <AlertCircle size={14} /> {error}
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <AlertCircle size={14} aria-hidden="true" /> {error}
         </div>
       )}
 
@@ -562,21 +570,21 @@ export default function HubsPage() {
             <tbody>
               {hubs.map((hub) => (
                 <tr key={hub.id} onClick={() => router.push(`/hubs/${hub.id}`)} className="is-clickable">
-                  <td className="font-semibold text-slate-800">
+                  <td className="font-semibold text-slate-800 dark:text-white">
                     <div>{hub.name}</div>
                     {hub.pincode && (
-                      <div className="text-[11px] text-slate-400 font-normal">PIN: {hub.pincode}</div>
+                      <div className="text-[11px] text-slate-400 dark:text-slate-500 font-normal">PIN: {hub.pincode}</div>
                     )}
                   </td>
                   <td className="cell-mono">{hub.code || '—'}</td>
-                  <td className="text-slate-500">
+                  <td className="text-slate-500 dark:text-slate-400">
                     {[hub.city, hub.state].filter(Boolean).join(', ') || '—'}
                   </td>
-                  <td className="cell-num text-slate-700 font-semibold">{hub.staff_count ?? 0}</td>
-                  <td className="text-slate-600">
+                  <td className="cell-num text-slate-700 dark:text-slate-300 font-semibold">{hub.staff_count ?? 0}</td>
+                  <td className="text-slate-600 dark:text-slate-300">
                     {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels/day` : '—'}
                   </td>
-                  <td className="text-slate-500 text-xs">
+                  <td className="text-slate-500 dark:text-slate-400 text-xs">
                     {hub.operating_hours || '—'}
                   </td>
                   <td>
@@ -584,7 +592,7 @@ export default function HubsPage() {
                       {hub.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="text-right text-slate-400">
+                  <td className="text-right text-slate-400 dark:text-slate-500">
                     <ChevronRight size={16} />
                   </td>
                 </tr>

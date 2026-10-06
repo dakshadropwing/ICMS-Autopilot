@@ -53,14 +53,14 @@ function MetricCard({
   accent?: string;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-start gap-3.5">
+    <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 shadow-xs flex items-start gap-3.5">
       <div className={`p-2.5 rounded-xl ${accent || 'bg-emerald-50 text-emerald-600'}`}>
         <Icon size={20} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-xl font-extrabold text-slate-900 tracking-tight">{value}</div>
-        <div className="text-xs font-semibold text-slate-500 mt-0.5">{label}</div>
-        {sublabel && <div className="text-[10px] text-slate-400 mt-0.5">{sublabel}</div>}
+        <div className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">{value}</div>
+        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">{label}</div>
+        {sublabel && <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{sublabel}</div>}
       </div>
     </div>
   );
@@ -128,21 +128,21 @@ function AssignStaffModal({
             <AlertCircle size={14} /> {error}
           </div>
         )}
-        <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-          <p className="font-semibold text-slate-800 mb-0.5">1 Hub Per Staff Policy</p>
-          <p className="text-slate-500">
+        <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-white/5 p-2.5 rounded-lg border border-slate-200 dark:border-white/10">
+          <p className="font-semibold text-slate-800 dark:text-white mb-0.5">1 Hub Per Staff Policy</p>
+          <p className="text-slate-500 dark:text-slate-400">
             Field staff and drivers can belong to only one hub at a time. Only unassigned eligible staff are listed below.
           </p>
         </div>
 
         {loadingCandidates ? (
-          <div className="p-6 text-center text-slate-400 text-xs">Loading eligible staff…</div>
+          <div className="p-6 text-center text-slate-400 dark:text-slate-500 text-xs">Loading eligible staff…</div>
         ) : candidates.length === 0 ? (
-          <div className="p-6 text-center text-slate-500 text-xs bg-slate-50 rounded-xl border border-slate-200">
+          <div className="p-6 text-center text-slate-500 dark:text-slate-400 text-xs bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10">
             No unassigned staff available. All registered field executives are currently assigned to hubs, or none exist in your organization.
           </div>
         ) : (
-          <div className="max-h-60 overflow-y-auto space-y-2 border border-slate-200 rounded-xl p-2">
+          <div className="max-h-60 overflow-y-auto space-y-2 border border-slate-200 dark:border-white/10 rounded-xl p-2">
             {candidates.map((c) => {
               const checked = selectedIds.includes(c.id);
               return (
@@ -152,22 +152,22 @@ function AssignStaffModal({
                   className={`p-2.5 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-colors ${
                     checked
                       ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950 font-medium'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      : 'bg-white dark:bg-[var(--bg-card)] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5'
                   }`}
                 >
                   <div>
-                    <div className="font-semibold text-slate-900">{c.full_name || c.email}</div>
-                    <div className="text-[11px] text-slate-500">{c.email}</div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{c.full_name || c.email}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{c.email}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-600">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300">
                       {c.role.replace(/_/g, ' ')}
                     </span>
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => {}}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      className="rounded border-slate-300 dark:border-white/15 text-emerald-600 focus:ring-emerald-500"
                     />
                   </div>
                 </div>
@@ -176,8 +176,8 @@ function AssignStaffModal({
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-          <div className="text-xs text-slate-500">
+        <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             {selectedIds.length} staff selected
           </div>
           <div className="flex items-center gap-2">
@@ -270,18 +270,18 @@ function CreateStaffModal({
           </div>
         )}
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Full Name *</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Full Name *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.full_name}
             onChange={(e) => setForm({ ...form, full_name: e.target.value })}
             placeholder="Karthik Raman"
           />
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Email *</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Email *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             placeholder="rider@uniex.in"
@@ -289,18 +289,18 @@ function CreateStaffModal({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone *</label>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Phone *</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
               placeholder="+91 98765 43210"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Role *</label>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Role *</label>
             <select
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value })}
             >
@@ -313,10 +313,10 @@ function CreateStaffModal({
           </div>
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Password *</label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Password *</label>
           <input
             type="password"
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             placeholder="Min 8 characters, 1 uppercase, 1 digit"
@@ -405,13 +405,13 @@ function AssignShipmentsModal({
         )}
         <div className="flex items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-2.5 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
               placeholder="Search by Booking #, AWB, sender or receiver…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
           <button
@@ -423,13 +423,13 @@ function AssignShipmentsModal({
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-slate-400 text-xs">Loading available shipments…</div>
+          <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">Loading available shipments…</div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl">
+          <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs bg-slate-50 dark:bg-white/5 rounded-xl">
             No unassigned shipments available to assign.
           </div>
         ) : (
-          <div className="max-h-72 overflow-y-auto space-y-2 border border-slate-200 rounded-xl p-2">
+          <div className="max-h-72 overflow-y-auto space-y-2 border border-slate-200 dark:border-white/10 rounded-xl p-2">
             {filtered.map((s) => {
               const checked = selectedIds.includes(s.id);
               return (
@@ -439,33 +439,33 @@ function AssignShipmentsModal({
                   className={`p-3 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-colors ${
                     checked
                       ? 'bg-emerald-50/70 border-emerald-300'
-                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                      : 'bg-white dark:bg-[var(--bg-card)] border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center gap-2 font-mono font-bold text-slate-900">
+                    <div className="flex items-center gap-2 font-mono font-bold text-slate-900 dark:text-white">
                       <span>{s.booking_number}</span>
                       {s.awb_number && (
-                        <span className="text-[10px] text-slate-500">AWB: {s.awb_number}</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">AWB: {s.awb_number}</span>
                       )}
                       <span className="badge badge-gray !text-[9px] uppercase">{s.status}</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {s.sender_name} ({s.sender_city || 'Origin'}) → {s.receiver_name} ({s.receiver_country})
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <div className="font-semibold text-slate-800">
+                      <div className="font-semibold text-slate-800 dark:text-white">
                         ₹{s.total_price?.toLocaleString('en-IN') || 0}
                       </div>
-                      <div className="text-[10px] text-slate-400">{s.actual_weight || 0} kg</div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500">{s.actual_weight || 0} kg</div>
                     </div>
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => {}}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      className="rounded border-slate-300 dark:border-white/15 text-emerald-600 focus:ring-emerald-500"
                     />
                   </div>
                 </div>
@@ -474,8 +474,8 @@ function AssignShipmentsModal({
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-          <div className="text-xs text-slate-500">
+        <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             {selectedIds.length} shipment{selectedIds.length === 1 ? '' : 's'} selected
           </div>
           <div className="flex items-center gap-2">
@@ -656,14 +656,14 @@ export default function HubWorkspace({
 
       {/* Metadata / Specs & Capacity Info */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <Gauge size={13} className="text-slate-500" /> Daily Capacity
+        <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 shadow-xs">
+          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1 flex items-center gap-1.5">
+            <Gauge size={13} className="text-slate-500 dark:text-slate-400" /> Daily Capacity
           </div>
-          <div className="text-base font-extrabold text-slate-900 mt-1">
+          <div className="text-base font-extrabold text-slate-900 dark:text-white mt-1">
             {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} parcels / day` : 'Unlimited / Not set'}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
             Utilization:{' '}
             {hub.daily_capacity
               ? `${Math.round(((stats?.in_hub_count ?? 0) / hub.daily_capacity) * 100)}% active`
@@ -671,30 +671,30 @@ export default function HubWorkspace({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <Clock size={13} className="text-slate-500" /> Operating Hours
+        <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 shadow-xs">
+          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1 flex items-center gap-1.5">
+            <Clock size={13} className="text-slate-500 dark:text-slate-400" /> Operating Hours
           </div>
-          <div className="text-base font-extrabold text-slate-900 mt-1">
+          <div className="text-base font-extrabold text-slate-900 dark:text-white mt-1">
             {hub.operating_hours || '08:00 AM - 08:00 PM'}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
             <Phone size={11} /> {hub.phone || 'No phone recorded'}
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
-            <MapPin size={13} className="text-slate-500" /> Serviceable Pincodes ({serviceablePincodesList.length})
+        <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 shadow-xs">
+          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1 flex items-center gap-1.5">
+            <MapPin size={13} className="text-slate-500 dark:text-slate-400" /> Serviceable Pincodes ({serviceablePincodesList.length})
           </div>
           {serviceablePincodesList.length === 0 ? (
-            <div className="text-xs text-slate-400 mt-1">Covers default district ({hub.city || 'Regional'})</div>
+            <div className="text-xs text-slate-400 dark:text-slate-500 mt-1">Covers default district ({hub.city || 'Regional'})</div>
           ) : (
             <div className="flex flex-wrap gap-1.5 mt-2 max-h-16 overflow-y-auto">
               {serviceablePincodesList.map((pin) => (
                 <span
                   key={pin}
-                  className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-mono font-semibold"
+                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 text-[11px] font-mono font-semibold"
                 >
                   {pin}
                 </span>
@@ -708,7 +708,7 @@ export default function HubWorkspace({
       <div className="table-card">
         <div className="table-card__toolbar flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-800">
+            <h2 className="text-sm font-bold text-slate-800 dark:text-white">
               Staff & Rider Roster ({hub.staff.length})
             </h2>
             {selectedStaffIds.length > 0 && (
@@ -755,7 +755,7 @@ export default function HubWorkspace({
                         hub.staff.length > 0 && selectedStaffIds.length === hub.staff.length
                       }
                       onChange={selectAllStaff}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      className="rounded border-slate-300 dark:border-white/15 text-emerald-600 focus:ring-emerald-500"
                     />
                   </th>
                 )}
@@ -781,18 +781,18 @@ export default function HubWorkspace({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleStaffSelect(s.id)}
-                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                          className="rounded border-slate-300 dark:border-white/15 text-emerald-600 focus:ring-emerald-500"
                         />
                       </td>
                     )}
-                    <td className="font-semibold text-slate-800">{s.full_name || '—'}</td>
-                    <td className="text-slate-500 font-mono text-xs">{s.email}</td>
+                    <td className="font-semibold text-slate-800 dark:text-white">{s.full_name || '—'}</td>
+                    <td className="text-slate-500 dark:text-slate-400 font-mono text-xs">{s.email}</td>
                     <td>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
                         {s.role.replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td className="text-slate-500 text-xs">{s.phone || '—'}</td>
+                    <td className="text-slate-500 dark:text-slate-400 text-xs">{s.phone || '—'}</td>
                     <td>
                       <span className={`badge ${s.is_active ? 'badge-green' : 'badge-gray'}`}>
                         {s.is_active ? 'Active' : 'Inactive'}
@@ -828,8 +828,8 @@ export default function HubWorkspace({
       <div className="table-card">
         <div className="table-card__toolbar flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <Package size={16} className="text-slate-500" />
-            <h2 className="text-sm font-bold text-slate-800">
+            <Package size={16} className="text-slate-500 dark:text-slate-400" />
+            <h2 className="text-sm font-bold text-slate-800 dark:text-white">
               Shipments at this Hub ({hub.shipments.length})
             </h2>
           </div>
@@ -844,7 +844,7 @@ export default function HubWorkspace({
         </div>
 
         {/* Filter controls */}
-        <div className="p-3.5 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 bg-slate-50 dark:bg-white/5 border-b border-slate-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 overflow-x-auto">
             {[
               { id: 'all', label: 'All' },
@@ -860,7 +860,7 @@ export default function HubWorkspace({
                 className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                   shipmentStatusTab === tab.id
                     ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 font-medium'
+                    : 'bg-white dark:bg-[var(--bg-card)] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 font-medium'
                 }`}
               >
                 {tab.label}
@@ -869,28 +869,28 @@ export default function HubWorkspace({
           </div>
 
           <div className="relative min-w-[260px]">
-            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+            <Search size={15} className="absolute left-3 top-2.5 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
               placeholder="Search booking #, AWB or customer…"
               value={shipmentSearch}
               onChange={(e) => setShipmentSearch(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-1.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 placeholder:text-slate-400"
+              className="w-full pl-9 pr-3.5 py-1.5 text-sm bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 dark:text-white placeholder:text-slate-400"
             />
           </div>
         </div>
 
         {filteredShipments.length === 0 ? (
           <div className="py-14 px-4 text-center">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mb-3">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 mb-3">
               <Package size={24} />
             </div>
-            <h3 className="text-sm font-semibold text-slate-800 mb-1">
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-white mb-1">
               {hub.shipments.length === 0
                 ? 'No shipments at this hub yet'
                 : 'No shipments match your search filter'}
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               {hub.shipments.length === 0
                 ? 'Shipments routed or inwarded to this operations center will appear here. Click "Assign Shipments" above to attach shipments or use Hub Inward.'
                 : 'Try adjusting your search query or selecting a different status filter above.'}
@@ -913,18 +913,18 @@ export default function HubWorkspace({
                 {filteredShipments.map((s: any) => (
                   <tr key={s.id}>
                     <td>
-                      <div className="font-bold text-slate-900 text-sm tracking-tight font-sans">
+                      <div className="font-bold text-slate-900 dark:text-white text-sm tracking-tight font-sans">
                         {s.awb_number || s.booking_number}
                       </div>
                       {s.awb_number && s.booking_number && s.awb_number !== s.booking_number && (
-                        <div className="text-xs text-slate-500 font-mono mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                           Ref: {s.booking_number}
                         </div>
                       )}
                     </td>
                     <td>
-                      <div className="font-semibold text-slate-800 text-sm">{s.sender_name}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">
+                      <div className="font-semibold text-slate-800 dark:text-white text-sm">{s.sender_name}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {s.sender_city || 'Origin'} → {s.receiver_city || s.receiver_country}
                       </div>
                     </td>
@@ -933,10 +933,10 @@ export default function HubWorkspace({
                         {s.status?.replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td className="text-slate-700 text-sm font-medium tabular-nums">
+                    <td className="text-slate-700 dark:text-slate-300 text-sm font-medium tabular-nums">
                       {s.actual_weight ? `${s.actual_weight} kg` : '—'}
                     </td>
-                    <td className="text-slate-900 font-bold text-sm tabular-nums">
+                    <td className="text-slate-900 dark:text-white font-bold text-sm tabular-nums">
                       ₹{s.total_price?.toLocaleString('en-IN') || 0}
                     </td>
                     <td className="text-right">

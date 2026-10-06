@@ -2,19 +2,23 @@
 
 import React, { useState, useEffect } from 'react';
 import { financeApi, FinanceDashboard } from '@/lib/api';
-import { 
-  TrendingUp, 
-  DollarSign, 
+import {
+  TrendingUp,
+  DollarSign,
   AlertTriangle,
   Receipt,
   CreditCard,
   Percent,
   Clock,
-  LayoutDashboard,
-  CheckCircle2
+  CheckCircle2,
+  ArrowUpRight,
 } from 'lucide-react';
-import PageIntro from '../PageIntro';
 import Link from 'next/link';
+import { Button } from '@uniex/shared-ui';
+import { IconChip, Avatar } from '../crm/CrmDashboardPanels';
+import { relativeDay } from '../crm/crmMetrics';
+
+const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 export default function FinanceDashboardSection() {
   const [data, setData] = useState<FinanceDashboard | null>(null);
@@ -40,7 +44,7 @@ export default function FinanceDashboardSection() {
 
   if (loading) {
     return (
-      <div className="p-10 flex flex-col items-center justify-center text-slate-400 space-y-4">
+      <div className="p-10 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 space-y-4">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
         <p className="text-sm font-medium">Loading financial metrics...</p>
       </div>
@@ -49,7 +53,7 @@ export default function FinanceDashboardSection() {
 
   if (error || !data) {
     return (
-      <div className="p-6 bg-red-50 text-red-700 rounded-2xl border border-red-200">
+      <div className="p-6 bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 rounded-2xl border border-red-200 dark:border-red-500/30">
         <AlertTriangle className="w-5 h-5 mb-2" />
         <h3 className="font-bold">Dashboard Error</h3>
         <p className="text-sm">{error}</p>
@@ -65,233 +69,241 @@ export default function FinanceDashboardSection() {
   });
 
   return (
-    <div className="max-w-[1400px] mx-auto flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <PageIntro
-        icon={LayoutDashboard}
-        title="Finance Overview"
-        description="High-level financial KPIs, recent transactions, and partner margin alerts. Click KPI cards to filter transactions."
-        stat="Real-time"
-      />
-
-      {/* KPI Stats Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <button
-          type="button"
-          onClick={() => setInvoiceStatusFilter(prev => prev === 'paid' ? 'all' : 'paid')}
-          className={`stat-card stat-card--emerald text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
-            invoiceStatusFilter === 'paid'
-              ? 'ring-2 ring-emerald-600 shadow-md bg-emerald-50/60 border-emerald-500'
-              : 'hover:border-slate-300'
-          }`}
-        >
-          {invoiceStatusFilter === 'paid' && (
-            <div className="absolute top-3 right-3 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
-              Filtered
-            </div>
-          )}
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl">
-              <DollarSign size={20} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Revenue</p>
-              <h3 className="text-2xl font-black text-slate-900">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>From delivered & transit shipments</span>
-            <span className="text-[10px] text-slate-400">↳ filter paid</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setInvoiceStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
-          className={`stat-card stat-card--amber text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
-            invoiceStatusFilter === 'pending'
-              ? 'ring-2 ring-amber-500 shadow-md bg-amber-50/60 border-amber-500'
-              : 'hover:border-slate-300'
-          }`}
-        >
-          {invoiceStatusFilter === 'pending' && (
-            <div className="absolute top-3 right-3 bg-amber-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
-              Filtered
-            </div>
-          )}
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl">
-              <Clock size={20} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Receivables</p>
-              <h3 className="text-2xl font-black text-slate-900">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Unpaid invoices & pending cash</span>
-            <span className="text-[10px] text-slate-400">↳ filter pending</span>
-          </div>
-        </button>
-
-        <div className="stat-card stat-card--indigo">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl">
-              <Percent size={20} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gross Margin</p>
-              <h3 className="text-2xl font-black text-slate-900">{data.gross_margin_percentage.toFixed(1)}%</h3>
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 font-medium">Overall system profitability</p>
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            Finance Overview
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            High-level financial KPIs, recent transactions, and partner margin alerts. Click KPI cards to filter transactions.
+          </p>
         </div>
+      </header>
 
-        <div className="stat-card stat-card--rose">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 rounded-xl">
-              <TrendingUp size={20} />
+      {/* KPI strip — featured revenue tile anchors the row, matching the CRM/Operations dashboard pattern */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)] relative">
+            <button
+              type="button"
+              onClick={() => setInvoiceStatusFilter(prev => prev === 'paid' ? 'all' : 'paid')}
+              title="Filter paid invoices"
+              className="flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-4 text-left transition-colors bg-gradient-to-br from-amber-800 to-amber-700 hover:brightness-110 focus-visible:relative focus-visible:z-10"
+            >
+              {invoiceStatusFilter === 'paid' && (
+                <span className="absolute top-3 right-3 bg-white/20 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                  Filtered
+                </span>
+              )}
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Revenue</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <DollarSign size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {inr(data.total_revenue)}
+              </span>
+              <span className="mt-2 flex items-center justify-between gap-2 text-xs font-medium text-white/80">
+                <span>From delivered & transit shipments</span>
+                <span className="text-[10px]">↳ filter paid</span>
+              </span>
+            </button>
+          </li>
+
+          <li className="bg-[var(--bg-card)] relative">
+            <button
+              type="button"
+              onClick={() => setInvoiceStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+              title="Filter pending receivables"
+              className="flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-4 text-left transition-colors bg-sky-50 dark:bg-sky-500/10 hover:brightness-95 dark:hover:brightness-125 focus-visible:relative focus-visible:z-10"
+            >
+              {invoiceStatusFilter === 'pending' && (
+                <span className="absolute top-3 right-3 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                  Filtered
+                </span>
+              )}
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Pending Receivables</span>
+                <IconChip icon={Clock} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {inr(data.pending_receivables)}
+              </span>
+              <span className="mt-2 flex items-center justify-between gap-2 text-xs font-medium text-sky-700 dark:text-sky-300">
+                <span>Unpaid invoices & pending cash</span>
+                <span className="text-[10px] text-[var(--text-muted)]">↳ filter pending</span>
+              </span>
+            </button>
+          </li>
+
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-indigo-50 dark:bg-indigo-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Gross Margin</span>
+                <IconChip icon={Percent} tone="indigo" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {data.gross_margin_percentage.toFixed(1)}%
+              </span>
+              <span className="mt-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">Overall system profitability</span>
             </div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Carrier Cost</p>
-              <h3 className="text-2xl font-black text-slate-900">₹{data.carrier_cost_accrued.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+          </li>
+
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-rose-50 dark:bg-rose-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Carrier Cost</span>
+                <IconChip icon={TrendingUp} tone="rose" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {inr(data.carrier_cost_accrued)}
+              </span>
+              <span className="mt-2 text-xs font-medium text-rose-700 dark:text-rose-300">Base costs + surcharges accrued</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 font-medium">Base costs + surcharges accrued</p>
-        </div>
+          </li>
+        </ul>
       </div>
 
       {/* Bento Grid layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left Column: Invoices & Alerts */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="card p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-              <div className="flex items-center gap-2 text-slate-800">
-                <Receipt className="w-5 h-5 text-[var(--brand-hover)]" />
-                <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
-                {invoiceStatusFilter !== 'all' && (
-                  <span className="ml-2 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)] text-white text-[11px] font-bold flex items-center gap-1">
-                    <span>{invoiceStatusFilter.toUpperCase()}</span>
-                    <button onClick={() => setInvoiceStatusFilter('all')} className="hover:opacity-80">✕</button>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                {invoiceStatusFilter !== 'all' && (
-                  <button
-                    onClick={() => setInvoiceStatusFilter('all')}
-                    className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline"
-                  >
-                    Clear Filter
-                  </button>
-                )}
-                <Link href="/invoices" className="text-xs font-bold text-[var(--brand-hover)] hover:text-[var(--brand-hover)] transition-colors">
-                  View All →
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-4 @5xl:grid-cols-3">
+
+          {/* Left Column: Invoices & Alerts */}
+          <div className="@5xl:col-span-2 flex flex-col gap-4">
+            <section className="@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+              <header className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-amber-50 dark:bg-amber-500/10 border-amber-100 dark:border-amber-400/15">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <IconChip icon={Receipt} tone="amber" />
+                  <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Recent Invoices</h2>
+                  {invoiceStatusFilter !== 'all' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      {invoiceStatusFilter.toUpperCase()}
+                      <button onClick={() => setInvoiceStatusFilter('all')} className="hover:opacity-80" aria-label="Clear filter">✕</button>
+                    </span>
+                  )}
+                </div>
+                <Link href="/invoices" className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md text-[13px] font-medium text-[var(--brand-hover)] hover:underline dark:text-emerald-300">
+                  View all <ArrowUpRight size={14} aria-hidden="true" />
                 </Link>
-              </div>
-            </div>
-            
-            {filteredInvoices.length === 0 ? (
-              <p className="text-sm text-slate-500 italic py-4 text-center">
-                No invoices match the selected filter.
-                <button onClick={() => setInvoiceStatusFilter('all')} className="ml-2 text-xs text-[var(--brand-hover)] font-bold underline">
-                  Show All
-                </button>
-              </p>
-            ) : (
-              <div className="table-card overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase font-bold tracking-wider border-b border-slate-100">
-                    <tr>
-                      <th className="px-4 py-3">Invoice #</th>
-                      <th className="px-4 py-3">Customer</th>
-                      <th className="px-4 py-3">Amount</th>
-                      <th className="px-4 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-50">
+              </header>
+              <div className="flex-1 px-4 pb-4">
+                {filteredInvoices.length === 0 ? (
+                  <div className="flex items-start gap-3 rounded-lg p-3 mt-3 bg-amber-50 dark:bg-amber-500/10">
+                    <IconChip icon={Receipt} tone="amber" size="lg" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[var(--text-primary)]">No invoices match the selected filter</p>
+                      <p className="mt-0.5 text-[13px] text-[var(--text-subtle)]">Try clearing the filter to see all recent invoices.</p>
+                      <Button variant="outline" className="btn-compact mt-3" onClick={() => setInvoiceStatusFilter('all')}>
+                        Show all
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <ul className="mt-3 divide-y divide-[var(--border-soft)]">
                     {filteredInvoices.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-4 py-3 font-mono font-medium text-slate-700">{inv.invoice_number}</td>
-                        <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>
-                        <td className="px-4 py-3 font-bold text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</td>
-                        <td className="px-4 py-3">
-                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'}`}>
+                      <li key={inv.id} className="flex items-center gap-3 py-2.5">
+                        <Avatar name={inv.customer_name} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-[var(--text-primary)]">{inv.customer_name}</p>
+                          <p className="font-mono text-xs text-[var(--text-subtle)]">{inv.invoice_number} · {relativeDay(inv.created_at)}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">{inr(inv.amount)}</p>
+                          <span className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
+                            inv.status === 'paid'
+                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30'
+                              : 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30'
+                          }`}>
                             {inv.status}
                           </span>
-                        </td>
-                      </tr>
+                        </div>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
+                  </ul>
+                )}
               </div>
+            </section>
+
+            {data.alerts.length > 0 && (
+              <section className="@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+                <header className="flex min-h-[3.5rem] items-center gap-2.5 rounded-t-xl border-b px-4 bg-rose-50 dark:bg-rose-500/10 border-rose-100 dark:border-rose-400/15">
+                  <IconChip icon={AlertTriangle} tone="rose" />
+                  <h2 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Partner Margin Alerts</h2>
+                  <span className="ml-auto rounded-full bg-rose-100 dark:bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                    {data.alerts.length}
+                  </span>
+                </header>
+                <div className="flex-1 px-4 pb-4">
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {data.alerts.map((alert, idx) => (
+                      <li key={idx} className="flex items-center justify-between gap-3 rounded-lg border border-rose-100 dark:border-rose-400/15 bg-rose-50/60 dark:bg-rose-500/5 px-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-[var(--text-primary)]">{alert.name} <span className="text-[var(--text-muted)] font-normal">({alert.code})</span></p>
+                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{alert.issue}</p>
+                        </div>
+                        <Link
+                          href="/delivery-partners"
+                          className="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-bold uppercase text-white hover:bg-rose-700 transition-colors"
+                        >
+                          Fix
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
             )}
           </div>
 
-          {data.alerts.length > 0 && (
-            <div className="card p-6 border border-rose-100 bg-rose-50/30">
-              <div className="flex items-center gap-2 text-rose-800 mb-4">
-                <AlertTriangle className="w-5 h-5" />
-                <h2 className="text-sm font-black uppercase tracking-wide">Partner Margin Alerts</h2>
+          {/* Right Column: Payments */}
+          <section className="@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+            <header className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-400/15">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <IconChip icon={CreditCard} tone="brand" />
+                <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Inbound Payments</h2>
               </div>
-              <div className="space-y-3">
-                {data.alerts.map((alert, idx) => (
-                  <div key={idx} className="premium-bezel flex items-center justify-between p-3">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{alert.name} ({alert.code})</p>
-                      <p className="text-xs text-rose-600 font-medium">{alert.issue}</p>
-                    </div>
-                    <Link href="/delivery-partners" className="text-[10px] font-bold uppercase px-3 py-1.5 bg-rose-100 text-rose-700 rounded-lg hover:bg-rose-200 transition-colors">
-                      Fix
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right Column: Payments */}
-        <div className="space-y-6">
-          <div className="card p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2 text-slate-800">
-                <CreditCard className="w-5 h-5 text-emerald-500" />
-                <h2 className="text-sm font-black uppercase tracking-wide">Inbound Payments</h2>
-              </div>
-              <Link href="/payments" className="text-xs font-bold text-emerald-600 hover:text-emerald-800 transition-colors">
-                All →
+              <Link href="/payments" className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md text-[13px] font-medium text-[var(--brand-hover)] hover:underline dark:text-emerald-300">
+                All <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
-            </div>
-
-            {data.recent_payments.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">No recent payments.</p>
-            ) : (
-              <div className="space-y-3">
-                {data.recent_payments.map((pay) => (
-                  <div key={pay.id} className="premium-bezel flex items-center justify-between p-3 bg-slate-50/50 hover: hover: transition-all">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{pay.customer_name || 'Walk-in'}</p>
-                      <p className="text-[10px] font-mono text-slate-500 mt-0.5">{pay.transaction_ref}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-black text-emerald-600">+₹{pay.amount.toLocaleString('en-IN')}</p>
-                      {pay.is_reconciled ? (
-                        <span className="flex items-center justify-end gap-1 text-[9px] font-bold text-emerald-600 uppercase mt-1">
-                          <CheckCircle2 className="w-3 h-3" /> Reconciled
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-bold text-[var(--brand-hover)] uppercase mt-1 block">Pending Recon</span>
-                      )}
-                    </div>
+            </header>
+            <div className="flex-1 px-4 pb-4">
+              {data.recent_payments.length === 0 ? (
+                <div className="flex items-start gap-3 rounded-lg p-3 mt-3 bg-emerald-50 dark:bg-emerald-500/10">
+                  <IconChip icon={CreditCard} tone="brand" size="lg" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--text-primary)]">No recent payments</p>
+                    <p className="mt-0.5 text-[13px] text-[var(--text-subtle)]">Inbound payments will appear here as they're collected.</p>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+                </div>
+              ) : (
+                <ul className="mt-3 flex flex-col gap-2">
+                  {data.recent_payments.map((pay) => (
+                    <li key={pay.id} className="flex items-center gap-3 rounded-lg bg-[var(--bg-hover)] px-3 py-2.5">
+                      <Avatar name={pay.customer_name || 'Walk-in'} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-[var(--text-primary)]">{pay.customer_name || 'Walk-in'}</p>
+                        <p className="font-mono text-[11px] text-[var(--text-subtle)]">{pay.transaction_ref} · {relativeDay(pay.collected_at)}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">+{inr(pay.amount)}</p>
+                        {pay.is_reconciled ? (
+                          <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase mt-0.5">
+                            <CheckCircle2 className="w-3 h-3" /> Reconciled
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold text-[var(--brand-hover)] dark:text-emerald-300 uppercase mt-0.5 block">Pending recon</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
 
+        </div>
       </div>
     </div>
   );

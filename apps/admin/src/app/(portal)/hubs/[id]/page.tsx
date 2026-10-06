@@ -22,7 +22,7 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
-import PageIntro from '../../components/PageIntro';
+import { Button } from '@uniex/shared-ui';
 import PortalModal from '../../components/PortalModal';
 import HubWorkspace from '@/components/hub/HubWorkspace';
 
@@ -419,46 +419,54 @@ export default function HubDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
       <button
         onClick={() => router.push('/hubs')}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 cursor-pointer w-fit"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer w-fit"
       >
         <ArrowLeft size={14} /> All Hubs
       </button>
 
-      <PageIntro
-        icon={Building2}
-        title={hub.name}
-        description={[hub.address, hub.city, hub.state].filter(Boolean).join(', ') || 'No address on file'}
-        stat={hub.is_active ? 'Active Hub' : 'Inactive Hub'}
-        actions={
-          <>
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
-            {canManageHub && (
-              <>
-                <button onClick={() => setShowEdit(true)} className="btn-outline">
-                  <Pencil size={14} /> Edit Hub
-                </button>
-                <button
-                  onClick={toggleActive}
-                  disabled={togglingActive}
-                  className={hub.is_active ? 'btn-danger' : 'btn-primary'}
-                >
-                  {hub.is_active ? <PowerOff size={14} /> : <Power size={14} />}
-                  {hub.is_active ? 'Deactivate' : 'Activate'}
-                </button>
-              </>
-            )}
-          </>
-        }
-      />
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            {hub.name}
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            {[hub.address, hub.city, hub.state].filter(Boolean).join(', ') || 'No address on file'} · {hub.is_active ? 'Active Hub' : 'Inactive Hub'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="btn-compact" onClick={load}>
+            <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </Button>
+          {canManageHub && (
+            <>
+              <Button variant="outline" className="btn-compact" onClick={() => setShowEdit(true)}>
+                <Pencil size={14} aria-hidden="true" />
+                Edit Hub
+              </Button>
+              <Button
+                variant={hub.is_active ? 'danger' : 'primary'}
+                className="btn-compact"
+                onClick={toggleActive}
+                disabled={togglingActive}
+              >
+                {hub.is_active ? <PowerOff size={14} aria-hidden="true" /> : <Power size={14} aria-hidden="true" />}
+                {hub.is_active ? 'Deactivate' : 'Activate'}
+              </Button>
+            </>
+          )}
+        </div>
+      </header>
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
-          <AlertCircle size={14} /> {error}
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <AlertCircle size={14} aria-hidden="true" /> {error}
         </div>
       )}
 

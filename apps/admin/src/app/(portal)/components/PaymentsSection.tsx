@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminApi, ShipmentAdminOut } from '@/lib/api';
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertCircle, RefreshCw, XCircle, ArrowUpDown, ArrowUp, ArrowDown, X, Filter } from 'lucide-react';
-import PageIntro from './PageIntro';
+import { Button } from '@uniex/shared-ui';
 
 type PayStatus = 'all' | 'paid' | 'pending' | 'failed';
 type SortKey = 'booking_number' | 'sender_name' | 'created_at' | 'payment_id' | 'payment_mode' | 'total_price' | '_payStatus';
@@ -201,24 +201,29 @@ export default function PaymentsSection() {
   ];
 
   const renderSortIcon = (key: SortKey) => {
-    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
+    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 dark:text-slate-500 opacity-60 group-hover:opacity-100" />;
     return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Header */}
-      <PageIntro
-        icon={DollarSign}
-        title="Payments"
-        description="Payment status, transaction references, and revenue overview"
-        stat={failedCount > 0 ? `${failedCount} failed` : undefined}
-        actions={
-          <button onClick={fetchShipments} className="btn-outline">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-          </button>
-        }
-      />
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            Payments
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            Payment status, transaction references, and revenue overview.
+            {failedCount > 0 && ` ${failedCount} failed.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="btn-compact" onClick={fetchShipments}>
+            <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </Button>
+        </div>
+      </header>
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -229,8 +234,8 @@ export default function PaymentsSection() {
                 <c.icon size={18} />
               </div>
               <div>
-                <div className="text-2xl font-extrabold text-gray-900 tabular-nums">{loading ? '—' : c.value}</div>
-                <div className="text-xs font-medium text-gray-500">{c.label}</div>
+                <div className="text-2xl font-extrabold text-gray-900 dark:text-white tabular-nums">{loading ? '—' : c.value}</div>
+                <div className="text-xs font-medium text-gray-500 dark:text-slate-400">{c.label}</div>
               </div>
             </div>
           </div>
@@ -242,13 +247,13 @@ export default function PaymentsSection() {
         {/* Toolbar */}
         <div className="table-card__toolbar flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" size={15} />
             <input
               type="text"
               placeholder="Search booking, customer, ref..."
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+              className="w-full pl-9 pr-4 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
             />
           </div>
           <div className="flex items-center gap-1.5">
@@ -266,63 +271,63 @@ export default function PaymentsSection() {
 
         {/* Active Filter Chips */}
         {activeFilterCount > 0 && (
-          <div className="px-5 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="px-5 py-2.5 bg-gray-50 dark:bg-white/5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-gray-500 flex items-center gap-1">
+              <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
                 <Filter size={12} /> Active Filters ({activeFilterCount}):
               </span>
               {globalSearch && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Search: "{globalSearch}"
-                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {payFilter !== 'all' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Status: {payFilter}
-                  <button onClick={() => setPayFilter('all')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setPayFilter('all')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.booking && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Booking: "{colFilters.booking}"
-                  <button onClick={() => setColFilters(f => ({ ...f, booking: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, booking: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.customer && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Customer: "{colFilters.customer}"
-                  <button onClick={() => setColFilters(f => ({ ...f, customer: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, customer: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.date && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Date: "{colFilters.date}"
-                  <button onClick={() => setColFilters(f => ({ ...f, date: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, date: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.ref && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Ref: "{colFilters.ref}"
-                  <button onClick={() => setColFilters(f => ({ ...f, ref: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, ref: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.mode && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Mode: "{colFilters.mode}"
-                  <button onClick={() => setColFilters(f => ({ ...f, mode: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, mode: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.amount && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Amount: "{colFilters.amount}"
-                  <button onClick={() => setColFilters(f => ({ ...f, amount: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, amount: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.status && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Status: "{colFilters.status}"
-                  <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
             </div>
@@ -344,7 +349,7 @@ export default function PaymentsSection() {
 
         {/* Table */}
         {loading ? (
-          <div className="p-10 flex justify-center text-gray-400"><Loader2 className="animate-spin" size={22} /></div>
+          <div className="p-10 flex justify-center text-gray-400 dark:text-slate-500"><Loader2 className="animate-spin" size={22} /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table">
@@ -394,14 +399,14 @@ export default function PaymentsSection() {
                   </th>
                 </tr>
                 {/* Column Filters Row */}
-                <tr className="bg-gray-50/70 border-t border-b border-gray-200">
+                <tr className="bg-gray-50/70 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
                   <td className="p-1.5">
                     <input
                       type="text"
                       placeholder="Filter booking..."
                       value={colFilters.booking}
                       onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -410,7 +415,7 @@ export default function PaymentsSection() {
                       placeholder="Filter customer..."
                       value={colFilters.customer}
                       onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -419,7 +424,7 @@ export default function PaymentsSection() {
                       placeholder="Filter date..."
                       value={colFilters.date}
                       onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -428,7 +433,7 @@ export default function PaymentsSection() {
                       placeholder="Filter txn ref..."
                       value={colFilters.ref}
                       onChange={e => setColFilters(f => ({ ...f, ref: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -437,7 +442,7 @@ export default function PaymentsSection() {
                       placeholder="Filter mode..."
                       value={colFilters.mode}
                       onChange={e => setColFilters(f => ({ ...f, mode: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5 text-right">
@@ -446,7 +451,7 @@ export default function PaymentsSection() {
                       placeholder="Filter amount..."
                       value={colFilters.amount}
                       onChange={e => setColFilters(f => ({ ...f, amount: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none text-right"
+                      className="w-full px-2 py-1 border border-gray-200 dark:border-white/10 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none text-right"
                     />
                   </td>
                   <td className="p-1.5">
@@ -455,7 +460,7 @@ export default function PaymentsSection() {
                       placeholder="Filter status..."
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                 </tr>
@@ -468,16 +473,16 @@ export default function PaymentsSection() {
                     <tr key={s.id}>
                       <td className="cell-mono whitespace-nowrap">{s.booking_number}</td>
                       <td>
-                        <div className="font-semibold text-gray-900 text-sm">{s.sender_name}</div>
+                        <div className="font-semibold text-gray-900 dark:text-white text-sm">{s.sender_name}</div>
                         <div className="cell-sub">{s.user_email || 'Guest'}</div>
                       </td>
-                      <td className="text-xs text-gray-500 whitespace-nowrap">
+                      <td className="text-xs text-gray-500 dark:text-slate-400 whitespace-nowrap">
                         {new Date(s.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                       </td>
-                      <td className="text-xs font-mono text-gray-500 max-w-[140px] truncate">
+                      <td className="text-xs font-mono text-gray-500 dark:text-slate-400 max-w-[140px] truncate">
                         {s.payment_id || s.razorpay_order_id || s.payment_reference || '—'}
                       </td>
-                      <td className="text-xs font-semibold uppercase text-gray-500">
+                      <td className="text-xs font-semibold uppercase text-gray-500 dark:text-slate-400">
                         {s.payment_mode ? s.payment_mode.replace('_', ' ') : 'Online'}
                       </td>
                       <td className="cell-num pr-4 font-bold">{fmtCurr(s.total_price || 0)}</td>
@@ -491,7 +496,7 @@ export default function PaymentsSection() {
                 })}
                 {sorted.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-gray-400 font-medium">
+                    <td colSpan={7} className="px-6 py-10 text-center text-gray-400 dark:text-slate-500 font-medium">
                       No payments match the selected criteria
                     </td>
                   </tr>
@@ -505,7 +510,7 @@ export default function PaymentsSection() {
         {!loading && sorted.length > 0 && (
           <div className="table-card__footer">
             <span>Showing {sorted.length} of {shipments.length} payment records</span>
-            <span className="text-xs font-semibold text-gray-600">
+            <span className="text-xs font-semibold text-gray-600 dark:text-slate-400">
               Filtered Revenue Total: {fmtCurr(sorted.reduce((a, s) => a + (s.total_price || 0), 0))}
             </span>
           </div>

@@ -90,7 +90,7 @@ export default function PortalModal({
   if (!mounted || typeof document === 'undefined' || !isOpen) return null;
 
   return createPortal(
-    <div data-app-theme={compact ? appTheme : undefined} className={`fixed inset-0 z-[100] ${compact ? 'crm-smooth text-[var(--text-primary)]' : ''} ${className}`}>
+    <div data-app-theme={appTheme} className={`fixed inset-0 z-[100] ${compact ? 'crm-smooth text-[var(--text-primary)]' : ''} ${className}`}>
       {/* Backdrop */}
       <div
         className={`fixed inset-0 transition-opacity ${backdropClassName}`}
@@ -103,19 +103,19 @@ export default function PortalModal({
         <div
           role="dialog"
           aria-modal="true"
-          className={`premium-bezel relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto`}
+          className={`crm-smooth premium-bezel relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/5">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-              {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
+              {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
             </div>
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 aria-label="Close modal"
               >
                 <X size={16} />

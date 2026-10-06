@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/zz-quotes-qa'];
+const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/finance', '/invoices', '/payments', '/vendor-bills', '/reports', '/incentives', '/wallet', '/cash-reconciliation', '/my-incentives', '/my-wallet', '/cash-handover', '/zz-quotes-qa'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -179,7 +179,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, []);
   // The sidebar always follows the toggle; the page area only re-themes on routes that have been
   // migrated to the dark palette. Other pages use hard-coded light surfaces and stay light.
-  const appTheme = DARK_READY_ROUTES.includes((pathname ?? '').replace(/\/+$/, '') || '/') ? sidebarTheme : 'light';
+  // A route also matches as a prefix (e.g. '/hubs' covers '/hubs/42') for dynamic [id] pages.
+  const normalizedPath = (pathname ?? '').replace(/\/+$/, '') || '/';
+  const appTheme = DARK_READY_ROUTES.some(
+    (route) => normalizedPath === route || (route !== '/' && normalizedPath.startsWith(route + '/')),
+  )
+    ? sidebarTheme
+    : 'light';
   const toggleSidebarTheme = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const next = sidebarTheme === 'dark' ? 'light' : 'dark';
     const apply = () => {

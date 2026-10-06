@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi, operationsApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
+import { Button } from '@uniex/shared-ui';
 import {
   AlertCircle,
   AlertTriangle,
@@ -2712,93 +2713,97 @@ export function ReportsSection() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageIntro
-        icon={BarChart3}
-        title="Financial Reports"
-        description="Revenue, shipment volume, and performance trends"
-        stat={overview ? `${fmtCurr(overview.total_revenue)} all-time revenue` : undefined}
-        actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* ── Left Side Date Range Filter (From / To) ── */}
-            <div className="premium-bezel flex items-center gap-1.5 px-3 py-1.5 text-xs">
-              <Calendar size={14} className="text-slate-400 shrink-0" />
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">From</span>
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => {
-                    setFromDate(e.target.value);
-                    if (e.target.value && toDate) setIsCustomRange(true);
-                  }}
-                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
-                />
-              </div>
-              <span className="text-slate-300 font-bold">→</span>
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">To</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => {
-                    setToDate(e.target.value);
-                    if (fromDate && e.target.value) setIsCustomRange(true);
-                  }}
-                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
-                />
-              </div>
-              {fromDate && toDate && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCustomRange(true);
-                    load();
-                  }}
-                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
-                >
-                  Apply Range
-                </button>
-              )}
-              {(fromDate || toDate || isCustomRange) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFromDate('');
-                    setToDate('');
-                    setIsCustomRange(false);
-                    setPeriod('30d');
-                  }}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-bold px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors"
-                  title="Clear custom range"
-                >
-                  ✕
-                </button>
-              )}
+    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            Financial Reports
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+            Revenue, shipment volume, and performance trends.
+            {overview && ` ${fmtCurr(overview.total_revenue)} all-time revenue.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* ── Left Side Date Range Filter (From / To) ── */}
+          <div className="premium-bezel flex items-center gap-1.5 px-3 py-1.5 text-xs">
+            <Calendar size={14} className="text-slate-400 dark:text-slate-500 shrink-0" />
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">From</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  if (e.target.value && toDate) setIsCustomRange(true);
+                }}
+                className="text-xs font-semibold text-slate-800 dark:text-white bg-transparent focus:outline-none cursor-pointer"
+              />
             </div>
-
-            {/* ── Preset Period Seg Control ── */}
-            <div className="seg-control">
-              {periods.map(p => (
-                <button
-                  key={p.value}
-                  onClick={() => {
-                    setIsCustomRange(false);
-                    setPeriod(p.value);
-                  }}
-                  className={`seg-control__item ${!isCustomRange && period === p.value ? 'seg-control__item--active' : ''}`}
-                >
-                  {p.label}
-                </button>
-              ))}
+            <span className="text-slate-300 dark:text-slate-400 dark:text-slate-600 font-bold">→</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">To</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  if (fromDate && e.target.value) setIsCustomRange(true);
+                }}
+                className="text-xs font-semibold text-slate-800 dark:text-white bg-transparent focus:outline-none cursor-pointer"
+              />
             </div>
-
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
+            {fromDate && toDate && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCustomRange(true);
+                  load();
+                }}
+                className="ml-1 px-2.5 py-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
+              >
+                Apply Range
+              </button>
+            )}
+            {(fromDate || toDate || isCustomRange) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFromDate('');
+                  setToDate('');
+                  setIsCustomRange(false);
+                  setPeriod('30d');
+                }}
+                className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 font-bold px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5 transition-colors"
+                title="Clear custom range"
+              >
+                ✕
+              </button>
+            )}
           </div>
-        }
-      />
+
+          {/* ── Preset Period Seg Control ── */}
+          <div className="seg-control">
+            {periods.map(p => (
+              <button
+                key={p.value}
+                onClick={() => {
+                  setIsCustomRange(false);
+                  setPeriod(p.value);
+                }}
+                className={`seg-control__item ${!isCustomRange && period === p.value ? 'seg-control__item--active' : ''}`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <Button variant="outline" className="btn-compact" onClick={load}>
+            <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </Button>
+        </div>
+      </header>
 
       {error && (
         <div className="alert alert-error flex items-center gap-2">
@@ -2815,10 +2820,10 @@ export function ReportsSection() {
           {/* Revenue KPIs for Selected Date Range / Period */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="stat-card stat-card--emerald">
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {isCustomRange ? 'Selected Range Revenue' : `${period.toUpperCase()} Period Revenue`}
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
                 {shipmentReport?.total_revenue != null ? fmtCurr(shipmentReport.total_revenue) : (overview ? fmtCurr(overview.total_revenue) : '₹0')}
               </div>
               <div className="text-[11px] text-emerald-700 font-semibold mt-1">
@@ -2827,16 +2832,16 @@ export function ReportsSection() {
             </div>
 
             <div className="stat-card stat-card--sky">
-              <div className="text-xs font-medium text-slate-500 mb-1">Orders / Shipments</div>
-              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Orders / Shipments</div>
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
                 {shipmentReport?.total_count != null ? shipmentReport.total_count : (overview?.total_shipments || 0)}
               </div>
               <div className="text-[11px] text-sky-700 font-semibold mt-1">Booked in selected timeframe</div>
             </div>
 
             <div className="stat-card stat-card--indigo">
-              <div className="text-xs font-medium text-slate-500 mb-1">All-Time Gross Volume</div>
-              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">All-Time Gross Volume</div>
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
                 {overview ? fmtCurr(overview.total_revenue) : '₹0'}
               </div>
               <div className="text-[11px] text-indigo-700 font-semibold mt-1">
@@ -2845,8 +2850,8 @@ export function ReportsSection() {
             </div>
 
             <div className="stat-card stat-card--amber">
-              <div className="text-xs font-medium text-slate-500 mb-1">Top Active Destination</div>
-              <div className="text-2xl font-extrabold text-slate-900 truncate">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Top Active Destination</div>
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white truncate">
                 {shipmentReport?.by_country?.[0]?.country || 'United States'}
               </div>
               <div className="text-[11px] text-amber-700 font-semibold mt-1">
@@ -2861,12 +2866,12 @@ export function ReportsSection() {
               {/* By Country */}
               <div className="table-card">
                 <div className="table-card__toolbar">
-                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                     <Globe size={15} className="text-[var(--brand-hover)]" /> Revenue By Destination
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">No shipments in this selected date range</div>
+                  <div className="p-6 text-center text-gray-400 dark:text-slate-500 text-sm">No shipments in this selected date range</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="data-table">
@@ -2880,7 +2885,7 @@ export function ReportsSection() {
                       <tbody>
                         {shipmentReport.by_country.slice(0, 10).map((r) => (
                           <tr key={r.country}>
-                            <td className="font-medium text-gray-800">{r.country}</td>
+                            <td className="font-medium text-gray-800 dark:text-white">{r.country}</td>
                             <td className="cell-num">{r.count}</td>
                             <td className="cell-num">{fmtCurr(r.revenue)}</td>
                           </tr>
@@ -2894,12 +2899,12 @@ export function ReportsSection() {
               {/* By Courier */}
               <div className="table-card">
                 <div className="table-card__toolbar">
-                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                     <Truck size={15} className="text-[var(--brand-hover)]" /> Revenue By Carrier / Courier
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">No carrier activity in this selected date range</div>
+                  <div className="p-6 text-center text-gray-400 dark:text-slate-500 text-sm">No carrier activity in this selected date range</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="data-table">
@@ -2913,7 +2918,7 @@ export function ReportsSection() {
                       <tbody>
                         {shipmentReport.by_courier.map((r) => (
                           <tr key={r.courier}>
-                            <td className="font-medium text-gray-800">{r.courier}</td>
+                            <td className="font-medium text-gray-800 dark:text-white">{r.courier}</td>
                             <td className="cell-num">{r.count}</td>
                             <td className="cell-num">{fmtCurr(r.revenue)}</td>
                           </tr>
@@ -2930,7 +2935,7 @@ export function ReportsSection() {
           {shipmentReport && shipmentReport.by_status.length > 0 && (
             <div className="table-card">
               <div className="table-card__toolbar">
-                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <BarChart3 size={15} className="text-[var(--brand-hover)]" /> Status Breakdown in Range
                 </h3>
               </div>
@@ -2938,8 +2943,8 @@ export function ReportsSection() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   {shipmentReport.by_status.map((r) => (
                     <div key={r.status} className="stat-card !p-3 text-center">
-                      <div className="text-xl font-extrabold text-gray-900 tabular-nums">{r.count}</div>
-                      <div className="text-xs text-gray-500 capitalize mt-0.5">{r.status.replace(/_/g, ' ')}</div>
+                      <div className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">{r.count}</div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 capitalize mt-0.5">{r.status.replace(/_/g, ' ')}</div>
                     </div>
                   ))}
                 </div>
@@ -2950,10 +2955,10 @@ export function ReportsSection() {
           {/* ── Orders & Transactions in Selected Date Range ── */}
           {shipmentReport?.orders && shipmentReport.orders.length > 0 && (
             <div className="table-card">
-              <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100">
+              <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100 dark:border-white/10">
                 <div className="flex items-center gap-2">
                   <Package size={16} className="text-[var(--brand-hover)]" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Orders in Selected Date Range ({filteredOrders.length})
                   </h3>
                 </div>
@@ -2963,9 +2968,9 @@ export function ReportsSection() {
                     placeholder="Search AWB #, sender, country…"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
+                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
                   />
-                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
                 </div>
               </div>
 
@@ -2987,18 +2992,18 @@ export function ReportsSection() {
                       <tr key={o.id}>
                         <td className="font-mono font-bold text-[var(--brand-hover)]">{o.booking_number}</td>
                         <td>
-                          <div className="font-semibold text-slate-800">{o.sender_name}</div>
-                          <div className="text-[11px] text-slate-400">{o.sender_city || 'Origin'}</div>
+                          <div className="font-semibold text-slate-800 dark:text-white">{o.sender_name}</div>
+                          <div className="text-[11px] text-slate-400 dark:text-slate-500">{o.sender_city || 'Origin'}</div>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-800">{o.receiver_name}</div>
-                          <div className="text-[11px] text-slate-400">{o.receiver_country}</div>
+                          <div className="font-semibold text-slate-800 dark:text-white">{o.receiver_name}</div>
+                          <div className="text-[11px] text-slate-400 dark:text-slate-500">{o.receiver_country}</div>
                         </td>
-                        <td className="text-slate-600 font-medium">{o.courier_name || 'Standard'}</td>
-                        <td className="text-slate-500 whitespace-nowrap text-xs">
+                        <td className="text-slate-600 dark:text-slate-300 font-medium">{o.courier_name || 'Standard'}</td>
+                        <td className="text-slate-500 dark:text-slate-400 whitespace-nowrap text-xs">
                           {o.created_at ? new Date(o.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                         </td>
-                        <td className="cell-num font-bold text-slate-900">
+                        <td className="cell-num font-bold text-slate-900 dark:text-white">
                           {o.total_price ? fmtCurr(o.total_price) : '₹0'}
                         </td>
                         <td className="text-center">
