@@ -1,4 +1,5 @@
 import type { CRMFollowUp } from "@/lib/api";
+import { localDay, parseCrmDate as followupDate } from "./crmDates";
 
 export type FollowupBucket =
   "all" | "overdue" | "today" | "upcoming" | "completed" | "cancelled";
@@ -18,7 +19,6 @@ export const FOLLOWUP_STATUSES = [
 export const FOLLOWUP_PRIORITIES = ["low", "medium", "high", "urgent"];
 
 export { localDay, parseCrmDate as followupDate } from "./crmDates";
-import { localDay, parseCrmDate as followupDate } from "./crmDates";
 
 export function dueDay(item: CRMFollowUp): string {
   const date = followupDate(item.due_date);

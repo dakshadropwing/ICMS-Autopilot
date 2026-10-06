@@ -125,57 +125,51 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
 
 @router.delete("/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])
 def internal_delete_tenant(tenant_id: int, db: Session = Depends(get_db)):
+    """Deactivate a tenant and lock out its users — NOT a physical delete.
+
+    Shipments alone have 10+ non-cascading foreign keys into them (cash
+    transactions, invoices, incentives, tracking events, POD/NDR records,
+    coupon redemptions, release gates, documents...), and users have 20+
+    more. A hard delete here either raises an unhandled IntegrityError in
+    production (Postgres enforces these FKs; local SQLite dev doesn't,
+    which is why this went unnoticed) or — worse — superadmin-backend
+    swallows that failure and reports "deleted" while every bit of this
+    tenant's data, and every one of its users, stays fully live.
+
+    Deactivating preserves shipment/financial/audit history (needed for
+    billing and compliance anyway) and is immediately effective:
+    get_current_tenant (app/core/tenant.py) hard-blocks any tenant-scoped
+    request once status == "cancelled".
+    """
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if tenant:
-        from app.models.impersonation import ImpersonationCode
-        db.query(ImpersonationCode).filter(ImpersonationCode.tenant_id == tenant_id).delete(synchronize_session=False)
+        tenant.status = "cancelled"
+        tenant.is_active = False
 
         users = db.query(User).filter(User.tenant_id == tenant_id).all()
         user_ids = [u.id for u in users]
+        for u in users:
+            u.is_active = False
+
         if user_ids:
-            try:
-                from app.models.refresh_token import RefreshToken
-                db.query(RefreshToken).filter(RefreshToken.user_id.in_(user_ids)).delete(synchronize_session=False)
-            except Exception:
-                pass
-            try:
-                from app.models.mfa_backup_code import MFABackupCode
-                db.query(MFABackupCode).filter(MFABackupCode.user_id.in_(user_ids)).delete(synchronize_session=False)
-            except Exception:
-                pass
-            try:
-                from app.models.kyc import KYCDocument
-                db.query(KYCDocument).filter(KYCDocument.user_id.in_(user_ids)).delete(synchronize_session=False)
-            except Exception:
-                pass
+            # Revoke refresh tokens so a deactivated user's session cannot
+            # silently mint new access tokens via rotation. Already-issued
+            # access tokens still expire naturally (stateless JWT) — same
+            # as any other deactivation, not specific to this path.
+            from app.models.refresh_token import RefreshToken
+            db.query(RefreshToken).filter(
+                RefreshToken.user_id.in_(user_ids), RefreshToken.revoked_at.is_(None),
+            ).update({"revoked_at": datetime.datetime.utcnow()}, synchronize_session=False)
 
-        try:
-            db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id).update({AuditLog.tenant_id: None}, synchronize_session=False)
-            if user_ids:
-                db.query(AuditLog).filter(AuditLog.actor_id.in_(user_ids)).update({AuditLog.actor_id: None}, synchronize_session=False)
-        except Exception:
-            pass
+        # Single-use exchange codes are ephemeral and security-sensitive —
+        # fine, and good practice, to purge immediately. Nothing else here
+        # (shipments, invoices, KYC docs, support tickets, audit logs) is
+        # touched: it all stays attached to the now-cancelled tenant.
+        from app.models.impersonation import ImpersonationCode
+        db.query(ImpersonationCode).filter(ImpersonationCode.tenant_id == tenant_id).delete(synchronize_session=False)
 
-        try:
-            from app.models.support import SupportTicket
-            db.query(SupportTicket).filter(SupportTicket.tenant_id == tenant_id).delete(synchronize_session=False)
-        except Exception:
-            pass
-        try:
-            from app.models.live_support import PlatformSupportConversation
-            db.query(PlatformSupportConversation).filter(PlatformSupportConversation.tenant_id == tenant_id).delete(synchronize_session=False)
-        except Exception:
-            pass
-        try:
-            from app.models.shipment import Shipment
-            db.query(Shipment).filter(Shipment.tenant_id == tenant_id).delete(synchronize_session=False)
-        except Exception:
-            pass
-
-        db.query(User).filter(User.tenant_id == tenant_id).delete(synchronize_session=False)
-        db.delete(tenant)
         db.commit()
-    return {"ok": True, "tenant_id": tenant_id}
+    return {"ok": True, "tenant_id": tenant_id, "deactivated": bool(tenant)}
 
 
 # ── Impersonation ────────────────────────────────────────────────────────────
