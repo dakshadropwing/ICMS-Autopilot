@@ -484,17 +484,21 @@ export function KpiStrip({
   stats,
   monthly,
   onNavigate,
+  isBlueTone,
 }: {
-  stats: CRMDashboardStats;
+  stats: CRMDashboardStats | { totalLeads: number; qualified: number; converted: number; followupsOverdue: number };
   /** Last six months of real lead activity, or null when the lead list is unavailable. */
   monthly: MonthBucket[] | null;
   onNavigate: (section: string) => void;
+  isBlueTone?: boolean;
 }) {
-  const rate = Number((stats.conversion_rate_pct ?? 0).toFixed(1));
-  const overdue = stats.overdue_followups ?? 0;
+  const isCRM = 'conversion_rate_pct' in stats;
+  const rate = isCRM ? Number((stats.conversion_rate_pct ?? 0).toFixed(1)) : 0;
+  const overdue = isCRM ? (stats.overdue_followups ?? 0) : stats.followupsOverdue;
   const last = monthly?.[monthly.length - 1];
   const prev = monthly?.[monthly.length - 2];
-  const kpis: Kpi[] = [
+
+  const kpis: Kpi[] = isCRM ? [
     {
       key: 'total',
       label: 'Total leads',
@@ -556,6 +560,62 @@ export function KpiStrip({
       title: 'View sales pipeline board',
       onClick: () => onNavigate('pipeline'),
     },
+  ] : [
+    {
+      key: 'total',
+      label: 'Total shipments',
+      value: num.format(stats.totalLeads),
+      note: `${num.format(0)} new`,
+      noteTone: 'sky',
+      icon: Users,
+      tone: 'sky',
+      title: 'View all shipments',
+      onClick: () => onNavigate('shipments'),
+    },
+    {
+      key: 'qualified',
+      label: 'In transit',
+      value: num.format(stats.qualified),
+      note: 'Moving',
+      noteTone: isBlueTone ? 'indigo' : 'violet',
+      icon: Target,
+      tone: isBlueTone ? 'indigo' : 'violet',
+      title: 'Filter in-transit shipments',
+      onClick: () => onNavigate('shipments'),
+    },
+    {
+      key: 'won',
+      label: 'Delivered',
+      value: num.format(stats.converted),
+      note: 'Completed',
+      noteTone: 'brand',
+      icon: BadgeCheck,
+      tone: 'brand',
+      title: 'Filter delivered shipments',
+      onClick: () => onNavigate('shipments'),
+    },
+    {
+      key: 'followups',
+      label: 'Pending',
+      value: num.format(stats.followupsOverdue),
+      note: 'Awaiting action',
+      noteTone: 'amber',
+      icon: Bell,
+      tone: 'amber',
+      title: 'View pending shipments',
+      onClick: () => onNavigate('shipments'),
+    },
+    {
+      key: 'revenue',
+      label: 'Operations',
+      value: '—',
+      note: 'All metrics',
+      icon: IndianRupee,
+      tone: isBlueTone ? 'indigo' : 'brand',
+      featured: true,
+      title: 'View all operations',
+      onClick: () => onNavigate('operations'),
+    },
   ];
 
   return (
@@ -573,7 +633,9 @@ export function KpiStrip({
                 className={cn(
                   'flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-4 text-left transition-colors focus-visible:relative focus-visible:z-10',
                   featured
-                    ? 'bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] hover:brightness-110'
+                    ? isBlueTone
+                      ? 'bg-gradient-to-br from-blue-700 to-blue-600 hover:brightness-110'
+                      : 'bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] hover:brightness-110'
                     : cn(TONES[kpi.tone].tint, 'hover:brightness-95 dark:hover:brightness-125'),
                 )}
               >

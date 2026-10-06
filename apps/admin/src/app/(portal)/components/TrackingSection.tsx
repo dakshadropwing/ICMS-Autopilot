@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { trackingApi, adminApi, ShipmentOut } from '@/lib/api';
 import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle, Radar, Plus, CheckCircle2, RefreshCw, X } from 'lucide-react';
-import PageIntro from './PageIntro';
+import OperationsPageHeader from './OperationsPageHeader';
+import { Button } from '@uniex/shared-ui';
 
 const TRACK_STEPS_ADMIN = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
@@ -91,16 +92,15 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
   };
 
   return (
-    <div className="max-w-4xl mx-auto flex flex-col gap-5">
-      <PageIntro
-        icon={Radar}
-        title="Track Shipment"
-        description="Look up a shipment by AWB or booking number and update checkpoints"
-      />
+    <OperationsPageHeader
+      title="Track Shipment"
+      description="Look up a shipment by AWB or booking number and update checkpoints"
+    >
+      <div className="flex flex-col gap-5">
 
       {/* ── Search bar ────────────────────────────────────────── */}
       <form onSubmit={handleSearch} className="relative max-w-2xl mx-auto animate-in">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" size={18} />
         <input 
           type="text"
           value={awb}
@@ -132,16 +132,16 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       {shipment && (
         <div className="premium-bezel mt-4 animate-in overflow-hidden">
           {/* Header */}
-          <div className="p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-gray-50 to-white">
+          <div className="p-5 border-b border-gray-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-gray-50 to-white">
             <div>
-              <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Booking</div>
+              <div className="text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-1">Booking</div>
               <div className="text-lg font-bold cell-mono" style={{ color: 'var(--brand-primary)' }}>{shipment.booking_number}</div>
             </div>
             <div className="flex items-center gap-3">
               {shipment.awb_number && (
                 <div className="text-right">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">AWB</div>
-                  <div className="text-base font-bold text-gray-900">{shipment.awb_number}</div>
+                  <div className="text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-1">AWB</div>
+                  <div className="text-base font-bold text-gray-900 dark:text-white">{shipment.awb_number}</div>
                 </div>
               )}
               <button
@@ -157,7 +157,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
             {/* Milestone bar */}
             <div className="bg-[var(--brand-light)]/50 border border-[var(--brand-hover)] rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Delivery Milestones</h4>
+                <h4 className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">Delivery Milestones</h4>
                 <span className="badge badge-blue">
                   {shipment.status.replace(/_/g, ' ')}
                 </span>
@@ -174,15 +174,15 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         isCur
                           ? 'border-[var(--brand-hover)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
-                          ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
-                          : 'border-gray-200 bg-white text-gray-400 opacity-50'
+                          ? 'border-emerald-200 bg-emerald-50 text-gray-800 dark:text-white font-semibold'
+                          : 'border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)] text-gray-400 dark:text-slate-500 opacity-50'
                       }`}
                     >
                       <div className="flex justify-center mb-1">
                         {isDone ? (
                           <CheckCircle size={14} className="text-emerald-600" />
                         ) : (
-                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-hover)] bg-white ring-2 ring-[var(--brand-hover)]' : 'border-gray-300'}`} />
+                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-hover)] bg-white dark:bg-[var(--bg-card)] ring-2 ring-[var(--brand-hover)]' : 'border-gray-300 dark:border-white/15'}`} />
                         )}
                       </div>
                       <p className="text-[10px] leading-tight">{st.label}</p>
@@ -193,14 +193,14 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
             </div>
 
             {/* Timeline */}
-            <h3 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <Package size={16} className="text-gray-400" /> Tracking Timeline
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <Package size={16} className="text-gray-400 dark:text-slate-500" /> Tracking Timeline
             </h3>
 
             {(() => {
               const events = (shipment as any).events || shipment.tracking_events || [];
               if (events.length === 0) {
-                return <p className="text-gray-400 italic text-sm">No tracking events recorded yet.</p>;
+                return <p className="text-gray-400 dark:text-slate-500 italic text-sm">No tracking events recorded yet.</p>;
               }
               return (
                 <div className="space-y-6 relative before:absolute before:inset-0 before:ml-[1.4rem] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
@@ -208,7 +208,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                     const isLatest = index === events.length - 1;
                     return (
                       <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary)] text-white' : 'bg-gray-100 text-gray-500'}`}>
+                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary)] text-white' : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-slate-400'}`}>
                           {event.status === 'delivered' ? <CheckCircle size={16} /> :
                            event.status === 'exception' ? <AlertTriangle size={16} /> :
                            <MapPin size={16} />}
@@ -216,22 +216,22 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         
                         <div className="premium-bezel w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5">
                           <div className="flex items-center justify-between mb-1">
-                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-hover)]' : 'text-gray-700'}`}>
+                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-hover)]' : 'text-gray-700 dark:text-slate-300'}`}>
                               {(event.title || event.status || '').replace(/_/g, ' ')}
                             </div>
                             {event.timestamp && (
-                              <time className="text-xs font-medium text-gray-400">
+                              <time className="text-xs font-medium text-gray-400 dark:text-slate-500">
                                 {new Date(event.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                               </time>
                             )}
                           </div>
                           {event.location && (
-                            <div className="text-xs font-medium text-gray-500 flex items-center gap-1">
-                              <MapPin size={12} className="text-gray-400" /> {event.location}
+                            <div className="text-xs font-medium text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                              <MapPin size={12} className="text-gray-400 dark:text-slate-500" /> {event.location}
                             </div>
                           )}
                           {event.description && (
-                            <div className="text-xs text-gray-500 mt-1.5 bg-gray-50 p-2 rounded-lg">
+                            <div className="text-xs text-gray-500 dark:text-slate-400 mt-1.5 bg-gray-50 dark:bg-white/5 p-2 rounded-lg">
                               {event.description}
                             </div>
                           )}
@@ -250,19 +250,19 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       {showAddModal && shipment && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
           <div className="premium-bezel max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-gray-900">Record Tracking Milestone</h3>
-                <p className="text-xs text-gray-500 font-mono mt-0.5">{shipment.booking_number}</p>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Record Tracking Milestone</h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400 font-mono mt-0.5">{shipment.booking_number}</p>
               </div>
-              <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600 p-1">
+              <button onClick={() => setShowAddModal(false)} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:text-slate-400 dark:hover:text-slate-400 dark:hover:text-slate-300 p-1">
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleAddMilestone} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Status Checkpoint *</label>
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 uppercase mb-1">Status Checkpoint *</label>
                 <select
                   value={eventStatus}
                   onChange={e => setEventStatus(e.target.value)}
@@ -280,32 +280,32 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Checkpoint Location</label>
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 uppercase mb-1">Checkpoint Location</label>
                 <input
                   type="text"
                   value={eventLocation}
                   onChange={e => setEventLocation(e.target.value)}
                   placeholder="e.g. London Heathrow Gateway / Mumbai Hub"
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
+                  className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Description / Remarks</label>
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 uppercase mb-1">Description / Remarks</label>
                 <textarea
                   rows={3}
                   value={eventDesc}
                   onChange={e => setEventDesc(e.target.value)}
                   placeholder="e.g. Package arrived at distribution facility. Dispatched to local delivery vehicle."
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[var(--brand-primary)] outline-none resize-none"
+                  className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[var(--brand-primary)] outline-none resize-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-bold hover:bg-gray-50 cursor-pointer"
+                  className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -322,7 +322,8 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </OperationsPageHeader>
   );
 }
 

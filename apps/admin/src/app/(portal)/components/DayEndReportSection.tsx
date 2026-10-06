@@ -17,7 +17,7 @@ import {
   ChevronUp,
   SlidersHorizontal,
 } from 'lucide-react';
-import PageIntro from './PageIntro';
+import { Button } from '@uniex/shared-ui';
 
 interface ExpenseItem {
   id: string;
@@ -247,86 +247,95 @@ export default function DayEndReportSection() {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
+    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
       {/* ── SCREEN ONLY: Toolbar & Configuration Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
-        <PageIntro
-          icon={Calendar}
-          title="Daily Operations & Print Report"
-          description="View and print the official UNIEX courier daily ledger sheet (Pickup, Expenses & Daily Summary)."
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="premium-bezel flex items-center gap-2 px-3 py-1.5">
-                <Calendar size={14} className="text-gray-400" />
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="text-xs font-bold text-gray-700 outline-none cursor-pointer"
-                />
-              </div>
-
-              <button
-                onClick={fetchReport}
-                disabled={loading}
-                className="btn-outline flex items-center gap-1.5"
-                title="Refresh Report Data"
-              >
-                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-              </button>
-
-              <button
-                onClick={() => setShowExpenseEditor(!showExpenseEditor)}
-                className="btn-outline flex items-center gap-1.5 text-xs font-semibold"
-              >
-                <SlidersHorizontal size={14} />
-                {showExpenseEditor ? 'Hide Expense Editor' : 'Edit Expenses (10)'}
-              </button>
-
-              <button
-                onClick={() => setShowAnalyticsCards(!showAnalyticsCards)}
-                className="btn-outline flex items-center gap-1.5 text-xs font-semibold"
-              >
-                {showAnalyticsCards ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                {showAnalyticsCards ? 'Hide Financial P&L' : 'Show Financial P&L'}
-              </button>
-
-              <button
-                onClick={handlePrint}
-                className="btn-primary flex items-center gap-2 px-4 py-2 text-sm font-bold shadow-md shadow-emerald-700/20"
-              >
-                <Printer size={16} /> Print Report
-              </button>
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+              Daily Operations Report
+            </h1>
+            <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+              View and print the official daily ledger sheet — pickups, expenses & summary.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5">
+              <Calendar size={14} className="text-[var(--text-subtle)]" aria-hidden="true" />
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer bg-transparent"
+              />
             </div>
-          }
-        />
+
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={fetchReport}
+              disabled={loading}
+              title="Refresh Report Data"
+            >
+              <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+              Refresh
+            </Button>
+
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={() => setShowExpenseEditor(!showExpenseEditor)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              {showExpenseEditor ? 'Hide Expenses' : 'Edit Expenses'}
+            </Button>
+
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={() => setShowAnalyticsCards(!showAnalyticsCards)}
+            >
+              {showAnalyticsCards ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+              {showAnalyticsCards ? 'Hide P&L' : 'Show P&L'}
+            </Button>
+
+            <Button
+              variant="primary"
+              className="btn-compact"
+              onClick={handlePrint}
+            >
+              <Printer size={14} aria-hidden="true" />
+              Print
+            </Button>
+          </div>
+        </header>
 
         {/* Header fields editor bar */}
         <div className="premium-bezel p-4 flex flex-wrap items-center gap-6">
-          <span className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+          <span className="text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <UserCheck size={15} className="text-blue-600" /> Print Header Settings:
           </span>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-gray-700">Staff Name:</label>
+            <label className="text-xs font-semibold text-gray-700 dark:text-slate-300">Staff Name:</label>
             <input
               type="text"
               placeholder="e.g. John Doe / Admin"
               value={staffName}
               onChange={(e) => setStaffName(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
+              className="text-xs border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-gray-700">Area / Branch:</label>
+            <label className="text-xs font-semibold text-gray-700 dark:text-slate-300">Area / Branch:</label>
             <input
               type="text"
               placeholder="e.g. Chennai Central / Airport"
               value={staffArea}
               onChange={(e) => setStaffArea(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
+              className="text-xs border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
             />
           </div>
-          <div className="text-xs text-gray-400 italic">
+          <div className="text-xs text-gray-400 dark:text-slate-500 italic">
             * These entries will be printed in the top right box of the Daily Report.
           </div>
         </div>
@@ -336,11 +345,11 @@ export default function DayEndReportSection() {
           <div className="premium-bezel p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <Banknote size={16} className="text-green-600" />
                   Expenses Editor (Max 10 Rows)
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-slate-400">
                   Custom entries will populate Table 2 on the printed sheet.
                 </p>
               </div>
@@ -354,14 +363,14 @@ export default function DayEndReportSection() {
             </div>
 
             {expenses.length === 0 ? (
-              <div className="text-center py-6 text-xs text-gray-400 border border-dashed border-gray-200 rounded-xl">
+              <div className="text-center py-6 text-xs text-gray-400 dark:text-slate-500 border border-dashed border-gray-200 dark:border-white/10 rounded-xl">
                 No expenses logged for this day. Click &ldquo;Add Row&rdquo; to add custom expenses.
               </div>
             ) : (
               <div className="space-y-2 overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead>
-                    <tr className="bg-gray-50 text-gray-600 border-b border-gray-200">
+                    <tr className="bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-slate-400 border-b border-gray-200 dark:border-white/10">
                       <th className="p-2 w-10 text-center">#</th>
                       <th className="p-2 w-32">Category</th>
                       <th className="p-2 w-40">Vendor / Payee</th>
@@ -374,14 +383,14 @@ export default function DayEndReportSection() {
                   </thead>
                   <tbody>
                     {expenses.map((exp, idx) => (
-                      <tr key={exp.id || idx} className="border-b border-gray-100">
-                        <td className="p-2 text-center font-bold text-gray-500">{idx + 1}</td>
+                      <tr key={exp.id || idx} className="border-b border-gray-100 dark:border-white/10">
+                        <td className="p-2 text-center font-bold text-gray-500 dark:text-slate-400">{idx + 1}</td>
                         <td className="p-1">
                           <input
                             type="text"
                             value={exp.category}
                             onChange={(e) => handleUpdateExpense(idx, 'category', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -389,7 +398,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.vendor}
                             onChange={(e) => handleUpdateExpense(idx, 'vendor', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -397,7 +406,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.description}
                             onChange={(e) => handleUpdateExpense(idx, 'description', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -407,7 +416,7 @@ export default function DayEndReportSection() {
                             onChange={(e) =>
                               handleUpdateExpense(idx, 'amount', parseFloat(e.target.value) || 0)
                             }
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs font-semibold text-right"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs font-semibold text-right"
                           />
                         </td>
                         <td className="p-1">
@@ -415,7 +424,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.paid_by}
                             onChange={(e) => handleUpdateExpense(idx, 'paid_by', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1">
@@ -423,7 +432,7 @@ export default function DayEndReportSection() {
                             type="text"
                             value={exp.remarks}
                             onChange={(e) => handleUpdateExpense(idx, 'remarks', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                           />
                         </td>
                         <td className="p-1 text-center">
@@ -446,44 +455,44 @@ export default function DayEndReportSection() {
         {/* Analytics & P&L Cards (Collapsible) */}
         {showAnalyticsCards && report && (
           <div className="premium-bezel p-6 space-y-4">
-            <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+            <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <TrendingUp size={16} className="text-indigo-600" />
               Executive Financial P&L & Volume Audit
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Total Bookings</span>
-                <span className="text-lg font-black text-gray-900">{report.total_bookings}</span>
+              <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                <span className="text-gray-500 dark:text-slate-400 block font-medium">Total Bookings</span>
+                <span className="text-lg font-black text-gray-900 dark:text-white">{report.total_bookings}</span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Gross Booked Revenue</span>
+              <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                <span className="text-gray-500 dark:text-slate-400 block font-medium">Gross Booked Revenue</span>
                 <span className="text-lg font-black text-emerald-700">
                   ₹{report.total_revenue.toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Net Revenue (-18% GST)</span>
-                <span className="text-lg font-black text-gray-900">
+              <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                <span className="text-gray-500 dark:text-slate-400 block font-medium">Net Revenue (-18% GST)</span>
+                <span className="text-lg font-black text-gray-900 dark:text-white">
                   ₹{(report.net_revenue ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Linehaul Carrier Cost</span>
-                <span className="text-lg font-black text-gray-900">
+              <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                <span className="text-gray-500 dark:text-slate-400 block font-medium">Linehaul Carrier Cost</span>
+                <span className="text-lg font-black text-gray-900 dark:text-white">
                   ₹{(report.carrier_costs ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Gross Profit</span>
+              <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                <span className="text-gray-500 dark:text-slate-400 block font-medium">Gross Profit</span>
                 <span className="text-lg font-black text-emerald-700">
                   ₹{(report.gross_profit ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-gray-500 block font-medium">Cash Unreconciled</span>
+              <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                <span className="text-gray-500 dark:text-slate-400 block font-medium">Cash Unreconciled</span>
                 <span
                   className={`text-lg font-black ${
-                    report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-gray-900'
+                    report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-gray-900 dark:text-white'
                   }`}
                 >
                   ₹{report.cash_unreconciled.toLocaleString('en-IN')}

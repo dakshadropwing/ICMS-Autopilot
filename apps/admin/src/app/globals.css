@@ -125,6 +125,12 @@
 [data-app-theme="dark"] header .hover\:bg-slate-50:hover,
 [data-app-theme="dark"] header .hover\:bg-slate-100:hover { background-color: var(--bg-hover); }
 [data-app-theme="dark"] header .hover\:text-slate-900:hover { color: var(--text-primary); }
+
+/* Global .alert-* banners (used across legacy Operations pages) have no dark palette by default. */
+[data-app-theme="dark"] .alert-info    { background: rgba(59, 130, 246, 0.1); border-color: rgba(96, 165, 250, 0.3); color: #93c5fd; }
+[data-app-theme="dark"] .alert-success { background: rgba(34, 197, 94, 0.1); border-color: rgba(74, 222, 128, 0.3); color: #86efac; }
+[data-app-theme="dark"] .alert-warning { background: rgba(245, 158, 11, 0.1); border-color: rgba(251, 191, 36, 0.3); color: #fcd34d; }
+[data-app-theme="dark"] .alert-error   { background: rgba(239, 68, 68, 0.1); border-color: rgba(248, 113, 113, 0.3); color: #fca5a5; }
 [data-app-theme="dark"] header .ring-white { --tw-ring-color: var(--bg-page); }
 [data-app-theme="dark"] header [class*="brand-light"] { background-color: color-mix(in srgb, var(--brand-primary) 22%, transparent); }
 [data-app-theme="dark"] header [class*="brand-muted"] { border-color: color-mix(in srgb, var(--brand-primary) 45%, transparent); }

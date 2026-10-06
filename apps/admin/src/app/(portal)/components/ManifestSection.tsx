@@ -23,7 +23,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import PageIntro from './PageIntro';
+import { Button } from '@uniex/shared-ui';
 import { manifestApi, ManifestShipmentItem } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -212,62 +212,70 @@ export default function ManifestSection() {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
+    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
       {/* ── Screen-only Toolbar & Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
-        <PageIntro
-          icon={FileSpreadsheet}
-          title="Carrier Dispatch Manifest"
-          description="Consolidate, preview, print, and export official carrier handover dispatch manifests for linehaul air & surface cargo."
-          stat={`${stats.count} Selected`}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={fetchShipments}
-                disabled={loading}
-                className="btn-outline flex items-center gap-1.5 text-xs font-semibold px-3 py-2"
-                title="Refresh Shipments"
-              >
-                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-              </button>
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+              Carrier Dispatch Manifest
+            </h1>
+            <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+              Consolidate, preview, print, and export official carrier handover dispatch manifests. {stats.count} selected.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={fetchShipments}
+              disabled={loading}
+              title="Refresh Shipments"
+            >
+              <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+              Refresh
+            </Button>
 
-              <button
-                onClick={() => setShowSettings(!showSettings)}
-                className="btn-outline flex items-center gap-1.5 text-xs font-semibold px-3 py-2"
-              >
-                <SlidersHorizontal size={14} />
-                {showSettings ? 'Hide Manifest Meta' : 'Edit Manifest Meta'}
-              </button>
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={() => setShowSettings(!showSettings)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              {showSettings ? 'Hide Meta' : 'Edit Meta'}
+            </Button>
 
-              <button
-                onClick={handleDownloadPdf}
-                disabled={downloadingPdf || selectedShipments.length === 0}
-                className="btn-outline flex items-center gap-1.5 text-xs font-bold text-blue-700 border-blue-200 hover:bg-blue-50 px-3.5 py-2 shadow-2xs"
-              >
-                <Download size={15} className={downloadingPdf ? 'animate-bounce' : ''} />
-                Download PDF
-              </button>
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={handleDownloadPdf}
+              disabled={downloadingPdf || selectedShipments.length === 0}
+            >
+              <Download size={14} aria-hidden="true" className={downloadingPdf ? 'animate-bounce' : ''} />
+              PDF
+            </Button>
 
-              <button
-                onClick={handlePrint}
-                disabled={selectedShipments.length === 0}
-                className="btn-outline flex items-center gap-1.5 text-xs font-bold text-slate-800 border-slate-300 hover:bg-slate-100 px-3.5 py-2 shadow-2xs"
-              >
-                <Printer size={15} />
-                Print Manifest
-              </button>
+            <Button
+              variant="outline"
+              className="btn-compact"
+              onClick={handlePrint}
+              disabled={selectedShipments.length === 0}
+            >
+              <Printer size={14} aria-hidden="true" />
+              Print
+            </Button>
 
-              <button
-                onClick={handleMarkDispatched}
-                disabled={dispatching || selectedShipments.length === 0}
-                className="btn-primary flex items-center gap-1.5 text-xs font-bold px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white shadow-md shadow-emerald-900/20"
-              >
-                <Send size={15} className={dispatching ? 'animate-pulse' : ''} />
-                Mark Dispatched
-              </button>
-            </div>
-          }
-        />
+            <Button
+              variant="primary"
+              className="btn-compact"
+              onClick={handleMarkDispatched}
+              disabled={dispatching || selectedShipments.length === 0}
+            >
+              <Send size={14} aria-hidden="true" className={dispatching ? 'animate-pulse' : ''} />
+              Dispatch
+            </Button>
+          </div>
+        </header>
 
         {/* Alerts */}
         {error && (
@@ -288,13 +296,13 @@ export default function ManifestSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {/* Carrier Filter */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Carrier / Co-Loader
               </label>
               <select
                 value={carrier}
                 onChange={(e) => setCarrier(e.target.value)}
-                className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500"
+                className="w-full text-xs font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
               >
                 {CARRIER_OPTIONS.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -306,45 +314,45 @@ export default function ManifestSection() {
 
             {/* From Date */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 From Date
               </label>
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Calendar size={13} className="text-slate-400" />
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5">
+                <Calendar size={13} className="text-slate-400 dark:text-slate-500" />
                 <input
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="w-full text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+                  className="w-full text-xs font-bold text-slate-800 dark:text-white bg-transparent outline-none cursor-pointer"
                 />
               </div>
             </div>
 
             {/* To Date */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 To Date
               </label>
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Calendar size={13} className="text-slate-400" />
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5">
+                <Calendar size={13} className="text-slate-400 dark:text-slate-500" />
                 <input
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="w-full text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+                  className="w-full text-xs font-bold text-slate-800 dark:text-white bg-transparent outline-none cursor-pointer"
                 />
               </div>
             </div>
 
             {/* Status Filter */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Status
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500"
+                className="w-full text-xs font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
               >
                 <option value="ALL">All Dispatchable</option>
                 <option value="booked">Booked</option>
@@ -356,17 +364,17 @@ export default function ManifestSection() {
 
             {/* Search Input */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Search
               </label>
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Search size={13} className="text-slate-400" />
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5">
+                <Search size={13} className="text-slate-400 dark:text-slate-500" />
                 <input
                   type="text"
                   placeholder="AWB, Receiver, City, ISO..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full text-xs text-slate-800 bg-transparent outline-none placeholder:text-slate-400"
+                  className="w-full text-xs text-slate-800 dark:text-white bg-transparent outline-none placeholder:text-slate-400"
                 />
               </div>
             </div>
@@ -381,56 +389,56 @@ export default function ManifestSection() {
                 <UserCheck size={15} className="text-blue-600" />
                 Manifest Header &amp; Sign-off Information
               </h4>
-              <span className="text-[11px] text-slate-400 italic">
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 italic">
                 * These values format the top header boxes on the printed/downloaded dispatch manifest.
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Manifest Number:</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Manifest Number:</label>
                 <input
                   type="text"
                   value={manifestNo}
                   onChange={(e) => setManifestNo(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold"
+                  className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Manifest Date:</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Manifest Date:</label>
                 <input
                   type="text"
                   value={manifestDate}
                   onChange={(e) => setManifestDate(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                  className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Company / Hub Name:</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Company / Hub Name:</label>
                 <input
                   type="text"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                  className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Dispatched By Staff:</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Dispatched By Staff:</label>
                 <input
                   type="text"
                   placeholder="e.g. Arun Prakash / Ops Lead"
                   value={manifestStaffName}
                   onChange={(e) => setManifestStaffName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                  className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
             <div>
-              <label className="font-semibold text-slate-700 block mb-1 text-xs">Company / Hub Address:</label>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-xs">Company / Hub Address:</label>
               <input
                 type="text"
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
-                className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs"
               />
             </div>
           </div>
@@ -439,37 +447,37 @@ export default function ManifestSection() {
         {/* Aggregate KPI Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-slate-500 dark:text-slate-400 font-bold block uppercase tracking-wider text-[10px]">
               Selected Shipments
             </span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-slate-900">{stats.count}</span>
-              <span className="text-slate-400 font-medium text-[11px]">/ {shipments.length} total</span>
+              <span className="text-xl font-black text-slate-900 dark:text-white">{stats.count}</span>
+              <span className="text-slate-400 dark:text-slate-500 font-medium text-[11px]">/ {shipments.length} total</span>
             </div>
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-slate-500 dark:text-slate-400 font-bold block uppercase tracking-wider text-[10px]">
               Total Packages / Pcs
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-blue-700">{stats.totalPcs}</span>
-              <span className="text-slate-400 font-medium text-[11px]">boxes</span>
+              <span className="text-slate-400 dark:text-slate-500 font-medium text-[11px]">boxes</span>
             </div>
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-slate-500 dark:text-slate-400 font-bold block uppercase tracking-wider text-[10px]">
               Total Weight
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-emerald-700">{stats.totalWeight.toFixed(3)}</span>
-              <span className="text-slate-400 font-medium text-[11px]">kg</span>
+              <span className="text-slate-400 dark:text-slate-500 font-medium text-[11px]">kg</span>
             </div>
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-slate-500 dark:text-slate-400 font-bold block uppercase tracking-wider text-[10px]">
               Total Amount
             </span>
             <div className="flex items-baseline gap-2 mt-1">
@@ -478,23 +486,23 @@ export default function ManifestSection() {
           </div>
 
           <div className="premium-bezel p-3.5">
-            <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
+            <span className="text-slate-500 dark:text-slate-400 font-bold block uppercase tracking-wider text-[10px]">
               Destination Countries
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-indigo-700">{stats.uniqueDestinations}</span>
-              <span className="text-slate-400 font-medium text-[11px]">unique</span>
+              <span className="text-slate-400 dark:text-slate-500 font-medium text-[11px]">unique</span>
             </div>
           </div>
         </div>
 
         {/* View Toggle Bar */}
-        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl">
             <button
               onClick={() => setViewMode('both')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'both' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'both' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white dark:hover:text-white'
               }`}
             >
               Split View (Selection &amp; Sheet)
@@ -502,7 +510,7 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('table')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'table' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'table' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white dark:hover:text-white'
               }`}
             >
               Shipment Candidates ({shipments.length})
@@ -510,53 +518,53 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('sheet')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'sheet' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'sheet' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white dark:hover:text-white'
               }`}
             >
               Official Sheet Preview
             </button>
           </div>
 
-          <div className="text-xs text-slate-500 font-medium">
-            Showing <b className="text-slate-900">{selectedShipments.length}</b> included in current manifest
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            Showing <b className="text-slate-900 dark:text-white">{selectedShipments.length}</b> included in current manifest
           </div>
         </div>
 
         {/* Candidate Shipments Selector Table */}
         {(viewMode === 'both' || viewMode === 'table') && (
           <div className="premium-bezel overflow-hidden">
-            <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div className="p-3 bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleToggleSelectAll}
-                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600"
                 >
                   {selectedIds.size === shipments.length && shipments.length > 0 ? (
                     <CheckSquare size={16} className="text-blue-600" />
                   ) : (
-                    <Square size={16} className="text-slate-400" />
+                    <Square size={16} className="text-slate-400 dark:text-slate-500" />
                   )}
                   Select All ({shipments.length})
                 </button>
               </div>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Tick/untick boxes to include or exclude parcels from this carrier handover.
               </span>
             </div>
 
             {loading ? (
-              <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2">
+              <div className="py-12 text-center text-xs text-slate-400 dark:text-slate-500 flex flex-col items-center justify-center gap-2">
                 <RefreshCw size={20} className="animate-spin text-blue-600" />
                 Loading dispatchable shipments...
               </div>
             ) : shipments.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400">
+              <div className="py-12 text-center text-xs text-slate-400 dark:text-slate-500">
                 No shipments found matching the selected carrier and date criteria.
               </div>
             ) : (
               <div className="overflow-x-auto max-h-[380px]">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200">
+                  <thead className="bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 sticky top-0 z-10 border-b border-slate-200 dark:border-white/10">
                     <tr>
                       <th className="p-2.5 w-10 text-center"></th>
                       <th className="p-2.5 w-12 text-center">#</th>
@@ -572,7 +580,7 @@ export default function ManifestSection() {
                       <th className="p-2.5 w-28 text-center">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/10">
                     {shipments.map((s, idx) => {
                       const isSelected = selectedIds.has(s.id);
                       return (
@@ -580,7 +588,7 @@ export default function ManifestSection() {
                           key={s.id}
                           onClick={() => handleToggleSelect(s.id)}
                           className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-slate-50'
+                            isSelected ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5'
                           }`}
                         >
                           <td className="p-2.5 text-center" onClick={(e) => e.stopPropagation()}>
@@ -591,12 +599,12 @@ export default function ManifestSection() {
                               className="rounded cursor-pointer accent-blue-600"
                             />
                           </td>
-                          <td className="p-2.5 text-center text-slate-500 font-semibold">{idx + 1}</td>
+                          <td className="p-2.5 text-center text-slate-500 dark:text-slate-400 font-semibold">{idx + 1}</td>
                           <td className="p-2.5 font-mono font-bold text-blue-700">{s.awb}</td>
-                          <td className="p-2.5 font-semibold text-slate-900 truncate max-w-[150px]">
+                          <td className="p-2.5 font-semibold text-slate-900 dark:text-white truncate max-w-[150px]">
                             {s.consignee}
                           </td>
-                          <td className="p-2.5 text-slate-600 truncate max-w-[140px]">
+                          <td className="p-2.5 text-slate-600 dark:text-slate-300 truncate max-w-[140px]">
                             {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
                           </td>
                           <td className="p-2.5 text-center">
@@ -604,21 +612,21 @@ export default function ManifestSection() {
                               {s.destination}
                             </span>
                           </td>
-                          <td className="p-2.5 font-medium text-slate-700">{s.service}</td>
-                          <td className="p-2.5 text-right font-medium text-slate-800">
+                          <td className="p-2.5 font-medium text-slate-700 dark:text-slate-300">{s.service}</td>
+                          <td className="p-2.5 text-right font-medium text-slate-800 dark:text-white">
                             {s.actual_weight.toFixed(3)}
                           </td>
-                          <td className="p-2.5 text-center font-mono text-[11px] text-slate-600">
+                          <td className="p-2.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-300">
                             {s.length && s.width && s.height ? `[${s.length}x${s.width}x${s.height}]` : '—'}
                           </td>
-                          <td className="p-2.5 text-right font-bold text-slate-900">
+                          <td className="p-2.5 text-right font-bold text-slate-900 dark:text-white">
                             {s.chargeable_weight.toFixed(3)}
                           </td>
                           <td className="p-2.5 text-right font-bold text-emerald-700">
                             ₹{(s.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </td>
                           <td className="p-2.5 text-center">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
                               {s.status}
                             </span>
                           </td>
