@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
-import { Search, Loader2, MapPin, Users, Plus, X, AlertCircle, CheckCircle2, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Filter } from 'lucide-react';
+import { Search, Loader2, MapPin, Users, UserCheck, Plus, X, AlertCircle, CheckCircle2, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Filter } from 'lucide-react';
 import { validateFullName, validatePhone, validateRequiredText, validatePostalCode } from '@/lib/validation';
 import { lookupPincode, INDIAN_STATES } from '@/lib/pincode';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
+import { IconChip } from './crm/CrmDashboardPanels';
 
 type SortKey = 'full_name' | 'phone' | 'address_line1' | 'city' | 'user_id';
 
@@ -176,6 +177,9 @@ export default function SenderMasterSection() {
     setColFilters({ name: '', phone: '', address: '', location: '', user: '' });
   };
 
+  const uniqueCitiesCount = useMemo(() => new Set(addresses.map(a => a.city)).size, [addresses]);
+  const uniqueUsersCount = useMemo(() => new Set(addresses.map(a => a.user_id)).size, [addresses]);
+
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
     return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
@@ -265,6 +269,49 @@ export default function SenderMasterSection() {
           </button>
         }
       />
+
+      <div className="@container">
+        <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-3">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-slate-800 to-slate-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Senders</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Users size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {addresses.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">Saved pickup profiles</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Unique Cities</span>
+                <IconChip icon={MapPin} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {uniqueCitiesCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Pickup locations covered</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-violet-50 dark:bg-violet-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Unique Customers</span>
+                <IconChip icon={UserCheck} tone="violet" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {uniqueUsersCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-violet-700 dark:text-violet-300">Accounts with saved senders</span>
+            </div>
+          </li>
+        </ul>
+      </div>
 
       <div className="premium-bezel overflow-hidden">
         <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">

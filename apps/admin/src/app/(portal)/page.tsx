@@ -18,6 +18,7 @@ import {
   Calendar,
   Check,
   CheckCircle,
+  CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
@@ -61,6 +62,7 @@ import {
   UserX,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
 import DashboardSection from './components/DashboardSection';
 import PageIntro from './components/PageIntro';
@@ -2965,6 +2967,8 @@ export function CustomersSection() {
   });
 
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
+  const activeCustomersCount = users.filter((u) => u.is_active).length;
+  const inactiveCustomersCount = users.length - activeCustomersCount;
 
   return (
     <div className="crm-smooth flex flex-col gap-6">
@@ -3305,6 +3309,61 @@ export function SupportSection() {
           </>
         }
       />
+
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-fuchsia-800 to-fuchsia-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Tickets In View</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <MessageSquare size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {loading ? '—' : tickets.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">Matching current filter</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-rose-50 dark:bg-rose-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Urgent / High</span>
+                <IconChip icon={AlertCircle} tone="rose" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : tickets.filter((t) => t.priority === 'urgent' || t.priority === 'critical' || t.priority === 'high').length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-rose-700 dark:text-rose-300">Needs priority handling</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">In Progress</span>
+                <IconChip icon={RefreshCw} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : tickets.filter((t) => t.status === 'in_progress').length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Being worked on</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Resolved / Closed</span>
+                <IconChip icon={CheckCircle2} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : tickets.filter((t) => t.status === 'resolved' || t.status === 'closed').length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Done with customer</span>
+            </div>
+          </li>
+        </ul>
+      </div>
 
       <div className="table-card">
         {loading ? (
@@ -3820,6 +3879,61 @@ export function CouponsAdminSection() {
         </button>
       </div>
 
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-fuchsia-800 to-fuchsia-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Promo Codes</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Tag size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {loading ? '—' : coupons.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">All discount codes</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Active</span>
+                <IconChip icon={CheckCircle2} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : coupons.filter((c) => c.is_active).length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Usable at checkout</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-slate-50 dark:bg-white/5">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Disabled</span>
+                <IconChip icon={XCircle} tone="slate" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : coupons.filter((c) => !c.is_active).length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-[var(--text-subtle)]">Not available</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Redemptions</span>
+                <IconChip icon={TrendingUp} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : coupons.reduce((acc, c) => acc + (c.usage_count || 0), 0).toLocaleString('en-IN')}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Times codes were used</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
       {msg && (
         <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
           {msg.text}
@@ -3846,7 +3960,7 @@ export function CouponsAdminSection() {
             <div key={c.id} className="premium-bezel p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono font-bold text-base text-[var(--brand-primary)] bg-[var(--brand-light)] px-3 py-1 rounded-lg">
+                  <span className="font-mono font-bold text-base text-[var(--brand-primary)] dark:text-emerald-300 bg-[var(--brand-light)] dark:bg-emerald-500/10 px-3 py-1 rounded-lg">
                     {c.code}
                   </span>
                   <button

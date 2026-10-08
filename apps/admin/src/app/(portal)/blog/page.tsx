@@ -6,7 +6,8 @@ import type { BlogPost } from '@uniex/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
-import { Newspaper, Plus, X, Search, Pencil, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Newspaper, Plus, X, Search, Pencil, Eye, EyeOff, Trash2, BarChart3 } from 'lucide-react';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 // Roles that may view this page (enforced by AdminLayout — this is defence in depth)
 const ALLOWED_ROLES = ['admin', 'superadmin', 'crm', 'marketing'];
@@ -164,6 +165,61 @@ export default function BlogAdminPage() {
           />
         </div>
       </PageIntro>
+
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-fuchsia-800 to-fuchsia-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Posts</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Newspaper size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {loading ? '—' : posts.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">All articles</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Published</span>
+                <IconChip icon={Eye} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : posts.filter((p) => p.is_published).length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Live on public site</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-amber-50 dark:bg-amber-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Draft</span>
+                <IconChip icon={EyeOff} tone="amber" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : posts.filter((p) => !p.is_published).length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Not yet visible</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Views</span>
+                <IconChip icon={BarChart3} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : posts.reduce((acc, p) => acc + (p.view_count || 0), 0).toLocaleString('en-IN')}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Across all articles</span>
+            </div>
+          </li>
+        </ul>
+      </div>
 
       {msg && (
         <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
