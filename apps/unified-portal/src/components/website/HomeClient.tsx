@@ -92,7 +92,7 @@ const COURIER_BADGES: Record<string, { bg: string; text: string; border: string 
 
 const TICKER_ITEMS = [
   { text: 'DAILY AIR FREIGHT DEPARTURES ACTIVE FROM CHENNAI (MAA), MUMBAI (BOM) & DELHI (DEL)', Icon: Plane },
-  { text: 'STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS WITH PROMO STUDENT30', Icon: GraduationCap },
+  { text: 'STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS WITH PROMO STUDENT30', Icon: GraduationCap, promo: 'STUDENT30', href: '/book?category=Document%20%26%20Parcels&promo=STUDENT30' },
   { text: 'COMPLIMENTARY VACUUM COMPRESSION PACKAGING FOR CLOTHES & FOOD PRODUCTS', Icon: Package },
   { text: '100% CUSTOMS DUTY CLEARANCE GUARANTEE WITH AUTOMATED CSB-V E-COMMERCE FILING', Icon: ShieldCheck },
   { text: 'REAL-TIME WHATSAPP MILESTONE NOTIFICATIONS DIRECT TO SENDER & RECIPIENT', Icon: Smartphone },
@@ -487,7 +487,20 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const dynamicTestimonials = getSection('testimonials')?.items || REVIEWS;
   const dynamicTicker = getSection('ticker')?.items || TICKER_ITEMS;
 
-  // Country list can come from the CMS, where entries are objects; normalise
+  const tickerList = React.useMemo(() => {
+    if (Array.isArray(dynamicTicker) && dynamicTicker.length > 0) {
+      return dynamicTicker.map((item: any) => {
+        if (typeof item === 'string') return { text: item, Icon: Plane };
+        return {
+          text: item.text || item.title || '',
+          Icon: item.Icon || Plane,
+          promo: item.promo,
+          href: item.href,
+        };
+      });
+    }
+    return TICKER_ITEMS;
+  }, [dynamicTicker]);
   // to plain names once, then split into recommended + alphabetical.
   const allCountryNames: string[] = React.useMemo(
     () => (dynamicCountries as Array<string | { name?: string }>).map(c =>
@@ -630,40 +643,63 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       <WhatsAppButton />
 
       {/* ── CONTINUOUS MARQUEE TICKER TAPE BANNER ──────────────────────── */}
-      <div className="w-full bg-[#0B230F] text-emerald-300 text-xs font-medium py-2.5 border-b border-emerald-900/80 shadow-md" style={{ overflow: 'hidden' }}>
+      <div className="w-full bg-[#0B230F] text-emerald-300 text-xs font-medium py-2 border-b border-emerald-900/80 shadow-inner overflow-hidden select-none">
         <style>{`
-          @keyframes ticker {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
+          @keyframes ticker-scroll {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-50%, 0, 0); }
           }
-          .ticker-tape {
+          .ticker-track-wrapper {
             display: flex;
-            width: 200%;
-            gap: 3rem;
-            white-space: nowrap;
-            animation: ticker 60s linear infinite;
+            width: max-content;
+            animation: ticker-scroll 45s linear infinite;
             will-change: transform;
           }
-          .ticker-tape:hover {
+          .ticker-track-wrapper:hover {
             animation-play-state: paused;
           }
         `}</style>
-        <div className="ticker-tape">
-          {/* The second copy is purely for the seamless loop, so it is hidden
-              from assistive tech rather than read out twice. */}
-          {TICKER_ITEMS.concat(TICKER_ITEMS).map((item, idx) => (
-            <span
-              key={idx}
-              aria-hidden={idx >= TICKER_ITEMS.length ? 'true' : undefined}
-              className="flex items-center gap-2.5 text-emerald-100 font-normal"
-              style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-            >
-              {/* The icon already marks each item; the extra amber dot that sat
-                  here was pure decoration. */}
-              <item.Icon size={16} className="text-emerald-300" strokeWidth={2} aria-hidden="true" />
-              <span>{item.text}</span>
-            </span>
-          ))}
+        <div className="ticker-track-wrapper">
+          <div className="flex shrink-0 items-center gap-8 pr-8">
+            {tickerList.map((item, idx) => {
+              const ItemIcon = item.Icon || Plane;
+              return (
+                <div key={idx} className="flex items-center gap-2.5 text-emerald-100 font-normal">
+                  <ItemIcon size={14} className="text-emerald-400 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="text-[11px] sm:text-xs tracking-wide">{item.text}</span>
+                  {item.promo && (
+                    <Link
+                      href={item.href || `/book?promo=${item.promo}`}
+                      className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors"
+                    >
+                      Apply {item.promo} →
+                    </Link>
+                  )}
+                  <span className="text-emerald-700 ml-4 font-black text-xs select-none" aria-hidden="true">•</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex shrink-0 items-center gap-8 pr-8" aria-hidden="true">
+            {tickerList.map((item, idx) => {
+              const ItemIcon = item.Icon || Plane;
+              return (
+                <div key={`dup-${idx}`} className="flex items-center gap-2.5 text-emerald-100 font-normal">
+                  <ItemIcon size={14} className="text-emerald-400 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="text-[11px] sm:text-xs tracking-wide">{item.text}</span>
+                  {item.promo && (
+                    <Link
+                      href={item.href || `/book?promo=${item.promo}`}
+                      className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors"
+                    >
+                      Apply {item.promo} →
+                    </Link>
+                  )}
+                  <span className="text-emerald-700 ml-4 font-black text-xs select-none" aria-hidden="true">•</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

@@ -28,6 +28,15 @@ export default function NavbarClient() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { config } = useTenantConfig();
   const [navLinks, setNavLinks] = useState(NAV_LINKS);
+  const [adminUrl, setAdminUrl] = useState<string>(process.env.NEXT_PUBLIC_ADMIN_URL || '/admin');
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_ADMIN_URL) {
+      setAdminUrl(process.env.NEXT_PUBLIC_ADMIN_URL);
+    } else if (typeof window !== 'undefined' && window.location.port === '3000') {
+      setAdminUrl(`${window.location.protocol}//${window.location.hostname}:3001`);
+    }
+  }, []);
 
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/blog/posts`)
@@ -172,13 +181,12 @@ export default function NavbarClient() {
                 </Link>
               )}
               {isAdmin && (
-                <Link
-                  href="/admin"
-                  aria-current={isActive('/admin') ? 'page' : undefined}
+                <a
+                  href={adminUrl}
                   className={desktopLinkClass('/admin')}
                 >
                   Admin Panel
-                </Link>
+                </a>
               )}
             </div>
 
@@ -194,22 +202,37 @@ export default function NavbarClient() {
               <div className="hidden items-center gap-2 md:flex">
                 {isLoggedIn ? (
                   <>
-                    <Link
-                      href={isAdmin ? '/admin' : '/profile'}
-                      className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
-                      title={isAdmin ? 'Admin Panel' : 'My Profile'}
-                    >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
-                        {user?.full_name?.charAt(0)?.toUpperCase() ??
-                          user?.email?.charAt(0)?.toUpperCase() ??
-                          'A'}
-                      </span>
-                      <span className="max-w-[100px] truncate text-sm font-normal text-ink">
-                        {user?.role === 'superadmin'
-                          ? 'Admin'
-                          : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
-                      </span>
-                    </Link>
+                    {isAdmin ? (
+                      <a
+                        href={adminUrl}
+                        className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
+                        title="Admin Panel"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
+                          {user?.full_name?.charAt(0)?.toUpperCase() ??
+                            user?.email?.charAt(0)?.toUpperCase() ??
+                            'A'}
+                        </span>
+                        <span className="max-w-[100px] truncate text-sm font-normal text-ink">
+                          Admin
+                        </span>
+                      </a>
+                    ) : (
+                      <Link
+                        href="/profile"
+                        className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
+                        title="My Profile"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
+                          {user?.full_name?.charAt(0)?.toUpperCase() ??
+                            user?.email?.charAt(0)?.toUpperCase() ??
+                            'A'}
+                        </span>
+                        <span className="max-w-[100px] truncate text-sm font-normal text-ink">
+                          {user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0]}
+                        </span>
+                      </Link>
+                    )}
                     <button
                       onClick={handleLogout}
                       className="flex h-11 w-11 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600"
@@ -228,7 +251,7 @@ export default function NavbarClient() {
                       Customer Login
                     </Link>
                     <a
-                      href="/admin"
+                      href={adminUrl}
                       className="flex min-h-11 items-center px-3 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
                     >
                       Agent Login
@@ -281,13 +304,13 @@ export default function NavbarClient() {
                 </Link>
               )}
               {isAdmin && (
-                <Link
-                  href="/admin"
+                <a
+                  href={adminUrl}
                   onClick={() => setMobileOpen(false)}
                   className={mobileLinkClass('/admin')}
                 >
                   Admin Panel
-                </Link>
+                </a>
               )}
 
               <div className="px-3 pt-2">
@@ -304,28 +327,53 @@ export default function NavbarClient() {
               <div className="mt-2 border-t border-hairline pt-3">
                 {isLoggedIn ? (
                   <div className="px-3 py-2 space-y-2">
-                    <Link
-                      href={isAdmin ? '/admin' : '/profile'}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
-                          {user?.full_name?.charAt(0)?.toUpperCase() ??
-                            user?.email?.charAt(0)?.toUpperCase() ??
-                            'U'}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-ink">
-                            {user?.full_name ?? user?.email}
-                          </p>
-                          <p className="truncate text-xs text-brand font-normal">
-                            {isAdmin ? 'Admin Panel' : 'My Profile & Settings'} →
-                          </p>
+                    {isAdmin ? (
+                      <a
+                        href={adminUrl}
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
+                            {user?.full_name?.charAt(0)?.toUpperCase() ??
+                              user?.email?.charAt(0)?.toUpperCase() ??
+                              'U'}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-ink">
+                              {user?.full_name ?? user?.email}
+                            </p>
+                            <p className="truncate text-xs text-brand font-normal">
+                              Admin Panel →
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <ChevronRight size={16} className="text-gray-400" />
-                    </Link>
+                        <ChevronRight size={16} className="text-gray-400" />
+                      </a>
+                    ) : (
+                      <Link
+                        href="/profile"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
+                            {user?.full_name?.charAt(0)?.toUpperCase() ??
+                              user?.email?.charAt(0)?.toUpperCase() ??
+                              'U'}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-ink">
+                              {user?.full_name ?? user?.email}
+                            </p>
+                            <p className="truncate text-xs text-brand font-normal">
+                              My Profile & Settings →
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight size={16} className="text-gray-400" />
+                      </Link>
+                    )}
                     <button
                       onClick={handleLogout}
                       className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50/50 px-3 text-xs font-medium text-red-600 hover:bg-red-100/60 transition-colors"
@@ -352,7 +400,7 @@ export default function NavbarClient() {
                       </Link>
                     </div>
                     <a
-                      href="/admin"
+                      href={adminUrl}
                       className="flex min-h-12 items-center justify-center rounded-md border border-hairline bg-white text-sm font-medium text-ink shadow-sm"
                     >
                       Agent Login
