@@ -61,7 +61,7 @@ export default function BlogAdminPage() {
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
-      <div className="crm-smooth flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
+      <div className="crm-smooth flex items-center justify-center h-64 text-sm text-[var(--text-muted)] font-semibold">
         Access restricted to admin, superadmin, and CRM roles.
       </div>
     );
@@ -156,12 +156,12 @@ export default function BlogAdminPage() {
         }
       >
         <div className="relative w-full sm:w-72">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title or slug…"
-            className="premium-bezel w-full pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:"
+            className="premium-bezel w-full pl-9 pr-3 py-2 text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-[var(--bg-hover)]"
           />
         </div>
       </PageIntro>
@@ -228,12 +228,12 @@ export default function BlogAdminPage() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-gray-500">Loading posts...</div>
+        <div className="p-8 text-center text-[var(--text-muted)]">Loading posts...</div>
       ) : posts.length === 0 ? (
         <div className="premium-bezel p-10 text-center">
-          <Newspaper size={32} className="mx-auto text-gray-300 mb-3" />
-          <h3 className="font-bold text-gray-900 text-base">No blog posts yet</h3>
-          <p className="text-xs text-gray-500 mt-1">Write your first article for the public blog.</p>
+          <Newspaper size={32} className="mx-auto text-[var(--border-default)] mb-3" />
+          <h3 className="font-bold text-[var(--text-primary)] text-base">No blog posts yet</h3>
+          <p className="text-xs text-[var(--text-muted)] mt-1">Write your first article for the public blog.</p>
           <button onClick={openCreate} className="mt-4 px-4 py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-xl">
             Create first post
           </button>
@@ -254,10 +254,10 @@ export default function BlogAdminPage() {
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
                 {posts.map((p) => (
-                  <tr key={p.id} className="hover:bg-gray-50/80 transition-colors">
+                  <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-gray-900">{p.title}</div>
-                      <div className="text-[11px] text-gray-400 font-mono">/{p.slug}</div>
+                      <div className="font-semibold text-[var(--text-primary)]">{p.title}</div>
+                      <div className="text-[11px] text-[var(--text-muted)] font-mono">/{p.slug}</div>
                     </td>
                     <td className="px-4 py-3">{p.category || '—'}</td>
                     <td className="px-4 py-3">{p.author_name || '—'}</td>
@@ -265,7 +265,7 @@ export default function BlogAdminPage() {
                     <td className="px-4 py-3">
                       <button
                         onClick={() => handleTogglePublish(p)}
-                        className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${p.is_published ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}
+                        className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${p.is_published ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-[var(--text-muted)]'}`}
                         title={p.is_published ? 'Click to unpublish' : 'Click to publish'}
                       >
                         {p.is_published ? <Eye size={11} /> : <EyeOff size={11} />}
@@ -274,16 +274,16 @@ export default function BlogAdminPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => openEdit(p)} className="p-1.5 text-gray-500 hover:text-[var(--brand-primary)] rounded-lg hover:bg-gray-100" title="Edit">
+                        <button onClick={() => openEdit(p)} className="p-1.5 text-[var(--text-muted)] hover:text-[var(--brand-primary)] rounded-lg hover:bg-gray-100 dark:hover:bg-white/10" title="Edit">
                           <Pencil size={14} />
                         </button>
                         {deletingId === p.id ? (
                           <>
-                            <button onClick={() => setDeletingId(null)} className="text-[11px] text-gray-500 font-semibold hover:underline">Cancel</button>
+                            <button onClick={() => setDeletingId(null)} className="text-[11px] text-[var(--text-muted)] font-semibold hover:underline">Cancel</button>
                             <button onClick={() => handleDelete(p.id)} className="text-[11px] bg-red-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-red-700">Confirm</button>
                           </>
                         ) : (
-                          <button onClick={() => setDeletingId(p.id)} className="p-1.5 text-gray-500 hover:text-red-600 rounded-lg hover:bg-gray-100" title="Delete">
+                          <button onClick={() => setDeletingId(p.id)} className="p-1.5 text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10" title="Delete">
                             <Trash2 size={14} />
                           </button>
                         )}
@@ -300,76 +300,76 @@ export default function BlogAdminPage() {
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
           <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-gray-900 mb-1">{form.id ? 'Edit Post' : 'New Post'}</h3>
-            <p className="text-xs text-gray-500 mb-5">
+            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-1">{form.id ? 'Edit Post' : 'New Post'}</h3>
+            <p className="text-xs text-[var(--text-muted)] mb-5">
               {form.id ? 'Update the article content and metadata.' : 'Slug is auto-generated from the title if left blank.'}
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Title *</label>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Title *</label>
                 <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Slug</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Slug</label>
                   <input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })}
                     placeholder="auto-generated"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Category</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Category</label>
                   <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Excerpt</label>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Excerpt</label>
                 <input value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
                   placeholder="Short summary shown on the blog listing"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Content *</label>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Content *</label>
                 <textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })}
                   rows={8}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Cover Image URL</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Cover Image URL</label>
                   <input value={form.cover_image_url} onChange={(e) => setForm({ ...form, cover_image_url: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Author</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Author</label>
                   <input value={form.author_name} onChange={(e) => setForm({ ...form, author_name: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Tags (comma-separated)</label>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Tags (comma-separated)</label>
                 <input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })}
                   placeholder="shipping, customs, guide"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  className="w-full px-3 py-2 border border-[var(--border-default)] bg-[var(--bg-hover)] text-[var(--text-primary)] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
                 <input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} />
                 Publish immediately
               </label>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-bold text-gray-600 hover:text-gray-900">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                   Cancel
                 </button>
                 <button type="submit" disabled={saving} className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl disabled:opacity-60">

@@ -198,14 +198,14 @@ export default function CmsAdminPage() {
             {addOpen && (
               <div style={{
                 position: 'absolute', right: 0, top: 'calc(100% + 4px)',
-                background: 'white', border: '1px solid var(--border-default)',
+                background: 'var(--bg-card)', border: '1px solid var(--border-default)',
                 borderRadius: '3px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
                 zIndex: 50, minWidth: 170,
               }}>
                 {SECTION_TYPES.map(t => (
                   <button key={t.key} onClick={() => handleCreateSection(t.key)}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.5625rem 0.875rem', fontSize: '0.8125rem', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid #f3f4f6', color: 'var(--text-primary)' }}
-                    onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = '#f9fafb')}
+                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.5625rem 0.875rem', fontSize: '0.8125rem', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border-soft)', color: 'var(--text-primary)' }}
+                    onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = 'var(--bg-hover)')}
                     onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = 'transparent')}
                   >{t.label}</button>
                 ))}
@@ -230,7 +230,7 @@ export default function CmsAdminPage() {
           ) : (
             sections.map((sec, idx) => (
               <div key={sec.id} style={{
-                background: activeSection?.id === sec.id ? 'var(--brand-light)' : 'white',
+                background: activeSection?.id === sec.id ? 'var(--brand-light)' : 'var(--bg-card)',
                 border: `1px solid ${activeSection?.id === sec.id ? 'var(--brand-hover)' : 'var(--border-default)'}`,
                 borderLeft: activeSection?.id === sec.id ? '3px solid var(--brand-hover)' : '1px solid var(--border-default)',
                 borderRadius: '2px',
@@ -314,7 +314,7 @@ function SectionEditor({
   const inputStyle: React.CSSProperties = {
     width: '100%', border: '1px solid var(--border-default)', borderRadius: '3px',
     padding: '0.5rem 0.75rem', fontSize: '0.875rem', color: 'var(--text-primary)',
-    outline: 'none', boxSizing: 'border-box', background: '#fff',
+    outline: 'none', boxSizing: 'border-box', background: 'var(--bg-card)',
   };
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)',
@@ -418,13 +418,13 @@ function GenericListEditor({
       </div>
 
       {items.length === 0 && (
-        <div style={{ padding: '1rem', background: '#f9fafb', border: '1px dashed var(--border-default)', borderRadius: '3px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+        <div style={{ padding: '1rem', background: 'var(--bg-hover)', border: '1px dashed var(--border-default)', borderRadius: '3px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
           No items yet — click Add item to get started.
         </div>
       )}
 
       {items.map((item, idx) => (
-        <div key={idx} style={{ border: '1px solid var(--border-default)', borderRadius: '3px', padding: '0.875rem', background: '#fafafa', position: 'relative' }}>
+        <div key={idx} style={{ border: '1px solid var(--border-default)', borderRadius: '3px', padding: '0.875rem', background: 'var(--bg-hover)', position: 'relative' }}>
           <div style={{ position: 'absolute', top: '0.5rem', right: '0.5rem' }}>
             <button type="button" onClick={() => removeItem(idx)}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 2 }}
