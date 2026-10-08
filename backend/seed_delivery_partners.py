@@ -31,6 +31,20 @@ FEDEX_PDF_DEFAULT = os.path.join(
 )
 
 
+def find_fedex_pdf() -> str:
+    candidates = [
+        "/app/fedex.pdf",
+        "/app/docs/rates/FedEx South WHJune 16, 2026.pdf",
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "rates", "FedEx South WHJune 16, 2026.pdf"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "rates", "FedEx South WHJune 16, 2026.pdf"),
+        FEDEX_PDF_DEFAULT,
+    ]
+    for c in candidates:
+        if c and os.path.isfile(c):
+            return c
+    return FEDEX_PDF_DEFAULT
+
+
 def _get_or_create_partner(db: Session, **kwargs) -> DeliveryPartner:
     code = kwargs["code"]
     partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code).first()
@@ -177,7 +191,7 @@ def seed_derived_partners(db: Session):
 
 
 def main():
-    pdf_path = sys.argv[1] if len(sys.argv) > 1 else FEDEX_PDF_DEFAULT
+    pdf_path = sys.argv[1] if len(sys.argv) > 1 else find_fedex_pdf()
     db = SessionLocal()
     try:
         seed_dhl(db)

@@ -353,13 +353,15 @@ def run_from_seed(path=SEED_JSON):
         db.close()
 
 if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else XLSX_DEFAULT
-    if os.path.isfile(path):
+    path = sys.argv[1] if len(sys.argv) > 1 else None
+    if path and os.path.isfile(path) and (path.endswith(".xlsx") or path.endswith(".xlsm")):
         run(path)
     elif os.path.isfile(SEED_JSON):
-        print("Excel workbook not found; seeding from bundled seed_lane_rates.json")
+        print("Seeding lane rates from bundled seed_lane_rates.json")
         run_from_seed()
+    elif path and os.path.isfile(path):
+        run(path)
     else:
         raise SystemExit(
-            "No rate source: neither the Excel workbook (%s) nor the JSON seed "
-            "(%s) is present." % (path, SEED_JSON))
+            "No rate source: neither the Excel workbook nor the JSON seed "
+            "(%s) is present." % SEED_JSON)
