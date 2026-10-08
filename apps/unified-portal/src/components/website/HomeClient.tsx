@@ -91,11 +91,12 @@ const COURIER_BADGES: Record<string, { bg: string; text: string; border: string 
 };
 
 const TICKER_ITEMS = [
-  { text: 'DAILY AIR FREIGHT DEPARTURES ACTIVE FROM CHENNAI (MAA), MUMBAI (BOM) & DELHI (DEL)', Icon: Plane },
-  { text: 'STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS WITH PROMO STUDENT30', Icon: GraduationCap, promo: 'STUDENT30', href: '/book?category=Document%20%26%20Parcels&promo=STUDENT30' },
-  { text: 'COMPLIMENTARY VACUUM COMPRESSION PACKAGING FOR CLOTHES & FOOD PRODUCTS', Icon: Package },
-  { text: '100% CUSTOMS DUTY CLEARANCE GUARANTEE WITH AUTOMATED CSB-V E-COMMERCE FILING', Icon: ShieldCheck },
-  { text: 'REAL-TIME WHATSAPP MILESTONE NOTIFICATIONS DIRECT TO SENDER & RECIPIENT', Icon: Smartphone },
+  { text: 'GLOBAL LAUNCH OFFER: GET FLAT ₹500 OFF ON YOUR FIRST INTERNATIONAL SHIPMENT', Icon: Sparkles, promo: 'WELCOME500', href: '/book?promo=WELCOME500' },
+  { text: 'USA & UK EXPRESS NETWORK: GUARANTEED 3-5 DAY AIR CARGO TRANSIT VIA DHL & FEDEX', Icon: Plane },
+  { text: 'STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS & ADMISSION DOSSIERS', Icon: GraduationCap, promo: 'STUDENT30', href: '/book?category=Document%20%26%20Parcels&promo=STUDENT30' },
+  { text: 'COMPLIMENTARY VACUUM SEALING & MULTI-LAYER CORRUGATED PACKAGING INCLUDED', Icon: Package },
+  { text: 'ZERO HASSLE CSB-V CUSTOMS CLEARANCE WITH 100% EXPORT COMPLIANCE GUARANTEE', Icon: ShieldCheck },
+  { text: 'INSTANT LIVE TRACKING UPDATES & AWB DISPATCH ALERTS DIRECTLY TO YOUR WHATSAPP', Icon: Zap },
 ];
 
 const LOGISTICS_SERVICES = [
@@ -806,12 +807,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   <button
                     type="submit"
                     disabled={trackLoading}
-                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-6 min-h-11 rounded-xl font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center gap-2 shrink-0"
+                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-5 sm:px-6 min-h-11 rounded-xl font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center gap-2 shrink-0 cursor-pointer shadow-md"
                   >
                     {trackLoading ? (
                       <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                    ) : null}
-                    Track
+                    ) : (
+                      <Search size={15} className="hidden sm:inline text-emerald-100" aria-hidden="true" />
+                    )}
+                    <span>Track Shipment</span>
                   </button>
                 </form>
 

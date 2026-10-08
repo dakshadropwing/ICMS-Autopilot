@@ -246,16 +246,10 @@ export default function NavbarClient() {
                   <>
                     <Link
                       href="/login"
-                      className="flex min-h-11 items-center px-3 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
+                      className="flex min-h-11 items-center px-4 py-2 text-sm font-medium rounded-lg text-ink hover:text-brand hover:bg-brand/5 transition-colors"
                     >
-                      Customer Login
+                      Login
                     </Link>
-                    <a
-                      href={adminUrl}
-                      className="flex min-h-11 items-center px-3 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
-                    >
-                      Agent Login
-                    </a>
                   </>
                 )}
               </div>
@@ -389,7 +383,7 @@ export default function NavbarClient() {
                         onClick={() => setMobileOpen(false)}
                         className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-medium text-white"
                       >
-                        Customer Login
+                        Login
                       </Link>
                       <Link
                         href="/register"
@@ -399,12 +393,6 @@ export default function NavbarClient() {
                         Register
                       </Link>
                     </div>
-                    <a
-                      href={adminUrl}
-                      className="flex min-h-12 items-center justify-center rounded-md border border-hairline bg-white text-sm font-medium text-ink shadow-sm"
-                    >
-                      Agent Login
-                    </a>
                   </div>
                 )}
               </div>
