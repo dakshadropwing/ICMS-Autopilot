@@ -1537,8 +1537,18 @@ export default function TenantControlCenterPage() {
                 Set {s}
               </button>
             ))}
-            <button onClick={() => setImpersonateConfirm(true)} className="btn btn-primary">
-              <KeyRound size={13} />Impersonate
+            <a
+              href={`${process.env.NEXT_PUBLIC_PORTAL_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3000` : 'http://localhost:3000')}?tenant=${tenant.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary btn-sm"
+              title="Open Customer Portal for this Tenant (Port 3000)"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <Globe size={13} />Customer Portal
+            </a>
+            <button onClick={() => setImpersonateConfirm(true)} className="btn btn-primary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <KeyRound size={13} />Launch Tenant Admin
             </button>
             <button
               onClick={() => setDeleteConfirm(true)}

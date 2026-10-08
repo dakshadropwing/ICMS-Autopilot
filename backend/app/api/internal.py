@@ -19,7 +19,7 @@ import datetime
 import hmac
 import json
 import secrets as _secrets
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Header, status
 from pydantic import BaseModel, EmailStr
@@ -77,8 +77,8 @@ def _load_actor(db: Session, actor_user_id: Optional[int]) -> Optional[User]:
 
 class TenantSyncIn(BaseModel):
     tenant_id: int
-    company_name: str
-    slug: str
+    company_name: Optional[str] = None
+    slug: Optional[str] = None
     email: Optional[str] = None
     status: str
     is_active: bool = True
@@ -88,17 +88,25 @@ class TenantSyncIn(BaseModel):
     plan_name: Optional[str] = None
     plan_code: Optional[str] = None
     plan_price_monthly: Optional[float] = None
+    branding: Optional[Dict[str, Any]] = None
+    domains: Optional[List[str]] = None
 
 
 @router.post("/tenant-sync", dependencies=[Depends(require_internal_secret)])
 def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
+    from app.models.tenant import Tenant, Plan, TenantBranding, TenantDomain
     tenant = db.query(Tenant).filter(Tenant.id == body.tenant_id).first()
+    company = body.company_name or (tenant.company_name if tenant else f"Tenant {body.tenant_id}")
+    slug = body.slug or (tenant.slug if tenant else f"tenant-{body.tenant_id}")
     if tenant is None:
-        tenant = Tenant(id=body.tenant_id, company_name=body.company_name, slug=body.slug)
+        tenant = Tenant(id=body.tenant_id, company_name=company, slug=slug)
         db.add(tenant)
-    tenant.company_name = body.company_name
-    tenant.slug = body.slug
-    tenant.email = body.email
+    else:
+        tenant.company_name = company
+        tenant.slug = slug
+
+    if body.email is not None:
+        tenant.email = body.email
     tenant.status = body.status
     tenant.is_active = body.is_active
     tenant.subscription_ends_at = body.subscription_ends_at
@@ -119,8 +127,126 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
             if body.plan_price_monthly is not None:
                 plan.price_monthly = body.plan_price_monthly
 
+    if body.branding:
+        tb = db.query(TenantBranding).filter(TenantBranding.tenant_id == body.tenant_id).first()
+        if not tb:
+            tb = TenantBranding(tenant_id=body.tenant_id)
+            db.add(tb)
+        for k, v in body.branding.items():
+            if hasattr(tb, k) and v is not None:
+                setattr(tb, k, v)
+
+    if body.domains:
+        for d in body.domains:
+            if not db.query(TenantDomain).filter(TenantDomain.domain == d).first():
+                db.add(TenantDomain(tenant_id=body.tenant_id, domain=d, is_verified=True, is_primary=False))
+
     db.commit()
     return {"ok": True}
+
+
+class FeatureSyncItem(BaseModel):
+    feature_key: str
+    is_enabled: bool
+    config: Optional[str] = "{}"
+
+
+class FeatureBatchSyncIn(BaseModel):
+    features: List[FeatureSyncItem]
+
+
+@router.post("/tenants/{tenant_id}/features", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_features(tenant_id: int, body: FeatureBatchSyncIn, db: Session = Depends(get_db)):
+    """Sync feature flag states from superadmin-backend to monolith's local database."""
+    from app.models.tenant import Tenant, TenantFeature
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found in core database")
+
+    for f in body.features:
+        tf = db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == tenant_id,
+            TenantFeature.feature_key == f.feature_key
+        ).first()
+        if not tf:
+            tf = TenantFeature(
+                tenant_id=tenant_id,
+                feature_key=f.feature_key,
+                is_enabled=f.is_enabled,
+                config=f.config or "{}",
+            )
+            db.add(tf)
+        else:
+            tf.is_enabled = f.is_enabled
+            if f.config is not None:
+                tf.config = f.config
+    db.commit()
+    return {"success": True, "count": len(body.features)}
+
+
+class BrandingSyncIn(BaseModel):
+    logo_url: Optional[str] = None
+    favicon_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    secondary_color: Optional[str] = None
+    theme_css: Optional[str] = None
+    white_label_portal_name: Optional[str] = None
+
+
+@router.post("/tenants/{tenant_id}/branding", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_branding(tenant_id: int, body: BrandingSyncIn, db: Session = Depends(get_db)):
+    """Sync branding changes from superadmin-backend to monolith."""
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not branding:
+        branding = TenantBranding(tenant_id=tenant_id)
+        db.add(branding)
+    for k, v in body.model_dump(exclude_unset=True).items():
+        if v is not None:
+            setattr(branding, k, v)
+    db.commit()
+    return {"success": True, "tenant_id": tenant_id}
+
+
+class DomainSyncIn(BaseModel):
+    domain: str
+    is_primary: bool = False
+    is_verified: bool = True
+
+
+@router.post("/tenants/{tenant_id}/domains", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_domain(tenant_id: int, body: DomainSyncIn, db: Session = Depends(get_db)):
+    """Sync custom domain from superadmin-backend to monolith."""
+    from app.models.tenant import TenantDomain
+    if body.is_primary:
+        db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id).update({"is_primary": False})
+    td = db.query(TenantDomain).filter(TenantDomain.domain == body.domain).first()
+    if not td:
+        td = TenantDomain(
+            tenant_id=tenant_id,
+            domain=body.domain,
+            is_primary=body.is_primary,
+            is_verified=body.is_verified,
+            ssl_status="active",
+        )
+        db.add(td)
+    else:
+        td.tenant_id = tenant_id
+        td.is_primary = body.is_primary
+        td.is_verified = body.is_verified
+    db.commit()
+    return {"success": True, "domain": body.domain}
+
+
+@router.delete("/tenants/{tenant_id}/domains/{domain:path}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_tenant_domain(tenant_id: int, domain: str, db: Session = Depends(get_db)):
+    """Remove custom domain mapping in monolith."""
+    from app.models.tenant import TenantDomain
+    td = db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id, TenantDomain.domain == domain).first()
+    if td:
+        db.delete(td)
+        db.commit()
+    return {"success": True, "domain": domain}
 
 
 @router.delete("/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])

@@ -4,9 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import dynamic from 'next/dynamic';
-const HeroAirplane = dynamic(() => import('../HeroAirplane'), { ssr: false });
-import { ErrorBoundary } from '../ErrorBoundary';
 
 
 import { 
@@ -630,7 +627,6 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
   return (
     <div className="min-h-dvh flex flex-col font-sans selection:bg-brand selection:text-white">
-      <ErrorBoundary><HeroAirplane /></ErrorBoundary>
       <WhatsAppButton />
 
       {/* ── CONTINUOUS MARQUEE TICKER TAPE BANNER ──────────────────────── */}
@@ -686,7 +682,6 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/85 to-[#061408]/95" />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A1D0D]/60 to-[#0A1D0D]" />
-          <div className="absolute inset-0 z-0 pointer-events-none"><ErrorBoundary><HeroAirplane /></ErrorBoundary></div>
           {/* Warm wash behind the calculator panel, tying the hero to the gold
               headline. Sits above the photo and its scrims but below content,
               so it cannot be applied through .fx (whose layer is z-index:-1,

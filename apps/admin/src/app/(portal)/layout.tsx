@@ -306,7 +306,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setImpersonatingTenant(result.tenant_name);
         return applyToken(result.access_token);
       })
-      .catch(() => router.replace(process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'))
+      .catch(() => {
+        const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
+        window.location.href = `${saUrl}/impersonation`;
+      })
       .finally(() => setImpersonationPending(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [impersonationPending]);
@@ -411,7 +414,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
-    window.location.href = process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin';
+    const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
+    window.location.href = `${saUrl}/impersonation`;
   };
 
   if (loading || impersonationPending || !isLoggedIn) return null;

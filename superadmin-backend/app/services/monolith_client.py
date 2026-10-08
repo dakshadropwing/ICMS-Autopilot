@@ -205,7 +205,59 @@ def sync_tenant_status(payload: Dict[str, Any]) -> Optional[dict]:
     return _request("POST", "/internal/tenant-sync", "syncing tenant status", json=payload)
 
 
+def sync_tenant_features(tenant_id: int, features: List[dict]) -> Optional[dict]:
+    """Push tenant feature flags to the monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/features",
+        "syncing tenant features",
+        json={"features": features},
+    )
+
+
+def sync_tenant_branding(tenant_id: int, branding: Dict[str, Any]) -> Optional[dict]:
+    """Push tenant branding customisations to the monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/branding",
+        "syncing tenant branding",
+        json=branding,
+    )
+
+
+def sync_tenant_domain(tenant_id: int, payload: Dict[str, Any]) -> Optional[dict]:
+    """Push custom domain mapping to the monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/domains",
+        "syncing tenant domain",
+        json=payload,
+    )
+
+
+def delete_tenant_domain_sync(tenant_id: int, domain: str) -> Optional[dict]:
+    """Remove custom domain mapping from the monolith."""
+    return _request(
+        "DELETE",
+        f"/internal/tenants/{tenant_id}/domains/{domain}",
+        f"deleting domain mapping {domain}",
+    )
+
+
+def check_monolith_health() -> dict:
+    """Probe the monolith's health endpoint to check service connectivity."""
+    try:
+        with _client() as client:
+            resp = client.get("/api/health")
+            if resp.status_code == 200:
+                return {"status": "Online", "reachable": True, "detail": resp.json() if resp.content else {}}
+            return {"status": f"HTTP {resp.status_code}", "reachable": False}
+    except Exception as exc:
+        return {"status": "Unreachable", "reachable": False, "error": str(exc)}
+
+
 def delete_tenant(tenant_id: int) -> Optional[dict]:
     """Ask the monolith to delete this tenant and its associated users/data."""
     return _request("DELETE", f"/internal/tenants/{tenant_id}", f"deleting tenant {tenant_id}")
+
 

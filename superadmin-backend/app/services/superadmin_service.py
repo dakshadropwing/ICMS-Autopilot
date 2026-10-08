@@ -119,6 +119,9 @@ def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
     try:
         monolith_client.sync_tenant_status({
             "tenant_id": tenant.id,
+            "company_name": tenant.company_name,
+            "slug": tenant.slug,
+            "email": tenant.email,
             "status": tenant.status,
             "is_active": tenant.is_active,
             "subscription_ends_at": (
@@ -427,8 +430,20 @@ def _advance_tenant_provisioning(
             _log_provisioning_event(db, tenant.id, STEP_FEATURES_CONFIGURED, "succeeded")
             db.commit()
 
+            # Push features to monolith so operations and customer portal immediately see active flags
+            try:
+                feats = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant.id).all()
+                monolith_client.sync_tenant_features(tenant.id, [
+                    {"feature_key": f.feature_key, "is_enabled": f.is_enabled, "config": f.config}
+                    for f in feats
+                ])
+            except Exception as f_exc:
+                logger.warning("Could not sync features to monolith for tenant %s: %s", tenant.id, f_exc)
+
         if tenant.provisioning_status == STEP_FEATURES_CONFIGURED:
             _log_provisioning_event(db, tenant.id, STEP_ADMIN_USER_CREATED, "started")
+            # Ensure tenant record exists in monolith before inviting admin user
+            _notify_monolith_tenant_sync(tenant)
             # The primary tenant-admin User account is NOT created locally --
             # User lives in the monolith's database. Check first so a retry
             # never re-invites a user a prior attempt already created.
@@ -864,6 +879,17 @@ def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_clai
 
     db.commit()
     db.refresh(feat)
+
+    # Sync to monolith so customer/admin portals immediately reflect feature status
+    try:
+        monolith_client.sync_tenant_features(tenant_id, [{
+            "feature_key": feat.feature_key,
+            "is_enabled": feat.is_enabled,
+            "config": feat.config or "{}",
+        }])
+    except Exception as exc:
+        logger.warning("Feature sync to monolith failed for tenant %s: %s", tenant_id, exc)
+
     return feat
 
 
@@ -895,6 +921,16 @@ def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate],
     db.commit()
     for feat in updated_features:
         db.refresh(feat)
+
+    # Batch sync to monolith
+    try:
+        monolith_client.sync_tenant_features(tenant_id, [
+            {"feature_key": f.feature_key, "is_enabled": f.is_enabled, "config": f.config or "{}"}
+            for f in updated_features
+        ])
+    except Exception as exc:
+        logger.warning("Batch feature sync to monolith failed for tenant %s: %s", tenant_id, exc)
+
     return updated_features
 
 

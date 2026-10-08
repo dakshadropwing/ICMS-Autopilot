@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_db, get_current_superadmin_claims
 from app.models.tenant import Tenant, TenantBranding, TenantDomain
 from app.models.audit_log import AuditLog
+from app.services import monolith_client
 
 router = APIRouter(prefix="/tenant", tags=["Tenant Config (Superadmin)"])
 
@@ -149,6 +150,13 @@ def upsert_tenant_branding(
     )
     db.commit()
     db.refresh(branding)
+
+    # Sync branding to monolith so customer/admin portals update instantly
+    try:
+        monolith_client.sync_tenant_branding(x_tenant_id, patch_data)
+    except Exception as exc:
+        pass
+
     return branding
 
 
@@ -198,6 +206,17 @@ def add_tenant_domain(
     )
     db.commit()
     db.refresh(new_domain)
+
+    # Sync domain to monolith
+    try:
+        monolith_client.sync_tenant_domain(x_tenant_id, {
+            "domain": body.domain,
+            "is_primary": body.is_primary,
+            "is_verified": False,
+        })
+    except Exception:
+        pass
+
     return new_domain
 
 
@@ -216,6 +235,7 @@ def delete_tenant_domain(
     if domain.tenant_id != x_tenant_id:
         raise HTTPException(status_code=403, detail="Domain does not belong to this tenant")
 
+    domain_name = domain.domain
     _write_audit(
         db, claims, "tenant_domain_deleted", x_tenant_id,
         "tenant_domain", domain_id,
@@ -223,4 +243,11 @@ def delete_tenant_domain(
     )
     db.delete(domain)
     db.commit()
+
+    # Sync deletion to monolith
+    try:
+        monolith_client.delete_tenant_domain_sync(x_tenant_id, domain_name)
+    except Exception:
+        pass
+
     return {"success": True, "deleted_domain_id": domain_id}
