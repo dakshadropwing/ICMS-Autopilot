@@ -3,12 +3,13 @@
 #  UniEx — one-command deploy
 #
 #  Usage:
-#    ./deploy.sh                   # rebuild + restart everything
-#    ./deploy.sh --backend-only    # restart backend container only
-#    ./deploy.sh --portal-only     # rebuild + restart portal (port 3000)
-#    ./deploy.sh --admin-only      # rebuild + restart admin (port 3001)
-#    ./deploy.sh --superadmin-only # rebuild + restart super-admin (port 3002)
-#    ./deploy.sh --frontend-only   # rebuild + restart all 3 Next.js apps
+#    ./deploy.sh                   # pull latest + rebuild + restart everything
+#    ./deploy.sh --backend-only    # pull latest + restart backend container only
+#    ./deploy.sh --portal-only     # pull latest + rebuild + restart portal (port 3000)
+#    ./deploy.sh --admin-only      # pull latest + rebuild + restart admin (port 3001)
+#    ./deploy.sh --superadmin-only # pull latest + rebuild + restart super-admin (port 3002)
+#    ./deploy.sh --frontend-only   # pull latest + rebuild + restart all 3 Next.js apps
+#    ./deploy.sh --no-pull         # skip git pull (any of the above flags can combine)
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -19,6 +20,7 @@ BACKEND=true
 PORTAL=true
 ADMIN=true
 SUPERADMIN=true
+DO_PULL=true
 
 for arg in "$@"; do
   case $arg in
@@ -27,6 +29,7 @@ for arg in "$@"; do
     --portal-only)     BACKEND=false; ADMIN=false; SUPERADMIN=false ;;
     --admin-only)      BACKEND=false; PORTAL=false; SUPERADMIN=false ;;
     --superadmin-only) BACKEND=false; PORTAL=false; ADMIN=false ;;
+    --no-pull)         DO_PULL=false ;;
   esac
 done
 
@@ -35,6 +38,14 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "  UniEx Deploy"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
+
+# ── Sync with GitHub ───────────────────────────────────────────────────────────
+if $DO_PULL; then
+  echo "▶  Pulling latest from origin/main…"
+  git pull origin main
+  echo "   ✓ Up to date"
+  echo ""
+fi
 
 # ── Backend ────────────────────────────────────────────────────────────────────
 if $BACKEND; then
