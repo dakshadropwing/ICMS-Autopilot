@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApiBaseUrl } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
@@ -10,8 +10,9 @@ import {
   ToggleLeft, ToggleRight, X, Save, ChevronRight, ChevronLeft, Search, MapPin,
   TrendingUp, Activity, Users, Hash, ArrowUpDown, ArrowUp, ArrowDown, Filter, ExternalLink
 } from 'lucide-react';
-import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
+import OperationsPageHeader from '../components/OperationsPageHeader';
+import { Button } from '@uniex/shared-ui';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,6 +22,9 @@ interface PE {
   full_name: string | null;
   phone: string | null;
   role: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
+  hub_code?: string | null;
   is_active: boolean;
   is_verified: boolean;
   created_at: string;
@@ -64,20 +68,20 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
-  pickup_assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
-  picked_up: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
-  received_hub: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
-  weight_verified: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
-  in_transit: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
-  out_for_delivery: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  booked: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  pickup_assigned: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  picked_up: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  received_hub: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  weight_verified: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  in_transit: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  out_for_delivery: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
   delivered: 'bg-green-100 text-green-700',
-  cancelled: 'bg-red-100 text-red-700',
-  ndr: 'bg-rose-100 text-rose-700',
+  cancelled: 'bg-red-100 text-red-700 dark:text-red-300',
+  ndr: 'bg-rose-100 text-rose-700 dark:text-rose-300',
 };
 
 function statusBadge(s: string) {
-  const cls = STATUS_COLORS[s] || 'bg-gray-100 text-gray-600';
+  const cls = STATUS_COLORS[s] || 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-slate-400';
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${cls}`}>
       {s.replace(/_/g, ' ')}
@@ -101,12 +105,20 @@ function PEModal({
     email: pe?.email ?? '',
     phone: pe?.phone ?? '',
     role: pe?.role ?? 'pickup_executive',
+    hub_id: pe?.hub_id ?? (null as number | null),
     password: '',
     is_active: pe?.is_active ?? true,
   });
+  const [hubs, setHubs] = useState<Array<{ id: number; name: string; code: string; city: string }>>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiFetch<Array<{ id: number; name: string; code: string; city: string }>>('/api/hubs')
+      .then((data) => setHubs(data || []))
+      .catch(() => {});
+  }, []);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -174,6 +186,7 @@ function PEModal({
             full_name: form.full_name.trim() || undefined,
             phone: form.phone.trim() || undefined,
             role: form.role,
+            hub_id: form.hub_id ? Number(form.hub_id) : null,
             is_active: form.is_active,
           }),
         });
@@ -187,6 +200,7 @@ function PEModal({
             full_name: form.full_name.trim() || undefined,
             phone: form.phone.trim() || undefined,
             role: form.role,
+            hub_id: form.hub_id ? Number(form.hub_id) : null,
           }),
         });
       }
@@ -200,19 +214,19 @@ function PEModal({
 
   return (
     <PortalModal onClose={onClose}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="font-bold text-gray-900 text-base">
+      <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="px-6 py-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between">
+          <h3 className="font-bold text-gray-900 dark:text-white text-base">
             {pe ? 'Edit Pickup Executive' : 'Add Pickup Executive'}
           </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300">
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-600 text-sm flex items-center gap-2">
+            <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-3 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
               <AlertCircle size={14} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -220,7 +234,7 @@ function PEModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-semibold text-gray-500 mb-1">
+              <label className="block text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">
                 Full Name <span className="text-red-500">*</span>
               </label>
               <input
@@ -232,8 +246,8 @@ function PEModal({
                 placeholder="e.g. Rajan Kumar"
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.full_name
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
+                    : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                 }`}
               />
               {fieldErrors.full_name && (
@@ -246,7 +260,7 @@ function PEModal({
 
             {!pe && (
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-gray-500 mb-1">
+                <label className="block text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">
                   Email Address <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -259,8 +273,8 @@ function PEModal({
                   placeholder="rider@company.com"
                   className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     fieldErrors.email
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
                 {fieldErrors.email && (
@@ -273,7 +287,7 @@ function PEModal({
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">
+              <label className="block text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">
                 Phone Number <span className="text-red-500">*</span>
               </label>
               <input
@@ -285,8 +299,8 @@ function PEModal({
                 placeholder="+91 98765 43210"
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.phone
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
+                    : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                 }`}
               />
               {fieldErrors.phone && (
@@ -298,7 +312,7 @@ function PEModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">
+              <label className="block text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">
                 Role <span className="text-red-500">*</span>
               </label>
               <select
@@ -309,8 +323,8 @@ function PEModal({
                 }}
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.role
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
+                    : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                 }`}
               >
                 <option value="pickup_executive">Pickup Executive</option>
@@ -325,9 +339,27 @@ function PEModal({
               )}
             </div>
 
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">
+                Assigned Logistics Hub (For Auto-Assign & Proximity)
+              </label>
+              <select
+                value={form.hub_id ?? ''}
+                onChange={e => setForm(f => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
+                className="w-full border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20 bg-white dark:bg-[var(--bg-card)] font-medium"
+              >
+                <option value="">Unassigned Hub (Global / Freelance Partner)</option>
+                {hubs.map(h => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} ({h.code}) — {h.city}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {!pe && (
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-gray-500 mb-1">
+                <label className="block text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">
                   Password <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -340,8 +372,8 @@ function PEModal({
                   placeholder="Min 8 chars, 1 uppercase, 1 digit"
                   className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     fieldErrors.password
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
                 {fieldErrors.password ? (
@@ -350,21 +382,21 @@ function PEModal({
                     <span>{fieldErrors.password}</span>
                   </p>
                 ) : (
-                  <p className="text-gray-400 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
+                  <p className="text-gray-400 dark:text-slate-500 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
                 )}
               </div>
             )}
 
             {pe && (
-              <div className="col-span-2 flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
+              <div className="col-span-2 flex items-center justify-between bg-gray-50 dark:bg-white/5 rounded-xl px-4 py-3">
                 <div>
-                  <div className="text-sm font-semibold text-gray-700">Account Status</div>
-                  <div className="text-xs text-gray-400">{form.is_active ? 'Active — can log in' : 'Deactivated — blocked'}</div>
+                  <div className="text-sm font-semibold text-gray-700 dark:text-slate-300">Account Status</div>
+                  <div className="text-xs text-gray-400 dark:text-slate-500">{form.is_active ? 'Active — can log in' : 'Deactivated — blocked'}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))}
-                  className={`transition-colors ${form.is_active ? 'text-green-600' : 'text-gray-400'}`}
+                  className={`transition-colors ${form.is_active ? 'text-green-600' : 'text-gray-400 dark:text-slate-500'}`}
                 >
                   {form.is_active ? <ToggleRight size={32} /> : <ToggleLeft size={32} />}
                 </button>
@@ -374,11 +406,11 @@ function PEModal({
 
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose}
-              className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+              className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-white/5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
               Cancel
             </button>
             <button type="submit" disabled={saving}
-              className="flex-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
+              className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               {pe ? 'Save Changes' : 'Create Account'}
             </button>
@@ -540,11 +572,11 @@ function ShipmentTrackingDetailModal({
 
   return (
     <PortalModal onClose={onClose}>
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-[var(--bg-card)] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Modal Header */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center font-bold text-white shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary)] flex items-center justify-center font-bold text-white shadow-xs">
               <Package size={20} />
             </div>
             <div>
@@ -557,7 +589,7 @@ function ShipmentTrackingDetailModal({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer">
+          <button onClick={onClose} className="text-slate-400 dark:text-slate-500 hover:text-white p-1 rounded-lg transition-colors cursor-pointer">
             <X size={20} />
           </button>
         </div>
@@ -565,7 +597,7 @@ function ShipmentTrackingDetailModal({
         <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
           {updateMsg && (
             <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-              updateMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+              updateMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
             }`}>
               {updateMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
               <span>{updateMsg.text}</span>
@@ -574,41 +606,41 @@ function ShipmentTrackingDetailModal({
 
           {/* Quick Pickup Detail Cards */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-              <div className="text-[10px] uppercase font-bold text-slate-400">Scheduled Date</div>
-              <div className="text-xs font-bold text-slate-900 mt-0.5 flex items-center gap-1">
-                <Clock size={12} className="text-[var(--brand-dark,#1A4A22)]" />
+            <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
+              <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Scheduled Date</div>
+              <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5 flex items-center gap-1">
+                <Clock size={12} className="text-[var(--brand-hover)]" />
                 <span>{shipment.pickup_date ? new Date(shipment.pickup_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Today / Immediate'}</span>
               </div>
-              <div className="text-[10px] text-slate-500 mt-0.5 truncate">{shipment.pickup_slot || 'Morning Slot'}</div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{shipment.pickup_slot || 'Morning Slot'}</div>
             </div>
 
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-              <div className="text-[10px] uppercase font-bold text-slate-400">Customer</div>
-              <div className="text-xs font-bold text-slate-900 mt-0.5 truncate">{shipment.sender_name || 'Walk-in'}</div>
-              <div className="text-[10px] text-slate-500 mt-0.5">{shipment.sender_city || '—'}</div>
+            <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
+              <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Customer</div>
+              <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5 truncate">{shipment.sender_name || 'Walk-in'}</div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{shipment.sender_city || '—'}</div>
             </div>
 
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-              <div className="text-[10px] uppercase font-bold text-slate-400">Amount & Mode</div>
-              <div className="text-xs font-bold text-slate-900 mt-0.5">₹{shipment.total_price ? shipment.total_price.toLocaleString('en-IN') : '0'}</div>
-              <div className="text-[10px] text-slate-500 mt-0.5 uppercase font-semibold">
+            <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
+              <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Amount & Mode</div>
+              <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">₹{shipment.total_price ? shipment.total_price.toLocaleString('en-IN') : '0'}</div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 uppercase font-semibold">
                 {['cash', 'cod'].includes((shipment.payment_mode || '').toLowerCase()) ? 'COD / Cash' : 'Prepaid'}
               </div>
             </div>
           </div>
 
           {/* Quick Tracking Action Controls */}
-          <div className="p-4 bg-[var(--brand-light,#EAF5EB)]/40 rounded-2xl border border-[var(--brand-tint-border,#C6E6C9)] space-y-3">
+          <div className="p-4 bg-[var(--brand-light)]/40 rounded-2xl border border-[var(--brand-hover)] space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <Activity size={14} className="text-[var(--brand-dark,#1A4A22)]" />
+              <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Activity size={14} className="text-[var(--brand-hover)]" />
                 <span>Pickup Operational Progress</span>
               </span>
               <button
                 type="button"
                 onClick={() => setShowReschedule(!showReschedule)}
-                className="text-[11px] font-bold text-[var(--brand-dark,#1A4A22)] hover:underline cursor-pointer flex items-center gap-1"
+                className="text-[11px] font-bold text-[var(--brand-hover)] hover:underline cursor-pointer flex items-center gap-1"
               >
                 <Clock size={12} />
                 <span>{showReschedule ? 'Cancel Reschedule' : 'Reschedule Date/Slot'}</span>
@@ -617,24 +649,24 @@ function ShipmentTrackingDetailModal({
 
             {/* Reschedule Box */}
             {showReschedule && (
-              <form onSubmit={handleSaveReschedule} className="p-3 bg-white rounded-xl border border-slate-200 space-y-3 animate-in fade-in">
+              <form onSubmit={handleSaveReschedule} className="premium-bezel p-3 space-y-3 animate-in fade-in">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Pickup Date</label>
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">New Pickup Date</label>
                     <input
                       type="date"
                       value={newPickupDate}
                       onChange={e => setNewPickupDate(e.target.value)}
-                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,#2C6E35)]"
+                      className="w-full text-xs p-2 border border-slate-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Time Slot</label>
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Time Slot</label>
                     <select
                       value={newPickupSlot}
                       onChange={e => setNewPickupSlot(e.target.value)}
-                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,#2C6E35)]"
+                      className="w-full text-xs p-2 border border-slate-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                     >
                       <option value="Morning (09:00 - 12:00)">Morning (09:00 - 12:00)</option>
                       <option value="Afternoon (12:00 - 16:00)">Afternoon (12:00 - 16:00)</option>
@@ -649,13 +681,13 @@ function ShipmentTrackingDetailModal({
                     placeholder="Reason / Notes for reschedule (e.g., customer requested tomorrow morning)…"
                     value={rescheduleNotes}
                     onChange={e => setRescheduleNotes(e.target.value)}
-                    className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,#2C6E35)]"
+                    className="w-full text-xs p-2 border border-slate-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={updating}
-                  className="w-full py-2 bg-[var(--brand-primary,#2C6E35)] text-white text-xs font-bold rounded-lg hover:bg-[var(--brand-dark,#1A4A22)] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                  className="w-full py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-lg hover:bg-[var(--brand-hover)] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {updating ? 'Saving Changes…' : 'Confirm New Pickup Schedule'}
                 </button>
@@ -704,7 +736,7 @@ function ShipmentTrackingDetailModal({
                 href={`/shipments/${shipment.id}/aero-bill`}
                 target="_blank"
                 rel="noreferrer"
-                className="py-2 px-3 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+                className="premium-bezel py-2 px-3 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-all flex items-center gap-1.5"
               >
                 <span>Aero-Bill Doc</span>
                 <ExternalLink size={12} />
@@ -714,38 +746,38 @@ function ShipmentTrackingDetailModal({
 
           {/* Chronological Tracking Timeline Feed */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <Clock size={13} className="text-slate-400" />
+            <h4 className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+              <Clock size={13} className="text-slate-400 dark:text-slate-500" />
               <span>Tracking Timeline & Audit Log</span>
             </h4>
 
             {loadingEvents ? (
-              <div className="py-8 flex items-center justify-center text-slate-400 text-xs">
+              <div className="py-8 flex items-center justify-center text-slate-400 dark:text-slate-500 text-xs">
                 <RefreshCw size={16} className="animate-spin mr-2" />
                 <span>Loading tracking timeline…</span>
               </div>
             ) : events.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">No tracking logs recorded yet.</div>
+              <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">No tracking logs recorded yet.</div>
             ) : (
               <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {events.map((ev, idx) => (
                   <div key={idx} className="relative group">
-                    <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white border-2 border-[var(--brand-primary,#2C6E35)] flex items-center justify-center shadow-xs">
-                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary,#2C6E35)]" />
+                    <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white dark:bg-[var(--bg-card)] border-2 border-[var(--brand-primary)] flex items-center justify-center shadow-xs">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]" />
                     </div>
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">{ev.title || ev.status.replace(/_/g, ' ').toUpperCase()}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">{ev.title || ev.status.replace(/_/g, ' ').toUpperCase()}</span>
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
                           {new Date(ev.timestamp).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}{' '}
                           {new Date(ev.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                       {ev.description && (
-                        <p className="text-xs text-slate-600 mt-0.5">{ev.description}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{ev.description}</p>
                       )}
                       {ev.location && (
-                        <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1 mt-0.5">
                           <MapPin size={10} />
                           <span>{ev.location}</span>
                         </div>
@@ -758,11 +790,11 @@ function ShipmentTrackingDetailModal({
           </div>
         </div>
 
-        <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <div className="px-6 py-3 bg-slate-50 dark:bg-white/5 border-t border-slate-100 dark:border-white/10 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm bg-white dark:bg-[var(--bg-card)] px-4 py-2 hover:bg-slate-100/5 dark:hover:bg-white text-slate-700 dark:text-slate-300 text-xs font-bold transition-colors cursor-pointer"
           >
             Close Timeline
           </button>
@@ -907,17 +939,17 @@ function ExecutiveFullPageView({
   return (
     <div className="max-w-[1440px] mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
       {/* ── Top Breadcrumb & Action Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+      <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 border border-slate-200 text-xs font-bold transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100/5 dark:hover:bg-white border border-slate-200 dark:border-white/10 text-xs font-bold transition-colors cursor-pointer"
           >
             <ChevronLeft size={16} />
             <span>Back to All Executives</span>
           </button>
-          <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider hidden sm:inline">
+          <div className="h-4 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
+          <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hidden sm:inline">
             Field Executive Profile & Assigned Shipments
           </span>
         </div>
@@ -926,7 +958,7 @@ function ExecutiveFullPageView({
           {onRefresh && (
             <button
               onClick={onRefresh}
-              className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
             >
               <RefreshCw size={13} />
               <span>Refresh</span>
@@ -943,50 +975,50 @@ function ExecutiveFullPageView({
       </div>
 
       {/* ── Executive Identity Banner ── */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--brand-light,#EAF5EB)]/30 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+      <div className="premium-bezel p-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--brand-light)]/30 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="flex items-start sm:items-center gap-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] flex items-center justify-center text-white font-black text-2xl sm:text-3xl shadow-md shrink-0 border-2 border-white">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-hover)] flex items-center justify-center text-white font-black text-2xl sm:text-3xl shadow-md shrink-0 border-2 border-white">
               {(pe.full_name || pe.email)[0].toUpperCase()}
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                   {pe.full_name || pe.email}
                 </h1>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                  pe.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                  pe.is_active ? 'bg-emerald-100 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:text-rose-300'
                 }`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${pe.is_active ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                   {pe.is_active ? 'Active Field Staff' : 'Deactivated'}
                 </span>
-                <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-full text-xs font-bold capitalize border border-[var(--brand-tint-border,#C6E6C9)]">
+                <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] px-2.5 py-0.5 rounded-full text-xs font-bold capitalize border border-[var(--brand-hover)]">
                   {pe.role.replace(/_/g, ' ')}
                 </span>
               </div>
 
-              <div className="flex items-center gap-4 sm:gap-6 mt-3 text-xs text-slate-600 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-                  <Mail size={13} className="text-slate-400" />
-                  <a href={`mailto:${pe.email}`} className="font-semibold text-slate-700 hover:text-[var(--brand-dark,#1A4A22)]">
+              <div className="flex items-center gap-4 sm:gap-6 mt-3 text-xs text-slate-600 dark:text-slate-300 flex-wrap">
+                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-100 dark:border-white/10">
+                  <Mail size={13} className="text-slate-400 dark:text-slate-500" />
+                  <a href={`mailto:${pe.email}`} className="font-semibold text-slate-700 dark:text-slate-300 hover:text-[var(--brand-hover)]">
                     {pe.email}
                   </a>
                 </div>
                 {pe.phone && (
-                  <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-                    <Phone size={13} className="text-slate-400" />
-                    <a href={`tel:${pe.phone}`} className="font-semibold text-slate-700 hover:text-[var(--brand-dark,#1A4A22)]">
+                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-100 dark:border-white/10">
+                    <Phone size={13} className="text-slate-400 dark:text-slate-500" />
+                    <a href={`tel:${pe.phone}`} className="font-semibold text-slate-700 dark:text-slate-300 hover:text-[var(--brand-hover)]">
                       {pe.phone}
                     </a>
                   </div>
                 )}
-                <div className="flex items-center gap-1.5 text-slate-400">
+                <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
                   <Clock size={13} />
                   <span>Joined {new Date(pe.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                 </div>
-                <div className="flex items-center gap-1 text-slate-400 font-mono text-[11px]">
+                <div className="flex items-center gap-1 text-slate-400 dark:text-slate-500 font-mono text-[11px]">
                   <span>ID: #{pe.id}</span>
                 </div>
               </div>
@@ -994,9 +1026,9 @@ function ExecutiveFullPageView({
           </div>
 
           <div className="flex items-center gap-3 self-start lg:self-center">
-            <div className="text-left lg:text-right px-4 py-2 bg-slate-50 rounded-xl border border-slate-100">
-              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Performance Rating</div>
-              <div className="text-lg font-black text-[var(--brand-dark,#1A4A22)] flex items-center gap-1 lg:justify-end">
+            <div className="text-left lg:text-right px-4 py-2 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
+              <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">Performance Rating</div>
+              <div className="text-lg font-black text-[var(--brand-hover)] flex items-center gap-1 lg:justify-end">
                 <span>{successRate}% Completion</span>
               </div>
             </div>
@@ -1014,7 +1046,7 @@ function ExecutiveFullPageView({
             sub: 'All-time volume',
             color: 'stat-card--indigo',
             icon: Package,
-            iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
+            iconBg: 'bg-indigo-100 text-indigo-700'
           },
           {
             key: 'active',
@@ -1023,7 +1055,7 @@ function ExecutiveFullPageView({
             sub: 'Moving & In Progress',
             color: 'stat-card--sky',
             icon: Truck,
-            iconBg: 'bg-sky-100 text-sky-700'
+            iconBg: 'bg-sky-100 text-sky-700 dark:text-sky-300'
           },
           {
             key: 'pending',
@@ -1032,7 +1064,7 @@ function ExecutiveFullPageView({
             sub: 'Awaiting Hub Collection',
             color: 'stat-card--amber',
             icon: Clock,
-            iconBg: 'bg-amber-100 text-amber-700'
+            iconBg: 'bg-amber-100 text-amber-700 dark:text-amber-300'
           },
           {
             key: 'delivered',
@@ -1041,7 +1073,7 @@ function ExecutiveFullPageView({
             sub: `${successRate}% Success Rate`,
             color: 'stat-card--emerald',
             icon: CheckCircle2,
-            iconBg: 'bg-emerald-100 text-emerald-700'
+            iconBg: 'bg-emerald-100 text-emerald-700 dark:text-emerald-300'
           },
           {
             key: 'cod',
@@ -1050,7 +1082,7 @@ function ExecutiveFullPageView({
             sub: `${codShipments.length} COD Shipments`,
             color: 'stat-card--rose',
             icon: Banknote,
-            iconBg: 'bg-rose-100 text-rose-700'
+            iconBg: 'bg-rose-100 text-rose-700 dark:text-rose-300'
           },
         ].map(card => {
           const isSelected = statusTab === card.key;
@@ -1061,12 +1093,12 @@ function ExecutiveFullPageView({
               onClick={() => setStatusTab(card.key)}
               className={`stat-card ${card.color} text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
                 isSelected
-                  ? 'ring-2 ring-[var(--brand-primary,#2C6E35)] shadow-md bg-[var(--brand-light,#EAF5EB)]/40 border-[var(--brand-primary,#2C6E35)]'
-                  : 'hover:border-slate-300'
+                  ? 'ring-2 ring-[var(--brand-primary)] shadow-md bg-[var(--brand-light)]/40 border-[var(--brand-primary)]'
+                  : 'hover:border-slate-300/20 dark:hover:border-white'
               }`}
             >
               {isSelected && (
-                <div className="absolute top-2.5 right-2.5 bg-[var(--brand-primary,#2C6E35)] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                <div className="absolute top-2.5 right-2.5 bg-[var(--brand-primary)] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
                   Active
                 </div>
               )}
@@ -1075,13 +1107,13 @@ function ExecutiveFullPageView({
                   <card.icon size={18} strokeWidth={2.5} />
                 </div>
                 <div>
-                  <div className="text-xl font-extrabold text-slate-900 tabular-nums">{card.value}</div>
-                  <div className="text-xs font-bold text-slate-500">{card.label}</div>
+                  <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">{card.value}</div>
+                  <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{card.label}</div>
                 </div>
               </div>
-              <div className="text-[11px] text-slate-400 font-medium flex items-center justify-between">
+              <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium flex items-center justify-between">
                 <span>{card.sub}</span>
-                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary,#2C6E35)]' : 'text-slate-300'} />
+                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary)]' : 'text-slate-300'} />
               </div>
             </button>
           );
@@ -1093,17 +1125,17 @@ function ExecutiveFullPageView({
         
         {/* Left / Main Column (Wide - 2 cols): Assigned Shipments Table */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="premium-bezel overflow-hidden">
             
             {/* Table Header & Status Filter Pills */}
-            <div className="p-5 border-b border-slate-200/80 space-y-4 bg-slate-50/50">
+            <div className="p-5 border-b border-slate-200 dark:border-white/10 space-y-4 bg-slate-50 dark:bg-white/5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Package size={16} className="text-[var(--brand-hover)]" />
                     <span>Assigned Shipments Directory</span>
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-bold text-xs">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold text-xs">
                     {filteredShipments.length} {filteredShipments.length === 1 ? 'Shipment' : 'Shipments'}
                   </span>
                 </div>
@@ -1115,9 +1147,9 @@ function ExecutiveFullPageView({
                     placeholder="Search bookings, routes, cities…"
                     value={shipmentSearch}
                     onChange={e => setShipmentSearch(e.target.value)}
-                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
+                    className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm bg-white dark:bg-[var(--bg-card)] w-full text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
                   />
-                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
                 </div>
               </div>
 
@@ -1135,15 +1167,11 @@ function ExecutiveFullPageView({
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                      statusTab === tab.key
-                        ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-xs'
-                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                    }`}
+                    className={`border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white dark:bg-[var(--bg-card)] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5' }`}
                   >
                     <span>{tab.label}</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                      statusTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                      statusTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400'
                     }`}>
                       {tab.count}
                     </span>
@@ -1199,45 +1227,45 @@ function ExecutiveFullPageView({
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-100 bg-white">
+                <tbody className="divide-y divide-slate-100 dark:divide-white/10 bg-white dark:bg-[var(--bg-card)]">
                   {filteredShipments.map(s => {
                     const isCod = ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase());
                     return (
-                      <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-3.5 font-mono font-bold text-[var(--brand-dark,#1A4A22)] whitespace-nowrap">
+                      <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+                        <td className="px-4 py-3.5 font-mono font-bold text-[var(--brand-hover)] whitespace-nowrap">
                           {s.booking_number}
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-semibold text-slate-800">{s.sender_name || '—'}</div>
-                          <div className="text-[11px] text-slate-400 truncate max-w-[140px]">
+                          <div className="font-semibold text-slate-800 dark:text-white">{s.sender_name || '—'}</div>
+                          <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-[140px]">
                             To: {s.receiver_name}
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-semibold text-slate-700 flex items-center gap-1">
+                          <div className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                             <span>{s.sender_city || 'Origin'}</span>
                             <span className="text-slate-300">→</span>
-                            <span className="text-[var(--brand-dark,#1A4A22)]">{s.receiver_city || s.receiver_country}</span>
+                            <span className="text-[var(--brand-hover)]">{s.receiver_city || s.receiver_country}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
+                        <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           <div className="flex flex-col">
-                            <span className="font-medium text-slate-800 flex items-center gap-1">
-                              <Clock size={11} className="text-[var(--brand-dark,#1A4A22)]" />
+                            <span className="font-medium text-slate-800 dark:text-white flex items-center gap-1">
+                              <Clock size={11} className="text-[var(--brand-hover)]" />
                               {s.pickup_date ? new Date(s.pickup_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Immediate'}
                             </span>
                             {s.pickup_slot && (
-                              <span className="text-[10px] text-slate-400">{s.pickup_slot}</span>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">{s.pickup_slot}</span>
                             )}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="font-bold text-slate-900">
+                          <div className="font-bold text-slate-900 dark:text-white">
                             {s.total_price ? `₹${s.total_price.toLocaleString('en-IN')}` : '—'}
                           </div>
-                          <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
                             {isCod ? (
-                              <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold">COD / Cash</span>
+                              <span className="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.5 rounded font-bold">COD / Cash</span>
                             ) : (
                               <span>Prepaid</span>
                             )}
@@ -1250,7 +1278,7 @@ function ExecutiveFullPageView({
                           <button
                             type="button"
                             onClick={() => setTrackingShipment(s)}
-                            className="px-2.5 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] rounded-lg font-bold text-[11px] transition-colors cursor-pointer shadow-2xs inline-flex items-center gap-1"
+                            className="px-2.5 py-1 bg-[var(--brand-light)] hover:bg-[var(--brand-hover)] text-[var(--brand-hover)] rounded-lg font-bold text-[11px] transition-colors cursor-pointer shadow-2xs inline-flex items-center gap-1"
                           >
                             <Eye size={12} />
                             <span>Track / Status</span>
@@ -1261,13 +1289,13 @@ function ExecutiveFullPageView({
                   })}
                   {filteredShipments.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-6 py-16 text-center text-slate-400">
+                      <td colSpan={7} className="px-6 py-16 text-center text-slate-400 dark:text-slate-500">
                         <Package size={36} className="mx-auto text-slate-200 mb-2" />
                         <p className="font-medium">No shipments match the selected filter</p>
                         <button
                           type="button"
                           onClick={() => { setStatusTab('all'); setShipmentSearch(''); }}
-                          className="mt-2 text-xs text-[var(--brand-dark,#1A4A22)] font-bold underline hover:no-underline cursor-pointer"
+                          className="mt-2 text-xs text-[var(--brand-hover)] font-bold underline hover:no-underline cursor-pointer"
                         >
                           Clear Filters
                         </button>
@@ -1279,9 +1307,9 @@ function ExecutiveFullPageView({
             </div>
 
             {/* Table Footer */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs text-slate-500">
+            <div className="p-4 border-t border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>Showing {filteredShipments.length} of {myShipments.length} assigned shipments</span>
-              <div className="text-slate-400">Total Value: <strong className="text-slate-700">₹{totalValue.toLocaleString('en-IN')}</strong></div>
+              <div className="text-slate-400 dark:text-slate-500">Total Value: <strong className="text-slate-700 dark:text-slate-300">₹{totalValue.toLocaleString('en-IN')}</strong></div>
             </div>
           </div>
         </div>
@@ -1290,20 +1318,20 @@ function ExecutiveFullPageView({
         <div className="space-y-6">
           
           {/* Quick Dispatch / Assign Pending Shipment Box */}
-          <div className="bg-white p-6 rounded-2xl border border-[var(--brand-tint-border,#C6E6C9)] shadow-sm relative overflow-hidden">
+          <div className="premium-bezel p-6 (--brand-tint-border,var(--brand-hover))] relative overflow-hidden">
             <div className="flex items-center gap-2.5 mb-4">
-              <div className="w-8 h-8 rounded-xl bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-xl bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center shadow-xs">
                 <UserCheck size={16} />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Assign Pending Shipment</h3>
-                <p className="text-xs text-slate-500">Dispatch unassigned job to {pe.full_name || pe.email}</p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Assign Pending Shipment</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Dispatch unassigned job to {pe.full_name || pe.email}</p>
               </div>
             </div>
 
             {assignMsg && (
               <div className={`p-3 rounded-xl text-xs font-semibold mb-3 flex items-center gap-2 ${
-                assignMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                assignMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
               }`}>
                 {assignMsg.type === 'success' ? <CheckCircle2 size={14} className="shrink-0" /> : <AlertCircle size={14} className="shrink-0" />}
                 <span>{assignMsg.text}</span>
@@ -1311,21 +1339,21 @@ function ExecutiveFullPageView({
             )}
 
             {unassigned.length === 0 ? (
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center text-xs text-slate-500">
+              <div className="bg-slate-50 dark:bg-white/5 p-4 rounded-xl border border-slate-100 dark:border-white/10 text-center text-xs text-slate-500 dark:text-slate-400">
                 <CheckCircle2 size={20} className="mx-auto text-emerald-500 mb-1" />
-                <p className="font-semibold text-slate-700">All shipments dispatched!</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">No unassigned pending shipments available at this time.</p>
+                <p className="font-semibold text-slate-700 dark:text-slate-300">All shipments dispatched!</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">No unassigned pending shipments available at this time.</p>
               </div>
             ) : (
               <form onSubmit={handleAssignShipment} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     Select Available Shipment ({unassigned.length} pending)
                   </label>
                   <select
                     value={selectedShipmentToAssign}
                     onChange={e => handleSelectShipmentToAssign(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)]"
+                    className="premium-bezel w-full px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)]"
                     required
                   >
                     <option value="">Choose pending shipment…</option>
@@ -1339,25 +1367,25 @@ function ExecutiveFullPageView({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
                       Scheduled Date
                     </label>
                     <input
                       type="date"
                       value={assignPickupDate}
                       onChange={e => setAssignPickupDate(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                      className="premium-bezel w-full px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/40"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                    <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
                       Pickup Slot
                     </label>
                     <select
                       value={assignSlot}
                       onChange={e => setAssignSlot(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                      className="premium-bezel w-full px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/40"
                     >
                       <option value="Morning (09:00 - 12:00)">Morning (09-12)</option>
                       <option value="Afternoon (12:00 - 16:00)">Afternoon (12-16)</option>
@@ -1373,14 +1401,14 @@ function ExecutiveFullPageView({
                     placeholder="Pickup instructions or notes (optional)…"
                     value={assignNotes}
                     onChange={e => setAssignNotes(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                    className="premium-bezel w-full px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/40"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={assigning || !selectedShipmentToAssign}
-                  className="w-full bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
+                  className="w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
                 >
                   {assigning ? <RefreshCw size={13} className="animate-spin" /> : <UserCheck size={14} />}
                   <span>{assigning ? 'Dispatching & Assigning…' : 'Dispatch to Executive'}</span>
@@ -1390,26 +1418,26 @@ function ExecutiveFullPageView({
           </div>
 
           {/* Top Routes & Territory Breakdown */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
-              <MapPin size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+          <div className="premium-bezel p-6">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+              <MapPin size={16} className="text-[var(--brand-hover)]" />
               <span>Top Assigned Routes & Lanes</span>
             </h3>
             {routeBreakdown.length === 0 ? (
-              <p className="text-xs text-slate-400 italic">No route statistics yet.</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500 italic">No route statistics yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {routeBreakdown.map(([route, count]) => {
                   const pct = myShipments.length > 0 ? Math.round((count / myShipments.length) * 100) : 0;
                   return (
-                    <div key={route} className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
+                    <div key={route} className="p-2.5 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-white mb-1">
                         <span>{route}</span>
-                        <span className="text-slate-500">{count} ({pct}%)</span>
+                        <span className="text-slate-500 dark:text-slate-400">{count} ({pct}%)</span>
                       </div>
-                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-slate-200 dark:bg-white/10 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-[var(--brand-primary,#2C6E35)] h-full rounded-full"
+                          className="bg-[var(--brand-primary)] h-full rounded-full"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -1421,32 +1449,32 @@ function ExecutiveFullPageView({
           </div>
 
           {/* Executive Contact & Account Summary Card */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Shield size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+          <div className="premium-bezel p-6 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Shield size={16} className="text-[var(--brand-hover)]" />
               <span>Executive Security & Status</span>
             </h3>
             
-            <div className="divide-y divide-slate-100 text-xs">
+            <div className="divide-y divide-slate-100 dark:divide-white/10 text-xs">
               <div className="py-2 flex items-center justify-between">
-                <span className="text-slate-500">Field Role</span>
-                <span className="font-bold text-slate-900 capitalize">{pe.role.replace(/_/g, ' ')}</span>
+                <span className="text-slate-500 dark:text-slate-400">Field Role</span>
+                <span className="font-bold text-slate-900 dark:text-white capitalize">{pe.role.replace(/_/g, ' ')}</span>
               </div>
               <div className="py-2 flex items-center justify-between">
-                <span className="text-slate-500">Account Status</span>
-                <span className={`font-bold ${pe.is_active ? 'text-emerald-600' : 'text-rose-600'}`}>
+                <span className="text-slate-500 dark:text-slate-400">Account Status</span>
+                <span className={`font-bold ${pe.is_active ? 'text-emerald-600' : 'text-rose-600 dark:text-rose-400'}`}>
                   {pe.is_active ? 'Active (Can login)' : 'Deactivated'}
                 </span>
               </div>
               <div className="py-2 flex items-center justify-between">
-                <span className="text-slate-500">Verification</span>
+                <span className="text-slate-500 dark:text-slate-400">Verification</span>
                 <span className="font-bold text-emerald-600 flex items-center gap-1">
                   <CheckCircle2 size={12} /> Verified Staff
                 </span>
               </div>
               <div className="py-2 flex items-center justify-between">
-                <span className="text-slate-500">System ID</span>
-                <span className="font-mono text-slate-700">PE-UID-{pe.id}</span>
+                <span className="text-slate-500 dark:text-slate-400">System ID</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">PE-UID-{pe.id}</span>
               </div>
             </div>
           </div>
@@ -1630,6 +1658,20 @@ export default function PickupExecutivesPage() {
       });
   }, [pes, statusFilter, roleFilter, search, colFilters, sortConfig, peShipmentCount, peCompletedCount]);
 
+  const groupedFiltered = useMemo(() => {
+    const groups: Record<string, PE[]> = {};
+    filtered.forEach(pe => {
+      const hub = pe.hub_name || 'Unassigned Hub';
+      if (!groups[hub]) groups[hub] = [];
+      groups[hub].push(pe);
+    });
+    return Object.entries(groups).sort((a, b) => {
+      if (a[0] === 'Unassigned Hub') return 1;
+      if (b[0] === 'Unassigned Hub') return -1;
+      return a[0].localeCompare(b[0]);
+    });
+  }, [filtered]);
+
   const activeFilterCount = useMemo(() => {
     let cnt = 0;
     if (search) cnt++;
@@ -1670,11 +1712,11 @@ export default function PickupExecutivesPage() {
 
   const renderSortIcon = (key: PESortKey) => {
     if (!sortConfig || sortConfig.key !== key) {
-      return <ArrowUpDown size={11} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
+      return <ArrowUpDown size={11} className="text-gray-400 dark:text-slate-500 opacity-60 group-hover:opacity-100" />;
     }
     return sortConfig.dir === 'asc'
-      ? <ArrowUp size={11} className="text-[var(--brand-dark,#1A4A22)] font-bold" />
-      : <ArrowDown size={11} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
+      ? <ArrowUp size={11} className="text-[var(--brand-hover)] font-bold" />
+      : <ArrowDown size={11} className="text-[var(--brand-hover)] font-bold" />;
   };
 
   const handleSaved = useCallback(async () => {
@@ -1692,7 +1734,7 @@ export default function PickupExecutivesPage() {
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
-      <div className="flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
+      <div className="flex items-center justify-center h-64 text-sm text-gray-500 dark:text-slate-400 font-semibold">
         Access restricted to operations and admin roles.
       </div>
     );
@@ -1721,69 +1763,64 @@ export default function PickupExecutivesPage() {
   }
 
   return (
-    <div>
-      <PageIntro
-        icon={Truck}
-        title="Pickup Executives"
-        description="Manage field pickup staff, monitor their live workload, and see how each one is performing."
-        stat={`${pes.length} executives`}
-      />
-      {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Truck size={20} className="text-[var(--brand-dark,#1A4A22)]" />
-            Pickup Executives
-          </h2>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Monitor field staff, assignments, and live pickup activity
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={load}
-            className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-          <button onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer">
-            <Plus size={14} />
-            <span>Add Executive</span>
-          </button>
-        </div>
-      </div>
+    <OperationsPageHeader
+      title="Pickup Executives"
+      description="Manage field pickup staff, monitor their live workload, and see how each one is performing."
+      actions={
+        <>
+          <Button
+            variant="outline"
+            className="btn-compact"
+            onClick={load}
+            disabled={loading}
+          >
+            <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </Button>
+          <Button
+            variant="primary"
+            className="btn-compact"
+            onClick={() => setShowCreate(true)}
+          >
+            <Plus size={14} aria-hidden="true" />
+            Add Executive
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6">
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2 mb-4">
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-4 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
           <AlertCircle size={16} />{error}
         </div>
       )}
 
       {/* ── Stats cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             label: 'Total Field Staff', value: pes.length,
-            icon: <Users size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
+            icon: <Users size={20} />, color: 'bg-[var(--brand-light)] dark:bg-emerald-500/15 text-[var(--brand-hover)] dark:text-emerald-300', ring: 'border-[var(--brand-hover)] dark:border-emerald-400/30',
           },
           {
             label: 'Active', value: totalActive,
-            icon: <CheckCircle2 size={20} />, color: 'bg-green-50 text-green-600', ring: 'border-green-100',
+            icon: <CheckCircle2 size={20} />, color: 'bg-green-50/15 dark:bg-green-500 text-green-600 dark:text-green-300', ring: 'border-green-100/30 dark:border-green-400',
           },
           {
             label: 'Pending Pickups', value: pendingPickups,
-            icon: <Clock size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
+            icon: <Clock size={20} />, color: 'bg-[var(--brand-light)] dark:bg-emerald-500/15 text-[var(--brand-hover)] dark:text-emerald-300', ring: 'border-[var(--brand-hover)] dark:border-emerald-400/30',
           },
           {
             label: 'Active Jobs', value: activeJobs,
-            icon: <Activity size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
+            icon: <Activity size={20} />, color: 'bg-[var(--brand-light)] dark:bg-emerald-500/15 text-[var(--brand-hover)] dark:text-emerald-300', ring: 'border-[var(--brand-hover)] dark:border-emerald-400/30',
           },
         ].map(({ label, value, icon, color, ring }) => (
-          <div key={label} className={`bg-white rounded-2xl border ${ring} shadow-sm p-4 flex items-center gap-3`}>
+          <div key={label} className={`bg-white dark:bg-[var(--bg-card)] rounded-2xl border ${ring} shadow-sm p-4 flex items-center gap-3`}>
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>{icon}</div>
             <div>
-              <div className="text-2xl font-black text-gray-900">{value}</div>
-              <div className="text-xs text-gray-500 font-medium">{label}</div>
+              <div className="text-2xl font-black text-gray-900 dark:text-white">{value}</div>
+              <div className="text-xs text-gray-500 dark:text-slate-400 font-medium">{label}</div>
             </div>
           </div>
         ))}
@@ -1794,10 +1831,10 @@ export default function PickupExecutivesPage() {
         <input
           type="search" placeholder="Search by name, email, phone…"
           value={search} onChange={e => setSearch(e.target.value)}
-          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 w-64 bg-white"
+          className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 w-64 bg-white dark:bg-[var(--bg-card)] text-slate-800 dark:text-white placeholder:text-slate-400 font-medium"
         />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
-          className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white">
+          className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-3 py-2 text-sm focus:outline-none bg-white dark:bg-[var(--bg-card)] font-medium text-slate-700 dark:text-slate-300">
           <option value="">All roles</option>
           <option value="pickup_executive">Pickup Executive</option>
           <option value="driver">Driver</option>
@@ -1805,18 +1842,14 @@ export default function PickupExecutivesPage() {
         </select>
         {(['all', 'active', 'inactive'] as const).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-2 rounded-xl text-sm font-semibold capitalize transition-colors cursor-pointer ${
-              statusFilter === s
-                ? 'bg-[var(--brand-primary,#2C6E35)] text-white'
-                : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'
-            }`}>
+            className={`border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-4 py-2 text-sm font-bold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white dark:bg-[var(--bg-card)] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5' }`}>
             {s}
           </button>
         ))}
         {activeFilterCount > 0 && (
           <button
             onClick={clearAllFilters}
-            className="ml-auto text-xs font-bold text-red-600 hover:text-red-800 flex items-center gap-1 cursor-pointer px-2 py-1"
+            className="ml-auto text-xs font-bold text-red-600 dark:text-red-400 hover:text-red-800 flex items-center gap-1 cursor-pointer px-2 py-1"
           >
             <X size={13} /> Clear all filters ({activeFilterCount})
           </button>
@@ -1825,69 +1858,69 @@ export default function PickupExecutivesPage() {
 
       {/* ── Active Filter Chips ── */}
       {activeFilterCount > 0 && (
-        <div className="px-4 py-2.5 bg-gray-50/80 border border-gray-100 rounded-xl mb-4 flex items-center justify-between flex-wrap gap-2 text-xs">
+        <div className="px-4 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 rounded-xl mb-4 flex items-center justify-between flex-wrap gap-2 text-xs">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="font-bold text-gray-500 flex items-center gap-1">
+            <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
               <Filter size={12} /> Active Filters:
             </span>
             {search && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Search: "{search}"
-                <button onClick={() => setSearch('')} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setSearch('')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {roleFilter && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Role: {roleFilter.replace(/_/g, ' ')}
-                <button onClick={() => setRoleFilter('')} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setRoleFilter('')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {statusFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700 capitalize">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300 capitalize">
                 Status: {statusFilter}
-                <button onClick={() => setStatusFilter('all')} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setStatusFilter('all')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.executive && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Executive: "{colFilters.executive}"
-                <button onClick={() => setColFilters(f => ({ ...f, executive: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, executive: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.contact && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Contact: "{colFilters.contact}"
-                <button onClick={() => setColFilters(f => ({ ...f, contact: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, contact: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.role && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Role Col: "{colFilters.role}"
-                <button onClick={() => setColFilters(f => ({ ...f, role: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, role: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.activeJobs && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Active Jobs: "{colFilters.activeJobs}"
-                <button onClick={() => setColFilters(f => ({ ...f, activeJobs: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, activeJobs: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.delivered && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Delivered: "{colFilters.delivered}"
-                <button onClick={() => setColFilters(f => ({ ...f, delivered: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, delivered: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.status && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Status Col: "{colFilters.status}"
-                <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
             {colFilters.joined && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                 Joined: "{colFilters.joined}"
-                <button onClick={() => setColFilters(f => ({ ...f, joined: '' }))} className="text-gray-400 hover:text-red-500"><X size={11} /></button>
+                <button onClick={() => setColFilters(f => ({ ...f, joined: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={11} /></button>
               </span>
             )}
           </div>
@@ -1897,19 +1930,19 @@ export default function PickupExecutivesPage() {
       {/* ── Table ── */}
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
+          <RefreshCw size={28} className="text-[var(--brand-hover)] animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm text-center py-16">
+        <div className="premium-bezel text-center py-16">
           <Truck size={36} className="mx-auto text-gray-200 mb-3" />
-          <p className="text-gray-400 text-sm">No matching pickup executives found</p>
+          <p className="text-gray-400 dark:text-slate-500 text-sm">No matching pickup executives found</p>
           <button onClick={clearAllFilters}
-            className="mt-3 text-[var(--brand-dark,#1A4A22)] text-xs font-bold hover:underline cursor-pointer">
+            className="mt-3 text-[var(--brand-hover)] text-xs font-bold hover:underline cursor-pointer">
             Clear all filters
           </button>
         </div>
       ) : (
-        <div className="bg-white rounded-[2rem] border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
+        <div className="bg-white dark:bg-[var(--bg-card)] rounded-[2rem] border border-gray-100 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -1960,7 +1993,7 @@ export default function PickupExecutivesPage() {
                 </tr>
 
                 {/* Per-column filter inputs row */}
-                <tr className="bg-gray-50/90 border-t border-b border-gray-200">
+                <tr className="bg-gray-50 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
                   <td className="px-3 py-2">
                     <input
                       type="text"
@@ -1968,7 +2001,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.executive}
                       onChange={e => setColFilters(f => ({ ...f, executive: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -1978,7 +2011,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.contact}
                       onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -1986,7 +2019,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.role}
                       onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     >
                       <option value="">All</option>
                       <option value="pickup_executive">Pickup Executive</option>
@@ -2001,7 +2034,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.activeJobs}
                       onChange={e => setColFilters(f => ({ ...f, activeJobs: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 text-center focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -2011,7 +2044,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.delivered}
                       onChange={e => setColFilters(f => ({ ...f, delivered: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 text-center focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -2019,7 +2052,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-md text-xs font-semibold text-slate-800 dark:text-white focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                     >
                       <option value="">All</option>
                       <option value="active">Active</option>
@@ -2033,14 +2066,14 @@ export default function PickupExecutivesPage() {
                       value={colFilters.joined}
                       onChange={e => setColFilters(f => ({ ...f, joined: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2 text-right">
                     {activeFilterCount > 0 && (
                       <button
                         onClick={e => { e.stopPropagation(); clearAllFilters(); }}
-                        className="px-2 py-1 text-xs text-[var(--brand-dark,#1A4A22)] hover:bg-gray-100 rounded-lg font-bold transition-colors cursor-pointer"
+                        className="px-2 py-1 text-xs text-[var(--brand-hover)] hover:bg-gray-100/5 dark:hover:bg-white rounded-lg font-bold transition-colors cursor-pointer"
                         title="Clear all filters"
                       >
                         Reset
@@ -2050,130 +2083,146 @@ export default function PickupExecutivesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filtered.map(pe => {
-                  const activeCount = peShipmentCount(pe.id);
-                  const doneCount = peCompletedCount(pe.id);
-                  return (
-                    <tr key={pe.id}
-                      className="hover:bg-[var(--brand-light,#EAF5EB)]/30 transition-colors cursor-pointer"
-                      onClick={() => setSelectedPE(pe)}
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
-                            pe.is_active ? 'bg-[var(--brand-primary,#2C6E35)]' : 'bg-gray-300'
-                          }`}>
-                            {(pe.full_name || pe.email)[0].toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-gray-900">
-                              {pe.full_name || <span className="text-gray-400 italic">No name</span>}
-                            </div>
-                            <div className="text-xs text-gray-400">{pe.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 text-gray-600">
-                        {pe.phone ? (
-                          <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
-                            className="flex items-center gap-1.5 hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
-                            <Phone size={12} className="text-gray-400" />
-                            {pe.phone}
-                          </a>
-                        ) : (
-                          <span className="text-gray-300">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
-                          {pe.role.replace(/_/g, ' ')}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        {activeCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs font-black">
-                            {activeCount}
-                          </span>
-                        ) : (
-                          <span className="text-gray-300 text-xs">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        {doneCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-green-100 text-green-700 text-xs font-black">
-                            {doneCount}
-                          </span>
-                        ) : (
-                          <span className="text-gray-300 text-xs">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        {pe.is_active ? (
-                          <span className="flex items-center gap-1.5 text-green-600 font-semibold text-xs">
-                            <CheckCircle2 size={14} /> Active
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1.5 text-gray-400 font-semibold text-xs">
-                            <XCircle size={14} /> Inactive
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-gray-400 text-xs">
-                        {new Date(pe.created_at).toLocaleDateString('en-IN', {
-                          day: 'numeric', month: 'short', year: '2-digit'
-                        })}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-                          <button
-                            onClick={() => setSelectedPE(pe)}
-                            title="View details"
-                            className="p-1.5 text-gray-400 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-[var(--brand-light,#EAF5EB)] rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <button
-                            onClick={() => { setEditPE(pe); }}
-                            title="Edit"
-                            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button
-                            onClick={async () => {
-                              try {
-                                await apiFetch(`/api/admin/users/${pe.id}`, {
-                                  method: 'PATCH',
-                                  body: JSON.stringify({ is_active: !pe.is_active }),
-                                });
-                                load();
-                              } catch (err: unknown) {
-                                setError(err instanceof Error ? err.message : 'Failed to update user status');
-                              }
-                            }}
-                            title={pe.is_active ? 'Deactivate' : 'Activate'}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              pe.is_active
-                                ? 'text-gray-400 hover:text-red-600 hover:bg-red-50'
-                                : 'text-gray-400 hover:text-green-600 hover:bg-green-50'
-                            }`}
-                          >
-                            {pe.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
-                          </button>
+                {groupedFiltered.map(([hubName, hubPes]) => (
+                  <React.Fragment key={hubName}>
+                    {/* Hub Group Header */}
+                    <tr className="bg-slate-50 dark:bg-white/5 border-t-2 border-slate-200 dark:border-white/10">
+                      <td colSpan={8} className="px-5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <MapPin size={15} className="text-slate-400 dark:text-slate-500" />
+                          <span className="font-bold text-slate-700 dark:text-slate-300 text-xs uppercase tracking-wider">{hubName}</span>
+                          <span className="bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-black px-2 py-0.5 rounded-full">{hubPes.length}</span>
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
+                    
+                    {/* Hub Executives */}
+                    {hubPes.map(pe => {
+                      const activeCount = peShipmentCount(pe.id);
+                      const doneCount = peCompletedCount(pe.id);
+                      return (
+                        <tr key={pe.id}
+                          className="hover:bg-[var(--brand-light)]/30 transition-colors cursor-pointer"
+                          onClick={() => setSelectedPE(pe)}
+                        >
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
+                                pe.is_active ? 'bg-[var(--brand-primary)]' : 'bg-gray-300 dark:bg-white/10'
+                              }`}>
+                                {(pe.full_name || pe.email)[0].toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="font-semibold text-gray-900 dark:text-white">
+                                  {pe.full_name || <span className="text-gray-400 dark:text-slate-500 italic">No name</span>}
+                                </div>
+                                <div className="text-xs text-gray-400 dark:text-slate-500">{pe.email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-600 dark:text-slate-400">
+                            {pe.phone ? (
+                              <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
+                                className="flex items-center gap-1.5 hover:text-[var(--brand-hover)] transition-colors">
+                                <Phone size={12} className="text-gray-400 dark:text-slate-500" />
+                                {pe.phone}
+                              </a>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span className="bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 px-2 py-1 rounded-md text-[11px] font-bold tracking-wide capitalize">
+                              {pe.role.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            {activeCount > 0 ? (
+                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] text-xs font-black">
+                                {activeCount}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300 text-xs">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            {doneCount > 0 ? (
+                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 dark:text-emerald-300 text-xs font-black">
+                                {doneCount}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300 text-xs">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {pe.is_active ? (
+                              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
+                                <CheckCircle2 size={14} /> Active
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold text-xs">
+                                <XCircle size={14} /> Inactive
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-400 dark:text-slate-500 text-xs">
+                            {new Date(pe.created_at).toLocaleDateString('en-IN', {
+                              day: 'numeric', month: 'short', year: '2-digit'
+                            })}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
+                              <button
+                                onClick={() => setSelectedPE(pe)}
+                                title="View details"
+                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[var(--brand-primary)] hover:bg-[var(--brand-light)] rounded-md transition-colors cursor-pointer"
+                              >
+                                <Eye size={16} />
+                              </button>
+                              <button
+                                onClick={() => { setEditPE(pe); }}
+                                title="Edit"
+                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800:text-white hover:bg-slate-100/5 dark:hover:bg-white rounded-md transition-colors cursor-pointer"
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    await apiFetch(`/api/admin/users/${pe.id}`, {
+                                      method: 'PATCH',
+                                      body: JSON.stringify({ is_active: !pe.is_active }),
+                                    });
+                                    load();
+                                  } catch (err: unknown) {
+                                    setError(err instanceof Error ? err.message : 'Failed to update user status');
+                                  }
+                                }}
+                                title={pe.is_active ? 'Deactivate' : 'Activate'}
+                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                  pe.is_active
+                                    ? 'text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
+                                }`}
+                              >
+                                {pe.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </tbody>
             </table>
           </div>
 
           {/* Footer */}
-          <div className="px-5 py-3 border-t border-gray-50 text-xs text-gray-400 flex items-center justify-between">
+          <div className="px-5 py-3 border-t border-gray-50 text-xs text-gray-400 dark:text-slate-500 flex items-center justify-between">
             <span>Showing {filtered.length} of {pes.length} field staff</span>
             {activeFilterCount > 0 && (
-              <span className="text-gray-500 font-medium">({pes.length - filtered.length} filtered out)</span>
+              <span className="text-gray-500 dark:text-slate-400 font-medium">({pes.length - filtered.length} filtered out)</span>
             )}
           </div>
         </div>
@@ -2187,6 +2236,7 @@ export default function PickupExecutivesPage() {
           onSaved={handleSaved}
         />
       )}
-    </div>
+      </div>
+    </OperationsPageHeader>
   );
 }

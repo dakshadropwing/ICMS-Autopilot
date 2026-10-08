@@ -97,7 +97,7 @@ function NdrForm({
     <>
       <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         {job.ndr_attempts > 0 && (
-          <div className="px-3.5 py-3 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl text-xs font-semibold text-[var(--brand-dark)] flex items-start gap-2">
+          <div className="px-3.5 py-3 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl text-xs font-medium text-[var(--brand-dark)] flex items-start gap-2">
             <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
             <span>
               {job.ndr_attempts} previous attempt{job.ndr_attempts > 1 ? 's' : ''} on this
@@ -111,7 +111,7 @@ function NdrForm({
         )}
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
             What went wrong?
           </label>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -119,7 +119,7 @@ function NdrForm({
               <button
                 key={r}
                 onClick={() => setReason(r)}
-                className={`px-3 py-2.5 rounded-xl text-xs font-bold text-left border transition-colors ${
+                className={`px-3 py-2.5 rounded-xl text-xs font-medium text-left border transition-colors ${
                   reason === r
                     ? 'bg-[#171A17] text-white border-[#171A17]'
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
@@ -132,13 +132,13 @@ function NdrForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
             Action taken
           </label>
           <select
             value={action}
             onChange={(e) => setAction(e.target.value as NdrAction)}
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
           >
             {NDR_ACTIONS.map((a) => (
               <option key={a} value={a}>
@@ -147,7 +147,7 @@ function NdrForm({
             ))}
           </select>
           {action === 'return_to_origin' && (
-            <p className="text-[11px] text-red-600 font-semibold mt-1.5">
+            <p className="text-[11px] text-red-600 font-medium mt-1.5">
               This moves the shipment to Return to Origin, not a re-attempt.
             </p>
           )}
@@ -155,33 +155,33 @@ function NdrForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="min-w-0">
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
               Location
             </label>
             <input
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Where you attempted"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
           {needsDate && (
             <div className="min-w-0">
-              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+              <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
                 Next attempt
               </label>
               <input
                 type="date"
                 value={rescheduledDate}
                 onChange={(e) => setRescheduledDate(e.target.value)}
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
               />
             </div>
           )}
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
             Rider remarks
           </label>
           <textarea
@@ -189,12 +189,12 @@ function NdrForm({
             onChange={(e) => setRemarks(e.target.value)}
             rows={2}
             placeholder="What you saw on the ground"
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
           />
         </div>
 
         {error && (
-          <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-medium text-red-700">
             {error}
           </div>
         )}
@@ -204,14 +204,14 @@ function NdrForm({
         <button
           onClick={onClose}
           disabled={saving}
-          className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+          className="px-5 py-3.5 rounded-2xl text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
         >
           Cancel
         </button>
         <button
           onClick={submit}
           disabled={saving}
-          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 shadow-[0_4px_14px_rgba(234,88,12,0.3)] transition-colors"
+          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-medium text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 shadow-[0_4px_14px_rgba(234,88,12,0.3)] transition-colors"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <AlertTriangle size={16} />}
           {saving ? 'Logging…' : 'Log exception'}
@@ -274,18 +274,18 @@ function CashForm({
     <>
       <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 py-4 bg-[#171A17] rounded-2xl text-white">
-          <div className="text-[10px] uppercase tracking-widest font-bold text-gray-400">
+          <div className="text-[10px] uppercase tracking-widest font-medium text-gray-400">
             Amount to collect
           </div>
-          <div className="text-3xl font-bold tracking-tight mt-1">
+          <div className="text-3xl font-medium tracking-tight mt-1">
             ₹{(job.amount_due ?? 0).toLocaleString('en-IN')}
           </div>
-          <div className="text-[11px] text-gray-400 font-medium mt-1">
+          <div className="text-[11px] text-gray-400 font-normal mt-1">
             {job.booking_number} · {job.payment_mode?.replace(/_/g, ' ')}
           </div>
         </div>
 
-        <div className="px-3.5 py-3 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl text-xs font-semibold text-[var(--brand-dark)] flex items-start gap-2">
+        <div className="px-3.5 py-3 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl text-xs font-medium text-[var(--brand-dark)] flex items-start gap-2">
           <ShieldCheck size={15} className="mt-0.5 flex-shrink-0" />
           <span>
             The customer received this code by SMS/WhatsApp. Ask them to read it out —
@@ -294,7 +294,7 @@ function CashForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
             Customer confirmation code <span className="text-red-500">*</span>
           </label>
           <input
@@ -303,61 +303,61 @@ function CashForm({
             inputMode="numeric"
             autoComplete="off"
             placeholder="••••"
-            className="mt-1.5 w-full px-4 py-4 bg-white border border-gray-200 rounded-2xl text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+            className="mt-1.5 w-full px-4 py-4 bg-white border border-gray-200 rounded-2xl text-center text-2xl font-medium tracking-[0.4em] outline-none focus:border-[var(--brand-tint-border)] transition-colors"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
               Amount collected
             </label>
             <input
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               inputMode="decimal"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
               Receipt no.
             </label>
             <input
               value={receipt}
               onChange={(e) => setReceipt(e.target.value)}
               placeholder="Optional"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
             Branch
           </label>
           <input
             value={branch}
             onChange={(e) => setBranch(e.target.value)}
             placeholder="Depositing branch"
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
           />
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
             Remarks
           </label>
           <textarea
             value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
             rows={2}
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
           />
         </div>
 
         {error && (
-          <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-medium text-red-700">
             {error}
           </div>
         )}
@@ -367,14 +367,14 @@ function CashForm({
         <button
           onClick={onClose}
           disabled={saving}
-          className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+          className="px-5 py-3.5 rounded-2xl text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
         >
           Cancel
         </button>
         <button
           onClick={submit}
           disabled={saving}
-          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[#2C6E35] hover:bg-[#245C2C] disabled:opacity-60 shadow-[0_4px_14px_rgba(44,110,53,0.3)] transition-colors"
+          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-medium text-white bg-[#2C6E35] hover:bg-[#245C2C] disabled:opacity-60 shadow-[0_4px_14px_rgba(44,110,53,0.3)] transition-colors"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
           {saving ? 'Verifying…' : 'Confirm cash'}
@@ -406,10 +406,10 @@ export default function ExceptionSheet({
               <AlertTriangle size={18} className="text-[var(--brand-dark)] flex-shrink-0" />
             )}
             <div className="min-w-0">
-              <div className="font-bold text-[#171A17] leading-tight">
+              <div className="font-medium text-[#171A17] leading-tight">
                 {mode === 'cash' ? 'Collect Cash' : 'Log Exception (NDR)'}
               </div>
-              <div className="text-xs text-gray-500 font-medium truncate">
+              <div className="text-xs text-gray-500 font-normal truncate">
                 {job.contact_name} · {job.booking_number}
               </div>
             </div>

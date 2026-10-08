@@ -32,7 +32,7 @@ export function Timeline({ events }: { events: TrackingEvent[] }) {
           <li key={event.id ?? i} className="flex gap-4">
             <div className="flex flex-col items-center pt-1.5">
               <span
-                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                className={`h-2.5 w-2.5 shrink-0 rounded-none ${
                   current ? DOT_TONE[statusTone(event.status)] : 'bg-muted-foreground/40'
                 }`}
                 aria-hidden="true"

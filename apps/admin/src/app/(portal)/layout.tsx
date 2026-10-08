@@ -1,19 +1,26 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, type MouseEvent as ReactMouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
+import { AppThemeContext } from '@/contexts/AppThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
+import PageTransition from './components/PageTransition';
+import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
-  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck,
+  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
+  Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
+  PanelLeftClose, PanelLeftOpen, ChevronDown,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -35,83 +42,106 @@ interface SearchResult {
   url: string;
 }
 
-// Field staff (pickup executives, drivers) no longer use this app — they
-// have their own separate interface. Anyone with those roles is treated
-// like any other unauthorized role below and bounced to '/'.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
+// Every staff role — including field roles (pickup_executive, driver) and
+// hub_manager — shares this one admin shell. Per-item RBAC gating below
+// (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
+// what each role can act on, rather than giving each role its own layout.
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing', 'hub_manager', 'pickup_executive', 'driver'];
 
+/** Desktop rail text: fades and slides away (instead of vanishing) so the width can ease with it. */
+const railText = (collapsed: boolean) =>
+  `overflow-hidden lg:transition-[opacity,max-width,transform] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
+    collapsed
+      ? 'lg:max-w-0 lg:-translate-x-2 lg:opacity-0 lg:pointer-events-none'
+      : 'lg:max-w-[16rem] lg:translate-x-0 lg:opacity-100'
+  }`;
+
+/** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
+const DARK_READY_ROUTES = ['/settings', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet'];
+
+// Per-item RBAC gating for the sidebar:
+// - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
+// - Marketing & CRM: online marketing (Coupons, Blog, Content), CRM (Leads, Pipeline, Followups, Tasks, Quotes), Customers, Support, Analytics
+// - Finance: finance (Invoices, Payments, Vendor Bills, Cash Recon, Incentives, Wallet, Pricing, Analytics)
+// - Admin / Superadmin: unrestricted full access including staff credential management.
 const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
     feature: 'crm' as const,
     items: [
-      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard },
-      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target },
-      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch },
-      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell },
-      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare },
-      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote },
+      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm', 'marketing'] },
+      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          roles: ['crm', 'marketing'] },
+      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       roles: ['crm', 'marketing'] },
+      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            roles: ['crm', 'marketing'] },
+      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     roles: ['crm', 'marketing'] },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           roles: ['crm', 'marketing'] },
     ],
   },
   {
     name: 'Operations',
     items: [
-      { href: '/',               label: 'Overview',            icon: LayoutDashboard },
-      { href: '/shipments',      label: 'Shipments',           icon: Package },
-      { href: '/booking',        label: 'New Booking',         icon: PlusSquare },
-      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog },
-      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
-      { href: '/tracking',       label: 'Tracking',            icon: Radar },
-      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
+      { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
+      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/package-categories', label: 'Package Categories', icon: Package,      roles: ['operations', 'finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
+      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
+      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
+      { href: '/delivery-partners', label: 'Delivery Partners', icon: Truck,          roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
+    ],
+  },
+  {
+    name: 'Hub Management',
+    items: [
+      { href: '/hubs', label: 'Hub Workspaces', icon: Building2, roles: ['operations', 'hub_manager'] },
+      { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, roles: ['operations', 'hub_manager'] },
     ],
   },
   {
     name: 'Finance',
     feature: 'invoices' as const,
     items: [
-      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard },
-      { href: '/invoices',                  label: 'Invoices',                icon: Receipt },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark },
-      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3 },
+      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
+      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
     name: 'Analytics',
     feature: 'reports' as const,
     items: [
-      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3 },
+      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, roles: ['finance', 'crm', 'marketing'] },
     ],
   },
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
     ],
   },
-  {
-    name: 'Master Data',
-    items: [
-      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin },
-      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin },
-    ],
-  },
+  
   {
     name: 'People',
     items: [
-      { href: '/customers', label: 'Customers', icon: Users },
-      { href: '/staff',     label: 'Staff',      icon: UserCheck },
-      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck },
+      { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm', 'marketing'] },
+      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: [] },
+      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
     ],
   },
   {
-    name: 'Content & System',
+    name: 'Marketing & Content',
     items: [
-      { href: '/blog',     label: 'Blog',              icon: Newspaper },
-      { href: '/coupons',  label: 'Coupons',          icon: Tag },
-      { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy },
-      { href: '/live-support', label: 'Live Support', icon: MessageCircle },
-      { href: '/settings', label: 'Settings',         icon: Settings },
+      { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     roles: ['crm', 'marketing'] },
+      { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    roles: ['crm', 'marketing'] },
+      { href: '/media',        label: 'Media Library',     icon: ImageIcon,     roles: ['crm', 'marketing'] },
+      { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           roles: ['crm', 'marketing'] },
+      { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      roles: ['operations', 'crm', 'marketing'] },
+      { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, roles: ['operations', 'crm', 'marketing'] },
+      { href: '/settings',     label: 'Settings',          icon: Settings,      roles: [] },
     ],
   },
 ];
@@ -124,6 +154,115 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+
+  // Sidebar-only light/dark theme, independent of the rest of the app.
+  // Defaults to light on first paint (matches SSR output, avoids a
+  // hydration mismatch) and switches to the saved preference right after
+  // mount if the user had previously picked dark.
+  const [sidebarTheme, setSidebarTheme] = useState<'light' | 'dark'>('light');
+  useEffect(() => {
+    const saved = window.localStorage.getItem('sidebarTheme');
+    if (saved === 'dark' || saved === 'light') {
+      setSidebarTheme(saved);
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      // First visit: follow the OS preference until the user picks one explicitly.
+      setSidebarTheme('dark');
+    }
+  }, []);
+  // The sidebar always follows the toggle; the page area only re-themes on routes that have been
+  // migrated to the dark palette. Other pages use hard-coded light surfaces and stay light.
+  const isDarkReady = DARK_READY_ROUTES.some((r) => {
+    const clean = (pathname ?? '').replace(/\/+$/, '') || '/';
+    return clean === r || clean.startsWith(r + '/');
+  });
+  const appTheme = isDarkReady ? sidebarTheme : 'light';
+  const toggleSidebarTheme = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const next = sidebarTheme === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+      setSidebarTheme(next);
+      window.localStorage.setItem('sidebarTheme', next);
+    };
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply();
+      return;
+    }
+    if (!document.startViewTransition) {
+      // No View Transitions support: fade colours instead (see html.theme-fade in globals.css).
+      const root = document.documentElement;
+      root.classList.add('theme-fade');
+      apply();
+      window.setTimeout(() => root.classList.remove('theme-fade'), 450);
+      return;
+    }
+
+    // Circular reveal growing from the toggle button across the whole screen.
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const transition = document.startViewTransition(() => flushSync(apply));
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
+        );
+      })
+      .catch(() => {});
+  };
+
+  // Desktop-only icon-rail collapse (mobile always uses the full-width overlay drawer).
+  // Same "default false on first paint, sync from storage after mount" dance as sidebarTheme
+  // above — avoids an SSR/client hydration mismatch.
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    if (window.localStorage.getItem('sidebarCollapsed') === 'true') setCollapsed(true);
+  }, []);
+  // Bumped whenever the nav opens (rail expands, mobile drawer opens): remounts the sections so the
+  // items cascade in. Stays 0 on first load so the initial render has no entrance animation.
+  const [cascade, setCascade] = useState(0);
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    window.localStorage.setItem('sidebarCollapsed', String(next));
+    if (!next) setCascade((c) => c + 1);
+  };
+  const openNav = () => {
+    setNavOpen(true);
+    setCascade((c) => c + 1);
+  };
+
+  // Collapsible nav groups. Closed groups persist; the group holding the current page opens on navigation.
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [syncedPath, setSyncedPath] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem('sidebarClosedGroups') ?? '[]');
+      if (Array.isArray(saved)) setClosedGroups(saved.filter((g): g is string => typeof g === 'string'));
+    } catch {
+      /* ignore corrupt storage */
+    }
+    setGroupsLoaded(true);
+    setSyncedPath(null); // re-run the "open the active group" sync once storage has loaded
+  }, []);
+  useEffect(() => {
+    if (groupsLoaded) window.localStorage.setItem('sidebarClosedGroups', JSON.stringify(closedGroups));
+  }, [closedGroups, groupsLoaded]);
+  const toggleGroup = (name: string) =>
+    setClosedGroups((prev) => (prev.includes(name) ? prev.filter((g) => g !== name) : [...prev, name]));
+
+  // The desktop icon rail has no group headers, so every group shows its items there.
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  const railMode = collapsed && isDesktop;
 
   // Notifications
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -167,7 +306,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setImpersonatingTenant(result.tenant_name);
         return applyToken(result.access_token);
       })
-      .catch(() => router.replace(process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'))
+      .catch(() => {
+        const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
+        window.location.href = `${saUrl}/impersonation`;
+      })
       .finally(() => setImpersonationPending(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [impersonationPending]);
@@ -255,44 +397,88 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return;
       }
     }
-    if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
+    if (user && !ADMIN_PANEL_ROLES.includes(user.role)) {
+      router.replace('/login');
+      return;
+    }
+    // Route-level protection: redirect unauthorized users to their allowed landing section
+    if (user && !canAccessRoute(pathname, user.role)) {
+      const dest = landingPathFor(user.role);
+      if (dest !== pathname) {
+        router.replace(dest);
+      }
+    }
   }, [loading, isLoggedIn, user, router, impersonationPending, pathname]);
 
   const handleExitImpersonation = () => {
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
-    window.location.href = process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin';
+    const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
+    window.location.href = `${saUrl}/impersonation`;
   };
 
   if (loading || impersonationPending || !isLoggedIn) return null;
 
   const roleTitle = {
     superadmin: 'Super Admin',
-    admin: 'Admin',
-    operations: 'Operations',
-    finance: 'Finance',
+    admin: 'Tenant Admin',
+    operations: 'Operations Staff',
+    marketing: 'Marketing Staff',
+    finance: 'Finance Officer',
     pickup_executive: 'Pickup Executive',
-    crm: 'CRM',
-  }[user?.role ?? ''] ?? 'Admin';
+    driver: 'Delivery Rider',
+    crm: 'CRM & Sales Staff',
+    hub_manager: 'Hub Manager',
+  }[user?.role ?? ''] ?? 'Staff';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
-  const navCategories = NAV_CATEGORIES.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
+  const seenNavHrefs = new Set<string>();
+  const navCategories = NAV_CATEGORIES
+    .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
+    .map(cat => ({
+      ...cat,
+      items: cat.items.filter(item => {
+        if (!canSeeNavItem(item, user?.role)) return false;
+        if (seenNavHrefs.has(item.href)) return false;
+        seenNavHrefs.add(item.href);
+        return true;
+      }),
+    }))
+    .filter(cat => cat.items.length > 0);
+
+  // A raw `pathname.startsWith(item.href)` check highlights every ancestor
+  // route as "active" too — e.g. /crm ("Dashboard") would light up
+  // alongside /crm/pipeline ("Pipeline") on that page, since "/crm" is a
+  // literal string prefix of "/crm/pipeline". Only one nav item should ever
+  // be active: whichever href is the longest (most specific) match for the
+  // current path, considered across every item in the sidebar at once.
+  const allNavHrefs = navCategories.flatMap(cat => cat.items.map(item => item.href));
+  const activeHref = allNavHrefs
+    .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')))
+    .sort((a, b) => b.length - a.length)[0];
+
+  // Navigating into a closed group opens it (derived state: adjusted during render, not in an effect).
+  if (syncedPath !== pathname) {
+    setSyncedPath(pathname);
+    const owner = navCategories.find((cat) => cat.items.some((item) => item.href === activeHref));
+    if (owner && closedGroups.includes(owner.name)) setClosedGroups((prev) => prev.filter((g) => g !== owner.name));
+  }
 
   return (
-    <div className="flex min-h-screen bg-slate-50/60 font-sans text-slate-900 antialiased">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-[var(--text-primary)] antialiased">
       <CommandPalette />
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
-        <div className="bg-[var(--brand-primary,#2C6E35)] text-emerald-300 px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 border-b border-[var(--brand-tint-border,#C6E6C9)] shadow-sm">
+        <div className="bg-[var(--accent-primary)] text-white px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 shadow-sm">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[var(--brand-light,#EAF5EB)] animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-[var(--bg-card)] animate-ping" />
             <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
           </div>
           <button
             onClick={handleExitImpersonation}
-            className="bg-white/15 hover:bg-white/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            className="bg-[var(--bg-card)]/15 hover:bg-[var(--bg-card)]/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
           >
             Exit impersonation
           </button>
@@ -300,173 +486,267 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       {/* Mobile sidebar overlay backdrop */}
-      {navOpen && (
-        <div
-          onClick={() => setNavOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity"
-          aria-hidden
-        />
-      )}
+      <div
+        onClick={() => setNavOpen(false)}
+        className={`fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity duration-300 ${
+          navOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        aria-hidden
+      />
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0f172a] text-slate-300 border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 h-screen flex-shrink-0 ${
-          navOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-        }`}
+        data-theme={sidebarTheme}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-[transform,width] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
+          navOpen ? 'translate-x-0' : '-translate-x-full'
+        } ${collapsed ? 'lg:w-20' : 'lg:w-60'}`}
       >
+        {/* Collapse/expand toggle — floats on the sidebar's right edge, desktop only */}
+        <button
+          onClick={toggleCollapsed}
+          className="hidden lg:flex absolute -right-3 top-8 z-10 w-6 h-6 rounded-full bg-[var(--bg-card)] border border-[var(--border-default)] shadow-md items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          <span key={String(collapsed)} className="theme-icon-in flex">
+            {collapsed ? <PanelLeftOpen size={13} strokeWidth={2.3} /> : <PanelLeftClose size={13} strokeWidth={2.3} />}
+          </span>
+        </button>
+
         {/* Brand header */}
-        <div className="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-3 group min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] flex items-center justify-center flex-shrink-0 shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
+        <div className={`h-16 px-6 border-b border-[var(--border-sidebar)] flex items-center gap-3 lg:transition-[padding,gap] lg:duration-300 ${collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : 'justify-between'}`}>
+          <Link href="/" className={`flex items-center gap-3 group min-w-0 lg:transition-[gap] lg:duration-300 ${collapsed ? 'lg:gap-0' : ''}`}>
+            <div
+              className="w-10 h-10 rounded-[14px] flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-black/5 group-hover:scale-[0.96] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+              style={{ background: 'var(--brand-gradient)' }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-white font-bold text-sm tracking-tight truncate leading-snug">{tenantDisplayName}</div>
-              <div className="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none mt-0.5">{roleTitle}</div>
+            <div className={`min-w-0 flex-1 ${railText(collapsed)}`}>
+              <div className="text-[var(--text-primary)] font-bold text-base tracking-tight truncate leading-snug">{tenantDisplayName}</div>
+              <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
-          <button
-            onClick={() => setNavOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800/60 transition-colors"
-            aria-label="Close sidebar"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
+          <div className={`flex items-center gap-1 flex-shrink-0 ${railText(collapsed)}`}>
+            <button
+              onClick={toggleSidebarTheme}
+              className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              <span key={sidebarTheme} className="theme-icon-in flex">
+                {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
+              </span>
+            </button>
+            <button
+              onClick={() => setNavOpen(false)}
+              className="sidebar-hover-tint lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label="Close sidebar"
+            >
+              <X size={18} strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
 
         {/* Navigation list */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 sidebar-scroll">
-          {navCategories.map(cat => (
-            <div key={cat.name}>
-              <div className="px-2.5 text-xs font-bold tracking-wider text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+        <nav className={`flex-1 overflow-y-auto overflow-x-hidden py-6 space-y-7 sidebar-scroll lg:transition-[padding] lg:duration-300 ${collapsed ? 'lg:px-2 px-4' : 'px-4'}`}>
+          {navCategories.map((cat, catIdx) => {
+            const style = CATEGORY_STYLES[cat.name] || DEFAULT_CATEGORY_STYLE;
+            const closed = !railMode && closedGroups.includes(cat.name);
+            const hasActive = cat.items.some((item) => item.href === activeHref);
+            const groupId = `nav-group-${catIdx}`;
+            return (
+            <div key={`${cat.name}:${cascade}`}>
+              <button
+                type="button"
+                onClick={() => toggleGroup(cat.name)}
+                aria-expanded={!closed}
+                aria-controls={groupId}
+                tabIndex={railMode ? -1 : undefined}
+                style={cascade > 0 ? { animationDelay: `${catIdx * 60}ms` } : undefined}
+                className={`group/header w-full px-3 py-0.5 text-left text-[11px] font-extrabold tracking-[0.1em] uppercase max-h-7 flex items-center gap-2 overflow-hidden rounded-md cursor-pointer transition-[max-height,opacity,margin,filter] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:brightness-125 ${
+                  closed ? 'mb-0' : 'mb-3'
+                } ${sidebarTheme === 'dark' ? style.iconTextDark : style.iconText} ${
+                  collapsed ? 'lg:max-h-0 lg:mb-0 lg:opacity-0 lg:pointer-events-none' : ''
+                } ${cascade > 0 ? 'nav-cascade' : ''}`}
+              >
+                <span
+                  className={`size-1.5 shrink-0 rounded-full transition-shadow ${style.dot} ${
+                    closed && hasActive ? 'ring-2 ring-current/40' : ''
+                  }`}
+                  aria-hidden="true"
+                />
                 <span>{cat.name}</span>
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2.75}
+                  aria-hidden="true"
+                  className={`shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${closed ? '-rotate-90' : ''}`}
+                />
+                <span className="h-px flex-1 bg-current opacity-20" aria-hidden="true" />
+              </button>
+              <div
+                aria-hidden="true"
+                className={`hidden justify-center overflow-hidden lg:flex lg:transition-[max-height,opacity,margin] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  collapsed ? 'lg:mb-3 lg:max-h-1 lg:opacity-100' : 'lg:mb-0 lg:max-h-0 lg:opacity-0'
+                }`}
+              >
+                <span className={`h-1 w-6 rounded-full ${style.dot}`} />
               </div>
-              <div className="space-y-0.5">
-                {cat.items.map(item => {
-                  const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+              <div
+                id={groupId}
+                inert={closed}
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  closed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+                }`}
+              >
+              <div className="-mx-1 min-h-0 overflow-hidden px-1 pb-1">
+              <div className="space-y-1.5">
+                {cat.items.map((item, itemIdx) => {
+                  const isActive = item.href === activeHref;
                   const ItemIcon = item.icon;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-semibold transition-all duration-150 group ${
+                      title={collapsed ? item.label : undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                      style={cascade > 0 ? { animationDelay: `${catIdx * 60 + (itemIdx + 1) * 24}ms` } : undefined}
+                      className={`relative flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-[12px] text-sm font-semibold transition-[color,background-color,padding,gap] duration-300 group ${
+                        collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''
+                      } ${cascade > 0 ? 'nav-cascade' : ''} ${
                         isActive
-                          ? 'bg-[var(--brand-primary,#2C6E35)]/20 text-white font-bold border-l-2 border-[var(--brand-tint-border,#C6E6C9)] pl-2 shadow-xs'
-                          : 'text-[#dfe2ea] hover:bg-slate-800/80 hover:text-white'
+                          ? `bg-gradient-to-br ${style.active} text-white! shadow-sm`
+                          : 'sidebar-hover-tint text-[var(--text-secondary)]! hover:text-[var(--text-primary)]!'
                       }`}
                     >
                       {ItemIcon && (
-                        <ItemIcon
-                          size={17}
-                          className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-emerald-300' : 'text-slate-300 group-hover:text-white'
+                        <span
+                          className={`flex-shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors ${
+                            isActive
+                              ? 'bg-[var(--bg-card)]/15'
+                              : sidebarTheme === 'dark'
+                              ? `${style.iconBgDark} ${style.iconTextDark} group-hover:brightness-110`
+                              : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
                           }`}
-                        />
+                        >
+                          <ItemIcon size={15} className={isActive ? 'text-white' : ''} strokeWidth={2.3} />
+                        </span>
                       )}
-                      <span className="truncate">{item.label}</span>
+                      <span className={`truncate whitespace-nowrap ${railText(collapsed)}`}>{item.label}</span>
                     </Link>
                   );
                 })}
               </div>
+              </div>
+              </div>
             </div>
-          ))}
+            );
+          })}
 
           {user?.role === 'superadmin' && (
-            <div className="pt-3 border-t border-slate-800/80">
-              <div className="px-2.5 text-xs font-bold tracking-wider text-emerald-300 uppercase mb-1.5">
+            <div className="pt-4 border-t border-[var(--border-sidebar)]">
+              <div className={`px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-[var(--text-muted)] uppercase mb-2 whitespace-nowrap ${railText(collapsed)}`}>
                 Platform
               </div>
               <a
                 href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                className="flex items-center gap-2.5 px-2.5 py-2 text-sm font-bold text-emerald-300 rounded-lg bg-[var(--brand-primary,#2C6E35)]/15 border border-[var(--brand-tint-border,#C6E6C9)]/30 hover:bg-[var(--brand-primary,#2C6E35)]/25 transition-all"
+                title={collapsed ? 'Super Admin Portal' : undefined}
+                className={`group flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-bold text-white! rounded-[12px] transition-all duration-300 ${collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''}`}
+                style={{ background: 'var(--brand-gradient)' }}
               >
-                <ShieldCheck size={16} />
-                <span>Super Admin Portal</span>
+                <ShieldCheck size={16} className="text-white/80 flex-shrink-0" />
+                <span className={`flex-1 whitespace-nowrap ${railText(collapsed)}`}>Super Admin Portal</span>
+                <ChevronRight size={14} className={`text-white/50 group-hover:translate-x-0.5 group-hover:text-white transition-all ${collapsed ? 'lg:hidden' : ''}`} />
               </a>
             </div>
           )}
         </nav>
 
         {/* User profile footer */}
-        <div className="p-3.5 border-t border-slate-800/80 bg-slate-950/50 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs ring-1 ring-white/10">
+        <div className="p-4 border-t border-[var(--border-sidebar)] bg-[var(--bg-sidebar)]">
+          <div
+            className={`sidebar-hover-tint flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-[background-color,gap] duration-300 cursor-pointer group ${collapsed ? 'lg:justify-center lg:gap-0' : ''}`}
+            title={collapsed ? (user?.full_name ?? user?.email ?? 'Admin') : undefined}
+          >
+            <div
+              className="w-[36px] h-[36px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+              style={{ background: 'var(--brand-gradient)' }}
+            >
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-slate-100 text-sm font-bold truncate leading-tight">
+            <div className={`min-w-0 flex-1 ${railText(collapsed)}`}>
+              <div className="text-[var(--text-primary)] text-sm font-bold truncate leading-tight">
                 {user?.full_name ?? user?.email ?? 'Admin'}
               </div>
-              <div className="text-slate-400 text-xs font-medium truncate leading-tight mt-0.5">
+              <div className="text-[var(--text-muted)] text-[11px] font-medium truncate leading-tight mt-0.5">
                 {user?.email ?? roleTitle}
               </div>
             </div>
+            <button
+              onClick={logout}
+              aria-label="Sign out"
+              title="Sign out"
+              className={`p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors flex-shrink-0 ${railText(collapsed)} ${collapsed ? 'lg:p-0' : ''}`}
+            >
+              <LogOut size={16} strokeWidth={2.5} />
+            </button>
           </div>
-          <button
-            onClick={logout}
-            aria-label="Sign out"
-            title="Sign out"
-            className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
-            </svg>
-          </button>
+          {collapsed && (
+            <button
+              onClick={logout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="hidden lg:flex mt-2 w-full items-center justify-center p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors animate-[scale-in_300ms_ease-out_both]"
+            >
+              <LogOut size={16} strokeWidth={2.5} />
+            </button>
+          )}
         </div>
       </aside>
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
 
         {/* Sticky topbar */}
-        <header className="h-14 sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs">
+        <header className="h-16 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
           {/* Left section: Mobile menu button & Search */}
-          <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="flex items-center gap-4 flex-1 min-w-0">
             <button
-              onClick={() => setNavOpen(true)}
+              onClick={openNav}
               aria-label="Open navigation"
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex-shrink-0"
+              className="lg:hidden p-2.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 transition-colors flex-shrink-0"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-              </svg>
+              <Menu size={20} strokeWidth={2.5} />
             </button>
 
             {/* Global Search Bar */}
-            <div ref={searchRef} className="relative max-w-sm w-full">
-              <div className="relative flex items-center">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="absolute left-3 text-slate-400 pointer-events-none"
-                >
-                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
+            <div ref={searchRef} className="relative max-w-md w-full">
+              <div className="relative flex items-center group">
+                <Search
+                  size={16}
+                  strokeWidth={2.5}
+                  className="absolute left-4 text-[var(--text-muted)] pointer-events-none transition-colors group-focus-within:text-black"
+                />
                 <input
                   type="text"
-                  placeholder="Search shipments, customers, leads..."
+                  placeholder="Search..."
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-9 pr-14 py-1.5 text-xs rounded-xl bg-slate-100/90 border border-slate-200/80 focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                  className="w-full pl-11 pr-14 py-2 text-sm rounded-full bg-[var(--bg-card)] border border-[var(--border-default)] shadow-sm focus:bg-[var(--bg-card)] focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                 />
                 {searchLoading ? (
-                  <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
+                  <span className="absolute right-3 text-[var(--text-muted)] text-[10px] font-semibold animate-pulse">...</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
                     title="Open command palette (⌘K)"
-                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:border-[var(--brand-tint-border,#C6E6C9)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
+                    className="absolute right-2 px-1.5 py-0.5 rounded border border-[var(--border-soft)] bg-[var(--bg-card)] text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--brand-hover)] hover:border-[var(--brand-muted)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
                   >
                     ⌘K
                   </button>
@@ -475,32 +755,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               {/* Search dropdown results */}
               {searchOpen && searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-80 overflow-y-auto animate-in">
+                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 overflow-hidden z-50 max-h-80 overflow-y-auto animate-in">
                   {searchResults.map((r, i) => (
                     <Link
                       key={i}
                       href={r.url}
                       onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]); }}
-                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-slate-50 transition-colors text-left"
+                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-[var(--bg-surface)] transition-colors text-left"
                     >
                       <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
-                        r.type === 'shipment' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60' :
-                        r.type === 'customer' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' :
-                        r.type === 'lead' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60' :
-                        'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60'
+                        r.type === 'customer'
+                          ? 'bg-[var(--accent-light)] text-[var(--accent-primary)] border border-[var(--accent-primary)]/20'
+                          : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)]'
                       }`}>
                         {r.type}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-slate-900 truncate">{r.title}</div>
-                        <div className="text-[11px] text-slate-500 truncate">{r.subtitle}</div>
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{r.title}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">{r.subtitle}</div>
                       </div>
                     </Link>
                   ))}
                 </div>
               )}
               {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 text-xs text-slate-500 text-center z-50">
+                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 p-4 text-xs text-[var(--text-muted)] text-center z-50">
                   No results found for &ldquo;{searchQuery}&rdquo;
                 </div>
               )}
@@ -513,12 +792,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div ref={notifRef} className="relative">
               <button
                 onClick={() => { setNotifOpen(v => !v); if (!notifOpen) fetchNotifications(); }}
-                className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors relative flex items-center justify-center cursor-pointer"
+                className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors relative flex items-center justify-center cursor-pointer"
                 aria-label="Notifications"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                </svg>
+                <Bell size={18} strokeWidth={2} />
                 {unreadCount > 0 && (
                   <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 text-white font-bold text-[9px] flex items-center justify-center ring-2 ring-white">
                     {unreadCount > 9 ? '9+' : unreadCount}
@@ -528,15 +805,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               {/* Notification Popover Panel */}
               {notifOpen && (
-                <div className="absolute top-full right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-96 flex flex-col animate-in">
-                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <div className="premium-bezel fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
+                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-[var(--bg-surface)]/50">
+                    <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                       Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
                     </span>
                     {unreadCount > 0 && (
                       <button
                         onClick={markAllRead}
-                        className="text-xs font-semibold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors cursor-pointer"
+                        className="text-xs font-bold text-[var(--brand-hover)] hover:opacity-80 transition-opacity cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -544,26 +821,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </div>
                   <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
                     {notifications.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-slate-400">
+                      <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                         No notifications to show
                       </div>
                     ) : notifications.map(n => (
                       <div
                         key={n.id}
-                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-[var(--brand-light,#EAF5EB)]/40'}`}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-[var(--bg-card)]' : 'bg-[var(--brand-light)]/50'}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {!n.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-[var(--brand-primary,#2C6E35)] flex-shrink-0 mt-1.5" />
+                            <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] flex-shrink-0 mt-1.5" />
                           )}
                           <div className="flex-1 min-w-0">
-                            <div className={`text-xs ${n.is_read ? 'font-medium text-slate-800' : 'font-bold text-slate-900'}`}>
+                            <div className={`text-xs ${n.is_read ? 'font-medium text-[var(--text-primary)]' : 'font-bold text-[var(--text-primary)]'}`}>
                               {n.title}
                             </div>
-                            <div className="text-[11px] text-slate-600 mt-0.5 leading-normal">
+                            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-normal">
                               {n.message}
                             </div>
-                            <div className="text-[10px] text-slate-400 mt-1">
+                            <div className="text-[10px] text-[var(--text-muted)] mt-1">
                               {new Date(n.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </div>
                           </div>
@@ -575,19 +852,47 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               )}
             </div>
 
-            <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+            {/* Topbar Theme Switch Toggle */}
+            <button
+              onClick={toggleSidebarTheme}
+              className="p-2 rounded-xl text-[var(--text-secondary)] dark:text-slate-300 hover:text-[var(--text-primary)] dark:hover:text-white hover:bg-[var(--bg-surface-hover)] dark:hover:bg-[var(--bg-card)]/10 transition-colors flex items-center justify-center cursor-pointer"
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              <span key={sidebarTheme} className="theme-icon-in flex">
+                {sidebarTheme === 'dark' ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
+              </span>
+            </button>
 
-            {/* Role Badge */}
-            <div className="px-2.5 py-1 rounded-full bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary,#2C6E35)] animate-pulse" />
+            <div className="h-6 w-px bg-slate-200 dark:bg-[var(--bg-card)]/10 hidden sm:block" />
+
+            {/* Role Badge — full pill on larger screens; on mobile just the
+                avatar, since the role text is redundant with the sidebar's
+                own profile footer and the full pill was crowding out the
+                search bar's usable width. */}
+            <div className="hidden sm:flex pl-1 pr-3 py-1 rounded-full bg-[var(--brand-light)] border border-[var(--brand-muted)] text-[var(--brand-hover)] font-bold text-[11px] uppercase tracking-wider items-center gap-1.5">
+              <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold" style={{ background: 'var(--brand-gradient)' }}>
+                {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+              </span>
               <span>{roleTitle}</span>
             </div>
+            <span
+              className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0"
+              style={{ background: 'var(--brand-gradient)' }}
+              title={roleTitle}
+            >
+              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+            </span>
           </div>
         </header>
 
         {/* Middle Main Content */}
-        <main className="flex-1 max-w-[1536px] w-full mx-auto p-4 sm:p-6 lg:p-8 animate-in min-w-0">
-          {children}
+        <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">
+          <PageTransition>
+            <AppThemeContext.Provider value={appTheme}>
+              {children}
+            </AppThemeContext.Provider>
+          </PageTransition>
         </main>
       </div>
     </div>

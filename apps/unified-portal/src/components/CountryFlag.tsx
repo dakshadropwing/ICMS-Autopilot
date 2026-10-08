@@ -454,7 +454,7 @@ export function renderSvgFlag(countryCode: string) {
 
     default:
       return (
-        <div className="w-full h-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold">
+        <div className="w-full h-full bg-slate-200 text-slate-700 flex items-center justify-center font-medium">
           {code.slice(0, 2)}
         </div>
       );
@@ -470,14 +470,7 @@ export default function CountryFlag({
 }: CountryFlagProps) {
   const sizeConfig = SIZE_MAP[size] || SIZE_MAP.md;
 
-  const shapeClass =
-    shape === 'circle'
-      ? 'rounded-full overflow-hidden'
-      : shape === 'square'
-      ? 'rounded-md overflow-hidden'
-      : shape === 'flat'
-      ? 'overflow-hidden'
-      : 'rounded-lg overflow-hidden';
+  const shapeClass = 'overflow-hidden';
 
   return (
     <span

@@ -157,13 +157,13 @@ function SignaturePad({
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 flex items-center gap-1.5">
+        <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500 flex items-center gap-1.5">
           <PenLine size={13} /> Receiver signature
         </label>
         <button
           type="button"
           onClick={clear}
-          className="min-h-10 -my-2 px-2 text-[11px] font-bold text-gray-500 hover:text-red-600 flex items-center gap-1 transition-colors"
+          className="min-h-10 -my-2 px-2 text-[11px] font-medium text-gray-500 hover:text-red-600 flex items-center gap-1 transition-colors"
         >
           <Eraser size={12} /> Clear
         </button>
@@ -276,8 +276,8 @@ export default function PodSheet({
         {/* Header */}
         <div className="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between sm:rounded-t-3xl rounded-t-3xl flex-shrink-0">
           <div className="min-w-0">
-            <div className="font-bold text-[#171A17] leading-tight">Proof of Delivery</div>
-            <div className="text-xs text-gray-500 font-medium truncate">
+            <div className="font-medium text-[#171A17] leading-tight">Proof of Delivery</div>
+            <div className="text-xs text-gray-500 font-normal truncate">
               {job.booking_number}
               {job.awb_number ? ` · ${job.awb_number}` : ''}
             </div>
@@ -295,7 +295,7 @@ export default function PodSheet({
         <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* GPS strip */}
           <div
-            className={`flex items-start gap-2.5 px-3.5 py-3 rounded-2xl border text-xs font-semibold ${
+            className={`flex items-start gap-2.5 px-3.5 py-3 rounded-2xl border text-xs font-medium ${
               gps.kind === 'ok'
                 ? 'bg-green-50 border-green-200 text-green-800'
                 : gps.kind === 'locating'
@@ -315,7 +315,7 @@ export default function PodSheet({
                 <>
                   GPS captured · {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}
                   {gps.accuracy !== null && (
-                    <span className="font-medium"> (±{Math.round(gps.accuracy)} m)</span>
+                    <span className="font-normal"> (±{Math.round(gps.accuracy)} m)</span>
                   )}
                 </>
               )}
@@ -325,7 +325,7 @@ export default function PodSheet({
               {gps.kind !== 'ok' && gps.kind !== 'locating' && (
                 <button
                   onClick={locate}
-                  className="ml-1 inline-flex min-h-10 items-center px-1 underline font-bold hover:no-underline"
+                  className="ml-1 inline-flex min-h-10 items-center px-1 underline font-medium hover:no-underline"
                 >
                   Retry
                 </button>
@@ -334,20 +334,20 @@ export default function PodSheet({
           </div>
 
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
               Receiver name <span className="text-red-500">*</span>
             </label>
             <input
               value={receiverName}
               onChange={(e) => setReceiverName(e.target.value)}
               placeholder="Who took delivery?"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+              <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
                 Receiver phone
               </label>
               <input
@@ -355,17 +355,17 @@ export default function PodSheet({
                 onChange={(e) => setReceiverPhone(e.target.value)}
                 inputMode="tel"
                 placeholder="Optional"
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
               />
             </div>
             <div>
-              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+              <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
                 Relationship
               </label>
               <select
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
+                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] transition-colors"
               >
                 {RELATIONSHIPS.map((r) => (
                   <option key={r} value={r}>
@@ -380,7 +380,7 @@ export default function PodSheet({
 
           {/* Photo */}
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
               Parcel / doorstep photo
             </label>
             {photo ? (
@@ -400,7 +400,7 @@ export default function PodSheet({
                 </button>
               </div>
             ) : (
-              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-white border-2 border-dashed border-gray-300 rounded-2xl text-sm font-bold text-gray-500 cursor-pointer hover:border-[var(--brand-tint-border)] hover:text-[var(--brand-dark)] transition-colors">
+              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-white border-2 border-dashed border-gray-300 rounded-2xl text-sm font-medium text-gray-500 cursor-pointer hover:border-[var(--brand-tint-border)] hover:text-[var(--brand-dark)] transition-colors">
                 <Camera size={16} />
                 Take / attach photo
                 <input
@@ -415,7 +415,7 @@ export default function PodSheet({
           </div>
 
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
               Remarks
             </label>
             <textarea
@@ -423,12 +423,12 @@ export default function PodSheet({
               onChange={(e) => setRemarks(e.target.value)}
               rows={2}
               placeholder="Anything the office should know"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-normal outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
             />
           </div>
 
           {error && (
-            <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+            <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-medium text-red-700">
               {error}
             </div>
           )}
@@ -439,14 +439,14 @@ export default function PodSheet({
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+            className="px-5 py-3.5 rounded-2xl text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={submit}
             disabled={saving}
-            className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[#2C6E35] hover:bg-[#245C2C] disabled:opacity-60 shadow-[0_4px_14px_rgba(44,110,53,0.3)] transition-colors"
+            className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-medium text-white bg-[#2C6E35] hover:bg-[#245C2C] disabled:opacity-60 shadow-[0_4px_14px_rgba(44,110,53,0.3)] transition-colors"
           >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
             {saving ? 'Recording…' : 'Confirm delivery'}

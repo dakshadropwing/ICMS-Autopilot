@@ -43,128 +43,48 @@ export default function ShipmentProformaInvoicePage() {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`${baseUrl}/api/shipments/${shipmentId}`, { headers });
-      if (!res.ok) throw new Error('Could not fetch shipment details');
-      const s = await res.json();
-
-      const declaredVal = Number(
-        (s.total_price && Number(s.total_price) > 0)
-          ? s.total_price
-          : (s.final_total && Number(s.final_total) > 0)
-            ? s.final_total
-            : (s.base_price && Number(s.base_price) > 0)
-              ? s.base_price
-              : (s.declared_value && Number(s.declared_value) > 0)
-                ? s.declared_value
-                : Math.round(Number(s.chargeable_weight || s.actual_weight || 1) * 750)
-      );
-
-      // Clean up helper
-      const cleanDescText = (txt: string) => {
-        return (txt || '')
-          .replace(/package for international delivery/gi, '')
-          .replace(/for international delivery/gi, '')
-          .replace(/international delivery/gi, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-      };
-
-      // Dynamic line items
-      let parsedItems: any[] = [];
-      if (s.item_description) {
-        try {
-          const j = JSON.parse(s.item_description);
-          if (Array.isArray(j) && j.length > 0) {
-            parsedItems = j.map((it: any, idx: number) => ({
-              id: String(idx + 1),
-              description: (cleanDescText(it.description || it.name || s.category || 'GOODS FOR PERSONAL USE')).toUpperCase(),
-              hsnCode: String(it.hsn || it.hsn_code || getHsnForCategory(it.description || it.name || s.category || '')),
-              qty: Number(it.qty || it.quantity || 1),
-              unitValue: Number(it.unit_value || it.value || (declaredVal / j.length)),
-            }));
-          }
-        } catch {}
-      }
-
-      if (!parsedItems.length) {
-        const rawCat = cleanDescText(s.category || '');
-        const rawItem = cleanDescText(s.item_description || s.description || '');
-        const primaryDesc = rawItem || rawCat || 'SAMPLE GOODS FOR PERSONAL USE';
-
-        const lines = primaryDesc.split(/[\n,;]+/).map(l => l.trim()).filter(Boolean);
-        if (lines.length >= 2) {
-          const v1 = Math.round(declaredVal * 0.60 * 100) / 100;
-          const v2 = Math.round((declaredVal - v1) * 100) / 100;
-          parsedItems = [
-            {
-              id: '1',
-              description: `GIFT / SAMPLE - ${lines[0].toUpperCase()}`,
-              hsnCode: getHsnForCategory(lines[0] || rawCat),
-              qty: 1,
-              unitValue: v1,
-            },
-            {
-              id: '2',
-              description: `GIFT / SAMPLE - ${lines[1].toUpperCase()}`,
-              hsnCode: getHsnForCategory(lines[1] || rawCat),
-              qty: 1,
-              unitValue: v2,
-            }
-          ];
-        } else {
-          const displayDesc = rawCat && !primaryDesc.toUpperCase().includes(rawCat.toUpperCase())
-            ? `SAMPLE - ${rawCat.toUpperCase()} (${primaryDesc.toUpperCase()})`
-            : `SAMPLE - ${primaryDesc.toUpperCase()}`;
-
-          parsedItems = [
-            {
-              id: '1',
-              description: displayDesc,
-              hsnCode: getHsnForCategory(primaryDesc || rawCat),
-              qty: 1,
-              unitValue: declaredVal,
-            }
-          ];
-        }
-      }
-
-      const createdDate = s.created_at ? new Date(s.created_at) : new Date();
-      const dStr = `${String(createdDate.getDate()).padStart(2, '0')}-${String(createdDate.getMonth() + 1).padStart(2, '0')}-${createdDate.getFullYear()}`;
-
-      const senderAadhar = s.sender_id_number || s.aadhaar_number || s.kyc_number || 'ON FILE';
+      const res = await fetch(`${baseUrl}/api/shipments/${shipmentId}/proforma-data`, { headers });
+      if (!res.ok) throw new Error('Could not fetch invoice details');
+      const inv = await res.json();
 
       const mapped: ProformaData = {
-        invoiceNumber: (s.invoice_number || s.booking_number || '8522').replace('INV-', '').replace('PI-', ''),
+        invoiceNumber: (inv.invoice_number || inv.booking_number || '8522').replace('INV-', '').replace('PI-', ''),
         pageInfo: 'PAGE : 1 / 1',
-        shipperName: (s.sender_name || 'SHIPPER').toUpperCase(),
-        shipperAddress: (s.sender_address || '').toUpperCase(),
-        shipperCity: (s.sender_city || '').toUpperCase(),
-        shipperPincode: s.sender_pincode || '',
-        shipperState: (s.sender_state || '').toUpperCase(),
-        shipperCountry: (s.sender_country || 'INDIA').toUpperCase(),
-        shipperPhone: s.sender_phone || '',
-        shipperAadhar: senderAadhar,
+        shipperName: (inv.shipper_name || 'SHIPPER').toUpperCase(),
+        shipperAddress: (inv.shipper_address || '').toUpperCase(),
+        shipperCity: '',
+        shipperPincode: '',
+        shipperState: '',
+        shipperCountry: 'INDIA',
+        shipperPhone: inv.shipper_phone || '',
+        shipperAadhar: inv.shipper_aadhar || inv.shipper_aadhaar || 'ON FILE',
 
-        consigneeName: (s.receiver_name || 'CONSIGNEE').toUpperCase(),
-        consigneeAddress: (s.receiver_address || '').toUpperCase(),
-        consigneeCity: (s.receiver_city || '').toUpperCase(),
-        consigneeState: (s.receiver_state || '').toUpperCase(),
-        consigneeZip: s.receiver_pincode || '',
-        consigneeCountry: (s.receiver_country || 'INTERNATIONAL').toUpperCase(),
-        consigneePhone: s.receiver_phone || '',
+        consigneeName: (inv.consignee_name || 'CONSIGNEE').toUpperCase(),
+        consigneeAddress: (inv.consignee_address || '').toUpperCase(),
+        consigneeCity: '',
+        consigneeState: '',
+        consigneeZip: '',
+        consigneeCountry: (inv.destination_country || inv.final_destination || 'INTERNATIONAL').toUpperCase(),
+        consigneePhone: inv.consignee_phone || '',
 
-        invoiceDate: dStr,
-        airwayBill: s.awb_number || s.carrier_awb || s.booking_number || '',
-        countryOfOrigin: (s.sender_country || 'INDIA').toUpperCase(),
-        finalDestination: (s.receiver_country || 'INTERNATIONAL').toUpperCase(),
+        invoiceDate: inv.date_of_invoice || inv.invoice_date || '',
+        airwayBill: inv.awb_number || inv.airwaybill_no || inv.booking_number || '',
+        countryOfOrigin: (inv.country_of_origin || 'INDIA').toUpperCase(),
+        finalDestination: (inv.destination_country || inv.final_destination || 'INTERNATIONAL').toUpperCase(),
         sampleNotice: 'FREE SAMPLE FOR ORDER APPROVAL PURPOSE ONLY NOT\nFOR SALE',
-        noOfBoxes: `${s.package_count || 1} BOX`,
-        totalWeightKg: String(s.chargeable_weight || s.actual_weight || 1),
-        boxDimensions: s.length && s.width && s.height ? `${s.length}x${s.width}x${s.height} CM` : '10x10x10 CM',
+        noOfBoxes: `${inv.no_of_boxes || inv.total_packages || 1} BOX`,
+        totalWeightKg: String(inv.total_weight || inv.actual_weight_kg || 1),
+        boxDimensions: '10x10x10 CM', // Fallback, no field in invoice model for dimensions
 
-        items: parsedItems,
-        declarationText: 'WE HERE BY CONFIRM THAT THE PARCEL DOES NOT INVOLVE ANY COMMERCIAL TRANSACTION. THE VALUE IS DECLARED FOR CUSTOMS PURPOSE ONLY.',
-        paymentType: (s.payment_mode || 'PREPAID BY').toUpperCase().replace(/_/g, ' '),
+        items: inv.goods_rows.map((row: any) => ({
+          id: row.id || String(Math.random()),
+          description: row.description || '',
+          hsnCode: row.hsn_code || '98049000',
+          qty: row.qty || row.quantity || 1,
+          unitValue: row.unit_value || 0,
+        })),
+        declarationText: inv.declaration_statement || inv.declaration_text || 'WE HERE BY CONFIRM THAT THE PARCEL DOES NOT INVOLVE ANY COMMERCIAL TRANSACTION. THE VALUE IS DECLARED FOR CUSTOMS PURPOSE ONLY.',
+        paymentType: 'PREPAID BY',
       };
 
       setInvoiceData(mapped);
@@ -184,7 +104,7 @@ export default function ShipmentProformaInvoicePage() {
           <Loader2 size={24} className="animate-spin text-brand" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-semibold text-slate-900">Generating Official Performa Invoice…</p>
+          <p className="text-sm font-medium text-slate-900">Generating Official Performa Invoice…</p>
           <p className="text-xs text-slate-500 mt-1">Preparing customs clearance format with live shipment details</p>
         </div>
       </div>
@@ -198,12 +118,12 @@ export default function ShipmentProformaInvoicePage() {
           <AlertTriangle size={24} className="text-rose-600" />
         </div>
         <div className="text-center max-w-sm">
-          <p className="text-sm font-semibold text-slate-900 mb-1">Performa Invoice Unavailable</p>
+          <p className="text-sm font-medium text-slate-900 mb-1">Performa Invoice Unavailable</p>
           <p className="text-xs text-slate-500 leading-relaxed">{error}</p>
         </div>
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer"
         >
           <ArrowLeft size={14} /> Go back
         </button>

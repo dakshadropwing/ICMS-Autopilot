@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   tenantLiveSupportApi as liveSupportApi,
   tenantSupportWsUrl as supportWsUrl,
@@ -9,25 +9,57 @@ import {
 } from '@uniex/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  Headphones, RefreshCw, Send, Loader2, User as UserIcon, AlertCircle,
-  CheckCircle2, MessageSquare, Clock, Bot, Lock
+  MessageCircle, RefreshCw, Send, Loader2, User as UserIcon, AlertCircle,
+  CheckCircle2, MessageSquare, Clock, Bot, Lock, Search, Sparkles,
+  Check, Phone, Mail, RotateCcw, Zap, Flame, ShieldAlert
 } from 'lucide-react';
+import { Button } from '@uniex/shared-ui';
 import PageIntro from '../components/PageIntro';
-import { motion, AnimatePresence } from 'framer-motion';
+import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
-const STATUS_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
-  open: { bg: 'bg-[var(--brand-light,#EAF5EB)]/80', text: 'text-[var(--brand-dark,#1A4A22)]', dot: 'bg-[var(--brand-primary,#2C6E35)]' },
-  pending: { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-500' },
-  resolved: { bg: 'bg-emerald-100/80', text: 'text-emerald-700', dot: 'bg-emerald-500' },
-  closed: { bg: 'bg-gray-100/80', text: 'text-gray-600', dot: 'bg-gray-400' },
+const STATUS_STYLES: Record<string, { pill: string; dot: string; label: string }> = {
+  open: {
+    pill: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40',
+    dot: 'bg-emerald-500',
+    label: 'Open',
+  },
+  pending: {
+    pill: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/40',
+    dot: 'bg-amber-500',
+    label: 'Pending',
+  },
+  resolved: {
+    pill: 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800/40',
+    dot: 'bg-sky-500',
+    label: 'Resolved',
+  },
+  closed: {
+    pill: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700',
+    dot: 'bg-zinc-400',
+    label: 'Closed',
+  },
 };
+
+const QUICK_REPLIES = [
+  'Hello! We are currently checking with the operations dispatch hub.',
+  'Could you please share your consignment AWB tracking number?',
+  'Our delivery partner confirmed the parcel is out for delivery today.',
+  'Your request has been resolved. Please let us know if you need anything else.',
+];
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return (parts[0][0] + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
+}
 
 export default function LiveSupportPage() {
   const { user } = useAuth();
   const [conversations, setConversations] = useState<LiveConversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<'inbox' | 'all'>('inbox');
+  const [filter, setFilter] = useState<'inbox' | 'open' | 'resolved' | 'all'>('inbox');
+  const [searchQ, setSearchQ] = useState('');
 
   const [activeId, setActiveId] = useState<number | null>(null);
   const [messages, setMessages] = useState<LiveMessage[]>([]);
@@ -39,28 +71,6 @@ export default function LiveSupportPage() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-
-  const loadList = useCallback(async () => {
-    setLoading(true); setError('');
-    try {
-      const data = filter === 'inbox'
-        ? await liveSupportApi.inbox()
-        : await liveSupportApi.listConversations();
-      setConversations(data || []);
-      if (data && data.length > 0 && activeId === null) {
-        openConversation(data[0].id);
-      }
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to load conversations');
-    } finally { setLoading(false); }
-  }, [filter, activeId]);
-
-  useEffect(() => { loadList(); }, [loadList]);
-
-  // Auto-scroll to newest message.
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages]);
 
   const closeSocket = useCallback(() => {
     if (wsRef.current) {
@@ -74,14 +84,15 @@ export default function LiveSupportPage() {
     if (activeId === id) return;
     closeSocket();
     setActiveId(id);
-    setLoadingThread(true); setError('');
+    setLoadingThread(true);
+    setError('');
     try {
       const detail = await liveSupportApi.getConversation(id);
       setMessages(detail.messages || []);
-      // Reflect the read/unread reset in the list.
+      // Reset unread count locally in list
       setConversations(prev => prev.map(c => c.id === id ? { ...c, unread_count: 0 } : c));
 
-      // Open the realtime socket.
+      // Open WebSocket room
       const ws = new WebSocket(supportWsUrl(id));
       wsRef.current = ws;
       ws.onopen = () => setConnected(true);
@@ -95,15 +106,47 @@ export default function LiveSupportPage() {
           } else if (data.type === 'status') {
             setConversations(prev => prev.map(c => c.id === id ? { ...c, status: data.status } : c));
           }
-        } catch { /* ignore malformed frames */ }
+        } catch { /* ignore invalid frames */ }
       };
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to open conversation');
-    } finally { setLoadingThread(false); }
+    } finally {
+      setLoadingThread(false);
+    }
   }, [closeSocket, activeId]);
 
-  // Tidy up the socket on unmount.
+  const loadList = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = filter === 'inbox'
+        ? await liveSupportApi.inbox()
+        : await liveSupportApi.listConversations();
+      const list = data || [];
+      setConversations(list);
+      if (list.length > 0 && activeId === null) {
+        openConversation(list[0].id);
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load conversations');
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, activeId, openConversation]);
+
+  useEffect(() => {
+    loadList();
+  }, [loadList]);
+
+  // Clean up socket on unmount
   useEffect(() => () => closeSocket(), [closeSocket]);
+
+  // Auto-scroll to latest message
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
 
   const send = useCallback(async () => {
     const text = draft.trim();
@@ -115,343 +158,496 @@ export default function LiveSupportPage() {
         ws.send(JSON.stringify({ type: 'message', body: text }));
         setDraft('');
       } else {
-        // Fallback to REST; the response is the persisted message.
+        // Fallback to REST API
         const msg = await liveSupportApi.sendMessage(activeId, text);
         setMessages(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
         setDraft('');
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to send message');
-    } finally { setSending(false); }
+    } finally {
+      setSending(false);
+    }
   }, [draft, activeId]);
 
-  const markResolved = useCallback(async () => {
+  const changeStatus = useCallback(async (newStatus: 'open' | 'pending' | 'resolved' | 'closed') => {
     if (activeId == null) return;
     setUpdatingStatus(true);
     try {
-      const updated = await liveSupportApi.setStatus(activeId, 'resolved');
+      const updated = await liveSupportApi.setStatus(activeId, newStatus);
       setConversations(prev => prev.map(c => c.id === activeId ? { ...c, status: updated.status } : c));
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to mark as resolved');
+      setError(e instanceof Error ? e.message : `Failed to update status to ${newStatus}`);
     } finally {
       setUpdatingStatus(false);
     }
   }, [activeId]);
 
+  // Filtered conversations
+  const filteredConversations = useMemo(() => {
+    return conversations.filter(c => {
+      // Tab filter
+      if (filter === 'open' && c.status !== 'open' && c.status !== 'pending') return false;
+      if (filter === 'resolved' && c.status !== 'resolved' && c.status !== 'closed') return false;
+      // Search
+      if (searchQ.trim()) {
+        const q = searchQ.trim().toLowerCase();
+        const name = (c.customer_name || c.requester_name || '').toLowerCase();
+        const email = (c.customer_email || c.requester_email || '').toLowerCase();
+        const subj = (c.subject || '').toLowerCase();
+        const idStr = String(c.id);
+        if (!name.includes(q) && !email.includes(q) && !subj.includes(q) && !idStr.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [conversations, filter, searchQ]);
+
+  // KPI Calculations
+  const activeChatsCount = useMemo(() => {
+    return conversations.filter(c => c.status === 'open' || c.status === 'pending').length;
+  }, [conversations]);
+
+  const awaitingReplyCount = useMemo(() => {
+    return conversations.filter(c => c.unread_count > 0 || c.status === 'open').length;
+  }, [conversations]);
+
+  const resolvedCount = useMemo(() => {
+    return conversations.filter(c => c.status === 'resolved' || c.status === 'closed').length;
+  }, [conversations]);
+
+  const highPriorityCount = useMemo(() => {
+    return conversations.filter(c => c.priority === 'high' || c.priority === 'urgent').length;
+  }, [conversations]);
+
+  const kpis: { label: string; value: number | string; sub: string; icon: any; tone: Tone }[] = [
+    {
+      label: 'Active Chats',
+      value: activeChatsCount,
+      sub: 'Open Customer Threads',
+      icon: MessageSquare,
+      tone: 'brand',
+    },
+    {
+      label: 'Awaiting Response',
+      value: awaitingReplyCount,
+      sub: 'Action Required',
+      icon: Clock,
+      tone: 'amber',
+    },
+    {
+      label: 'Resolved & Closed',
+      value: resolvedCount,
+      sub: 'Completed Inquiries',
+      icon: CheckCircle2,
+      tone: 'sky',
+    },
+    {
+      label: 'Escalated / High',
+      value: highPriorityCount,
+      sub: 'Urgent Attention',
+      icon: ShieldAlert,
+      tone: 'red',
+    },
+  ];
+
   const active = conversations.find(c => c.id === activeId) || null;
   const isResolvedOrClosed = active ? (active.status === 'resolved' || active.status === 'closed') : false;
-
-  const customerDisplayName = active?.customer_name || active?.requester_name || 'Customer';
+  const customerDisplayName = active?.customer_name || active?.requester_name || `Customer #${active?.id || ''}`;
   const customerEmail = active?.customer_email || active?.requester_email || '';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-90px)]">
-      <div className="shrink-0 mb-4">
-        <PageIntro
-          icon={MessageSquare}
-          title="Customer Live Support"
-          description="Real-time multi-tenant live support desk synced directly with customer portal."
-          actions={
-            <div className="flex items-center gap-3">
-              <div className="flex bg-gray-100/80 p-1 rounded-xl border border-gray-200/50 backdrop-blur">
-                {(['inbox', 'all'] as const).map(f => (
-                  <button
-                    key={f}
-                    onClick={() => setFilter(f)}
-                    className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                      filter === f ? 'bg-white text-[var(--brand-dark,#1A4A22)] shadow-sm ring-1 ring-black/5' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
-                    }`}
-                  >
-                    {f === 'inbox' ? 'Inbox' : 'All'}
-                  </button>
-                ))}
-              </div>
-              <button 
-                onClick={loadList} 
-                className="flex items-center gap-2 px-3 py-2 bg-white/60 backdrop-blur border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-white hover:shadow-sm transition-all"
-                title="Refresh conversations list"
-              >
-                <RefreshCw size={14} className={loading ? 'animate-spin text-[var(--brand-dark,#1A4A22)]' : ''} />
-              </button>
+    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16 animate-in fade-in duration-200">
+      {/* ── Page Header ── */}
+      <PageIntro
+        icon={MessageCircle}
+        title="Customer Live Support Chat"
+        description="Real-time multi-tenant live chat console synced with customer portal and rider mobile apps."
+        stat={`${activeChatsCount} Active`}
+        actions={
+          <div className="flex items-center gap-2">
+            <div className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 border ${
+              connected
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'}`} />
+              <span>{connected ? 'WebSocket Live' : 'REST Polling'}</span>
             </div>
-          }
-        />
 
-        <AnimatePresence>
-          {error && (
-            <motion.div 
-              initial={{ opacity: 0, y: -10, height: 0 }} 
-              animate={{ opacity: 1, y: 0, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-4 flex items-center justify-between bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl shadow-sm"
+            <Button
+              variant="outline"
+              className="btn-compact h-9 px-3 gap-1.5 text-xs font-semibold text-[var(--text-primary)] border-[var(--border-default)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              onClick={loadList}
+              disabled={loading}
             >
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <AlertCircle size={16} className="text-red-600" />
-                <span>{error}</span>
-              </div>
-              <button onClick={loadList} className="text-xs font-bold text-red-700 hover:text-red-900 px-3 py-1 bg-red-100 rounded-lg transition-colors">
-                Retry
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              <RefreshCw size={13} className={loading ? 'animate-spin text-[var(--brand-primary)]' : ''} />
+              <span>Refresh</span>
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Error Banner */}
+      {error && (
+        <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs font-semibold rounded-xl flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={15} />
+            <span>{error}</span>
+          </div>
+          <button
+            onClick={() => setError('')}
+            className="text-xs underline hover:no-underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* ── Contiguous 4-KPI Strip ── */}
+      <div className="crm-kpi-bar @container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {kpis.map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <li key={kpi.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-3.5 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {kpi.label}
+                    </span>
+                    <IconChip icon={Icon} tone={kpi.tone} />
+                  </span>
+                  <span className="mt-2 text-xl font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {kpi.value}
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--text-muted)] mt-0.5">
+                    {kpi.sub}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 min-h-0">
-        
-        {/* Sidebar: Conversation List */}
-        <div className="flex flex-col bg-white/40 backdrop-blur-xl border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.02)] rounded-3xl overflow-hidden relative">
-          <div className="px-5 py-4 border-b border-gray-100/50 bg-white/40 backdrop-blur-sm flex justify-between items-center z-10">
-            <span className="text-xs font-black text-gray-800 uppercase tracking-widest">
-              {filter === 'inbox' ? 'Awaiting Response' : 'Conversations'}
-            </span>
-            <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-[10px] font-black px-2 py-0.5 rounded-full">{conversations.length}</span>
+      {/* ── Two-Pane Chat Workspace ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 overflow-hidden grid grid-cols-1 lg:grid-cols-[380px_1fr] min-h-[640px] h-[calc(100vh-270px)]">
+
+        {/* ── LEFT PANE: Conversation Drawer ── */}
+        <div className="border-r border-[var(--border-soft)] flex flex-col h-full bg-[var(--bg-card)]">
+          
+          {/* Filter & Search Bar */}
+          <div className="p-3.5 border-b border-[var(--border-soft)] space-y-3 bg-[var(--bg-surface)]/30">
+            {/* Search Input */}
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
+              <input
+                type="text"
+                placeholder="Search by customer, email or ID..."
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] rounded-lg text-xs outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+              />
+            </div>
+
+            {/* Filter Pills */}
+            <div className="flex gap-1 overflow-x-auto pb-0.5">
+              {(['inbox', 'open', 'resolved', 'all'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize whitespace-nowrap transition-colors cursor-pointer ${
+                    filter === f
+                      ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  {f === 'inbox' ? 'Awaiting Response' : f}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto no-scrollbar relative z-0">
+          {/* Conversation List */}
+          <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-soft)]">
             {loading ? (
-              <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-gray-400" /></div>
-            ) : conversations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-center px-6 text-gray-400">
-                <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm mb-3">
+              <div className="flex items-center justify-center h-48">
+                <Loader2 size={22} className="animate-spin text-[var(--brand-primary)]" />
+              </div>
+            ) : filteredConversations.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-56 text-center px-4 text-[var(--text-muted)]">
+                <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface)] flex items-center justify-center mb-2">
                   <CheckCircle2 size={20} className="text-emerald-500" />
                 </div>
-                <div className="text-sm font-bold text-gray-800">Inbox Zero!</div>
-                <div className="text-xs mt-1">You have no active conversations.</div>
+                <p className="text-xs font-bold text-[var(--text-primary)]">No conversations found</p>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">No customer messages match this filter.</p>
               </div>
             ) : (
-              <div className="p-2 space-y-1">
-                {conversations.map((c) => {
-                  const sc = STATUS_COLORS[c.status] || STATUS_COLORS.open;
-                  const isActive = c.id === activeId;
-                  const cName = c.customer_name || c.requester_name || `Customer #${c.id}`;
-                  
-                  return (
-                    <motion.button
-                      key={c.id}
-                      onClick={() => openConversation(c.id)}
-                      whileHover={{ scale: 0.98, x: 2 }}
-                      whileTap={{ scale: 0.96 }}
-                      className={`w-full text-left flex flex-col p-4 rounded-2xl transition-all duration-200 border ${
-                        isActive 
-                          ? 'bg-white border-[var(--brand-tint-border,#C6E6C9)] shadow-[0_4px_12px_rgb(0,0,0,0.04)] ring-1 ring-[var(--brand-tint-border,#C6E6C9)]' 
-                          : 'bg-transparent border-transparent hover:bg-white/60 hover:shadow-sm'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1 gap-2">
-                        <span className={`text-sm font-extrabold truncate ${isActive ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-900'}`}>
+              filteredConversations.map((c) => {
+                const isSelected = c.id === activeId;
+                const sc = STATUS_STYLES[c.status] || STATUS_STYLES.open;
+                const name = c.customer_name || c.requester_name || `Customer #${c.id}`;
+
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => openConversation(c.id)}
+                    className={`w-full text-left p-3.5 transition-colors cursor-pointer flex items-start gap-3 ${
+                      isSelected
+                        ? 'bg-[var(--brand-light)]/40 dark:bg-emerald-950/20 border-l-3 border-[var(--brand-primary)]'
+                        : 'hover:bg-[var(--bg-surface-hover)]'
+                    }`}
+                  >
+                    {/* Customer Initials Avatar */}
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                      isSelected
+                        ? 'bg-[var(--brand-primary)] text-white'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]'
+                    }`}>
+                      {initials(name)}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-[var(--text-primary)] truncate">
                           {c.subject || `Conversation #${c.id}`}
                         </span>
                         {c.unread_count > 0 && (
-                          <motion.span 
-                            initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                            className="shrink-0 bg-[var(--brand-primary,#2C6E35)] text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-sm"
-                          >
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-[var(--brand-primary)] text-white shrink-0">
                             {c.unread_count}
-                          </motion.span>
+                          </span>
                         )}
                       </div>
 
-                      <div className="text-[11px] font-bold text-gray-600 mb-1 flex items-center gap-1">
-                        <UserIcon size={11} className="text-gray-400" />
-                        <span className="truncate">{cName}</span>
+                      <div className="text-[11px] font-medium text-[var(--text-secondary)] truncate mt-0.5">
+                        {name}
                       </div>
-                      
-                      <div className="text-xs text-gray-500 truncate mb-3 font-medium">
+
+                      <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                         {c.last_message_preview || 'No messages yet'}
                       </div>
-                      
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${sc.bg} ${sc.text}`}>
+
+                      <div className="flex items-center justify-between mt-2 pt-1 border-t border-[var(--border-soft)]/50">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${sc.pill}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
-                            {c.status}
+                            {sc.label}
                           </span>
                           {c.priority && c.priority !== 'normal' && (
-                            <span className="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-lg uppercase tracking-wider">
+                            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                               {c.priority}
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] font-semibold text-gray-400 flex items-center gap-1">
-                          <Clock size={10} />
-                          {new Date(c.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                          {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
                         </span>
                       </div>
-                    </motion.button>
-                  );
-                })}
-              </div>
+                    </div>
+                  </button>
+                );
+              })
             )}
           </div>
         </div>
 
-        {/* Right Pane: Thread Area */}
-        <div className="flex flex-col bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-gray-100 overflow-hidden relative">
+        {/* ── RIGHT PANE: Chat Stream & Composer ── */}
+        <div className="flex flex-col h-full bg-[var(--bg-surface)]/20">
           {!active ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }}
-                className="w-20 h-20 bg-[var(--brand-light,#EAF5EB)]/50 rounded-[2rem] flex items-center justify-center mb-6 shadow-inner border border-white"
-              >
-                <MessageSquare size={32} className="text-[var(--brand-dark,#1A4A22)]" strokeWidth={1.5} />
-              </motion.div>
-              <h3 className="text-lg font-black text-gray-900 mb-2">No Conversation Selected</h3>
-              <p className="text-sm text-gray-500 max-w-sm">Choose a conversation from the sidebar to view the thread and respond to the customer.</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[var(--text-muted)]">
+              <div className="w-16 h-16 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center mb-3">
+                <MessageSquare size={28} className="text-[var(--text-muted)]" />
+              </div>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Select a Conversation</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm">
+                Choose a customer thread from the inbox to review messages and respond directly.
+              </p>
             </div>
           ) : (
             <>
-              {/* Active Thread Header */}
-              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/95 backdrop-blur-md z-10 shadow-xs relative">
-                <div className="flex items-center gap-3.5">
-                  {/* Customer Avatar Icon with proper contrast */}
-                  <div className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-2xl flex items-center justify-center shadow-xs border border-emerald-200">
-                    <UserIcon size={20} className="text-emerald-700" />
+              {/* Thread Header */}
+              <div className="px-5 py-3.5 border-b border-[var(--border-soft)] bg-[var(--bg-card)] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 flex items-center justify-center font-bold text-xs shrink-0">
+                    {initials(customerDisplayName)}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-gray-900">
+                      <h3 className="text-xs font-bold text-[var(--text-primary)] truncate">
                         {active.subject || `Conversation #${active.id}`}
                       </h3>
-                      {isResolvedOrClosed && (
-                        <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
-                          Closed
-                        </span>
-                      )}
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${(STATUS_STYLES[active.status] || STATUS_STYLES.open).pill}`}>
+                        {(STATUS_STYLES[active.status] || STATUS_STYLES.open).label}
+                      </span>
                     </div>
-                    <div className="text-[11px] font-semibold text-gray-500 flex items-center gap-2.5 mt-0.5">
-                      <span className="text-gray-900 font-bold">{customerDisplayName}</span>
-                      {customerEmail && <span className="text-gray-400">({customerEmail})</span>}
-                      {active.tenant_id && <span className="bg-gray-100 px-1.5 py-0.5 rounded text-gray-600 font-medium">Tenant #{active.tenant_id}</span>}
-                      
-                      <div className="flex items-center gap-1.5">
-                        <span className="relative flex h-2 w-2">
-                          {connected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
-                          <span className={`relative inline-flex rounded-full h-2 w-2 ${connected ? 'bg-emerald-500' : 'bg-gray-300'}`}></span>
-                        </span>
-                        <span className={connected ? 'text-emerald-600 font-bold' : 'text-gray-400'}>{connected ? 'Live Sync' : 'REST'}</span>
-                      </div>
+                    <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-2 mt-0.5 truncate">
+                      <span className="font-semibold text-[var(--text-secondary)]">{customerDisplayName}</span>
+                      {customerEmail && <span>· {customerEmail}</span>}
+                      {active.tenant_id && <span>· Tenant #{active.tenant_id}</span>}
                     </div>
                   </div>
                 </div>
 
-                {/* RESOLVED ACTION BUTTON */}
-                <div>
+                {/* Status Actions */}
+                <div className="flex items-center gap-2">
                   {isResolvedOrClosed ? (
-                    <div className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs select-none">
-                      <CheckCircle2 size={15} className="text-emerald-600" />
-                      <span>Resolved</span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={markResolved}
+                    <Button
+                      variant="outline"
+                      onClick={() => changeStatus('open')}
                       disabled={updatingStatus}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-sm hover:shadow disabled:opacity-50 cursor-pointer"
-                      title="Mark this conversation as resolved and close the chat thread"
+                      className="btn-compact h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
                     >
-                      {updatingStatus ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <CheckCircle2 size={14} />
-                      )}
-                      <span>Resolved</span>
-                    </button>
+                      <RotateCcw size={13} />
+                      <span>Re-open Chat</span>
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      onClick={() => changeStatus('resolved')}
+                      disabled={updatingStatus}
+                      className="btn-compact h-8 px-3 text-xs font-bold gap-1.5 cursor-pointer"
+                    >
+                      {updatingStatus ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                      <span>Mark Resolved</span>
+                    </Button>
                   )}
                 </div>
               </div>
 
-              {/* Chat Thread */}
-              <div 
-                ref={scrollRef} 
-                className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50 scroll-smooth relative"
-                style={{ backgroundImage: 'radial-gradient(circle at 100% 100%, #f1f5f9 0, transparent 40%), radial-gradient(circle at 0% 0%, #f8fafc 0, transparent 40%)' }}
+              {/* Message Stream */}
+              <div
+                ref={scrollRef}
+                className="flex-1 overflow-y-auto p-5 space-y-4 bg-[var(--bg-surface)]/40 scroll-smooth"
               >
                 {loadingThread ? (
-                  <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-[var(--brand-dark,#1A4A22)]" /></div>
+                  <div className="flex items-center justify-center h-full">
+                    <Loader2 size={24} className="animate-spin text-[var(--brand-primary)]" />
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-center text-xs text-[var(--text-muted)]">
+                    <p>No messages in this conversation yet.</p>
+                  </div>
                 ) : (
-                  messages.map((m, idx) => {
+                  messages.map((m) => {
                     const isBot = m.sender_role === 'bot';
                     const mine = user ? m.sender_id === (user as { id?: number }).id && !isBot : m.is_staff && !isBot;
+
                     return (
-                      <motion.div 
+                      <div
                         key={m.id}
-                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.3) }}
                         className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                       >
-                        <div className="flex items-end gap-2.5 max-w-[78%]">
+                        <div className="flex items-end gap-2 max-w-[80%] sm:max-w-[70%]">
                           {!mine && (
-                            <div className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center mb-5 shadow-xs border ${
-                              isBot 
-                                ? 'bg-indigo-100 text-indigo-700 border-indigo-200' 
-                                : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 mb-4 border ${
+                              isBot
+                                ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/40'
+                                : 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-soft)]'
                             }`}>
-                              {isBot ? <Bot size={14} /> : <UserIcon size={14} />}
+                              {isBot ? <Bot size={13} /> : <UserIcon size={13} />}
                             </div>
                           )}
-                          <div 
-                            className={`px-4 py-3 text-[13px] leading-relaxed shadow-sm whitespace-pre-wrap break-words ${
-                              mine 
-                                ? 'bg-gradient-to-b from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] text-white rounded-2xl rounded-br-sm border border-[var(--brand-tint-border,#C6E6C9)]/50 shadow-blue-900/10' 
+
+                          <div
+                            className={`p-3 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap break-words shadow-2xs ${
+                              mine
+                                ? 'bg-[var(--brand-primary)] text-white rounded-br-none'
                                 : isBot
-                                ? 'bg-white text-indigo-950 rounded-2xl rounded-bl-sm border border-indigo-100 shadow-indigo-50/50'
-                                : 'bg-white text-gray-800 rounded-2xl rounded-bl-sm border border-gray-100 shadow-black/5'
+                                ? 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-200 border border-indigo-200/80 dark:border-indigo-800/40 rounded-bl-none'
+                                : 'bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-soft)] rounded-bl-none'
                             }`}
                           >
                             {isBot && (
-                              <div className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider mb-1 flex items-center gap-1">
+                              <div className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-1 flex items-center gap-1">
                                 <Bot size={11} /> UniEx AI Assistant (Automated)
                               </div>
                             )}
                             {m.body}
                           </div>
                         </div>
-                        <div className={`text-[10px] font-semibold text-gray-400 mt-1.5 flex items-center gap-1.5 ${mine ? 'mr-1' : 'ml-10'}`}>
-                          {mine ? (
-                            <span className="text-[var(--brand-dark,#1A4A22)] font-bold">You (Operations Staff)</span>
-                          ) : isBot ? (
-                            <span className="text-indigo-600 font-bold">AI Bot Assistant</span>
-                          ) : (
-                            <span className="text-gray-700 font-bold">{m.sender_name || customerDisplayName}</span>
-                          )}
+
+                        {/* Message Meta Info */}
+                        <div className={`text-[10px] font-medium text-[var(--text-muted)] mt-1 flex items-center gap-1.5 ${mine ? 'mr-1' : 'ml-9'}`}>
+                          <span>
+                            {mine
+                              ? 'You (Support Staff)'
+                              : isBot
+                              ? 'UniEx Bot'
+                              : (m.sender_name || customerDisplayName)}
+                          </span>
                           <span>·</span>
-                          <span>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="tabular-nums">
+                            {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
                         </div>
-                      </motion.div>
+                      </div>
                     );
                   })
                 )}
               </div>
 
-              {/* Composer or Resolved Lock Banner */}
+              {/* Composer or Resolved Lock */}
               {isResolvedOrClosed ? (
-                <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-center gap-2 text-xs font-semibold text-gray-500 select-none">
-                  <Lock size={14} className="text-gray-400" />
-                  <CheckCircle2 size={14} className="text-emerald-600" />
-                  <span>This conversation is <strong>Resolved &amp; Closed</strong>. Messaging is disabled for this thread.</span>
+                <div className="p-4 bg-[var(--bg-card)] border-t border-[var(--border-soft)] flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+                  <div className="flex items-center gap-2">
+                    <Lock size={14} className="text-[var(--text-muted)]" />
+                    <span>This conversation is <strong>Resolved & Closed</strong>. Click Re-open to send new messages.</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => changeStatus('open')}
+                    disabled={updatingStatus}
+                    className="btn-compact h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <RotateCcw size={13} /> Re-open Chat
+                  </Button>
                 </div>
               ) : (
-                <div className="p-4 bg-white border-t border-gray-100 z-10">
-                  <div className="flex items-end gap-3 bg-slate-50 border border-gray-200 focus-within:border-[var(--brand-tint-border,#C6E6C9)] focus-within:ring-4 focus-within:ring-[var(--brand-tint-border,#C6E6C9)]/10 rounded-[1.5rem] p-2 transition-all">
+                <div className="p-3.5 bg-[var(--bg-card)] border-t border-[var(--border-soft)] space-y-2">
+                  {/* Quick Canned Replies */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
+                    <span className="text-[var(--text-muted)] font-semibold flex items-center gap-1 shrink-0">
+                      <Sparkles size={11} /> Quick:
+                    </span>
+                    {QUICK_REPLIES.map((qr, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setDraft(qr)}
+                        className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-soft)] text-[var(--text-secondary)] whitespace-nowrap transition-colors cursor-pointer text-[10px]"
+                      >
+                        {qr.slice(0, 32)}…
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Input Box */}
+                  <div className="flex items-end gap-2 bg-[var(--bg-surface)] border border-[var(--border-strong)] focus-within:border-[var(--brand-primary)] rounded-xl p-2 transition-all">
                     <textarea
                       value={draft}
-                      onChange={e => setDraft(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-                      placeholder="Type an operations reply to customer... (Enter to send, Shift+Enter for newline)"
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          send();
+                        }
+                      }}
+                      placeholder="Type a response to the customer... (Enter to send, Shift+Enter for new line)"
                       rows={1}
-                      className="flex-1 max-h-32 min-h-[40px] resize-none bg-transparent border-none focus:outline-none focus:ring-0 text-sm text-gray-800 placeholder:text-gray-400 px-3 py-2.5 font-medium"
-                      style={{ overflowY: draft.split('\n').length > 1 ? 'auto' : 'hidden' }}
+                      className="flex-1 max-h-32 min-h-[38px] resize-none bg-transparent border-none focus:outline-none text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] px-2 py-2"
                     />
-                    <motion.button 
-                      onClick={send} 
-                      disabled={sending || !draft.trim()} 
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      className="w-10 h-10 shrink-0 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-full flex items-center justify-center shadow-md disabled:shadow-none transition-colors cursor-pointer"
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={sending || !draft.trim()}
+                      onClick={send}
+                      className="btn-compact h-9 px-3.5 text-xs font-bold gap-1 shrink-0 cursor-pointer"
                     >
-                      {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} className="-ml-0.5 mt-0.5" />}
-                    </motion.button>
+                      {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                      <span>Send</span>
+                    </Button>
                   </div>
                 </div>
               )}

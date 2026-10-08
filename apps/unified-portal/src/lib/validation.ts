@@ -11,11 +11,10 @@
  */
 
 // ── Limits ───────────────────────────────────────────────────────────────
-// Chosen to match what the carriers actually accept: air freight tops out
-// well before 300 kg on a single piece, and no courier accepts a side over
-// 300 cm. Rejecting here saves a pointless round-trip to /api/pricing.
+// Business rule: maximum self-service booking weight is 30 kg.
+// Rejecting here saves a pointless round-trip to /api/pricing.
 export const WEIGHT_MIN_KG = 0.1;
-export const WEIGHT_MAX_KG = 300;
+export const WEIGHT_MAX_KG = 30;
 export const DIMENSION_MIN_CM = 1;
 export const DIMENSION_MAX_CM = 300;
 export const AWB_MIN_LEN = 4;

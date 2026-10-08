@@ -41,7 +41,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
     const fetchConfig = async () => {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/tenant/public/config`);
+        const res = await fetch(`${apiUrl}/api/public/tenant/config`);
 
         if (res.ok) {
           const data = await res.json();

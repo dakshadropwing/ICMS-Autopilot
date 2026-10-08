@@ -7,6 +7,19 @@ import { useRouter } from 'next/navigation';
 
 type Step = 'login' | 'forgot' | 'reset';
 
+const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing'];
+const FIELD_ROLES = ['pickup_executive', 'driver'];
+const HUB_ROLES = ['hub_manager'];
+
+function landingPathFor(role: string): string | null {
+  if (role === 'marketing' || role === 'crm') return '/crm';
+  if (role === 'finance') return '/finance';
+  if (role === 'operations' || role === 'admin' || role === 'superadmin') return '/';
+  if (FIELD_ROLES.includes(role)) return '/delivery';
+  if (HUB_ROLES.includes(role)) return '/hubs';
+  return null;
+}
+
 /**
  * Hidden unless the backend reports Google OAuth2 is configured. Even then,
  * this only signs in an *existing* staff account matching the Google
@@ -81,9 +94,8 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (!user) return;
-    if (['admin', 'superadmin', 'operations', 'finance', 'crm'].includes(user.role)) {
-      router.push('/');
-    }
+    const dest = landingPathFor(user.role);
+    if (dest) router.push(dest);
   }, [user, router]);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
@@ -93,8 +105,9 @@ export default function AdminLoginPage() {
     try {
       await login(form);
       const profile = await authApi.me();
-      if (['admin', 'superadmin', 'operations', 'finance', 'crm'].includes(profile.role)) {
-        router.push('/');
+      const dest = landingPathFor(profile.role);
+      if (dest) {
+        router.push(dest);
       } else {
         setError('This portal is restricted to authorised staff. Contact your administrator.');
       }
@@ -165,14 +178,14 @@ export default function AdminLoginPage() {
   const inputStyle: React.CSSProperties = {
     width: '100%',
     border: '1px solid #d1d5db',
-    borderRadius: '0px',
-    padding: '0.5625rem 0.75rem',
+    borderRadius: '1rem',
+    padding: '0.75rem 1rem',
     fontSize: '0.875rem',
     color: '#0f172a',
     background: '#fff',
     outline: 'none',
     boxSizing: 'border-box',
-    transition: 'border-color 100ms',
+    transition: 'all 200ms ease-out',
   };
   const labelStyle: React.CSSProperties = {
     display: 'block',
@@ -202,7 +215,7 @@ export default function AdminLoginPage() {
       }} className="login-left-panel">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '3.5rem' }}>
-            <div style={{ width: 32, height: 32, background: '#1A4A22', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 32, height: 32, background: 'var(--brand-hover)', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
@@ -224,7 +237,7 @@ export default function AdminLoginPage() {
         <div style={{ borderTop: '1px solid #1f2937', paddingTop: '1.5rem' }}>
           {['Shipment lifecycle management', 'Multi-carrier allocation', 'CRM & sales pipeline', 'Financial reconciliation'].map(f => (
             <div key={f} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <div style={{ width: 4, height: 4, background: '#1A4A22', borderRadius: '0px', flexShrink: 0 }} />
+              <div style={{ width: 4, height: 4, background: 'var(--brand-hover)', borderRadius: '0px', flexShrink: 0 }} />
               <span style={{ color: '#6b7280', fontSize: '0.8125rem' }}>{f}</span>
             </div>
           ))}
@@ -233,7 +246,8 @@ export default function AdminLoginPage() {
 
       {/* Right panel — form */}
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
-        <div style={{ width: '100%', maxWidth: 360 }}>
+        <div className="p-1.5 rounded-[2.5rem] bg-black/5 w-full max-w-[420px]">
+          <div className="bg-white rounded-[calc(2.5rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-8 sm:p-10">
 
           {/* ── LOGIN STEP ─────────────────────────────────────────────── */}
           {step === 'login' && (
@@ -270,7 +284,7 @@ export default function AdminLoginPage() {
                     onChange={e => setForm({ ...form, email: e.target.value })}
                     placeholder="admin@company.com"
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
@@ -284,7 +298,7 @@ export default function AdminLoginPage() {
                       onChange={e => setForm({ ...form, password: e.target.value })}
                       placeholder="Enter password"
                       style={{ ...inputStyle, paddingRight: '2.5rem' }}
-                      onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                      onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                       onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                     />
                     <button type="button" onClick={() => setShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
@@ -303,7 +317,7 @@ export default function AdminLoginPage() {
                   <button
                     type="button"
                     onClick={() => { setStep('forgot'); setFpEmail(form.email); setFpError(''); setFpMessage(''); }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: '#1A4A22', fontWeight: 500 }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: 'var(--brand-hover)', fontWeight: 500 }}
                   >
                     Forgot password?
                   </button>
@@ -311,9 +325,9 @@ export default function AdminLoginPage() {
 
                 <button
                   type="submit" disabled={loading}
-                  style={{ width: '100%', background: loading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: loading ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                   onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#14501C'; }}
-                  onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1A4A22'; }}
+                  onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = 'var(--brand-hover)'; }}
                 >
                   {loading
                     ? 'Signing in...'
@@ -360,13 +374,13 @@ export default function AdminLoginPage() {
                     onChange={e => setFpEmail(e.target.value)}
                     placeholder="admin@company.com"
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
                 <button
                   type="submit" disabled={fpLoading}
-                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                 >
                   {fpLoading
                     ? 'Sending...'
@@ -377,7 +391,7 @@ export default function AdminLoginPage() {
 
               <div style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.8125rem', color: '#6b7280' }}>
                 Already have a code?{' '}
-                <button onClick={() => setStep('reset')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1A4A22', fontWeight: 500, fontSize: '0.8125rem' }}>
+                <button onClick={() => setStep('reset')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--brand-hover)', fontWeight: 500, fontSize: '0.8125rem' }}>
                   Enter it here
                 </button>
               </div>
@@ -412,7 +426,7 @@ export default function AdminLoginPage() {
                     value={fpEmail}
                     onChange={e => setFpEmail(e.target.value)}
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
@@ -426,7 +440,7 @@ export default function AdminLoginPage() {
                     placeholder="e.g. A3F9C1E08B2D"
                     maxLength={12}
                     style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.15em', textTransform: 'uppercase' }}
-                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                   <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Check your email for the 12-character code.</div>
@@ -441,7 +455,7 @@ export default function AdminLoginPage() {
                       onChange={e => setFpPw(e.target.value)}
                       placeholder="Min. 8 characters"
                       style={{ ...inputStyle, paddingRight: '2.5rem' }}
-                      onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                      onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                       onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                     />
                     <button type="button" onClick={() => setFpShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
@@ -463,14 +477,14 @@ export default function AdminLoginPage() {
                     onChange={e => setFpPwConfirm(e.target.value)}
                     placeholder="Repeat password"
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
 
                 <button
                   type="submit" disabled={fpLoading}
-                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                 >
                   {fpLoading
                     ? 'Updating...'
@@ -480,6 +494,7 @@ export default function AdminLoginPage() {
               </form>
             </>
           )}
+          </div>
         </div>
       </div>
 

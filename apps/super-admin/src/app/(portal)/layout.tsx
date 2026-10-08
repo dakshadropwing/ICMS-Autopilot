@@ -9,7 +9,7 @@ import {
   Radio, Database, History, Activity, LogOut, Zap,
   XCircle, LayoutDashboard, Receipt, Globe, Lock,
   Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
-  ChevronRight as ChevronRightIcon, Loader2, Terminal, BarChart2,
+  ChevronRight as ChevronRightIcon, Loader2, Terminal, BarChart2, UserCog,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/ui';
 
@@ -53,6 +53,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: '/audit-logs', label: 'Audit Logs', icon: History },
       { href: '/access-control', label: 'Access Control', icon: Lock },
+      { href: '/rbac', label: 'Roles & Permissions', icon: UserCog },
       { href: '/sessions', label: 'Sessions', icon: Monitor },
       { href: '/impersonation', label: 'Impersonation', icon: KeyRound },
     ],

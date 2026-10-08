@@ -7,59 +7,67 @@ import { useRouter } from 'next/navigation';
 import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi, operationsApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
-  LayoutDashboard,
-  Package,
-  Users,
-  UserCog,
-  Truck,
-  BarChart3,
-  ChevronDown,
-  X,
-  Save,
-  Plus,
-  RefreshCw,
-  TrendingUp,
-  CheckCircle,
-  Clock,
   AlertCircle,
-  DollarSign,
-  Trash2,
-  Menu,
-  Globe,
-  Shield,
-  ShieldCheck,
-  UserCheck,
-  Ban,
-  MapPin,
-  ArrowRight,
-  FileText,
-  LogOut,
-  MessageSquare,
-  Send,
-  Check,
-  ExternalLink,
   AlertTriangle,
-  Tag,
-  Percent,
-  Search,
-  Bell,
-  Calendar,
-  PhoneCall,
-  CheckSquare,
+  ArrowRight,
+  Ban,
   BarChart2,
-  Sparkles,
-  Download,
+  BarChart3,
+  Bell,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle,
+  CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Printer,
+  Clock,
+  Copy,
+  DollarSign,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
   FileArchive,
+  FileText,
+  Filter,
+  Globe,
+  Key,
+  KeyRound,
   Layers,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Menu,
+  MessageSquare,
+  Package,
+  Percent,
+  PhoneCall,
+  Plus,
+  Printer,
+  RefreshCw,
+  Save,
+  Search,
+  Send,
+  Shield,
+  ShieldCheck,
+  Tag,
+  Trash2,
+  TrendingUp,
+  Truck,
+  UserCheck,
+  UserCog,
+  UserX,
+  Users,
+  X,
 } from 'lucide-react';
 import DashboardSection from './components/DashboardSection';
 import PageIntro from './components/PageIntro';
 import ShipmentDetailModal from './components/ShipmentDetailModal';
 import Customer360Modal from './components/crm/Customer360Modal';
 import PortalModal from './components/PortalModal';
+import { IconChip, Tone } from './components/crm/CrmDashboardPanels';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -186,6 +194,9 @@ interface AdminUser {
   full_name: string | null;
   phone: string | null;
   role: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
+  hub_code?: string | null;
   is_active: boolean;
   is_verified: boolean;
   created_at: string;
@@ -217,25 +228,39 @@ const STATUSES = [
   'cancelled',
 ];
 
+const formatLabel = (s: string) => {
+  if (!s) return '';
+  const special: Record<string, string> = { 
+    ndr: 'NDR', 
+    awb_generated: 'AWB Generated',
+    return_to_origin: 'Return to Origin',
+    rto: 'RTO'
+  };
+  const key = s.toLowerCase();
+  if (special[key]) return special[key];
+  return s.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+};
+
+
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  confirmed: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  pickup_assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  picked_up: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  received_hub: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  booked: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  confirmed: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  pickup_assigned: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  assigned: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  picked_up: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  received_hub: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
   awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  vendor_allocated: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  dispatched: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  in_transit: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  customs_cleared: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  out_for_delivery: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  vendor_allocated: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  dispatched: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  in_transit: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  customs_cleared: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
+  out_for_delivery: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   delivered: 'bg-green-100 text-green-700 border-green-200',
   ndr: 'bg-rose-100 text-rose-700 border-rose-200',
   returned: 'bg-red-100 text-red-700 border-red-200',
   return_to_origin: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  on_hold: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -263,25 +288,69 @@ const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  superadmin: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  operations: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  finance: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  crm: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  pickup_executive: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  driver: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
-  vendor: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  superadmin: 'bg-rose-50 text-rose-700 border-rose-200',
+  admin: 'bg-amber-50 text-amber-700 border-amber-200',
+  operations: 'bg-blue-50 text-blue-700 border-blue-200',
+  marketing: 'bg-purple-50 text-purple-700 border-purple-200',
+  crm: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  finance: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  hub_manager: 'bg-teal-50 text-teal-700 border-teal-200',
+  pickup_executive: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  driver: 'bg-sky-50 text-sky-700 border-sky-200',
+  vendor: 'bg-orange-50 text-orange-700 border-orange-200',
   customer: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
-const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver', 'vendor'];
+const STAFF_ROLES = [
+  'admin',
+  'operations',
+  'marketing',
+  'crm',
+  'finance',
+  'hub_manager',
+  'pickup_executive',
+  'driver',
+  'vendor',
+];
+
+const ROLE_DESCRIPTIONS: Record<string, string> = {
+  admin: 'Full administrator access to all portal features and employee credential management',
+  operations: 'Operations staff: Shipments, booking, dispatch, pickups, tracking, manifest, hubs, and deliveries',
+  marketing: 'Marketing staff: CRM leads, marketing campaigns, promo coupons, blog articles, and content',
+  crm: 'CRM sales staff: Leads, prospects, sales pipeline, follow-ups, quotations, and customer support',
+  finance: 'Finance staff: Invoices, payments, vendor bills, wallet, pricing console, and financial reports',
+  hub_manager: 'Hub manager: Manages staff roster, inwarding, and dispatch for their assigned hub',
+  pickup_executive: 'Field rider: Pickup execution, run sheets, and cash handover',
+  driver: 'Delivery driver: Delivery execution, run sheets, and POD submission',
+  vendor: 'External partner / vendor access',
+  customer: 'Customer account',
+};
+
+function generateSecurePassword(): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*';
+  const all = upper + lower + digits + symbols;
+  let pw = '';
+  pw += upper[Math.floor(Math.random() * upper.length)];
+  pw += lower[Math.floor(Math.random() * lower.length)];
+  pw += digits[Math.floor(Math.random() * digits.length)];
+  pw += symbols[Math.floor(Math.random() * symbols.length)];
+  for (let i = 0; i < 8; i++) {
+    pw += all[Math.floor(Math.random() * all.length)];
+  }
+  return pw;
+}
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {
   admin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
   superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
-  operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support'],
-  finance: ['dashboard', 'reports', 'pricing'],
-  crm: ['dashboard', 'customers', 'support', 'coupons'],
+  operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support', 'manifest', 'delivery', 'hubs'],
+  marketing: ['dashboard', 'crm', 'coupons', 'blog', 'customers', 'support', 'analytics'],
+  crm: ['dashboard', 'crm', 'customers', 'support', 'coupons', 'analytics'],
+  finance: ['dashboard', 'finance', 'invoices', 'payments', 'vendor-bills', 'reports', 'pricing', 'wallet'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -356,14 +425,14 @@ export function StatCard({
   color: string;
 }) {
   return (
-    <div className="bg-white rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] p-6 flex items-start space-x-4 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-300">
+    <div className="crm-smooth premium-bezel ,0,0,0.03)] p-6 flex items-start space-x-4 hover:,0,0,0.06)] hover:-translate-y-1 transition-all duration-300">
       <div className={`w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br ${color} shadow-inner`}>
         {icon}
       </div>
       <div className="min-w-0 pt-1">
         <div className="text-3xl font-bold text-[#171A17] tracking-tight truncate">{value}</div>
-        <div className="text-[11px] uppercase tracking-widest text-gray-500 font-bold mt-1">{label}</div>
-        {sub && <div className="text-xs text-[#2C6E35] font-semibold mt-1">{sub}</div>}
+        <div className="text-[11px] uppercase tracking-widest text-[var(--text-muted)] font-bold mt-1">{label}</div>
+        {sub && <div className="text-xs text-[var(--brand-primary)] font-semibold mt-1">{sub}</div>}
       </div>
     </div>
   );
@@ -382,7 +451,7 @@ function RoleBadge({ role }: { role: string }) {
   const cls = ROLE_COLORS[role] ?? 'bg-gray-100 text-gray-600 border-gray-200';
   return (
     <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
-      {role.replace(/_/g, ' ')}
+      {formatLabel(role)}
     </span>
   );
 }
@@ -408,10 +477,10 @@ function Modal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
+      <div className={`premium-bezel relative /95 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
           <h3 className="text-xl font-bold text-[#171A17] tracking-tight">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -459,29 +528,29 @@ function AddTrackingModal({
     <Modal title={`Add Tracking — ${bookingNumber}`} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+          <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">Status *</label>
           <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]">
+            className="w-full border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]">
             <option value="">Select status…</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+            {STATUSES.map((s) => <option key={s} value={s}>{formatLabel(s)}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+          <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">Location</label>
           <input type="text" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
             placeholder="e.g. Mumbai Hub"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+            className="w-full border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]" />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+          <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">Description</label>
           <textarea rows={3} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             placeholder="Optional notes…"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] resize-none" />
+            className="w-full border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] resize-none" />
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="button" onClick={onClose} className="flex-1 border border-[var(--border-soft)] text-[var(--text-secondary)] py-2 rounded-lg text-sm font-medium hover:bg-[var(--bg-surface)] transition-colors">Cancel</button>
+          <button type="submit" disabled={saving} className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
             <span>{saving ? 'Saving…' : 'Add Event'}</span>
           </button>
@@ -542,13 +611,13 @@ function SetAWBModal({
     <Modal title={`Set AWB — ${bookingNumber}`} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">AWB Number *</label>
+          <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">AWB Number *</label>
           <input type="text" value={form.awb_number} onChange={(e) => setForm((f) => ({ ...f, awb_number: e.target.value }))}
             placeholder="e.g. 1234567890"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+            className="w-full border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]" />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Courier Name</label>
+          <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1">Courier Name</label>
           {courierMode === 'select' ? (
             <select
               value={form.courier_name}
@@ -560,7 +629,7 @@ function SetAWBModal({
                   setForm((f) => ({ ...f, courier_name: e.target.value }));
                 }
               }}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+              className="w-full border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
             >
               <option value="">Select courier partner…</option>
               {partners.map(p => (
@@ -572,13 +641,13 @@ function SetAWBModal({
             <input type="text" value={form.courier_name} onChange={(e) => setForm((f) => ({ ...f, courier_name: e.target.value }))}
               placeholder="e.g. DHL, FedEx"
               autoFocus
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+              className="w-full border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]" />
           )}
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="button" onClick={onClose} className="flex-1 border border-[var(--border-soft)] text-[var(--text-secondary)] py-2 rounded-lg text-sm font-medium hover:bg-[var(--bg-surface)] transition-colors">Cancel</button>
+          <button type="submit" disabled={saving} className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
             <span>{saving ? 'Saving…' : 'Save AWB'}</span>
           </button>
@@ -590,12 +659,23 @@ function SetAWBModal({
 
 // ─── Assign Pickup Modal ──────────────────────────────────────────────────────
 
+interface PickupPartnerItem {
+  id: number;
+  full_name?: string;
+  email: string;
+  phone?: string;
+  role: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
+  hub_code?: string | null;
+}
+
 export function AssignPickupModal({
   shipment, onClose, onDone,
 }: {
   shipment: AdminShipment; onClose: () => void; onDone: () => void;
 }) {
-  const [partners, setPartners] = useState<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>([]);
+  const [partners, setPartners] = useState<PickupPartnerItem[]>([]);
   const [loadingPartners, setLoadingPartners] = useState(true);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string>('');
   const [customName, setCustomName] = useState('');
@@ -609,13 +689,18 @@ export function AssignPickupModal({
 
   useEffect(() => {
     let mounted = true;
-    apiFetch<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>('/api/admin/pickup-partners')
+    apiFetch<PickupPartnerItem[]>(`/api/admin/pickup-partners?shipment_id=${shipment.id}`)
       .then((data) => {
         if (!mounted) return;
         const list = data || [];
         setPartners(list);
         if (list.length > 0) {
-          setSelectedPartnerId(String(list[0].id));
+          // If shipment already has an assigned rider in list, select that, otherwise select first prioritized hub rider
+          if (shipment.assigned_rider_id && list.some(p => p.id === shipment.assigned_rider_id)) {
+            setSelectedPartnerId(String(shipment.assigned_rider_id));
+          } else {
+            setSelectedPartnerId(String(list[0].id));
+          }
         } else {
           setSelectedPartnerId('custom');
         }
@@ -629,7 +714,7 @@ export function AssignPickupModal({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [shipment.id, shipment.assigned_rider_id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -679,33 +764,40 @@ export function AssignPickupModal({
       <div className="bg-emerald-50/70 border border-emerald-200/60 rounded-xl p-3.5 mb-4 text-xs text-emerald-950">
         <div className="flex items-center justify-between font-bold mb-1">
           <div className="flex items-center gap-1.5 text-emerald-900">
-            <MapPin size={14} className="text-[#2C6E35]" />
+            <MapPin size={14} className="text-[var(--brand-primary)]" />
             <span>{shipment.sender_name} ({shipment.sender_phone || 'No phone'})</span>
           </div>
-          <span className="bg-[#2C6E35] text-white px-2 py-0.5 rounded text-[10px] uppercase font-mono">
+          <span className="bg-[var(--brand-primary)] text-white px-2 py-0.5 rounded text-[10px] uppercase font-mono">
             {shipment.status}
           </span>
         </div>
-        <div className="text-gray-600">
-          <b>Pickup:</b> {shipment.sender_address || shipment.sender_city || 'Origin'} ➔ <b>Destination:</b> {shipment.receiver_country}
+        <div className="text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <b>Pickup:</b> {shipment.sender_address || shipment.sender_city || 'Origin'} ➔ <b>Destination:</b> {shipment.receiver_country}
+          </div>
+          {shipment.sender_city && (
+            <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded">
+              Hub Location: {shipment.sender_city}
+            </span>
+          )}
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Pickup Partner Dropdown */}
         <div>
-          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-            Select Tenant Pickup Partner *
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
+            Select Tenant Pickup Partner (Prioritized by Nearest Hub) *
           </label>
           {loadingPartners ? (
-            <div className="flex items-center gap-2 text-xs text-gray-500 py-2">
-              <RefreshCw size={14} className="animate-spin text-[#2C6E35]" /> Loading tenant pickup partners…
+            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] py-2">
+              <RefreshCw size={14} className="animate-spin text-[var(--brand-primary)]" /> Loading tenant pickup partners…
             </div>
           ) : (
             <select
               value={selectedPartnerId}
               onChange={(e) => setSelectedPartnerId(e.target.value)}
-              className="w-full border-2 border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] shadow-sm"
+              className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)] bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] shadow-sm"
               required
             >
               {partners.length === 0 && (
@@ -713,7 +805,9 @@ export function AssignPickupModal({
               )}
               {partners.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.full_name ? `${p.full_name} (${p.email})` : p.email} — {p.phone ? p.phone : 'Field Executive'} [{p.role.replace('_', ' ').toUpperCase()}]
+                  {p.full_name ? `${p.full_name} (${p.email})` : p.email}
+                  {p.hub_name ? ` — Hub: ${p.hub_name} (${p.hub_code || 'HUB'})` : ' — [No Hub Assigned]'}
+                  {p.phone ? ` • ${p.phone}` : ''}
                 </option>
               ))}
               <option value="custom">➕ Assign Other / External Partner Name…</option>
@@ -724,7 +818,7 @@ export function AssignPickupModal({
         {/* Custom Name input if "custom" selected */}
         {selectedPartnerId === 'custom' && (
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
               External Partner / Driver Name *
             </label>
             <input
@@ -732,7 +826,7 @@ export function AssignPickupModal({
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               placeholder="e.g. Ramesh Express Fleet"
-              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+              className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
               required
             />
           </div>
@@ -741,24 +835,24 @@ export function AssignPickupModal({
         {/* Pickup Date & Slot Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
               Scheduled Pickup Date
             </label>
             <input
               type="date"
               value={pickupDate}
               onChange={(e) => setPickupDate(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+              className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
               Time Slot
             </label>
             <select
               value={pickupSlot}
               onChange={(e) => setPickupSlot(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+              className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
             >
               <option value="Morning (9 AM – 12 PM)">Morning (9 AM – 12 PM)</option>
               <option value="Afternoon (12 PM – 3 PM)">Afternoon (12 PM – 3 PM)</option>
@@ -770,7 +864,7 @@ export function AssignPickupModal({
 
         {/* Instructions / Notes */}
         <div>
-          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
             Driver Instructions / Remarks
           </label>
           <textarea
@@ -778,7 +872,7 @@ export function AssignPickupModal({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. Call sender before reaching, bring weighing scale & security bags…"
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] resize-none"
+            className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] resize-none"
           />
         </div>
 
@@ -793,14 +887,14 @@ export function AssignPickupModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 border border-gray-200 text-gray-700 py-2.5 rounded-xl text-xs font-bold hover:bg-gray-50 transition-colors"
+            className="flex-1 border border-[var(--border-soft)] text-[var(--text-secondary)] py-2.5 rounded-xl text-xs font-bold hover:bg-[var(--bg-surface)] transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-60 flex items-center justify-center space-x-2"
+            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-60 flex items-center justify-center space-x-2"
           >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <UserCheck size={14} />}
             <span>{saving ? 'Assigning Partner…' : 'Confirm Pickup Assignment'}</span>
@@ -813,15 +907,30 @@ export function AssignPickupModal({
 
 // ─── Create Staff Modal ───────────────────────────────────────────────────────
 
+// ─── Create Staff Modal ───────────────────────────────────────────────────────
+
 function CreateStaffModal({
   onClose, onDone,
 }: {
   onClose: () => void; onDone: () => void;
 }) {
-  const [form, setForm] = useState({ email: '', password: '', full_name: '', phone: '', role: 'operations' });
+  const [form, setForm] = useState({
+    email: '', password: '', full_name: '', phone: '', role: 'operations',
+    hub_id: null as number | null,
+  });
+  const [hubs, setHubs] = useState<Array<{ id: number; name: string; code: string; city: string }>>([]);
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [createdInfo, setCreatedInfo] = useState<{ email: string; password: string; role: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    apiFetch<Array<{ id: number; name: string; code: string; city: string }>>('/api/hubs')
+      .then((data) => setHubs(data || []))
+      .catch(() => {});
+  }, []);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -830,6 +939,13 @@ function CreateStaffModal({
       delete updated[fieldName];
       return updated;
     });
+  };
+
+  const handleGeneratePassword = () => {
+    const newPw = generateSecurePassword();
+    setForm(f => ({ ...f, password: newPw }));
+    setShowPassword(true);
+    clearFieldError('password');
   };
 
   const validateForm = () => {
@@ -842,7 +958,7 @@ function CreateStaffModal({
 
     const passCheck = validatePassword(form.password, true);
     if (!passCheck.valid) {
-      errs.password = passCheck.message || 'Password is required.';
+      errs.password = passCheck.message || 'Password is required (min 8 chars, 1 uppercase, 1 digit).';
     }
 
     if (form.full_name) {
@@ -883,20 +999,90 @@ function CreateStaffModal({
           full_name: form.full_name.trim() || null,
           phone: form.phone.trim() || null,
           role: form.role,
+          hub_id: form.hub_id ? Number(form.hub_id) : null,
         }),
       });
-      onDone(); onClose();
+      setCreatedInfo({
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+      });
+      onDone();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to create staff');
+      setError(e instanceof Error ? e.message : 'Failed to create staff account');
     } finally { setSaving(false); }
   };
 
+  const copyLoginDetails = () => {
+    if (!createdInfo) return;
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Admin Portal';
+    const text = `UNiEx Platform - Employee Login Credentials\n\nEmail: ${createdInfo.email}\nPassword: ${createdInfo.password}\nAssigned Role: ${createdInfo.role.replace(/_/g, ' ')}\nLogin URL: ${loginUrl}\n\nPlease keep these credentials secure and sign in to access your dashboard.`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  if (createdInfo) {
+    return (
+      <Modal title="Staff Account Created Successfully" onClose={onClose}>
+        <div className="space-y-4">
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+            <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
+              <CheckCircle size={16} className="text-emerald-600" />
+              <span>Login Credentials Ready</span>
+            </div>
+            <p className="text-xs text-emerald-700">
+              The employee account has been created. You can share these credentials with the team member to log in to their assigned operations dashboard.
+            </p>
+          </div>
+
+          <div className="bg-slate-900 text-slate-100 p-4 rounded-xl space-y-2 text-xs font-mono">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-[var(--text-muted)]">Email:</span>
+              <span className="font-bold text-white select-all">{createdInfo.email}</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-[var(--text-muted)]">Password:</span>
+              <span className="font-bold text-emerald-400 select-all">{createdInfo.password}</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-[var(--text-muted)]">Role:</span>
+              <span className="capitalize font-bold text-blue-300">{createdInfo.role.replace(/_/g, ' ')}</span>
+            </div>
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-[var(--text-muted)]">Portal:</span>
+              <span className="text-slate-300">Operations Admin</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={copyLoginDetails}
+              className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copied ? 'Credentials Copied!' : 'Copy Login Details'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 bg-[var(--bg-surface-hover)] hover:bg-gray-200 text-[var(--text-secondary)] rounded-xl text-xs font-semibold"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal title="Add Staff Member" onClose={onClose}>
+    <Modal title="Create Employee Login & Access" onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Email <span className="text-red-500">*</span>
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
+            Login Email <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
@@ -905,11 +1091,11 @@ function CreateStaffModal({
               setForm((f) => ({ ...f, email: e.target.value }));
               clearFieldError('email');
             }}
-            placeholder="staff@uniex.in"
-            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+            placeholder="employee@uniex.in"
+            className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.email
                 ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+                : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
             }`}
           />
           {fieldErrors.email && (
@@ -919,36 +1105,57 @@ function CreateStaffModal({
             </p>
           )}
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Password <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => {
-              setForm((f) => ({ ...f, password: e.target.value }));
-              clearFieldError('password');
-            }}
-            placeholder="Min 8 chars, 1 uppercase, 1 digit"
-            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
-              fieldErrors.password
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
-            }`}
-          />
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+              Login Password <span className="text-red-500">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={handleGeneratePassword}
+              className="text-[11px] font-semibold text-[var(--brand-hover)] hover:underline flex items-center gap-1"
+            >
+              <KeyRound size={12} />
+              <span>Generate Strong Password</span>
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={form.password}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, password: e.target.value }));
+                clearFieldError('password');
+              }}
+              placeholder="Enter strong password (min 8 characters)"
+              className={`w-full border rounded-xl pl-3 pr-10 py-2 text-sm font-mono focus:outline-none focus:ring-2 transition-colors ${
+                fieldErrors.password
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(v => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
           {fieldErrors.password ? (
             <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
               <AlertCircle size={12} className="shrink-0" />
               <span>{fieldErrors.password}</span>
             </p>
           ) : (
-            <p className="text-gray-400 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
+            <p className="text-[var(--text-muted)] text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
           )}
         </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Full Name</label>
             <input
               type="text"
               value={form.full_name}
@@ -956,11 +1163,11 @@ function CreateStaffModal({
                 setForm((f) => ({ ...f, full_name: e.target.value }));
                 clearFieldError('full_name');
               }}
-              placeholder="Full name"
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              placeholder="e.g. Ramesh Kumar"
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.full_name
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+                  : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
             {fieldErrors.full_name && (
@@ -971,7 +1178,7 @@ function CreateStaffModal({
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Phone Number</label>
             <input
               type="text"
               value={form.phone}
@@ -980,10 +1187,10 @@ function CreateStaffModal({
                 clearFieldError('phone');
               }}
               placeholder="+91 98765 43210"
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.phone
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+                  : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
             {fieldErrors.phone && (
@@ -994,9 +1201,10 @@ function CreateStaffModal({
             )}
           </div>
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Role <span className="text-red-500">*</span>
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
+            Access Role & Login Type <span className="text-red-500">*</span>
           </label>
           <select
             value={form.role}
@@ -1004,14 +1212,31 @@ function CreateStaffModal({
               setForm((f) => ({ ...f, role: e.target.value }));
               clearFieldError('role');
             }}
-            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+            className={`w-full border rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.role
                 ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+                : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
             }`}
           >
-            {STAFF_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+            {STAFF_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r === 'operations' && 'Operations Staff — (Shipments, Booking, Manifest, Tracking, Hubs)'}
+                {r === 'marketing' && 'Marketing Staff — (CRM, Leads, Pipeline, Quotes, Coupons, Blog)'}
+                {r === 'crm' && 'CRM Sales Staff — (Leads, Pipeline, Follow-ups, Quotations, Tasks)'}
+                {r === 'finance' && 'Finance Officer — (Invoices, Payments, Vendor Bills, Pricing, Reports)'}
+                {r === 'hub_manager' && 'Hub Manager — (Hub Staff, Shipments Inwarding & Dispatch)'}
+                {r === 'pickup_executive' && 'Pickup Executive — (Field pickups and cash collection)'}
+                {r === 'driver' && 'Delivery Rider — (Delivery execution & run sheets)'}
+                {r === 'admin' && 'Tenant Administrator — (Full Organisation Control)'}
+                {r === 'vendor' && 'Vendor / Partner — (Partner portal access)'}
+              </option>
+            ))}
           </select>
+          {ROLE_DESCRIPTIONS[form.role] && (
+            <p className="text-[11px] text-[var(--text-muted)] mt-1.5 p-2 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg">
+              <strong className="text-[var(--text-secondary)]">Access Scope:</strong> {ROLE_DESCRIPTIONS[form.role]}
+            </p>
+          )}
           {fieldErrors.role && (
             <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
               <AlertCircle size={12} className="shrink-0" />
@@ -1019,12 +1244,50 @@ function CreateStaffModal({
             </p>
           )}
         </div>
-        {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
-        <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+
+        <div>
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
+            Assigned Hub (Optional / Required for Hub Staff & Riders)
+          </label>
+          <select
+            value={form.hub_id ?? ''}
+            onChange={(e) => setForm((f) => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
+            className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+          >
+            <option value="">No specific hub / Organisation-wide</option>
+            {hubs.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name} ({h.code}) — {h.city}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            Pickup executives and riders attached to this hub are prioritised during auto & manual assignment for shipments in this city/hub.
+          </p>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex space-x-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 border border-[var(--border-soft)] text-[var(--text-secondary)] py-2.5 rounded-xl text-xs font-semibold hover:bg-[var(--bg-surface)] transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-60 flex items-center justify-center space-x-2 shadow-sm"
+          >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
-            <span>{saving ? 'Creating…' : 'Create Staff'}</span>
+            <span>{saving ? 'Creating Employee…' : 'Create Staff Login'}</span>
           </button>
         </div>
       </form>
@@ -1039,10 +1302,29 @@ function EditStaffModal({
 }: {
   user: AdminUser; onClose: () => void; onDone: () => void;
 }) {
-  const [form, setForm] = useState({ full_name: user.full_name ?? '', phone: user.phone ?? '', role: user.role, is_active: user.is_active });
+  const [form, setForm] = useState({
+    email: user.email,
+    password: '',
+    full_name: user.full_name ?? '',
+    phone: user.phone ?? '',
+    role: user.role,
+    hub_id: user.hub_id ?? null as number | null,
+    is_active: user.is_active,
+  });
+  const [hubs, setHubs] = useState<Array<{ id: number; name: string; code: string; city: string }>>([]);
+  const [changePassword, setChangePassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [successInfo, setSuccessInfo] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    apiFetch<Array<{ id: number; name: string; code: string; city: string }>>('/api/hubs')
+      .then((data) => setHubs(data || []))
+      .catch(() => {});
+  }, []);
 
   const clearFieldError = (fieldName: string) => {
     setFieldErrors(prev => {
@@ -1053,8 +1335,27 @@ function EditStaffModal({
     });
   };
 
+  const handleGeneratePassword = () => {
+    const newPw = generateSecurePassword();
+    setForm(f => ({ ...f, password: newPw }));
+    setShowPassword(true);
+    clearFieldError('password');
+  };
+
   const validateForm = () => {
     const errs: Record<string, string> = {};
+
+    const emailCheck = validateEmail(form.email, true);
+    if (!emailCheck.valid) {
+      errs.email = emailCheck.message || 'Valid email address is required.';
+    }
+
+    if (changePassword && form.password) {
+      const passCheck = validatePassword(form.password, true);
+      if (!passCheck.valid) {
+        errs.password = passCheck.message || 'New password must be min 8 chars with 1 uppercase and 1 digit.';
+      }
+    }
 
     if (form.full_name) {
       const nameCheck = validateFullName(form.full_name, 'Full Name', false);
@@ -1082,27 +1383,188 @@ function EditStaffModal({
 
     setSaving(true);
     try {
+      const payload: Record<string, any> = {
+        email: form.email.trim().toLowerCase(),
+        full_name: form.full_name.trim() || null,
+        phone: form.phone.trim() || null,
+        role: form.role,
+        hub_id: form.hub_id ? Number(form.hub_id) : null,
+        is_active: form.is_active,
+      };
+
+      if (changePassword && form.password.trim()) {
+        payload.password = form.password.trim();
+      }
+
       await apiFetch(`/api/admin/users/${user.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          full_name: form.full_name.trim() || null,
-          phone: form.phone.trim() || null,
-          role: form.role,
-          is_active: form.is_active,
-        }),
+        body: JSON.stringify(payload),
       });
-      onDone(); onClose();
+
+      if (changePassword && form.password.trim()) {
+        setSuccessInfo(`Login credentials updated successfully. New password has been set for ${form.email}.`);
+      } else {
+        onDone();
+        onClose();
+      }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to update user');
+      setError(e instanceof Error ? e.message : 'Failed to update employee details');
     } finally { setSaving(false); }
   };
 
+  const copyUpdatedDetails = () => {
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Admin Portal';
+    const text = `UNiEx Platform - Updated Login Credentials\n\nEmail: ${form.email}\nPassword: ${form.password}\nRole: ${form.role.replace(/_/g, ' ')}\nLogin URL: ${loginUrl}`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  if (successInfo) {
+    return (
+      <Modal title="Credentials Updated Successfully" onClose={() => { onDone(); onClose(); }}>
+        <div className="space-y-4">
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+            <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
+              <CheckCircle size={16} className="text-emerald-600" />
+              <span>Password Changed Successfully</span>
+            </div>
+            <p className="text-xs text-emerald-700">{successInfo}</p>
+          </div>
+
+          <div className="bg-slate-900 text-slate-100 p-4 rounded-xl space-y-2 text-xs font-mono">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-[var(--text-muted)]">Email:</span>
+              <span className="font-bold text-white select-all">{form.email}</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="text-[var(--text-muted)]">New Password:</span>
+              <span className="font-bold text-emerald-400 select-all">{form.password}</span>
+            </div>
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-[var(--text-muted)]">Role:</span>
+              <span className="capitalize font-bold text-blue-300">{form.role.replace(/_/g, ' ')}</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={copyUpdatedDetails}
+              className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copied ? 'Copied!' : 'Copy New Credentials'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { onDone(); onClose(); }}
+              className="px-4 py-2.5 bg-[var(--bg-surface-hover)] hover:bg-gray-200 text-[var(--text-secondary)] rounded-xl text-xs font-semibold"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal title={`Edit — ${user.email}`} onClose={onClose}>
+    <Modal title={`Edit Staff Credentials — ${user.email}`} onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div>
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
+            Login Email <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="email"
+            value={form.email}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, email: e.target.value }));
+              clearFieldError('email');
+            }}
+            className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              fieldErrors.email
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+            }`}
+          />
+          {fieldErrors.email && (
+            <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+              <AlertCircle size={12} className="shrink-0" />
+              <span>{fieldErrors.email}</span>
+            </p>
+          )}
+        </div>
+
+        {/* Password reset section */}
+        <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl space-y-3">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={changePassword}
+                onChange={(e) => {
+                  setChangePassword(e.target.checked);
+                  if (!e.target.checked) setForm(f => ({ ...f, password: '' }));
+                }}
+                className="w-4 h-4 text-[var(--brand-primary)] border-[var(--border-strong)] rounded"
+              />
+              <KeyRound size={14} className="text-amber-600" />
+              <span>Reset / Change Login Password</span>
+            </label>
+            {changePassword && (
+              <button
+                type="button"
+                onClick={handleGeneratePassword}
+                className="text-[11px] font-semibold text-[var(--brand-hover)] hover:underline flex items-center gap-1"
+              >
+                <KeyRound size={12} />
+                <span>Generate Password</span>
+              </button>
+            )}
+          </div>
+
+          {changePassword && (
+            <div className="pt-1">
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={form.password}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, password: e.target.value }));
+                    clearFieldError('password');
+                  }}
+                  placeholder="Enter new employee password"
+                  className={`w-full border rounded-xl pl-3 pr-10 py-2 text-sm font-mono focus:outline-none focus:ring-2 transition-colors bg-[var(--bg-card)] ${
+                    fieldErrors.password
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20'
+                      : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              {fieldErrors.password ? (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.password}</span>
+                </p>
+              ) : (
+                <p className="text-[var(--text-muted)] text-[11px] mt-1">Leave blank to keep existing password.</p>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Full Name</label>
             <input
               type="text"
               value={form.full_name}
@@ -1110,10 +1572,10 @@ function EditStaffModal({
                 setForm((f) => ({ ...f, full_name: e.target.value }));
                 clearFieldError('full_name');
               }}
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.full_name
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+                  : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
             {fieldErrors.full_name && (
@@ -1124,7 +1586,7 @@ function EditStaffModal({
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Phone Number</label>
             <input
               type="text"
               value={form.phone}
@@ -1132,10 +1594,10 @@ function EditStaffModal({
                 setForm((f) => ({ ...f, phone: e.target.value }));
                 clearFieldError('phone');
               }}
-              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.phone
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+                  : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
             {fieldErrors.phone && (
@@ -1146,24 +1608,93 @@ function EditStaffModal({
             )}
           </div>
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-          <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]">
-            {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Assigned Role</label>
+          <select
+            value={form.role}
+            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+            className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+          >
+            {[...STAFF_ROLES, 'customer'].map((r) => (
+              <option key={r} value={r}>
+                {r === 'operations' && 'Operations Staff — (Shipments, Booking, Manifest, Tracking, Hubs)'}
+                {r === 'marketing' && 'Marketing Staff — (CRM, Leads, Pipeline, Quotes, Coupons, Blog)'}
+                {r === 'crm' && 'CRM Sales Staff — (Leads, Pipeline, Follow-ups, Quotations, Tasks)'}
+                {r === 'finance' && 'Finance Officer — (Invoices, Payments, Vendor Bills, Pricing, Reports)'}
+                {r === 'hub_manager' && 'Hub Manager — (Hub Staff, Shipments Inwarding & Dispatch)'}
+                {r === 'pickup_executive' && 'Pickup Executive — (Field pickups and cash collection)'}
+                {r === 'driver' && 'Delivery Rider — (Delivery execution & run sheets)'}
+                {r === 'admin' && 'Tenant Administrator — (Full Organisation Control)'}
+                {r === 'vendor' && 'Vendor / Partner — (Partner portal access)'}
+                {r === 'customer' && 'Customer Account'}
+              </option>
+            ))}
           </select>
+          {ROLE_DESCRIPTIONS[form.role] && (
+            <p className="text-[11px] text-[var(--text-muted)] mt-1.5 p-2 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg">
+              <strong className="text-[var(--text-secondary)]">Access Scope:</strong> {ROLE_DESCRIPTIONS[form.role]}
+            </p>
+          )}
         </div>
-        <div className="flex items-center space-x-3">
-          <input type="checkbox" id="is_active" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-            className="w-4 h-4 text-[#2C6E35] border-gray-300 rounded focus:ring-[#2C6E35]" />
-          <label htmlFor="is_active" className="text-sm font-medium text-gray-700">Account Active</label>
+
+        <div>
+          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
+            Assigned Hub
+          </label>
+          <select
+            value={form.hub_id ?? ''}
+            onChange={(e) => setForm((f) => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
+            className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+          >
+            <option value="">No specific hub / Organisation-wide</option>
+            {hubs.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name} ({h.code}) — {h.city}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            Staff and pickup executives attached to this hub handle pickups and operations specifically for this region.
+          </p>
         </div>
-        {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
-        <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+
+        <div className="flex items-center justify-between p-3 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl">
+          <div>
+            <label htmlFor="is_active_toggle" className="text-xs font-bold text-[var(--text-primary)] block cursor-pointer">Account Status</label>
+            <span className="text-[11px] text-[var(--text-muted)]">Active accounts can log in; deactivated accounts are immediately locked out.</span>
+          </div>
+          <input
+            type="checkbox"
+            id="is_active_toggle"
+            checked={form.is_active}
+            onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+            className="w-5 h-5 text-[var(--brand-primary)] border-[var(--border-strong)] rounded cursor-pointer"
+          />
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex space-x-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 border border-[var(--border-soft)] text-[var(--text-secondary)] py-2.5 rounded-xl text-xs font-semibold hover:bg-[var(--bg-surface)] transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-60 flex items-center justify-center space-x-2 shadow-sm"
+          >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-            <span>{saving ? 'Saving…' : 'Save Changes'}</span>
+            <span>{saving ? 'Saving Changes…' : 'Save Changes'}</span>
           </button>
         </div>
       </form>
@@ -1201,20 +1732,20 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
         type="button"
         disabled
         title="AWB not yet assigned — documents unavailable"
-        className="flex items-center justify-center p-2 rounded-lg text-sm bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60"
+        className="flex items-center justify-center p-2 rounded-lg text-sm bg-[var(--bg-surface-hover)] text-[var(--text-muted)] border border-[var(--border-soft)] cursor-not-allowed opacity-60"
       >
         <Download size={14} />
       </button>
     );
   }
 
-  const handleDownload = async (type: 'label' | 'invoice' | 'awb' | 'kyc' | 'merged') => {
+  const handleDownload = async (type: 'label' | 'awb' | 'kyc' | 'merged' | 'proforma') => {
     setDownloading(type);
     try {
       if (type === 'label') {
         await documentsApi.downloadLabel(shipment.id, shipment.booking_number);
-      } else if (type === 'invoice') {
-        await documentsApi.downloadInvoice(shipment.id, shipment.booking_number);
+      } else if (type === 'proforma') {
+        await documentsApi.downloadProformaInvoice(shipment.id, shipment.booking_number);
       } else if (type === 'awb') {
         await documentsApi.downloadAwb(shipment.id, shipment.booking_number);
       } else if (type === 'kyc') {
@@ -1264,13 +1795,13 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
           </button>
           <button
             type="button"
-            onClick={() => handleDownload('invoice')}
+            onClick={() => handleDownload('proforma')}
             disabled={downloading !== null}
             className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
           >
-            <span className="w-5 text-center text-sm">🧾</span>
-            <span>Proforma Invoice</span>
-            {downloading === 'invoice' && <RefreshCw size={12} className="ml-auto animate-spin" />}
+            <span className="w-5 text-center text-sm">📄</span>
+            <span>Performa Invoice</span>
+            {downloading === 'proforma' && <RefreshCw size={12} className="ml-auto animate-spin" />}
           </button>
           <button
             type="button"
@@ -1340,29 +1871,17 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   }, [showPrintMenu]);
 
   const getStatusBadgeColor = (st: string) => {
+    // Monochromatic aesthetic: avoid rainbow colors.
+    // Use subtle slate for standard states, and a slightly darker slate for terminal states.
     switch (st?.toLowerCase()) {
-      case 'delivered':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
-      case 'in_transit':
-      case 'dispatched':
-      case 'manifested':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'picked_up':
-      case 'received_hub':
-      case 'weight_verified':
-        return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      case 'pickup_assigned':
-      case 'assigned':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
-      case 'booked':
-      case 'pending':
-        return 'bg-slate-100 text-slate-700 border-slate-200';
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
-        return 'bg-rose-100 text-rose-800 border-rose-200';
+        return 'bg-slate-200 text-[var(--text-primary)]';
+      case 'delivered':
+        return 'bg-slate-800 text-white';
       default:
-        return 'bg-gray-100 text-gray-700 border-gray-200';
+        return 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border border-[var(--border-soft)]';
     }
   };
 
@@ -1437,19 +1956,11 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
     }
   };
 
-  const handleDownloadInvoice = async (docType: 'tax' | 'commercial' | 'proforma' | 'packing_list') => {
+  const handleDownloadInvoice = async (docType: 'proforma') => {
     setDownloadingDoc(docType);
-    const prefixMap = {
-      tax: 'Tax_Invoice',
-      commercial: 'Commercial_Invoice',
-      proforma: 'Performa_Invoice',
-      packing_list: 'Packing_List',
-    };
-    const prefix = prefixMap[docType] || 'Invoice';
+    const prefix = 'Performa_Invoice';
     try {
-      const endpoint = docType === 'proforma'
-        ? `/api/shipments/${shipment.id}/proforma-invoice?booking_number=${encodeURIComponent(shipment.booking_number)}`
-        : `/api/shipments/${shipment.id}/invoice?type=${docType}&booking_number=${encodeURIComponent(shipment.booking_number)}`;
+      const endpoint = `/api/shipments/${shipment.id}/proforma-invoice?booking_number=${encodeURIComponent(shipment.booking_number)}`;
 
       await downloadFileFromUrl(
         endpoint,
@@ -1497,26 +2008,26 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
 
   return (
     <>
-      <tr className="hover:bg-emerald-50/40 transition-colors even:bg-slate-50/60 border-b border-slate-100">
-        <td className="px-4 py-3.5 whitespace-nowrap">
-          <button 
-            type="button" 
+      <tr>
+        <td className="cell-mono whitespace-nowrap">
+          <button
+            type="button"
             onClick={() => setShowDetail(true)}
-            className="font-mono text-sm font-bold text-[#1a4a22] hover:text-[#0e2a14] hover:underline flex items-center gap-1 cursor-pointer"
+            className="hover:underline flex items-center gap-1 cursor-pointer"
             title="Click to view shipment details"
           >
             {shipment.awb_number || shipment.booking_number}
           </button>
         </td>
-        <td className="px-4 py-3.5 text-sm font-semibold text-[#0a0d16] max-w-[150px] truncate" title={shipment.user_email || undefined}>
+        <td className="max-w-[150px] truncate" title={shipment.user_email || undefined}>
           {shipment.user_email ?? `#${shipment.customer_id}`}
         </td>
-        <td className="px-4 py-3.5 text-sm font-medium text-[#262c3f] whitespace-nowrap">
+        <td className="whitespace-nowrap">
           <div className="flex flex-col">
             <div className="flex items-center gap-1">
               <span>{shipment.sender_city ?? '—'}</span>
-              <span className="text-slate-400">→</span>
-              <span className="font-semibold text-[#0a0d16]">{shipment.receiver_country}</span>
+              <span className="text-[var(--text-muted)]">→</span>
+              <span className="font-semibold text-[var(--text-primary)]">{shipment.receiver_country}</span>
             </div>
             {shipment.receiver_address_pending && (
               <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded w-fit mt-0.5 shadow-2xs">
@@ -1525,31 +2036,31 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
             )}
           </div>
         </td>
-        <td className="px-4 py-3.5 text-sm font-semibold text-[#262c3f]">{shipment.courier_name ?? '—'}</td>
-        <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>
-        <td className="px-4 py-3.5 text-sm font-medium text-[#262c3f] whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
-        <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">
-          {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+        <td>{shipment.courier_name ?? '—'}</td>
+        <td className="cell-num">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>
+        <td className="cell-sub whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
+        <td className="cell-num">
+          {(shipment.total_price ?? shipment.declared_value) != null ? `₹${(shipment.total_price ?? shipment.declared_value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
         </td>
-        <td className="px-4 py-3.5 whitespace-nowrap">
+        <td className="whitespace-nowrap">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>
-            {shipment.status.replace(/_/g, ' ')}
+            {formatLabel(shipment.status)}
           </span>
         </td>
-        <td className="px-4 py-3.5">
-          <div className="flex items-center space-x-1.5">
-            <button 
+        <td>
+          <div className="flex items-center justify-end gap-1.5">
+            <button
               onClick={() => setShowDetail(true)}
-              className="flex items-center space-x-1 text-sm bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
-              title="View Complete Shipment 360 Details"
+              className="p-1.5 text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-light)] rounded-md transition-colors"
+              title="View Details"
             >
-              <FileText size={13} /><span>Details</span>
+              <FileText size={16} />
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
-              title="Add Tracking Event & Update Status"
+              className="p-1.5 text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-light)] rounded-md transition-colors"
+              title="Add Tracking Event"
             >
-              <Plus size={11} /><span>Track</span>
+              <Plus size={16} />
             </button>
 
             {/* Print Dropdown Menu */}
@@ -1557,21 +2068,20 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <button
                 type="button"
                 onClick={() => setShowPrintMenu(prev => !prev)}
-                className="flex items-center space-x-1 text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg transition-all font-bold shadow-2xs cursor-pointer"
-                title="Print & Download Shipment Documents"
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] rounded-md transition-colors flex items-center"
+                title="Print Documents"
               >
                 {downloadingDoc ? (
-                  <RefreshCw size={11} className="animate-spin text-[#2C6E35]" />
+                  <RefreshCw size={16} className="animate-spin text-[var(--brand-primary)]" />
                 ) : (
-                  <Printer size={11} className="text-slate-600" />
+                  <Printer size={16} />
                 )}
-                <span>Print</span>
-                <ChevronDown size={10} className={`text-slate-400 transition-transform ${showPrintMenu ? 'rotate-180' : ''}`} />
+                <ChevronDown size={12} className={`ml-0.5 opacity-60 transition-transform ${showPrintMenu ? 'rotate-180' : ''}`} />
               </button>
 
               {showPrintMenu && (
-                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                <div className="premium-bezel absolute right-0 top-full mt-1.5 w-64 z-50 py-1.5 text-xs text-[var(--text-primary)] animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
                     Shipment Documents
                   </div>
                   
@@ -1579,13 +2089,13 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadAllDocuments}
-                    className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-emerald-950 font-black flex items-center justify-between transition-colors border-b border-slate-100 cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--brand-light)] text-[var(--text-primary)] font-black flex items-center justify-between transition-colors border-b border-slate-100 cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
-                      <Layers size={13} className="text-[#2C6E35]" />
+                      <Layers size={13} className="text-[var(--brand-primary)]" />
                       <span>All Documents (Combined)</span>
                     </div>
-                    <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">PDF Pack</span>
+                    <span className="text-[9px] bg-[var(--brand-light)] text-[var(--brand-hover)] px-1.5 py-0.5 rounded font-bold">PDF Pack</span>
                   </button>
 
                   {/* 2. 4x6 Thermal Label */}
@@ -1605,57 +2115,27 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadAwb}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-surface)] flex items-center gap-2 transition-colors font-semibold cursor-pointer"
                   >
-                    <FileText size={13} className="text-slate-500" />
+                    <FileText size={13} className="text-[var(--text-muted)]" />
                     <span>Aero-Bill / AWB Shipping Label</span>
                   </button>
 
-                  {/* 4. Tax Invoice */}
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadInvoice('tax')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
-                  >
-                    <FileText size={13} className="text-slate-500" />
-                    <span>Tax Invoice</span>
-                  </button>
-
-                  {/* 5. Commercial Invoice */}
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadInvoice('commercial')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
-                  >
-                    <FileText size={13} className="text-slate-500" />
-                    <span>Commercial Invoice</span>
-                  </button>
-
-                  {/* 6. Performa Invoice */}
+                  {/* 4. Performa Invoice */}
                   <button
                     type="button"
                     onClick={() => handleDownloadInvoice('proforma')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-surface)] flex items-center gap-2 transition-colors font-semibold cursor-pointer"
                   >
-                    <FileText size={13} className="text-slate-500" />
+                    <FileText size={13} className="text-[var(--text-muted)]" />
                     <span>Performa Invoice</span>
                   </button>
 
-                  {/* 7. Packing List / Declaration */}
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadInvoice('packing_list')}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
-                  >
-                    <Package size={13} className="text-slate-500" />
-                    <span>Packing List / Declaration</span>
-                  </button>
-
-                  {/* 8. KYC Documents */}
+                  {/* 5. KYC Documents */}
                   <button
                     type="button"
                     onClick={handleDownloadKYC}
-                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold border-t border-slate-100 text-indigo-900 cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-surface)] flex items-center gap-2 transition-colors font-semibold border-t border-slate-100 text-indigo-900 cursor-pointer"
                   >
                     <ShieldCheck size={13} className="text-indigo-600" />
                     <span>Customer KYC Document</span>
@@ -1677,502 +2157,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
 
 // ─── Shipments Section ────────────────────────────────────────────────────────
 
-export function ShipmentsSection({ userRole }: { userRole: string }) {
-  const [shipments, setShipments] = useState<AdminShipment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [searchQ, setSearchQ] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-
-  // ── Per-column filter & sort state ──────────────────────────────
-  const [colFilters, setColFilters] = useState({
-    bookingNumber: '',
-    customer: '',
-    route: '',
-    courier: '',
-    weight: '',
-    awbNumber: '',
-    date: '',
-    total: '',
-    status: '',
-  });
-
-  const [sortField, setSortField] = useState<string>('created_at');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [showColFilterRow, setShowColFilterRow] = useState<boolean>(true);
-
-  const endpoint = userRole === 'superadmin' ? '/api/admin/shipments?limit=500' : '/api/operations/shipments?limit=200';
-
-  const load = useCallback(() => {
-    setLoading(true); setError('');
-    const base = endpoint.includes('?') ? endpoint : `${endpoint}?`;
-    const url = statusFilter ? `${base}&status=${statusFilter}` : base;
-    apiFetch<AdminShipment[]>(url)
-      .then((data) => {
-        setShipments(data || []);
-      })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [endpoint, statusFilter]);
-
-  useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [statusFilter, searchQ, pageSize, colFilters]);
-
-  const handleSort = (field: string) => {
-    if (sortField === field) {
-      setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortOrder('asc');
-    }
-  };
-
-  const clearAllFilters = () => {
-    setColFilters({
-      bookingNumber: '',
-      customer: '',
-      route: '',
-      courier: '',
-      weight: '',
-      awbNumber: '',
-      date: '',
-      total: '',
-      status: '',
-    });
-    setSearchQ('');
-    setStatusFilter('');
-  };
-
-  const filtered = shipments.filter((s) => {
-    const matchesStatus = !statusFilter || s.status === statusFilter ||
-      (statusFilter === 'assigned' && (s.status === 'pickup_assigned' || s.status === 'assigned')) ||
-      (statusFilter === 'returned' && (s.status === 'return_to_origin' || s.status === 'returned'));
-
-    const matchesSearch = !searchQ ||
-      s.booking_number.toLowerCase().includes(searchQ.toLowerCase()) ||
-      (s.user_email ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-      (s.receiver_country ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-      (s.sender_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-      (s.receiver_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-      (s.awb_number ?? '').toLowerCase().includes(searchQ.toLowerCase());
-
-    if (colFilters.bookingNumber && !s.booking_number.toLowerCase().includes(colFilters.bookingNumber.toLowerCase())) return false;
-    if (colFilters.customer && !((s.user_email ?? '') + (s.sender_name ?? '') + (s.receiver_name ?? '')).toLowerCase().includes(colFilters.customer.toLowerCase())) return false;
-    if (colFilters.route && !((s.sender_city ?? '') + (s.receiver_city ?? '') + (s.receiver_country ?? '')).toLowerCase().includes(colFilters.route.toLowerCase())) return false;
-    if (colFilters.courier && !(s.courier_name ?? '').toLowerCase().includes(colFilters.courier.toLowerCase())) return false;
-    if (colFilters.weight && !String(s.chargeable_weight ?? s.actual_weight ?? '').toLowerCase().includes(colFilters.weight.toLowerCase())) return false;
-    if (colFilters.awbNumber && !(s.awb_number ?? '').toLowerCase().includes(colFilters.awbNumber.toLowerCase())) return false;
-    if (colFilters.date && !new Date(s.created_at).toLocaleDateString('en-IN').toLowerCase().includes(colFilters.date.toLowerCase())) return false;
-    if (colFilters.total && !String(s.total_price ?? '').toLowerCase().includes(colFilters.total.toLowerCase())) return false;
-    if (colFilters.status && s.status !== colFilters.status) return false;
-
-    return matchesStatus && matchesSearch;
-  });
-
-  const sortedShipments = [...filtered].sort((a, b) => {
-    let valA: any = '';
-    let valB: any = '';
-
-    switch (sortField) {
-      case 'booking_number': valA = a.booking_number; valB = b.booking_number; break;
-      case 'customer': valA = a.user_email || a.sender_name || ''; valB = b.user_email || b.sender_name || ''; break;
-      case 'route': valA = (a.sender_city || '') + (a.receiver_country || ''); valB = (b.sender_city || '') + (b.receiver_country || ''); break;
-      case 'courier': valA = a.courier_name || ''; valB = b.courier_name || ''; break;
-      case 'weight': valA = a.chargeable_weight ?? a.actual_weight ?? 0; valB = b.chargeable_weight ?? b.actual_weight ?? 0; break;
-      case 'awb': valA = a.awb_number || ''; valB = b.awb_number || ''; break;
-      case 'date': valA = new Date(a.created_at).getTime(); valB = new Date(b.created_at).getTime(); break;
-      case 'total': valA = a.total_price || 0; valB = b.total_price || 0; break;
-      case 'status': valA = a.status; valB = b.status; break;
-      default: valA = new Date(a.created_at).getTime(); valB = new Date(b.created_at).getTime();
-    }
-
-    if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-    if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-    return 0;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(sortedShipments.length / pageSize));
-  const startIndex = (page - 1) * pageSize;
-  const paginatedShipments = sortedShipments.slice(startIndex, startIndex + pageSize);
-
-  const activeColFilterCount = Object.values(colFilters).filter(Boolean).length;
-
-  const handleExportCSV = () => {
-    if (sortedShipments.length === 0) {
-      alert('No shipment data to export.');
-      return;
-    }
-    const headers = ['Booking Number', 'AWB Number', 'Status', 'Sender', 'Sender City', 'Receiver', 'Destination Country', 'Courier', 'Weight (kg)', 'Total Price (INR)', 'Created Date'];
-    const rows = sortedShipments.map(s => {
-      const dateStr = s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : '';
-      return [
-        `"${s.booking_number}"`,
-        `"${s.awb_number || ''}"`,
-        `"${s.status}"`,
-        `"${(s.sender_name || '').replace(/"/g, '""')}"`,
-        `"${(s.sender_city || '').replace(/"/g, '""')}"`,
-        `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
-        `"${(s.receiver_country || '').replace(/"/g, '""')}"`,
-        `"${(s.courier_name || '').replace(/"/g, '""')}"`,
-        s.actual_weight || 0,
-        s.total_price || 0,
-        `"${dateStr}"`
-      ];
-    });
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `uniex_shipments_export_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  return (
-    <div className="space-y-4">
-      <PageIntro
-        icon={Package}
-        title="Shipments Directory"
-        description="Browse, search, and filter every shipment with column-level search, status sorting, and complete 360-degree tracking."
-        stat={`${sortedShipments.length} matching shipments`}
-      />
-
-      {/* Primary Filters Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-lg font-bold text-slate-900">Shipments Master List</h2>
-          <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-tint-border,#C6E6C9)]">
-            {sortedShipments.length} filtered
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input 
-            type="text" 
-            value={searchQ} 
-            onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Global search (AWB, customer, city...)"
-            className="border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 focus:border-[var(--brand-tint-border,#C6E6C9)] w-64 bg-slate-50/80 font-medium placeholder:text-slate-400" 
-          />
-          <div className="relative">
-            <select 
-              value={statusFilter} 
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border border-slate-300 rounded-xl pl-3.5 pr-8 py-2 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 focus:border-[var(--brand-tint-border,#C6E6C9)] font-semibold text-slate-900"
-            >
-              <option value="">All Statuses</option>
-              {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-          </div>
-
-          <button
-            onClick={() => setShowColFilterRow(v => !v)}
-            className={`flex items-center space-x-1.5 border px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
-              showColFilterRow || activeColFilterCount > 0
-                ? 'bg-[var(--brand-light,#EAF5EB)] border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)]'
-                : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-50'
-            }`}
-          >
-            <span>Column Filters</span>
-            {activeColFilterCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-[var(--brand-primary,#2C6E35)] text-white text-xs font-bold flex items-center justify-center ml-1">
-                {activeColFilterCount}
-              </span>
-            )}
-          </button>
-
-          <button 
-            onClick={handleExportCSV}
-            title="Export CSV"
-            className="flex items-center space-x-1.5 border border-slate-300 text-slate-800 bg-white hover:bg-slate-50 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer"
-          >
-            <Download size={15} />
-            <span>Export CSV</span>
-          </button>
-
-          <button 
-            onClick={load} 
-            className="flex items-center space-x-1.5 border border-slate-300 text-slate-800 bg-white hover:bg-slate-50 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer"
-          >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Active Filter Chips */}
-      {(activeColFilterCount > 0 || searchQ || statusFilter) && (
-        <div className="flex items-center gap-2.5 flex-wrap bg-slate-100/90 p-3 rounded-xl border border-slate-200 text-sm">
-          <span className="text-slate-600 font-bold text-xs uppercase tracking-wider">Active Filters:</span>
-          {searchQ && (
-            <span className="bg-white border border-slate-300 text-slate-900 px-3 py-1 rounded-lg flex items-center gap-2 font-semibold shadow-2xs">
-              Search: "{searchQ}"
-              <X size={13} className="cursor-pointer text-slate-500 hover:text-slate-800" onClick={() => setSearchQ('')} />
-            </span>
-          )}
-          {statusFilter && (
-            <span className="bg-white border border-slate-300 text-slate-900 px-3 py-1 rounded-lg flex items-center gap-2 font-semibold shadow-2xs">
-              Status: {statusFilter.replace(/_/g, ' ')}
-              <X size={13} className="cursor-pointer text-slate-500 hover:text-slate-800" onClick={() => setStatusFilter('')} />
-            </span>
-          )}
-          {colFilters.bookingNumber && (
-            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
-              Booking: {colFilters.bookingNumber}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
-            </span>
-          )}
-          {colFilters.customer && (
-            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
-              Customer: {colFilters.customer}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
-            </span>
-          )}
-          {colFilters.route && (
-            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
-              Route: {colFilters.route}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
-            </span>
-          )}
-          {colFilters.courier && (
-            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
-              Courier: {colFilters.courier}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
-            </span>
-          )}
-          {colFilters.awbNumber && (
-            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
-              AWB: {colFilters.awbNumber}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
-            </span>
-          )}
-          {colFilters.status && (
-            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
-              Col Status: {colFilters.status}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
-            </span>
-          )}
-          <button
-            onClick={clearAllFilters}
-            className="text-sm font-bold text-rose-600 hover:text-rose-800 underline ml-auto cursor-pointer"
-          >
-            Clear All
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-rose-700 text-sm font-semibold flex items-center space-x-2">
-          <AlertCircle size={18} /><span>{error}</span>
-        </div>
-      )}
-
-      {/* Main Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" /></div>
-        ) : sortedShipments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-56 text-slate-400">
-            <Package size={40} className="mb-3 text-slate-300" />
-            <p className="font-semibold text-slate-700 text-base">No shipments match your column filter criteria</p>
-            <p className="text-sm text-slate-400 mt-1">Try modifying or resetting individual column filter fields</p>
-            <button
-              onClick={clearAllFilters}
-              className="mt-3 text-sm font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,#EAF5EB)] px-4 py-2 rounded-xl cursor-pointer"
-            >
-              Reset All Filters
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-900 text-xs sm:text-[13px] text-white uppercase tracking-wider border-b border-slate-800 font-bold">
-                  <th onClick={() => handleSort('booking_number')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    AWB # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('customer')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('route')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Route {sortField === 'route' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('courier')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Courier {sortField === 'courier' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('weight')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Weight {sortField === 'weight' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('date')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Date {sortField === 'date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('total')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Total {sortField === 'total' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('status')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th className="px-4 py-4 text-left font-bold">Actions</th>
-                </tr>
-
-                {/* Per-Column Input Filter Controls Header Row */}
-                {showColFilterRow && (
-                  <tr className="bg-slate-800 border-b border-slate-700/80">
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter AWB #..."
-                        value={colFilters.bookingNumber}
-                        onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter customer..."
-                        value={colFilters.customer}
-                        onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter route..."
-                        value={colFilters.route}
-                        onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter courier..."
-                        value={colFilters.courier}
-                        onChange={e => setColFilters(f => ({ ...f, courier: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter weight..."
-                        value={colFilters.weight}
-                        onChange={e => setColFilters(f => ({ ...f, weight: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter date..."
-                        value={colFilters.date}
-                        onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter total..."
-                        value={colFilters.total}
-                        onChange={e => setColFilters(f => ({ ...f, total: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <select
-                        value={colFilters.status}
-                        onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-emerald-400"
-                      >
-                        <option value="">All Statuses</option>
-                        {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-                      </select>
-                    </th>
-                    <th className="p-2 text-center">
-                      <button
-                        onClick={() => setColFilters({ bookingNumber: '', customer: '', route: '', courier: '', weight: '', awbNumber: '', date: '', total: '', status: '' })}
-                        className="text-xs text-slate-300 hover:text-rose-300 underline font-semibold cursor-pointer"
-                      >
-                        Reset
-                      </button>
-                    </th>
-                  </tr>
-                )}
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {paginatedShipments.map((s) => <ShipmentRow key={s.id} shipment={s} onRefresh={load} />)}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Pagination Footer */}
-        {!loading && sortedShipments.length > 0 && (
-          <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-sm text-slate-700 font-semibold">
-              <span>
-                {totalPages <= 1 ? (
-                  <>Showing all <b>{sortedShipments.length}</b> {sortedShipments.length === 1 ? 'shipment' : 'shipments'}</>
-                ) : (
-                  <>Showing <b>{startIndex + 1}–{Math.min(startIndex + pageSize, sortedShipments.length)}</b> of <b>{sortedShipments.length}</b> shipments</>
-                )}
-              </span>
-              <div className="flex items-center gap-1.5 ml-2">
-                <span className="text-slate-500 font-medium">Rows per page:</span>
-                <select 
-                  value={pageSize} 
-                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-sm font-bold text-slate-800 focus:outline-none shadow-2xs"
-                >
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </div>
-            </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
-                >
-                  <ChevronLeft size={16} /> Previous
-                </button>
-
-                <span className="px-3.5 py-1.5 text-sm font-bold text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs">
-                  Page {page} of {totalPages}
-                </span>
-
-                <button
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
-                >
-                  Next <ChevronRight size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+export { default as ShipmentsSection } from './components/ShipmentsSection';
 
 // ─── Reports Section ──────────────────────────────────────────────────────────
 
@@ -2229,7 +2214,7 @@ export function ReportsSection() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageIntro
         icon={BarChart3}
         title="Financial Reports"
@@ -2238,10 +2223,10 @@ export function ReportsSection() {
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {/* ── Left Side Date Range Filter (From / To) ── */}
-            <div className="flex items-center gap-1.5 bg-white border border-slate-200/90 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
-              <Calendar size={14} className="text-slate-400 shrink-0" />
+            <div className="premium-bezel flex items-center gap-1.5 px-3 py-1.5 text-xs">
+              <Calendar size={14} className="text-[var(--text-muted)] shrink-0" />
               <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">From</span>
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">From</span>
                 <input
                   type="date"
                   value={fromDate}
@@ -2249,12 +2234,12 @@ export function ReportsSection() {
                     setFromDate(e.target.value);
                     if (e.target.value && toDate) setIsCustomRange(true);
                   }}
-                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                  className="text-xs font-semibold text-[var(--text-primary)] bg-transparent focus:outline-none cursor-pointer"
                 />
               </div>
               <span className="text-slate-300 font-bold">→</span>
               <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">To</span>
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">To</span>
                 <input
                   type="date"
                   value={toDate}
@@ -2262,7 +2247,7 @@ export function ReportsSection() {
                     setToDate(e.target.value);
                     if (fromDate && e.target.value) setIsCustomRange(true);
                   }}
-                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                  className="text-xs font-semibold text-[var(--text-primary)] bg-transparent focus:outline-none cursor-pointer"
                 />
               </div>
               {fromDate && toDate && (
@@ -2272,7 +2257,7 @@ export function ReportsSection() {
                     setIsCustomRange(true);
                     load();
                   }}
-                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
+                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
                 >
                   Apply Range
                 </button>
@@ -2286,7 +2271,7 @@ export function ReportsSection() {
                     setIsCustomRange(false);
                     setPeriod('30d');
                   }}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-bold px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors"
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] font-bold px-1.5 py-0.5 rounded hover:bg-[var(--bg-surface-hover)] transition-colors"
                   title="Clear custom range"
                 >
                   ✕
@@ -2325,17 +2310,17 @@ export function ReportsSection() {
 
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
+          <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
         </div>
       ) : (
         <div className="space-y-6">
           {/* Revenue KPIs for Selected Date Range / Period */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="stat-card stat-card--emerald">
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-[var(--text-muted)] mb-1">
                 {isCustomRange ? 'Selected Range Revenue' : `${period.toUpperCase()} Period Revenue`}
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              <div className="text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
                 {shipmentReport?.total_revenue != null ? fmtCurr(shipmentReport.total_revenue) : (overview ? fmtCurr(overview.total_revenue) : '₹0')}
               </div>
               <div className="text-[11px] text-emerald-700 font-semibold mt-1">
@@ -2344,16 +2329,16 @@ export function ReportsSection() {
             </div>
 
             <div className="stat-card stat-card--sky">
-              <div className="text-xs font-medium text-slate-500 mb-1">Orders / Shipments</div>
-              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              <div className="text-xs font-medium text-[var(--text-muted)] mb-1">Orders / Shipments</div>
+              <div className="text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
                 {shipmentReport?.total_count != null ? shipmentReport.total_count : (overview?.total_shipments || 0)}
               </div>
               <div className="text-[11px] text-sky-700 font-semibold mt-1">Booked in selected timeframe</div>
             </div>
 
             <div className="stat-card stat-card--indigo">
-              <div className="text-xs font-medium text-slate-500 mb-1">All-Time Gross Volume</div>
-              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              <div className="text-xs font-medium text-[var(--text-muted)] mb-1">All-Time Gross Volume</div>
+              <div className="text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
                 {overview ? fmtCurr(overview.total_revenue) : '₹0'}
               </div>
               <div className="text-[11px] text-indigo-700 font-semibold mt-1">
@@ -2362,8 +2347,8 @@ export function ReportsSection() {
             </div>
 
             <div className="stat-card stat-card--amber">
-              <div className="text-xs font-medium text-slate-500 mb-1">Top Active Destination</div>
-              <div className="text-2xl font-extrabold text-slate-900 truncate">
+              <div className="text-xs font-medium text-[var(--text-muted)] mb-1">Top Active Destination</div>
+              <div className="text-2xl font-extrabold text-[var(--text-primary)] truncate">
                 {shipmentReport?.by_country?.[0]?.country || 'United States'}
               </div>
               <div className="text-[11px] text-amber-700 font-semibold mt-1">
@@ -2378,12 +2363,12 @@ export function ReportsSection() {
               {/* By Country */}
               <div className="table-card">
                 <div className="table-card__toolbar">
-                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Globe size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Revenue By Destination
+                  <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Globe size={15} className="text-[var(--brand-hover)]" /> Revenue By Destination
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">No shipments in this selected date range</div>
+                  <div className="p-6 text-center text-[var(--text-muted)] text-sm">No shipments in this selected date range</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="data-table">
@@ -2397,7 +2382,7 @@ export function ReportsSection() {
                       <tbody>
                         {shipmentReport.by_country.slice(0, 10).map((r) => (
                           <tr key={r.country}>
-                            <td className="font-medium text-gray-800">{r.country}</td>
+                            <td className="font-medium text-[var(--text-primary)]">{r.country}</td>
                             <td className="cell-num">{r.count}</td>
                             <td className="cell-num">{fmtCurr(r.revenue)}</td>
                           </tr>
@@ -2411,12 +2396,12 @@ export function ReportsSection() {
               {/* By Courier */}
               <div className="table-card">
                 <div className="table-card__toolbar">
-                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Truck size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Revenue By Carrier / Courier
+                  <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Truck size={15} className="text-[var(--brand-hover)]" /> Revenue By Carrier / Courier
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">No carrier activity in this selected date range</div>
+                  <div className="p-6 text-center text-[var(--text-muted)] text-sm">No carrier activity in this selected date range</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="data-table">
@@ -2430,7 +2415,7 @@ export function ReportsSection() {
                       <tbody>
                         {shipmentReport.by_courier.map((r) => (
                           <tr key={r.courier}>
-                            <td className="font-medium text-gray-800">{r.courier}</td>
+                            <td className="font-medium text-[var(--text-primary)]">{r.courier}</td>
                             <td className="cell-num">{r.count}</td>
                             <td className="cell-num">{fmtCurr(r.revenue)}</td>
                           </tr>
@@ -2447,16 +2432,16 @@ export function ReportsSection() {
           {shipmentReport && shipmentReport.by_status.length > 0 && (
             <div className="table-card">
               <div className="table-card__toolbar">
-                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <BarChart3 size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Status Breakdown in Range
+                <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <BarChart3 size={15} className="text-[var(--brand-hover)]" /> Status Breakdown in Range
                 </h3>
               </div>
               <div className="p-4">
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   {shipmentReport.by_status.map((r) => (
                     <div key={r.status} className="stat-card !p-3 text-center">
-                      <div className="text-xl font-extrabold text-gray-900 tabular-nums">{r.count}</div>
-                      <div className="text-xs text-gray-500 capitalize mt-0.5">{r.status.replace(/_/g, ' ')}</div>
+                      <div className="text-xl font-extrabold text-[var(--text-primary)] tabular-nums">{r.count}</div>
+                      <div className="text-xs text-[var(--text-muted)] capitalize mt-0.5">{r.status.replace(/_/g, ' ')}</div>
                     </div>
                   ))}
                 </div>
@@ -2469,8 +2454,8 @@ export function ReportsSection() {
             <div className="table-card">
               <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <Package size={16} className="text-[var(--brand-hover)]" />
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">
                     Orders in Selected Date Range ({filteredOrders.length})
                   </h3>
                 </div>
@@ -2480,9 +2465,9 @@ export function ReportsSection() {
                     placeholder="Search AWB #, sender, country…"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
+                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-[var(--border-soft)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
                   />
-                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                  <Search size={13} className="absolute left-2.5 top-2.5 text-[var(--text-muted)] pointer-events-none" />
                 </div>
               </div>
 
@@ -2502,25 +2487,25 @@ export function ReportsSection() {
                   <tbody>
                     {filteredOrders.map((o) => (
                       <tr key={o.id}>
-                        <td className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{o.booking_number}</td>
+                        <td className="font-mono font-bold text-[var(--brand-hover)]">{o.booking_number}</td>
                         <td>
-                          <div className="font-semibold text-slate-800">{o.sender_name}</div>
-                          <div className="text-[11px] text-slate-400">{o.sender_city || 'Origin'}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{o.sender_name}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{o.sender_city || 'Origin'}</div>
                         </td>
                         <td>
-                          <div className="font-semibold text-slate-800">{o.receiver_name}</div>
-                          <div className="text-[11px] text-slate-400">{o.receiver_country}</div>
+                          <div className="font-semibold text-[var(--text-primary)]">{o.receiver_name}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{o.receiver_country}</div>
                         </td>
-                        <td className="text-slate-600 font-medium">{o.courier_name || 'Standard'}</td>
-                        <td className="text-slate-500 whitespace-nowrap text-xs">
+                        <td className="text-[var(--text-secondary)] font-medium">{o.courier_name || 'Standard'}</td>
+                        <td className="text-[var(--text-muted)] whitespace-nowrap text-xs">
                           {o.created_at ? new Date(o.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                         </td>
-                        <td className="cell-num font-bold text-slate-900">
+                        <td className="cell-num font-bold text-[var(--text-primary)]">
                           {o.total_price ? fmtCurr(o.total_price) : '₹0'}
                         </td>
                         <td className="text-center">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]">
-                            {(o.status || '').replace(/_/g, ' ')}
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light)] text-[var(--brand-hover)]">
+                            {formatLabel(o.status || '')}
                           </span>
                         </td>
                       </tr>
@@ -2610,222 +2595,260 @@ export function StaffSection() {
     return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
   });
 
-  const customers = filtered.filter((u) => u.role === 'customer');
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
+  const totalStaffCount = users.filter(u => u.role !== 'customer').length;
+  const activeStaffCount = users.filter(u => u.role !== 'customer' && u.is_active).length;
+  const opsStaffCount = users.filter(u => ['operations', 'pickup_executive', 'driver'].includes(u.role)).length;
+  const hubAndAdminCount = users.filter(u => ['hub_manager', 'admin', 'superadmin', 'finance'].includes(u.role)).length;
+
+  const staffKpis: { label: string; value: number; icon: any; tone: Tone }[] = [
+    { label: 'Total Staff', value: totalStaffCount, icon: Users, tone: 'indigo' },
+    { label: 'Active Staff', value: activeStaffCount, icon: CheckCircle, tone: 'brand' },
+    { label: 'Operations & Field', value: opsStaffCount, icon: Truck, tone: 'sky' },
+    { label: 'Hub Managers & Admin', value: hubAndAdminCount, icon: Building2, tone: 'violet' },
+  ];
+
+  const ROLE_TABS = [
+    { id: '', label: 'All Staff' },
+    { id: 'operations', label: 'Operations' },
+    { id: 'hub_manager', label: 'Hub Managers' },
+    { id: 'pickup_executive', label: 'Pickup Executives' },
+    { id: 'driver', label: 'Drivers' },
+    { id: 'finance', label: 'Finance' },
+    { id: 'admin', label: 'Admins' },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={UserCog}
-        title="Staff Management"
-        description="Create and manage internal staff accounts, assign organisation roles, and activate or deactivate access."
-        stat={`${sortedStaff.length} staff`}
+        title="Staff & Internal Team"
+        description="Create and manage internal staff accounts, assign organisation roles, and manage system access permissions."
+        stat={`${sortedStaff.length} staff members`}
         actions={
-          <>
-            <div className="relative">
-              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
-                className="input py-2 pl-3 pr-8 text-sm">
-                <option value="">All roles</option>
-                {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-              </select>
-              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
-            {activeFilterCount > 0 && (
-              <button
-                onClick={() => setColFilters({ email: '', name: '', phone: '', role: '', status: '' })}
-                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
-              >
-                Clear Column Filters
-              </button>
-            )}
+          <div className="flex items-center gap-2">
             <button onClick={load} className="btn-outline">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
             <button onClick={() => setShowCreate(true)} className="btn-primary">
-              <Plus size={14} /> Add Staff
+              <Plus size={14} />
+              <span>Add Staff</span>
             </button>
-          </>
+          </div>
         }
       />
 
       {error && (
-        <div className="alert alert-error flex items-center gap-2">
-          <AlertCircle size={16} /><span>{error}</span>
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle size={15} />
+          <span>{error}</span>
         </div>
       )}
 
-      {loading ? (
-        <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {/* Staff table */}
-          {(roleFilter === '' || roleFilter !== 'customer') && (
-            <div className="table-card">
-              <div className="table-card__toolbar">
-                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <Shield size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Organisation Staff ({sortedStaff.length})
-                </h3>
-              </div>
-              {sortedStaff.length === 0 ? (
-                <div className="p-10 text-center text-gray-400">
-                  <UserCog size={32} className="mx-auto mb-2 text-gray-300" />
-                  <p className="text-sm">No staff members match the selected filter criteria</p>
+      {/* ── CRM Contiguous KPI Ribbon ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {staffKpis.map((c) => {
+            const Icon = c.icon;
+            return (
+              <li key={c.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {c.label}
+                    </span>
+                    <IconChip icon={Icon} tone={c.tone} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading ? '—' : c.value}
+                    </span>
+                  </span>
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
-                          Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
-                          Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
-                          Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
-                          Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
-                          Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
-                          Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th>Actions</th>
-                      </tr>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
-                      {/* Per-Column Input Filter Controls Row */}
-                      <tr className="bg-slate-100/90 border-b border-slate-200">
-                        <th className="p-1.5">
-                          <input
-                            type="text"
-                            placeholder="Filter email..."
-                            value={colFilters.email}
-                            onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
-                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                          />
-                        </th>
-                        <th className="p-1.5">
-                          <input
-                            type="text"
-                            placeholder="Filter name..."
-                            value={colFilters.name}
-                            onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                          />
-                        </th>
-                        <th className="p-1.5">
-                          <input
-                            type="text"
-                            placeholder="Filter phone..."
-                            value={colFilters.phone}
-                            onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                          />
-                        </th>
-                        <th className="p-1.5">
-                          <select
-                            value={colFilters.role}
-                            onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
-                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
-                          >
-                            <option value="">All Roles</option>
-                            {STAFF_ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-                          </select>
-                        </th>
-                        <th className="p-1.5">
-                          <select
-                            value={colFilters.status}
-                            onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
-                          >
-                            <option value="">All Statuses</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                          </select>
-                        </th>
-                        <th className="p-1.5"></th>
-                        <th className="p-1.5"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedStaff.map((u) => (
-                        <tr key={u.id}>
-                          <td className="font-medium text-gray-900">{u.email}</td>
-                          <td className="text-gray-600">{u.full_name ?? '—'}</td>
-                          <td className="text-gray-600">{u.phone ?? '—'}</td>
-                          <td><RoleBadge role={u.role} /></td>
-                          <td>
-                            <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
-                              {u.is_active ? 'Active' : 'Inactive'}
-                            </span>
-                          </td>
-                          <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                          <td>
-                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-dark,#1A4A22)] hover:underline">
-                              Edit
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
+      {/* ── Main Workspace Card (CRM Design) ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        {/* Role Underline Navigation Tabs */}
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Role Tabs">
+            {ROLE_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRoleFilter(tab.id)}
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors ${
+                  roleFilter === tab.id
+                    ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
 
-          {/* Customer accounts */}
-          {(roleFilter === '' || roleFilter === 'customer') && customers.length > 0 && (
-            <div className="table-card">
-              <div className="table-card__toolbar">
-                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <Users size={15} className="text-gray-400" /> Customer Accounts ({customers.length})
-                </h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Email</th>
-                      <th>Name</th>
-                      <th>Phone</th>
-                      <th>Status</th>
-                      <th>Joined</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {customers.map((u) => (
-                      <tr key={u.id}>
-                        <td className="font-medium text-gray-900">{u.email}</td>
-                        <td className="text-gray-600">{u.full_name ?? '—'}</td>
-                        <td className="text-gray-600">{u.phone ?? '—'}</td>
-                        <td>
-                          <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
-                            {u.is_active ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                        <td>
-                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-dark,#1A4A22)] hover:underline">
-                            Edit
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+          {activeFilterCount > 0 && (
+            <button
+              onClick={() => setColFilters({ email: '', name: '', phone: '', role: '', status: '' })}
+              className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer shrink-0"
+            >
+              Clear Filters ({activeFilterCount})
+            </button>
           )}
         </div>
-      )}
+
+        {loading ? (
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+            <RefreshCw size={26} className="text-[var(--brand-primary)] animate-spin" />
+            <span className="text-xs font-medium">Loading staff directory...</span>
+          </div>
+        ) : sortedStaff.length === 0 ? (
+          <div className="p-16 text-center space-y-3">
+            <div className="w-12 h-12 bg-[var(--bg-surface)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto border border-[var(--border-soft)]">
+              <UserCog size={24} />
+            </div>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Staff Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">No staff members match the selected filter criteria.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
+                <tr>
+                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('name')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('phone')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('role')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th className="px-3 py-3 font-medium">Assigned Hub</th>
+                  <th onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('created_at')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th className="px-4 py-3 font-medium text-right">Actions</th>
+                </tr>
+
+                {/* Inline filter inputs */}
+                <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-soft)]">
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter email..."
+                      value={colFilters.email}
+                      onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter name..."
+                      value={colFilters.name}
+                      onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter phone..."
+                      value={colFilters.phone}
+                      onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <select
+                      value={colFilters.role}
+                      onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    >
+                      <option value="">All Roles</option>
+                      {STAFF_ROLES.map(r => <option key={r} value={r}>{formatLabel(r)}</option>)}
+                    </select>
+                  </td>
+                  <td className="p-1.5"></td>
+                  <td className="p-1.5">
+                    <select
+                      value={colFilters.status}
+                      onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    >
+                      <option value="">All Statuses</option>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </td>
+                  <td className="p-1.5"></td>
+                  <td className="p-1.5"></td>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-soft)]">
+                {sortedStaff.map((u) => (
+                  <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)] text-xs font-mono">{u.phone ?? '—'}</td>
+                    <td className="px-3 py-3"><RoleBadge role={u.role} /></td>
+                    <td className="px-3 py-3">
+                      {u.hub_name ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20 px-2 py-0.5 rounded-md">
+                          <Building2 size={11} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span>{u.hub_name}</span>
+                          <span className="text-[10px] text-sky-500 font-mono">({u.hub_code})</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                        u.is_active
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20'
+                      }`}>
+                        {u.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-xs text-[var(--text-muted)] tabular-nums">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => setEditUser(u)}
+                        className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Footer */}
+        {!loading && sortedStaff.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
+            <span>Showing {sortedStaff.length} of {totalStaffCount} staff members</span>
+          </div>
+        )}
+      </div>
 
       {showCreate && <CreateStaffModal onClose={() => setShowCreate(false)} onDone={load} />}
       {editUser && <EditStaffModal user={editUser} onClose={() => setEditUser(null)} onDone={load} />}
@@ -2840,6 +2863,7 @@ export function CustomersSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQ, setSearchQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
 
@@ -2886,7 +2910,31 @@ export function CustomersSection() {
     }
   };
 
+  const totalCustomers = users.length;
+  const activeCustomers = users.filter((u) => u.is_active).length;
+  const inactiveCustomers = users.filter((u) => !u.is_active).length;
+  const newCustomers = users.filter((u) => {
+    if (!u.created_at) return false;
+    const d = new Date(u.created_at);
+    return Date.now() - d.getTime() < 30 * 24 * 60 * 60 * 1000;
+  }).length;
+
+  const customerKpis: { label: string; value: number; icon: any; tone: Tone }[] = [
+    { label: 'Total Customers', value: totalCustomers, icon: Users, tone: 'indigo' },
+    { label: 'Active Accounts', value: activeCustomers, icon: CheckCircle, tone: 'brand' },
+    { label: 'Inactive / Suspended', value: inactiveCustomers, icon: UserX, tone: 'red' },
+    { label: 'New (Last 30 Days)', value: newCustomers, icon: Clock, tone: 'sky' },
+  ];
+
+  const CUSTOMER_TABS: { id: 'all' | 'active' | 'inactive'; label: string; count: number }[] = [
+    { id: 'all', label: 'All Customers', count: totalCustomers },
+    { id: 'active', label: 'Active Accounts', count: activeCustomers },
+    { id: 'inactive', label: 'Inactive / Suspended', count: inactiveCustomers },
+  ];
+
   const filtered = users.filter((u) => {
+    if (statusFilter === 'active' && !u.is_active) return false;
+    if (statusFilter === 'inactive' && u.is_active) return false;
     if (searchQ && !((u.email ?? '') + (u.full_name ?? '') + (u.phone ?? '')).toLowerCase().includes(searchQ.trim().toLowerCase())) return false;
     if (colFilters.email && !(u.email ?? '').toLowerCase().includes(colFilters.email.trim().toLowerCase())) return false;
     if (colFilters.name && !(u.full_name ?? '').toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
@@ -2919,81 +2967,148 @@ export function CustomersSection() {
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   return (
-    <div className="space-y-5">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={Users}
         title="Customers Directory"
-        description="Browse all registered customer accounts, search by email or phone, and manage customer access."
-        stat={`${users.length} customers`}
+        description="Browse registered customer accounts, view 360 customer profiles, and manage system access."
+        stat={`${sortedCustomers.length} customers`}
         actions={
-          <>
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Global customer search…"
-                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
-              />
-            </div>
-            {activeFilterCount > 0 && (
-              <button
-                onClick={() => setColFilters({ email: '', name: '', phone: '', status: '' })}
-                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
-              >
-                Clear Column Filters
-              </button>
-            )}
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
-          </>
+          <button onClick={load} className="btn-outline">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
         }
       />
 
       {error && (
-        <div className="alert alert-error flex items-center gap-2">
-          <AlertCircle size={16} /><span>{error}</span>
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle size={15} />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="table-card">
+      {/* ── CRM Contiguous KPI Ribbon ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {customerKpis.map((c) => {
+            const Icon = c.icon;
+            return (
+              <li key={c.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {c.label}
+                    </span>
+                    <IconChip icon={Icon} tone={c.tone} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading ? '—' : c.value}
+                    </span>
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* ── Main Workspace Card (CRM Design) ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        {/* Status Underline Navigation Tabs & Controls */}
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Customer Tabs">
+            {CUSTOMER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors flex items-center gap-2 ${
+                  statusFilter === tab.id
+                    ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                  statusFilter === tab.id
+                    ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'
+                }`}>
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+              <input
+                type="text"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search customers..."
+                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              />
+            </div>
+            {(activeFilterCount > 0 || searchQ) && (
+              <button
+                onClick={() => {
+                  setSearchQ('');
+                  setColFilters({ email: '', name: '', phone: '', status: '' });
+                }}
+                className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer shrink-0"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
+        </div>
+
         {loading ? (
-          <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+            <RefreshCw size={26} className="text-[var(--brand-primary)] animate-spin" />
+            <span className="text-xs font-medium">Loading customer directory...</span>
           </div>
         ) : sortedCustomers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
-            <Users size={36} className="mb-3 text-gray-300" />
-            <p className="font-medium text-sm">{searchQ || activeFilterCount > 0 ? 'No matching customers' : 'No customers yet'}</p>
+          <div className="p-16 text-center space-y-3">
+            <div className="w-12 h-12 bg-[var(--bg-surface)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto border border-[var(--border-soft)]">
+              <Users size={24} />
+            </div>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Customers Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+              {searchQ || activeFilterCount > 0
+                ? 'No customer accounts match the current filter criteria.'
+                : 'No customer accounts registered yet.'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
+            <table className="w-full min-w-[38rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]/40">
                 <tr>
-                  <th className="w-12">#</th>
-                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
+                  <th className="px-4 py-3 font-medium w-12 text-center">#</th>
+                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
+                  <th onClick={() => handleSort('name')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
+                  <th onClick={() => handleSort('phone')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
+                  <th onClick={() => handleSort('status')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
+                  <th onClick={() => handleSort('created_at')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th>Actions</th>
+                  <th className="px-4 py-3 font-medium text-right">Actions</th>
                 </tr>
-
-                {/* Per-Column Filter Input Controls Row */}
-                <tr className="bg-slate-100/90 border-b border-slate-200">
+                {/* Column Filter row */}
+                <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)]/60">
                   <th className="p-1.5"></th>
                   <th className="p-1.5">
                     <input
@@ -3001,7 +3116,7 @@ export function CustomersSection() {
                       placeholder="Filter email..."
                       value={colFilters.email}
                       onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </th>
                   <th className="p-1.5">
@@ -3010,7 +3125,7 @@ export function CustomersSection() {
                       placeholder="Filter name..."
                       value={colFilters.name}
                       onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </th>
                   <th className="p-1.5">
@@ -3019,16 +3134,16 @@ export function CustomersSection() {
                       placeholder="Filter phone..."
                       value={colFilters.phone}
                       onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </th>
                   <th className="p-1.5">
                     <select
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)] text-[var(--text-primary)]"
                     >
-                      <option value="">All Statuses</option>
+                      <option value="">All</option>
                       <option value="active">Active</option>
                       <option value="inactive">Inactive</option>
                     </select>
@@ -3037,34 +3152,40 @@ export function CustomersSection() {
                   <th className="p-1.5"></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {sortedCustomers.map((u, idx) => (
-                  <tr key={u.id}>
-                    <td className="text-xs text-gray-400 font-mono">{idx + 1}</td>
-                    <td className="font-medium text-gray-900">{u.email}</td>
-                    <td className="text-gray-600">{u.full_name ?? '—'}</td>
-                    <td className="text-gray-600">{u.phone ?? '—'}</td>
-                    <td>
-                      <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
+                  <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] font-mono text-center">{idx + 1}</td>
+                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">{u.phone ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                        u.is_active
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+                          : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'
+                      }`}>
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                    <td>
-                      <div className="flex items-center gap-2">
+                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] tabular-nums">
+                      {new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
                         <button
                           onClick={() => setSelectedCustomerId(u.id)}
-                          className="btn-outline text-xs py-1 px-2.5"
+                          className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
                         >
                           Customer 360
                         </button>
                         <button
                           onClick={() => handleToggleActive(u)}
                           disabled={togglingId === u.id}
-                          className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer ${
                             u.is_active
-                              ? 'border-red-200 text-red-600 hover:bg-red-50'
-                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-900/20'
+                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:hover:bg-emerald-900/20'
                           }`}
                         >
                           {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
@@ -3077,10 +3198,11 @@ export function CustomersSection() {
             </table>
           </div>
         )}
-        
-        {!loading && filtered.length > 0 && (
-          <div className="table-card__footer">
-            <span>Showing {filtered.length} of {users.length} records</span>
+
+        {/* Footer */}
+        {!loading && sortedCustomers.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
+            <span>Showing {sortedCustomers.length} of {totalCustomers} customers</span>
           </div>
         )}
       </div>
@@ -3159,7 +3281,7 @@ export function SupportSection() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageIntro
         icon={MessageSquare}
         title="Support Helpdesk"
@@ -3187,13 +3309,13 @@ export function SupportSection() {
       <div className="table-card">
         {loading ? (
           <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
+            <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
           </div>
         ) : error ? (
           <div className="alert alert-error m-4 text-center">{error}</div>
         ) : tickets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
-            <MessageSquare size={36} className="mb-3 text-gray-300" />
+          <div className="flex flex-col items-center justify-center h-48 text-[var(--text-muted)]">
+            <MessageSquare size={36} className="mb-3 text-[var(--text-muted)]" />
             <p className="font-medium text-sm">No {filterStatus !== 'all' ? filterStatus.replace(/_/g, ' ') : ''} tickets</p>
           </div>
         ) : (
@@ -3215,26 +3337,26 @@ export function SupportSection() {
               <tbody>
                 {tickets.map((t) => (
                   <tr key={t.id}>
-                    <td className="cell-mono text-[var(--brand-dark,#1A4A22)]">{t.ticket_number}</td>
+                    <td className="cell-mono text-[var(--brand-hover)]">{t.ticket_number}</td>
                     <td>
-                      <div className="font-semibold text-gray-900">{t.user_name || 'Customer'}</div>
+                      <div className="font-semibold text-[var(--text-primary)]">{t.user_name || 'Customer'}</div>
                       <div className="cell-sub">{t.user_email || (t.user_id ? `#${t.user_id}` : 'Guest')}</div>
                     </td>
                     <td>
                       {t.user_phone ? (
-                        <div className="text-xs font-medium text-gray-700">{t.user_phone}</div>
+                        <div className="text-xs font-medium text-[var(--text-secondary)]">{t.user_phone}</div>
                       ) : (
-                        <span className="text-xs text-gray-400 italic">No phone</span>
+                        <span className="text-xs text-[var(--text-muted)] italic">No phone</span>
                       )}
                     </td>
-                    <td className="font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
+                    <td className="font-medium text-[var(--text-primary)] max-w-xs truncate">{t.subject}</td>
                     <td>
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--bg-surface-hover)] text-[var(--text-secondary)]">
                         {t.source ? t.source.replace(/_/g, ' ') : 'Contact'}
                       </span>
                     </td>
                     <td>
-                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' || t.priority === 'critical' ? 'text-red-600 font-black' : t.priority === 'high' ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-600'}`}>
+                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' || t.priority === 'critical' ? 'text-red-600 font-black' : t.priority === 'high' ? 'text-[var(--brand-hover)]' : 'text-[var(--text-secondary)]'}`}>
                         {t.priority}
                       </span>
                     </td>
@@ -3243,7 +3365,7 @@ export function SupportSection() {
                         {t.status.replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td className="text-xs text-gray-400">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
+                    <td className="text-xs text-[var(--text-muted)]">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
                     <td className="text-right">
                       <button
                         onClick={() => { setActiveTicket(t); setTicketActionError(''); }}
@@ -3267,15 +3389,15 @@ export function SupportSection() {
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-400 font-bold uppercase">Customer: {activeTicket.user_name || 'Guest'}</span>
+                  <span className="text-xs text-[var(--text-muted)] font-bold uppercase">Customer: {activeTicket.user_name || 'Guest'}</span>
                   {activeTicket.source && (
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                       {activeTicket.source.replace(/_/g, ' ')}
                     </span>
                   )}
                 </div>
-                <h4 className="text-base font-bold text-gray-900 mt-0.5">{activeTicket.subject}</h4>
-                <div className="flex items-center gap-4 text-xs text-gray-600 mt-1">
+                <h4 className="text-base font-bold text-[var(--text-primary)] mt-0.5">{activeTicket.subject}</h4>
+                <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)] mt-1">
                   {activeTicket.user_email && <span>Email: <a href={`mailto:${activeTicket.user_email}`} className="text-blue-600 underline font-medium">{activeTicket.user_email}</a></span>}
                   {activeTicket.user_phone && <span>Phone: <a href={`tel:${activeTicket.user_phone}`} className="text-emerald-700 underline font-medium">{activeTicket.user_phone}</a></span>}
                 </div>
@@ -3285,7 +3407,7 @@ export function SupportSection() {
                   disabled={updatingStatus}
                   value={activeTicket.status}
                   onChange={(e) => handleStatusChange(e.target.value)}
-                  className="text-xs border border-gray-200 rounded-xl px-2.5 py-1.5 bg-white font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                  className="premium-bezel text-xs px-2.5 py-1.5 font-bold text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
@@ -3295,28 +3417,28 @@ export function SupportSection() {
               </div>
             </div>
 
-            <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-              <div className="text-[10px] font-bold uppercase text-gray-400 mb-1">Customer Message / Query:</div>
-              <p className="text-xs text-gray-800 leading-relaxed whitespace-pre-wrap">{activeTicket.message}</p>
+            <div className="bg-[var(--bg-surface)] p-4 rounded-2xl border border-gray-100">
+              <div className="text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">Customer Message / Query:</div>
+              <p className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">{activeTicket.message}</p>
             </div>
 
             {/* Reply thread */}
             <div className="space-y-2.5 max-h-56 overflow-y-auto">
-              <div className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Responses ({activeTicket.replies.length})</div>
+              <div className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Responses ({activeTicket.replies.length})</div>
               {activeTicket.replies.length === 0 ? (
-                <p className="text-xs text-gray-400 italic">No responses recorded yet.</p>
+                <p className="text-xs text-[var(--text-muted)] italic">No responses recorded yet.</p>
               ) : (
                 activeTicket.replies.map((r: any) => (
                   <div
                     key={r.id}
                     className={`p-3 rounded-xl text-xs ${r.is_staff_reply
-                      ? 'bg-[#EAF5EB] text-[#171A17] ml-6 border border-[#2C6E35]/20'
-                      : 'bg-gray-100 text-gray-800 mr-6'
+                      ? 'bg-[var(--brand-light)] text-[#171A17] ml-6 border border-[var(--brand-primary)]/20'
+                      : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] mr-6'
                       }`}
                   >
                     <div className="flex items-center justify-between font-bold mb-1">
                       <span>{r.is_staff_reply ? 'UniEx Staff Desk' : 'Customer'}</span>
-                      <span className="text-[10px] font-normal text-gray-500">{new Date(r.created_at).toLocaleString('en-IN')}</span>
+                      <span className="text-[10px] font-normal text-[var(--text-muted)]">{new Date(r.created_at).toLocaleString('en-IN')}</span>
                     </div>
                     <p className="leading-relaxed">{r.message}</p>
                   </div>
@@ -3332,9 +3454,9 @@ export function SupportSection() {
 
             {/* Staff Reply Box */}
             {activeTicket.status === 'closed' ? (
-              <div className="pt-3 border-t border-gray-100 flex items-center justify-between p-3 bg-gray-50 rounded-xl text-xs text-gray-500">
+              <div className="pt-3 border-t border-gray-100 flex items-center justify-between p-3 bg-[var(--bg-surface)] rounded-xl text-xs text-[var(--text-muted)]">
                 <span className="font-medium">This ticket is marked as <strong>Closed</strong>.</span>
-                <span className="text-[11px] text-gray-400">Change status to &quot;Open&quot; or &quot;In Progress&quot; above to send more replies.</span>
+                <span className="text-[11px] text-[var(--text-muted)]">Change status to &quot;Open&quot; or &quot;In Progress&quot; above to send more replies.</span>
               </div>
             ) : (
               <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
@@ -3344,12 +3466,12 @@ export function SupportSection() {
                   value={staffReply}
                   onChange={(e) => setStaffReply(e.target.value)}
                   placeholder="Type response to customer…"
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-soft)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                 />
                 <button
                   type="submit"
                   disabled={sendingReply || !staffReply.trim()}
-                  className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
+                  className="bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Send size={14} />
                   <span>{sendingReply ? 'Sending…' : 'Send Reply'}</span>
@@ -3450,7 +3572,7 @@ export function PricingAdminSection() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={DollarSign}
         title="Pricing Configuration"
@@ -3469,34 +3591,34 @@ export function PricingAdminSection() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-gray-500">Loading pricing rules...</div>
+        <div className="p-8 text-center text-[var(--text-muted)]">Loading pricing rules...</div>
       ) : (
         <div className="grid lg:grid-cols-2 gap-6">
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-            <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
-              <Percent size={18} className="text-[#2C6E35]" /> Global Tax Defaults
+          <div className="premium-bezel p-6 space-y-4">
+            <h3 className="font-bold text-[var(--text-primary)] text-base border-b border-gray-100 pb-3 flex items-center gap-2">
+              <Percent size={18} className="text-[var(--brand-primary)]" /> Global Tax Defaults
             </h3>
 
             <form onSubmit={handleSaveConfig} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">GST Tax Rate (%)</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">GST Tax Rate (%)</label>
                   <input
                     type="number"
                     step="0.1"
                     value={gst}
                     onChange={e => setGst(Number(e.target.value))}
-                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Fuel Surcharge (%)</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Fuel Surcharge (%)</label>
                   <input
                     type="number"
                     step="0.1"
                     value={fuel}
                     onChange={e => setFuel(Number(e.target.value))}
-                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-semibold"
                   />
                 </div>
               </div>
@@ -3504,24 +3626,24 @@ export function PricingAdminSection() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold py-3 rounded-xl text-sm transition-all"
+                className="w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold py-3 rounded-xl text-sm transition-all"
               >
                 {saving ? 'Saving...' : 'Save Global Pricing Rules'}
               </button>
             </form>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+          <div className="premium-bezel p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
-                <Globe size={18} className="text-[#2C6E35]" /> Country Rate Overrides
+              <h3 className="font-bold text-[var(--text-primary)] text-base flex items-center gap-2">
+                <Globe size={18} className="text-[var(--brand-primary)]" /> Country Rate Overrides
               </h3>
               <input
                 type="text"
                 placeholder="Filter country..."
                 value={overrideSearch}
                 onChange={e => setOverrideSearch(e.target.value)}
-                className="px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium"
+                className="px-3 py-1 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg text-xs font-medium"
               />
             </div>
 
@@ -3531,7 +3653,7 @@ export function PricingAdminSection() {
                 placeholder="Country Name (e.g. United States)"
                 value={countryName}
                 onChange={e => setCountryName(e.target.value)}
-                className="flex-1 border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                className="flex-1 border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-semibold"
                 required
               />
               <input
@@ -3539,13 +3661,13 @@ export function PricingAdminSection() {
                 placeholder="Base Rate ₹/kg"
                 value={perKgRate}
                 onChange={e => setPerKgRate(Number(e.target.value))}
-                className="w-32 border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                className="w-32 border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
                 required
               />
               <button
                 type="submit"
                 disabled={addingOverride}
-                className="px-4 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold rounded-xl text-xs whitespace-nowrap"
+                className="px-4 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold rounded-xl text-xs whitespace-nowrap"
               >
                 {addingOverride ? 'Saving...' : '+ Set Rate'}
               </button>
@@ -3556,14 +3678,14 @@ export function PricingAdminSection() {
                 filteredOverrides.map(o => (
                   <div key={o.id} className="py-3 flex items-center justify-between group">
                     <div>
-                      <p className="font-bold text-sm text-gray-900">{o.country_name}</p>
-                      <p className="text-xs text-gray-500">{o.estimated_days}</p>
+                      <p className="font-bold text-sm text-[var(--text-primary)]">{o.country_name}</p>
+                      <p className="text-xs text-[var(--text-muted)]">{o.estimated_days}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="font-bold text-sm text-[#2C6E35]">₹{o.per_kg_rate} / kg</span>
+                      <span className="font-bold text-sm text-[var(--brand-primary)]">₹{o.per_kg_rate} / kg</span>
                       <button
                         onClick={() => handleDeleteOverride(o.id, o.country_name)}
-                        className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                        className="text-[var(--text-muted)] hover:text-red-600 transition-colors p-1"
                         title="Delete override"
                       >
                         <Trash2 size={14} />
@@ -3572,7 +3694,7 @@ export function PricingAdminSection() {
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-gray-400 py-6 text-center">
+                <p className="text-xs text-[var(--text-muted)] py-6 text-center">
                   {overrideSearch ? 'No matching country overrides found.' : 'No custom country rate overrides set.'}
                 </p>
               )}
@@ -3677,7 +3799,7 @@ export function CouponsAdminSection() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Tag}
         title="Coupons & Promo Codes"
@@ -3687,12 +3809,12 @@ export function CouponsAdminSection() {
 
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Coupons & Promo Codes Manager</h2>
-          <p className="text-xs text-gray-500 mt-1">Manage promotional discount codes for marketing campaigns and referral offers.</p>
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">Coupons & Promo Codes Manager</h2>
+          <p className="text-xs text-[var(--text-muted)] mt-1">Manage promotional discount codes for marketing campaigns and referral offers.</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
-          className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+          className="inline-flex items-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
         >
           <Plus size={16} /> Create Promo Code
         </button>
@@ -3705,15 +3827,15 @@ export function CouponsAdminSection() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-gray-500">Loading coupons...</div>
+        <div className="p-8 text-center text-[var(--text-muted)]">Loading coupons...</div>
       ) : coupons.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
-          <Tag size={32} className="mx-auto text-gray-300 mb-3" />
-          <h3 className="font-bold text-gray-900 text-base">No active promo codes</h3>
-          <p className="text-xs text-gray-500 mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
+        <div className="premium-bezel p-10 text-center">
+          <Tag size={32} className="mx-auto text-[var(--text-muted)] mb-3" />
+          <h3 className="font-bold text-[var(--text-primary)] text-base">No active promo codes</h3>
+          <p className="text-xs text-[var(--text-muted)] mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
           <button
             onClick={() => setShowModal(true)}
-            className="mt-4 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl"
+            className="mt-4 px-4 py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-xl"
           >
             Create first promo code
           </button>
@@ -3721,21 +3843,21 @@ export function CouponsAdminSection() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {coupons.map(c => (
-            <div key={c.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex flex-col justify-between">
+            <div key={c.id} className="premium-bezel p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono font-bold text-base text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-lg">
+                  <span className="font-mono font-bold text-base text-[var(--brand-primary)] bg-[var(--brand-light)] px-3 py-1 rounded-lg">
                     {c.code}
                   </span>
                   <button
                     onClick={() => handleToggleActive(c)}
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 text-green-700' : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'}`}
                   >
                     {c.is_active ? 'Active' : 'Disabled'}
                   </button>
                 </div>
-                {c.description && <p className="text-xs text-gray-600 mt-1">{c.description}</p>}
-                <div className="mt-3 text-xs space-y-1 text-gray-500">
+                {c.description && <p className="text-xs text-[var(--text-secondary)] mt-1">{c.description}</p>}
+                <div className="mt-3 text-xs space-y-1 text-[var(--text-muted)]">
                   <p><strong>Discount:</strong> {c.discount_type === 'percentage' ? `${c.discount_value}% OFF` : `₹${c.discount_value} OFF`}</p>
                   {c.min_order_amount > 0 && <p><strong>Min Order:</strong> ₹{c.min_order_amount}</p>}
                   {c.max_discount_amount && <p><strong>Max Cap:</strong> ₹{c.max_discount_amount}</p>}
@@ -3748,7 +3870,7 @@ export function CouponsAdminSection() {
                   <>
                     <button
                       onClick={() => setDeletingId(null)}
-                      className="text-xs text-gray-500 font-semibold hover:underline"
+                      className="text-xs text-[var(--text-muted)] font-semibold hover:underline"
                     >
                       Cancel
                     </button>
@@ -3775,51 +3897,51 @@ export function CouponsAdminSection() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
-            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+          <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
+            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-secondary)]">
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-gray-900 mb-1">Create Promo Code</h3>
-            <p className="text-xs text-gray-500 mb-5">Set discount terms for marketing campaigns.</p>
+            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-1">Create Promo Code</h3>
+            <p className="text-xs text-[var(--text-muted)] mb-5">Set discount terms for marketing campaigns.</p>
 
             <form onSubmit={handleCreateCoupon} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Coupon Code *</label>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Coupon Code *</label>
                 <input
                   type="text"
                   placeholder="e.g. UNIEX10 or FREESHIP"
                   value={code}
                   onChange={e => setCode(e.target.value.toUpperCase())}
-                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono font-bold"
+                  className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-mono font-bold"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Description</label>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Description</label>
                 <input
                   type="text"
                   placeholder="e.g. 10% discount for first booking"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
-                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm"
+                  className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Discount Type</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Discount Type</label>
                   <select
                     value={discountType}
                     onChange={e => setDiscountType(e.target.value as 'percentage' | 'flat')}
-                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm bg-white"
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm bg-[var(--bg-card)]"
                   >
                     <option value="percentage">Percentage (%)</option>
                     <option value="flat">Flat Amount (₹)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">
                     Value {discountType === 'percentage' ? '(%)' : '(₹)'} *
                   </label>
                   <input
@@ -3832,7 +3954,7 @@ export function CouponsAdminSection() {
                       const val = parseFloat(e.target.value);
                       setDiscountValue(isNaN(val) ? 0 : Math.max(0, val));
                     }}
-                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2 text-sm font-mono font-bold"
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2 text-sm font-mono font-bold"
                     required
                   />
                 </div>
@@ -3840,7 +3962,7 @@ export function CouponsAdminSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Min Order (₹)</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Min Order (₹)</label>
                   <input
                     type="number"
                     min="0"
@@ -3851,11 +3973,11 @@ export function CouponsAdminSection() {
                       const val = parseFloat(e.target.value);
                       setMinOrder(isNaN(val) ? 0 : Math.max(0, val));
                     }}
-                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Max Cap (₹)</label>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Max Cap (₹)</label>
                   <input
                     type="number"
                     min="0"
@@ -3870,7 +3992,7 @@ export function CouponsAdminSection() {
                         setMaxDiscount(isNaN(val) ? '' : Math.max(0, val));
                       }
                     }}
-                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
                   />
                 </div>
               </div>
@@ -3879,14 +4001,14 @@ export function CouponsAdminSection() {
                 <button
                   type="submit"
                   disabled={creating}
-                  className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold py-3 rounded-xl text-sm"
+                  className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold py-3 rounded-xl text-sm"
                 >
                   {creating ? 'Creating...' : 'Create Promo Code'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-3 bg-gray-100 text-gray-600 font-semibold text-sm rounded-xl"
+                  className="px-4 py-3 bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] font-semibold text-sm rounded-xl"
                 >
                   Cancel
                 </button>

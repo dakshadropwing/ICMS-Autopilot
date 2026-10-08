@@ -77,7 +77,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
         {/* Header */}
         <div className="flex items-start justify-between border-b border-gray-100 pb-5">
           <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-[#171A17] to-[#1A4A22] text-white flex items-center justify-center font-black text-xl shadow-md">
+            <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-[#171A17] to-[var(--brand-hover)] text-white flex items-center justify-center font-black text-xl shadow-md">
               {data?.customer.full_name?.charAt(0) || 'C'}
             </div>
             <div>
@@ -105,7 +105,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
 
         {loading ? (
           <div className="py-20 text-center">
-            <RefreshCw className="animate-spin mx-auto text-[#1A4A22]" size={28} />
+            <RefreshCw className="animate-spin mx-auto text-[var(--brand-hover)]" size={28} />
             <p className="text-xs text-gray-500 mt-2 font-semibold">Aggregating Customer 360 records...</p>
           </div>
         ) : data ? (
@@ -122,11 +122,11 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Lifetime Revenue</span>
-                <div className="text-xl font-black text-[#1A4A22] mt-0.5">₹{data.payments_summary.total_spent_inr.toLocaleString()}</div>
+                <div className="text-xl font-black text-[var(--brand-hover)] mt-0.5">₹{data.payments_summary.total_spent_inr.toLocaleString()}</div>
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Open Tickets</span>
-                <div className="text-xl font-black text-[var(--brand-dark,#1A4A22)] mt-0.5">
+                <div className="text-xl font-black text-[var(--brand-hover)] mt-0.5">
                   {data.support_tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed').length}
                 </div>
               </div>
@@ -150,7 +150,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                     activeTab === tab.id
-                      ? 'bg-[#1A4A22] text-white shadow-xs'
+                      ? 'bg-[var(--brand-hover)] text-white shadow-xs'
                       : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
                   }`}
                 >
@@ -187,11 +187,11 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
                     <h4 className="font-bold text-sm text-[#171A17] flex items-center gap-1.5">
-                      <MapPin size={15} className="text-[#2C6E35]" /> Saved Address Book
+                      <MapPin size={15} className="text-[var(--brand-primary)]" /> Saved Address Book
                     </h4>
                     <button
                       onClick={() => setActiveTab('addresses')}
-                      className="text-xs font-bold text-[#1A4A22] hover:underline"
+                      className="text-xs font-bold text-[var(--brand-hover)] hover:underline"
                     >
                       View All ({data.addresses?.length || 0})
                     </button>
@@ -201,7 +201,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                       {data.addresses.slice(0, 4).map((a) => (
                         <div key={a.id} className="p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-[#1A4A22] bg-[#EAF5EB] px-2 py-0.5 rounded-md text-[10px] uppercase">
+                            <span className="font-bold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2 py-0.5 rounded-md text-[10px] uppercase">
                               {a.label || 'Address'}
                             </span>
                             {a.is_default && (
@@ -227,7 +227,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-sm text-[#171A17] flex items-center gap-2">
-                    <MapPin size={16} className="text-[#2C6E35]" /> Customer Saved Addresses ({data.addresses?.length || 0})
+                    <MapPin size={16} className="text-[var(--brand-primary)]" /> Customer Saved Addresses ({data.addresses?.length || 0})
                   </h4>
                 </div>
 
@@ -239,7 +239,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                       return (
                         <div key={addr.id} className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-2 relative">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold px-2.5 py-1 rounded-full bg-[#EAF5EB] text-[#1A4A22] flex items-center gap-1.5 text-[11px]">
+                            <span className="font-bold px-2.5 py-1 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center gap-1.5 text-[11px]">
                               {labelLower.includes('home') ? <Home size={12} /> : labelLower.includes('office') ? <Briefcase size={12} /> : isOverseas ? <Globe size={12} /> : <MapPin size={12} />}
                               {addr.label || 'Saved Address'}
                             </span>
@@ -265,7 +265,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                             <div className="font-medium text-gray-500 mt-0.5">
                               {addr.city}{addr.state ? `, ${addr.state}` : ''} {addr.pincode ? `— ${addr.pincode}` : ''}
                             </div>
-                            <div className="font-bold text-[#1A4A22] text-[11px] mt-1">{addr.country || 'India'}</div>
+                            <div className="font-bold text-[var(--brand-hover)] text-[11px] mt-1">{addr.country || 'India'}</div>
                           </div>
                         </div>
                       );
@@ -290,7 +290,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <div className="text-gray-500 mt-0.5">Receiver: {s.receiver_name} · Destination: {s.receiver_country}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-[#1A4A22]">₹{s.total_price?.toLocaleString()}</div>
+                        <div className="font-bold text-sm text-[var(--brand-hover)]">₹{s.total_price?.toLocaleString()}</div>
                         <span className="px-2 py-0.5 bg-white rounded font-bold text-[10px] uppercase border border-gray-200 mt-1 inline-block">
                           {s.status}
                         </span>
@@ -313,8 +313,8 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <div className="text-gray-500 mt-0.5">Destination: {q.destination_country}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-[#1A4A22]">₹{q.final_total?.toLocaleString()}</div>
-                        <span className="px-2 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded font-bold text-[10px] uppercase mt-1 inline-block">
+                        <div className="font-bold text-sm text-[var(--brand-hover)]">₹{q.final_total?.toLocaleString()}</div>
+                        <span className="px-2 py-0.5 bg-[var(--brand-light)] text-[var(--brand-hover)] rounded font-bold text-[10px] uppercase mt-1 inline-block">
                           {q.status}
                         </span>
                       </div>
@@ -330,7 +330,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-sm text-[#171A17] flex items-center gap-2">
-                    <ShieldCheck size={16} className="text-[#2C6E35]" /> KYC Verification Records ({data.kyc_documents.length})
+                    <ShieldCheck size={16} className="text-[var(--brand-primary)]" /> KYC Verification Records ({data.kyc_documents.length})
                   </h4>
                 </div>
 
@@ -347,7 +347,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <div key={doc.id} className="p-4 bg-gray-50 rounded-2xl border border-gray-200 text-xs space-y-3 relative flex flex-col justify-between">
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
-                              <span className="font-extrabold uppercase text-[11px] text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-lg">
+                              <span className="font-extrabold uppercase text-[11px] text-[var(--brand-hover)] bg-[var(--brand-light)] px-2.5 py-1 rounded-lg">
                                 {docType.replace(/_/g, ' ')}
                               </span>
                               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
@@ -377,15 +377,15 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                               <button
                                 type="button"
                                 onClick={() => setPreviewDoc({ url: fileUrl, name: doc.file_name || docType, isPdf })}
-                                className="flex-1 inline-flex items-center justify-center gap-1 bg-white border border-gray-200 hover:bg-gray-100 text-gray-800 font-bold py-1.5 px-3 rounded-xl transition-colors cursor-pointer"
+                                className="premium-bezel flex-1 inline-flex items-center justify-center gap-1 hover:bg-gray-100 text-gray-800 font-bold py-1.5 px-3 transition-colors cursor-pointer"
                               >
-                                <Eye size={12} className="text-[#1A4A22]" /> Quick Preview
+                                <Eye size={12} className="text-[var(--brand-hover)]" /> Quick Preview
                               </button>
                               <a
                                 href={fileUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-600 hover:text-black rounded-xl"
+                                className="premium-bezel p-1.5 hover:bg-gray-100 text-gray-600 hover:text-black"
                                 title="Open in new tab"
                               >
                                 <ExternalLink size={13} />
@@ -410,10 +410,10 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                 {data.crm_activities.length > 0 ? (
                   data.crm_activities.map((act) => (
                     <div key={act.id} className="p-4 bg-gray-50 rounded-xl border border-gray-100 text-xs flex items-start gap-3">
-                      <Activity size={16} className="text-[#1A4A22] shrink-0 mt-0.5" />
+                      <Activity size={16} className="text-[var(--brand-hover)] shrink-0 mt-0.5" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold uppercase text-[10px] text-[#1A4A22] bg-[#EAF5EB] px-2 py-0.5 rounded">
+                          <span className="font-bold uppercase text-[10px] text-[var(--brand-hover)] bg-[var(--brand-light)] px-2 py-0.5 rounded">
                             {act.activity_type}
                           </span>
                           <span className="text-gray-400 text-[10px]">{act.created_at ? new Date(act.created_at).toLocaleString() : ''}</span>
@@ -453,7 +453,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-3 relative pl-4 before:absolute before:left-1 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200">
                 {data.timeline.map((event, idx) => (
                   <div key={idx} className="relative pl-6">
-                    <div className="absolute left-0 top-1 w-2.5 h-2.5 rounded-full bg-[#1A4A22] border-2 border-white shadow-xs" />
+                    <div className="absolute left-0 top-1 w-2.5 h-2.5 rounded-full bg-[var(--brand-hover)] border-2 border-white shadow-xs" />
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs">
                       <div className="flex justify-between items-center text-gray-400 mb-0.5">
                         <span className="font-bold text-gray-700">{event.title}</span>
@@ -478,7 +478,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <span className="text-gray-500 ml-2">{rule.zone ? `Zone: ${rule.zone}` : 'All Zones'}</span>
                       </div>
                       <div className="flex items-center space-x-4">
-                        {rule.margin_override_percentage !== null && <span className="font-semibold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
+                        {rule.margin_override_percentage !== null && <span className="font-semibold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
                         {rule.discount_percentage !== null && <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Discount: {rule.discount_percentage}%</span>}
                         <button onClick={async () => {
                           await pricingAdminApi.deleteCustomerPricingRule(customerId, rule.id);
@@ -529,7 +529,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
         {/* Quick KYC Document Preview Modal */}
         {previewDoc && (
           <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-gray-200">
+            <div className="premium-bezel w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/80">
                 <div className="min-w-0">
                   <h4 className="font-bold text-sm text-gray-900 truncate">{previewDoc.name}</h4>
@@ -540,14 +540,14 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                     href={previewDoc.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl"
+                    className="premium-bezel p-1.5 hover:bg-gray-100 text-gray-700"
                     title="Open in new tab"
                   >
                     <ExternalLink size={14} />
                   </a>
                   <button
                     onClick={() => setPreviewDoc(null)}
-                    className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-500 hover:text-black rounded-xl"
+                    className="premium-bezel p-1.5 hover:bg-gray-100 text-gray-500 hover:text-black"
                   >
                     <X size={16} />
                   </button>
@@ -559,7 +559,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   <iframe
                     src={`${previewDoc.url}#view=FitH&toolbar=0`}
                     title={previewDoc.name}
-                    className="w-full h-[60vh] rounded-xl bg-white border border-gray-200 shadow-sm"
+                    className="premium-bezel w-full h-[60vh]"
                   />
                 ) : (
                   <img

@@ -1,5 +1,11 @@
-'use client';
+import { Suspense } from "react";
+import QuotationsSection from "../../components/crm/QuotationsSection";
+import { QuotationsSkeleton } from "../../components/crm/QuotationsWorkspace";
 
-import QuotationsSection from '../../components/crm/QuotationsSection';
-
-export default function Page() { return <QuotationsSection />; }
+export default function Page() {
+  return (
+    <Suspense fallback={<QuotationsSkeleton />}>
+      <QuotationsSection />
+    </Suspense>
+  );
+}

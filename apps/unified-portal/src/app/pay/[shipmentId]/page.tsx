@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
 import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
@@ -19,6 +19,8 @@ declare global {
 export default function PaymentPage() {
   const { shipmentId } = useParams<{ shipmentId: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const walletDebitFailed = searchParams.get('wallet_failed') === '1';
 
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
   const [loading, setLoading] = useState(true);
@@ -187,7 +189,7 @@ export default function PaymentPage() {
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-10 h-10 text-green-600" />
         </div>
-        <h2 className="text-2xl font-bold text-ink mb-2">Payment Successful!</h2>
+        <h2 className="text-2xl font-medium text-ink mb-2">Payment Successful!</h2>
         <p className="text-ink-soft">Redirecting to your booking confirmation...</p>
       </motion.div>
     </div>
@@ -203,11 +205,11 @@ export default function PaymentPage() {
         <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
           <XCircle className="w-10 h-10 text-red-600" />
         </div>
-        <h2 className="text-2xl font-bold text-ink mb-2">Payment Failed</h2>
+        <h2 className="text-2xl font-medium text-ink mb-2">Payment Failed</h2>
         <p className="text-ink-soft mb-6 break-words">{errorMsg || 'Something went wrong. Please try again.'}</p>
         <button
           onClick={() => setStatus('idle')}
-          className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white font-bold py-3 px-8 rounded-xl transition"
+          className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white font-medium py-3 px-8 rounded-xl transition"
         >
           Try Again
         </button>
@@ -230,7 +232,7 @@ export default function PaymentPage() {
           <div className="bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] px-8 py-6 text-white">
             <div className="flex items-center gap-3 mb-2">
               <CreditCard className="w-6 h-6" />
-              <h1 className="text-xl font-bold">Complete Payment</h1>
+              <h1 className="text-xl font-medium">Complete Payment</h1>
             </div>
             <p className="text-emerald-300 text-sm">Secure payment powered by Razorpay</p>
           </div>
@@ -239,29 +241,35 @@ export default function PaymentPage() {
             {/* Shipment summary */}
             {shipment && (
               <div className="bg-slate-50 rounded-2xl p-5 mb-6 border border-slate-200">
-                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Booking Summary</h3>
+                <h3 className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Booking Summary</h3>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm text-slate-600">Air Waybill (AWB) #</span>
-                  <span className="text-sm font-bold text-slate-900">{shipment.awb_number || shipment.booking_number}</span>
+                  <span className="text-sm font-medium text-slate-900">{shipment.awb_number || shipment.booking_number}</span>
                 </div>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm text-slate-600">Courier</span>
-                  <span className="text-sm font-bold text-slate-900">{shipment.courier_name || 'TBD'}</span>
+                  <span className="text-sm font-medium text-slate-900">{shipment.courier_name || 'TBD'}</span>
                 </div>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm text-slate-600">Destination</span>
-                  <span className="text-sm font-bold text-slate-900">{shipment.receiver_country}</span>
+                  <span className="text-sm font-medium text-slate-900">{shipment.receiver_country}</span>
                 </div>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm text-slate-600">Weight</span>
-                  <span className="text-sm font-bold text-slate-900">{shipment.chargeable_weight || shipment.actual_weight} kg</span>
+                  <span className="text-sm font-medium text-slate-900">{shipment.chargeable_weight || shipment.actual_weight} kg</span>
                 </div>
                 <div className="border-t border-slate-200 mt-3 pt-3 flex justify-between items-center">
-                  <span className="text-sm font-semibold text-slate-700">Total Amount</span>
-                  <span className="text-xl font-black text-[var(--brand-dark)]">
+                  <span className="text-sm font-medium text-slate-700">Total Amount</span>
+                  <span className="text-xl font-semibold text-[var(--brand-dark)]">
                     ₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {walletDebitFailed && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 mb-5 text-sm">
+                We couldn&apos;t apply your wallet balance to this booking, so the full amount is due below. Your wallet balance is unchanged.
               </div>
             )}
 
@@ -276,7 +284,7 @@ export default function PaymentPage() {
             <button
               onClick={handlePay}
               disabled={paying || !shipment}
-              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-bold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-emerald-900/30 cursor-pointer"
+              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-medium py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-emerald-900/30 cursor-pointer"
             >
               {paying ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>
@@ -295,7 +303,7 @@ export default function PaymentPage() {
         </motion.div>
 
         {/* Back link */}
-        <p className="text-center mt-4 text-slate-300 text-sm font-medium">
+        <p className="text-center mt-4 text-slate-300 text-sm font-normal">
           <a href="/dashboard" className="hover:text-white transition">← Back to Dashboard</a>
         </p>
       </div>

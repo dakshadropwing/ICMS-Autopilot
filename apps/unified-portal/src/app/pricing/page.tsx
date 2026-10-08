@@ -49,13 +49,7 @@ function parseMinDays(estimate: string): number {
   return match ? parseInt(match[0], 10) : 999;
 }
 
-const CATEGORIES = [
-  { id: 'documents', label: 'Documents', desc: 'Passports, legal papers, certificates' },
-  { id: 'clothing', label: 'Apparel & Garments', desc: 'Textiles, fashion items, fabrics' },
-  { id: 'parcel', label: 'General Parcel', desc: 'Books, personal items, household gifts' },
-  { id: 'electronics', label: 'Electronics & Spares', desc: 'Gadgets, circuit boards, components' },
-  { id: 'other', label: 'Commercial Cargo', desc: 'B2B export samples, trade consignments' },
-];
+
 
 const WEIGHT_PRESETS = ['0.5', '1.0', '2.0', '5.0', '10.0', '20.0'];
 
@@ -98,6 +92,24 @@ export default function PricingPage() {
   const [results, setResults] = useState<CourierOption[] | null>(null);
   const [sortFilter, setSortFilter] = useState<'cheapest' | 'fastest' | 'all'>('cheapest');
   const [carrierFilter, setCarrierFilter] = useState<string>('all');
+
+  // Dynamic Categories
+  const [categories, setCategories] = useState<{code: string, label: string, desc?: string}[]>([]);
+  useEffect(() => {
+    fetch('/api/package-categories?active_only=true')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+          // Set default to the first dynamic category if the current default ('documents') isn't in there
+          setForm(prev => ({
+            ...prev,
+            category: prev.category === 'documents' ? data[0].label : prev.category
+          }));
+        }
+      })
+      .catch(console.error);
+  }, []);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [showGoogleMap, setShowGoogleMap] = useState(false);
   const [expandedDetailsIdx, setExpandedDetailsIdx] = useState<number | null>(null);
@@ -425,13 +437,13 @@ export default function PricingPage() {
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 shadow-sm">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)] animate-pulse" aria-hidden="true" />
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white">Live Courier Fare Engine</span>
+              <span className="text-[11px] font-medium uppercase tracking-widest text-white">Live Courier Fare Engine</span>
             </motion.div>
             <motion.h1 variants={staggerItem} className="h1-hero mb-4 text-white">
               Compare &amp; Book Express Air Cargo <br className="hidden sm:block" />
               <span className="gradient-text-accent">with Full Route Transparency</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="mx-auto max-w-2xl text-base font-medium leading-relaxed text-white/90 md:text-lg">
+            <motion.p variants={staggerItem} className="mx-auto max-w-2xl text-base font-normal leading-relaxed text-white/90 md:text-lg">
               Live carrier fares from DHL, FedEx, UPS, Aramex and Atlantic. All quotes include free doorstep pickup, export paperwork guidance, and 18% GST.
             </motion.p>
           </motion.div>
@@ -443,7 +455,7 @@ export default function PricingPage() {
         <div className="mx-auto max-w-6xl">
           <motion.div
             variants={fadeUp} initial="hidden" animate="show"
-            className="rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.20)] sm:p-8 md:p-10"
+            className="rounded-none border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.20)] sm:p-8 md:p-10"
           >
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
 
@@ -455,11 +467,11 @@ export default function PricingPage() {
                       <Plane size={22} className="text-brand rotate-45" strokeWidth={2.5} />
                     </div>
                     <div>
-                      <h2 className="text-lg font-black text-ink">Trip &amp; Parcel Specs</h2>
-                      <p className="text-xs font-semibold text-ink-muted">MakeMyTrip-style air express search</p>
+                      <h2 className="text-lg font-semibold text-ink">Trip &amp; Parcel Specs</h2>
+                      <p className="text-xs font-medium text-ink-muted">MakeMyTrip-style air express search</p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-brand uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-medium text-brand uppercase tracking-wider">
                     <CheckCircle2 size={12} /> 220+ Countries
                   </span>
                 </div>
@@ -469,14 +481,14 @@ export default function PricingPage() {
                   {/* 1. Origin (From) Card */}
                   <div className="rounded-2xl border border-gray-100 bg-[#F9FBF9] p-4 transition-all hover:border-brand/30">
                     <div className="mb-2 flex items-center justify-between">
-                      <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                      <label className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-soft">
                         <span className="text-sm">🇮🇳</span> FROM (Pickup in India)
                       </label>
                       <button
                         type="button"
                         onClick={handleDetectGps}
                         disabled={isDetectingGps}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-brand hover:text-brand-dark transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-[10px] font-medium text-brand hover:text-brand-dark transition-colors disabled:opacity-50"
                         title="Optional GPS auto-detection (manual entry always supported)"
                       >
                         {isDetectingGps ? (
@@ -494,23 +506,23 @@ export default function PricingPage() {
                         value={originPincode}
                         onChange={e => setOriginPincode(e.target.value.replace(/\D/g, ''))}
                         placeholder="Enter 6-digit Indian PIN Code (e.g. 600032)"
-                        className="w-full rounded-xl border border-hairline bg-white px-3.5 py-2.5 text-sm font-bold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                        className="w-full rounded-xl border border-hairline bg-white px-3.5 py-2.5 text-sm font-medium text-ink shadow-sm transition-all placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                       />
                       <MapPin size={16} className="absolute right-3 top-3 text-gray-400" />
                     </div>
 
                     {originCity && (
-                      <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                      <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                         <Check size={14} className="text-brand shrink-0" />
                         <span>Pickup Hub: <strong>{originCity}</strong></span>
                       </div>
                     )}
 
                     {originError && (
-                      <p className="mt-1.5 text-xs font-semibold text-amber-700">{originError}</p>
+                      <p className="mt-1.5 text-xs font-medium text-amber-700">{originError}</p>
                     )}
                     {originMsg && !originError && (
-                      <p className="mt-1.5 text-[11px] font-medium text-ink-muted">{originMsg}</p>
+                      <p className="mt-1.5 text-[11px] font-normal text-ink-muted">{originMsg}</p>
                     )}
                     <p className="mt-1 text-[10px] text-ink-muted">
                       Doorstep pickup is available across all Indian postal circles at ₹0 extra fee.
@@ -519,7 +531,7 @@ export default function PricingPage() {
 
                   {/* 2. Destination (To) Card */}
                   <div className="rounded-2xl border border-gray-100 bg-[#F9FBF9] p-4 transition-all hover:border-brand/30">
-                    <label className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                    <label className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-soft">
                       <Globe size={14} className="text-brand" /> TO (Destination Country) *
                     </label>
                     <input
@@ -527,14 +539,14 @@ export default function PricingPage() {
                       value={form.destination_country}
                       onChange={e => set('destination_country', e.target.value)}
                       placeholder="e.g. United States, United Kingdom, Canada..."
-                      className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm font-bold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:outline-none focus:ring-4 ${
+                      className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm font-medium text-ink shadow-sm transition-all placeholder:text-gray-400 focus:outline-none focus:ring-4 ${
                         fieldErrors.destination_country
                           ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
                           : 'border-hairline focus:border-brand focus:ring-brand-light'
                       }`}
                     />
                     {fieldErrors.destination_country && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-600">{fieldErrors.destination_country}</p>
+                      <p className="mt-1.5 text-xs font-medium text-red-600">{fieldErrors.destination_country}</p>
                     )}
 
                     {/* Quick Country Pills */}
@@ -544,7 +556,7 @@ export default function PricingPage() {
                           key={country}
                           type="button"
                           onClick={() => set('destination_country', country)}
-                          className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-sm transition-all ${
+                          className={`rounded-lg border px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider shadow-sm transition-all ${
                             form.destination_country === country
                               ? 'border-brand bg-brand text-white'
                               : 'border-gray-200 bg-white text-ink-soft hover:border-brand/50 hover:text-brand'
@@ -557,7 +569,7 @@ export default function PricingPage() {
 
                     {/* Optional Destination Postal / ZIP Code */}
                     <div className="mt-3">
-                      <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                      <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                         Destination Postal / ZIP Code <span className="font-normal normal-case">(optional for remote surcharge verification)</span>
                       </label>
                       <input
@@ -565,17 +577,17 @@ export default function PricingPage() {
                         value={destPostal}
                         onChange={e => setDestPostal(e.target.value)}
                         placeholder="e.g. 90210, SW1A 1AA, M5V 2T6"
-                        className="w-full rounded-xl border border-hairline bg-white px-3 py-2 text-xs font-semibold text-ink placeholder:text-gray-400 focus:border-brand focus:outline-none"
+                        className="w-full rounded-xl border border-hairline bg-white px-3 py-2 text-xs font-medium text-ink placeholder:text-gray-400 focus:border-brand focus:outline-none"
                       />
                       {destPostalError && (
-                        <p className="mt-1 text-[11px] font-medium text-amber-700">{destPostalError}</p>
+                        <p className="mt-1 text-[11px] font-normal text-amber-700">{destPostalError}</p>
                       )}
                     </div>
                   </div>
 
                   {/* 3. Weight & Category */}
                   <div>
-                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                    <label className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">
                       Actual Weight (kg) *
                     </label>
                     <div className="flex gap-2">
@@ -587,7 +599,7 @@ export default function PricingPage() {
                         value={form.actual_weight}
                         onChange={e => set('actual_weight', e.target.value)}
                         placeholder="e.g. 1.0"
-                        className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-2.5 text-sm font-bold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
+                        className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-2.5 text-sm font-medium text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
                           fieldErrors.actual_weight
                             ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
                             : 'border-hairline focus:border-brand focus:ring-brand-light'
@@ -595,7 +607,7 @@ export default function PricingPage() {
                       />
                     </div>
                     {fieldErrors.actual_weight && (
-                      <p className="mt-1 text-xs font-semibold text-red-600">{fieldErrors.actual_weight}</p>
+                      <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.actual_weight}</p>
                     )}
 
                     {/* Quick Weight Presets */}
@@ -605,9 +617,9 @@ export default function PricingPage() {
                           key={w}
                           type="button"
                           onClick={() => set('actual_weight', w)}
-                          className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold shadow-sm transition-all ${
+                          className={`rounded-lg border px-2.5 py-1 text-[10px] font-medium shadow-sm transition-all ${
                             form.actual_weight === w
-                              ? 'border-brand bg-brand-light text-brand font-black'
+                              ? 'border-brand bg-brand-light text-brand font-semibold'
                               : 'border-gray-200 bg-white text-ink-muted hover:border-gray-300'
                           }`}
                         >
@@ -619,20 +631,20 @@ export default function PricingPage() {
 
                   {/* 4. Shipment Category */}
                   <div>
-                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Shipment Category</label>
+                    <label className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Shipment Category</label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {CATEGORIES.map(c => (
+                      {categories.map(c => (
                         <button
-                          key={c.id}
+                          key={c.code}
                           type="button"
-                          onClick={() => set('category', c.id)}
+                          onClick={() => set('category', c.label)}
                           className={`rounded-xl border p-2 text-left shadow-sm transition-all ${
-                            form.category === c.id
+                            form.category === c.label
                               ? 'border-brand bg-brand-light/60 text-brand ring-1 ring-brand'
                               : 'border-gray-200 bg-white text-ink-soft hover:border-brand/40'
                           }`}
                         >
-                          <div className="text-xs font-bold">{c.label}</div>
+                          <div className="text-xs font-medium">{c.label}</div>
                           <div className="text-[10px] text-ink-muted line-clamp-1">{c.desc}</div>
                         </button>
                       ))}
@@ -641,8 +653,8 @@ export default function PricingPage() {
 
                   {/* 5. Package Dimensions (Volumetric preview) */}
                   <div>
-                    <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">
-                      Dimensions (cm) <span className="ml-1 font-medium normal-case tracking-normal text-ink-muted">— optional for volumetric check</span>
+                    <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">
+                      Dimensions (cm) <span className="ml-1 font-normal normal-case tracking-normal text-ink-muted">— optional for volumetric check</span>
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {(['length', 'width', 'height'] as const).map(dim => (
@@ -654,12 +666,12 @@ export default function PricingPage() {
                           value={form[dim]}
                           onChange={e => set(dim, e.target.value)}
                           placeholder={dim.charAt(0).toUpperCase() + dim.slice(1)}
-                          className="w-full rounded-xl border border-hairline bg-[#F9FBF9] px-3 py-2 text-xs font-semibold text-ink placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-light"
+                          className="w-full rounded-xl border border-hairline bg-[#F9FBF9] px-3 py-2 text-xs font-medium text-ink placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-light"
                         />
                       ))}
                     </div>
                     {volumetricWeight !== null && (
-                      <div className="mt-2 flex items-start gap-2 rounded-lg bg-brand-light/60 px-3 py-2 text-xs font-semibold text-ink-soft">
+                      <div className="mt-2 flex items-start gap-2 rounded-lg bg-brand-light/60 px-3 py-2 text-xs font-medium text-ink-soft">
                         <Info size={13} className="mt-0.5 shrink-0 text-brand" />
                         <span>
                           Volumetric weight: <strong className="text-ink">{volumetricWeight} kg</strong>.
@@ -676,7 +688,7 @@ export default function PricingPage() {
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
                     disabled={loading}
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-bold text-white shadow-[var(--shadow-glow-brand)] transition-all hover:bg-brand-dark disabled:opacity-60"
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-all hover:bg-brand-dark disabled:opacity-60"
                   >
                     {loading ? (
                       <><Loader2 size={18} className="animate-spin" /> Calculating Live Tariffs…</>
@@ -699,14 +711,14 @@ export default function PricingPage() {
                     <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-gray-100 bg-[#F9FBF9] shadow-sm">
                       <Plane size={32} className="text-gray-300 rotate-45" strokeWidth={2} />
                     </div>
-                    <h3 className="mb-2 text-xl font-bold text-ink">Ready to Compare Fares</h3>
-                    <p className="max-w-sm text-sm font-medium text-ink-soft">
+                    <h3 className="mb-2 text-xl font-medium text-ink">Ready to Compare Fares</h3>
+                    <p className="max-w-sm text-sm font-normal text-ink-soft">
                       Enter your destination country and weight on the left to instantly query real-time rate cards from DHL, FedEx, UPS, Aramex, and Atlantic.
                     </p>
 
                     {recentSearches.length > 0 && (
                       <div className="mt-8 w-full max-w-sm">
-                        <p className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                        <p className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                           <History size={13} /> Recent searches
                         </p>
                         <div className="flex flex-wrap justify-center gap-2">
@@ -715,7 +727,7 @@ export default function PricingPage() {
                               key={i}
                               type="button"
                               onClick={() => rerunRecent(s)}
-                              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-ink-soft shadow-sm transition-all hover:border-brand hover:text-brand"
+                              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-ink-soft shadow-sm transition-all hover:border-brand hover:text-brand"
                             >
                               {s.destination_country} · {s.actual_weight}kg
                             </button>
@@ -731,7 +743,7 @@ export default function PricingPage() {
                   <div className="flex flex-1 flex-col items-center justify-center gap-6 py-12 text-center lg:py-0">
                     <div className="h-16 w-16 animate-spin rounded-full border-4 border-brand border-t-transparent shadow-lg" />
                     <div>
-                      <div className="animate-pulse text-base font-black text-ink">Querying Live Carrier Rate Cards…</div>
+                      <div className="animate-pulse text-base font-semibold text-ink">Querying Live Carrier Rate Cards…</div>
                       <div className="mt-1 text-xs text-ink-muted">Filtering surcharges, remote areas &amp; 18% GST</div>
                     </div>
                   </div>
@@ -742,8 +754,8 @@ export default function PricingPage() {
                   <motion.div variants={fadeUp} initial="hidden" animate="show" className="mt-5 flex items-start gap-4 rounded-2xl border-2 border-red-200 bg-red-50 p-6 text-sm text-red-800">
                     <AlertCircle size={24} className="mt-0.5 shrink-0 text-red-600" />
                     <div>
-                      <div className="mb-1 text-base font-bold">Could not fetch rates</div>
-                      <div className="font-medium text-red-700">{error}</div>
+                      <div className="mb-1 text-base font-medium">Could not fetch rates</div>
+                      <div className="font-normal text-red-700">{error}</div>
                     </div>
                   </motion.div>
                 )}
@@ -756,11 +768,11 @@ export default function PricingPage() {
                     <div className="rounded-2xl border border-gray-100 bg-[#F9FBF9] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-ink uppercase tracking-wide">
+                          <span className="text-xs font-semibold text-ink uppercase tracking-wide">
                             {originCity ? originCity : originPincode ? `PIN ${originPincode}, IN` : 'India'}
                           </span>
-                          <span className="text-xs text-brand font-bold">➔</span>
-                          <span className="text-xs font-black text-ink uppercase tracking-wide">
+                          <span className="text-xs text-brand font-medium">➔</span>
+                          <span className="text-xs font-semibold text-ink uppercase tracking-wide">
                             {form.destination_country}
                           </span>
                         </div>
@@ -768,7 +780,7 @@ export default function PricingPage() {
                           <button
                             type="button"
                             onClick={() => setShowGoogleMap(!showGoogleMap)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-medium border transition-colors ${
                               showGoogleMap ? 'bg-brand text-white border-brand' : 'bg-white text-ink-soft border-gray-200 hover:border-brand/50'
                             }`}
                           >
@@ -777,14 +789,14 @@ export default function PricingPage() {
                           <button
                             type="button"
                             onClick={() => setCompareModalOpen(true)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white text-brand border border-brand/30 hover:bg-brand-light transition-colors shadow-sm"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-medium bg-white text-brand border border-brand/30 hover:bg-brand-light transition-colors shadow-sm"
                           >
                             <Scale size={11} /> Compare Carriers
                           </button>
-                          <div className="text-[11px] font-bold text-ink-soft">
+                          <div className="text-[11px] font-medium text-ink-soft">
                             Chargeable: <strong className="text-ink">{results[0]?.chargeable_weight} kg</strong>
                             {results[0]?.volumetric_weight > results[0]?.actual_weight && (
-                              <span className="ml-1.5 rounded bg-brand-light px-2 py-0.5 text-[9px] uppercase tracking-wider text-brand font-bold">Volumetric</span>
+                              <span className="ml-1.5 rounded bg-brand-light px-2 py-0.5 text-[9px] uppercase tracking-wider text-brand font-medium">Volumetric</span>
                             )}
                           </div>
                         </div>
@@ -794,7 +806,7 @@ export default function PricingPage() {
                       {showGoogleMap && (
                         <div className="mt-3 p-3.5 rounded-xl border border-gray-200 bg-white space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                            <div className="flex items-center gap-1.5 text-xs font-medium text-ink">
                               <MapPin size={14} className="text-brand" />
                               <span>Live Route: <strong>{originCity || (originPincode ? `PIN ${originPincode}` : 'India Hub')}</strong> ➔ <strong>{form.destination_country}</strong></span>
                             </div>
@@ -802,7 +814,7 @@ export default function PricingPage() {
                               href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCity || originPincode || 'India')}&destination=${encodeURIComponent(form.destination_country)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-brand hover:underline"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline"
                             >
                               Open in Google Maps <ExternalLink size={11} />
                             </a>
@@ -819,7 +831,7 @@ export default function PricingPage() {
                               )}&t=&z=3&ie=UTF8&iwloc=&output=embed`}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[11px] font-medium text-ink-muted">
+                          <div className="flex items-center justify-between text-[11px] font-normal text-ink-muted">
                             <span>Origin: {originCity ? originCity : originPincode ? `PIN ${originPincode}` : 'India (Airport Hub)'}</span>
                             <span>Destination: {form.destination_country} {destPostal ? `(${destPostal})` : ''}</span>
                           </div>
@@ -828,10 +840,10 @@ export default function PricingPage() {
 
                       {/* Sort Tabs & Carrier Filter (MakeMyTrip Style) */}
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                           {processedResults.length} of {results.length} Available Option{results.length > 1 ? 's' : ''}
                         </span>
-                        <div className="flex rounded-xl bg-white p-1 border border-gray-200 shadow-sm text-xs font-bold">
+                        <div className="flex rounded-xl bg-white p-1 border border-gray-200 shadow-sm text-xs font-medium">
                           <button
                             type="button"
                             onClick={() => setSortFilter('cheapest')}
@@ -865,13 +877,13 @@ export default function PricingPage() {
                       {/* Carrier Filter Pills */}
                       {availableCarriers.length > 1 && (
                         <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mr-1">Carrier:</span>
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-ink-muted mr-1">Carrier:</span>
                           {availableCarriers.map(carrier => (
                             <button
                               key={carrier}
                               type="button"
                               onClick={() => setCarrierFilter(carrier)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
                                 carrierFilter.toLowerCase() === carrier.toLowerCase()
                                   ? 'bg-brand text-white shadow-sm'
                                   : 'bg-white border border-gray-200 text-ink-soft hover:border-brand/40'
@@ -902,12 +914,12 @@ export default function PricingPage() {
                           >
                             {/* MakeMyTrip Deal Badges */}
                             {isCheapest && (
-                              <div className="badge-deal absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl px-3 py-1 text-[10px] font-bold uppercase tracking-wider">
+                              <div className="badge-deal absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl px-3 py-1 text-[10px] font-medium uppercase tracking-wider">
                                 <BadgeCheck size={12} /> Best Value · Lowest Fare
                               </div>
                             )}
                             {isFastest && (
-                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl bg-amber-500 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl bg-amber-500 px-3 py-1 text-[10px] font-medium uppercase tracking-wider text-white">
                                 <Zap size={12} /> Fastest Express Transit
                               </div>
                             )}
@@ -918,12 +930,12 @@ export default function PricingPage() {
                                 <CourierLogo name={opt.courier_name} size={42} />
                                 <div>
                                   <div className="flex items-center gap-2">
-                                    <h4 className="text-base font-black text-ink">{opt.courier_name}</h4>
-                                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-700 uppercase tracking-wider">
+                                    <h4 className="text-base font-semibold text-ink">{opt.courier_name}</h4>
+                                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700 uppercase tracking-wider">
                                       {opt.service_name}
                                     </span>
                                   </div>
-                                  <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                                  <div className="mt-1 flex items-center gap-1.5 text-xs font-medium text-ink-muted">
                                     <Clock size={13} className="text-brand" />
                                     <span>Transit: <strong className="text-ink">{opt.estimated_days}</strong></span>
                                   </div>
@@ -932,11 +944,11 @@ export default function PricingPage() {
 
                               {/* Price Display */}
                               <div className="text-right">
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">All-inclusive Fare</div>
-                                <div className="text-2xl font-black text-ink">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">All-inclusive Fare</div>
+                                <div className="text-2xl font-semibold text-ink">
                                   ₹{opt.total.toLocaleString('en-IN')}
                                 </div>
-                                <div className="text-[10px] font-medium text-emerald-700">
+                                <div className="text-[10px] font-normal text-emerald-700">
                                   Includes 18% GST &amp; FSC
                                 </div>
                               </div>
@@ -944,7 +956,7 @@ export default function PricingPage() {
 
                             {/* Center Route Diagram (Flight style) */}
                             <div className="my-4 rounded-xl bg-[#F9FBF9] p-3 border border-gray-100">
-                              <div className="flex items-center justify-between text-xs font-bold text-ink">
+                              <div className="flex items-center justify-between text-xs font-medium text-ink">
                                 <div className="flex items-center gap-1.5">
                                   <span>🇮🇳</span>
                                   <span className="truncate max-w-[130px] sm:max-w-none">
@@ -964,7 +976,7 @@ export default function PricingPage() {
                                 </div>
                               </div>
 
-                              <div className="mt-2.5 grid grid-cols-2 gap-1 text-[11px] font-medium text-ink-soft sm:grid-cols-4">
+                              <div className="mt-2.5 grid grid-cols-2 gap-1 text-[11px] font-normal text-ink-soft sm:grid-cols-4">
                                 <div className="flex items-center gap-1">
                                   <Check size={12} className="text-brand" /> Free Pickup
                                 </div>
@@ -983,19 +995,19 @@ export default function PricingPage() {
                             {/* Price Breakdown Accordion */}
                             {isExpanded && (
                               <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50/70 p-3.5 text-xs space-y-1.5">
-                                <div className="flex justify-between font-medium text-ink-soft">
+                                <div className="flex justify-between font-normal text-ink-soft">
                                   <span>Base Freight ({opt.chargeable_weight} kg):</span>
-                                  <span className="font-bold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                                  <span className="font-medium text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span>
                                 </div>
-                                <div className="flex justify-between font-medium text-ink-soft">
+                                <div className="flex justify-between font-normal text-ink-soft">
                                   <span>Fuel Surcharge (FSC):</span>
-                                  <span className="font-bold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
+                                  <span className="font-medium text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
                                 </div>
-                                <div className="flex justify-between font-medium text-ink-soft">
+                                <div className="flex justify-between font-normal text-ink-soft">
                                   <span>Goods &amp; Services Tax (18% GST):</span>
-                                  <span className="font-bold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span>
+                                  <span className="font-medium text-ink">₹{opt.gst.toLocaleString('en-IN')}</span>
                                 </div>
-                                <div className="border-t border-gray-200 pt-1.5 flex justify-between font-black text-ink text-sm">
+                                <div className="border-t border-gray-200 pt-1.5 flex justify-between font-semibold text-ink text-sm">
                                   <span>Net Total Payable:</span>
                                   <span className="text-brand">₹{opt.total.toLocaleString('en-IN')}</span>
                                 </div>
@@ -1007,7 +1019,7 @@ export default function PricingPage() {
                               <button
                                 type="button"
                                 onClick={() => setExpandedDetailsIdx(isExpanded ? null : i)}
-                                className="inline-flex items-center gap-1 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-bold text-ink-soft hover:bg-gray-50 transition-colors"
+                                className="inline-flex items-center gap-1 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-medium text-ink-soft hover:bg-gray-50 transition-colors"
                               >
                                 {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                 <span>{isExpanded ? 'Hide Breakdown' : 'Fare Breakdown'}</span>
@@ -1015,7 +1027,7 @@ export default function PricingPage() {
 
                               <Link
                                 href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : ''}${destPostal ? `&postal=${encodeURIComponent(destPostal)}` : ''}`}
-                                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-sm font-bold bg-brand text-white hover:bg-brand-dark shadow-md transition-all whitespace-nowrap min-w-0"
+                                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-sm font-medium bg-brand text-white hover:bg-brand-dark shadow-md transition-all whitespace-nowrap min-w-0"
                               >
                                 <span className="truncate">Book with {opt.courier_name}</span>
                                 <ArrowRight size={15} strokeWidth={2.5} className="shrink-0" />
@@ -1042,8 +1054,8 @@ export default function PricingPage() {
                 {results && results.length === 0 && (
                   <div className="mt-5 rounded-2xl border border-gray-100 bg-[#F9FBF9] py-12 text-center">
                     <Globe size={32} className="mx-auto mb-4 text-gray-300" />
-                    <div className="mb-2 text-lg font-bold text-ink">No automated tariff match</div>
-                    <div className="mx-auto mb-4 max-w-xs text-sm font-medium text-ink-soft">
+                    <div className="mb-2 text-lg font-medium text-ink">No automated tariff match</div>
+                    <div className="mx-auto mb-4 max-w-xs text-sm font-normal text-ink-soft">
                       No automated standard lane was found for this specific route and parcel configuration.
                     </div>
                     <button
@@ -1068,8 +1080,8 @@ export default function PricingPage() {
         <div className="relative z-10 mx-auto max-w-6xl">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mb-12 text-center">
             <p className="eyebrow justify-center text-emerald-300">No hidden extras</p>
-            <h2 className="mt-3 text-3xl font-bold text-white md:text-4xl">Included in every booking.</h2>
-            <p className="mx-auto mt-4 max-w-xl text-lg font-medium text-ink-muted">Every courier option comes with our premium service guarantee by default.</p>
+            <h2 className="mt-3 text-3xl font-medium text-white md:text-4xl">Included in every booking.</h2>
+            <p className="mx-auto mt-4 max-w-xl text-lg font-normal text-ink-muted">Every courier option comes with our premium service guarantee by default.</p>
           </motion.div>
           <motion.div
             className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4"
@@ -1085,8 +1097,8 @@ export default function PricingPage() {
                 <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand shadow-[var(--shadow-glow-brand)]">
                   <Icon size={24} className="text-white" strokeWidth={2} />
                 </div>
-                <h3 className="mb-3 text-lg font-bold text-white">{label}</h3>
-                <p className="text-sm font-medium leading-relaxed text-ink-muted">{desc}</p>
+                <h3 className="mb-3 text-lg font-medium text-white">{label}</h3>
+                <p className="text-sm font-normal leading-relaxed text-ink-muted">{desc}</p>
               </motion.div>
             ))}
           </motion.div>
@@ -1100,8 +1112,8 @@ export default function PricingPage() {
             <div className="lg:col-span-5">
               <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
                 <p className="eyebrow mb-3">Transparency guaranteed</p>
-                <h2 className="mb-6 text-3xl font-bold leading-tight text-ink md:text-5xl">How our pricing model works.</h2>
-                <p className="mb-8 text-lg font-medium leading-relaxed text-ink-soft">
+                <h2 className="mb-6 text-3xl font-medium leading-tight text-ink md:text-5xl">How our pricing model works.</h2>
+                <p className="mb-8 text-lg font-normal leading-relaxed text-ink-soft">
                   We leverage our bulk shipping volumes to pass on heavily discounted direct courier rates to you. No hidden markups, absolute transparency.
                 </p>
                 <div className="relative hidden h-64 w-full overflow-hidden rounded-3xl shadow-2xl lg:block">
@@ -1122,10 +1134,10 @@ export default function PricingPage() {
                   { step: '4', title: 'GST (18%) Added', body: 'Goods and Services Tax mandated by the Government of India. Applied to the total. Already included in the final rate you see.' },
                 ].map(({ step, title, body }) => (
                   <motion.div key={step} variants={staggerItem} className="flex items-start gap-6 rounded-3xl border border-gray-100 bg-[#F9FBF9] p-6 transition-all hover:border-brand/30 hover:shadow-lg sm:p-8">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-xl font-bold text-white shadow-[var(--shadow-glow-brand)]">{step}</div>
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-xl font-medium text-white shadow-[var(--shadow-glow-brand)]">{step}</div>
                     <div>
-                      <div className="mb-2 text-lg font-bold text-ink">{title}</div>
-                      <div className="text-sm font-medium leading-relaxed text-ink-soft">{body}</div>
+                      <div className="mb-2 text-lg font-medium text-ink">{title}</div>
+                      <div className="text-sm font-normal leading-relaxed text-ink-soft">{body}</div>
                     </div>
                   </motion.div>
                 ))}
@@ -1139,14 +1151,14 @@ export default function PricingPage() {
       <section className="border-t border-gray-100 bg-[#F9FBF9] px-4 py-16 fx fx-mesh fx-edge-top">
         <div className="mx-auto max-w-3xl">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mb-12 text-center">
-            <h2 className="mb-4 text-3xl font-bold text-ink">Pricing FAQ</h2>
-            <p className="text-lg font-medium text-ink-soft">Everything you need to know about billing and quotes.</p>
+            <h2 className="mb-4 text-3xl font-medium text-ink">Pricing FAQ</h2>
+            <p className="text-lg font-normal text-ink-soft">Everything you need to know about billing and quotes.</p>
           </motion.div>
           <div className="space-y-4">
             {FAQ.map((faq, i) => (
               <motion.div key={i} variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-md">
                 <button onClick={() => setOpenFaq(openFaq === i ? null : i)} className="flex w-full items-center justify-between p-6 text-left">
-                  <span className="text-base font-bold text-ink">{faq.q}</span>
+                  <span className="text-base font-medium text-ink">{faq.q}</span>
                   <motion.div animate={{ rotate: openFaq === i ? 180 : 0 }} transition={{ duration: 0.3 }} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-100 bg-[#F9FBF9]">
                     <ChevronDown size={16} className="text-ink" strokeWidth={3} />
                   </motion.div>
@@ -1158,7 +1170,7 @@ export default function PricingPage() {
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.3, ease: 'easeInOut' }}
-                      className="px-6 pb-6 text-sm font-medium leading-relaxed text-ink-soft"
+                      className="px-6 pb-6 text-sm font-normal leading-relaxed text-ink-soft"
                     >
                       <div className="mt-2 border-t border-gray-100 pt-4">
                         {faq.a}
@@ -1185,13 +1197,13 @@ export default function PricingPage() {
            />
         </div>
         <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="relative z-10 mx-auto max-w-2xl">
-          <h2 className="mb-6 text-4xl font-bold md:text-5xl">Ready to start shipping?</h2>
-          <p className="mb-10 text-lg font-medium text-emerald-50/90 md:text-xl">Calculate rates, secure your booking, and schedule a free pickup entirely online.</p>
+          <h2 className="mb-6 text-4xl font-medium md:text-5xl">Ready to start shipping?</h2>
+          <p className="mb-10 text-lg font-normal text-emerald-50/90 md:text-xl">Calculate rates, secure your booking, and schedule a free pickup entirely online.</p>
           <div className="flex flex-col justify-center gap-4 sm:flex-row">
-            <Link href="/book" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-8 py-4 text-sm font-bold uppercase tracking-widest text-ink shadow-xl transition-all hover:-translate-y-1 hover:bg-gray-100 hover:shadow-2xl">
+            <Link href="/book" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-8 py-4 text-sm font-medium uppercase tracking-widest text-ink shadow-xl transition-all hover:-translate-y-1 hover:bg-gray-100 hover:shadow-2xl">
               Book a shipment <ArrowRight size={18} strokeWidth={3} />
             </Link>
-            <Link href="/contact" className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-white/30 px-8 py-4 text-sm font-bold uppercase tracking-widest text-white transition-all hover:bg-white/10">
+            <Link href="/contact" className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-white/30 px-8 py-4 text-sm font-medium uppercase tracking-widest text-white transition-all hover:bg-white/10">
               Contact sales
             </Link>
           </div>
@@ -1204,8 +1216,8 @@ export default function PricingPage() {
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <div>
-                <h3 className="text-xl font-extrabold text-ink">Request Custom Quotation</h3>
-                <p className="text-xs font-semibold text-ink-soft mt-0.5">
+                <h3 className="text-xl font-semibold text-ink">Request Custom Quotation</h3>
+                <p className="text-xs font-medium text-ink-soft mt-0.5">
                   Submit details for staff cost &amp; margin verification
                 </p>
               </div>
@@ -1222,8 +1234,8 @@ export default function PricingPage() {
                 <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
                   <CheckCircle2 size={32} />
                 </div>
-                <h4 className="text-lg font-bold text-ink">Quotation Request Received!</h4>
-                <p className="text-sm font-medium text-ink-soft leading-relaxed max-w-md mx-auto">
+                <h4 className="text-lg font-medium text-ink">Quotation Request Received!</h4>
+                <p className="text-sm font-normal text-ink-soft leading-relaxed max-w-md mx-auto">
                   {quoteSuccessMsg}
                 </p>
                 <button
@@ -1236,7 +1248,7 @@ export default function PricingPage() {
             ) : (
               <form onSubmit={handleCustomQuoteSubmit} className="space-y-4">
                 {quoteFormError && (
-                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold flex items-center gap-2">
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-center gap-2">
                     <AlertCircle size={15} />
                     <span>{quoteFormError}</span>
                   </div>
@@ -1244,69 +1256,69 @@ export default function PricingPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Your Full Name *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Your Full Name *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. Rahul Sharma"
                       value={quoteForm.customer_name}
                       onChange={(e) => setQuoteForm({ ...quoteForm, customer_name: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Mobile / WhatsApp *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Mobile / WhatsApp *</label>
                     <input
                       type="tel"
                       required
                       placeholder="+91 98765 43210"
                       value={quoteForm.customer_phone}
                       onChange={(e) => setQuoteForm({ ...quoteForm, customer_phone: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Email Address</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Email Address</label>
                     <input
                       type="email"
                       placeholder="rahul@example.com"
                       value={quoteForm.customer_email}
                       onChange={(e) => setQuoteForm({ ...quoteForm, customer_email: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Pickup Pincode</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Pickup Pincode</label>
                     <input
                       type="text"
                       placeholder="e.g. 600032"
                       value={quoteForm.origin_pincode}
                       onChange={(e) => setQuoteForm({ ...quoteForm, origin_pincode: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Destination Country *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Destination Country *</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g. United States"
                       value={quoteForm.destination_country}
                       onChange={(e) => setQuoteForm({ ...quoteForm, destination_country: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Approx. Weight (kg) *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Approx. Weight (kg) *</label>
                     <input
                       type="number"
                       step="0.1"
@@ -1314,52 +1326,52 @@ export default function PricingPage() {
                       placeholder="2.5"
                       value={quoteForm.actual_weight}
                       onChange={(e) => setQuoteForm({ ...quoteForm, actual_weight: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">Length (cm)</label>
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-ink-muted mb-1">Length (cm)</label>
                     <input
                       type="number"
                       placeholder="L"
                       value={quoteForm.length}
                       onChange={(e) => setQuoteForm({ ...quoteForm, length: e.target.value })}
-                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-semibold text-ink"
+                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-medium text-ink"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">Width (cm)</label>
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-ink-muted mb-1">Width (cm)</label>
                     <input
                       type="number"
                       placeholder="W"
                       value={quoteForm.width}
                       onChange={(e) => setQuoteForm({ ...quoteForm, width: e.target.value })}
-                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-semibold text-ink"
+                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-medium text-ink"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">Height (cm)</label>
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-ink-muted mb-1">Height (cm)</label>
                     <input
                       type="number"
                       placeholder="H"
                       value={quoteForm.height}
                       onChange={(e) => setQuoteForm({ ...quoteForm, height: e.target.value })}
-                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-semibold text-ink"
+                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-medium text-ink"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Special Requirements / Goods Description</label>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-soft mb-1">Special Requirements / Goods Description</label>
                   <textarea
                     rows={2}
                     placeholder="Provide details about contents, urgent delivery requirement, commercial invoice, etc..."
                     value={quoteForm.notes}
                     onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    className="w-full px-4 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-normal text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
                   />
                 </div>
 
@@ -1367,14 +1379,14 @@ export default function PricingPage() {
                   <button
                     type="button"
                     onClick={() => setShowQuoteModal(false)}
-                    className="flex-1 py-3 border border-gray-200 text-ink-soft rounded-xl text-xs font-bold hover:bg-gray-50"
+                    className="flex-1 py-3 border border-gray-200 text-ink-soft rounded-xl text-xs font-medium hover:bg-gray-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submittingQuote}
-                    className="flex-1 py-3 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    className="flex-1 py-3 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-medium shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
                     {submittingQuote ? <Loader2 size={16} className="animate-spin" /> : <Send size={14} />}
                     <span>{submittingQuote ? 'Submitting...' : 'Submit Quotation Request'}</span>
@@ -1395,9 +1407,9 @@ export default function PricingPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <Scale size={20} className="text-brand" />
-                  <h3 className="text-xl font-black text-ink">Compare Express Carriers</h3>
+                  <h3 className="text-xl font-semibold text-ink">Compare Express Carriers</h3>
                 </div>
-                <p className="text-xs font-semibold text-ink-muted mt-1">
+                <p className="text-xs font-medium text-ink-muted mt-1">
                   Side-by-side rates and transit times from {originCity || (originPincode ? `PIN ${originPincode}` : 'India')} to {form.destination_country} ({results[0]?.chargeable_weight} kg)
                 </p>
               </div>
@@ -1426,36 +1438,36 @@ export default function PricingPage() {
                       <div className="flex items-center justify-between mb-3">
                         <CourierLogo name={opt.courier_name} size={36} />
                         {isCheapest && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider bg-brand text-white px-2 py-0.5 rounded-md">
+                          <span className="text-[10px] font-medium uppercase tracking-wider bg-brand text-white px-2 py-0.5 rounded-md">
                             Lowest Fare
                           </span>
                         )}
                         {isFastest && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-white px-2 py-0.5 rounded-md">
+                          <span className="text-[10px] font-medium uppercase tracking-wider bg-amber-500 text-white px-2 py-0.5 rounded-md">
                             Fastest
                           </span>
                         )}
                       </div>
 
-                      <h4 className="text-base font-black text-ink">{opt.courier_name}</h4>
-                      <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">{opt.service_name}</p>
+                      <h4 className="text-base font-semibold text-ink">{opt.courier_name}</h4>
+                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{opt.service_name}</p>
 
                       <div className="mt-4 p-3 bg-white rounded-xl border border-gray-100 shadow-sm space-y-1 text-xs">
-                        <div className="flex justify-between font-medium text-ink-soft">
+                        <div className="flex justify-between font-normal text-ink-soft">
                           <span>Transit SLA:</span>
-                          <span className="font-bold text-ink">{opt.estimated_days}</span>
+                          <span className="font-medium text-ink">{opt.estimated_days}</span>
                         </div>
-                        <div className="flex justify-between font-medium text-ink-soft">
+                        <div className="flex justify-between font-normal text-ink-soft">
                           <span>Base Freight:</span>
-                          <span className="font-semibold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                          <span className="font-medium text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span>
                         </div>
-                        <div className="flex justify-between font-medium text-ink-soft">
+                        <div className="flex justify-between font-normal text-ink-soft">
                           <span>Fuel Surcharge:</span>
-                          <span className="font-semibold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
+                          <span className="font-medium text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
                         </div>
-                        <div className="flex justify-between font-medium text-ink-soft">
+                        <div className="flex justify-between font-normal text-ink-soft">
                           <span>18% GST:</span>
-                          <span className="font-semibold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span>
+                          <span className="font-medium text-ink">₹{opt.gst.toLocaleString('en-IN')}</span>
                         </div>
                       </div>
 
@@ -1477,13 +1489,13 @@ export default function PricingPage() {
 
                     <div className="mt-6 pt-4 border-t border-gray-100">
                       <div className="flex items-baseline justify-between mb-3">
-                        <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">All-in Fare</span>
-                        <span className="text-2xl font-black text-ink">₹{opt.total.toLocaleString('en-IN')}</span>
+                        <span className="text-[11px] font-medium text-ink-muted uppercase tracking-wider">All-in Fare</span>
+                        <span className="text-2xl font-semibold text-ink">₹{opt.total.toLocaleString('en-IN')}</span>
                       </div>
 
                       <Link
                         href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : ''}${destPostal ? `&postal=${encodeURIComponent(destPostal)}` : ''}`}
-                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold bg-brand text-white hover:bg-brand-dark transition-all shadow-sm"
+                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-medium bg-brand text-white hover:bg-brand-dark transition-all shadow-sm"
                       >
                         Book {opt.courier_name} <ArrowRight size={13} />
                       </Link>

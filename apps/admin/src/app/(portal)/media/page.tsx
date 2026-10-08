@@ -79,7 +79,7 @@ export default function MediaLibraryPage() {
   const filteredAssets = assets.filter(a => a.original_name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="space-y-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={ImageIcon}
         title="Media Library"
@@ -88,13 +88,13 @@ export default function MediaLibraryPage() {
         actions={
           <>
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search assets..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-[var(--text-muted)]"
               />
             </div>
             <div>
@@ -124,7 +124,7 @@ export default function MediaLibraryPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
+      <div className="premium-bezel p-6 min-h-[500px]">
         <div className="flex items-center gap-4 mb-6">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -133,7 +133,7 @@ export default function MediaLibraryPage() {
               placeholder="Search files..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#1A4A22]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-[var(--bg-card)] transition-all"
             />
           </div>
           <div className="text-xs text-gray-500 font-medium">
@@ -143,7 +143,7 @@ export default function MediaLibraryPage() {
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#1A4A22]"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[var(--brand-hover)]"></div>
             <p className="text-sm">Loading media...</p>
           </div>
         ) : filteredAssets.length === 0 ? (
@@ -166,10 +166,10 @@ export default function MediaLibraryPage() {
                   
                   {/* Hover Overlay */}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                    <button onClick={() => copyToClipboard(asset.url)} className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all">
+                    <button onClick={() => copyToClipboard(asset.url)} className="bg-[var(--bg-card)]/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-[var(--bg-card)] transform translate-y-2 group-hover:translate-y-0 transition-all">
                       <Copy size={12} /> {copied === asset.url ? 'Copied!' : 'Copy URL'}
                     </button>
-                    <a href={asset.url} target="_blank" rel="noreferrer" className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all delay-75">
+                    <a href={asset.url} target="_blank" rel="noreferrer" className="bg-[var(--bg-card)]/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-[var(--bg-card)] transform translate-y-2 group-hover:translate-y-0 transition-all delay-75">
                       <ExternalLink size={12} /> Open
                     </a>
                   </div>

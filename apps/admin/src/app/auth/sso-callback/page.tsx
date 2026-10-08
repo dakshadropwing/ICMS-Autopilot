@@ -42,7 +42,7 @@ export default function SSOCallbackPage() {
         <div style={{ maxWidth: 360, textAlign: 'center' }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: '#dc2626', marginBottom: 8 }}>Sign-in error</div>
           <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 20 }}>{error}</div>
-          <a href="/login" style={{ fontSize: 13, color: '#1A4A22', fontWeight: 600 }}>← Back to login</a>
+          <a href="/login" style={{ fontSize: 13, color: 'var(--brand-hover)', fontWeight: 600 }}>← Back to login</a>
         </div>
       </div>
     );
@@ -52,7 +52,7 @@ export default function SSOCallbackPage() {
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ textAlign: 'center' }}>
         <div style={{
-          width: 32, height: 32, border: '3px solid #1A4A22', borderTopColor: 'transparent',
+          width: 32, height: 32, border: '3px solid var(--brand-hover)', borderTopColor: 'transparent',
           borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px',
         }} />
         <div style={{ fontSize: 13, color: '#6b7280' }}>Completing sign-in…</div>

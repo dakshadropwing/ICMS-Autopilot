@@ -51,7 +51,7 @@ const STATUS_HUMAN: Record<string, string> = {
 };
 
 const STATUS_PILL: Record<string, string> = {
-  payment_pending:     'bg-amber-50   text-amber-900 border border-amber-300 font-bold',
+  payment_pending:     'bg-amber-50   text-amber-900 border border-amber-300 font-medium',
   pending:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   booked:              'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -197,14 +197,14 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             <div>
               <Link
                 href={`/dashboard/shipments/${shipment.id}`}
-                className="flex items-center gap-1.5 text-base font-bold text-ink hover:text-brand transition-colors"
+                className="flex items-center gap-1.5 text-base font-medium text-ink hover:text-brand transition-colors"
               >
                 <span>{from}</span>
                 <ChevronRight size={13} className="text-gray-300 shrink-0" strokeWidth={3} />
                 <span>{to}</span>
               </Link>
               <div className="flex flex-wrap items-center gap-x-2.5 text-xs text-[#8A928A] mt-0.5">
-                <span className="font-mono font-bold text-ink-soft">#{shipment.booking_number}</span>
+                <span className="font-mono font-medium text-ink-soft">#{shipment.booking_number}</span>
                 {shipment.awb_number && (
                   <>
                     <span>·</span>
@@ -214,7 +214,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
                 {shipment.courier_name && (
                   <>
                     <span>·</span>
-                    <span className="font-medium text-ink-soft">{shipment.courier_name}</span>
+                    <span className="font-normal text-ink-soft">{shipment.courier_name}</span>
                   </>
                 )}
               </div>
@@ -222,10 +222,10 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
           </div>
 
           <div className="flex sm:flex-col sm:items-end justify-between items-center gap-1">
-            <span className={`text-xs font-bold px-3 py-1 rounded-full ${pill}`}>
+            <span className={`text-xs font-medium px-3 py-1 rounded-full ${pill}`}>
               {human}
             </span>
-            <span className="text-[11px] text-ink-muted font-medium">
+            <span className="text-[11px] text-ink-muted font-normal">
               {isPaymentPending ? 'Initiated ' : 'Booked '} {fmtDate(shipment.created_at)}
             </span>
           </div>
@@ -233,14 +233,14 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 
         {/* Payment Pending Alert or 7-Step Progress Timeline Mini */}
         {isPaymentPending ? (
-          <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
             <div className="flex items-center gap-2">
               <Clock size={15} className="text-amber-600 shrink-0 animate-pulse" />
               <span>Awaiting payment to confirm this booking and schedule pickup.</span>
             </div>
             <Link
               href={`/pay/${shipment.id}`}
-              className="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs shrink-0 transition-colors"
+              className="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-xl text-xs shrink-0 transition-colors"
             >
               Complete Payment
             </Link>
@@ -262,9 +262,9 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
                 );
               })}
             </div>
-            <div className="flex justify-between items-center text-[10px] text-[#8A928A] font-semibold mt-1">
+            <div className="flex justify-between items-center text-[10px] text-[#8A928A] font-medium mt-1">
               <span>Booking Confirmed</span>
-              <span className="text-brand font-bold">{JOURNEY_STEPS[stepIdx]?.label}</span>
+              <span className="text-brand font-medium">{JOURNEY_STEPS[stepIdx]?.label}</span>
               <span>Delivered</span>
             </div>
           </div>
@@ -276,13 +276,13 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             {price && (
               <div>
                 <span className="text-ink-muted">Amount:</span>{' '}
-                <strong className="text-sm font-bold text-ink">{price}</strong>
+                <strong className="text-sm font-medium text-ink">{price}</strong>
               </div>
             )}
             {(shipment.chargeable_weight || shipment.actual_weight) && (
               <div>
                 <span className="text-ink-muted">Weight:</span>{' '}
-                <strong className="font-semibold text-ink">
+                <strong className="font-medium text-ink">
                   {shipment.chargeable_weight || shipment.actual_weight} kg
                 </strong>
               </div>
@@ -293,7 +293,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             {isPaymentPending && (
               <Link
                 href={`/pay/${shipment.id}`}
-                className="inline-flex items-center gap-1.5 text-xs font-black text-white bg-amber-500 hover:bg-amber-600 px-3.5 py-2 rounded-xl shadow-xs transition-all"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 px-3.5 py-2 rounded-xl shadow-xs transition-all"
                 title="Complete payment for this booking"
               >
                 <DollarSign size={13} /> Pay Now
@@ -302,21 +302,21 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 
             <Link
               href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
-              className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
+              className="inline-flex items-center gap-1 text-xs font-medium text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
             >
               <Receipt size={13} /> Invoice
             </Link>
 
             <Link
               href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-              className="inline-flex items-center gap-1 text-xs font-bold text-brand bg-brand-light hover:bg-brand hover:text-white px-3 py-2 rounded-xl transition-all"
+              className="inline-flex items-center gap-1 text-xs font-medium text-brand bg-brand-light hover:bg-brand hover:text-white px-3 py-2 rounded-xl transition-all"
             >
               Track Live <ArrowRight size={13} />
             </Link>
 
             <Link
               href={`/dashboard/shipments/${shipment.id}`}
-              className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-ink bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl border border-gray-200 transition-all"
+              className="inline-flex items-center gap-1 text-xs font-medium text-ink-soft hover:text-ink bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl border border-gray-200 transition-all"
             >
               Details
             </Link>
@@ -324,7 +324,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             {isCompleted && (
               <Link
                 href={`/book?${sendAgainParams.toString()}`}
-                className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
+                className="inline-flex items-center gap-1 text-xs font-medium text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
                 title="Send again to same destination"
               >
                 <RefreshCw size={12} /> Again
@@ -476,14 +476,14 @@ export default function ShipmentsPage() {
           <div>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted hover:text-brand transition-colors mb-2"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-brand transition-colors mb-2"
             >
               <ArrowLeft size={14} strokeWidth={2.5} /> Back to Dashboard
             </Link>
-            <h1 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-medium text-ink tracking-tight">
               Shipment Archive & History
             </h1>
-            <p className="text-ink-soft text-sm font-medium mt-1">
+            <p className="text-ink-soft text-sm font-normal mt-1">
               Comprehensive ledger of your domestic and international courier deliveries.
             </p>
           </div>
@@ -492,7 +492,7 @@ export default function ShipmentsPage() {
             <button
               onClick={() => exportShipmentsToCSV(filtered)}
               disabled={filtered.length === 0}
-              className="inline-flex items-center gap-2 bg-white hover:bg-brand-light text-ink hover:text-brand border border-gray-200 px-4 py-2.5 rounded-2xl text-xs font-bold shadow-sm transition-all disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex items-center gap-2 bg-white hover:bg-brand-light text-ink hover:text-brand border border-gray-200 px-4 py-2.5 rounded-2xl text-xs font-medium shadow-sm transition-all disabled:opacity-40 disabled:pointer-events-none"
             >
               <Download size={15} /> Export Archive CSV
             </button>
@@ -512,32 +512,32 @@ export default function ShipmentsPage() {
             <div className="w-10 h-10 rounded-2xl bg-[var(--brand-light)] flex items-center justify-center text-[var(--brand-dark)] mb-3">
               <Package size={20} />
             </div>
-            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Total Bookings</p>
-            <p className="text-2xl font-bold text-ink mt-1">{totalShipmentsCount}</p>
+            <p className="text-xs font-medium text-ink-muted uppercase tracking-wider">Total Bookings</p>
+            <p className="text-2xl font-medium text-ink mt-1">{totalShipmentsCount}</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)]">
             <div className="w-10 h-10 rounded-2xl bg-[var(--brand-light)] flex items-center justify-center text-[var(--brand-dark)] mb-3">
               <Truck size={20} />
             </div>
-            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Active In-Flight</p>
-            <p className="text-2xl font-bold text-ink mt-1">{activeCount}</p>
+            <p className="text-xs font-medium text-ink-muted uppercase tracking-wider">Active In-Flight</p>
+            <p className="text-2xl font-medium text-ink mt-1">{activeCount}</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)]">
             <div className="w-10 h-10 rounded-2xl bg-brand-light flex items-center justify-center text-brand mb-3">
               <CheckCircle2 size={20} />
             </div>
-            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Delivered</p>
-            <p className="text-2xl font-bold text-ink mt-1">{deliveredCount}</p>
+            <p className="text-xs font-medium text-ink-muted uppercase tracking-wider">Delivered</p>
+            <p className="text-2xl font-medium text-ink mt-1">{deliveredCount}</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)]">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-700 mb-3">
               <DollarSign size={20} />
             </div>
-            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Total Spend</p>
-            <p className="text-2xl font-bold text-ink mt-1">{fmtPrice(totalSpend) || '₹0'}</p>
+            <p className="text-xs font-medium text-ink-muted uppercase tracking-wider">Total Spend</p>
+            <p className="text-2xl font-medium text-ink mt-1">{fmtPrice(totalSpend) || '₹0'}</p>
           </div>
         </div>
 
@@ -552,7 +552,7 @@ export default function ShipmentsPage() {
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search by AWB Number, Recipient Name, Destination, Courier…"
-                className="w-full pl-10 pr-9 py-3 border-2 border-hairline rounded-2xl bg-[#F9FBF9] focus:bg-white text-sm font-semibold text-ink placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand transition-all"
+                className="w-full pl-10 pr-9 py-3 border-2 border-hairline rounded-2xl bg-[#F9FBF9] focus:bg-white text-sm font-medium text-ink placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand transition-all"
               />
               {query && (
                 <button
@@ -569,7 +569,7 @@ export default function ShipmentsPage() {
             <select
               value={dateFilter}
               onChange={e => setDateFilter(e.target.value as any)}
-              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
+              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-medium text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
             >
               <option value="all">All Dates</option>
               <option value="7d">Past 7 Days</option>
@@ -582,7 +582,7 @@ export default function ShipmentsPage() {
             <select
               value={sortBy}
               onChange={e => setSortBy(e.target.value as any)}
-              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
+              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-medium text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -594,7 +594,7 @@ export default function ShipmentsPage() {
             <select
               value={pageSize}
               onChange={e => setPageSize(Number(e.target.value))}
-              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
+              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-medium text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
             >
               <option value={10}>10 / page</option>
               <option value={25}>25 / page</option>
@@ -609,7 +609,7 @@ export default function ShipmentsPage() {
               <button
                 key={chip.value}
                 onClick={() => setFilter(chip.value)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium transition-all whitespace-nowrap border ${
                   filter === chip.value
                     ? 'bg-[#171A17] text-white border-[#171A17]'
                     : 'bg-white text-ink-soft border-gray-200 hover:border-brand hover:text-brand'
@@ -647,12 +647,12 @@ export default function ShipmentsPage() {
               <AlertCircle size={22} className="text-red-500" />
             </div>
             <div className="flex-1">
-              <p className="font-bold text-ink text-base">Couldn&apos;t load shipments</p>
+              <p className="font-medium text-ink text-base">Couldn&apos;t load shipments</p>
               <p className="text-xs text-ink-muted mt-1">Error: {fetchError}</p>
             </div>
             <button
               onClick={loadShipments}
-              className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-brand text-white text-xs font-bold rounded-xl"
+              className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-brand text-white text-xs font-medium rounded-xl"
             >
               <RefreshCw size={14} strokeWidth={2.5} /> Retry
             </button>
@@ -667,10 +667,10 @@ export default function ShipmentsPage() {
             <div className="w-16 h-16 bg-brand-light rounded-3xl flex items-center justify-center mb-4">
               <Package size={28} className="text-brand" strokeWidth={1.5} />
             </div>
-            <p className="font-bold text-ink text-lg mb-1">
+            <p className="font-medium text-ink text-lg mb-1">
               {query || filter !== 'ALL' || dateFilter !== 'all' ? 'No shipments match your criteria' : 'No shipments found'}
             </p>
-            <p className="text-ink-muted text-sm font-medium max-w-sm">
+            <p className="text-ink-muted text-sm font-normal max-w-sm">
               {query || filter !== 'ALL' || dateFilter !== 'all'
                 ? 'Try clearing the search query or changing your status and date range filters.'
                 : 'Your shipments will appear here once booked.'}
@@ -678,7 +678,7 @@ export default function ShipmentsPage() {
             {(query || filter !== 'ALL' || dateFilter !== 'all') && (
               <button
                 onClick={() => { setQuery(''); setFilter('ALL'); setDateFilter('all'); }}
-                className="mt-5 px-5 py-2.5 bg-brand text-white text-xs font-bold rounded-xl shadow-sm"
+                className="mt-5 px-5 py-2.5 bg-brand text-white text-xs font-medium rounded-xl shadow-sm"
               >
                 Clear All Filters
               </button>
@@ -699,11 +699,11 @@ export default function ShipmentsPage() {
             {/* Pagination Controls */}
             {sorted.length > 0 && pageSize > 0 && (
               <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-xs text-ink-muted font-medium">
+                <p className="text-xs text-ink-muted font-normal">
                   {totalPages <= 1 ? (
-                    <span>Showing all <strong className="text-ink font-semibold">{sorted.length}</strong> {sorted.length === 1 ? 'shipment' : 'shipments'}</span>
+                    <span>Showing all <strong className="text-ink font-medium">{sorted.length}</strong> {sorted.length === 1 ? 'shipment' : 'shipments'}</span>
                   ) : (
-                    <span>Showing <strong className="text-ink font-semibold">{startIndex + 1}–{Math.min(startIndex + pageSize, sorted.length)}</strong> of <strong className="text-ink font-semibold">{sorted.length}</strong> shipments</span>
+                    <span>Showing <strong className="text-ink font-medium">{startIndex + 1}–{Math.min(startIndex + pageSize, sorted.length)}</strong> of <strong className="text-ink font-medium">{sorted.length}</strong> shipments</span>
                   )}
                 </p>
 
@@ -728,7 +728,7 @@ export default function ShipmentsPage() {
                             )}
                             <button
                               onClick={() => setPage(p)}
-                              className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
+                              className={`w-8 h-8 rounded-xl text-xs font-medium transition-all ${
                                 page === p
                                   ? 'bg-brand text-white shadow-sm'
                                   : 'text-ink-soft hover:bg-gray-100'

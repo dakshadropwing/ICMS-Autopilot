@@ -1,5 +1,12 @@
 'use client';
 
-import { ReportsSection } from '../page';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function Page() { return <ReportsSection />; }
+export default function Page() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace('/analytics');
+  }, [router]);
+  return null;
+}

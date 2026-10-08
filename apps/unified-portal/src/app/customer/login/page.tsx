@@ -14,10 +14,10 @@ import { fadeUp } from '@/lib/motion';
 type View = 'login' | 'forgot' | 'reset';
 
 const INPUT_CLASS =
-  'w-full bg-[var(--ink-deep-2)] border border-white/10 rounded-xl pl-10 pr-4 py-3 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-brand';
+  'w-full bg-[var(--ink-deep-2)] border border-white/10 rounded-xl pl-10 pr-4 py-3 text-xs font-normal text-white focus:outline-none focus:ring-2 focus:ring-brand';
 const INPUT_CLASS_ICON_RIGHT =
-  'w-full bg-[var(--ink-deep-2)] border border-white/10 rounded-xl pl-10 pr-11 py-3 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-brand';
-const LABEL_CLASS = 'block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider';
+  'w-full bg-[var(--ink-deep-2)] border border-white/10 rounded-xl pl-10 pr-11 py-3 text-xs font-normal text-white focus:outline-none focus:ring-2 focus:ring-brand';
+const LABEL_CLASS = 'block text-xs font-medium text-slate-300 mb-1.5 uppercase tracking-wider';
 
 export default function CustomerLoginPage() {
   const { login, user } = useAuth();
@@ -134,7 +134,7 @@ export default function CustomerLoginPage() {
             <button
               type="button"
               onClick={() => setView('login')}
-              className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors"
             >
               <ArrowLeft size={14} />
               Back to sign in
@@ -144,14 +144,14 @@ export default function CustomerLoginPage() {
               <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-600/20 border border-emerald-500/30 rounded-2xl mb-2 text-emerald-400">
                 <Mail size={28} />
               </div>
-              <h1 className="text-2xl font-bold tracking-tight">Reset Password</h1>
+              <h1 className="text-2xl font-medium tracking-tight">Reset Password</h1>
               <p className="text-xs text-slate-300">
                 Enter your account email. We&apos;ll send a 12-character reset code to your inbox.
               </p>
             </div>
 
             {fpError && (
-              <div className="p-3 bg-red-900/30 border border-red-500/40 rounded-xl text-xs font-semibold text-red-200 flex items-center gap-2">
+              <div className="p-3 bg-red-900/30 border border-red-500/40 rounded-xl text-xs font-medium text-red-200 flex items-center gap-2">
                 <AlertCircle size={16} className="text-red-400 shrink-0" />
                 <span>{fpError}</span>
               </div>
@@ -186,7 +186,7 @@ export default function CustomerLoginPage() {
               <button
                 type="button"
                 onClick={() => setView('reset')}
-                className="font-semibold text-emerald-400 hover:underline"
+                className="font-medium text-emerald-400 hover:underline"
               >
                 Enter it here
               </button>
@@ -200,7 +200,7 @@ export default function CustomerLoginPage() {
             <button
               type="button"
               onClick={() => setView('forgot')}
-              className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors"
             >
               <ArrowLeft size={14} />
               Back
@@ -210,18 +210,18 @@ export default function CustomerLoginPage() {
               <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-600/20 border border-emerald-500/30 rounded-2xl mb-2 text-emerald-400">
                 <Lock size={28} />
               </div>
-              <h1 className="text-2xl font-bold tracking-tight">Set New Password</h1>
+              <h1 className="text-2xl font-medium tracking-tight">Set New Password</h1>
               <p className="text-xs text-slate-300">Enter the code from your email and choose a new password.</p>
             </div>
 
             {fpMsg && (
-              <div className="p-3 bg-emerald-900/30 border border-emerald-500/40 rounded-xl text-xs font-semibold text-emerald-200 flex items-center gap-2">
+              <div className="p-3 bg-emerald-900/30 border border-emerald-500/40 rounded-xl text-xs font-medium text-emerald-200 flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
                 <span>{fpMsg}</span>
               </div>
             )}
             {fpError && (
-              <div className="p-3 bg-red-900/30 border border-red-500/40 rounded-xl text-xs font-semibold text-red-200 flex items-center gap-2">
+              <div className="p-3 bg-red-900/30 border border-red-500/40 rounded-xl text-xs font-medium text-red-200 flex items-center gap-2">
                 <AlertCircle size={16} className="text-red-400 shrink-0" />
                 <span>{fpError}</span>
               </div>
@@ -314,24 +314,24 @@ export default function CustomerLoginPage() {
               <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-600/20 border border-emerald-500/30 rounded-2xl mb-2 text-emerald-400">
                 <User size={28} />
               </div>
-              <span className="inline-block text-[10px] font-bold tracking-widest uppercase bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-500/30">
+              <span className="inline-block text-[10px] font-medium tracking-widest uppercase bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-500/30">
                 Customer Express Portal
               </span>
-              <h1 className="text-2xl font-bold tracking-tight">Customer Portal Sign In</h1>
+              <h1 className="text-2xl font-medium tracking-tight">Customer Portal Sign In</h1>
               <p className="text-xs text-slate-300">
                 Track active shipments, estimate shipping tariffs, and manage international express bookings.
               </p>
             </div>
 
             {successBanner && (
-              <div className="p-3 bg-emerald-900/30 border border-emerald-500/40 rounded-xl text-xs font-semibold text-emerald-200 flex items-center gap-2">
+              <div className="p-3 bg-emerald-900/30 border border-emerald-500/40 rounded-xl text-xs font-medium text-emerald-200 flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
                 <span>{successBanner}</span>
               </div>
             )}
 
             {error && (
-              <div className="p-3 bg-red-900/30 border border-red-500/40 rounded-xl text-xs font-semibold text-red-200 flex items-center gap-2">
+              <div className="p-3 bg-red-900/30 border border-red-500/40 rounded-xl text-xs font-medium text-red-200 flex items-center gap-2">
                 <AlertCircle size={16} className="text-red-400 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -355,11 +355,11 @@ export default function CustomerLoginPage() {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Password</label>
+                  <label className="text-xs font-medium text-slate-300 uppercase tracking-wider">Password</label>
                   <button
                     type="button"
                     onClick={() => { setView('forgot'); setFpEmail(form.email); setFpError(''); setFpMsg(''); setSuccessBanner(''); }}
-                    className="text-[11px] font-semibold text-emerald-400 hover:underline"
+                    className="text-[11px] font-medium text-emerald-400 hover:underline"
                   >
                     Forgot password?
                   </button>

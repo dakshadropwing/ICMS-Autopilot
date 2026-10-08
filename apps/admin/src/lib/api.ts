@@ -65,6 +65,9 @@ export type {
   CompletePickupOut,
   RetryNotificationOut,
   FieldStatusUpdate,
+  HubInwardPayload,
+  HubInwardOut,
+  HubManagerOut,
   CRMLead,
   CRMFollowUp,
   CRMTask,
@@ -125,8 +128,47 @@ export {
   deliveryPartnersApi,
   financeApi,
   vendorBillsApi,
+  adminInvoiceApi,
+  hubsApi,
+  manifestApi,
+  cashApi,
   NDR_REASONS,
   NDR_ACTIONS,
+} from '@uniex/api-client';
+
+export type {
+  AdminWalletLookup,
+  CashTransaction,
+  CashHandoverPayload,
+  ReconcilePayload,
+  ManifestShipmentItem,
+  ManifestShipmentsResponse,
+  GenerateManifestPdfPayload,
+  DispatchManifestPayload,
+  DispatchManifestResponse,
+  KYCValidationResult,
+} from '@uniex/api-client';
+
+export type {
+  AdminInvoice,
+  AdminInvoiceUpdatePayload,
+  InvoiceItem,
+} from '@uniex/api-client';
+
+export type {
+  HubOut,
+  HubDetailOut,
+  HubStatsOut,
+  HubCreatePayload,
+  HubUpdatePayload,
+  HubStaffCreatePayload,
+  HubBulkStaffPayload,
+  HubShipmentAssignPayload,
+  HubBulkShipmentAssignPayload,
+  HubMergePayload,
+  HubHandoverPayload,
+  HubDispatchPayload,
+  HubDispatchOut,
 } from '@uniex/api-client';
 
 export type {
@@ -136,12 +178,19 @@ export type {
   PartnerRateCategory,
   PartnerZoneRule,
   ImportResult,
+  RateCardFieldMapping,
+  RateCardTableSuggestion,
+  RateCardImportPreview,
+  RateCardImportCommitPayload,
   CourierBreakdown,
   DestinationLaneRow,
   LaneCountryRow,
   LaneRateRow,
   AeroBillData,
   FinanceDashboard,
+  InvoiceWidget,
+  PaymentWidget,
+  PartnerAlert,
   VendorBill,
   VendorBillCreate,
   VendorBillUpdate,
@@ -151,4 +200,7 @@ export type {
   VendorSummaryItem,
   VendorBillListResponse,
   VendorBillListParams,
+  AfterShipRegisterResponse,
+  AfterShipTrackingResponse,
+  AfterShipCheckpointEvent,
 } from '@uniex/api-client';

@@ -158,16 +158,8 @@ export default function CmsAdminPage() {
         stat={`${sections.length} sections`}
       />
 
-      {/* Page header */}
-      <div className="page-header" style={{ marginBottom: '1.25rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
-            Homepage Editor
-          </h1>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-            Edit sections of your white-label portal homepage. Changes are live immediately when published.
-          </p>
-        </div>
+      {/* Page actions — status toggle + add section */}
+      <div className="page-header" style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'flex-end' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           {page && (
             <button
@@ -238,9 +230,9 @@ export default function CmsAdminPage() {
           ) : (
             sections.map((sec, idx) => (
               <div key={sec.id} style={{
-                background: activeSection?.id === sec.id ? '#EAF5EB' : 'white',
-                border: `1px solid ${activeSection?.id === sec.id ? '#C6E6C9' : 'var(--border-default)'}`,
-                borderLeft: activeSection?.id === sec.id ? '3px solid #1A4A22' : '1px solid var(--border-default)',
+                background: activeSection?.id === sec.id ? 'var(--brand-light)' : 'white',
+                border: `1px solid ${activeSection?.id === sec.id ? 'var(--brand-hover)' : 'var(--border-default)'}`,
+                borderLeft: activeSection?.id === sec.id ? '3px solid var(--brand-hover)' : '1px solid var(--border-default)',
                 borderRadius: '2px',
                 padding: '0.625rem 0.75rem',
                 marginBottom: '0.375rem',
@@ -251,7 +243,7 @@ export default function CmsAdminPage() {
                 gap: '0.375rem',
               }} onClick={() => setActiveSection(sec)}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: activeSection?.id === sec.id ? '#1A4A22' : 'var(--text-primary)', textTransform: 'capitalize' }}>
+                  <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: activeSection?.id === sec.id ? 'var(--brand-hover)' : 'var(--text-primary)', textTransform: 'capitalize' }}>
                     {sec.section_type.replace(/_/g, ' ')}
                   </div>
                   <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>Section {idx + 1}</div>

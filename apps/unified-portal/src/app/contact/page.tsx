@@ -88,7 +88,7 @@ export default function ContactPage() {
             <motion.div className="lg:col-span-7" variants={staggerContainer} initial="hidden" animate="show">
               <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
                 <Award size={14} className="text-[var(--accent-primary)]" />
-                <span className="text-[11px] font-bold uppercase tracking-widest text-white">24/7 Dedicated Support</span>
+                <span className="text-[11px] font-medium uppercase tracking-widest text-white">24/7 Dedicated Support</span>
               </motion.div>
 
               <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
@@ -96,7 +96,7 @@ export default function ContactPage() {
                 <span className="gradient-text-accent">Shipment Moving.</span>
               </motion.h1>
 
-              <motion.p variants={staggerItem} className="mb-9 max-w-xl text-base font-medium leading-relaxed text-white/85 sm:text-lg">
+              <motion.p variants={staggerItem} className="mb-9 max-w-xl text-base font-normal leading-relaxed text-white/85 sm:text-lg">
                 Our team is ready to help with tariff quotes, doorstep pickup bookings, AWB tracking queries, and customs guidance. We respond in minutes on WhatsApp.
               </motion.p>
 
@@ -105,14 +105,14 @@ export default function ContactPage() {
                   href="https://wa.me/919600879666"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#25D366] px-6 py-3.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#20b558]"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#25D366] px-6 py-3.5 text-sm font-medium text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#20b558]"
                 >
                   <WhatsAppIcon size={16} />
                   Chat on WhatsApp
                 </a>
                 <a
                   href="tel:+919600879666"
-                  className="inline-flex items-center gap-2 rounded-2xl border border-white/30 bg-white/5 px-6 py-3.5 text-sm font-bold text-white transition-all hover:border-white hover:bg-white/10"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/30 bg-white/5 px-6 py-3.5 text-sm font-medium text-white transition-all hover:border-white hover:bg-white/10"
                 >
                   <Phone size={16} />
                   Call Us Direct
@@ -124,7 +124,7 @@ export default function ContactPage() {
             <motion.div variants={slideRight} initial="hidden" animate="show" className="hidden lg:col-span-5 lg:block">
               <div className="relative h-[380px] overflow-hidden rounded-3xl border-2 border-white/20 shadow-2xl">
                 <Image
-                  src="/images/contact_support_team.jpg"
+                  src="https://images.unsplash.com/photo-1596524430615-b46475ddff6e?auto=format&fit=crop&q=80&w=1200"
                   alt="UniEx Support Team"
                   fill
                   sizes="(max-width: 1024px) 100vw, 40vw"
@@ -141,28 +141,28 @@ export default function ContactPage() {
       {/* ── CONTACT INFO + FORM ──────────────────────────────────── */}
       <section className="relative z-20 -mt-10 border-b border-[#E1E6E1] bg-[#F9FBF9] px-4 pb-20 pt-4 sm:-mt-14 fx fx-mesh fx-glow-top">
         <div className="mx-auto max-w-6xl">
-          <div className="grid grid-cols-1 gap-8 rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.15)] sm:p-10 lg:grid-cols-2 lg:gap-12">
+          <div className="grid grid-cols-1 gap-8 rounded-none border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.15)] sm:p-10 lg:grid-cols-2 lg:gap-12">
 
             {/* Left — info */}
             <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }}>
               <p className="eyebrow mb-3">Get In Touch</p>
               <h2 className="h2-section mb-3 text-ink">Direct Contact Details</h2>
-              <p className="mb-8 text-sm font-medium leading-relaxed text-ink-soft">
+              <p className="mb-8 text-sm font-normal leading-relaxed text-ink-soft">
                 Reach out to us via phone, email, or visit our head office in Chennai.
               </p>
 
               <div className="mb-8 space-y-4">
                 {CONTACT_INFO.map(({ Icon, label, val, href }) => (
                   <div key={label} className="flex items-center gap-4 rounded-2xl border border-hairline bg-[#F9FBF9] p-5 transition-all hover:border-brand/30 hover:shadow-sm">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-light font-bold text-brand">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-light font-medium text-brand">
                       <Icon size={18} />
                     </div>
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{label}</p>
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-ink-soft">{label}</p>
                       {href ? (
-                        <a href={href} className="text-sm font-semibold text-ink transition-colors hover:text-brand">{val}</a>
+                        <a href={href} className="text-sm font-medium text-ink transition-colors hover:text-brand">{val}</a>
                       ) : (
-                        <p className="text-sm font-semibold text-ink">{val}</p>
+                        <p className="text-sm font-medium text-ink">{val}</p>
                       )}
                     </div>
                   </div>
@@ -174,18 +174,18 @@ export default function ContactPage() {
                   className="group flex items-center justify-between gap-4 rounded-2xl border-2 border-brand/20 bg-gradient-to-r from-brand-light to-white p-5 transition-all hover:border-brand hover:shadow-md"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand font-bold text-white shadow-xs">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand font-medium text-white shadow-xs">
                       <Headphones size={18} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-brand-dark">Live Support</p>
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-brand-dark">Live Support</p>
                         <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                       </div>
-                      <p className="text-sm font-bold text-ink">Chat with Support Desk</p>
+                      <p className="text-sm font-medium text-ink">Chat with Support Desk</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-brand group-hover:translate-x-1 transition-transform">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-brand group-hover:translate-x-1 transition-transform">
                     <span>Open Chat</span>
                     <ArrowRight size={14} />
                   </div>
@@ -195,20 +195,20 @@ export default function ContactPage() {
 
             {/* Right — form */}
             <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} className="rounded-3xl border border-hairline bg-white p-8 shadow-sm">
-              <h3 className="mb-2 text-xl font-bold tracking-wide text-ink">Send Us a Message</h3>
-              <p className="mb-6 text-xs font-medium text-ink-soft">Fill in the details below — we will get back to you within 2 hours.</p>
+              <h3 className="mb-2 text-xl font-medium tracking-wide text-ink">Send Us a Message</h3>
+              <p className="mb-6 text-xs font-normal text-ink-soft">Fill in the details below — we will get back to you within 2 hours.</p>
 
               {sent ? (
                 <div className="rounded-2xl border border-[#C6E6C9] bg-brand-light p-6 text-center space-y-3">
                   <CheckCircle size={32} className="mx-auto text-brand" />
                   <div>
-                    <p className="text-base font-bold text-ink">Thank you!</p>
-                    <p className="mt-1 text-xs font-medium text-ink-soft">Your message has been received. Our team will respond shortly.</p>
+                    <p className="text-base font-medium text-ink">Thank you!</p>
+                    <p className="mt-1 text-xs font-normal text-ink-soft">Your message has been received. Our team will respond shortly.</p>
                   </div>
                   <div className="pt-2">
                     <Link
                       href="/dashboard/support"
-                      className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-dark transition-all"
+                      className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-brand-dark transition-all"
                     >
                       View Live Support Desk
                     </Link>
@@ -217,48 +217,48 @@ export default function ContactPage() {
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Your Name *</label>
+                    <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Your Name *</label>
                     <input
                       required
                       type="text"
                       value={form.name}
                       onChange={e => set('name', e.target.value)}
                       placeholder="e.g. Rahul Sharma"
-                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-semibold text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Email Address *</label>
+                      <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Email Address *</label>
                       <input
                         required
                         type="email"
                         value={form.email}
                         onChange={e => set('email', e.target.value)}
                         placeholder="rahul@example.com"
-                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-semibold text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Phone Number</label>
+                      <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Phone Number</label>
                       <input
                         type="tel"
                         value={form.phone}
                         onChange={e => set('phone', e.target.value)}
                         placeholder="+91 98765 43210"
-                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-semibold text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Message *</label>
+                    <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Message *</label>
                     <textarea
                       required
                       rows={4}
                       value={form.message}
                       onChange={e => set('message', e.target.value)}
                       placeholder="Tell us your shipment weight, destination, or query…"
-                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-semibold text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                     />
                   </div>
                   {submitError && (

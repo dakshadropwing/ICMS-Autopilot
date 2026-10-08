@@ -6,7 +6,8 @@ import { crmApi, CRMQuotation, CRMLead, QuotationBreakdown } from '@/lib/api';
 import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
   AlertCircle, DollarSign, X, ArrowRight, Package, Truck, ShieldAlert,
-  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye, Pencil, Trash2
+  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye, Pencil, Trash2,
+  Clock, Zap
 } from 'lucide-react';
 import {
   validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode
@@ -103,9 +104,29 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     receiver_address: '742 Evergreen Terrace',
     receiver_city: 'Springfield',
     receiver_country: 'United States',
-    payment_mode: 'online',
+    // No online prepayment step exists in this "accept & book" flow — the
+    // customer pays cash on pickup, same as any other staff-booked
+    // shipment. A non-"cash_on_pickup" payment_mode leaves the backend
+    // status stuck at "payment_pending", where it's invisible to pickup
+    // assignment and the pickup-executive run sheet.
+    payment_mode: 'cash_on_pickup',
   });
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [triggeringDrip, setTriggeringDrip] = useState(false);
+
+  const handleTriggerDrip = async () => {
+    setTriggeringDrip(true);
+    setSuccessMsg('');
+    try {
+      const res = await crmApi.triggerAutoDrip();
+      setSuccessMsg(res.message);
+      loadQuotes();
+    } catch (err: any) {
+      setFormError(err.message || 'Failed to trigger automated quotation drip');
+    } finally {
+      setTriggeringDrip(false);
+    }
+  };
 
   const loadQuotes = useCallback(async () => {
     setLoading(true);
@@ -350,27 +371,29 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
       case 'requested':
-        return <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><AlertCircle size={12} /> Customer Requested</span>;
+        return <span className="px-2.5 py-0.5 bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-hover)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><AlertCircle size={12} /> Customer Requested</span>;
       case 'sent':
-        return <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><Send size={12} /> Approved & Sent</span>;
+        return <span className="px-2.5 py-0.5 bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-hover)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><Send size={12} /> Approved & Sent</span>;
       case 'accepted':
         return <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><CheckCircle2 size={12} /> Accepted & Booked</span>;
       case 'rejected':
         return <span className="px-2.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><XCircle size={12} /> Rejected</span>;
+      case 'expired':
+        return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-500 border border-gray-300 rounded-md text-xs font-bold uppercase flex items-center gap-1"><Clock size={12} /> Expired</span>;
       default:
         return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold uppercase">{status}</span>;
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={FileText}
         title="Quotations & Margin Verification"
         description="Verify vendor tariffs, fuel surcharges, 18% GST, gross margins, and protection compliance before sending quotes to customers or converting into active bookings."
         stat={`${quotes.length} total quotes`}
         actions={
-          <>
+          <div className="flex items-center gap-2">
             {successMsg && (
               <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-700">
                 <CheckCircle2 size={13} /> {successMsg}
@@ -378,18 +401,27 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </div>
             )}
             <button
+              onClick={handleTriggerDrip}
+              disabled={triggeringDrip}
+              className="px-3.5 py-2 rounded-lg text-xs font-bold border border-[var(--brand-hover)]/30 text-[var(--brand-hover)] bg-[var(--brand-light)] hover:bg-[var(--brand-hover)]/10 transition-colors flex items-center gap-1.5"
+              title="Auto-scan active quotes: auto-expire overdue quotes and generate follow-up tasks for quotes older than 24h"
+            >
+              <Zap size={14} className={triggeringDrip ? 'animate-spin' : 'text-amber-500'} />
+              <span>{triggeringDrip ? 'Running Drip...' : 'Run Auto-Drip'}</span>
+            </button>
+            <button
               onClick={() => setShowCreateModal(true)}
               className="btn-primary"
             >
               <Plus size={15} />
               <span>New Quotation</span>
             </button>
-          </>
+          </div>
         }
       />
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+      <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4">
         <div className="flex flex-wrap gap-1.5">
           {(['all', 'requested', 'sent', 'accepted', 'rejected'] as QuoteStatusFilter[]).map((tab) => {
             const count = tab === 'all' ? quotes.length : quotes.filter((q) => q.status.toLowerCase() === tab).length;
@@ -399,7 +431,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 onClick={() => setStatusFilter(tab)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors flex items-center gap-1.5 ${
                   statusFilter === tab
-                    ? 'bg-[#1A4A22] text-white shadow-sm'
+                    ? 'bg-[var(--brand-hover)] text-white shadow-sm'
                     : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
                 }`}
               >
@@ -419,25 +451,33 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
             placeholder="Search by quote #, country..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 font-medium"
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 font-medium"
           />
         </div>
       </div>
 
       {/* Quotation List */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+      <div className="premium-bezel overflow-hidden divide-y divide-gray-100">
         {loading ? (
           <div className="p-12 text-center text-gray-400">
-            <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[#1A4A22]" />
+            <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[var(--brand-hover)]" />
             <p className="text-xs font-medium">Loading quotations list...</p>
           </div>
         ) : filteredQuotes.length > 0 ? (
-          filteredQuotes.map((q) => (
+          filteredQuotes.map((q) => {
+            const isPendingDrip = (q.status.toLowerCase() === 'requested' || q.status.toLowerCase() === 'sent') &&
+              (Date.now() - new Date(q.created_at || '').getTime() > 24 * 60 * 60 * 1000);
+            return (
             <div key={q.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors">
               <div>
                 <div className="flex items-center space-x-3">
                   <span className="font-black text-[#171A17] text-base">#{q.quote_number}</span>
                   {getStatusBadge(q.status)}
+                  {isPendingDrip && (
+                    <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md text-[10px] font-bold flex items-center gap-1" title="Pending response > 24 hours">
+                      <Clock size={10} /> Drip Eligible
+                    </span>
+                  )}
                   <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold">
                     {q.courier_name} {q.service_name}
                   </span>
@@ -453,7 +493,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               <div className="flex items-center space-x-3 self-end md:self-center">
                 <div className="text-right mr-2">
                   <div className="text-xs text-gray-400 uppercase font-bold">Customer Total</div>
-                  <div className="text-xl font-black text-[#1A4A22]">₹{q.final_total?.toLocaleString()}</div>
+                  <div className="text-xl font-black text-[var(--brand-hover)]">₹{q.final_total?.toLocaleString()}</div>
                 </div>
 
                 <button
@@ -471,7 +511,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                       setBookError('');
                       setShowAcceptModal(q);
                     }}
-                    className="px-3.5 py-2 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center space-x-1.5"
+                    className="px-3.5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center space-x-1.5"
                   >
                     <CheckCircle2 size={13} />
                     <span>Accept & Book</span>
@@ -480,7 +520,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
                 <button
                   onClick={() => handleOpenEditQuote(q)}
-                  className="p-2 text-gray-400 hover:text-[#1A4A22] hover:bg-gray-100 rounded-xl transition-colors"
+                  className="p-2 text-gray-400 hover:text-[var(--brand-hover)] hover:bg-gray-100 rounded-xl transition-colors"
                   title="Edit Quotation"
                 >
                   <Pencil size={15} />
@@ -494,7 +534,8 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </button>
               </div>
             </div>
-          ))
+          );
+        })
         ) : (
           <div className="p-16 text-center text-gray-400">
             <FileText size={36} className="mx-auto text-gray-300 mb-2" />
@@ -512,7 +553,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-xl font-bold text-[#171A17]">Verify Cost & Margin</h3>
-                  <span className="text-xs font-bold text-[#1A4A22] bg-[var(--brand-light,#EAF5EB)] px-2.5 py-0.5 rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
+                  <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2.5 py-0.5 rounded-md border border-[var(--brand-hover)]">
                     #{verifyQuote.quote_number}
                   </span>
                 </div>
@@ -534,7 +575,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
             {loadingBreakdown ? (
               <div className="py-12 text-center text-gray-400">
-                <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[#1A4A22]" />
+                <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[var(--brand-hover)]" />
                 <p className="text-xs font-semibold">Calculating vendor tariffs & margin protection...</p>
               </div>
             ) : breakdown ? (
@@ -544,29 +585,12 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
                   <div className="flex justify-between items-center pb-2 border-b border-slate-200">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <Truck size={14} className="text-[#1A4A22]" /> Vendor Linehaul Cost ({breakdown.courier_name} {breakdown.service_name})
+                      <Truck size={14} className="text-[var(--brand-hover)]" /> Vendor Linehaul Cost ({breakdown.courier_name} {breakdown.service_name})
                     </span>
                     <span className="text-[11px] font-semibold text-slate-500">Live Rate Matrix</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">Base Vendor Tariff:</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.vendor_base_cost?.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">Fuel Surcharge (FSC):</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.fuel_surcharge?.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">GST (18% Input/Output):</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.gst_amount?.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
-                      <span className="text-slate-600">Special Surcharges:</span>
-                      <span className="font-semibold text-slate-900">₹{breakdown.special_surcharges?.toLocaleString()}</span>
-                    </div>
-                  </div>
+
 
                   <div className="flex justify-between items-center pt-2 text-sm font-black text-slate-900 bg-slate-200/60 p-3 rounded-xl">
                     <span>Total Accrued Vendor Cost:</span>
@@ -576,10 +600,10 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
                 {/* External Market Reference Rates */}
                 {breakdown.reference_rates && breakdown.reference_rates.length > 0 && (
-                  <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+                  <div className="premium-bezel p-5 space-y-3">
                     <div className="flex justify-between items-center pb-2 border-b border-gray-100">
                       <span className="text-xs font-extrabold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
-                        <Info size={14} className="text-[#1A4A22]" /> Live Market Reference Rates
+                        <Info size={14} className="text-[var(--brand-hover)]" /> Live Market Reference Rates
                       </span>
                     </div>
                     <div className="space-y-2 pt-1">
@@ -633,11 +657,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </div>
 
                 {/* Pickup Executive Payout */}
-                <div className="flex justify-between items-center p-3.5 bg-[var(--brand-light,#EAF5EB)]/60 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl text-xs text-[var(--brand-dark,#1A4A22)] font-medium">
+                <div className="flex justify-between items-center p-3.5 bg-[var(--brand-light)]/60 border border-[var(--brand-hover)] rounded-xl text-xs text-[var(--brand-hover)] font-medium">
                   <span className="flex items-center gap-1.5 font-bold">
-                    <Package size={14} className="text-[var(--brand-dark,#1A4A22)]" /> Doorstep Pickup Executive Payout Allowance:
+                    <Package size={14} className="text-[var(--brand-hover)]" /> Doorstep Pickup Executive Payout Allowance:
                   </span>
-                  <span className="font-extrabold text-[var(--brand-dark,#1A4A22)] text-sm">₹{breakdown.pickup_executive_payout.toLocaleString()}</span>
+                  <span className="font-extrabold text-[var(--brand-hover)] text-sm">₹{breakdown.pickup_executive_payout.toLocaleString()}</span>
                 </div>
 
                 {/* Customer Price & Discount Adjustments */}
@@ -652,13 +676,13 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                         value={verifyDiscount}
                         onChange={(e) => setVerifyDiscount(Number(e.target.value))}
                         placeholder="0"
-                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                       />
                     </div>
 
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 text-right flex flex-col justify-center">
                       <span className="text-[11px] font-bold text-gray-500 uppercase">Calculated Customer Total</span>
-                      <span className="text-2xl font-black text-[#1A4A22]">
+                      <span className="text-2xl font-black text-[var(--brand-hover)]">
                         ₹{Math.max(0, (breakdown.final_customer_price + (breakdown.discount_amount || 0)) - verifyDiscount).toLocaleString()}
                       </span>
                     </div>
@@ -671,7 +695,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                       value={verifyNotes}
                       onChange={(e) => setVerifyNotes(e.target.value)}
                       placeholder="Add staff notes regarding margin approval, special rates, or customer negotiations..."
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                     />
                   </div>
                 </div>
@@ -693,7 +717,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                       type="button"
                       disabled={updatingStatus}
                       onClick={() => handleStatusUpdate('sent')}
-                      className="px-5 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-5 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <Send size={14} />
                       <span>{updatingStatus ? 'Updating...' : 'Approve & Send Quote'}</span>
@@ -742,7 +766,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <select
                   value={form.destination_country}
                   onChange={(e) => setForm({ ...form, destination_country: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 font-semibold text-gray-800"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 font-semibold text-gray-800"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -759,7 +783,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     required
                     value={form.actual_weight}
                     onChange={(e) => setForm({ ...form, actual_weight: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
@@ -767,7 +791,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   <select
                     value={form.courier_name}
                     onChange={(e) => setForm({ ...form, courier_name: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="DHL">DHL Express</option>
                     <option value="FedEx">FedEx International</option>
@@ -814,7 +838,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   value={form.discount_amount}
                   onChange={(e) => setForm({ ...form, discount_amount: Number(e.target.value) })}
                   placeholder="0"
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -829,7 +853,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {submitting ? 'Calculating...' : 'Generate Quote'}
                 </button>
@@ -867,7 +891,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   required
                   value={bookForm.receiver_name}
                   onChange={(e) => setBookForm({ ...bookForm, receiver_name: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -879,7 +903,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     required
                     value={bookForm.receiver_phone}
                     onChange={(e) => setBookForm({ ...bookForm, receiver_phone: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
@@ -889,7 +913,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     required
                     value={bookForm.receiver_city}
                     onChange={(e) => setBookForm({ ...bookForm, receiver_city: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
               </div>
@@ -901,7 +925,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   required
                   value={bookForm.receiver_address}
                   onChange={(e) => setBookForm({ ...bookForm, receiver_address: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -916,7 +940,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <button
                   type="submit"
                   disabled={bookingLoading}
-                  className="flex-1 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {bookingLoading ? 'Booking...' : 'Create Booking'}
                 </button>
@@ -952,7 +976,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <select
                   value={editQuoteForm.destination_country}
                   onChange={(e) => setEditQuoteForm({ ...editQuoteForm, destination_country: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -970,7 +994,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     required
                     value={editQuoteForm.actual_weight}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, actual_weight: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
@@ -978,7 +1002,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   <select
                     value={editQuoteForm.status}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, status: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="requested">Requested</option>
                     <option value="sent">Approved & Sent</option>
@@ -997,7 +1021,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     min="1"
                     value={editQuoteForm.length}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, length: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
@@ -1008,7 +1032,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     min="1"
                     value={editQuoteForm.width}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, width: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
@@ -1019,7 +1043,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     min="1"
                     value={editQuoteForm.height}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, height: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
               </div>
@@ -1030,7 +1054,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   <select
                     value={editQuoteForm.category}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, category: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="Document & Parcels">Document & Parcels</option>
                     <option value="Food Items & Medicine">Food Items & Medicine</option>
@@ -1044,7 +1068,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   <select
                     value={editQuoteForm.courier_name}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, courier_name: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="DHL">DHL Express</option>
                     <option value="FedEx">FedEx International</option>
@@ -1063,7 +1087,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   step="50"
                   value={editQuoteForm.discount_amount}
                   onChange={(e) => setEditQuoteForm({ ...editQuoteForm, discount_amount: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -1073,7 +1097,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   rows={2}
                   value={editQuoteForm.notes}
                   onChange={(e) => setEditQuoteForm({ ...editQuoteForm, notes: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -1088,7 +1112,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <button
                   type="submit"
                   disabled={editSubmitting}
-                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {editSubmitting ? 'Recalculating & Saving...' : 'Save Changes'}
                 </button>

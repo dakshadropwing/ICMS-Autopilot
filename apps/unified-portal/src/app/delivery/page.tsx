@@ -68,7 +68,7 @@ function Toast({
   return (
     <div className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
       <div
-        className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
+        className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-medium ${
           tone === 'ok'
             ? 'bg-brand text-white border-[#245C2C]'
             : 'bg-red-600 text-white border-red-700'
@@ -95,10 +95,10 @@ function Metric({
 }) {
   return (
     <div className="bg-white/10 rounded-2xl px-3 py-2.5 min-w-0">
-      <div className={`text-xl font-bold tracking-tight truncate ${accent ?? 'text-white'}`}>
+      <div className={`text-xl font-medium tracking-tight truncate ${accent ?? 'text-white'}`}>
         {value}
       </div>
-      <div className="text-[9px] uppercase tracking-widest font-bold text-gray-400 mt-0.5 truncate">
+      <div className="text-[9px] uppercase tracking-widest font-medium text-gray-400 mt-0.5 truncate">
         {label}
       </div>
     </div>
@@ -200,8 +200,8 @@ export default function DeliveryPortalPage() {
                 <Truck size={18} strokeWidth={2.5} />
               </div>
               <div className="min-w-0">
-                <div className="font-bold leading-none truncate">Field Operations</div>
-                <div className="text-[10px] text-gray-400 font-medium mt-1 leading-none truncate">
+                <div className="font-medium leading-none truncate">Field Operations</div>
+                <div className="text-[10px] text-gray-400 font-normal mt-1 leading-none truncate">
                   {user?.full_name ?? user?.email} · {user?.role?.replace(/_/g, ' ')}
                 </div>
               </div>
@@ -252,10 +252,10 @@ export default function DeliveryPortalPage() {
       >
         {loadError ? (
           <div className="bg-white rounded-3xl border border-red-200 p-6 text-center">
-            <p className="text-sm font-bold text-red-700">{loadError}</p>
+            <p className="text-sm font-medium text-red-700">{loadError}</p>
             <button
               onClick={refresh}
-              className="mt-4 px-5 py-2.5 rounded-xl bg-[var(--ink-deep)] text-white text-xs font-bold hover:bg-black transition-colors"
+              className="mt-4 px-5 py-2.5 rounded-xl bg-[var(--ink-deep)] text-white text-xs font-medium hover:bg-black transition-colors"
             >
               Try again
             </button>
@@ -303,12 +303,12 @@ export default function DeliveryPortalPage() {
                 <div className="relative">
                   {t.icon}
                   {counts[t.id] > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-[var(--brand-primary)] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-[var(--brand-primary)] text-white text-[9px] font-medium rounded-full flex items-center justify-center">
                       {counts[t.id]}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-bold">{t.label}</span>
+                <span className="text-[10px] font-medium">{t.label}</span>
               </button>
             );
           })}

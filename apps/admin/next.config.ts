@@ -3,6 +3,7 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  trailingSlash: true,
   typescript: { ignoreBuildErrors: true },
   // Tell Next.js to trace workspace packages from the monorepo root so the
   // standalone output correctly bundles @uniex/* packages.
@@ -10,7 +11,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  allowedDevOrigins: ["100.123.246.46"],
+  allowedDevOrigins: ["localhost", "127.0.0.1", "100.123.246.46"],
 
   async rewrites() {
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";

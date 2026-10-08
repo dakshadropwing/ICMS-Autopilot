@@ -1,8 +1,33 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { trackingApi, adminApi, ShipmentOut } from '@/lib/api';
-import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle, Radar, Plus, CheckCircle2, RefreshCw, X } from 'lucide-react';
+import {
+  trackingApi,
+  adminApi,
+  carrierApi,
+  ShipmentOut,
+  AfterShipTrackingResponse,
+  AfterShipRegisterResponse,
+  AfterShipCheckpointEvent,
+} from '@/lib/api';
+import {
+  Search,
+  Loader2,
+  MapPin,
+  Package,
+  CheckCircle,
+  AlertTriangle,
+  Radar,
+  Plus,
+  CheckCircle2,
+  RefreshCw,
+  X,
+  ExternalLink,
+  Radio,
+  Globe,
+  Zap,
+  ArrowUpRight,
+} from 'lucide-react';
 import PageIntro from './PageIntro';
 
 const TRACK_STEPS_ADMIN = [
@@ -36,6 +61,46 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
   const [eventDesc, setEventDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // AfterShip Live Integration State
+  const [aftershipLoading, setAftershipLoading] = useState(false);
+  const [aftershipRegistering, setAftershipRegistering] = useState(false);
+  const [aftershipData, setAftershipData] = useState<AfterShipTrackingResponse | null>(null);
+  const [aftershipRegResult, setAftershipRegResult] = useState<AfterShipRegisterResponse | null>(null);
+  const [showAfterShipPanel, setShowAfterShipPanel] = useState(false);
+
+  const fetchAfterShipTracking = async (trackingNum?: string) => {
+    const targetAwb = trackingNum || shipment?.carrier_awb || shipment?.awb_number || shipment?.booking_number;
+    if (!targetAwb) return;
+    setAftershipLoading(true);
+    setMsg(null);
+    try {
+      const res = await carrierApi.getAfterShipTracking(targetAwb);
+      setAftershipData(res);
+      setShowAfterShipPanel(true);
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err?.message || 'Failed to fetch AfterShip checkpoints.' });
+    } finally {
+      setAftershipLoading(false);
+    }
+  };
+
+  const registerWithAfterShip = async () => {
+    if (!shipment?.id) return;
+    setAftershipRegistering(true);
+    setMsg(null);
+    try {
+      const res = await carrierApi.registerAfterShip(shipment.id);
+      setAftershipRegResult(res);
+      setMsg({ type: 'success', text: `Consignment registered with AfterShip (${res.tracking_number})!` });
+      setShowAfterShipPanel(true);
+      fetchAfterShipTracking(res.tracking_number);
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err?.message || 'Failed to register consignment with AfterShip.' });
+    } finally {
+      setAftershipRegistering(false);
+    }
+  };
 
   const runSearch = useCallback(async (query: string) => {
     if (!query.trim()) return;
@@ -91,7 +156,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="crm-smooth max-w-4xl mx-auto flex flex-col gap-5">
       <PageIntro
         icon={Radar}
         title="Track Shipment"
@@ -106,7 +171,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           value={awb}
           onChange={e => setAwb(e.target.value)}
           placeholder="Enter AWB Number (e.g. AWB-260920-123456)…"
-          className="w-full pl-12 pr-28 py-3.5 text-base border border-gray-200 rounded-2xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all bg-white"
+          className="premium-bezel w-full pl-12 pr-28 py-3.5 text-base focus:border-[var(--brand-hover)] focus:ring-4 focus:ring-[var(--brand-hover)] outline-none transition-all"
         />
         <button 
           type="submit"
@@ -130,7 +195,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       )}
 
       {shipment && (
-        <div className="table-card overflow-hidden mt-4 animate-in">
+        <div className="premium-bezel mt-4 animate-in overflow-hidden">
           {/* Header */}
           <div className="p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-gray-50 to-white">
             <div>
@@ -144,9 +209,28 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                   <div className="text-base font-bold text-gray-900">{shipment.awb_number}</div>
                 </div>
               )}
+              {shipment.carrier_awb && (
+                <div className="text-right">
+                  <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Carrier AWB</div>
+                  <div className="text-base font-bold text-blue-600 cell-mono">{shipment.carrier_awb}</div>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAfterShipPanel((prev: boolean) => !prev);
+                  if (!aftershipData) fetchAfterShipTracking();
+                }}
+                disabled={aftershipLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#FF5A00] hover:bg-[#e04f00] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                title="View live multi-carrier tracking via AfterShip"
+              >
+                {aftershipLoading ? <RefreshCw size={13} className="animate-spin" /> : <Globe size={13} />}
+                <span>AfterShip</span>
+              </button>
               <button
                 onClick={() => setShowAddModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
               >
                 <Plus size={14} /> Add Milestone
               </button>
@@ -155,7 +239,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
           <div className="p-6">
             {/* Milestone bar */}
-            <div className="bg-[var(--brand-light,#EAF5EB)]/50 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl p-4 mb-6">
+            <div className="bg-[var(--brand-light)]/50 border border-[var(--brand-hover)] rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Delivery Milestones</h4>
                 <span className="badge badge-blue">
@@ -172,17 +256,17 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                       key={st.label}
                       className={`p-2 rounded-lg border text-center transition-all ${
                         isCur
-                          ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-bold ring-1 ring-[var(--brand-tint-border,#C6E6C9)]'
+                          ? 'border-[var(--brand-hover)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
                           ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
-                          : 'border-gray-200 bg-white text-gray-400 opacity-50'
+                          : 'border-gray-200 bg-[var(--bg-card)] text-gray-400 opacity-50'
                       }`}
                     >
                       <div className="flex justify-center mb-1">
                         {isDone ? (
                           <CheckCircle size={14} className="text-emerald-600" />
                         ) : (
-                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-white ring-2 ring-[var(--brand-tint-border,#C6E6C9)]' : 'border-gray-300'}`} />
+                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-hover)] bg-[var(--bg-card)] ring-2 ring-[var(--brand-hover)]' : 'border-gray-300'}`} />
                         )}
                       </div>
                       <p className="text-[10px] leading-tight">{st.label}</p>
@@ -191,6 +275,105 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 })}
               </div>
             </div>
+
+            {/* ── AfterShip Multi-Carrier Live Telemetry Card ── */}
+            {(showAfterShipPanel || aftershipData || shipment.carrier_awb) && (
+              <div className="border border-orange-200/90 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-white rounded-xl p-4 mb-6 shadow-2xs animate-in">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-3 pb-3 border-b border-orange-200/60">
+                  <div className="flex items-center gap-2.5">
+                    <span className="px-2 py-0.5 rounded-md bg-[#FF5A00] text-white text-[11px] font-black uppercase tracking-wider shadow-2xs">
+                      AfterShip
+                    </span>
+                    <div>
+                      <span className="text-xs font-bold text-gray-900">
+                        Universal Carrier Telemetry
+                      </span>
+                      <span className="text-[11px] text-gray-500 ml-2 font-medium">
+                        Carrier: {shipment.courier_name || 'Global Courier'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {aftershipData?.events && aftershipData.events.length > 0 && (
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
+                        {aftershipData.events_count} Checkpoints
+                      </span>
+                    )}
+                    {shipment.id && (
+                      <button
+                        type="button"
+                        onClick={registerWithAfterShip}
+                        disabled={aftershipRegistering}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-orange-50 border border-orange-200 text-[#FF5A00] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                        title="Register consignment with AfterShip global tracker"
+                      >
+                        {aftershipRegistering ? <RefreshCw size={12} className="animate-spin" /> : <Zap size={12} />}
+                        Register AWB
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => fetchAfterShipTracking()}
+                      disabled={aftershipLoading}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FF5A00] hover:bg-[#e04f00] text-white text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw size={12} className={aftershipLoading ? 'animate-spin' : ''} />
+                      Refresh Checkpoints
+                    </button>
+                    <a
+                      href={`https://track.aftership.com/auto/${shipment.carrier_awb || shipment.awb_number || shipment.booking_number}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg transition-all"
+                    >
+                      <ExternalLink size={12} />
+                      Public Track Page
+                    </a>
+                  </div>
+                </div>
+
+                {aftershipData && aftershipData.events && aftershipData.events.length > 0 ? (
+                  <div className="space-y-2 mt-2">
+                    <div className="text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                      <span>Live Checkpoints via Carrier Network</span>
+                      <span className="text-gray-400 font-mono text-[10px]">AWB: {aftershipData.tracking_number}</span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {aftershipData.events.map((evt: AfterShipCheckpointEvent, idx: number) => (
+                        <div
+                          key={evt.event_hash || idx}
+                          className="p-2.5 bg-white rounded-lg border border-orange-100 shadow-2xs flex flex-col justify-between"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-bold text-gray-900">
+                              {evt.title || evt.raw_status}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase bg-orange-100 text-orange-800">
+                              {evt.canonical_status}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-600 mt-1 line-clamp-2">
+                            {evt.description}
+                          </p>
+                          <div className="flex items-center justify-between text-[10px] text-gray-400 mt-2 pt-1 border-t border-gray-100">
+                            <span>{evt.location || 'Hub Gateway'}</span>
+                            <span>{evt.timestamp ? new Date(evt.timestamp).toLocaleString('en-GB') : ''}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-2.5 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
+                    <Globe size={14} className="text-[#FF5A00]" />
+                    <span>
+                      Track this shipment on 1,000+ carriers via AfterShip. Click <strong className="text-gray-700">"Refresh Checkpoints"</strong> to pull live milestones.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Timeline */}
             <h3 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -208,15 +391,15 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                     const isLatest = index === events.length - 1;
                     return (
                       <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary,#2C6E35)] text-white' : 'bg-gray-100 text-gray-500'}`}>
+                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary)] text-white' : 'bg-gray-100 text-gray-500'}`}>
                           {event.status === 'delivered' ? <CheckCircle size={16} /> :
                            event.status === 'exception' ? <AlertTriangle size={16} /> :
                            <MapPin size={16} />}
                         </div>
                         
-                        <div className="w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5 rounded-xl border border-gray-100 bg-white">
+                        <div className="premium-bezel w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5">
                           <div className="flex items-center justify-between mb-1">
-                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-700'}`}>
+                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-hover)]' : 'text-gray-700'}`}>
                               {(event.title || event.status || '').replace(/_/g, ' ')}
                             </div>
                             {event.timestamp && (
@@ -249,7 +432,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       {/* ── Modal for Adding Milestone ────────────────────────── */}
       {showAddModal && shipment && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+          <div className="premium-bezel max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Record Tracking Milestone</h3>
@@ -266,7 +449,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <select
                   value={eventStatus}
                   onChange={e => setEventStatus(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                  className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
                 >
                   {[
                     'booked', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified',
@@ -286,7 +469,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                   value={eventLocation}
                   onChange={e => setEventLocation(e.target.value)}
                   placeholder="e.g. London Heathrow Gateway / Mumbai Hub"
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
                 />
               </div>
 
@@ -297,7 +480,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                   value={eventDesc}
                   onChange={e => setEventDesc(e.target.value)}
                   placeholder="e.g. Package arrived at distribution facility. Dispatched to local delivery vehicle."
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[#2C6E35] outline-none resize-none"
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[var(--brand-primary)] outline-none resize-none"
                 />
               </div>
 
@@ -312,7 +495,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
                   {submitting ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
                   <span>{submitting ? 'Recording…' : 'Record Checkpoint'}</span>

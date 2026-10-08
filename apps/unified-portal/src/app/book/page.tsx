@@ -8,15 +8,16 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Save, Building, Home, Briefcase, X, Lock, Smartphone
+  Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import SavedAddressModal, { SavedAddressInitial } from '@/components/SavedAddressModal';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   getApiBaseUrl, addressesApi, SavedAddress, AddressOut,
   couponsApi, CouponValidateResponse, shipmentsApi, pricingApi,
-  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc
+  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc, usersApi
 } from '@/lib/api';
 import {
   lookupIndianPincode, lookupGlobalPostalCode, INDIAN_STATES, validateIndianCity,
@@ -27,6 +28,9 @@ import { isDomesticDestination } from '@/lib/validation';
 
 const API_URL = getApiBaseUrl();
 const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
+// Mirrors backend MINIMUM_ESTIMATE_WEIGHT_KG (schemas/shipment.py) — the
+// conservative floor weight used to price a weight-pending booking.
+const MINIMUM_ESTIMATE_WEIGHT_KG = 1.0;
 
 // Country → ISO 3166-1 alpha-2 code (for Zippopotam postal lookup)
 const COUNTRY_ISO2: Record<string, string> = {
@@ -57,6 +61,11 @@ const COUNTRY_DIAL_CODE: Record<string, string> = {
   'Switzerland': '+41', 'Thailand': '+66', 'United Arab Emirates': '+971',
   'United Kingdom': '+44', 'United States': '+1', 'Vietnam': '+84',
 };
+
+interface PackageItem {
+  description: string;
+  value: number;
+}
 
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },
@@ -123,10 +132,10 @@ const KYC_DOC_TYPES = [
 ].sort((a, b) => a.label.localeCompare(b.label));
 
 // ─── Shared Styles ────────────────────────────────────────────────────────────
-const INPUT_BASE = "w-full border-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
+const INPUT_BASE = "w-full border-2 border-hairline rounded-md px-3 py-1.5 text-xs sm:text-sm font-medium text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
 const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand placeholder-gray-400`;
 const INPUT_ERROR = `${INPUT_BASE} border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-100 focus:border-red-500 placeholder-red-300 text-red-950`;
-const LABEL = "block text-[10px] sm:text-[11px] font-bold text-ink-soft uppercase tracking-wider mb-1";
+const LABEL = "block text-[11px] sm:text-[12px] font-medium text-ink-soft mb-1";
 
 // ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
@@ -171,71 +180,71 @@ function OrderSummary({
   const finalPayable = Math.max(0, grossAfterPromo - walletDeduction);
 
   return (
-    <div className="bg-white rounded-2xl p-5 shadow-[var(--shadow-card)] border border-gray-100 sticky top-20">
+    <div className="bg-white rounded-xl p-5 shadow-[var(--shadow-card)] border border-gray-100 sticky top-20">
       <div className="flex items-center justify-between mb-3.5 pb-3 border-b border-gray-100">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-ink-muted block">Booking Summary</span>
-          <span className="text-xs font-extrabold text-ink">Live Carrier Quote</span>
+          <span className="text-[10px] font-semibold text-ink-soft block">Booking Summary</span>
+          <span className="text-xs font-semibold text-ink">Live Carrier Quote</span>
         </div>
-        <span className="bg-brand-light text-brand text-[10px] font-black px-2.5 py-1 rounded-full border border-brand/20">
+        <span className="bg-brand-light text-brand text-[10px] font-semibold px-2.5 py-1 rounded-full border border-brand/20">
           Instant Estimate
         </span>
       </div>
 
       {/* Shipment Route & Weight */}
-      <div className="bg-[#F9FBF9] border border-gray-100 rounded-xl p-3 mb-3.5 space-y-2">
+      <div className="bg-[#F9FBF9] border border-gray-100 rounded-lg p-3 mb-3.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-black text-ink min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-ink min-w-0">
             <span>🇮🇳 India</span>
             <ChevronRight size={13} className="text-brand shrink-0" strokeWidth={3} />
             <span className="text-brand truncate">{country || 'Destination'}</span>
           </div>
-          <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-md shrink-0">
+          <span className="text-[10px] font-medium text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-md shrink-0">
             {chargeableWeight ? `${chargeableWeight} kg billed` : `${weight} kg`}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-[11px] pt-1.5 border-t border-gray-200/60">
           <div>
-            <span className="text-gray-400 font-medium block text-[10px]">Category</span>
-            <span className="font-bold text-gray-800 truncate block">{itemType || 'General Cargo'}</span>
+            <span className="text-gray-400 font-normal block text-[10px]">Category</span>
+            <span className="font-medium text-gray-800 truncate block">{itemType || 'General Cargo'}</span>
           </div>
           <div>
-            <span className="text-gray-400 font-medium block text-[10px]">Carrier Tier</span>
-            <span className="font-extrabold text-emerald-700 truncate block">{courier || 'Select courier'}</span>
+            <span className="text-gray-400 font-normal block text-[10px]">Carrier Tier</span>
+            <span className="font-semibold text-emerald-700 truncate block">{courier || 'Select courier'}</span>
           </div>
         </div>
       </div>
 
       {/* Remote Zone Alert in Summary */}
       {isRemote && (
-        <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-xl p-2.5 mb-3 text-[11px] text-[var(--brand-dark)] font-medium flex items-center gap-2">
+        <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-lg p-2.5 mb-3 text-[11px] text-[var(--brand-dark)] font-normal flex items-center gap-2">
           <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" />
           <span>Remote Area (+₹{remoteSurcharge.toLocaleString('en-IN')})</span>
         </div>
       )}
 
       {days && (
-        <div className="flex items-center justify-between bg-emerald-50 rounded-xl px-3 py-2 mb-3.5 border border-emerald-200">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-900">
+        <div className="flex items-center justify-between bg-emerald-50 rounded-lg px-3 py-2 mb-3.5 border border-emerald-200">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-900">
             <Clock size={13} className="text-emerald-700 shrink-0" strokeWidth={2.5} />
             <span>Estimated Transit</span>
           </div>
-          <span className="text-xs font-black text-emerald-800">{days}</span>
+          <span className="text-xs font-semibold text-emerald-800">{days}</span>
         </div>
       )}
 
       {/* Promo Code Form */}
       <div className="mb-3.5">
         {promoDiscount?.valid ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-brand bg-brand-light px-3 py-2">
-            <span className="flex items-center gap-1.5 text-xs font-bold text-brand">
+          <div className="flex items-center justify-between gap-2 rounded-lg border-2 border-brand bg-brand-light px-3 py-2">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-brand">
               <Check size={13} strokeWidth={3} /> {promoDiscount.code} applied
             </span>
             <button
               type="button"
               onClick={handleRemove}
-              className="text-[11px] font-semibold text-ink-soft hover:text-red-600 cursor-pointer"
+              className="text-[11px] font-medium text-ink-soft hover:text-red-600 cursor-pointer"
               title="Remove coupon"
             >
               <X size={12} /> Remove
@@ -250,41 +259,41 @@ function OrderSummary({
                 placeholder="PROMO CODE"
                 value={code}
                 onChange={e => setCode(e.target.value.toUpperCase())}
-                className="w-full pl-7 pr-2.5 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-brand focus:outline-none"
+                className="w-full pl-7 pr-2.5 py-2 border-2 border-gray-200 rounded-lg text-xs font-mono font-medium focus:border-brand focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={validatingPromo || !code.trim()}
-              className="btn-primary py-2 px-3.5 text-xs disabled:opacity-50 cursor-pointer shrink-0 font-bold"
+              className="btn-primary py-2 px-3.5 text-xs disabled:opacity-50 cursor-pointer shrink-0 font-medium"
             >
               {validatingPromo ? <Loader2 size={12} className="animate-spin" /> : 'Apply'}
             </button>
           </form>
         )}
-        {promoError && <p className="text-[10px] text-red-600 font-semibold mt-1.5">{promoError}</p>}
+        {promoError && <p className="text-[10px] text-red-600 font-medium mt-1.5">{promoError}</p>}
       </div>
 
       {/* Price Breakdown */}
       <div className="space-y-1.5 pt-3 border-t border-gray-100 text-xs">
         <div className="flex justify-between text-gray-600 text-xs">
           <span>Freight Base Rate</span>
-          <span className="font-bold text-gray-900">₹{total > 0 ? total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}</span>
+          <span className="font-medium text-gray-900">₹{total > 0 ? total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}</span>
         </div>
         {isRemote && (
-          <div className="flex justify-between text-[var(--brand-dark)] font-semibold text-xs">
+          <div className="flex justify-between text-[var(--brand-dark)] font-medium text-xs">
             <span>Remote Area Surcharge</span>
             <span>+₹{remoteSurcharge.toLocaleString('en-IN')}</span>
           </div>
         )}
         {promoDiscount?.valid && (
-          <div className="flex justify-between text-brand font-bold text-xs">
+          <div className="flex justify-between text-brand font-medium text-xs">
             <span>Coupon Discount ({promoDiscount.code})</span>
             <span>-₹{promoDiscount.discount_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
         )}
         {useWallet && walletDeduction > 0 && (
-          <div className="flex justify-between text-[var(--brand-dark)] font-bold bg-[var(--brand-light)] px-2 py-1 rounded-lg text-xs">
+          <div className="flex justify-between text-[var(--brand-dark)] font-medium bg-[var(--brand-light)] px-2 py-1 rounded-lg text-xs">
             <span>Wallet Credits Applied</span>
             <span>-₹{walletDeduction.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
@@ -292,26 +301,26 @@ function OrderSummary({
 
         <div className="flex items-baseline justify-between border-t border-gray-100 pt-3 mt-2">
           <div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">Total Payable</span>
-            <span className="text-[10px] text-gray-500 font-medium">All-Inclusive</span>
+            <span className="text-[10px] font-semibold text-gray-500 block">Total Payable</span>
+            <span className="text-[10px] text-gray-500 font-normal">All-Inclusive</span>
           </div>
-          <span className="text-2xl font-black text-brand">
+          <span className="text-2xl font-semibold text-brand">
             ₹{finalPayable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
       </div>
 
       {/* Trust Badges */}
-      <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-gray-100 text-[10px] text-gray-600 font-bold text-center">
-        <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-gray-50/80">
+      <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-gray-100 text-[10px] text-gray-600 font-medium text-center">
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-gray-50/80">
           <ShieldCheck size={14} className="text-emerald-700" />
           <span>Encrypted</span>
         </div>
-        <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-gray-50/80">
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-gray-50/80">
           <Clock size={14} className="text-brand" />
           <span>Tracking</span>
         </div>
-        <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-gray-50/80">
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-gray-50/80">
           <CheckCircle2 size={14} className="text-blue-600" />
           <span>Free Pickup</span>
         </div>
@@ -323,8 +332,7 @@ function OrderSummary({
 // ─── Step Indicator ────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { label: 'Package & Sender', Icon: Package },
-  { label: 'Receiver (Dest.)', Icon: MapPin },
+  { label: 'Shipment Details', Icon: Package },
   { label: 'Payment & KYC', Icon: CreditCard },
 ];
 
@@ -352,18 +360,18 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                       backgroundColor: done ? '#2C6E35' : active ? '#171A17' : '#F9FBF9',
                       borderColor: done || active ? 'transparent' : '#CBD2CB'
                     }}
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-extrabold transition-all border-2 ${done || active ? 'text-white' : 'text-gray-400'
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-semibold transition-all border-2 ${done || active ? 'text-white' : 'text-gray-400'
                       } ${active ? 'shadow-xs shadow-black/20 ring-1 ring-emerald-400' : ''}`}
                   >
                     {done ? <Check size={13} strokeWidth={3} /> : num}
                   </motion.div>
                   <div className="hidden sm:block">
-                    <span className={`text-xs font-extrabold tracking-wide uppercase block leading-tight ${active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
+                    <span className={`text-xs font-semibold tracking-wide block leading-tight ${active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
                       }`}>
                       {step.label}
                     </span>
-                    <span className="text-[10px] text-gray-400 block font-medium">
-                      {num === 1 ? 'Specs, Rates & Pickup' : num === 2 ? 'Consignee Address' : 'Customs KYC & Checkout'}
+                    <span className="text-[10px] text-gray-400 block font-normal">
+                      {num === 1 ? 'Specs, Sender & Receiver' : 'Customs KYC & Checkout'}
                     </span>
                   </div>
                 </button>
@@ -383,20 +391,20 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
 // ─── Section Card Wrapper ──────────────────────────────────────────────────────
 
 function SectionCard({ title, subtitle, icon: Icon, children }: {
-  title: string; subtitle: string; icon: React.ElementType; children: React.ReactNode;
+  title: string; subtitle: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>; children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-[var(--shadow-card)]">
-      <div className="flex items-center gap-2.5 mb-3 pb-2.5 border-b border-gray-100">
+    <div className="bg-white rounded-lg p-3 sm:p-4 border border-gray-100 shadow-[var(--shadow-card)] h-full flex flex-col">
+      <div className="flex items-center gap-2.5 mb-2 pb-2 border-b border-gray-100">
         <div className="w-8 h-8 rounded-lg bg-brand-light flex items-center justify-center text-brand shrink-0">
           <Icon size={16} strokeWidth={2.5} />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base sm:text-lg font-black text-ink leading-tight">{title}</h2>
+          <h2 className="text-base sm:text-lg font-semibold text-ink leading-tight">{title}</h2>
           <p className="text-[11px] text-[#6B716B] mt-0.5 truncate">{subtitle}</p>
         </div>
       </div>
-      {children}
+      <div className="flex-1 min-h-0 flex flex-col">{children}</div>
     </div>
   );
 }
@@ -406,7 +414,26 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
 function BookContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { isLoggedIn, user } = useAuth();
+  const { isLoggedIn, loading: authLoading, user, refreshUser } = useAuth();
+
+  // Require sign-in (phone + OTP) before this page renders at all — previously
+  // an unauthenticated visitor could fill out the whole form and only got
+  // stopped at final submission. Wait for the auth check to resolve first so
+  // an already-logged-in user doesn't get bounced on a page refresh.
+  useEffect(() => {
+    if (!authLoading && !isLoggedIn) {
+      const redirectTarget = typeof window !== 'undefined'
+        ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+        : '/login?redirect=/book';
+      router.replace(redirectTarget);
+    }
+  }, [authLoading, isLoggedIn, router]);
+
+  // Booking no longer requires an SMS OTP, but ops/notifications still need a
+  // contact number on the account — prompt for it inline if missing.
+  const [accountPhone, setAccountPhone] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [phoneSaveError, setPhoneSaveError] = useState('');
 
   // Query Params with clean fallbacks
   const urlCountry = params.get('country') || '';
@@ -439,9 +466,32 @@ function BookContent() {
   const [destinationCountry, setDestinationCountry] = useState(urlCountry || 'United States');
   const [destinationPostal, setDestinationPostal] = useState(params.get('postal') || '');
   const [category, setCategory] = useState(urlItemType);
-  const [itemDescription, setItemDescription] = useState('');
-  const [declaredValue, setDeclaredValue] = useState<number | ''>('');
+  const [categories, setCategories] = useState<{ code: string; label: string }[]>(() =>
+    CATEGORIES.map(c => ({ code: c.id, label: c.label }))
+  );
+
+  useEffect(() => {
+    fetch('/api/package-categories?active_only=true')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data.map((d: any) => ({
+            code: d.code || d.id || d.name,
+            label: d.label || d.name || d.code,
+          })));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
+  const itemDescription = useMemo(() => packageItems.map(i => i.description).filter(Boolean).join(', '), [packageItems]);
+  const declaredValue = useMemo(() => packageItems.reduce((sum, item) => sum + (item.value || 0), 0), [packageItems]);
   const [actualWeight, setActualWeight] = useState<number>(urlWeight);
+  // True when the customer doesn't know the exact weight/dimensions yet —
+  // the backend charges a conservative 1kg-floor advance estimate and
+  // records a balance_due once ops re-weighs the package.
+  const [weightPending, setWeightPending] = useState(false);
   const [lengthCm, setLengthCm] = useState<number | ''>(urlLength ?? '');
   const [widthCm, setWidthCm] = useState<number | ''>(urlWidth ?? '');
   const [heightCm, setHeightCm] = useState<number | ''>(urlHeight ?? '');
@@ -465,13 +515,6 @@ function BookContent() {
   const [pincodeResolvedMsg, setPincodeResolvedMsg] = useState('');
   // 2 Booking Modes: Option 1 (Full Pickup Details) vs Option 2 (Quick Booking - Address Later)
   const [senderAddressPending, setSenderAddressPending] = useState(false);
-
-  // Booking-confirmation SMS OTP — required before the final submit succeeds.
-  const [bookingOtpSent, setBookingOtpSent] = useState(false);
-  const [bookingOtpCode, setBookingOtpCode] = useState('');
-  const [bookingOtpSending, setBookingOtpSending] = useState(false);
-  const [bookingOtpError, setBookingOtpError] = useState('');
-  const [bookingOtpDevCode, setBookingOtpDevCode] = useState<string | null>(null);
 
   // Step 3: Receiver State (International Destination)
   const [receiver, setReceiver] = useState({
@@ -507,20 +550,16 @@ function BookContent() {
     return savedAddresses.filter(a => (a as any).address_type === 'receiver' || (!(a as any).address_type && (a.country || '').toLowerCase() !== 'india'));
   }, [savedAddresses]);
 
-  // Saved Address Quick-Fill & Save State
-  const [saveSenderAddress, setSaveSenderAddress] = useState(false);
-  const [senderAddressLabel, setSenderAddressLabel] = useState('Home');
-  const [customSenderLabel, setCustomSenderLabel] = useState('');
-  const [savingSenderAddress, setSavingSenderAddress] = useState(false);
-  const [senderSavedSuccess, setSenderSavedSuccess] = useState('');
+  // Saved Address Quick-Fill state
   const [activeSenderFillId, setActiveSenderFillId] = useState<number | null>(null);
-
-  const [saveReceiverAddress, setSaveReceiverAddress] = useState(false);
-  const [receiverAddressLabel, setReceiverAddressLabel] = useState('Receiver');
-  const [customReceiverLabel, setCustomReceiverLabel] = useState('');
-  const [savingReceiverAddress, setSavingReceiverAddress] = useState(false);
-  const [receiverSavedSuccess, setReceiverSavedSuccess] = useState('');
   const [activeReceiverFillId, setActiveReceiverFillId] = useState<number | null>(null);
+
+  // "Save to Address Book" modal — shared with the dashboard's Address Book,
+  // opened pre-filled with whatever the customer just typed for sender or
+  // receiver, instead of the two separately-built inline save forms that
+  // used to live here.
+  const [saveAddressModal, setSaveAddressModal] = useState<SavedAddressInitial | null>(null);
+  const [itemDetailsModal, setItemDetailsModal] = useState(false);
 
   // Receiver postal code auto-lookup state (country-aware)
   const [receiverPostalLoading, setReceiverPostalLoading] = useState(false);
@@ -545,9 +584,10 @@ function BookContent() {
   }, [lengthCm, widthCm, heightCm]);
 
   const chargeableWeight = useMemo(() => {
+    if (weightPending) return MINIMUM_ESTIMATE_WEIGHT_KG;
     const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
     return Math.round(act * 100) / 100;
-  }, [actualWeight]);
+  }, [actualWeight, weightPending]);
 
   // Live Carrier Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
@@ -576,7 +616,13 @@ function BookContent() {
         const d = JSON.parse(draftJson);
         if (d && typeof d === 'object') {
           if (d.step && [1, 2, 3].includes(d.step)) {
-            setStep(d.step);
+            // Steps 1 & 2 merged into one combined step. A draft saved
+            // before that change may have step 2 (old receiver step, whose
+            // fields were never actually validated against the new
+            // combined-step rules) — resume on the new step 1 rather than
+            // skip validation. Only old step 3 (payment — already past
+            // both validations) maps to the new step 2.
+            setStep(d.step === 3 ? 2 : 1);
           }
           // A quote handed off via URL (from the homepage rate calculator, or
           // a "Book with X" link) must win over a stale draft from an earlier,
@@ -587,8 +633,11 @@ function BookContent() {
           if (!params.has('country') && d.destinationCountry) setDestinationCountry(d.destinationCountry);
           if (!params.has('postal') && d.destinationPostal) setDestinationPostal(d.destinationPostal);
           if (!params.has('itemType') && d.category) setCategory(d.category);
-          if (d.itemDescription) setItemDescription(d.itemDescription);
-          if (d.declaredValue !== undefined && d.declaredValue !== '') setDeclaredValue(d.declaredValue);
+          if (d.packageItems && Array.isArray(d.packageItems)) {
+            setPackageItems(d.packageItems);
+          } else if (d.itemDescription || (d.declaredValue !== undefined && d.declaredValue !== '')) {
+            setPackageItems([{ description: d.itemDescription || '', value: Number(d.declaredValue) || 0 }]);
+          }
           if (!params.has('weight') && d.actualWeight) setActualWeight(d.actualWeight);
           if (!params.has('length') && d.lengthCm !== undefined && d.lengthCm !== '') setLengthCm(d.lengthCm);
           if (!params.has('width') && d.widthCm !== undefined && d.widthCm !== '') setWidthCm(d.widthCm);
@@ -609,10 +658,16 @@ function BookContent() {
           if (d.receiverAddressPending !== undefined) {
             setReceiverAddressPending(!!d.receiverAddressPending);
           }
+          if (d.senderAddressPending !== undefined) {
+            setSenderAddressPending(!!d.senderAddressPending);
+          }
+          if (d.weightPending !== undefined) {
+            setWeightPending(!!d.weightPending);
+          }
           if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
           if (d.upiId) setUpiId(d.upiId);
           if (d.useWallet !== undefined) setUseWallet(d.useWallet);
-          if (d.step > 1 || d.itemDescription || d.sender?.full_name || d.receiver?.full_name) {
+          if (d.step > 1 || d.itemDescription || (d.packageItems && d.packageItems.length > 0) || d.sender?.full_name || d.receiver?.full_name) {
             setDraftRestored(true);
           }
         }
@@ -636,8 +691,7 @@ function BookContent() {
         destinationCountry,
         destinationPostal,
         category,
-        itemDescription,
-        declaredValue,
+        packageItems,
         actualWeight,
         lengthCm,
         widthCm,
@@ -649,6 +703,8 @@ function BookContent() {
         sender,
         receiver,
         receiverAddressPending,
+        senderAddressPending,
+        weightPending,
         paymentMethod,
         upiId,
         useWallet,
@@ -660,9 +716,9 @@ function BookContent() {
     }
   }, [
     isHydrated,
-    step, destinationCountry, destinationPostal, category, itemDescription, declaredValue,
+    step, destinationCountry, destinationPostal, category, packageItems,
     actualWeight, lengthCm, widthCm, heightCm, selectedCourier, selectedService,
-    totalPrice, days, sender, receiver, receiverAddressPending, paymentMethod, upiId, useWallet
+    totalPrice, days, sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId, useWallet
   ]);
 
   const handleResetDraft = () => {
@@ -673,8 +729,7 @@ function BookContent() {
     setDestinationCountry('United States');
     setDestinationPostal('');
     setCategory('Document & Parcels');
-    setItemDescription('');
-    setDeclaredValue('');
+    setPackageItems([]);
     setActualWeight(1.0);
     setLengthCm('');
     setWidthCm('');
@@ -723,10 +778,10 @@ function BookContent() {
       const res = await pricingApi.calculate({
         destination_country: destinationCountry,
         destination_postal_code: destinationPostal || '',
-        actual_weight: typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0),
-        length: typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined),
-        width: typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined),
-        height: typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined),
+        actual_weight: weightPending ? MINIMUM_ESTIMATE_WEIGHT_KG : (typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0)),
+        length: weightPending ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
+        width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
+        height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
         category: category,
         is_medicine: selectedCatObj?.isMed || false,
         is_electronics: selectedCatObj?.isElec || false,
@@ -773,7 +828,7 @@ function BookContent() {
 
   useEffect(() => {
     fetchRates();
-  }, [destinationCountry, destinationPostal, actualWeight, lengthCm, widthCm, heightCm, category]);
+  }, [destinationCountry, destinationPostal, actualWeight, weightPending, lengthCm, widthCm, heightCm, category]);
 
   // Fetch KYC status, saved addresses, wallet balance on user login
   const fetchKyc = async () => {
@@ -801,9 +856,9 @@ function BookContent() {
       };
       window.addEventListener('focus', handleFocus);
 
-      // Real-time polling every 3.5s while on Step 3 and KYC is not yet approved
+      // Real-time polling every 3.5s while on Step 2 (Payment & KYC) and KYC is not yet approved
       let interval: NodeJS.Timeout | null = null;
-      if (step === 3 && !isKycVerified) {
+      if (step === 2 && !isKycVerified) {
         interval = setInterval(() => {
           fetchKyc();
         }, 3500);
@@ -1070,7 +1125,7 @@ function BookContent() {
     });
   };
 
-  const handleSaveSenderAddressNow = async () => {
+  const openSaveSenderAddress = () => {
     if (!isLoggedIn) {
       setError('Please log in to save addresses to your address book.');
       return;
@@ -1082,33 +1137,19 @@ function BookContent() {
       }));
       return;
     }
-    setSavingSenderAddress(true);
-    setSenderSavedSuccess('');
-    try {
-      const labelToUse = senderAddressLabel === 'Custom' ? (customSenderLabel.trim() || 'Sender') : senderAddressLabel;
-      const created = await addressesApi.create({
-        label: labelToUse,
-        full_name: sender.full_name,
-        phone: sender.phone,
-        address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
-        city: sender.city,
-        state: sender.state,
-        pincode: sender.pincode,
-        country: 'India',
-        is_default: false,
-        address_type: 'sender',
-      } as any);
-      setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      setSenderSavedSuccess(`Address saved as "${labelToUse}"!`);
-      setTimeout(() => setSenderSavedSuccess(''), 4500);
-    } catch (err: any) {
-      console.warn("Could not save sender address:", err);
-    } finally {
-      setSavingSenderAddress(false);
-    }
+    setSaveAddressModal({
+      address_type: 'sender',
+      full_name: sender.full_name,
+      phone: sender.phone,
+      address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
+      city: sender.city,
+      state: sender.state,
+      pincode: sender.pincode,
+      country: 'India',
+    });
   };
 
-  const handleSaveReceiverAddressNow = async () => {
+  const openSaveReceiverAddress = () => {
     if (!isLoggedIn) {
       setError('Please log in to save addresses to your address book.');
       return;
@@ -1120,30 +1161,16 @@ function BookContent() {
       }));
       return;
     }
-    setSavingReceiverAddress(true);
-    setReceiverSavedSuccess('');
-    try {
-      const labelToUse = receiverAddressLabel === 'Custom' ? (customReceiverLabel.trim() || 'Receiver') : receiverAddressLabel;
-      const created = await addressesApi.create({
-        label: labelToUse,
-        full_name: receiver.full_name,
-        phone: receiver.phone,
-        address_line1: receiver.address,
-        city: receiver.city,
-        state: receiver.state,
-        pincode: receiver.postal_code,
-        country: destinationCountry || 'International',
-        is_default: false,
-        address_type: 'receiver',
-      } as any);
-      setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      setReceiverSavedSuccess(`Recipient saved as "${labelToUse}"!`);
-      setTimeout(() => setReceiverSavedSuccess(''), 4500);
-    } catch (err: any) {
-      console.warn("Could not save receiver address:", err);
-    } finally {
-      setSavingReceiverAddress(false);
-    }
+    setSaveAddressModal({
+      address_type: 'receiver',
+      full_name: receiver.full_name,
+      phone: receiver.phone,
+      address_line1: receiver.address,
+      city: receiver.city,
+      state: receiver.state,
+      pincode: destinationPostal || receiver.postal_code,
+      country: destinationCountry || 'International',
+    });
   };
 
   // ─── Promo Code ────────────────────────────────────────────────────────────
@@ -1209,10 +1236,15 @@ function BookContent() {
   };
 
   // ─── Step Navigation & Strict Validations ──────────────────────────────────
-  const handleStep1Next = (e: React.FormEvent) => {
-    e.preventDefault();
+  // Package, sender, and receiver details are all collected on one combined
+  // step, so one handler validates all three before moving to Payment & KYC.
+  const handleShipmentDetailsNext = (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!isLoggedIn) {
-      router.push('/login?redirect=/book');
+      const redirectTarget = typeof window !== 'undefined'
+        ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+        : '/login?redirect=/book';
+      router.push(redirectTarget);
       return;
     }
 
@@ -1228,19 +1260,20 @@ function BookContent() {
     if (!postalCheck.valid) {
       errors.destinationPostal = postalCheck.message || 'Please enter a valid destination postal / ZIP code format.';
     }
-    if (!itemDescription || itemDescription.trim().length < 3) {
-      errors.itemDescription = 'Item description must be at least 3 characters (e.g. Cotton shirts, Books).';
+    if (packageItems.length === 0 || packageItems.some(i => !i.description || i.description.trim().length < 3)) {
+      errors.itemDescription = 'Please add all package items with valid descriptions.';
     }
-    if (declaredValue === '' || typeof declaredValue !== 'number' || declaredValue <= 0) {
-      errors.declaredValue = 'Declared customs value must be greater than ₹0.';
+    if (declaredValue <= 0) {
+      errors.declaredValue = 'Total declared value must be greater than ₹0.';
     }
-    if (!actualWeight || actualWeight < 0.1 || actualWeight > 100) {
-      errors.actualWeight = 'Weight must be between 0.1 kg and 100 kg.';
+    if (declaredValue > 25000) {
+      errors.declaredValue = 'Total declared value exceeds ₹25,000 maximum limit.';
+    }
+    if (!weightPending && (!actualWeight || actualWeight < 0.1 || actualWeight > 30)) {
+      errors.actualWeight = 'Weight must be between 0.1 kg and 30 kg.';
     }
     if (!selectedCourier) {
       errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
-    } else if (totalPrice > 25000) {
-      errors.selectedCourier = `Booking rate (₹${totalPrice.toLocaleString('en-IN')}) exceeds the maximum allowable self-service limit of ₹25,000. Please reduce parcel weight or contact our enterprise desk for bulk shipping.`;
     }
 
     // 2. Sender Details (India Origin) — skipped for Quick Booking (Option 2),
@@ -1278,6 +1311,10 @@ function BookContent() {
       const stateCheck = validateIndianState(sender.state);
       if (!stateCheck.valid) {
         errors.sender_state = stateCheck.message!;
+      } else if (stateCheck.canonical && stateCheck.canonical !== sender.state) {
+        // Accept loose spelling/casing ("tamilnadu", "TN") but store the
+        // canonical name so downstream data stays consistent.
+        setSender(prev => ({ ...prev, state: stateCheck.canonical! }));
       }
     }
 
@@ -1285,29 +1322,57 @@ function BookContent() {
       errors.sender_pickup_date = 'Please select a doorstep pickup date.';
     }
 
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setError('Please resolve all highlighted fields in package, carrier, and pickup details before proceeding.');
-      return;
+    // 3. Receiver Details (International Destination) — skipped for Quick
+    // Booking (Option 2), where Ops fills the recipient in after a call.
+    // The destination postal code is already validated above, so there's
+    // nothing left to check in that case.
+    if (!receiverAddressPending) {
+      if (!receiver.full_name || receiver.full_name.trim().length < 2) {
+        errors.receiver_full_name = 'Receiver / Consignee full name is required (min 2 characters).';
+      } else if (!/^[a-zA-Z\s.-]{2,60}$/.test(receiver.full_name.trim())) {
+        errors.receiver_full_name = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
+      }
+
+      // Validate international receiver phone (country dial code + local number)
+      const _dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
+      const _phoneClean = (receiver.phone || '').replace(/\s/g, '');
+      const _localPart = _dialCode && _phoneClean.startsWith(_dialCode)
+        ? _phoneClean.slice(_dialCode.length).replace(/[\s\-]/g, '')
+        : _phoneClean.replace(/^\+/, '').replace(/[\s\-]/g, '');
+      if (!_phoneClean || _localPart.length < 5) {
+        errors.receiver_phone = _dialCode
+          ? `Enter the recipient's local phone number after the ${_dialCode} code.`
+          : 'Valid international receiver contact number is required (min 5 digits).';
+      } else if (!/^\+?[\d\s\-]{7,20}$/.test(receiver.phone.trim())) {
+        errors.receiver_phone = 'Please enter a valid phone number (digits and spaces only).';
+      }
+
+      if (receiver.email && receiver.email.trim()) {
+        const emailCheck = validateEmail(receiver.email, false);
+        if (!emailCheck.valid) {
+          errors.receiver_email = emailCheck.message!;
+        }
+      }
+
+      if (!receiver.address || receiver.address.trim().length < 5) {
+        errors.receiver_address = 'Full international delivery street address is required (min 5 characters).';
+      }
+
+      if (!receiver.city || receiver.city.trim().length < 2) {
+        errors.receiver_city = 'Destination City is required.';
+      } else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(receiver.city.trim())) {
+        errors.receiver_city = 'City can only contain letters, spaces, hyphens, and apostrophes.';
+      }
+
+      if (!receiver.state || receiver.state.trim().length < 2) {
+        errors.receiver_state = 'Destination State / Province / District is required.';
+      }
     }
 
-    // Auto-save pickup address if checked and not yet saved in this session
-    if (saveSenderAddress && isLoggedIn && !senderSavedSuccess) {
-      const labelToUse = senderAddressLabel === 'Custom' ? (customSenderLabel.trim() || 'Sender') : senderAddressLabel;
-      addressesApi.create({
-        label: labelToUse,
-        full_name: sender.full_name,
-        phone: sender.phone,
-        address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
-        city: sender.city,
-        state: sender.state,
-        pincode: sender.pincode,
-        country: 'India',
-        is_default: false,
-        address_type: 'sender',
-      } as any).then(created => {
-        setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      }).catch(() => { });
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please resolve all highlighted fields before continuing.');
+      return;
     }
 
     setError('');
@@ -1317,150 +1382,43 @@ function BookContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleStep2Next = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-
-    if (receiverAddressPending) {
-      // Option 2: Quick Booking (Receiver details to be filled by Admin / Ops)
-      // Only require valid destination postal code
-      const postalToValidate = destinationPostal || receiver.postal_code;
-      const receiverPostalCheck = validatePostalCode(postalToValidate, destinationCountry);
-      if (!receiverPostalCheck.valid) {
-        errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
-      }
-
-      if (Object.keys(errors).length > 0) {
-        setFieldErrors(errors);
-        setError('Please resolve all highlighted fields in destination postal code before continuing.');
-        return;
-      }
-
-      setError('');
-      setFieldErrors({});
-      setStep(3);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  // ─── Account Mobile Number (required to book, no OTP needed) ──────────────
+  const handleSaveAccountPhone = async () => {
+    setPhoneSaveError('');
+    if (!validateIndianPhone(accountPhone)) {
+      setPhoneSaveError('Enter a valid 10-digit mobile number.');
       return;
     }
-
-    // Option 1: Standard Full Receiver Validations
-    if (!receiver.full_name || receiver.full_name.trim().length < 2) {
-      errors.receiver_full_name = 'Receiver / Consignee full name is required (min 2 characters).';
-    } else if (!/^[a-zA-Z\s.-]{2,60}$/.test(receiver.full_name.trim())) {
-      errors.receiver_full_name = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
-    }
-
-    // Validate international receiver phone (country dial code + local number)
-    const _dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
-    const _phoneClean = (receiver.phone || '').replace(/\s/g, '');
-    const _localPart = _dialCode && _phoneClean.startsWith(_dialCode)
-      ? _phoneClean.slice(_dialCode.length).replace(/[\s\-]/g, '')
-      : _phoneClean.replace(/^\+/, '').replace(/[\s\-]/g, '');
-    if (!_phoneClean || _localPart.length < 5) {
-      errors.receiver_phone = _dialCode
-        ? `Enter the recipient's local phone number after the ${_dialCode} code.`
-        : 'Valid international receiver contact number is required (min 5 digits).';
-    } else if (!/^\+?[\d\s\-]{7,20}$/.test(receiver.phone.trim())) {
-      errors.receiver_phone = 'Please enter a valid phone number (digits and spaces only).';
-    }
-
-    if (receiver.email && receiver.email.trim()) {
-      const emailCheck = validateEmail(receiver.email, false);
-      if (!emailCheck.valid) {
-        errors.receiver_email = emailCheck.message!;
-      }
-    }
-
-    if (!receiver.address || receiver.address.trim().length < 5) {
-      errors.receiver_address = 'Full international delivery street address is required (min 5 characters).';
-    }
-
-    if (!receiver.city || receiver.city.trim().length < 2) {
-      errors.receiver_city = 'Destination City is required.';
-    } else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(receiver.city.trim())) {
-      errors.receiver_city = 'City can only contain letters, spaces, hyphens, and apostrophes.';
-    }
-
-    if (!receiver.state || receiver.state.trim().length < 2) {
-      errors.receiver_state = 'Destination State / Province / District is required.';
-    }
-
-    const postalToValidate = destinationPostal || receiver.postal_code;
-    const receiverPostalCheck = validatePostalCode(postalToValidate, destinationCountry);
-    if (!receiverPostalCheck.valid) {
-      errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setError('Please resolve all highlighted fields in receiver details before continuing.');
-      return;
-    }
-
-    // Auto-save receiver address if checked and not yet saved in this session
-    if (saveReceiverAddress && isLoggedIn && !receiverSavedSuccess) {
-      const labelToUse = receiverAddressLabel === 'Custom' ? (customReceiverLabel.trim() || 'Receiver') : receiverAddressLabel;
-      addressesApi.create({
-        label: labelToUse,
-        full_name: receiver.full_name,
-        phone: receiver.phone,
-        address_line1: receiver.address,
-        city: receiver.city,
-        state: receiver.state,
-        pincode: destinationPostal || receiver.postal_code,
-        country: destinationCountry || 'International',
-        is_default: false,
-        address_type: 'receiver',
-      } as any).then(created => {
-        setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      }).catch(() => { });
-    }
-
-    setError('');
-    setFieldErrors({});
-    setStep(3);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // ─── Booking-confirmation SMS OTP ──────────────────────────────────────────
-  const handleSendBookingOtp = async () => {
-    setBookingOtpError('');
-    setBookingOtpSending(true);
+    setSavingPhone(true);
     try {
-      const res = await shipmentsApi.sendBookingOtp();
-      setBookingOtpSent(true);
-      setBookingOtpDevCode(res.dev_otp || null);
+      await usersApi.updateMe({ phone: accountPhone });
+      await refreshUser();
     } catch (err: any) {
-      setBookingOtpError(err?.message || 'Failed to send OTP. Please try again.');
+      setPhoneSaveError(err?.message || 'Failed to save mobile number. Please try again.');
     } finally {
-      setBookingOtpSending(false);
+      setSavingPhone(false);
     }
   };
 
   // ─── Final Pay & Book Submission ───────────────────────────────────────────
   const handlePayAndBook = async () => {
     if (!isLoggedIn) {
-      router.push('/login?redirect=/book');
+      const redirectTarget = typeof window !== 'undefined'
+        ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+        : '/login?redirect=/book';
+      router.push(redirectTarget);
       return;
     }
 
-    if (!bookingOtpSent) {
-      setError('Please request and enter the SMS OTP sent to your phone to confirm this booking.');
-      return;
-    }
-    if (!bookingOtpCode || bookingOtpCode.trim().length !== 6) {
-      setError('Please enter the 6-digit OTP sent to your phone.');
-      return;
-    }
-
-    const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
-    if (finalAmount > 25000) {
-      setError(`Your total booking amount (₹${finalAmount.toLocaleString('en-IN')}) exceeds our maximum allowable self-service limit of ₹25,000. Bookings above ₹25,000 must be routed through our enterprise cargo desk.`);
+    if (!user?.phone) {
+      setError('Add a mobile number to your account before booking.');
       return;
     }
 
     setSubmitting(true);
     setError('');
+
+    const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
 
     try {
       const payload: any = {
@@ -1479,7 +1437,6 @@ function BookContent() {
         sender_lng: sender.lng,
         pickup_date: sender.pickup_date,
         pickup_slot: sender.pickup_slot,
-        otp_code: bookingOtpCode,
 
         // Receiver info (Destination Country)
         receiver_address_pending: receiverAddressPending,
@@ -1495,10 +1452,11 @@ function BookContent() {
         receiver_lng: receiver.lng,
 
         // Package details & Dimensions
-        actual_weight: typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0),
-        length: typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined),
-        width: typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined),
-        height: typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined),
+        weight_pending: weightPending,
+        actual_weight: weightPending ? undefined : (typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0)),
+        length: weightPending ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
+        width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
+        height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
         category: category,
         item_description: itemDescription,
         declared_value: typeof declaredValue === 'number' ? declaredValue : 1000,
@@ -1531,15 +1489,18 @@ function BookContent() {
 
       // Debit wallet credits if applicable
       let walletPaid = false;
+      let walletDebitFailed = false;
       if (useWallet && walletBalance > 0) {
         const debitAmt = Math.min(walletBalance, finalAmount);
         try {
+          // Trust the server's payment_status alone — it's the authoritative
+          // record of whether the shipment is actually fully paid, not a
+          // client-computed guess that can drift from what really happened.
           const wRes = await walletApi.payWithWallet(data.id, debitAmt);
-          if (wRes && (wRes.payment_status === 'paid' || debitAmt >= finalAmount)) {
-            walletPaid = true;
-          }
+          walletPaid = wRes?.payment_status === 'paid';
         } catch (err) {
           console.warn("Wallet pay failed:", err);
+          walletDebitFailed = true;
         }
       }
 
@@ -1552,8 +1513,11 @@ function BookContent() {
       if (paymentMethod === 'CASH' || walletPaid) {
         router.push(`/confirmation?booking=${data.booking_number}`);
       } else {
-        // Forward to secure payment gateway for online / UPI payment
-        router.push(`/pay/${data.id}`);
+        // Forward to secure payment gateway for online / UPI payment. Flag
+        // it when the wallet debit the customer opted into didn't go
+        // through, so the payment page can tell them why they're being
+        // asked for the full amount instead of silently ignoring their choice.
+        router.push(`/pay/${data.id}${walletDebitFailed ? '?wallet_failed=1' : ''}`);
       }
     } catch (e: any) {
       setError(e.message || 'Booking creation failed. Please check form fields or compliance status.');
@@ -1561,6 +1525,18 @@ function BookContent() {
       setSubmitting(false);
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={32} className="animate-spin text-brand" />
+          <p className="text-sm text-gray-500 font-normal">Just a moment…</p>
+        </div>
+      </div>
+    );
+  }
+  if (!isLoggedIn) return null;
 
   return (
     <div className="min-h-screen bg-[#F7F9F7] pb-8">
@@ -1571,436 +1547,74 @@ function BookContent() {
 
         {/* Draft Restored Notification Banner */}
         {draftRestored && (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3 flex items-center justify-between shadow-2xs">
-            <div className="flex items-center gap-2 text-xs font-bold">
+          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-3 flex items-center justify-between shadow-2xs">
+            <div className="flex items-center gap-2 text-xs font-medium">
               <CheckCircle2 size={14} className="text-brand shrink-0" />
               <span>Draft booking automatically restored from your session.</span>
             </div>
             <button
               type="button"
               onClick={handleResetDraft}
-              className="text-xs font-bold text-gray-600 hover:text-red-700 underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-medium text-gray-600 hover:text-red-700 underline flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw size={12} /> Reset Form
             </button>
           </motion.div>
         )}
 
-        {!isLoggedIn && (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-3 bg-[var(--brand-light)] border-2 border-[var(--brand-tint-border)] text-[var(--brand-dark)] rounded-xl p-3 flex items-start gap-2.5 shadow-2xs">
-            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[var(--brand-dark)]" strokeWidth={2.5} />
-            <div>
-              <p className="font-black text-xs">Action Required: Sign In to Book</p>
-              <p className="text-[11px] font-semibold mt-0.5 text-[var(--brand-dark)]">
-                You can configure package details, but you will need to <Link href="/login?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">sign in</Link> or <Link href="/register?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">create an account</Link> to complete pickup confirmation.
-              </p>
-            </div>
-          </motion.div>
-        )}
-
         {error && (
-          <div className="mb-3 bg-red-50 border-2 border-red-200 text-red-800 rounded-xl p-3 text-xs font-bold flex items-start gap-2.5 shadow-2xs animate-shake">
+          <div className="mb-3 bg-red-50 border-2 border-red-200 text-red-800 rounded-lg p-3 text-xs font-medium flex items-start gap-2.5 shadow-2xs animate-shake">
             <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
             <div>{error}</div>
           </div>
         )}
 
-        <div className="flex flex-col xl:flex-row gap-5 items-start">
-          <div className="flex-1 min-w-0 w-full">
-            <AnimatePresence mode="wait">
+        {step === 1 ? (
+          <div key="step1" className="space-y-3">
 
-              {/* ── STEP 1: PACKAGE, CARRIER & SENDER DETAILS (MERGED) ──────── */}
-              {step === 1 && (
-                <form key="step1" onSubmit={handleStep1Next} className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 items-stretch">
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-
-                    {/* Part 1A: Package & Carrier Specifications */}
+                    {/* Column 1: Sender & Pickup Details (India Origin) */}
                     <SectionCard
-                      title="1. Package & Carrier Specifications"
-                      subtitle="Destination, category, dimensions & courier tier."
-                      icon={Package}
-                    >
-                      <div className="space-y-3.5">
-
-                        {/* Route Selection & Mandatory ZIP Verification */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-xl border border-gray-100">
-                          <div>
-                            <label className={LABEL}>Origin</label>
-                            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-800 truncate">
-                              <span className="text-sm">🇮🇳</span> India (Pickup)
-                            </div>
-                          </div>
-                          <div>
-                            <label className={LABEL}>Destination *</label>
-                            <select
-                              value={destinationCountry}
-                              onChange={e => setDestinationCountry(e.target.value)}
-                              className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
-                              required
-                            >
-                              <optgroup label="Recommended">
-                                {RECOMMENDED_COUNTRIES.map(c => (
-                                  <option key={`rec-${c}`} value={c}>{c}</option>
-                                ))}
-                              </optgroup>
-                              <optgroup label="All countries">
-                                {BOOKING_COUNTRIES.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).map(c => (
-                                  <option key={`all-${c}`} value={c}>{c}</option>
-                                ))}
-                              </optgroup>
-                            </select>
-                            {fieldErrors.destinationCountry && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.destinationCountry}</p>}
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between mb-1">
-                              <label className={LABEL}>Dest. ZIP / Postal *</label>
-                              {destLocationLoading && (
-                                <span className="text-[10px] font-bold text-brand flex items-center gap-1 animate-pulse">
-                                  <Loader2 size={10} className="animate-spin" /> Resolving…
-                                </span>
-                              )}
-                            </div>
-                            <input
-                              type="text"
-                              required
-                              value={destinationPostal}
-                              onChange={e => {
-                                setDestinationPostal(e.target.value.toUpperCase());
-                                setFieldErrors(fe => {
-                                  const c = { ...fe };
-                                  delete c.destinationPostal;
-                                  return c;
-                                });
-                              }}
-                              placeholder="e.g. 90210"
-                              className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
-                            />
-                            {fieldErrors.destinationPostal && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
-                                <AlertCircle size={11} /> {fieldErrors.destinationPostal}
-                              </p>
-                            )}
-                            {destLocationMsg && !destLocationLoading && (
-                              <p className={`text-[10px] font-bold mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${
-                                destLocationType === 'success'
-                                  ? 'text-brand bg-brand-light border-brand/20'
-                                  : 'text-amber-800 bg-amber-50 border-amber-300'
-                              }`}>
-                                {destLocationType === 'success' ? (
-                                  <CheckCircle2 size={11} className="text-brand shrink-0" />
-                                ) : (
-                                  <AlertCircle size={11} className="text-amber-600 shrink-0" />
-                                )}
-                                <span>{destLocationMsg}</span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Postal Code & Remote Area Status Banner */}
-                        {destinationPostal && (
-                          <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${isRemote
-                              ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
-                              : 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            }`}>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              {isRemote ? <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" /> : <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />}
-                              <span className="truncate">
-                                {postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}
-                                {destLocationMsg ? ` • ${destLocationMsg.replace(/^✓\s*(Verified:\s*)?/, '')}` : ''}
-                              </span>
-                            </div>
-                            <span className={`px-2 py-0.5 rounded-md text-[9px] uppercase font-black shrink-0 ${isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
-                              }`}>
-                              {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Category Dropdown */}
-                        <div>
-                          <label className={LABEL}>Package Category *</label>
-                          <select
-                            value={category}
-                            onChange={e => setCategory(e.target.value)}
-                            className={INPUT_VALID}
-                            required
-                          >
-                            {CATEGORIES.map(cat => (
-                              <option key={cat.id} value={cat.id}>
-                                {cat.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Weight and Dimensions */}
-                        <div className="space-y-1.5">
-                          <div className="grid grid-cols-4 gap-2">
-                            <div>
-                              <label className={LABEL}>Weight (KG) *</label>
-                              <div className="relative">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0.1"
-                                  max="100"
-                                  value={actualWeight ?? ''}
-                                  onChange={e => {
-                                    const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
-                                    setActualWeight(val);
-                                    setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
-                                  }}
-                                  className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
-                                  required
-                                />
-                              </div>
-                            </div>
-
-                            <div>
-                              <label className={LABEL}>Length (CM)</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="e.g. 10"
-                                value={lengthCm ?? ''}
-                                onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                className={INPUT_VALID}
-                              />
-                            </div>
-
-                            <div>
-                              <label className={LABEL}>Width (CM)</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="e.g. 10"
-                                value={widthCm ?? ''}
-                                onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                className={INPUT_VALID}
-                              />
-                            </div>
-
-                            <div>
-                              <label className={LABEL}>Height (CM)</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="e.g. 10"
-                                value={heightCm ?? ''}
-                                onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                className={INPUT_VALID}
-                              />
-                            </div>
-                          </div>
-                          {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-bold">{fieldErrors.actualWeight}</p>}
-
-                          {/* Volumetric Weight Formula Breakdown */}
-                          <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-                            <div className="flex items-center gap-1.5 text-emerald-900 font-semibold truncate">
-                              <Scale size={13} className="text-emerald-700 shrink-0" />
-                              <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
-                            </div>
-                            <div className="bg-brand text-white font-black text-[10px] px-2 py-0.5 rounded-lg shrink-0">
-                              Chargeable: {chargeableWeight} KG
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Description & Declared Value */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className={LABEL}>Item Description *</label>
-                            <input
-                              required
-                              value={itemDescription}
-                              onChange={e => {
-                                setItemDescription(e.target.value);
-                                setFieldErrors(fe => { const c = { ...fe }; delete c.itemDescription; return c; });
-                              }}
-                              placeholder="e.g. Cotton shirts, Books"
-                              className={fieldErrors.itemDescription ? INPUT_ERROR : INPUT_VALID}
-                            />
-                            {fieldErrors.itemDescription && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.itemDescription}</p>}
-                          </div>
-                          <div>
-                            <label className={LABEL}>Declared Value (₹ INR) *</label>
-                            <input
-                              type="number"
-                              required
-                              min="1"
-                              placeholder="e.g. 5000"
-                              value={declaredValue !== '' ? declaredValue : ''}
-                              onChange={e => {
-                                const val = e.target.value;
-                                setDeclaredValue(val === '' ? '' : parseInt(val) || 0);
-                                setFieldErrors(fe => { const c = { ...fe }; delete c.declaredValue; return c; });
-                              }}
-                              className={fieldErrors.declaredValue ? INPUT_ERROR : INPUT_VALID}
-                            />
-                            {fieldErrors.declaredValue && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.declaredValue}</p>}
-                          </div>
-                        </div>
-
-                        {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
-                        <div className="pt-2 border-t border-gray-100">
-                          <div className="flex items-center justify-between mb-1.5">
-                            <label className={LABEL}>Select Courier Partner *</label>
-                            {loadingRates && (
-                              <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 animate-pulse">
-                                <Loader2 size={11} className="animate-spin" /> Fetching rates…
-                              </span>
-                            )}
-                          </div>
-
-                          {fieldErrors.selectedCourier && (
-                            <p className="text-[11px] text-red-600 font-bold mb-2">{fieldErrors.selectedCourier}</p>
-                          )}
-
-                          {carrierOptions.length === 0 && !loadingRates ? (
-                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-xl text-[11px] text-ink-soft font-medium">
-                              {!destinationCountry
-                                ? 'Select destination country to view rates.'
-                                : !destinationPostal
-                                  ? 'Enter destination postal code to view available carrier quotes.'
-                                  : 'No carrier quotes currently available for this destination.'}
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              {carrierOptions.map((opt, idx) => {
-                                if (!opt) return null;
-                                const courierName = opt.courier_name || 'Courier';
-                                const serviceName = opt.service_name || '';
-                                const isSelected = selectedCourier === courierName && selectedService === serviceName;
-                                return (
-                                  <div
-                                    key={`${courierName}-${serviceName || idx}`}
-                                    onClick={() => {
-                                      setSelectedCourier(courierName);
-                                      setSelectedService(serviceName);
-                                      setTotalPrice(opt.total || 0);
-                                      setDays(opt.estimated_days || '');
-                                      setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
-                                    }}
-                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${isSelected
-                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
-                                        : 'border-gray-200 bg-white hover:border-gray-300'
-                                      }`}
-                                  >
-                                    <div className="flex items-center justify-between gap-2 mb-1">
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
-                                          }`}>
-                                          {isSelected && <Check size={10} strokeWidth={3} />}
-                                        </div>
-                                        <span className="font-extrabold text-xs text-ink truncate">{courierName}</span>
-                                      </div>
-                                      <span className="text-xs font-black text-brand shrink-0">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
-                                    </div>
-
-                                    <div className="flex items-center justify-between gap-2 pl-6">
-                                      <span className="text-[10px] text-gray-500 font-medium truncate">{serviceName}</span>
-                                      <span className="text-[10px] text-emerald-800 font-bold bg-emerald-100/80 px-2 py-0.5 rounded shrink-0">
-                                        {opt.estimated_days || 'Standard'}
-                                      </span>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        {totalPrice > 25000 && (
-                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 shadow-2xs">
-                            <AlertCircle size={15} className="text-amber-600 shrink-0" />
-                            <span>
-                              Selected rate (<strong>₹{totalPrice.toLocaleString('en-IN')}</strong>) exceeds self-service limit of <strong>₹25,000</strong>. Contact support for bulk shipping.
-                            </span>
-                          </div>
-                        )}
-
-                      </div>
-                    </SectionCard>
-
-                    {/* Part 1B: Sender & Pickup Details (India Origin) */}
-                    <SectionCard
-                      title="2. Sender & Pickup Details (India)"
+                      title="1. Sender & Pickup Details (India)"
                       subtitle="Collection address, contact & pickup time slot."
                       icon={User}
                     >
                       <div className="space-y-3.5">
 
                         {/* Combined Booking Mode Selector — one choice covers BOTH pickup (sender) and delivery (receiver) details */}
-                        <div className="space-y-2">
+                        <div className="space-y-2 mb-2">
                           <label className={LABEL}>Choose Booking Option</label>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {/* Option 1: Standard Full Details */}
-                            <div
+                          <div className="flex bg-gray-100 p-1 rounded-lg">
+                            <button
+                              type="button"
                               onClick={() => {
                                 setSenderAddressPending(false);
                                 setReceiverAddressPending(false);
+    setSenderAddressPending(false);
+    setWeightPending(false);
                                 setFieldErrors({});
                               }}
-                              className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
-                                !senderAddressPending && !receiverAddressPending
-                                  ? 'bg-emerald-50/40 border-brand ring-2 ring-brand/20 shadow-xs'
-                                  : 'bg-white border-gray-200 hover:border-brand/40 text-gray-700'
-                              }`}
+                              className={`flex-1 text-xs font-medium py-2 px-3 rounded-lg transition-all ${!senderAddressPending ? 'bg-white text-ink shadow-sm' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
                             >
-                              <div className="flex items-start gap-2.5">
-                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                  !senderAddressPending && !receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
-                                }`}>
-                                  {!senderAddressPending && !receiverAddressPending && <Check size={12} strokeWidth={3} />}
-                                </div>
-                                <div>
-                                  <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
-                                    <span>Option 1: Complete Details Now</span>
-                                  </div>
-                                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-                                    I have both the pickup and delivery address, contact name & phone number ready now.
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Option 2: Quick Booking (Address Later) */}
-                            <div
+                              Standard Booking
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setSenderAddressPending(true);
                                 setReceiverAddressPending(true);
                                 setFieldErrors({});
                               }}
-                              className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
-                                senderAddressPending && receiverAddressPending
-                                  ? 'bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
-                                  : 'bg-white border-gray-200 hover:border-amber-400 text-gray-700'
-                              }`}
+                              className={`flex-1 text-xs font-medium py-2 px-3 rounded-lg transition-all flex justify-center items-center gap-1.5 ${senderAddressPending ? 'bg-white text-amber-700 shadow-sm border border-amber-100' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
                             >
-                              <div className="flex items-start gap-2.5">
-                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                  senderAddressPending && receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
-                                }`}>
-                                  {senderAddressPending && receiverAddressPending && <Check size={12} strokeWidth={3} />}
-                                </div>
-                                <div>
-                                  <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
-                                    <span>Option 2: Quick Booking</span>
-                                    <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Ops Assisted</span>
-                                  </div>
-                                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-                                    Book now — our team will call you to confirm both the pickup and delivery address details.
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
+                              Quick Booking <span className={`text-[8px] px-1.5 py-0.5 rounded bg-amber-500 text-white`}>OPS Assisted</span>
+                            </button>
                           </div>
                         </div>
 
                         {senderAddressPending && (
-                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 shadow-2xs">
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-medium flex items-center gap-2 shadow-2xs">
                             <AlertCircle size={15} className="text-amber-600 shrink-0" />
                             <span>Pickup address is optional for Quick Booking — our operations team will call you to confirm it before dispatch.</span>
                           </div>
@@ -2008,13 +1622,13 @@ function BookContent() {
 
                         {/* Saved Addresses quick-selector (Sender Only) */}
                         {!senderAddressPending && savedSenderAddresses.length > 0 && (
-                          <div className="bg-brand-light/60 border border-brand/20 rounded-xl p-2.5 transition-all">
+                          <div className="bg-brand-light/60 border border-brand/20 rounded-lg p-2.5 transition-all">
                             <div className="flex items-center justify-between mb-1.5">
-                              <label className="block text-[10px] font-bold text-brand uppercase tracking-wider flex items-center gap-1">
+                              <label className="block text-[10px] font-medium text-brand r flex items-center gap-1">
                                 <Bookmark size={11} /> Saved Sender Addresses
                               </label>
                               {activeSenderFillId && (
-                                <span className="text-[9px] font-bold text-brand bg-white px-2 py-0.2 rounded-full border border-brand/20 shadow-2xs">
+                                <span className="text-[9px] font-medium text-brand bg-white px-2 py-0.2 rounded-full border border-brand/20 shadow-2xs">
                                   Autofill Active
                                 </span>
                               )}
@@ -2028,7 +1642,7 @@ function BookContent() {
                                     key={addr.id}
                                     type="button"
                                     onClick={() => handleQuickFillSender(addr)}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all shadow-2xs cursor-pointer ${isSelected
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all shadow-2xs cursor-pointer ${isSelected
                                         ? 'bg-brand text-white border-brand shadow-xs'
                                         : 'bg-white text-ink hover:bg-white/90 hover:border-brand/40 border-gray-200'
                                       }`}
@@ -2056,7 +1670,7 @@ function BookContent() {
                         )}
 
                         {/* Sender Full Name & Indian Mobile */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${senderAddressPending ? 'hidden' : ''}`}>
                           <div>
                             <label className={LABEL}>Sender Name *</label>
                             <input
@@ -2067,27 +1681,27 @@ function BookContent() {
                               placeholder="Your name or Company name"
                             />
                             {fieldErrors.sender_full_name && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_full_name}
                               </p>
                             )}
                           </div>
                           <div>
                             <label className={LABEL}>Mobile Number (10-Digit) *</label>
-                            <div className="flex shadow-2xs rounded-xl overflow-hidden">
-                              <span className="border-2 border-r-0 border-hairline bg-brand-light px-2.5 py-2 text-xs rounded-l-xl text-brand font-black">+91</span>
+                            <div className="flex shadow-2xs rounded-lg overflow-hidden">
+                              <span className="border-2 border-r-0 border-hairline bg-brand-light px-2.5 py-2 text-xs rounded-l-xl text-brand font-semibold">+91</span>
                               <input
                                 required={!senderAddressPending}
                                 maxLength={10}
                                 value={cleanIndianMobile(sender.phone)}
                                 onChange={e => setS('phone', cleanIndianMobile(e.target.value))}
-                                className={`flex-1 border-2 rounded-r-xl px-3 py-2 text-xs sm:text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none ${fieldErrors.sender_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand'
+                                className={`flex-1 border-2 rounded-r-xl px-3 py-2 text-xs sm:text-sm font-medium bg-[#F9FBF9] focus:bg-white focus:outline-none ${fieldErrors.sender_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand'
                                   }`}
                                 placeholder="9840123456"
                               />
                             </div>
                             {fieldErrors.sender_phone && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_phone}
                               </p>
                             )}
@@ -2096,7 +1710,7 @@ function BookContent() {
 
                         {/* Sender Email & Auto-resolving Indian PIN Code */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
+                          <div className={senderAddressPending ? 'hidden' : ''}>
                             <label className={LABEL}>Email Address</label>
                             <input
                               type="email"
@@ -2106,7 +1720,7 @@ function BookContent() {
                               placeholder="sender@example.com"
                             />
                             {fieldErrors.sender_email && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_email}
                               </p>
                             )}
@@ -2116,7 +1730,7 @@ function BookContent() {
                             <div className="flex items-center justify-between mb-1">
                               <label className={LABEL}>Pickup PIN (6 Digits) *</label>
                               {pincodeLoading && (
-                                <span className="text-[10px] font-bold text-brand flex items-center gap-1 animate-pulse">
+                                <span className="text-[10px] font-medium text-brand flex items-center gap-1 animate-pulse">
                                   <Loader2 size={10} className="animate-spin" /> Resolving…
                                 </span>
                               )}
@@ -2130,12 +1744,12 @@ function BookContent() {
                               placeholder="e.g. 600294"
                             />
                             {fieldErrors.sender_pincode && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_pincode}
                               </p>
                             )}
                             {pincodeResolvedMsg && !pincodeLoading && (
-                              <p className="text-[10px] text-brand font-bold mt-1 flex items-center gap-1 bg-brand-light px-2 py-0.5 rounded-md border border-brand/20 w-fit">
+                              <p className="text-[10px] text-brand font-medium mt-1 flex items-center gap-1 bg-brand-light px-2 py-0.5 rounded-md border border-brand/20 w-fit">
                                 <CheckCircle2 size={11} /> {pincodeResolvedMsg}
                               </p>
                             )}
@@ -2143,7 +1757,7 @@ function BookContent() {
                         </div>
 
                         {/* Pickup Address Line 1 & Line 2 */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${senderAddressPending ? 'hidden' : ''}`}>
                           <div>
                             <div className="flex items-center justify-between mb-1">
                               <label className={LABEL}>Pickup Address Line 1 *</label>
@@ -2160,7 +1774,7 @@ function BookContent() {
                                     );
                                   }
                                 }}
-                                className="text-[10px] text-brand font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                                className="text-[10px] text-brand font-medium flex items-center gap-1 hover:underline cursor-pointer"
                               >
                                 <Navigation size={10} /> GPS Pin
                               </button>
@@ -2173,7 +1787,7 @@ function BookContent() {
                               placeholder="Door / Building No, Street Name"
                             />
                             {fieldErrors.sender_address1 && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_address1}
                               </p>
                             )}
@@ -2190,38 +1804,69 @@ function BookContent() {
                           </div>
                         </div>
 
-                        {/* City & State */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {/* City & State (Locked based on PIN code resolution) */}
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${senderAddressPending ? 'hidden' : ''}`}>
                           <div>
-                            <label className={LABEL}>City / District (Auto) *</label>
-                            <input
-                              required={!senderAddressPending}
-                              value={sender.city}
-                              onChange={e => setS('city', e.target.value)}
-                              className={fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID}
-                              placeholder="e.g. Chennai"
-                            />
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>City / District (Locked by PIN) *</label>
+                              {Boolean(pincodeResolvedMsg && sender.city) && (
+                                <span className="text-[10px] text-brand font-medium flex items-center gap-1 bg-brand-light px-1.5 py-0.2 rounded border border-brand/20">
+                                  <Lock size={10} /> Auto-Locked
+                                </span>
+                              )}
+                            </div>
+                            <div className="relative">
+                              <input
+                                required={!senderAddressPending}
+                                value={sender.city}
+                                readOnly={Boolean(pincodeResolvedMsg && sender.city)}
+                                onChange={e => setS('city', e.target.value)}
+                                className={`${fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID} ${
+                                  pincodeResolvedMsg && sender.city ? 'bg-gray-50 text-gray-700 font-medium border-gray-200 cursor-not-allowed pr-8' : ''
+                                }`}
+                                placeholder="e.g. Chennai"
+                              />
+                              {Boolean(pincodeResolvedMsg && sender.city) && (
+                                <Lock size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                              )}
+                            </div>
                             {fieldErrors.sender_city && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_city}
                               </p>
                             )}
                           </div>
                           <div>
-                            <label className={LABEL}>State / UT *</label>
-                            <select
-                              value={sender.state}
-                              onChange={e => setS('state', e.target.value)}
-                              className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
-                              required={!senderAddressPending}
-                            >
-                              <option value="">Select State / UT</option>
-                              {INDIAN_STATES.map(s => (
-                                <option key={s} value={s}>{s}</option>
-                              ))}
-                            </select>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>State / UT (Locked by PIN) *</label>
+                              {Boolean(pincodeResolvedMsg && sender.state) && (
+                                <span className="text-[10px] text-brand font-medium flex items-center gap-1 bg-brand-light px-1.5 py-0.2 rounded border border-brand/20">
+                                  <Lock size={10} /> Auto-Locked
+                                </span>
+                              )}
+                            </div>
+                            <div className="relative">
+                              {Boolean(pincodeResolvedMsg && sender.state) ? (
+                                <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-lg text-xs font-medium text-gray-700">
+                                  <span>{sender.state}</span>
+                                  <Lock size={12} className="text-gray-400" />
+                                </div>
+                              ) : (
+                                <select
+                                  value={sender.state}
+                                  onChange={e => setS('state', e.target.value)}
+                                  className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
+                                  required={!senderAddressPending}
+                                >
+                                  <option value="">Select State / UT</option>
+                                  {INDIAN_STATES.map(s => (
+                                    <option key={s} value={s}>{s}</option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
                             {fieldErrors.sender_state && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                                 <AlertCircle size={11} /> {fieldErrors.sender_state}
                               </p>
                             )}
@@ -2229,62 +1874,14 @@ function BookContent() {
                         </div>
 
                         {/* Save Pickup Address to Saved Addresses */}
-                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={saveSenderAddress}
-                                onChange={e => setSaveSenderAddress(e.target.checked)}
-                                className="w-3.5 h-3.5 text-brand rounded accent-brand cursor-pointer"
-                              />
-                              <span className="text-[11px] font-bold text-ink flex items-center gap-1">
-                                <Bookmark size={12} className="text-brand" /> Save this address to Address Book
-                              </span>
-                            </label>
-                            {saveSenderAddress && (
-                              <button
-                                type="button"
-                                onClick={handleSaveSenderAddressNow}
-                                disabled={savingSenderAddress || !!senderSavedSuccess}
-                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1 shadow-2xs disabled:opacity-70 cursor-pointer"
-                              >
-                                {savingSenderAddress ? (
-                                  <Loader2 size={10} className="animate-spin" />
-                                ) : senderSavedSuccess ? (
-                                  <Check size={10} strokeWidth={3} />
-                                ) : (
-                                  <Save size={10} />
-                                )}
-                                {senderSavedSuccess ? 'Saved' : 'Save'}
-                              </button>
-                            )}
-                          </div>
-
-                          {senderSavedSuccess && (
-                            <p className="text-[10px] text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light/70 px-2 py-1 rounded-lg border border-brand/30">
-                              <CheckCircle2 size={12} /> {senderSavedSuccess}
-                            </p>
-                          )}
-
-                          {saveSenderAddress && !senderSavedSuccess && (
-                            <div className="mt-2 pt-2 border-t border-brand/15 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] font-bold text-ink-soft uppercase">Tag:</span>
-                              {['Home', 'Office', 'Warehouse', 'Sender'].map(tag => (
-                                <button
-                                  key={tag}
-                                  type="button"
-                                  onClick={() => setSenderAddressLabel(tag)}
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${senderAddressLabel === tag
-                                      ? 'bg-brand text-white border-brand'
-                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                    }`}
-                                >
-                                  {tag}
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                        <div className={`bg-[#F6FAF6] border border-brand/20 rounded-lg p-2.5 transition-all ${senderAddressPending ? 'hidden' : ''}`}>
+                          <button
+                            type="button"
+                            onClick={openSaveSenderAddress}
+                            className="w-full flex items-center justify-center gap-1.5 text-[11px] font-medium text-brand-dark hover:text-brand cursor-pointer"
+                          >
+                            <Bookmark size={12} /> Save this address to Address Book
+                          </button>
                         </div>
 
                         {/* Pickup Schedule */}
@@ -2299,7 +1896,7 @@ function BookContent() {
                               className={fieldErrors.sender_pickup_date ? INPUT_ERROR : INPUT_VALID}
                             />
                             {fieldErrors.sender_pickup_date && (
-                              <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.sender_pickup_date}</p>
+                              <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_pickup_date}</p>
                             )}
                           </div>
                           <div>
@@ -2309,7 +1906,7 @@ function BookContent() {
                                 <button
                                   key={slot.label} type="button"
                                   onClick={() => setS('pickup_slot', slot.label)}
-                                  className={`flex-1 py-2 rounded-xl text-[11px] font-bold border-2 transition-all cursor-pointer ${sender.pickup_slot === slot.label
+                                  className={`flex-1 py-2 rounded-lg text-[11px] font-medium border-2 transition-all cursor-pointer ${sender.pickup_slot === slot.label
                                       ? 'border-brand bg-brand text-white shadow-2xs'
                                       : 'border-hairline text-ink-soft hover:border-brand bg-[#F9FBF9]'
                                     }`}
@@ -2324,101 +1921,20 @@ function BookContent() {
                       </div>
                     </SectionCard>
 
-                  </div>
-
-                  {/* Step 1 Actions Bar */}
-                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <Link href="/" className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors">
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Return to Home
-                    </Link>
-                    <button type="submit" className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
-                      Next: Receiver Details <ChevronRight size={16} strokeWidth={3} />
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* ── STEP 2: RECEIVER DETAILS (INTERNATIONAL DESTINATION) ──────── */}
-              {step === 2 && (
-                <form key="step2" onSubmit={handleStep2Next} className="space-y-4">
+                  {/* Column 2: Receiver & Delivery Destination */}
                   <SectionCard
                     title="2. Receiver & Delivery Destination"
-                    subtitle="Destination country and postal code are locked to match your selected carrier rate."
+                    subtitle="International delivery address for this shipment."
                     icon={MapPin}
                   >
                     <div className="space-y-3.5">
 
-                      {/* Locked Route Banner */}
-                      <div className="bg-gradient-to-r from-emerald-50 via-[#F9FBF9] to-emerald-50/70 border-2 border-brand/20 rounded-xl p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg bg-brand text-white flex items-center justify-center shrink-0 shadow-2xs">
-                            <Lock size={15} strokeWidth={2.5} />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-black text-ink uppercase tracking-wide">Locked Shipping Route</span>
-                              <span className="bg-brand text-white text-[9px] font-black px-1.5 py-0.2 rounded">FIXED FOR RATE</span>
-                            </div>
-                            <p className="text-xs font-extrabold text-brand mt-0.5 flex items-center gap-1">
-                              <span>India</span>
-                              <ChevronRight size={12} className="text-gray-400" strokeWidth={3} />
-                              <span>{destinationCountry}</span>
-                              <span className="text-[11px] font-bold text-gray-600">({destinationPostal})</span>
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStep(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="text-xs font-bold text-brand bg-white border border-brand/30 hover:border-brand px-3 py-1.5 rounded-lg transition-all shadow-2xs flex items-center gap-1 w-fit cursor-pointer"
-                        >
-                          <RotateCcw size={12} /> Edit Route in Step 1
-                        </button>
-                      </div>
-
-                      {/* Booking-option choice is made once in Step 1 and applies to both
-                          sender and receiver details — read-only recap here, not a second prompt. */}
-                      <div className={`rounded-xl p-3 border-2 flex items-center justify-between gap-3 ${
-                        receiverAddressPending ? 'bg-amber-50/60 border-amber-300' : 'bg-emerald-50/40 border-brand/30'
-                      }`}>
-                        <div className="flex items-center gap-2.5">
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                            receiverAddressPending ? 'bg-amber-500 text-white' : 'bg-brand text-white'
-                          }`}>
-                            {receiverAddressPending ? <Info size={14} /> : <Check size={14} strokeWidth={3} />}
-                          </div>
-                          <div>
-                            <span className="text-xs font-extrabold text-ink">
-                              {receiverAddressPending ? 'Quick Booking selected' : 'Complete Details selected'}
-                            </span>
-                            <p className="text-[11px] text-ink-soft leading-snug">
-                              {receiverAddressPending
-                                ? "Delivery address is optional — enter it now or let Ops call to confirm."
-                                : 'Enter the full recipient delivery address below.'}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStep(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="text-[11px] font-bold text-brand bg-white border border-brand/30 hover:border-brand px-2.5 py-1.5 rounded-lg transition-all shadow-2xs flex items-center gap-1 w-fit cursor-pointer shrink-0"
-                        >
-                          <RotateCcw size={11} /> Change
-                        </button>
-                      </div>
-
                       {/* Option 2 Active Notice */}
                       {receiverAddressPending && (
-                        <div className="bg-amber-50/80 border-2 border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                        <div className="bg-amber-50/80 border-2 border-amber-200/80 rounded-lg p-3 flex items-start gap-2.5 text-xs text-amber-950">
                           <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
                           <div className="space-y-1">
-                            <p className="font-extrabold text-amber-900">
+                            <p className="font-semibold text-amber-900">
                               Quick Booking Mode Active
                             </p>
                             <p className="text-[11px] text-amber-800 leading-relaxed">
@@ -2430,13 +1946,13 @@ function BookContent() {
 
                       {/* Saved Addresses quick-selector for Receiver */}
                       {!receiverAddressPending && savedReceiverAddresses.length > 0 && (
-                        <div className="bg-brand-light/60 border border-brand/20 rounded-xl p-2.5 transition-all">
+                        <div className="bg-brand-light/60 border border-brand/20 rounded-lg p-2.5 transition-all">
                           <div className="flex items-center justify-between mb-1.5">
-                            <label className="block text-[10px] font-bold text-brand uppercase tracking-wider flex items-center gap-1">
+                            <label className="block text-[10px] font-medium text-brand r flex items-center gap-1">
                               <Bookmark size={11} /> Saved Receiver Addresses
                             </label>
                             {activeReceiverFillId && (
-                              <span className="text-[9px] font-bold text-brand bg-white px-2 py-0.2 rounded-full border border-brand/20 shadow-2xs">
+                              <span className="text-[9px] font-medium text-brand bg-white px-2 py-0.2 rounded-full border border-brand/20 shadow-2xs">
                                 Autofill Active
                               </span>
                             )}
@@ -2450,7 +1966,7 @@ function BookContent() {
                                   key={addr.id}
                                   type="button"
                                   onClick={() => handleQuickFillReceiver(addr)}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all shadow-2xs cursor-pointer ${isSelected
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all shadow-2xs cursor-pointer ${isSelected
                                       ? 'bg-brand text-white border-brand shadow-xs'
                                       : 'bg-white text-ink hover:bg-white/90 hover:border-brand/40 border-gray-200'
                                     }`}
@@ -2478,7 +1994,7 @@ function BookContent() {
                       )}
 
                       {/* Recipient Detailed Fields (Conditional Requirement) */}
-                      <div>
+                      <div className={receiverAddressPending ? 'hidden' : ''}>
                         <label className={LABEL}>
                           Receiver / Consignee Full Name {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
                         </label>
@@ -2490,14 +2006,14 @@ function BookContent() {
                           placeholder={receiverAddressPending ? "Recipient legal name (optional for quick booking)" : "Recipient's legal full name (as on identity doc)"}
                         />
                         {fieldErrors.receiver_full_name && (
-                          <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                          <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                             <AlertCircle size={11} /> {fieldErrors.receiver_full_name}
                           </p>
                         )}
                       </div>
 
                       {/* Phone & Email */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${receiverAddressPending ? 'hidden' : ''}`}>
                         <div>
                           <label className={LABEL}>
                             Receiver Phone Number ({COUNTRY_DIAL_CODE[destinationCountry] || 'Intl'}) {receiverAddressPending ? '(Optional)' : '*'}
@@ -2511,7 +2027,7 @@ function BookContent() {
                             placeholder={`${COUNTRY_DIAL_CODE[destinationCountry] || '+1'} 555 123 4567`}
                           />
                           {fieldErrors.receiver_phone && (
-                            <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                            <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                               <AlertCircle size={11} /> {fieldErrors.receiver_phone}
                             </p>
                           )}
@@ -2526,7 +2042,7 @@ function BookContent() {
                             placeholder="recipient@example.com"
                           />
                           {fieldErrors.receiver_email && (
-                            <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                            <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                               <AlertCircle size={11} /> {fieldErrors.receiver_email}
                             </p>
                           )}
@@ -2534,7 +2050,7 @@ function BookContent() {
                       </div>
 
                       {/* Delivery Street Address */}
-                      <div>
+                      <div className={receiverAddressPending ? 'hidden' : ''}>
                         <label className={LABEL}>
                           Delivery Street Address {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
                         </label>
@@ -2546,14 +2062,14 @@ function BookContent() {
                           placeholder={receiverAddressPending ? "Street address (optional for quick booking)" : "Building / Suite / Apt, Street Name"}
                         />
                         {fieldErrors.receiver_address && (
-                          <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                          <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                             <AlertCircle size={11} /> {fieldErrors.receiver_address}
                           </p>
                         )}
                       </div>
 
                       {/* City & State */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${receiverAddressPending ? 'hidden' : ''}`}>
                         <div>
                           <label className={LABEL}>
                             Destination City {receiverAddressPending ? '(Optional)' : '*'}
@@ -2566,7 +2082,7 @@ function BookContent() {
                             placeholder="e.g. New York, London, Dubai"
                           />
                           {fieldErrors.receiver_city && (
-                            <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                            <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                               <AlertCircle size={11} /> {fieldErrors.receiver_city}
                             </p>
                           )}
@@ -2583,7 +2099,7 @@ function BookContent() {
                             placeholder="e.g. California, Ontario, Greater London"
                           />
                           {fieldErrors.receiver_state && (
-                            <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                            <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
                               <AlertCircle size={11} /> {fieldErrors.receiver_state}
                             </p>
                           )}
@@ -2594,14 +2110,14 @@ function BookContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className={LABEL}>Destination Country (Locked)</label>
-                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-700">
+                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-lg text-xs font-medium text-gray-700">
                             <span>{destinationCountry}</span>
                             <Lock size={12} className="text-gray-400" />
                           </div>
                         </div>
                         <div>
                           <label className={LABEL}>Postal Code / ZIP (Locked)</label>
-                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold text-gray-700">
+                          <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-2 border-gray-200 rounded-lg text-xs font-mono font-medium text-gray-700">
                             <span>{destinationPostal || receiver.postal_code || 'N/A'}</span>
                             <Lock size={12} className="text-gray-400" />
                           </div>
@@ -2610,74 +2126,26 @@ function BookContent() {
 
                       {/* Save Recipient Address */}
                       {!receiverAddressPending && (
-                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={saveReceiverAddress}
-                                onChange={e => setSaveReceiverAddress(e.target.checked)}
-                                className="w-3.5 h-3.5 text-brand rounded accent-brand cursor-pointer"
-                              />
-                              <span className="text-[11px] font-bold text-ink flex items-center gap-1">
-                                <Bookmark size={12} className="text-brand" /> Save recipient to Address Book
-                              </span>
-                            </label>
-                            {saveReceiverAddress && (
-                              <button
-                                type="button"
-                                onClick={handleSaveReceiverAddressNow}
-                                disabled={savingReceiverAddress || !!receiverSavedSuccess}
-                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1 shadow-2xs disabled:opacity-70 cursor-pointer"
-                              >
-                                {savingReceiverAddress ? (
-                                  <Loader2 size={10} className="animate-spin" />
-                                ) : receiverSavedSuccess ? (
-                                  <Check size={10} strokeWidth={3} />
-                                ) : (
-                                  <Save size={10} />
-                                )}
-                                {receiverSavedSuccess ? 'Saved' : 'Save'}
-                              </button>
-                            )}
-                          </div>
-
-                          {receiverSavedSuccess && (
-                            <p className="text-[10px] text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light/70 px-2 py-1 rounded-lg border border-brand/30">
-                              <CheckCircle2 size={12} /> {receiverSavedSuccess}
-                            </p>
-                          )}
-
-                          {saveReceiverAddress && !receiverSavedSuccess && (
-                            <div className="mt-2 pt-2 border-t border-brand/15 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] font-bold text-ink-soft uppercase">Tag:</span>
-                              {['Receiver', 'Client', 'Branch', 'Home', 'Office'].map(tag => (
-                                <button
-                                  key={tag}
-                                  type="button"
-                                  onClick={() => setReceiverAddressLabel(tag)}
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${receiverAddressLabel === tag
-                                      ? 'bg-brand text-white border-brand'
-                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                    }`}
-                                >
-                                  {tag}
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-lg p-2.5 transition-all">
+                          <button
+                            type="button"
+                            onClick={openSaveReceiverAddress}
+                            className="w-full flex items-center justify-center gap-1.5 text-[11px] font-medium text-brand-dark hover:text-brand cursor-pointer"
+                          >
+                            <Bookmark size={12} /> Save recipient to Address Book
+                          </button>
                         </div>
                       )}
 
                       {/* Customs Manifest Notice */}
-                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-xl p-2.5 flex items-start gap-2 text-xs text-gray-700">
+                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-lg p-2.5 flex items-start gap-2 text-xs text-gray-700">
                         <FileText size={15} className="text-brand shrink-0 mt-0.5" />
                         <div className="flex-1 text-[11px]">
-                          <span className="font-extrabold text-ink mr-1.5">Customs Clearance Manifest:</span>
+                          <span className="font-semibold text-ink mr-1.5">Customs Clearance Manifest:</span>
                           <span className="text-ink-soft">
                             {receiverAddressPending
                               ? 'Destination customs documents will be updated once Admin/Ops completes recipient address details.'
-                              : 'Commercial invoice & airway declarations are automatically generated upon booking.'}
+                              : 'Performa invoice & airway declarations are automatically generated upon booking.'}
                           </span>
                         </div>
                       </div>
@@ -2685,86 +2153,427 @@ function BookContent() {
                     </div>
                   </SectionCard>
 
-                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStep(1);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
+              {/* Column 3: Package/Carrier Specs stacked with the live rate calculator */}
+              <div className="space-y-3">
+                    {/* Column 3: Package & Carrier Specifications */}
+                    <SectionCard
+                      title="3. Package & Carrier Specifications"
+                      subtitle="Destination, category, dimensions & courier tier."
+                      icon={Package}
                     >
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Back to Package & Sender
-                    </button>
-                    <button type="submit" className="btn-primary py-2.5 px-6 text-xs shadow-md hover:shadow-lg cursor-pointer">
-                      Proceed to Review & Payment <ChevronRight size={16} strokeWidth={3} />
-                    </button>
-                  </div>
-                </form>
-              )}
+                      <div className="space-y-3.5">
 
-              {/* ── STEP 3: REVIEW, KYC & PAYMENT ─────────────────────────────── */}
-              {step === 3 && (
-                <div key="step3" className="space-y-4">
+                        {/* Route Selection & Mandatory ZIP Verification */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
+                          <div>
+                            <label className={LABEL}>Origin</label>
+                            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-gray-200 rounded-lg text-xs font-medium text-gray-800 truncate">
+                              <span className="text-sm">🇮🇳</span> India (Pickup)
+                            </div>
+                          </div>
+                          <div>
+                            <label className={LABEL}>Destination *</label>
+                            <select
+                              value={destinationCountry}
+                              onChange={e => setDestinationCountry(e.target.value)}
+                              className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
+                              required
+                            >
+                              <optgroup label="Recommended">
+                                {RECOMMENDED_COUNTRIES.map(c => (
+                                  <option key={`rec-${c}`} value={c}>{c}</option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="All countries">
+                                {BOOKING_COUNTRIES.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).map(c => (
+                                  <option key={`all-${c}`} value={c}>{c}</option>
+                                ))}
+                              </optgroup>
+                            </select>
+                            {fieldErrors.destinationCountry && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.destinationCountry}</p>}
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>Dest. ZIP / Postal *</label>
+                              {destLocationLoading && (
+                                <span className="text-[10px] font-medium text-brand flex items-center gap-1 animate-pulse">
+                                  <Loader2 size={10} className="animate-spin" /> Resolving…
+                                </span>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              required
+                              value={destinationPostal}
+                              onChange={e => {
+                                setDestinationPostal(e.target.value.toUpperCase());
+                                setFieldErrors(fe => {
+                                  const c = { ...fe };
+                                  delete c.destinationPostal;
+                                  return c;
+                                });
+                              }}
+                              placeholder="e.g. 90210"
+                              className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
+                            />
+                            {fieldErrors.destinationPostal && (
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
+                                <AlertCircle size={11} /> {fieldErrors.destinationPostal}
+                              </p>
+                            )}
+                            {destLocationMsg && !destLocationLoading && (
+                              <p className={`text-[10px] font-medium mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${
+                                destLocationType === 'success'
+                                  ? 'text-brand bg-brand-light border-brand/20'
+                                  : 'text-amber-800 bg-amber-50 border-amber-300'
+                              }`}>
+                                {destLocationType === 'success' ? (
+                                  <CheckCircle2 size={11} className="text-brand shrink-0" />
+                                ) : (
+                                  <AlertCircle size={11} className="text-amber-600 shrink-0" />
+                                )}
+                                <span>{destLocationMsg}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Postal Code & Remote Area Status Banner */}
+                        {destinationPostal && (
+                          <div className={`p-2.5 rounded-lg text-xs font-medium flex items-center justify-between border ${isRemote
+                              ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
+                              : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                            }`}>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {isRemote ? <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" /> : <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />}
+                              <span className="truncate">
+                                {postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}
+                                {destLocationMsg ? ` • ${destLocationMsg.replace(/^✓\s*(Verified:\s*)?/, '')}` : ''}
+                              </span>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-md text-[9px] font-semibold shrink-0 ${isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
+                              }`}>
+                              {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Category Dropdown */}
+                        <div>
+                          <label className={LABEL}>Package Category *</label>
+                          <select
+                            value={category}
+                            onChange={e => setCategory(e.target.value)}
+                            className={INPUT_VALID}
+                            required
+                          >
+                            {categories.map(cat => (
+                              <option key={cat.code} value={cat.code}>
+                                {cat.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Weight and Dimensions */}
+                        <div className="space-y-1.5">
+                          <label className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={weightPending}
+                              onChange={e => {
+                                setWeightPending(e.target.checked);
+                                setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                              }}
+                              className="mt-0.5 accent-amber-600 w-3.5 h-3.5 shrink-0"
+                            />
+                            <span className="text-[11px] font-medium text-amber-900 leading-snug">
+                              I don't know the exact weight/dimensions yet — charge me an advance estimate now, and I'll pay any balance once you weigh the package.
+                            </span>
+                          </label>
+
+                          {weightPending ? (
+                            <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-2 text-[11px] text-emerald-900 font-medium">
+                              <Scale size={13} className="text-emerald-700 shrink-0" />
+                              <span>
+                                Advance estimate based on <b>{MINIMUM_ESTIMATE_WEIGHT_KG} kg</b> (minimum billable weight). Chargeable: <b>{chargeableWeight} KG</b>
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-4 gap-2">
+                                <div>
+                                  <label className={LABEL}>Weight (KG) *</label>
+                                  <div className="relative">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0.1"
+                                      max="100"
+                                      value={actualWeight ?? ''}
+                                      onChange={e => {
+                                        const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
+                                        setActualWeight(val);
+                                        setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                                      }}
+                                      className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
+                                      required
+                                    />
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Length (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={lengthCm ?? ''}
+                                    onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Width (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={widthCm ?? ''}
+                                    onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Height (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={heightCm ?? ''}
+                                    onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+                              </div>
+                              {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-medium">{fieldErrors.actualWeight}</p>}
+
+                              {/* Volumetric Weight Formula Breakdown */}
+                              <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px]">
+                                <div className="flex items-center gap-1.5 text-emerald-900 font-medium truncate">
+                                  <Scale size={13} className="text-emerald-700 shrink-0" />
+                                  <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
+                                </div>
+                                <div className="bg-brand text-white font-semibold text-[10px] px-2 py-0.5 rounded-lg shrink-0">
+                                  Chargeable: {chargeableWeight} KG
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Description & Declared Value */}
+                        {/* Item Details Summary & Modal Trigger */}
+                        <div>
+                          <label className={LABEL}>Customs & Item Value</label>
+                          <div 
+                            onClick={() => setItemDetailsModal(true)}
+                            className="border border-gray-200 bg-gray-50 rounded-lg p-2.5 cursor-pointer hover:border-brand/50 hover:bg-brand-light/20 transition-all flex items-center justify-between shadow-2xs"
+                          >
+                            {packageItems.length > 0 ? (
+                              <div className="min-w-0 flex-1 pr-2">
+                                <div className="text-xs font-semibold text-ink truncate">{packageItems.length} item(s) added</div>
+                                <div className="text-[10px] font-medium text-gray-500">Total Value: ₹{declaredValue.toLocaleString('en-IN')}</div>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2 text-ink-soft py-1">
+                                <PlusCircle size={15} className="text-gray-400" />
+                                <span className="text-[11px] font-medium">Add Item Details & Value</span>
+                              </div>
+                            )}
+                            <button type="button" className="text-[9px] font-semibold tracking-widest text-brand bg-brand-light/50 px-2 py-1 rounded shadow-xs">Edit</button>
+                          </div>
+                          {(fieldErrors.itemDescription || fieldErrors.declaredValue) && (
+                            <p className="text-[10px] text-red-600 font-medium mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={10} /> Item details & value are required.
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
+                        <div className="pt-2 border-t border-gray-100">
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className={LABEL}>Select Courier Partner *</label>
+                            {loadingRates && (
+                              <span className="text-[11px] font-medium text-emerald-700 flex items-center gap-1 animate-pulse">
+                                <Loader2 size={11} className="animate-spin" /> Fetching rates…
+                              </span>
+                            )}
+                          </div>
+
+                          {fieldErrors.selectedCourier && (
+                            <p className="text-[11px] text-red-600 font-medium mb-2">{fieldErrors.selectedCourier}</p>
+                          )}
+
+                          {carrierOptions.length === 0 && !loadingRates ? (
+                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-lg text-[11px] text-ink-soft font-normal">
+                              {!destinationCountry
+                                ? 'Select destination country to view rates.'
+                                : !destinationPostal
+                                  ? 'Enter destination postal code to view available carrier quotes.'
+                                  : 'No carrier quotes currently available for this destination.'}
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {carrierOptions.map((opt, idx) => {
+                                if (!opt) return null;
+                                const courierName = opt.courier_name || 'Courier';
+                                const serviceName = opt.service_name || '';
+                                const isSelected = selectedCourier === courierName && selectedService === serviceName;
+                                return (
+                                  <div
+                                    key={`${courierName}-${serviceName || idx}`}
+                                    onClick={() => {
+                                      setSelectedCourier(courierName);
+                                      setSelectedService(serviceName);
+                                      setTotalPrice(opt.total || 0);
+                                      setDays(opt.estimated_days || '');
+                                      setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
+                                    }}
+                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${isSelected
+                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                      }`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
+                                          }`}>
+                                          {isSelected && <Check size={10} strokeWidth={3} />}
+                                        </div>
+                                        <span className="font-semibold text-xs text-ink truncate">{courierName}</span>
+                                      </div>
+                                      <span className="text-xs font-semibold text-brand shrink-0">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 pl-6">
+                                      <span className="text-[10px] text-gray-500 font-normal truncate">{serviceName}</span>
+                                      <span className="text-[10px] text-emerald-800 font-medium bg-emerald-100/80 px-2 py-0.5 rounded shrink-0">
+                                        {opt.estimated_days || 'Standard'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                      </div>
+                    </SectionCard>
+
+              </div>
+
+              {/* Column 4: Summary & Submit (Sticky) */}
+              <div className="lg:sticky lg:top-20 space-y-3">
+                <OrderSummary
+                  country={destinationCountry}
+                  courier={selectedCourier}
+                  itemType={category}
+                  weight={actualWeight}
+                  chargeableWeight={chargeableWeight}
+                  total={totalPrice}
+                  days={days}
+                  promoDiscount={promoDiscount}
+                  onApplyPromo={handleApplyPromo}
+                  onRemovePromo={handleRemovePromo}
+                  promoError={promoError}
+                  validatingPromo={validatingPromo}
+                  useWallet={useWallet}
+                  walletBalance={walletBalance}
+                  isRemote={isRemote}
+                  remoteSurcharge={remoteSurcharge}
+                  initialCode={urlPromo}
+                />
+                
+                {/* Submit Action */}
+                <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-2xs flex flex-col gap-3">
+                  <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary w-full py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1">
+                    Continue <ChevronRight size={16} strokeWidth={3} />
+                  </button>
+                  <Link href="/" className="flex justify-center items-center gap-1.5 text-[11px] font-medium text-ink-soft hover:text-ink transition-colors">
+                    <ArrowLeft size={12} strokeWidth={2.5} /> Return to Home
+                  </Link>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col xl:flex-row gap-5 items-start">
+            <div className="flex-1 min-w-0 w-full">
+                <div key="step2" className="space-y-3">
                   <SectionCard
                     title="3. Order Review, KYC Compliance & Payment"
                     subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking."
                     icon={CreditCard}
                   >
-                    <div className="space-y-4">
+                    <div className="space-y-3">
 
                       {/* Route Review Pill */}
-                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-xl p-3.5 space-y-2">
+                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-lg p-3.5 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-100 pb-2">
                           <div className="min-w-0">
-                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block">Shipment Lane</span>
-                            <span className="text-xs font-extrabold text-ink break-words">
+                            <span className="text-[9px] font-medium text-gray-400 st block">Shipment Lane</span>
+                            <span className="text-xs font-semibold text-ink break-words">
                               {sender.city || 'India'}, India ➔ {receiverAddressPending ? (receiver.city ? `${receiver.city}, ` : '') + `${destinationCountry} (Address to be entered by Ops)` : `${receiver.city || 'Destination'}, ${destinationCountry}`} ({destinationPostal || receiver.postal_code})
                             </span>
                           </div>
                           <div className="shrink-0 text-right">
-                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block">Carrier Tier</span>
-                            <span className="text-xs font-extrabold text-emerald-700">{selectedCourier}</span>
+                            <span className="text-[9px] font-medium text-gray-400 st block">Carrier Tier</span>
+                            <span className="text-xs font-semibold text-emerald-700">{selectedCourier}</span>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-0.5">
                           <div>
-                            <span className="text-gray-400 font-medium block">Category</span>
-                            <span className="font-bold text-gray-800 truncate block">{category}</span>
+                            <span className="text-gray-400 font-normal block">Category</span>
+                            <span className="font-medium text-gray-800 truncate block">{category}</span>
                           </div>
                           <div>
-                            <span className="text-gray-400 font-medium block">Billed Weight</span>
-                            <span className="font-bold text-gray-800">{chargeableWeight} KG</span>
+                            <span className="text-gray-400 font-normal block">Billed Weight</span>
+                            <span className="font-medium text-gray-800">{chargeableWeight} KG</span>
                           </div>
                           <div>
-                            <span className="text-gray-400 font-medium block">Pickup Date</span>
-                            <span className="font-bold text-gray-800">{sender.pickup_date}</span>
+                            <span className="text-gray-400 font-normal block">Pickup Date</span>
+                            <span className="font-medium text-gray-800">{sender.pickup_date}</span>
                           </div>
                           <div>
-                            <span className="text-gray-400 font-medium block">Window</span>
-                            <span className="font-bold text-gray-800">{sender.pickup_slot}</span>
+                            <span className="text-gray-400 font-normal block">Window</span>
+                            <span className="font-medium text-gray-800">{sender.pickup_slot}</span>
                           </div>
                         </div>
                       </div>
 
                       {/* KYC Status Section */}
-                      <div className={`p-4 rounded-2xl border-2 transition-all ${isKycVerified
+                      <div className={`p-4 rounded-xl border-2 transition-all ${isKycVerified
                           ? 'bg-emerald-50/60 border-emerald-300'
                           : 'bg-[var(--brand-light)]/60 border-[var(--brand-tint-border)] ring-1 ring-[var(--brand-tint-border)]/20'
                         }`}>
                         <div className="flex items-start justify-between gap-3 mb-2.5">
                           <div className="flex items-start gap-2.5">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
                               }`}>
                               {isKycVerified ? <ShieldCheck size={18} /> : <AlertTriangle size={18} />}
                             </div>
                             <div>
                               <div className="flex items-center gap-2">
-                                <h3 className="text-xs font-black text-ink">
+                                <h3 className="text-xs font-semibold text-ink">
                                   {isKycVerified ? 'Customs KYC Compliance: Verified' : 'Customs KYC Verification (Optional)'}
                                 </h3>
-                                <span className={`text-[9px] font-black uppercase px-2 py-0.2 rounded-full ${isKycVerified ? 'bg-brand text-white' : 'bg-gray-500 text-white'
+                                <span className={`text-[9px] font-semibold px-2 py-0.2 rounded-full ${isKycVerified ? 'bg-brand text-white' : 'bg-gray-500 text-white'
                                   }`}>
                                   {isKycVerified ? 'APPROVED' : 'RECOMMENDED'}
                                 </span>
@@ -2782,7 +2591,7 @@ function BookContent() {
                             type="button"
                             onClick={fetchKyc}
                             disabled={loadingKyc}
-                            className="text-xs font-bold text-gray-600 hover:text-brand flex h-8 w-8 items-center justify-center shrink-0 rounded-lg border border-gray-200 bg-white"
+                            className="text-xs font-medium text-gray-600 hover:text-brand flex h-8 w-8 items-center justify-center shrink-0 rounded-lg border border-gray-200 bg-white"
                             title="Refresh KYC Status"
                             aria-label="Refresh KYC status"
                           >
@@ -2792,15 +2601,15 @@ function BookContent() {
 
                         {/* If any doc rejected: Show clear reason banner */}
                         {kycStatus?.documents?.some(d => d.status === 'rejected') && (
-                          <div className="mb-3 bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800 space-y-1.5">
-                            <div className="flex items-center gap-1.5 font-bold text-red-900 text-[11px]">
+                          <div className="mb-3 bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-800 space-y-1.5">
+                            <div className="flex items-center gap-1.5 font-medium text-red-900 text-[11px]">
                               <AlertTriangle size={13} className="text-red-600" />
                               <span>Action Required: Submitted KYC was rejected</span>
                             </div>
                             {kycStatus.documents.filter(d => d.status === 'rejected').map(d => (
                               <div key={d.id} className="bg-white/80 border border-red-200/80 rounded-lg p-2 text-[10px]">
-                                <span className="font-bold uppercase text-red-900">{d.doc_type.replace(/_/g, ' ')}: </span>
-                                <span className="font-medium text-red-800">
+                                <span className="font-medium text-red-900">{d.doc_type.replace(/_/g, ' ')}: </span>
+                                <span className="font-normal text-red-800">
                                   {d.rejection_reason || 'Verification rejected. Please re-upload a clear copy.'}
                                 </span>
                               </div>
@@ -2811,8 +2620,8 @@ function BookContent() {
                         {/* If NOT Verified: Show Quick Inline Document Uploader */}
                         {!isKycVerified && (
                           <div className="mt-2.5 pt-2.5 border-t border-[var(--brand-tint-border)]/80">
-                            <form onSubmit={handleInlineKycUpload} className="space-y-2.5 bg-white p-3 rounded-xl border border-[var(--brand-tint-border)] shadow-2xs">
-                              <p className="text-[11px] font-black text-ink uppercase tracking-wide">
+                            <form onSubmit={handleInlineKycUpload} className="space-y-2.5 bg-white p-3 rounded-lg border border-[var(--brand-tint-border)] shadow-2xs">
+                              <p className="text-[11px] font-semibold text-ink ">
                                 Upload KYC Document (Instant Compliance Submission)
                               </p>
 
@@ -2822,7 +2631,7 @@ function BookContent() {
                                   <select
                                     value={kycDocType}
                                     onChange={e => setKycDocType(e.target.value)}
-                                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold bg-[#F9FBF9] focus:border-brand focus:outline-none"
+                                    className="w-full border-2 border-gray-200 rounded-lg px-3 py-1.5 text-xs font-medium bg-[#F9FBF9] focus:border-brand focus:outline-none"
                                   >
                                     {(KYC_DOC_TYPES.filter(d => {
                                       const existing = kycStatus?.documents?.find(doc => doc.doc_type === d.id);
@@ -2850,13 +2659,13 @@ function BookContent() {
                                     type="file"
                                     accept=".pdf,.jpg,.jpeg,.png"
                                     onChange={e => setKycFile(e.target.files?.[0] || null)}
-                                    className="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-extrabold file:bg-brand file:text-white hover:file:bg-brand-dark file:cursor-pointer cursor-pointer"
+                                    className="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-brand file:text-white hover:file:bg-brand-dark file:cursor-pointer cursor-pointer"
                                   />
                                 </div>
                               </div>
 
                               {kycMessage && (
-                                <div className={`p-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 ${kycMessage.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'
+                                <div className={`p-2 rounded-lg text-[10px] font-medium flex items-center gap-1.5 ${kycMessage.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'
                                   }`}>
                                   {kycMessage.type === 'success' ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
                                   <span>{kycMessage.text}</span>
@@ -2890,7 +2699,7 @@ function BookContent() {
                             <div
                               key={m.id}
                               onClick={() => setPaymentMethod(m.id)}
-                              className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${paymentMethod === m.id
+                              className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${paymentMethod === m.id
                                   ? 'border-brand bg-brand-light shadow-2xs'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
                                 }`}
@@ -2900,16 +2709,16 @@ function BookContent() {
                                   }`}>
                                   {paymentMethod === m.id && <div className="w-1 h-1 bg-white rounded-full" />}
                                 </div>
-                                <span className="text-xs font-black text-ink">{m.label}</span>
+                                <span className="text-xs font-semibold text-ink">{m.label}</span>
                               </div>
-                              <p className="text-[10px] text-ink-soft font-medium leading-tight">{m.desc}</p>
+                              <p className="text-[10px] text-ink-soft font-normal leading-tight">{m.desc}</p>
                             </div>
                           ))}
                         </div>
                       </div>
 
                       {paymentMethod === 'UPI' && (
-                        <div className="space-y-1.5 bg-[#F9FBF9] p-3 rounded-xl border border-gray-100">
+                        <div className="space-y-1.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
                           <label className={LABEL}>UPI ID (VPA)</label>
                           <input
                             value={upiId}
@@ -2920,75 +2729,57 @@ function BookContent() {
                         </div>
                       )}
 
-                      {/* SMS OTP Confirmation — required before the booking can be submitted */}
-                      <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-xl border border-gray-100">
-                        <label className={LABEL}>Confirm Your Booking via SMS OTP *</label>
-                        {!bookingOtpSent ? (
-                          <button
-                            type="button"
-                            onClick={handleSendBookingOtp}
-                            disabled={bookingOtpSending}
-                            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border-2 border-brand text-brand bg-white hover:bg-brand-light transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {bookingOtpSending ? (
-                              <>
-                                <Loader2 size={14} className="animate-spin" /> Sending OTP…
-                              </>
-                            ) : (
-                              <>
-                                <Smartphone size={14} /> Send OTP to My Phone
-                              </>
-                            )}
-                          </button>
-                        ) : (
-                          <div className="space-y-1.5">
-                            <div className="flex gap-2">
-                              <input
-                                value={bookingOtpCode}
-                                onChange={e => setBookingOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                maxLength={6}
-                                inputMode="numeric"
-                                placeholder="Enter 6-digit OTP"
-                                className={`font-mono tracking-widest ${INPUT_VALID}`}
-                              />
-                              <button
-                                type="button"
-                                onClick={handleSendBookingOtp}
-                                disabled={bookingOtpSending}
-                                className="shrink-0 px-3 py-2 rounded-xl text-[11px] font-bold text-brand border-2 border-brand/30 hover:border-brand bg-white cursor-pointer disabled:opacity-50"
-                              >
-                                {bookingOtpSending ? <Loader2 size={12} className="animate-spin" /> : 'Resend'}
-                              </button>
-                            </div>
-                            <p className="text-[11px] text-ink-soft font-medium">
-                              OTP sent to your registered mobile number. Valid for 5 minutes.
-                              {bookingOtpDevCode && (
-                                <span className="block text-[10px] text-amber-700 font-bold mt-0.5">DEV ONLY — code: {bookingOtpDevCode}</span>
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        {bookingOtpError && (
-                          <p className="text-[11px] text-red-600 font-bold flex items-center gap-1">
-                            <AlertCircle size={11} /> {bookingOtpError}
+                      {/* Account Mobile Number — required to book, no OTP needed */}
+                      {isLoggedIn && !user?.phone && (
+                        <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-lg border border-gray-100">
+                          <label className={LABEL}>Mobile Number Required *</label>
+                          <p className="text-[11px] text-ink-soft font-normal -mt-1">
+                            Add a contact number to your account so our team can reach you about this booking.
                           </p>
-                        )}
-                      </div>
+                          <div className="flex gap-2">
+                            <div className="shrink-0 px-3 py-2 rounded-lg text-xs font-medium text-ink-soft bg-white border-2 border-hairline">+91</div>
+                            <input
+                              value={accountPhone}
+                              onChange={e => {
+                                setAccountPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                                setPhoneSaveError('');
+                              }}
+                              maxLength={10}
+                              inputMode="numeric"
+                              placeholder="9840123456"
+                              className={INPUT_VALID}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSaveAccountPhone}
+                              disabled={savingPhone}
+                              className="shrink-0 px-4 py-2 rounded-lg text-[11px] font-medium text-white bg-brand hover:brightness-110 cursor-pointer disabled:opacity-50"
+                            >
+                              {savingPhone ? <Loader2 size={12} className="animate-spin" /> : 'Save'}
+                            </button>
+                          </div>
+                          {phoneSaveError && (
+                            <p className="text-[11px] text-red-600 font-medium flex items-center gap-1">
+                              <AlertCircle size={11} /> {phoneSaveError}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       {/* Final Confirm Button */}
                       <div>
-                        {((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000) && (
-                          <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-[11px] font-semibold flex items-center gap-2 mb-3 shadow-2xs">
-                            <AlertCircle size={15} className="text-red-600 shrink-0" />
+                        {weightPending && (
+                          <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-medium flex items-center gap-2 mb-3 shadow-2xs">
+                            <Info size={15} className="text-amber-600 shrink-0" />
                             <span>
-                              Total order amount (<strong>₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')}</strong>) exceeds maximum self-service limit of <strong>₹25,000</strong>.
+                              Advance amount ₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')} charged now, based on a {MINIMUM_ESTIMATE_WEIGHT_KG}kg estimate. A balance may apply once we weigh your package — payable by UPI, wallet, or cash.
                             </span>
                           </div>
                         )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || !bookingOtpSent || bookingOtpCode.trim().length !== 6 || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
-                          className="w-full py-3.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={submitting || !user?.phone}
+                          className="w-full py-3.5 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (
                             <>
@@ -3009,26 +2800,24 @@ function BookContent() {
                     </div>
                   </SectionCard>
 
-                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
+                  <div className="flex justify-between items-center bg-white border border-gray-200 rounded-xl px-5 py-3 shadow-2xs">
                     <button
                       type="button"
                       onClick={() => {
-                        setStep(2);
+                        setStep(1);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
+                      className="flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink transition-colors cursor-pointer"
                     >
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Back to Receiver Details
+                      <ArrowLeft size={14} strokeWidth={2.5} />
+                      Back to Shipment Details
                     </button>
                   </div>
                 </div>
-              )}
+            </div>
 
-            </AnimatePresence>
-          </div>
-
-          {/* Right Sidebar: Dynamic Order Summary */}
-          <div className="w-full xl:w-[360px] 2xl:w-[380px] shrink-0 sticky top-20">
+            {/* Right Sidebar: Dynamic Order Summary */}
+            <div className="w-full xl:w-[360px] 2xl:w-[380px] shrink-0 sticky top-20">
             <OrderSummary
               country={destinationCountry}
               courier={selectedCourier}
@@ -3048,10 +2837,111 @@ function BookContent() {
               remoteSurcharge={remoteSurcharge}
               initialCode={urlPromo}
             />
-          </div>
+            </div>
 
-        </div>
+          </div>
+        )}
       </div>
+
+      {itemDetailsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
+          <div className="bg-white rounded-xl p-5 sm:p-6 w-full max-w-sm shadow-2xl relative">
+            <div className="flex items-center justify-between mb-3 shrink-0">
+               <div>
+                 <h3 className="text-lg font-semibold text-ink">Package Items</h3>
+                 <p className="text-[11px] text-gray-500">List individual items for customs clearance.</p>
+               </div>
+               <button type="button" onClick={() => setItemDetailsModal(false)} className="text-gray-400 hover:text-ink bg-gray-100 p-2 rounded-lg transition-colors"><X size={16} strokeWidth={3} /></button>
+            </div>
+            
+            <div className="overflow-y-auto flex-1 space-y-3 min-h-0 pr-1">
+               {packageItems.length === 0 && (
+                 <div className="text-center py-6 text-gray-400 text-sm font-normal border-2 border-dashed border-gray-200 rounded-lg bg-gray-50">No items added yet.</div>
+               )}
+               {packageItems.map((item, idx) => (
+                 <div key={idx} className="bg-gray-50 border-2 border-gray-100 rounded-lg p-3 relative shadow-2xs group hover:border-brand/20 transition-all">
+                   <div className="absolute top-2 right-2">
+                     <button type="button" onClick={() => setPackageItems(prev => prev.filter((_, i) => i !== idx))} className="text-red-400 hover:text-red-600 p-1 opacity-50 hover:opacity-100 transition-opacity">
+                       <X size={14} strokeWidth={3} />
+                     </button>
+                   </div>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-6">
+                     <div>
+                       <label className={LABEL}>Description *</label>
+                       <input
+                         value={item.description}
+                         onChange={e => setPackageItems(prev => { const n = [...prev]; n[idx].description = e.target.value; return n; })}
+                         placeholder="e.g. Cotton shirt"
+                         className={`${item.description && item.description.trim().length < 3 ? INPUT_ERROR : INPUT_VALID} py-1.5 text-xs bg-white`}
+                       />
+                       {item.description && item.description.trim().length < 3 && (
+                         <p className="text-[10px] text-red-600 font-medium mt-1">Must be at least 3 chars.</p>
+                       )}
+                     </div>
+                     <div>
+                       <label className={LABEL}>Value (₹ INR) *</label>
+                       <input
+                         type="number"
+                         min="1"
+                         value={item.value || ''}
+                         onChange={e => setPackageItems(prev => { const n = [...prev]; n[idx].value = parseInt(e.target.value) || 0; return n; })}
+                         placeholder="e.g. 1500"
+                         className={`${(item.value !== 0 && item.value < 1) ? INPUT_ERROR : INPUT_VALID} py-1.5 text-xs bg-white`}
+                       />
+                       {(item.value !== 0 && item.value < 1) && (
+                         <p className="text-[10px] text-red-600 font-medium mt-1">Value must be positive.</p>
+                       )}
+                     </div>
+                   </div>
+                 </div>
+               ))}
+               
+               <button 
+                 type="button" 
+                 onClick={() => setPackageItems(prev => [...prev, {description: '', value: 0}])}
+                 className="w-full py-3 rounded-lg border-2 border-dashed border-brand/30 text-brand font-medium text-xs hover:bg-brand-light/30 flex items-center justify-center gap-1.5 transition-all"
+               >
+                 <PlusCircle size={14} strokeWidth={2.5} /> Add Another Item
+               </button>
+            </div>
+            
+            <div className="mt-4 pt-4 border-t-2 border-gray-100 shrink-0">
+              <div className="flex items-center justify-between mb-3">
+                 <span className="text-xs font-medium text-gray-500 st">Total Value</span>
+                 <span className={`text-xl font-semibold ${declaredValue > 25000 ? 'text-red-600' : 'text-ink'}`}>₹{declaredValue.toLocaleString('en-IN')}</span>
+              </div>
+              {declaredValue > 25000 && (
+                 <div className="mb-3 bg-red-50 text-red-700 text-[11px] font-medium p-3 rounded-lg flex gap-2 border border-red-200">
+                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                   Total declared value exceeds maximum allowed limit of ₹25,000 for standard courier clearance.
+                 </div>
+              )}
+              <button 
+                type="button" 
+                disabled={packageItems.length === 0 || packageItems.some(i => !i.description || i.description.trim().length < 3 || i.value < 1) || declaredValue === 0 || declaredValue > 25000}
+                onClick={() => {
+                   setFieldErrors(fe => { const c = { ...fe }; delete c.itemDescription; delete c.declaredValue; return c; });
+                   setItemDetailsModal(false);
+                }} 
+                className="btn-primary w-full py-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all"
+              >
+                Save & Confirm Items
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {saveAddressModal && (
+        <SavedAddressModal
+          initial={saveAddressModal}
+          onClose={() => setSaveAddressModal(null)}
+          onSaved={(created) => {
+            setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
+            setSaveAddressModal(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -393,20 +393,20 @@ function SupportContent() {
                   router.push('/dashboard');
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer shadow-xs shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition-all cursor-pointer shadow-xs shrink-0"
               title="Go Back"
             >
               <ArrowLeft size={15} />
               <span>Back</span>
             </button>
-            <div className="w-10 h-10 rounded-2xl bg-brand/10 text-brand flex items-center justify-center font-bold shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-brand/10 text-brand flex items-center justify-center font-medium shrink-0">
               <Headphones size={22} className="text-brand" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2">
+              <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2">
                 Customer Support &amp; Help Desk
               </h1>
-              <p className="text-xs text-slate-500 font-medium">
+              <p className="text-xs text-slate-500 font-normal">
                 View your support tickets, read staff replies in real time, or chat directly with our 24/7 AI desk.
               </p>
             </div>
@@ -417,7 +417,7 @@ function SupportContent() {
         <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl">
           <button
             onClick={() => setMainTab('tickets')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
               mainTab === 'tickets'
                 ? 'bg-white text-emerald-800 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -434,7 +434,7 @@ function SupportContent() {
 
           <button
             onClick={() => setMainTab('live')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
               mainTab === 'live'
                 ? 'bg-white text-emerald-800 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -456,10 +456,10 @@ function SupportContent() {
                 <Search size={16} />
               </div>
               <div>
-                <h3 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
+                <h3 className="text-xs font-medium text-emerald-950 uppercase tracking-wider">
                   Track Any Support Ticket
                 </h3>
-                <p className="text-xs text-emerald-800/80 font-medium">
+                <p className="text-xs text-emerald-800/80 font-normal">
                   Enter your Ticket Reference (e.g., TKT-M9EFZ7) to view live status and staff responses.
                 </p>
               </div>
@@ -474,17 +474,17 @@ function SupportContent() {
                   if (e.key === 'Enter') lookupTicketByNumber(ticketSearch);
                 }}
                 placeholder="e.g. TKT-M9EFZ7..."
-                className="bg-white border border-emerald-300 focus:border-emerald-600 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-900 outline-none w-full sm:w-56 shadow-xs"
+                className="bg-white border border-emerald-300 focus:border-emerald-600 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-900 outline-none w-full sm:w-56 shadow-xs"
               />
               <button
                 onClick={() => lookupTicketByNumber(ticketSearch)}
-                className="btn-primary py-2 px-4 text-xs font-bold shrink-0 rounded-xl cursor-pointer"
+                className="btn-primary py-2 px-4 text-xs font-medium shrink-0 rounded-xl cursor-pointer"
               >
                 Lookup
               </button>
               <button
                 onClick={() => setShowNewTicketModal(true)}
-                className="btn-secondary py-2 px-3.5 text-xs font-bold shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer bg-white"
+                className="btn-secondary py-2 px-3.5 text-xs font-medium shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer bg-white"
               >
                 <Plus size={14} /> New Ticket
               </button>
@@ -492,7 +492,7 @@ function SupportContent() {
           </div>
 
           {ticketsError && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-800 font-semibold flex items-center justify-between">
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-800 font-medium flex items-center justify-between">
               <span>{ticketsError}</span>
               <button onClick={() => setTicketsError('')} className="text-amber-500 hover:text-amber-800">
                 <X size={14} />
@@ -508,12 +508,12 @@ function SupportContent() {
               {/* Header with status filter */}
               <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider">
                     Your Inquiries ({filteredTickets.length})
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-200/60 p-0.5 rounded-xl text-[10px] font-bold">
+                <div className="flex items-center gap-1 bg-slate-200/60 p-0.5 rounded-xl text-[10px] font-medium">
                   {['all', 'open', 'in_progress', 'closed'].map(st => (
                     <button
                       key={st}
@@ -540,13 +540,13 @@ function SupportContent() {
                     <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
                       <Ticket size={22} />
                     </div>
-                    <p className="text-xs font-semibold text-slate-600">No tickets found</p>
+                    <p className="text-xs font-medium text-slate-600">No tickets found</p>
                     <p className="text-[11px] text-slate-400">
                       Submit a new ticket or search by ticket reference above.
                     </p>
                     <button
                       onClick={() => setShowNewTicketModal(true)}
-                      className="btn-primary py-2 px-4 text-xs font-bold rounded-xl mt-2 cursor-pointer"
+                      className="btn-primary py-2 px-4 text-xs font-medium rounded-xl mt-2 cursor-pointer"
                     >
                       + Raise Ticket
                     </button>
@@ -568,23 +568,23 @@ function SupportContent() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-emerald-800">
+                          <span className="font-mono text-xs font-medium text-emerald-800">
                             {t.ticket_number}
                           </span>
-                          <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${stStyle.bg} ${stStyle.border} ${stStyle.text}`}>
+                          <span className={`text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full border ${stStyle.bg} ${stStyle.border} ${stStyle.text}`}>
                             {stStyle.label}
                           </span>
                         </div>
 
-                        <h4 className="text-xs font-bold text-slate-900 truncate">
+                        <h4 className="text-xs font-medium text-slate-900 truncate">
                           {t.subject}
                         </h4>
 
                         <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1">
-                          <span className="bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded">
+                          <span className="bg-slate-100 text-slate-600 font-medium px-2 py-0.5 rounded">
                             {t.source ? t.source.replace(/_/g, ' ') : 'Contact'}
                           </span>
-                          <span className="flex items-center gap-1 font-bold text-emerald-700">
+                          <span className="flex items-center gap-1 font-medium text-emerald-700">
                             <MessageSquare size={11} /> {replyCount} {replyCount === 1 ? 'reply' : 'replies'}
                           </span>
                         </div>
@@ -602,7 +602,7 @@ function SupportContent() {
                   <div className="w-14 h-14 rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                     <MessageSquare size={26} />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-700">Select a Ticket to View Responses</h3>
+                  <h3 className="text-sm font-medium text-slate-700">Select a Ticket to View Responses</h3>
                   <p className="text-xs text-slate-400 max-w-sm leading-relaxed">
                     Click on any ticket from the list or lookup a reference code to view staff replies and send follow-ups.
                   </p>
@@ -613,16 +613,16 @@ function SupportContent() {
                   <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-black text-emerald-800">
+                        <span className="font-mono text-sm font-semibold text-emerald-800">
                           {activeTicket.ticket_number}
                         </span>
                         {activeTicket.source && (
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100/70 text-emerald-800">
+                          <span className="text-[10px] font-medium uppercase px-2 py-0.5 rounded-full bg-emerald-100/70 text-emerald-800">
                             {activeTicket.source.replace(/_/g, ' ')}
                           </span>
                         )}
                       </div>
-                      <h2 className="text-sm font-bold text-slate-900 mt-0.5">
+                      <h2 className="text-sm font-medium text-slate-900 mt-0.5">
                         {activeTicket.subject}
                       </h2>
                       <div className="text-[11px] text-slate-400 mt-0.5">
@@ -634,7 +634,7 @@ function SupportContent() {
                       {(() => {
                         const style = TICKET_STATUS_STYLES[activeTicket.status] || TICKET_STATUS_STYLES.open;
                         return (
-                          <span className={`text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-xl border ${style.bg} ${style.border} ${style.text}`}>
+                          <span className={`text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-xl border ${style.bg} ${style.border} ${style.text}`}>
                             {style.label}
                           </span>
                         );
@@ -647,13 +647,13 @@ function SupportContent() {
                     
                     {/* Initial Customer Inquiry Box */}
                     <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                         <span>Original Inquiry</span>
                         <span className="text-[10px] text-slate-400 font-normal">
                           {new Date(activeTicket.created_at).toLocaleString('en-IN')}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-800 leading-relaxed font-medium whitespace-pre-wrap">
+                      <p className="text-xs text-slate-800 leading-relaxed font-normal whitespace-pre-wrap">
                         {activeTicket.message}
                       </p>
                     </div>
@@ -661,7 +661,7 @@ function SupportContent() {
                     {/* Thread Section Divider */}
                     <div className="flex items-center gap-3 pt-2">
                       <div className="h-px bg-slate-200 flex-1" />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 bg-white px-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 bg-white px-2">
                         Responses &amp; Staff Updates ({activeTicket.replies?.length || 0})
                       </span>
                       <div className="h-px bg-slate-200 flex-1" />
@@ -673,7 +673,7 @@ function SupportContent() {
                         <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
                           <Clock size={18} />
                         </div>
-                        <h4 className="text-xs font-bold text-emerald-900">Waiting for Operations Desk Review</h4>
+                        <h4 className="text-xs font-medium text-emerald-900">Waiting for Operations Desk Review</h4>
                         <p className="text-[11px] text-emerald-700 max-w-md mx-auto">
                           Our support staff has logged your ticket and is preparing a response. Standard response time is under 2 hours.
                         </p>
@@ -693,21 +693,21 @@ function SupportContent() {
                           >
                             <div className="flex items-center justify-between pb-1 border-b border-black/5">
                               <div className="flex items-center gap-2">
-                                <span className={`text-xs font-black ${isStaff ? 'text-emerald-900' : 'text-slate-800'}`}>
+                                <span className={`text-xs font-semibold ${isStaff ? 'text-emerald-900' : 'text-slate-800'}`}>
                                   {isStaff ? '👤 UniEx Staff Desk' : 'You (Customer)'}
                                 </span>
                                 {isStaff && (
-                                  <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                                  <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white">
                                     Official Response
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[10px] text-slate-500 font-medium">
+                              <span className="text-[10px] text-slate-500 font-normal">
                                 {new Date(reply.created_at).toLocaleString('en-IN')}
                               </span>
                             </div>
 
-                            <p className="text-xs leading-relaxed whitespace-pre-wrap font-medium pt-1">
+                            <p className="text-xs leading-relaxed whitespace-pre-wrap font-normal pt-1">
                               {reply.message}
                             </p>
                           </div>
@@ -720,12 +720,12 @@ function SupportContent() {
                   {/* Customer Reply Composer or Closed Notice */}
                   {(activeTicket.status === 'closed' || activeTicket.status === 'resolved') ? (
                     <div className="p-4 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-                      <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
+                      <div className="flex items-center gap-3 text-xs text-slate-600 font-normal">
                         <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                           <CheckCircle2 size={16} />
                         </div>
                         <div>
-                          <p className="font-bold text-slate-800">This support ticket is closed &amp; resolved.</p>
+                          <p className="font-medium text-slate-800">This support ticket is closed &amp; resolved.</p>
                           <p className="text-[11px] text-slate-500">
                             The inquiry has been finalized. If you need further assistance, please open a new ticket.
                           </p>
@@ -733,7 +733,7 @@ function SupportContent() {
                       </div>
                       <button
                         onClick={() => setShowNewTicketModal(true)}
-                        className="btn-primary px-4 py-2 text-xs font-bold shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="btn-primary px-4 py-2 text-xs font-medium shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Plus size={14} /> New Ticket
                       </button>
@@ -747,7 +747,7 @@ function SupportContent() {
                           onChange={e => setCustomerReply(e.target.value)}
                           placeholder="Type your reply or additional details for the support team..."
                           rows={2}
-                          className="flex-1 bg-white border border-slate-200 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-2xl p-3 text-xs text-slate-800 placeholder:text-slate-400 resize-none outline-none font-medium"
+                          className="flex-1 bg-white border border-slate-200 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 rounded-2xl p-3 text-xs text-slate-800 placeholder:text-slate-400 resize-none outline-none font-normal"
                         />
                         <button
                           type="submit"
@@ -755,7 +755,7 @@ function SupportContent() {
                           className="btn-primary h-11 px-5 rounded-2xl flex items-center justify-center gap-1.5 shadow-xs shrink-0 disabled:opacity-50 cursor-pointer"
                         >
                           {sendingReply ? <Loader2 size={16} className="animate-spin" /> : <Send size={14} />}
-                          <span className="text-xs font-bold">Reply</span>
+                          <span className="text-xs font-medium">Reply</span>
                         </button>
                       </form>
                       {replyError && (
@@ -781,10 +781,10 @@ function SupportContent() {
           <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col h-[650px]">
             <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <span className="text-xs font-medium text-slate-800 uppercase tracking-wider">
                   Live Conversations
                 </span>
-                <span className="text-[10px] font-bold bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-medium bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded-full">
                   {conversations.length}
                 </span>
               </div>
@@ -807,7 +807,7 @@ function SupportContent() {
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
                     <Headphones size={22} />
                   </div>
-                  <p className="text-xs font-semibold text-slate-600">No active chats yet</p>
+                  <p className="text-xs font-medium text-slate-600">No active chats yet</p>
                   <p className="text-[11px] text-slate-400">
                     Click &ldquo;New Chat&rdquo; or pick a quick starter prompt on the right.
                   </p>
@@ -828,18 +828,18 @@ function SupportContent() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`text-xs font-bold truncate ${isActive ? 'text-emerald-900' : 'text-slate-900'}`}>
+                        <span className={`text-xs font-medium truncate ${isActive ? 'text-emerald-900' : 'text-slate-900'}`}>
                           {conv.subject || `Conversation #${conv.id}`}
                         </span>
                         {conv.unread_count > 0 && (
-                          <span className="bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                          <span className="bg-emerald-600 text-white text-[10px] font-medium px-1.5 py-0.5 rounded-full">
                             {conv.unread_count}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center justify-between text-[10px] text-slate-400">
-                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${style.bg} ${style.border} ${style.text}`}>
+                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-medium uppercase tracking-wider ${style.bg} ${style.border} ${style.text}`}>
                           {style.label}
                         </span>
                         <span>{new Date(conv.last_message_at || conv.created_at).toLocaleDateString()}</span>
@@ -859,7 +859,7 @@ function SupportContent() {
                   <Bot size={32} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">How can we assist you today?</h3>
+                  <h3 className="text-lg font-medium text-slate-900">How can we assist you today?</h3>
                   <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
                     Select a quick prompt below to start an instant live chat with our AI agent and operations desk.
                   </p>
@@ -876,7 +876,7 @@ function SupportContent() {
                         <Icon size={16} />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-slate-900 group-hover:text-emerald-900">{title}</h4>
+                        <h4 className="text-xs font-medium text-slate-900 group-hover:text-emerald-900">{title}</h4>
                         <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{desc}</p>
                       </div>
                     </button>
@@ -893,16 +893,16 @@ function SupportContent() {
                     {/* Live Header */}
                     <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                       <div>
-                        <h3 className="text-xs font-bold text-slate-900">
+                        <h3 className="text-xs font-medium text-slate-900">
                           {activeLiveDetail?.subject || currentConv?.subject || `Conversation #${activeLiveId}`}
                         </h3>
                         {isLiveResolvedOrClosed ? (
-                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-bold">
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium">
                             <span className="w-2 h-2 rounded-full bg-slate-400" />
                             Conversation Resolved &amp; Closed
                           </div>
                         ) : (
-                          <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-bold">
+                          <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-medium">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                             Live Agent Active
                           </div>
@@ -940,7 +940,7 @@ function SupportContent() {
                                 : 'bg-emerald-50 border border-emerald-200 text-emerald-950'
                             }`}>
                               {!isCustomer && (
-                                <div className="text-[10px] font-bold uppercase pb-1 mb-1 border-b border-black/5 opacity-75">
+                                <div className="text-[10px] font-medium uppercase pb-1 mb-1 border-b border-black/5 opacity-75">
                                   {isBot ? '🤖 AI Assistant' : '👤 Support Staff'}
                                 </div>
                               )}
@@ -957,12 +957,12 @@ function SupportContent() {
                     {/* Live Composer or Closed Notice */}
                     {isLiveResolvedOrClosed ? (
                       <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-                        <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
+                        <div className="flex items-center gap-3 text-xs text-slate-600 font-normal">
                           <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                             <CheckCircle2 size={16} />
                           </div>
                           <div>
-                            <p className="font-bold text-slate-800">This live chat is resolved &amp; closed.</p>
+                            <p className="font-medium text-slate-800">This live chat is resolved &amp; closed.</p>
                             <p className="text-[11px] text-slate-500">
                               Messaging is disabled for this conversation. Please start a new chat if you have further inquiries.
                             </p>
@@ -970,7 +970,7 @@ function SupportContent() {
                         </div>
                         <button
                           onClick={() => setShowNewLiveModal(true)}
-                          className="btn-primary px-4 py-2 text-xs font-bold shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          className="btn-primary px-4 py-2 text-xs font-medium shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
                         >
                           <Plus size={14} /> Start New Chat
                         </button>
@@ -988,7 +988,7 @@ function SupportContent() {
                           }}
                           placeholder="Type your message... (Enter to send)"
                           rows={2}
-                          className="flex-1 bg-white border border-slate-200 focus:border-emerald-600 rounded-2xl p-3 text-xs text-slate-800 resize-none outline-none font-medium"
+                          className="flex-1 bg-white border border-slate-200 focus:border-emerald-600 rounded-2xl p-3 text-xs text-slate-800 resize-none outline-none font-normal"
                         />
                         <button
                           onClick={() => sendLiveMessage()}
@@ -1016,7 +1016,7 @@ function SupportContent() {
                 <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                   <Ticket size={16} />
                 </div>
-                <h3 className="text-base font-bold text-slate-900">Submit New Support Ticket</h3>
+                <h3 className="text-base font-medium text-slate-900">Submit New Support Ticket</h3>
               </div>
               <button
                 onClick={() => setShowNewTicketModal(false)}
@@ -1027,7 +1027,7 @@ function SupportContent() {
             </div>
 
             {newTicketError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-medium text-red-700">
                 <AlertCircle size={14} className="shrink-0 text-red-500" />
                 <span>{newTicketError}</span>
               </div>
@@ -1035,23 +1035,23 @@ function SupportContent() {
 
             <form onSubmit={handleCreateTicket} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Subject / AWB Number *</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Subject / AWB Number *</label>
                 <input
                   required
                   type="text"
                   value={newTicketSubject}
                   onChange={e => setNewTicketSubject(e.target.value)}
                   placeholder="e.g. Query on parcel AWB-260920-..."
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none font-medium"
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none font-normal"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
                 <select
                   value={newTicketCategory}
                   onChange={e => setNewTicketCategory(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none font-medium"
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none font-normal"
                 >
                   <option value="general">General Query</option>
                   <option value="tracking">Tracking &amp; Transit</option>
@@ -1062,14 +1062,14 @@ function SupportContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Message *</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Message *</label>
                 <textarea
                   required
                   rows={4}
                   value={newTicketMessage}
                   onChange={e => setNewTicketMessage(e.target.value)}
                   placeholder="Describe your inquiry or issue in detail..."
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none resize-none font-medium"
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none resize-none font-normal"
                 />
               </div>
 
@@ -1104,7 +1104,7 @@ function SupportContent() {
                 <div className="w-8 h-8 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
                   <MessageSquare size={16} />
                 </div>
-                <h3 className="text-base font-bold text-slate-900">Start New Live Conversation</h3>
+                <h3 className="text-base font-medium text-slate-900">Start New Live Conversation</h3>
               </div>
               <button
                 onClick={() => setShowNewLiveModal(false)}
@@ -1115,7 +1115,7 @@ function SupportContent() {
             </div>
 
             {newLiveModalError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-medium text-red-700">
                 <AlertCircle size={14} className="shrink-0 text-red-500" />
                 <span>{newLiveModalError}</span>
               </div>
@@ -1123,7 +1123,7 @@ function SupportContent() {
 
             <form onSubmit={handleCreateNewConversation} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   Topic / Subject (Optional)
                 </label>
                 <input
@@ -1136,7 +1136,7 @@ function SupportContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   Initial Message / Question *
                 </label>
                 <textarea
@@ -1145,7 +1145,7 @@ function SupportContent() {
                   onChange={e => setNewLiveInitialMsg(e.target.value)}
                   placeholder="Type your question or enter your AWB number..."
                   rows={4}
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand rounded-xl p-2.5 text-xs text-slate-800 outline-none resize-none font-medium"
+                  className="w-full bg-slate-50 border border-slate-200 focus:border-brand rounded-xl p-2.5 text-xs text-slate-800 outline-none resize-none font-normal"
                 />
               </div>
 

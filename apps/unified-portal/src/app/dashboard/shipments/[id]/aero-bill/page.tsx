@@ -42,7 +42,7 @@ function SVGBarcode({ value, height = 28 }: { value: string; height?: number }) 
    Checkbox helper — [X] or [ ]
    ═══════════════════════════════════════════════════════════════════ */
 function Chk({ checked }: { checked: boolean }) {
-  return <span className="font-mono font-bold">[{checked ? 'X' : <span>&nbsp;</span>}]</span>;
+  return <span className="font-mono font-medium">[{checked ? 'X' : <span>&nbsp;</span>}]</span>;
 }
 
 export default function AeroBillPage() {
@@ -104,7 +104,7 @@ export default function AeroBillPage() {
           <Loader2 size={24} className="animate-spin text-brand" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-semibold text-slate-900">Generating Official Aero Bill…</p>
+          <p className="text-sm font-medium text-slate-900">Generating Official Aero Bill…</p>
           <p className="text-xs text-slate-500 mt-1">Retrieving consignment note and AWB barcode</p>
         </div>
       </div>
@@ -118,12 +118,12 @@ export default function AeroBillPage() {
           <AlertTriangle size={24} className="text-rose-600" />
         </div>
         <div className="text-center max-w-sm">
-          <p className="text-sm font-semibold text-slate-900 mb-1">Aero Bill Unavailable</p>
+          <p className="text-sm font-medium text-slate-900 mb-1">Aero Bill Unavailable</p>
           <p className="text-xs text-slate-500 leading-relaxed">{error}</p>
         </div>
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer"
         >
           <ArrowLeft size={14} /> Go back
         </button>
@@ -201,11 +201,11 @@ export default function AeroBillPage() {
 
   /* ── Table cell styles ─────────────────────────────────────────── */
   const cellBorder = 'border border-black';
-  const headerCell = `${cellBorder} bg-black text-white text-[10px] font-bold text-center px-1 py-0.5 uppercase`;
+  const headerCell = `${cellBorder} bg-black text-white text-[10px] font-medium text-center px-1 py-0.5 uppercase`;
   const dataCell = `${cellBorder} text-[11px] px-2 py-1`;
   const dataCellCenter = `${dataCell} text-center`;
   const dataCellRight = `${dataCell} text-right`;
-  const labelCell = 'text-[10px] font-bold';
+  const labelCell = 'text-[10px] font-medium';
 
   return (
     <div className="min-h-screen bg-slate-100/60 py-8 px-4 print:p-0 print:bg-white">
@@ -214,16 +214,16 @@ export default function AeroBillPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.back()}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer transition-colors"
           >
             <ArrowLeft size={14} /> Back
           </button>
           <div>
-            <h1 className="text-base font-bold text-slate-900">
+            <h1 className="text-base font-medium text-slate-900">
               Aero Bill — {bill.booking_number}
             </h1>
             <p className="text-xs text-slate-500">
-              AWB: <span className="font-mono font-bold text-brand">{awb}</span>
+              AWB: <span className="font-mono font-medium text-brand">{awb}</span>
             </p>
           </div>
         </div>
@@ -231,14 +231,14 @@ export default function AeroBillPage() {
           <button
             onClick={handleDownloadPdf}
             disabled={downloadingPdf}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer shadow-sm transition-all disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer shadow-sm transition-all disabled:opacity-50"
           >
             {downloadingPdf ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
             Download Official PDF
           </button>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-brand rounded-xl hover:bg-brand-dark cursor-pointer shadow-md shadow-emerald-200 transition-all"
+            className="flex items-center gap-1.5 px-5 py-2 text-xs font-medium text-white bg-brand rounded-xl hover:bg-brand-dark cursor-pointer shadow-md shadow-emerald-200 transition-all"
           >
             <Printer size={14} /> Print Aerobill
           </button>
@@ -260,21 +260,21 @@ export default function AeroBillPage() {
           {/* Logo */}
           <div className={`${cellBorder} p-2 flex items-center justify-center`}>
             <div className="text-center">
-              <div className="text-lg font-black tracking-tight text-brand leading-none">Uniex Courier</div>
+              <div className="text-lg font-semibold tracking-tight text-brand leading-none">Uniex Courier</div>
               <div className="text-[8px] text-slate-600 tracking-wider uppercase mt-0.5">USA · UK · AUSTRALIA · CANADA · EUROPE</div>
-              <div className="text-[9px] font-bold text-brand mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
+              <div className="text-[9px] font-medium text-brand mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
             </div>
           </div>
           {/* Branch */}
           <div className={`${cellBorder} p-2`}>
-            <div className="text-[10px] font-bold">BRANCH OFFICE / AGENT / BOOKING OFFICE</div>
-            <div className="text-[10px] font-bold mt-2">Mob.: 9380839266 / 9600879666</div>
+            <div className="text-[10px] font-medium">BRANCH OFFICE / AGENT / BOOKING OFFICE</div>
+            <div className="text-[10px] font-medium mt-2">Mob.: 9380839266 / 9600879666</div>
           </div>
           {/* AWB */}
           <div className={`${cellBorder} p-2 text-center`}>
             <div className="text-[11px]">
-              <span className="font-bold">AWB NO.</span>&nbsp;&nbsp;
-              <span className="text-sm font-black">{awb}</span>
+              <span className="font-medium">AWB NO.</span>&nbsp;&nbsp;
+              <span className="text-sm font-semibold">{awb}</span>
             </div>
             <div className="mt-1">
               <SVGBarcode value={awb} height={26} />
@@ -292,6 +292,11 @@ export default function AeroBillPage() {
               <div><strong>Add :</strong> {bill.sender.address}, {bill.sender.city}, {bill.sender.state}</div>
               <div><strong>Pincode :</strong> {bill.sender.pincode}</div>
               <div><strong>Mobile :</strong> {bill.sender.phone}</div>
+              {(bill as any).kyc && (
+                <div className="pt-1 mt-1 border-t border-dashed border-gray-300">
+                  <strong>KYC :</strong> {(bill as any).kyc.doc_type.toUpperCase()} <span className="text-[9px] uppercase tracking-wider">(Verified)</span>
+                </div>
+              )}
             </div>
           </div>
           {/* Consignee */}
@@ -307,9 +312,9 @@ export default function AeroBillPage() {
           {/* Right routing column */}
           <div className={`${cellBorder} w-[170px]`}>
             <div className={headerCell}>ORIGIN</div>
-            <div className="text-center text-[10px] font-bold py-0.5 border-b border-black">{origin}</div>
+            <div className="text-center text-[10px] font-medium py-0.5 border-b border-black">{origin}</div>
             <div className={headerCell}>DESTINATION</div>
-            <div className="text-center text-[10px] font-bold py-0.5 border-b border-black">{destination}</div>
+            <div className="text-center text-[10px] font-medium py-0.5 border-b border-black">{destination}</div>
             <div className={headerCell}>SERVICE</div>
             <div className="px-2 py-0.5 text-[10px] border-b border-black space-y-0">
               <div>Express &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <Chk checked={isExpress} /></div>
@@ -322,7 +327,7 @@ export default function AeroBillPage() {
               <div>Bank &nbsp;&nbsp; <Chk checked={isBank} /></div>
               <div>Online <Chk checked={isOnline} /></div>
             </div>
-            <div className="px-2 py-0.5 text-[10px] font-bold">KYC : Verified</div>
+            <div className="px-2 py-0.5 text-[10px] font-medium">KYC : Verified</div>
           </div>
         </div>
 
@@ -341,8 +346,8 @@ export default function AeroBillPage() {
               </div>
             </div>
             <div className="grid grid-cols-[80px_110px_1fr] border-b border-black">
-              <div className={`${dataCellCenter} font-bold`}>{pickupDate}</div>
-              <div className={`${dataCellCenter} font-bold text-[10px]`}>{pickupSlot}</div>
+              <div className={`${dataCellCenter} font-medium`}>{pickupDate}</div>
+              <div className={`${dataCellCenter} font-medium text-[10px]`}>{pickupSlot}</div>
             </div>
 
             {/* PCS / Weight / Chargeable */}
@@ -350,14 +355,14 @@ export default function AeroBillPage() {
               <div className={headerCell}>PCS</div>
               <div className={headerCell}>ACTUAL WEIGHT</div>
               <div className={headerCell}>CHARGEABLE WT.</div>
-              <div className={`${cellBorder} flex items-center justify-center font-bold text-[13px]`} style={{ gridRow: 'span 2' }}>
+              <div className={`${cellBorder} flex items-center justify-center font-medium text-[13px]`} style={{ gridRow: 'span 2' }}>
                 Track on www.uniex.in
               </div>
             </div>
             <div className="grid grid-cols-[80px_110px_130px_1fr] border-b border-black">
-              <div className={`${dataCellCenter} font-bold text-base`}>1</div>
-              <div className={`${dataCellCenter} font-bold`}>{actWt.toFixed(2)} kg</div>
-              <div className={`${dataCellCenter} font-bold`}>{chgWt.toFixed(2)} kg</div>
+              <div className={`${dataCellCenter} font-medium text-base`}>1</div>
+              <div className={`${dataCellCenter} font-medium`}>{actWt.toFixed(2)} kg</div>
+              <div className={`${dataCellCenter} font-medium`}>{chgWt.toFixed(2)} kg</div>
             </div>
 
             {/* Volumetric / Signatures */}
@@ -383,20 +388,20 @@ export default function AeroBillPage() {
             <table className="w-full text-[10px] border-collapse">
               <tbody>
                 <tr className="border-b border-black">
-                  <td className="border-r border-black px-1 py-1 font-bold leading-tight">COURIER<br />CHARGES</td>
-                  <td className="px-1 py-1 text-right font-bold">{fmtRs(courierCharges)}</td>
+                  <td className="border-r border-black px-1 py-1 font-medium leading-tight">COURIER<br />CHARGES</td>
+                  <td className="px-1 py-1 text-right font-medium">{fmtRs(courierCharges)}</td>
                 </tr>
                 <tr className="border-b border-black">
-                  <td className="border-r border-black px-1 py-1 font-bold leading-tight">OTHER<br />CHARGE</td>
-                  <td className="px-1 py-1 text-right font-bold">{fmtRs(otherCharge)}</td>
+                  <td className="border-r border-black px-1 py-1 font-medium leading-tight">OTHER<br />CHARGE</td>
+                  <td className="px-1 py-1 text-right font-medium">{fmtRs(otherCharge)}</td>
                 </tr>
                 <tr className="border-b border-black">
-                  <td className="border-r border-black px-1 py-1 font-bold">GST</td>
-                  <td className="px-1 py-1 text-right font-bold">{fmtRs(gstVal)}</td>
+                  <td className="border-r border-black px-1 py-1 font-medium">GST</td>
+                  <td className="px-1 py-1 text-right font-medium">{fmtRs(gstVal)}</td>
                 </tr>
                 <tr className="border-b border-black">
-                  <td className="border-r border-black px-1 py-1 font-bold text-[11px]">TOTAL</td>
-                  <td className="px-1 py-1 text-right font-bold text-[11px]">{fmtRs(totalVal)}</td>
+                  <td className="border-r border-black px-1 py-1 font-medium text-[11px]">TOTAL</td>
+                  <td className="px-1 py-1 text-right font-medium text-[11px]">{fmtRs(totalVal)}</td>
                 </tr>
               </tbody>
             </table>
@@ -407,7 +412,7 @@ export default function AeroBillPage() {
         </div>
 
         {/* ═══ ROW 4: INVOICE BANNER ═══ */}
-        <div className="bg-black text-white text-center text-[11px] font-bold py-1 border border-black uppercase">
+        <div className="bg-black text-white text-center text-[11px] font-medium py-1 border border-black uppercase">
           INVOICE
         </div>
 
@@ -446,9 +451,9 @@ export default function AeroBillPage() {
               <td colSpan={2} className="border border-black px-2 py-1.5 text-[8px] leading-tight">
                 <strong>Declaration :</strong> I/We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
               </td>
-              <td className="border border-black px-1 py-1.5 text-center font-bold text-[10px]">TOTAL VALUE</td>
-              <td className="border border-black px-1 py-1.5 text-right font-bold">{rsPart}</td>
-              <td className="border border-black px-1 py-1.5 text-center font-bold">{psPart}</td>
+              <td className="border border-black px-1 py-1.5 text-center font-medium text-[10px]">TOTAL VALUE</td>
+              <td className="border border-black px-1 py-1.5 text-right font-medium">{rsPart}</td>
+              <td className="border border-black px-1 py-1.5 text-center font-medium">{psPart}</td>
             </tr>
           </tbody>
         </table>
@@ -459,7 +464,7 @@ export default function AeroBillPage() {
             <strong>SHIPPER AGREEMENT</strong><br />
             I/We agree that the Conditions of Carriage apply to this shipment. Maximum compensation is limited to Rs. 5,000 or as per vendor&apos;s discretion final. I confirm that shipment contains no Cash, Jewellery, or Banned items. I/We consent to inspection by authorities and agree to pay Duties/Taxes/Return or any charges if the receiver refuses to pay. Original documents and this agreement may be retained until delivery. All disputes subject to Chennai Jurisdiction.
           </div>
-          <div className={`${cellBorder} p-2 text-[9px] text-center font-bold`}>
+          <div className={`${cellBorder} p-2 text-[9px] text-center font-medium`}>
             SHIPPER / SENDER SIGNATURE & DATE
             <div className="h-12" />
           </div>

@@ -9,7 +9,7 @@ import PortalModal from '../components/PortalModal';
 import { Newspaper, Plus, X, Search, Pencil, Eye, EyeOff, Trash2 } from 'lucide-react';
 
 // Roles that may view this page (enforced by AdminLayout — this is defence in depth)
-const ALLOWED_ROLES = ['admin', 'superadmin', 'crm'];
+const ALLOWED_ROLES = ['admin', 'superadmin', 'crm', 'marketing'];
 
 interface PostForm {
   id: number | null;
@@ -60,7 +60,7 @@ export default function BlogAdminPage() {
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
-      <div className="flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
+      <div className="crm-smooth flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
         Access restricted to admin, superadmin, and CRM roles.
       </div>
     );
@@ -139,7 +139,7 @@ export default function BlogAdminPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Newspaper}
         title="Blog"
@@ -148,7 +148,7 @@ export default function BlogAdminPage() {
         actions={
           <button
             onClick={openCreate}
-            className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+            className="inline-flex items-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
           >
             <Plus size={16} /> New Post
           </button>
@@ -160,7 +160,7 @@ export default function BlogAdminPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title or slug…"
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white"
+            className="premium-bezel w-full pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:"
           />
         </div>
       </PageIntro>
@@ -174,29 +174,29 @@ export default function BlogAdminPage() {
       {loading ? (
         <div className="p-8 text-center text-gray-500">Loading posts...</div>
       ) : posts.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
+        <div className="premium-bezel p-10 text-center">
           <Newspaper size={32} className="mx-auto text-gray-300 mb-3" />
           <h3 className="font-bold text-gray-900 text-base">No blog posts yet</h3>
           <p className="text-xs text-gray-500 mt-1">Write your first article for the public blog.</p>
-          <button onClick={openCreate} className="mt-4 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl">
+          <button onClick={openCreate} className="mt-4 px-4 py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-xl">
             Create first post
           </button>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
+        <div className="premium-bezel overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-gray-600">
-              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider">
+            <table className="w-full text-left text-sm text-[var(--text-secondary)]">
+              <thead className="bg-[var(--bg-surface)] border-b-2 border-[var(--border-default)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-xs">
                 <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Author</th>
-                  <th className="px-4 py-3">Views</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3.5">Title</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5">Author</th>
+                  <th className="px-4 py-3.5">Views</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {posts.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50/80 transition-colors">
                     <td className="px-4 py-3">
@@ -218,7 +218,7 @@ export default function BlogAdminPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => openEdit(p)} className="p-1.5 text-gray-500 hover:text-[#2C6E35] rounded-lg hover:bg-gray-100" title="Edit">
+                        <button onClick={() => openEdit(p)} className="p-1.5 text-gray-500 hover:text-[var(--brand-primary)] rounded-lg hover:bg-gray-100" title="Edit">
                           <Pencil size={14} />
                         </button>
                         {deletingId === p.id ? (
@@ -243,7 +243,7 @@ export default function BlogAdminPage() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-white rounded-3xl p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
               <X size={18} />
             </button>
@@ -316,7 +316,7 @@ export default function BlogAdminPage() {
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-bold text-gray-600 hover:text-gray-900">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="px-4 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl disabled:opacity-60">
+                <button type="submit" disabled={saving} className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl disabled:opacity-60">
                   {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Create Post'}
                 </button>
               </div>

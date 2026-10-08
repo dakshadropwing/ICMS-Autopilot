@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Building2, Plus, Search, KeyRound, X, Loader2, Trash2, CheckCircle2
+  Building2, Plus, Search, KeyRound, X, Loader2, Trash2, CheckCircle2, Globe
 } from 'lucide-react';
 import { superadminApi, TenantInfo, SaaSPlan } from '@/lib/api';
 import { ErrorState, EmptyState, SkeletonTable, PageHeader, ConfirmModal } from '@/components/ui';
@@ -445,10 +445,20 @@ export default function TenantsPage() {
                     <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.users_count}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                        <a
+                          href={`${typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3000` : 'http://localhost:3000'}?tenant=${t.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-secondary btn-sm"
+                          title="Open Customer Portal for this Tenant (Port 3000)"
+                          style={{ padding: '4px 8px' }}
+                        >
+                          <Globe size={13} />
+                        </a>
                         <button
                           onClick={() => { setImpersonateError(''); setImpersonateTarget(t); }}
                           className="btn btn-secondary btn-sm"
-                          title="Impersonate Tenant Admin"
+                          title="Impersonate Tenant Admin (Port 3001)"
                           style={{ padding: '4px 8px' }}
                         >
                           <KeyRound size={13} />
