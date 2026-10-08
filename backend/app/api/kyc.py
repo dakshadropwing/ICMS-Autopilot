@@ -234,7 +234,12 @@ def kyc_status(
                 continue
             approved_doc_types.add(d.doc_type.lower())
 
-    all_approved = required_types.issubset(approved_doc_types)
+    if current_user.is_verified:
+        all_approved = True
+    elif current_user.role == "customer":
+        all_approved = len(approved_doc_types) > 0 or required_types.issubset(approved_doc_types)
+    else:
+        all_approved = required_types.issubset(approved_doc_types)
     return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d) for d in docs])
 
 
