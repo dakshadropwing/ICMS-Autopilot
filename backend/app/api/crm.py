@@ -7,7 +7,7 @@ from app.core.tenant import get_current_tenant_id, require_tenant_feature
 from app.models.user import User
 
 # CRM is an internal sales tool — customers must never access it.
-_CRM_ROLES = ("superadmin", "admin", "finance", "operations")
+_CRM_ROLES = ("superadmin", "admin", "marketing", "crm", "operations", "finance")
 from app.schemas.crm import (
     LeadCreate, LeadUpdate, LeadStageUpdate, LeadConvertRequest, LeadOut,
     FollowUpCreate, FollowUpUpdate, FollowUpOut,
@@ -345,6 +345,22 @@ def request_customer_quote(
     Staff receives notification in CRM to review vendor cost and margin before approving/sending.
     """
     return crm_service.create_customer_quote_request(tenant_id=tenant_id, req_in=req_in, db=db)
+
+
+@router.post("/quotes/auto-drip")
+def trigger_quote_auto_drip(
+    threshold_hours: int = Query(default=24, ge=1, le=720),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Staff-only: Scan active quotes, expire past-validity quotes, and schedule automated drip follow-ups."""
+    return crm_service.trigger_quote_auto_followups(
+        tenant_id=tenant_id,
+        user_id=current_user.id,
+        db=db,
+        threshold_hours=threshold_hours,
+    )
 
 
 @router.post("/quotes", response_model=QuotationOut, status_code=status.HTTP_201_CREATED)

@@ -23,6 +23,7 @@ from app.carriers.ups import UPSAdapter
 from app.carriers.shiprocket import ShiprocketAdapter
 from app.carriers.dtdc import DTDCAdapter
 from app.carriers.bluedart import BlueDartAdapter
+from app.carriers.aftership import AfterShipAdapter
 
 logger = logging.getLogger("icms.carrier.registry")
 
@@ -47,6 +48,7 @@ class CarrierRegistry:
             ShiprocketAdapter(),
             DTDCAdapter(),
             BlueDartAdapter(),
+            AfterShipAdapter(),
         ]
         for adapter in defaults:
             self.register(adapter)

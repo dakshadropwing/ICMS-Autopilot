@@ -19,6 +19,7 @@ class VendorBill(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True, default=1)
+    hub_id = Column(Integer, ForeignKey("hubs.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Vendor / Dealer information
     vendor_code = Column(String(50), nullable=False, index=True)  # FEDEX, DHL, ARAMEX, ATLANTIC, SKYNET, UPS, CUSTOM

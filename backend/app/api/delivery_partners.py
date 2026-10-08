@@ -4,7 +4,7 @@ AWS Textract-backed file import, and legacy lane-rate management.
 import datetime
 import math
 import uuid
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel, model_validator
@@ -28,7 +28,7 @@ _IMPORT_CACHE_TTL_SECONDS = 900
 
 router = APIRouter(prefix="/partners", tags=["delivery-partners"])
 
-_STAFF = ("superadmin", "admin", "finance")
+_STAFF = ("superadmin", "admin", "finance", "operations")
 
 
 def _check_num(v: Optional[float], name: str, min_val: Optional[float] = 0.0, max_val: Optional[float] = None) -> Optional[float]:
@@ -861,7 +861,7 @@ class RateCardImportCommitRequest(BaseModel):
     import_token: str
     table_index: int = 0
     header_row_index: int
-    column_mapping: Dict[str, Optional[int]]
+    column_mapping: Dict[str, Any]
     dry_run: bool = False
 
 

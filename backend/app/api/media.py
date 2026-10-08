@@ -11,11 +11,13 @@ from app.core.config import settings
 
 router = APIRouter(prefix="/media", tags=["Media Library"])
 
+_MEDIA_ROLES = ("admin", "superadmin", "crm", "marketing", "operations")
+
 @router.get("", response_model=List[MediaAssetOut])
 def list_media(
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_MEDIA_ROLES))
 ):
     """List all uploaded media assets for the tenant's media library."""
     query = db.query(MediaAsset).filter(MediaAsset.tenant_id == tenant_id)
@@ -28,7 +30,7 @@ def upload_media(
     alt_text: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_MEDIA_ROLES))
 ):
     """Upload a file to the tenant's media library."""
     storage = get_storage()
@@ -55,7 +57,7 @@ def delete_media(
     asset_id: int,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user: User = Depends(require_role("admin", "superadmin"))
+    current_user: User = Depends(require_role(*_MEDIA_ROLES))
 ):
     """Delete a media asset from the library and storage backend."""
     asset = db.query(MediaAsset).filter(MediaAsset.id == asset_id, MediaAsset.tenant_id == tenant_id).first()

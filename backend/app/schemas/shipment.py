@@ -93,12 +93,40 @@ class TrackingEventCreate(BaseModel):
     description: Optional[str] = None
 
 
+class TrackingEventUpdate(BaseModel):
+    status: Optional[str] = None
+    title: Optional[str] = None
+    location: Optional[str] = None
+    description: Optional[str] = None
+    timestamp: Optional[datetime.datetime] = None
+
+
 class StatusUpdate(BaseModel):
     status: ShipmentStatus
     title: Optional[str] = None
     description: Optional[str] = None
     location: Optional[str] = None
     source: Optional[str] = "Operations"
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def normalize_status(cls, v):
+        if isinstance(v, str):
+            mapping = {
+                "received_hub": "hub_received",
+                "awb_generated": "awb_assigned",
+                "vendor_allocated": "carrier_handed_over",
+                "dispatched": "carrier_handed_over",
+                "manifested": "carrier_handed_over",
+                "customs_in_transit": "in_transit",
+                "exception": "held_customs",
+                "in_review": "docs_verified",
+                "assigned": "pickup_assigned",
+                "pickupAssigned": "pickup_assigned",
+                "outForDelivery": "out_for_delivery",
+            }
+            return mapping.get(v, v)
+        return v
 
 
 class AWBUpdate(BaseModel):
@@ -129,6 +157,7 @@ class SenderAddressUpdate(BaseModel):
 
 
 class ShipmentCreate(BaseModel):
+    customer_id: Optional[int] = None
     # Sender info
     sender_name: Optional[str] = None
     sender_phone: Optional[str] = None
@@ -350,7 +379,9 @@ class ShipmentOut(BaseModel):
     verified_scale_weight: Optional[float] = None
     weight_mismatch_pct: Optional[float] = None
     scale_photo_url: Optional[str] = None
+    pickup_notes: Optional[str] = None
     package_photo_url: Optional[str] = None
+    handover_photo_url: Optional[str] = None
 
     # Booked vs Measured weights
     booked_chargeable_weight: Optional[float] = None
@@ -380,6 +411,7 @@ class ShipmentOut(BaseModel):
 
     tracking_events: List[TrackingEventOut] = []
     has_kyc: bool = False
+    assignment_pending_reason: Optional[str] = None
 
     @field_serializer("created_at", "updated_at", "pickup_verified_at", check_fields=False)
     def serialize_shipment_dt(self, dt: Optional[datetime.datetime], _info):
@@ -397,6 +429,7 @@ class ShipmentAdminOut(ShipmentOut):
     assigned_rider_id: Optional[int] = None
     assigned_at: Optional[datetime.datetime] = None
     assigned_rider_name: Optional[str] = None
+    assignment_pending_reason: Optional[str] = None
     has_kyc: bool = False
 
     @field_serializer("assigned_at", check_fields=False)

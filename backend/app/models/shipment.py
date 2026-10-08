@@ -89,6 +89,7 @@ class Shipment(Base):
     weight_mismatch_pct = Column(Float, nullable=True)
     scale_photo_url = Column(String, nullable=True)
     package_photo_url = Column(String, nullable=True)
+    handover_photo_url = Column(String, nullable=True)
 
     # Booked vs Measured weights — preserved for weight-mismatch audit
     booked_chargeable_weight = Column(Float, nullable=True)   # captured at first doorstep weighing
@@ -112,6 +113,7 @@ class Shipment(Base):
     pickup_slot = Column(String, nullable=True)
 
     # Payment
+    pickup_notes = Column(Text, nullable=True)
     payment_mode = Column(String, default="prepaid_online")  # prepaid_online, cash_on_pickup, etc.
     payment_status = Column(String, default="pending")       # pending, paid, failed, refunded
     payment_id = Column(String, nullable=True)               # Gateway payment_id after capture
@@ -125,6 +127,7 @@ class Shipment(Base):
     # Rider assignment
     assigned_rider_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     assigned_at = Column(DateTime, nullable=True)
+    assignment_pending_reason = Column(String, nullable=True)
 
     # Pickup OTP customer confirmation code (Physical handover authorization)
     pickup_otp_hash = Column(String, nullable=True)

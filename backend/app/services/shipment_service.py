@@ -12,6 +12,7 @@ from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.coupon import Coupon
 from app.models.user import User
+from app.models.hub import Hub
 from app.schemas.shipment import ShipmentCreate, ShipmentOut, ReceiverAddressUpdate, SenderAddressUpdate
 from app.schemas.pricing import PricingRequest, BoxDim
 from app.schemas.tracking import (
@@ -260,6 +261,31 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     )
 
 
+import math
+from app.services.address_validation_service import validate_address
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate the great-circle distance between two points on the Earth in kilometers."""
+    R = 6371.0  # Earth radius in km
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    delta_phi = math.radians(lat2 - lat1)
+    delta_lambda = math.radians(lon2 - lon1)
+    a = math.sin(delta_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(delta_lambda / 2.0) ** 2
+    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+    return R * c
+
+
+def _is_suspicious_input(val: str) -> bool:
+    """Detect obvious script injection or database exploit strings in address fields."""
+    if not val:
+        return False
+    low = val.lower()
+    patterns = ["<script", "javascript:", "onload=", "onerror=", "--", ";drop ", "exec(", "union select"]
+    return any(p in low for p in patterns)
+
+
 def validate_customer_receiver_address(req: ShipmentCreate) -> None:
     """Enforce a complete, deliverable receiver address for self-service bookings.
     If receiver_address_pending is True, skip detailed street address/phone validation
@@ -269,17 +295,34 @@ def validate_customer_receiver_address(req: ShipmentCreate) -> None:
         return
 
     errors = []
-    if not req.receiver_address or len(req.receiver_address.strip()) < 5:
+    addr_str = (req.receiver_address or "").strip()
+    if not addr_str or len(addr_str) < 5:
         errors.append("receiver_address (full street address) is required.")
-    if not req.receiver_city or len(req.receiver_city.strip()) < 2:
+    elif len(addr_str) > 250:
+        errors.append("receiver_address exceeds maximum length of 250 characters.")
+    elif _is_suspicious_input(addr_str):
+        errors.append("receiver_address contains invalid or prohibited characters.")
+
+    city_str = (req.receiver_city or "").strip()
+    if not city_str or len(city_str) < 2:
         errors.append("receiver_city is required.")
-    if not req.receiver_state or len(req.receiver_state.strip()) < 2:
-        if req.receiver_city and len(req.receiver_city.strip()) >= 2:
-            req.receiver_state = req.receiver_city
+    elif len(city_str) > 100 or _is_suspicious_input(city_str):
+        errors.append("receiver_city format is invalid.")
+
+    state_str = (req.receiver_state or "").strip()
+    if not state_str or len(state_str) < 2:
+        if city_str and len(city_str) >= 2:
+            req.receiver_state = city_str
         else:
             errors.append("receiver_state is required.")
-    if not req.receiver_phone or len((req.receiver_phone or "").strip()) < 5:
+    elif len(state_str) > 100 or _is_suspicious_input(state_str):
+        errors.append("receiver_state format is invalid.")
+
+    phone_str = (req.receiver_phone or "").strip()
+    if not phone_str or len(phone_str) < 5:
         errors.append("receiver_phone is required.")
+    elif len(phone_str) > 25:
+        errors.append("receiver_phone exceeds maximum length of 25 characters.")
 
     pincode = (req.receiver_pincode or "").strip()
     if not pincode:
@@ -293,6 +336,22 @@ def validate_customer_receiver_address(req: ShipmentCreate) -> None:
     if errors:
         raise HTTPException(status_code=422, detail=" ".join(errors))
 
+    # Geocode & validate address with Google Maps / OpenStreetMap fallback
+    val_res = validate_address(
+        address_line1=addr_str,
+        city=req.receiver_city or "",
+        state=req.receiver_state or "",
+        postal_code=pincode,
+        country=req.receiver_country or "",
+    )
+    if not val_res.get("is_valid", False):
+        raise HTTPException(status_code=422, detail=val_res.get("message", "Could not verify receiver address."))
+
+    if req.receiver_lat is None and val_res.get("latitude") is not None:
+        req.receiver_lat = val_res.get("latitude")
+    if req.receiver_lng is None and val_res.get("longitude") is not None:
+        req.receiver_lng = val_res.get("longitude")
+
 
 def validate_customer_sender_address(req: ShipmentCreate) -> None:
     """Enforce a complete pickup (sender) address for self-service bookings.
@@ -303,17 +362,34 @@ def validate_customer_sender_address(req: ShipmentCreate) -> None:
         return
 
     errors = []
-    if not req.sender_address or len(req.sender_address.strip()) < 5:
+    addr_str = (req.sender_address or "").strip()
+    if not addr_str or len(addr_str) < 5:
         errors.append("sender_address (full street address) is required.")
-    if not req.sender_city or len(req.sender_city.strip()) < 2:
+    elif len(addr_str) > 250:
+        errors.append("sender_address exceeds maximum length of 250 characters.")
+    elif _is_suspicious_input(addr_str):
+        errors.append("sender_address contains invalid or prohibited characters.")
+
+    city_str = (req.sender_city or "").strip()
+    if not city_str or len(city_str) < 2:
         errors.append("sender_city is required.")
-    if not req.sender_state or len(req.sender_state.strip()) < 2:
-        if req.sender_city and len(req.sender_city.strip()) >= 2:
-            req.sender_state = req.sender_city
+    elif len(city_str) > 100 or _is_suspicious_input(city_str):
+        errors.append("sender_city format is invalid.")
+
+    state_str = (req.sender_state or "").strip()
+    if not state_str or len(state_str) < 2:
+        if city_str and len(city_str) >= 2:
+            req.sender_state = city_str
         else:
             errors.append("sender_state is required.")
-    if not req.sender_phone or len((req.sender_phone or "").strip()) < 5:
+    elif len(state_str) > 100 or _is_suspicious_input(state_str):
+        errors.append("sender_state format is invalid.")
+
+    phone_str = (req.sender_phone or "").strip()
+    if not phone_str or len(phone_str) < 5:
         errors.append("sender_phone is required.")
+    elif len(phone_str) > 25:
+        errors.append("sender_phone exceeds maximum length of 25 characters.")
 
     pincode = (req.sender_pincode or "").strip()
     if not pincode:
@@ -324,57 +400,225 @@ def validate_customer_sender_address(req: ShipmentCreate) -> None:
     if errors:
         raise HTTPException(status_code=422, detail=" ".join(errors))
 
-
-def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
-    """Auto-assign the least-busy pickup executive the moment a shipment
-    reaches 'booked' status, instead of requiring an ops coordinator to
-    manually click "assign" (mirrors the load-ranking heuristic already
-    exposed at GET /admin/pickup-partners/suggest — same judgment call,
-    just applied automatically). Call this right after setting
-    `shipment.status = "booked"`, before commit.
-
-    Silently no-ops if a rider is already assigned, or if the tenant has no
-    active pickup executive — an ops person can still assign manually then.
-    """
-    if shipment.assigned_rider_id:
-        return
-
-    execs = db.query(User).filter(
-        User.role == "pickup_executive",
-        User.is_active.is_(True),
+    # Authoritative geocode & address resolution
+    val_res = validate_address(
+        address_line1=addr_str,
+        city=req.sender_city or "",
+        state=req.sender_state or "",
+        postal_code=pincode,
+        country="India",
     )
+    if not val_res.get("is_valid", False):
+        raise HTTPException(status_code=422, detail=val_res.get("message", "Could not verify sender pickup address."))
+
+    if req.sender_lat is None and val_res.get("latitude") is not None:
+        req.sender_lat = val_res.get("latitude")
+    if req.sender_lng is None and val_res.get("longitude") is not None:
+        req.sender_lng = val_res.get("longitude")
+
+
+def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
+    """Auto-assign a pickup executive to the shipment following strict hierarchical rules:
+    1. Nearest active Hub by distance (Haversine on coordinates; fallback to pincode/city match).
+    2. Eligible active, on-duty riders with role 'pickup_executive' mapped to that hub.
+    3. Strict deterministic tie-breakers:
+       - (a) Fewest open pickups (pickup_assigned, not yet picked up)
+       - (b) Nearest rider to the sender location
+       - (c) Lowest total pickups today
+       - (d) Lowest rider id
+    4. Fallback: If nearest hub has no eligible rider, try next-nearest hub.
+    5. If no rider available anywhere: Keep in 'booked' with assignment_pending_reason.
+    6. Idempotent & race-safe: Does not re-assign if already assigned unless force=True.
+    """
+    if shipment.assigned_rider_id and not force:
+        return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
+
+    # ── Bug #13 Guard: Do NOT auto-assign rider until sender address & pincode are present ──
+    has_address = bool(shipment.sender_address and shipment.sender_address.strip())
+    has_pincode = bool(shipment.sender_pincode and shipment.sender_pincode.strip())
+    is_pending = getattr(shipment, "sender_address_pending", False)
+
+    if is_pending or not has_address or not has_pincode:
+        shipment.assignment_pending_reason = "Sender address and pincode required before rider assignment"
+        return None
+
+    # Geocode sender if coordinates are not yet set
+    if (shipment.sender_lat is None or shipment.sender_lng is None) and shipment.sender_address and shipment.sender_pincode:
+        try:
+            val_res = validate_address(
+                address_line1=shipment.sender_address,
+                city=shipment.sender_city or "",
+                state=shipment.sender_state or "",
+                postal_code=shipment.sender_pincode,
+                country="India",
+            )
+            if val_res.get("latitude") is not None:
+                shipment.sender_lat = val_res.get("latitude")
+            if val_res.get("longitude") is not None:
+                shipment.sender_lng = val_res.get("longitude")
+        except Exception:
+            pass
+
+    # Query active hubs for the tenant
+    hub_q = db.query(Hub).filter(Hub.is_active.is_(True))
     if shipment.tenant_id is not None:
-        execs = execs.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
-    execs = execs.all()
-    if not execs:
-        return
+        hub_q = hub_q.filter((Hub.tenant_id == shipment.tenant_id) | (Hub.tenant_id.is_(None)))
+    active_hubs = hub_q.all()
+
+    # Sort hubs by proximity to sender
+    def hub_proximity_key(h: Hub):
+        # 1. Geographic distance
+        if shipment.sender_lat is not None and shipment.sender_lng is not None and h.latitude is not None and h.longitude is not None:
+            dist = _haversine_km(shipment.sender_lat, shipment.sender_lng, h.latitude, h.longitude)
+            return (0, dist, h.id)
+        # 2. Exact pincode match
+        pincode_clean = (shipment.sender_pincode or "").strip()
+        if pincode_clean and (h.pincode or "").strip() == pincode_clean:
+            return (1, 0.0, h.id)
+        # 3. Serviceable pincodes list
+        if pincode_clean and h.serviceable_pincodes:
+            serv = [p.strip() for p in h.serviceable_pincodes.split(",") if p.strip()]
+            if pincode_clean in serv:
+                return (2, 0.0, h.id)
+        # 4. City match
+        if (h.city or "").strip().lower() == (shipment.sender_city or "").strip().lower():
+            return (3, 0.0, h.id)
+        # 5. Default order
+        return (4, 999999.0, h.id)
+
+    sorted_hubs = sorted(active_hubs, key=hub_proximity_key) if active_hubs else []
+
+    assigned_user = None
+    chosen_hub = None
 
     open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
-    load_counts = dict(
-        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
-        .filter(
-            Shipment.tenant_id == shipment.tenant_id,
-            Shipment.assigned_rider_id.in_([e.id for e in execs]),
-            Shipment.status.in_(open_statuses),
+    today_start = datetime.datetime.combine(datetime.date.today(), datetime.time.min)
+
+    for hub in sorted_hubs:
+        # Find active, on-duty pickup executives in this hub
+        rider_q = db.query(User).filter(
+            User.role == "pickup_executive",
+            User.is_active.is_(True),
+            User.is_on_duty.is_(True),
+            User.hub_id == hub.id,
         )
-        .group_by(Shipment.assigned_rider_id)
-        .all()
-    )
-    best = min(execs, key=lambda e: (load_counts.get(e.id, 0), e.full_name or "", e.id))
+        if shipment.tenant_id is not None:
+            rider_q = rider_q.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
+        execs = rider_q.all()
 
-    shipment.assigned_rider_id = best.id
-    shipment.assigned_at = datetime.datetime.utcnow()
-    shipment.status = "pickup_assigned"
+        if not execs:
+            continue
 
-    db.add(TrackingEvent(
-        shipment_id=shipment.id,
-        status="pickup_assigned",
-        title="Pickup Executive Assigned",
-        source="System (Auto-Assign)",
-        location="India",
-        description=f"Automatically assigned to {best.full_name or best.email} based on current workload.",
-        timestamp=datetime.datetime.utcnow(),
-    ))
+        # Compute open pickup counts
+        load_counts = dict(
+            db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+            .filter(
+                Shipment.assigned_rider_id.in_([e.id for e in execs]),
+                Shipment.status.in_(open_statuses),
+            )
+            .group_by(Shipment.assigned_rider_id)
+            .all()
+        )
+
+        # Compute today's assigned pickups
+        today_counts = dict(
+            db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+            .filter(
+                Shipment.assigned_rider_id.in_([e.id for e in execs]),
+                Shipment.assigned_at >= today_start,
+            )
+            .group_by(Shipment.assigned_rider_id)
+            .all()
+        )
+
+        def rider_sort_key(r: User):
+            open_c = load_counts.get(r.id, 0)
+            # Distance from rider to sender
+            r_dist = 999999.0
+            if (
+                r.current_lat is not None
+                and r.current_lng is not None
+                and shipment.sender_lat is not None
+                and shipment.sender_lng is not None
+            ):
+                r_dist = _haversine_km(shipment.sender_lat, shipment.sender_lng, r.current_lat, r.current_lng)
+            today_c = today_counts.get(r.id, 0)
+            return (open_c, r_dist, today_c, r.id)
+
+        best_rider = min(execs, key=rider_sort_key)
+        assigned_user = best_rider
+        chosen_hub = hub
+        break
+
+    # Fallback to unassigned on-duty riders if no hub-mapped riders exist
+    if not assigned_user:
+        unassigned_q = db.query(User).filter(
+            User.role == "pickup_executive",
+            User.is_active.is_(True),
+            User.is_on_duty.is_(True),
+            User.hub_id.is_(None),
+        )
+        if shipment.tenant_id is not None:
+            unassigned_q = unassigned_q.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
+        unassigned_execs = unassigned_q.all()
+        if unassigned_execs:
+            load_counts = dict(
+                db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+                .filter(
+                    Shipment.assigned_rider_id.in_([e.id for e in unassigned_execs]),
+                    Shipment.status.in_(open_statuses),
+                )
+                .group_by(Shipment.assigned_rider_id)
+                .all()
+            )
+            today_counts = dict(
+                db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+                .filter(
+                    Shipment.assigned_rider_id.in_([e.id for e in unassigned_execs]),
+                    Shipment.assigned_at >= today_start,
+                )
+                .group_by(Shipment.assigned_rider_id)
+                .all()
+            )
+            def unassigned_sort_key(r: User):
+                open_c = load_counts.get(r.id, 0)
+                today_c = today_counts.get(r.id, 0)
+                return (open_c, 999999.0, today_c, r.id)
+            assigned_user = min(unassigned_execs, key=unassigned_sort_key)
+
+    if assigned_user:
+        shipment.assigned_rider_id = assigned_user.id
+        shipment.assigned_at = datetime.datetime.utcnow()
+        shipment.status = "pickup_assigned"
+        if chosen_hub:
+            shipment.hub_id = chosen_hub.id
+        shipment.assignment_pending_reason = None
+
+        hub_label = f" at {chosen_hub.name}" if chosen_hub else ""
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="pickup_assigned",
+            title="Pickup Executive Assigned",
+            source="System (Auto-Assign)",
+            location=(chosen_hub.city if chosen_hub else shipment.sender_city) or "India",
+            description=f"Automatically assigned to {assigned_user.full_name or assigned_user.email}{hub_label} based on workload and proximity.",
+            timestamp=datetime.datetime.utcnow(),
+        ))
+        return assigned_user
+    else:
+        # No eligible rider available
+        shipment.status = "booked"
+        shipment.assignment_pending_reason = "No available pickup executive on duty in serviceable hubs"
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="booked",
+            title="Pickup Assignment Pending",
+            source="System (Auto-Assign)",
+            location=shipment.sender_city or "India",
+            description="Booking confirmed. Auto-assignment pending: no available pickup executive on duty in serviceable hubs.",
+            timestamp=datetime.datetime.utcnow(),
+        ))
+        return None
 
 
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
@@ -473,7 +717,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         # rather than comparing against a total_price that's since moved.
         advance_amount=total_price if getattr(req, "weight_pending", False) else None,
         balance_due=0.0,
-        status="booked" if (req.payment_mode == "cash_on_pickup") else "payment_pending",
+        status="booked" if (req.payment_mode in ("cash_on_pickup", "pay_on_pickup")) else "payment_pending",
         payment_mode=req.payment_mode or "prepaid_online",
         # Always starts unpaid. Only the payment flow may advance this.
         payment_status="pending",
@@ -493,7 +737,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
             discount_amount=discount_amount or 0.0,
         ))
 
-    is_cash = (req.payment_mode == "cash_on_pickup")
+    is_cash = (req.payment_mode in ("cash_on_pickup", "pay_on_pickup"))
 
     if is_cash:
         # Add initial tracking event for cash on pickup
@@ -623,6 +867,8 @@ def get_shipment_by_id(db: Session, shipment_id: int, current_user_or_id) -> Shi
             q = q.filter(Shipment.customer_id == current_user_or_id.id)
         if current_user_or_id.role != "superadmin":
             q = q.filter(Shipment.tenant_id == current_user_or_id.tenant_id)
+        if current_user_or_id.role == "hub_manager" and getattr(current_user_or_id, "hub_id", None):
+            q = q.filter(Shipment.hub_id == current_user_or_id.hub_id)
     elif isinstance(current_user_or_id, int):
         q = q.filter(Shipment.customer_id == current_user_or_id)
     shipment = q.first()
@@ -1099,6 +1345,22 @@ def update_receiver_address(
     if data.receiver_country:
         shipment.receiver_country = data.receiver_country.strip()
 
+    if shipment.receiver_address and shipment.receiver_pincode:
+        try:
+            val_res = validate_address(
+                address_line1=shipment.receiver_address,
+                city=shipment.receiver_city or "",
+                state=shipment.receiver_state or "",
+                postal_code=shipment.receiver_pincode,
+                country=shipment.receiver_country or "",
+            )
+            if val_res.get("latitude") is not None:
+                shipment.receiver_lat = val_res.get("latitude")
+            if val_res.get("longitude") is not None:
+                shipment.receiver_lng = val_res.get("longitude")
+        except Exception:
+            pass
+
     shipment.receiver_address_pending = False
     shipment.updated_at = datetime.datetime.utcnow()
 
@@ -1180,8 +1442,27 @@ def update_sender_address(
     if data.sender_pincode:
         shipment.sender_pincode = data.sender_pincode.strip()
 
+    if shipment.sender_address and shipment.sender_pincode:
+        try:
+            val_res = validate_address(
+                address_line1=shipment.sender_address,
+                city=shipment.sender_city or "",
+                state=shipment.sender_state or "",
+                postal_code=shipment.sender_pincode,
+                country="India",
+            )
+            if val_res.get("latitude") is not None:
+                shipment.sender_lat = val_res.get("latitude")
+            if val_res.get("longitude") is not None:
+                shipment.sender_lng = val_res.get("longitude")
+        except Exception:
+            pass
+
     shipment.sender_address_pending = False
     shipment.updated_at = datetime.datetime.utcnow()
+
+    if shipment.status == "booked" and not shipment.assigned_rider_id:
+        auto_assign_pickup(db, shipment)
 
     audit_service.record(
         db,

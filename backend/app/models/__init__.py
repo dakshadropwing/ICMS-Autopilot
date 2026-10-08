@@ -112,3 +112,4 @@ __all__ = [
     "Hub",
     "Invoice",
 ]
+from app.models.package_category import PackageCategory

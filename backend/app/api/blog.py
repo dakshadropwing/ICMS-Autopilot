@@ -159,12 +159,13 @@ def get_post_public(slug: str, request: Request, db: Session = Depends(get_db)):
 
 
 # --- Admin endpoints ---
+_BLOG_ADMIN_ROLES = ("superadmin", "admin", "crm", "marketing")
 
 @router.get("/admin/posts", response_model=List[BlogPostOut])
 def list_posts_admin(
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "crm")),
+    current_user: User = Depends(require_role(*_BLOG_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: list every post for the tenant, drafts included."""
@@ -179,7 +180,7 @@ def list_posts_admin(
 def create_post_admin(
     req: BlogPostCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "crm")),
+    current_user: User = Depends(require_role(*_BLOG_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: create a post (tenant-scoped)."""
@@ -211,7 +212,7 @@ def update_post_admin(
     post_id: int,
     req: BlogPostUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "crm")),
+    current_user: User = Depends(require_role(*_BLOG_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: update a post (tenant-scoped)."""
@@ -246,7 +247,7 @@ def update_post_admin(
 def delete_post_admin(
     post_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin")),
+    current_user: User = Depends(require_role(*_BLOG_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: delete a post (tenant-scoped)."""

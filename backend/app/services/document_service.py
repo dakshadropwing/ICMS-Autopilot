@@ -1627,7 +1627,9 @@ def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes
 
     # 2. Performa / Customs Proforma Invoice
     try:
-        proforma_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
+        from app.models.invoice import Invoice
+        inv_rec = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
+        proforma_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=inv_rec)
         if proforma_bytes and len(proforma_bytes) > 0:
             pdf_docs.append(proforma_bytes)
     except Exception as exc:

@@ -1,4 +1,5 @@
 import datetime
+import json
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
@@ -16,6 +17,7 @@ from app.core.security import (
     PasswordStrengthError,
 )
 from app.models.address import Address
+from app.models.audit_log import AuditLog
 from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
@@ -45,14 +47,19 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 # The role column is free text and was never validated, so a typo (or a
 # deliberate value) could lock an account out of every endpoint silently.
 VALID_ROLES = {
-    "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm",
-    "hub_manager",
+    "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm", "marketing",
+    "hub_manager", "vendor",
 }
 
-ADMIN_ROLES = ("superadmin", "admin", "operations", "crm")
-OPS_ROLES = ("superadmin", "admin", "operations")
+ADMIN_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance", "hub_manager")
+OPS_ROLES = ("superadmin", "admin", "operations", "hub_manager")
+# Staff roster is credential-governance territory (Staff Management /staff,
+# admin-only in the frontend nav) — narrower than ADMIN_ROLES, which exists
+# for broader operational endpoints like shipment listing.
+USER_ROSTER_ROLES = ("superadmin", "admin")
 FINANCE_ROLES = ("superadmin", "admin", "finance")
-STATS_ROLES = ("superadmin", "admin", "operations")
+STATS_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
+REPORTS_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
 ASSIGNABLE_RIDER_ROLES = ("pickup_executive", "driver", "operations", "admin", "staff")
 
 
@@ -75,6 +82,8 @@ def list_all_shipments(
 ):
     """Return shipments for the current tenant (paginated) with optional status filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if needs_address:
         # Server-side on purpose: the admin list is a single capped fetch, so a
         # client-side filter would silently miss older pending shipments.
@@ -132,8 +141,12 @@ def list_pending_pickups(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
+    q = db.query(Shipment)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
+    
     shipments = (
-        db.query(Shipment)
+        q
         .options(
             selectinload(Shipment.tracking_events),
             joinedload(Shipment.customer),
@@ -179,10 +192,12 @@ class AssignPickupIn(BaseModel):
 @router.get("/pickup-partners", response_model=List[UserOut])
 @router.get("/riders", response_model=List[UserOut])
 def list_pickup_partners(
+    hub_id: Optional[int] = None,
+    shipment_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
 ):
-    """Return all active pickup executives, riders, drivers, and operations staff for the tenant."""
+    """Return all active pickup executives, riders, drivers, and operations staff for the tenant, optionally filtered or prioritized by hub."""
     q = db.query(User).filter(
         User.role.in_(ASSIGNABLE_RIDER_ROLES),
         User.is_active.is_(True),
@@ -191,7 +206,29 @@ def list_pickup_partners(
         q = q.filter(
             (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
         )
-    return q.order_by(User.full_name.asc(), User.id.asc()).all()
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(User.hub_id == current_user.hub_id)
+    elif hub_id is not None:
+        q = q.filter(User.hub_id == hub_id)
+
+    riders = q.all()
+
+    target_hub_id = hub_id
+    if shipment_id is not None:
+        shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        if shipment and shipment.hub_id:
+            target_hub_id = shipment.hub_id
+
+    for r in riders:
+        if r.hub:
+            r.hub_name = r.hub.name
+            r.hub_code = r.hub.code
+
+    def sort_key(r: User):
+        hub_match = 0 if (target_hub_id is not None and r.hub_id == target_hub_id) else 1
+        return (hub_match, r.hub_id or 99999, r.full_name or r.email)
+
+    return sorted(riders, key=sort_key)
 
 
 @router.get("/pickup-partners/suggest")
@@ -211,6 +248,8 @@ def suggest_pickup_partner(
     )
     if tenant_id is not None:
         execs = execs.filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        execs = execs.filter(User.hub_id == current_user.hub_id)
     execs = execs.order_by(User.full_name.asc(), User.id.asc()).all()
 
     if not execs:
@@ -258,6 +297,25 @@ def assign_pickup(
     ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
+
+    # ── Bug #13: Block assignment if sender address/pincode missing ──
+    if (
+        getattr(shipment, "sender_address_pending", False)
+        or not (shipment.sender_address and shipment.sender_address.strip())
+        or not (shipment.sender_pincode and shipment.sender_pincode.strip())
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot assign pickup executive until sender address and pincode are filled.",
+        )
+
+    # ── Bug #17: Block assignment if KYC is not approved ──
+    from app.services.kyc_helper import is_shipment_kyc_completed
+    if not is_shipment_kyc_completed(db, shipment):
+        raise HTTPException(
+            status_code=400,
+            detail="Customer KYC is pending or not approved. KYC must be verified before moving to pickup assignment.",
+        )
 
     rider_user = None
     if body.rider_id:
@@ -448,14 +506,16 @@ def list_all_users(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    current_user: User = Depends(require_role(*USER_ROSTER_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return all registered users for the current tenant (paginated)."""
+    q = db.query(User).filter(User.tenant_id == tenant_id)
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        # A Hub Manager only sees users assigned to their hub
+        q = q.filter(User.hub_id == current_user.hub_id)
     return (
-        db.query(User)
-        .filter(User.tenant_id == tenant_id)
-        .order_by(User.created_at.desc())
+        q.order_by(User.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -513,6 +573,10 @@ def create_staff_user(
         phone=body.phone,
         role=body.role,
         tenant_id=tenant_id,  # Assign to current admin's tenant
+        hub_id=body.hub_id,
+        is_on_duty=body.is_on_duty if body.is_on_duty is not None else True,
+        current_lat=body.current_lat,
+        current_lng=body.current_lng,
         is_active=True,
         is_verified=True,
     )
@@ -521,10 +585,13 @@ def create_staff_user(
     audit_service.record(
         db, action="user.create", actor=current_user,
         entity_type="user", entity_id=user.id,
-        new_value={"email": user.email, "role": user.role},
+        new_value={"email": user.email, "role": user.role, "hub_id": user.hub_id},
     )
     db.commit()
     db.refresh(user)
+    if user.hub:
+        user.hub_name = user.hub.name
+        user.hub_code = user.hub.code
     return user
 
 
@@ -568,7 +635,22 @@ def update_user(
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
-    before = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
+    before = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id"))
+
+    if body.email is not None:
+        new_email = body.email.lower().strip()
+        if new_email != user.email:
+            existing = db.query(User).filter(User.email == new_email).first()
+            if existing and existing.id != user.id:
+                raise HTTPException(status_code=400, detail="Email already in use by another account")
+            user.email = new_email
+
+    if body.password is not None and body.password.strip():
+        try:
+            validate_password_strength(body.password)
+        except PasswordStrengthError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        user.hashed_password = get_password_hash(body.password)
 
     if body.full_name is not None:
         user.full_name = body.full_name
@@ -578,13 +660,21 @@ def update_user(
         user.role = body.role
     if body.is_active is not None:
         user.is_active = body.is_active
+    if body.hub_id is not None:
+        user.hub_id = body.hub_id if body.hub_id > 0 else None
+    if body.is_on_duty is not None:
+        user.is_on_duty = body.is_on_duty
+    if body.current_lat is not None:
+        user.current_lat = body.current_lat
+    if body.current_lng is not None:
+        user.current_lng = body.current_lng
 
-    after = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
-    if before != after:
+    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id"))
+    if before != after or (body.password is not None and body.password.strip()):
         audit_service.record(
             db, action="user.update", actor=current_user,
             entity_type="user", entity_id=user.id,
-            old_value=before, new_value=after,
+            old_value=before, new_value={**after, "password_changed": bool(body.password and body.password.strip())},
         )
 
     db.commit()
@@ -738,8 +828,9 @@ def _period_cutoff(period: str) -> Optional[datetime.datetime]:
 
 @router.get("/reports/overview")
 def reports_overview(
+    period: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return high-level KPIs for the admin dashboard (tenant-scoped)."""
@@ -748,6 +839,11 @@ def reports_overview(
 
     # All shipment queries scoped to the current tenant
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    
+    if period and period != "all":
+        cutoff = _period_cutoff(period)
+        if cutoff:
+            base_q = base_q.filter(Shipment.created_at >= cutoff)
 
     total_revenue = base_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
     monthly_revenue = (
@@ -867,7 +963,7 @@ def reports_overview(
 def reports_day_end(
     date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Operational summary for one IST calendar day (tenant-scoped)."""
@@ -976,7 +1072,7 @@ def reports_day_end(
 
     pickups_list = []
     for idx, s in enumerate(day_shipments, start=1):
-        is_cash = (s.payment_mode == "cash_on_pickup")
+        is_cash = (s.payment_mode in ("cash_on_pickup", "pay_on_pickup"))
         is_paid = (s.payment_status == "paid")
         amt = float(s.total_price or 0.0)
 
@@ -1035,7 +1131,93 @@ def reports_day_end(
         "bank_collected": round(float(bank_collected), 2),
         "pending_amount": round(float(pending_amount), 2),
         "pickups": pickups_list,
+        "is_closed": bool(
+            db.query(AuditLog)
+            .filter(
+                AuditLog.tenant_id == tenant_id,
+                AuditLog.action == "EOD_DAY_END_CLOSED",
+                AuditLog.entity_id == date.isoformat(),
+            )
+            .first()
+        ),
     }
+
+
+@router.post("/reports/day-end/close")
+def close_day_end_report(
+    date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
+    notes: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Staff-only: Automated EOD Operations & Finance Snapshot Closure.
+    
+    1. Computes live operational & financial reconciliation for the specified IST day.
+    2. Runs automated reconciliation audit checks (cash, unreconciled, NDRs, pending).
+    3. Calculates an operational health compliance score (0-100).
+    4. Persists an immutable EOD closure snapshot into the AuditLog ledger.
+    """
+    report = reports_day_end(date=date, db=db, current_user=current_user, tenant_id=tenant_id)
+
+    flags = []
+    if report["cash_unreconciled"] > 0:
+        flags.append(f"₹{report['cash_unreconciled']:,.2f} in collected cash remains unreconciled with accounts.")
+    if report["pending_amount"] > 0:
+        flags.append(f"₹{report['pending_amount']:,.2f} pending balance across daily shipments.")
+    if report["ndr"] > 0:
+        flags.append(f"{report['ndr']} shipment(s) currently in Non-Delivery Exception (NDR).")
+    if report["pending"] > 0:
+        flags.append(f"{report['pending']} shipment(s) pending pickup execution.")
+
+    score = 100
+    if report["cash_unreconciled"] > 0:
+        score -= 15
+    if report["pending_amount"] > 0:
+        score -= 10
+    if report["ndr"] > 0:
+        score -= 15
+    if report["pending"] > 0:
+        score -= 10
+    health_score = max(50, score)
+
+    now = datetime.datetime.utcnow()
+    audit_entry = AuditLog(
+        tenant_id=tenant_id,
+        actor_id=current_user.id,
+        actor_email=current_user.email,
+        actor_role=current_user.role,
+        action="EOD_DAY_END_CLOSED",
+        entity_type="DayEndReport",
+        entity_id=date.isoformat(),
+        new_value=json.dumps({
+            "health_score": health_score,
+            "flags": flags,
+            "total_bookings": report["total_bookings"],
+            "total_revenue": report["total_revenue"],
+            "gross_profit": report["gross_profit"],
+            "cash_collected": report["cash_collected"],
+            "cash_unreconciled": report["cash_unreconciled"],
+            "carrier_costs": report["carrier_costs"],
+        }),
+        reason=notes or f"Automated EOD Closure for {date.isoformat()} by {current_user.full_name or current_user.email}",
+        created_at=now,
+    )
+    db.add(audit_entry)
+    db.commit()
+
+    return {
+        "success": True,
+        "date": date.isoformat(),
+        "is_closed": True,
+        "health_score": health_score,
+        "flags": flags,
+        "closed_at": now.isoformat(),
+        "closed_by": current_user.full_name or current_user.email,
+        "report": report,
+        "message": f"EOD for {date.isoformat()} closed successfully with Health Score {health_score}%."
+    }
+
 
 
 @router.get("/reports/shipments")
@@ -1044,11 +1226,13 @@ def reports_shipments(
     from_date: Optional[str] = Query(default=None),
     to_date: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return per-country, per-courier, per-status aggregates and orders for a time period or date range (tenant-scoped)."""
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        base_q = base_q.filter(Shipment.hub_id == current_user.hub_id)
 
     if from_date and to_date:
         try:

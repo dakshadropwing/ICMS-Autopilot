@@ -11,8 +11,13 @@ from app.services.shipment_service import resolve_shipment
 
 router = APIRouter(prefix="/operations", tags=["operations"])
 
-FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
-OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
+FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "hub_manager", "crm", "marketing")
+OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "finance", "hub_manager")
+# The unfiltered tenant-wide shipments list (below) is a back-office view —
+# unlike /my-shipments, /shipments/lookup, and /shipments/{id}, it has no
+# assigned_rider_id filter, so a field role here would see every shipment in
+# the tenant, not just their own. Narrower than FIELD_ROLES on purpose.
+SHIPMENTS_LIST_ROLES = ("superadmin", "admin", "operations", "finance", "hub_manager", "crm", "marketing")
 
 
 from app.services.document_service import check_shipment_has_kyc
@@ -30,14 +35,16 @@ def _to_admin_out(s: Shipment) -> ShipmentAdminOut:
 @router.get("/shipments", response_model=List[ShipmentAdminOut])
 def list_shipments_ops(
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*FIELD_ROLES)),
+    current_user: User = Depends(require_role(*SHIPMENTS_LIST_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return tenant shipments with support for multi-status comma-separated filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if status:
         values = [s.strip() for s in status.split(",") if s.strip()]
         if len(values) == 1:
@@ -62,7 +69,7 @@ def list_shipments_ops(
 @router.get("/my-shipments", response_model=List[ShipmentAdminOut])
 def list_my_shipments(
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     pickup_date: Optional[datetime.date] = Query(default=None),
     db: Session = Depends(get_db),
@@ -71,6 +78,8 @@ def list_my_shipments(
 ):
     """Return shipments assigned to the current rider, scoped to the current tenant."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if current_user.role in ("driver", "pickup_executive"):
         q = q.filter(Shipment.assigned_rider_id == current_user.id)
     elif current_user.role in OPS_ROLES and current_user.id:
@@ -117,6 +126,8 @@ def lookup_shipment_ops(
     shipment = resolve_shipment(db, needle)
     if not shipment or shipment.tenant_id != tenant_id:
         raise HTTPException(status_code=404, detail=f"Shipment '{needle}' not found.")
+    if current_user.role == "hub_manager" and current_user.hub_id and shipment.hub_id != current_user.hub_id:
+        raise HTTPException(status_code=404, detail=f"Shipment '{needle}' not found in your hub.")
     return _to_admin_out(shipment)
 
 
@@ -128,10 +139,13 @@ def get_shipment_ops(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Operations / Rider single shipment detail fetch (tenant-scoped)."""
-    shipment = db.query(Shipment).filter(
+    q = db.query(Shipment).filter(
         Shipment.id == shipment_id,
         Shipment.tenant_id == tenant_id,
-    ).first()
+    )
+    if current_user.role == "hub_manager" and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return _to_admin_out(shipment)

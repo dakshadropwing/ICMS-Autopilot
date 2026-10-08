@@ -10,14 +10,19 @@ class UserOut(BaseModel):
     phone: Optional[str] = None
     role: str
     is_active: bool
+    is_on_duty: Optional[bool] = True
     is_verified: bool
     tracking_alerts: Optional[bool] = True
     hub_id: Optional[int] = None
+    hub_name: Optional[str] = None
+    hub_code: Optional[str] = None
     vehicle_type: Optional[str] = None
     vehicle_number: Optional[str] = None
     licence_number: Optional[str] = None
     emergency_contact_name: Optional[str] = None
     emergency_contact_phone: Optional[str] = None
+    current_lat: Optional[float] = None
+    current_lng: Optional[float] = None
     created_at: datetime.datetime
 
     model_config = {"from_attributes": True}
@@ -29,13 +34,23 @@ class StaffCreate(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: str  # admin, pickup_executive, superadmin
+    hub_id: Optional[int] = None
+    is_on_duty: Optional[bool] = True
+    current_lat: Optional[float] = None
+    current_lng: Optional[float] = None
 
 
 class StaffUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    password: Optional[str] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: Optional[str] = None
     is_active: Optional[bool] = None
+    is_on_duty: Optional[bool] = None
+    hub_id: Optional[int] = None
+    current_lat: Optional[float] = None
+    current_lng: Optional[float] = None
 
 
 class AddressCreate(BaseModel):

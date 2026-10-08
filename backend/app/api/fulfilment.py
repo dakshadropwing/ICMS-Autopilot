@@ -30,9 +30,9 @@ from app.services.release_service import evaluate_release_gate, override_release
 
 router = APIRouter(prefix="/shipments", tags=["fulfilment"])
 
-OPS_ROLES = ("superadmin", "operations", "admin")
-FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver", "admin")
-FINANCE_ROLES = ("superadmin", "finance", "admin")
+OPS_ROLES = ("superadmin", "operations", "admin", "hub_manager")
+FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver", "admin", "hub_manager")
+FINANCE_ROLES = ("superadmin", "finance", "admin", "hub_manager", "operations")
 
 
 # --------------------------------------------------------------------------
@@ -66,6 +66,13 @@ class CashOtpRequestOut(BaseModel):
     expires_in_seconds: int
     resends_remaining: int
 
+
+
+class CompletePickupIn(BaseModel):
+    actual_weight: Optional[float] = None
+    package_photo_url: Optional[str] = None
+    scale_photo_url: Optional[str] = None
+    notes: Optional[str] = None
 
 class CompletePickupOut(BaseModel):
     shipment_id: int
@@ -655,6 +662,7 @@ def verify_cash_otp(
 @router.post("/{shipment_id}/complete-pickup", response_model=CompletePickupOut)
 def complete_pickup(
     shipment_id: int,
+    body: Optional[CompletePickupIn] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
@@ -669,6 +677,14 @@ def complete_pickup(
 
     shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
+
+    # ── Bug #17: Block pickup if KYC is missing ──
+    from app.services.kyc_helper import is_shipment_kyc_completed
+    if not is_shipment_kyc_completed(db, shipment):
+        raise HTTPException(
+            status_code=400,
+            detail="Customer KYC is pending or not approved. KYC must be verified before completing pickup.",
+        )
 
     # Idempotency: already picked_up → return success (safe to retry)
     if shipment.status == "picked_up":
@@ -715,6 +731,17 @@ def complete_pickup(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cash must be collected and verified via Cash OTP before completing pickup.",
             )
+
+    # Apply submitted details
+    if body:
+        if body.actual_weight:
+            shipment.actual_weight = body.actual_weight
+        if body.package_photo_url:
+            shipment.package_photo_url = body.package_photo_url
+        if body.scale_photo_url:
+            shipment.scale_photo_url = body.scale_photo_url
+        if body.notes:
+            shipment.pickup_notes = body.notes
 
     # Atomic state transition
     shipment.status = "picked_up"
@@ -845,6 +872,11 @@ def retry_notification(
 
 cash_router = APIRouter(prefix="/cash", tags=["cash"])
 
+# Tenant-wide reconciliation ledger — distinct from FIELD_ROLES above, which
+# governs a rider's own /my-transactions. This is the finance/ops-facing view
+# across every rider's collections.
+CASH_LEDGER_ROLES = ("superadmin", "admin", "finance", "operations", "hub_manager")
+
 
 @cash_router.get("/my-transactions", response_model=List[CashTxnOut])
 def get_my_cash_transactions(
@@ -859,6 +891,30 @@ def get_my_cash_transactions(
         collector_id=current_user.id,
         collected_on=collected_on,
         reconciled=reconciled,
+    )
+
+
+@cash_router.get("/transactions", response_model=List[CashTxnOut])
+def list_cash_transactions(
+    collected_on: Optional[datetime.date] = None,
+    reconciled: Optional[bool] = None,
+    collector_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*CASH_LEDGER_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Tenant-wide cash reconciliation ledger (finance/admin/ops/hub-manager).
+
+    Unlike /my-transactions (one rider's own collections), this lists every
+    cash transaction across the tenant, optionally filtered to one rider via
+    collector_id.
+    """
+    return cash_service.list_tenant_cash_transactions(
+        db=db,
+        tenant_id=tenant_id,
+        collected_on=collected_on,
+        reconciled=reconciled,
+        collector_id=collector_id,
     )
 
 
@@ -917,6 +973,13 @@ def list_cash(
     tenant_id: int = Depends(get_tenant_id),
 ):
     query = db.query(CashTransaction).join(Shipment, CashTransaction.shipment_id == Shipment.id).filter(Shipment.tenant_id == tenant_id)
+    
+    # Hub Managers should only see cash transactions for shipments originating from or handled by their hub
+    # Since cash is collected by drivers assigned to hubs, we can join User to check the collector's hub_id
+    if current_user.role == "hub_manager":
+        from app.models.user import User as UserModel
+        query = query.join(UserModel, CashTransaction.collector_id == UserModel.id).filter(UserModel.hub_id == current_user.hub_id)
+        
     if reconciled is not None:
         query = query.filter(CashTransaction.is_reconciled.is_(reconciled))
     return query.order_by(CashTransaction.collected_at.desc()).limit(500).all()

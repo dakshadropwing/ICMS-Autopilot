@@ -88,8 +88,19 @@ def convert_to_pdf(content: bytes, filename: str) -> bytes:
         with open(src_path, "wb") as f:
             f.write(content)
         try:
+            env = dict(os.environ, HOME=tmp_dir)
             subprocess.run(
-                ["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp_dir, src_path],
+                [
+                    "soffice",
+                    f"-env:UserInstallation=file://{tmp_dir}/lo_profile",
+                    "--headless",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    tmp_dir,
+                    src_path,
+                ],
+                env=env,
                 check=True,
                 capture_output=True,
                 timeout=60,

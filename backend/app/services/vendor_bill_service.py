@@ -14,7 +14,7 @@ from app.schemas.vendor_bill import (
 def create_vendor_bill(
     db: Session,
     payload: VendorBillCreate,
-    tenant_id: int = 1,
+    tenant_id: int = 1, hub_id: Optional[int] = None,
     user_id: Optional[int] = None,
 ) -> VendorBill:
     """Create a new vendor bill and handle optional initial payment."""
@@ -38,6 +38,7 @@ def create_vendor_bill(
 
     bill = VendorBill(
         tenant_id=tenant_id,
+        hub_id=hub_id,
         vendor_code=payload.vendor_code.strip().upper(),
         vendor_name=payload.vendor_name.strip(),
         bill_number=payload.bill_number.strip(),
@@ -87,7 +88,7 @@ def record_bill_payment(
     db: Session,
     bill_id: int,
     payload: VendorBillPaymentCreate,
-    tenant_id: int = 1,
+    tenant_id: int = 1, hub_id: Optional[int] = None,
     user_id: Optional[int] = None,
 ) -> Tuple[VendorBill, VendorBillPayment]:
     """Record a payment installment against an existing vendor bill."""
@@ -168,7 +169,7 @@ def update_vendor_bill(
     db: Session,
     bill_id: int,
     payload: VendorBillUpdate,
-    tenant_id: int = 1,
+    tenant_id: int = 1, hub_id: Optional[int] = None,
 ) -> VendorBill:
     """Update editable fields on a vendor bill."""
     bill = db.query(VendorBill).filter(
@@ -203,7 +204,7 @@ def update_vendor_bill(
 
 def list_vendor_bills(
     db: Session,
-    tenant_id: int = 1,
+    tenant_id: int = 1, hub_id: Optional[int] = None,
     vendor_code: Optional[str] = None,
     payment_status: Optional[str] = None,
     search: Optional[str] = None,
@@ -214,6 +215,8 @@ def list_vendor_bills(
 ) -> Tuple[List[VendorBill], int]:
     """List vendor bills with multi-dimensional filtering, searching and pagination."""
     query = db.query(VendorBill).filter(VendorBill.tenant_id == tenant_id)
+    if hub_id:
+        query = query.filter(VendorBill.hub_id == hub_id)
 
     if vendor_code and vendor_code.upper() != "ALL":
         query = query.filter(VendorBill.vendor_code == vendor_code.strip().upper())
@@ -253,7 +256,7 @@ def list_vendor_bills(
 
 def get_vendor_bill_summary(
     db: Session,
-    tenant_id: int = 1,
+    tenant_id: int = 1, hub_id: Optional[int] = None,
 ) -> VendorBillSummaryOut:
     """Calculate high-level KPI metrics and vendor-by-vendor cost breakdown."""
     bills = db.query(VendorBill).filter(VendorBill.tenant_id == tenant_id).all()

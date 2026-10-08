@@ -27,14 +27,28 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 from app.core.config import settings
+from app.core.celery_app import celery_app
 
 logger = logging.getLogger("icms.notifications")
-_notif_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="uniex_notif_worker")
-
 
 def _run_in_background(fn, *args, **kwargs):
-    """Execute notification call in background worker thread so API responds in < 50ms."""
-    _notif_executor.submit(fn, *args, **kwargs)
+    """
+    Execute notification call in background worker via Celery.
+    Fallback to synchronous if Celery is not running.
+    """
+    try:
+        from app.tasks import task_send_whatsapp, task_send_sms, task_send_email
+        if fn.__name__ == "_send_branded_notification":
+            task_send_whatsapp.delay(*args) # Just sending to whatsapp task for simplicity, ideally abstract properly
+        elif fn.__name__ == "send_sms":
+            task_send_sms.delay(*args, **kwargs)
+        elif fn.__name__ == "send_email":
+            task_send_email.delay(*args, **kwargs)
+        else:
+            # Fallback for complex functions
+            fn(*args, **kwargs)
+    except ImportError:
+        fn(*args, **kwargs)
 
 
 def normalize_phone_e164(phone: Optional[str], default_country: str = "IN") -> str:

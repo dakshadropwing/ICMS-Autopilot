@@ -1,5 +1,5 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
@@ -18,6 +18,7 @@ class User(Base):
     phone = Column(String, nullable=True)
     role = Column(String, default="customer")  # superadmin, admin, pickup_executive, customer
     is_active = Column(Boolean, default=True)
+    is_on_duty = Column(Boolean, default=True, nullable=False)
     is_verified = Column(Boolean, default=False)
     tracking_alerts = Column(Boolean, default=True)
     # Fernet-encrypted (app/core/crypto.py), not plaintext -- ciphertext is
@@ -32,6 +33,8 @@ class User(Base):
     licence_number = Column(String, nullable=True)
     emergency_contact_name = Column(String, nullable=True)
     emergency_contact_phone = Column(String, nullable=True)
+    current_lat = Column(Float, nullable=True)
+    current_lng = Column(Float, nullable=True)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 

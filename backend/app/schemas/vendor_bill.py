@@ -28,6 +28,7 @@ class VendorBillPaymentOut(BaseModel):
 
 
 class VendorBillCreate(BaseModel):
+    hub_id: Optional[int] = None
     vendor_code: str = Field(..., description="FEDEX | DHL | ARAMEX | ATLANTIC | SKYNET | UPS | CUSTOM")
     vendor_name: str = Field(..., description="Vendor / Dealer Display Name")
     bill_number: str = Field(..., description="Vendor Invoice / Bill Number")
@@ -52,6 +53,7 @@ class VendorBillCreate(BaseModel):
 
 
 class VendorBillUpdate(BaseModel):
+    hub_id: Optional[int] = None
     vendor_code: Optional[str] = None
     vendor_name: Optional[str] = None
     bill_number: Optional[str] = None
@@ -76,6 +78,7 @@ class VendorBillUpdate(BaseModel):
 
 
 class VendorBillOut(BaseModel):
+    hub_id: Optional[int] = None
     id: int
     tenant_id: int
     vendor_code: str

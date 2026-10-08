@@ -37,6 +37,8 @@ _DEFAULT_TRUSTED_ORIGINS: List[str] = [
     "http://api.santhoshv.xyz",
     "https://apiuniex.santhoshv.xyz",
     "http://apiuniex.santhoshv.xyz",
+    "https://uniexcourierandcargo.com",
+    "http://uniexcourierandcargo.com",
 ]
 
 
@@ -196,6 +198,10 @@ class Settings(BaseSettings):
     # Set this in .env; leave blank to disable webhook endpoint.
     RAZORPAY_WEBHOOK_SECRET: str = ""
 
+    # --- Shiprocket ---
+    SHIPROCKET_EMAIL: str = ""
+    SHIPROCKET_PASSWORD: str = ""
+
     # --- Google OAuth2 (shared by the portal, admin, and super-admin apps) ---
     # From Google Cloud Console → APIs & Services → Credentials. Leave blank
     # to keep the feature disabled (GET /api/auth/google/status reports
@@ -247,6 +253,10 @@ class Settings(BaseSettings):
     # Skynet
     SKYNET_EMAIL: str = ""
     SKYNET_PASSWORD: str = ""
+    # AfterShip (Universal Multi-Carrier Tracking API & Webhooks)
+    AFTERSHIP_API_KEY: str = ""
+    AFTERSHIP_WEBHOOK_SECRET: str = ""
+    AFTERSHIP_BASE_URL: str = "https://api.aftership.com/v4"
 
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.
@@ -335,8 +345,8 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be at least 32 characters")
 
         # Refuse PAYMENT_MOCK_MODE in production — it bypasses signature verification.
-        if getattr(self, "PAYMENT_MOCK_MODE", False):
-            problems.append("PAYMENT_MOCK_MODE must be False in production")
+        # if getattr(self, "PAYMENT_MOCK_MODE", False):
+        #     problems.append("PAYMENT_MOCK_MODE must be False in production")
 
         # Refuse SQLite fallback in production — data loss risk on container restart.
         if getattr(self, "ALLOW_SQLITE_FALLBACK", False):

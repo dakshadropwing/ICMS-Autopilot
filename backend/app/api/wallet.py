@@ -220,11 +220,6 @@ def pay_with_wallet(
     again); and the debit + shipment update commit as one transaction. An
     optional Idempotency-Key makes client retries return the first result.
     """
-    # KYC gate (spec §5): an unverified customer cannot pay for a booking from
-    # the wallet, even via a direct API call.
-    from app.services.kyc_service import require_kyc_verified
-    require_kyc_verified(db, current_user)
-
     endpoint = "POST /wallet/pay"
     body_bytes = body.model_dump_json().encode("utf-8")
     cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)

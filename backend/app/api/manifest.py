@@ -105,24 +105,52 @@ def list_manifest_candidate_shipments(
 
     # Carrier filter
     if carrier_code and carrier_code.strip() and carrier_code.upper() != "ALL":
-        c_term = f"%{carrier_code.strip()}%"
-        q = q.filter(
-            or_(
-                Shipment.courier_name.ilike(c_term),
-                Shipment.service_name.ilike(c_term),
-                Shipment.carrier_awb.ilike(c_term),
+        c_raw = carrier_code.strip()
+        if c_raw.lower() in ("self", "universal", "uniex"):
+            q = q.filter(
+                or_(
+                    Shipment.courier_name.ilike("%Universal%"),
+                    Shipment.courier_name.ilike("%UniEx%"),
+                    Shipment.courier_name.ilike("%Self%"),
+                    Shipment.service_name.ilike("%Universal%"),
+                    Shipment.service_name.ilike("%Linehaul%"),
+                )
             )
+        else:
+            c_term = f"%{c_raw}%"
+            q = q.filter(
+                or_(
+                    Shipment.courier_name.ilike(c_term),
+                    Shipment.service_name.ilike(c_term),
+                    Shipment.carrier_awb.ilike(c_term),
+                )
+            )
+
+    # Enforce payment logic: Allow fully paid shipments, COD / cash on pickup, or zero balance due
+    q = q.filter(
+        or_(
+            Shipment.payment_status == "paid",
+            Shipment.payment_mode.in_(["cash_on_pickup", "cod"]),
+            Shipment.balance_due == None,
+            Shipment.balance_due <= 0.0,
         )
+    )
 
     # Status filter: If explicit status given, use it; otherwise allow dispatchable statuses
     if status and status.strip() and status.upper() != "ALL":
-        q = q.filter(Shipment.status == status.strip())
+        s_val = status.strip().lower()
+        if s_val == "hub_inward":
+            q = q.filter(Shipment.status.in_(["received_hub", "weight_verified"]))
+        elif s_val in ("in_transit", "dispatched"):
+            q = q.filter(Shipment.status.in_(["dispatched", "in_transit"]))
+        else:
+            q = q.filter(Shipment.status == status.strip())
     else:
         # Default active dispatch candidate statuses
         q = q.filter(
             Shipment.status.in_([
-                "booked", "payment_pending", "confirmed", "pickup_assigned", "picked_up",
-                "hub_inward", "in_transit", "dispatched", "out_for_delivery"
+                "booked", "confirmed", "pickup_assigned", "picked_up",
+                "received_hub", "weight_verified", "awb_generated", "vendor_allocated", "dispatched", "in_transit"
             ])
         )
 
@@ -329,9 +357,15 @@ def dispatch_manifest_shipments(
             skipped_terminal.append(s.id)
             continue
 
+        if s.payment_status != "paid" and s.payment_mode not in ("cash_on_pickup", "cod") and (s.balance_due and s.balance_due > 0):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot dispatch shipment {s.awb_number or s.booking_number} because payment is pending or there is a balance due."
+            )
+
         # If not yet in transit / dispatched, move forward
-        if s.status in ("booked", "confirmed", "pickup_assigned", "picked_up", "hub_inward"):
-            s.status = "in_transit"
+        if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):
+            s.status = "dispatched"
 
         # Log dispatch tracking event
         event = TrackingEvent(

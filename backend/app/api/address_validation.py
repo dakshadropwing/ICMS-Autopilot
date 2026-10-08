@@ -5,7 +5,9 @@ from typing import Optional
 from app.core.deps import get_current_user
 from app.models.user import User
 from app.services.address_validation_service import validate_address
+
 router = APIRouter(prefix="/address", tags=["Address Validation"])
+
 
 class AddressValidationRequest(BaseModel):
     address_line1: str = ""
@@ -14,7 +16,8 @@ class AddressValidationRequest(BaseModel):
     state: str = ""
     postal_code: str = ""
     country: str = ""
-    
+
+
 class AddressValidationOut(BaseModel):
     is_valid: bool
     source: str

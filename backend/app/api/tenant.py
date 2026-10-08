@@ -46,19 +46,30 @@ def get_public_config(
 ):
     """Fetch public configuration and branding for the tenant based on request domain."""
     tenant_id = resolve_tenant_from_request(request, db)
-    if not tenant_id and not settings.is_production:
-        tenant_id = settings.DEFAULT_TENANT_ID
+    if not tenant_id:
+        tenant_id = getattr(settings, "DEFAULT_TENANT_ID", 1) or 1
 
-    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first() if tenant_id else None
     if not tenant:
-        raise HTTPException(status_code=404, detail="Tenant not found.")
+        tenant = db.query(Tenant).first()
 
-    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not tenant:
+        return PublicConfigOut(
+            tenant_id=1,
+            company_name="UniEx Express",
+            email="support@uniex.in",
+            phone="+91 98765 43210",
+            branding=TenantBranding(tenant_id=1),
+            payment_mock_mode=settings.PAYMENT_MOCK_MODE,
+            is_production=settings.is_production
+        )
+
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant.id).first()
     if not branding:
-        branding = TenantBranding(tenant_id=tenant_id)
+        branding = TenantBranding(tenant_id=tenant.id)
 
     return PublicConfigOut(
-        tenant_id=tenant_id,
+        tenant_id=tenant.id,
         company_name=tenant.company_name,
         email=tenant.email,
         phone=tenant.phone,
@@ -191,6 +202,7 @@ class FeatureFlagsOut(BaseModel):
 
 
 @public_router.get("/features", response_model=FeatureFlagsOut)
+@router.get("/public/features", response_model=FeatureFlagsOut)
 def get_public_features(
     request: Request,
     db: Session = Depends(get_db),
@@ -203,12 +215,9 @@ def get_public_features(
     from app.models.tenant import TenantFeature
     tenant_id = resolve_tenant_from_request(request, db)
     if not tenant_id:
-        if not settings.is_production:
-            tenant_id = getattr(settings, "DEFAULT_TENANT_ID", None)
-        if not tenant_id:
-            raise HTTPException(status_code=404, detail="Tenant not found")
+        tenant_id = getattr(settings, "DEFAULT_TENANT_ID", 1) or 1
 
-    feature_rows = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all()
+    feature_rows = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all() if tenant_id else []
     flags: dict = {}
     for row in feature_rows:
         flags[row.feature_key] = row.is_enabled

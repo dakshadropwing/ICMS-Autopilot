@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api import admin, auth, pricing, shipments, tracking, users, operations
+from app.api import admin, auth, pricing, shipments, tracking, users, operations, package_categories
 from app.api import payments, documents, support, kyc, coupons, notifications, search
 from app.api import fulfilment
 from app.api import field
@@ -39,6 +39,7 @@ api_router.include_router(tracking.router)
 api_router.include_router(users.router)
 api_router.include_router(admin.router)
 api_router.include_router(operations.router)
+api_router.include_router(package_categories.router)
 api_router.include_router(payments.router)
 api_router.include_router(documents.router)   # /api/shipments/{id}/awb, /invoice, & /documents
 api_router.include_router(support.router)

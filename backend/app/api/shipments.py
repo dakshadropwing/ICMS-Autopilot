@@ -1,5 +1,6 @@
 import datetime
 import logging
+import uuid
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -16,6 +17,7 @@ from app.schemas.shipment import (
     ShipmentOut,
     StatusUpdate,
     TrackingEventCreate,
+    TrackingEventUpdate,
     TrackingEventOut,
     AWBUpdate,
     ShipmentStatus,
@@ -102,11 +104,13 @@ ADMIN_OPS_ROLES = (
 )
 
 # AWB assignment and manual tracking-event injection are admin/ops-grade
-# actions — a pickup executive's job is scoped to completing a pickup via
-# the OTP-gated /shipments/{id}/complete-pickup endpoint (fulfilment.py),
-# not to allocating carrier AWB numbers or writing arbitrary tracking
-# history.
-AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r != "pickup_executive")
+# actions — a pickup/delivery field role's job is scoped to completing a
+# pickup via the OTP-gated /shipments/{id}/complete-pickup endpoint
+# (fulfilment.py), not to allocating carrier AWB numbers or writing
+# arbitrary tracking history. Excludes both field-tier roles — pickup_executive
+# (collection leg) and driver (delivery leg) are symmetric here, as they are
+# everywhere else in the codebase (FIELD_ROLES, BALANCE_CASH_ROLES, etc.).
+AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r not in ("pickup_executive", "driver"))
 
 # A pickup executive may use the generic status endpoint for exactly one
 # purpose — marking a shipment picked up — everything else (delivered,
@@ -184,12 +188,14 @@ def book_shipment(
     current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    # KYC gate (spec §4/§5): a customer must have VERIFIED KYC before creating a
-    # booking. Enforced server-side so a manipulated client / direct API call
-    # cannot bypass it. No-op for staff/ops who book on a customer's behalf.
-    from app.services.kyc_service import require_kyc_verified
-    require_kyc_verified(db, current_user)
-
+    # KYC approval is no longer a precondition for booking — a customer can
+    # book first and submit/complete KYC afterward. The document is still
+    # reviewable and can be rejected at any time via the admin KYC queue
+    # (app/api/internal.py); rejection just doesn't retroactively block a
+    # booking that already exists. (Customs release itself is gated
+    # separately by app/services/release_service.py, which checks
+    # ShipmentDocument verification, not KYCDocument — unaffected by this.)
+    #
     # No OTP is required to submit a booking (phone verification happens at
     # login instead) — but ops/pickup/notifications all depend on a contact
     # number existing on the account, so it must at least be on file.
@@ -203,7 +209,43 @@ def book_shipment(
     # book now and supply the address later.
     validate_customer_receiver_address(req)
     validate_customer_sender_address(req)
-    shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
+    
+    target_customer_id = current_user.id
+    if getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "hub_manager"):
+        if req.customer_id:
+            target_customer_id = req.customer_id
+        else:
+            # Find or auto-create customer based on sender email/phone
+            from app.models.user import User
+            from app.core.security import get_password_hash
+            search_phone = req.sender_phone
+            search_email = req.sender_email
+            
+            existing_cust = None
+            if search_phone:
+                existing_cust = db.query(User).filter(User.tenant_id == tenant_id, User.phone == search_phone).first()
+            if not existing_cust and search_email:
+                existing_cust = db.query(User).filter(User.tenant_id == tenant_id, User.email == search_email).first()
+                
+            if existing_cust:
+                target_customer_id = existing_cust.id
+            else:
+                # Auto-create walk-in customer
+                new_cust = User(
+                    tenant_id=tenant_id,
+                    email=search_email or f"walkin_{uuid.uuid4().hex[:8]}@uniex.local",
+                    phone=search_phone,
+                    full_name=req.sender_name or "Walk-in Customer",
+                    hashed_password=get_password_hash(uuid.uuid4().hex),
+                    role="customer",
+                    is_active=True,
+                )
+                db.add(new_cust)
+                db.commit()
+                db.refresh(new_cust)
+                target_customer_id = new_cust.id
+
+    shipment = create_shipment(db, req, target_customer_id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
         send_booking_confirmation(
@@ -277,6 +319,20 @@ def track_by_booking_number(
 ):
     """Public endpoint: status and route for a booking number."""
     return get_public_tracking(db, booking_number)
+
+
+@router.get("/{shipment_id}/proforma-data")
+def get_shipment_proforma_data(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer endpoint to retrieve actual proforma invoice data."""
+    from app.api.admin_invoices import _get_or_create_invoice, _to_detail_out
+    
+    shipment = get_shipment_by_id(db, shipment_id, current_user)
+    invoice = _get_or_create_invoice(shipment, db, current_user.tenant_id)
+    return _to_detail_out(invoice)
 
 
 @router.get("/receipt/{query}", response_model=ShipmentOut)
@@ -399,12 +455,17 @@ def update_shipment_status(
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
     status_str = validate_status_transition(shipment.status, raw_status)
 
-    if current_user.role == "pickup_executive" and status_str not in FIELD_ALLOWED_STATUS_TARGETS:
-        raise HTTPException(
-            status_code=403,
-            detail="Pickup executives may only mark a shipment as picked up here. "
-                   "Use the pickup-completion flow for OTP/cash verification.",
-        )
+    if current_user.role == "pickup_executive":
+        if status_str not in FIELD_ALLOWED_STATUS_TARGETS:
+            raise HTTPException(
+                status_code=403,
+                detail="Pickup executives may only transition shipments to specific field statuses.",
+            )
+        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False):
+            raise HTTPException(
+                status_code=403,
+                detail="Pickup Executives must verify the Customer Handover OTP before marking as picked up. Please use the Field Operations / Delivery workspace.",
+            )
 
     # "Add address later" bookings may move through pickup and hub intake, but
     # must not be labelled/manifested/dispatched until the address is complete.
@@ -420,6 +481,20 @@ def update_shipment_status(
                 f"Complete the address before moving it to '{status_str}'."
             ),
         )
+
+    # ── Bug #17: KYC Guard ──
+    KYC_REQUIRED_STATUSES = {
+        "pickup_assigned", "assigned", "driver_assigned", "picked_up", "received_hub", 
+        "weight_verified", "docs_verified", "awb_generated", "vendor_allocated", 
+        "manifested", "dispatched", "in_transit", "customs_cleared"
+    }
+    if status_str in KYC_REQUIRED_STATUSES:
+        from app.services.kyc_helper import is_shipment_kyc_completed
+        if not is_shipment_kyc_completed(db, shipment):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Customer KYC is pending or not approved. Complete KYC before moving shipment to '{status_str}'.",
+            )
 
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
@@ -678,6 +753,59 @@ def list_shipment_events(
     return [TrackingEventOut.model_validate(e) for e in events]
 
 
+@router.patch("/{shipment_id}/tracking/{event_id}", response_model=TrackingEventOut)
+def update_tracking_event(
+    shipment_id: int,
+    event_id: int,
+    body: TrackingEventUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Bug #14: Allow editing existing tracking timeline events at any time."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    event = db.query(TrackingEvent).filter(
+        TrackingEvent.id == event_id,
+        TrackingEvent.shipment_id == shipment.id,
+    ).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Tracking event not found")
+
+    if body.status is not None:
+        event.status = body.status
+    if body.title is not None:
+        event.title = body.title
+    if body.location is not None:
+        event.location = body.location
+    if body.description is not None:
+        event.description = body.description
+    if body.timestamp is not None:
+        event.timestamp = body.timestamp
+
+    db.commit()
+    db.refresh(event)
+    return TrackingEventOut.model_validate(event)
+
+
+@router.delete("/{shipment_id}/tracking/{event_id}", status_code=204)
+def delete_tracking_event(
+    shipment_id: int,
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Delete an accidental or duplicate tracking event."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    event = db.query(TrackingEvent).filter(
+        TrackingEvent.id == event_id,
+        TrackingEvent.shipment_id == shipment.id,
+    ).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Tracking event not found")
+    db.delete(event)
+    db.commit()
+
 
 @router.patch("/{shipment_id}/awb", response_model=ShipmentOut)
 def update_awb(
@@ -802,11 +930,31 @@ def generate_aero_bill(
     if shipment.length and shipment.width and shipment.height:
         volumetric_weight = round((shipment.length * shipment.width * shipment.height) / 5000.0, 3)
 
+    # Get KYC data
+    from app.models.kyc import KYCDocument
+    kyc_docs = db.query(KYCDocument).filter(
+        KYCDocument.user_id == shipment.customer_id,
+        KYCDocument.status == "approved"
+    ).all()
+    kyc_info = None
+    if kyc_docs:
+        # Just grab the first approved one, or format them all
+        # For printouts, the ID number (often extracted via OCR or inputted by admin) 
+        # is what's usually needed. If they don't have an ID number field, we just show doc_type
+        # Actually, let's just pass the doc_type and status
+        primary = kyc_docs[0]
+        kyc_info = {
+            "doc_type": primary.doc_type,
+            "status": primary.status,
+            "verified_at": primary.updated_at.isoformat() if primary.updated_at else None
+        }
+
     return {
         "id": shipment.id,
         "awb_number": shipment.awb_number,
         "booking_number": shipment.booking_number,
         "status": shipment.status,
+        "kyc": kyc_info,
         "created_at": (
             shipment.created_at.replace(tzinfo=datetime.timezone.utc).isoformat()
             if (shipment.created_at and shipment.created_at.tzinfo is None)
