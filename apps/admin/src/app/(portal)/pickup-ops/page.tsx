@@ -279,8 +279,8 @@ export default function PickupOpsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Pending Pickups', value: allPendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light)]', fg: 'text-[var(--brand-hover)]' },
-          { label: 'Unassigned (Action Needed)', value: unassignedPickups.length, icon: <Zap size={20} />, bg: 'bg-amber-50', fg: 'text-amber-600' },
-          { label: 'Scheduled / In Route', value: assignedPickups.length, icon: <UserCheck size={20} />, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
+          { label: 'Unassigned (Action Needed)', value: unassignedPickups.length, icon: <Zap size={20} />, bg: 'bg-amber-50 dark:bg-amber-500/10', fg: 'text-amber-600 dark:text-amber-400' },
+          { label: 'Scheduled / In Route', value: assignedPickups.length, icon: <UserCheck size={20} />, bg: 'bg-emerald-50 dark:bg-emerald-500/10', fg: 'text-emerald-600' },
           { label: 'Picked Up (Completed)', value: completedToday.length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
         ].map(kpi => (
           <motion.div key={kpi.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
@@ -305,7 +305,7 @@ export default function PickupOpsPage() {
           ].map(tab => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)}
               className={`flex-1 md:flex-none whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                activeTab === tab.id ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-sm' : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:text-white dark:hover:text-white'
+                activeTab === tab.id ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-sm' : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
               }`}>
               {tab.icon} {tab.label}
             </button>
@@ -338,14 +338,14 @@ export default function PickupOpsPage() {
             <button
               onClick={() => setViewMode('table')}
               title="Table View"
-              className={`p-1.5 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:text-white dark:hover:text-white'}`}
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'}`}
             >
               <List size={16} />
             </button>
             <button
               onClick={() => setViewMode('cards')}
               title="Run Sheet Cards"
-              className={`p-1.5 rounded-lg transition-all ${viewMode === 'cards' ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:text-white dark:hover:text-white'}`}
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'cards' ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'}`}
             >
               <LayoutGrid size={16} />
             </button>
@@ -353,7 +353,7 @@ export default function PickupOpsPage() {
 
           <button onClick={fetchShipments} disabled={loading}
             title="Refresh"
-            className="p-2 border border-gray-300 dark:border-white/15 rounded-xl text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:text-white dark:hover:text-white disabled:opacity-50">
+            className="p-2 border border-gray-300 dark:border-white/15 rounded-xl text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
@@ -374,11 +374,11 @@ export default function PickupOpsPage() {
               className="premium-bezel p-5 hover: transition-shadow flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3 mb-3">
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 font-mono">
+                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-500/30 font-mono">
                     {getIdentifier(s)}
                   </span>
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                    s.status === 'booked' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800'
+                    s.status === 'booked' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800 dark:text-emerald-300'
                   }`}>{s.status === 'booked' ? 'Booked (Needs Rider)' : 'Pickup Scheduled'}</span>
                 </div>
                 <div className="space-y-2 text-xs">
@@ -393,11 +393,11 @@ export default function PickupOpsPage() {
                     <MapPin size={13} className="text-gray-400 dark:text-slate-500 shrink-0" />
                     <span className="font-semibold text-gray-700 dark:text-slate-300">{getOriginText(s)}</span>
                     <span className="text-gray-400 dark:text-slate-500">→</span>
-                    <span className="font-semibold text-emerald-800">{getDestinationText(s)}</span>
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">{getDestinationText(s)}</span>
                   </div>
                   <div className="flex justify-between text-gray-500 dark:text-slate-400 pt-2 border-t border-dashed border-gray-200 dark:border-white/10 text-[11px]">
                     <span>Weight: <strong className="text-gray-800 dark:text-white">{getWeightText(s)} kg</strong></span>
-                    <span>Rider: <strong className="text-emerald-800 font-bold">{s.assigned_rider_name || 'Unassigned'}</strong></span>
+                    <span>Rider: <strong className="text-emerald-800 dark:text-emerald-300 font-bold">{s.assigned_rider_name || 'Unassigned'}</strong></span>
                   </div>
                 </div>
               </div>
@@ -448,7 +448,7 @@ export default function PickupOpsPage() {
                       pickup_date: s.pickup_date,
                       pickup_slot: s.pickup_slot,
                     })}
-                    className="flex-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-emerald-200 shadow-xs cursor-pointer"
+                    className="flex-1 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-emerald-200 dark:border-emerald-500/30 shadow-xs cursor-pointer"
                   >
                     <RefreshCw size={13} />
                     Reassign Executive
@@ -485,7 +485,7 @@ export default function PickupOpsPage() {
                 <button
                   onClick={handleBulkMarkPickedUp}
                   disabled={bulkUpdating}
-                  className="bg-white/15 dark:bg-white/10 hover:bg-white/25 dark:bg-white/10 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
+                  className="bg-white/15 hover:bg-white/25 dark:bg-white/10 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
                 >
                   {bulkUpdating ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
                   Mark Picked Up
@@ -521,17 +521,17 @@ export default function PickupOpsPage() {
                 {filteredShipments.map(s => {
                   const isAssigned = isShipmentAssigned(s);
                   return (
-                    <tr key={s.id} className={`hover:bg-gray-50 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5/80 transition-colors ${selectedIds.has(s.id) ? 'bg-[var(--brand-light)]' : ''}`}>
+                    <tr key={s.id} className={`hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${selectedIds.has(s.id) ? 'bg-[var(--brand-light)]' : ''}`}>
                       <td className="px-4 py-3">
                         <input type="checkbox" checked={selectedIds.has(s.id)} onChange={() => toggleSelected(s.id)} aria-label={`Select ${getIdentifier(s)}`} />
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold text-emerald-800">{getIdentifier(s)}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-emerald-800 dark:text-emerald-300">{getIdentifier(s)}</td>
                       <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white">
                         <div>{s.sender_name}</div>
                         {s.sender_phone && <div className="text-[11px] text-gray-400 dark:text-slate-500 font-normal">{s.sender_phone}</div>}
                       </td>
                       <td className="px-4 py-3 font-medium text-gray-700 dark:text-slate-300">{getOriginText(s)} → {getDestinationText(s)}</td>
-                      <td className="px-4 py-3 font-medium text-emerald-900">
+                      <td className="px-4 py-3 font-medium text-emerald-900 dark:text-emerald-300">
                         {s.assigned_rider_name ? (
                           <button
                             onClick={() => setAssigningShipment({
@@ -543,7 +543,7 @@ export default function PickupOpsPage() {
                               receiver_country: getDestinationText(s),
                               status: s.status,
                             })}
-                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold border border-emerald-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className="bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 rounded-md font-bold border border-emerald-200 dark:border-emerald-500/30 inline-flex items-center gap-1 cursor-pointer transition-colors"
                             title="Click to reassign rider"
                           >
                             <UserCheck size={12} /> {s.assigned_rider_name}
@@ -559,7 +559,7 @@ export default function PickupOpsPage() {
                               receiver_country: getDestinationText(s),
                               status: s.status,
                             })}
-                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold border border-emerald-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className="bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 rounded-md font-bold border border-emerald-200 dark:border-emerald-500/30 inline-flex items-center gap-1 cursor-pointer transition-colors"
                             title="Click to reassign rider"
                           >
                             <UserCheck size={12} /> Rider Assigned
@@ -584,7 +584,7 @@ export default function PickupOpsPage() {
                       <td className="px-4 py-3">
                         <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
                           s.status === 'booked' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-hover)]' :
-                          'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                          'bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30'
                         }`}>
                           {s.status === 'booked' ? 'Booked (Unassigned)' : 'Pickup Scheduled'}
                         </span>
@@ -597,7 +597,7 @@ export default function PickupOpsPage() {
                                 onClick={() => handleAutoAssign(s.id)}
                                 disabled={autoAssigningId === s.id}
                                 title="Auto-assign rider"
-                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[11px] font-bold border border-amber-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                className="px-2 py-1 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 text-amber-800 dark:text-amber-300 rounded-lg text-[11px] font-bold border border-amber-200 dark:border-amber-500/30 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                               >
                                 <Zap size={11} /> Auto
                               </button>
@@ -627,7 +627,7 @@ export default function PickupOpsPage() {
                                 receiver_country: getDestinationText(s),
                                 status: s.status,
                               })}
-                              className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold border border-emerald-200 inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 rounded-lg text-[11px] font-bold border border-emerald-200 dark:border-emerald-500/30 inline-flex items-center gap-1 cursor-pointer"
                               title="Reassign pickup executive"
                             >
                               <RefreshCw size={11} /> Reassign

@@ -117,7 +117,7 @@ export function TaskFormDialog({
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-red-50 p-3 text-[13px] text-red-800 dark:bg-red-500/10 dark:text-red-300"
+            className="rounded-lg bg-red-50 dark:bg-red-500/10 p-3 text-[13px] text-red-800 dark:text-red-300"
           >
             {error}
           </p>

@@ -316,7 +316,7 @@ export default function LeadsSection({
       {success && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+          className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-800 dark:text-emerald-300"
         >
           <p>{success}</p>
           <button
@@ -332,7 +332,7 @@ export default function LeadsSection({
       {actionError && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 px-4 py-3 text-[13px] text-red-800 dark:bg-red-500/10 dark:text-red-300"
+          className="rounded-lg bg-red-50 dark:bg-red-500/10 px-4 py-3 text-[13px] text-red-800 dark:text-red-300"
         >
           {actionError}
         </p>

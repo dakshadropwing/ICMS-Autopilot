@@ -115,13 +115,13 @@ export default function DashboardSection() {
   );
 
   if (error) return (
-    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 max-w-2xl mx-auto mt-12 animate-in">
-      <div className="text-red-600 flex items-center space-x-2 font-bold">
+    <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl p-5 max-w-2xl mx-auto mt-12 animate-in">
+      <div className="text-red-600 dark:text-red-400 flex items-center space-x-2 font-bold">
         <AlertCircle size={20} /><span>{error}</span>
       </div>
       <button
         onClick={fetchDashboardData}
-        className="mt-4 btn-outline text-red-700 border-red-200 hover:bg-red-100"
+        className="mt-4 btn-outline text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30 hover:bg-red-100"
       >
         <RefreshCw size={14} /> Retry
       </button>
@@ -179,7 +179,7 @@ export default function DashboardSection() {
       sub: 'Click to show all',
       icon: Package,
       tint: 'stat-card--indigo',
-      iconBg: 'bg-indigo-50 text-indigo-600',
+      iconBg: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600',
       onClick: handleClearAllFilters,
       active: colFilters.status === '' && !activeFilterName,
     },
@@ -189,7 +189,7 @@ export default function DashboardSection() {
       sub: 'Booked, unassigned',
       icon: Clock,
       tint: 'stat-card--amber',
-      iconBg: 'bg-amber-50 text-amber-600',
+      iconBg: 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400',
       onClick: () => handleStatCardClick('pending', 'Pending'),
       active: colFilters.status === 'pending',
     },
@@ -199,7 +199,7 @@ export default function DashboardSection() {
       sub: 'Moving toward destination',
       icon: TrendingUp,
       tint: 'stat-card--sky',
-      iconBg: 'bg-sky-50 text-sky-600',
+      iconBg: 'bg-sky-50 dark:bg-sky-500/10 text-sky-600',
       onClick: () => handleStatCardClick('in_transit', 'In Transit'),
       active: colFilters.status === 'in_transit',
     },
@@ -209,7 +209,7 @@ export default function DashboardSection() {
       sub: 'Proof of delivery captured',
       icon: CheckCircle2,
       tint: 'stat-card--emerald',
-      iconBg: 'bg-emerald-50 text-emerald-600',
+      iconBg: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600',
       onClick: () => handleStatCardClick('delivered', 'Delivered'),
       active: colFilters.status === 'delivered' && activeFilterName === 'Delivered',
     },
@@ -222,7 +222,7 @@ export default function DashboardSection() {
       value: `₹${totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       sub: `₹${(overview?.monthly_revenue ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} this month`,
       icon: DollarSign,
-      iconCls: 'text-emerald-600 bg-emerald-50',
+      iconCls: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10',
       onClick: () => handleStatCardClick('delivered', 'Delivered'),
       active: colFilters.status === 'delivered' && activeFilterName === 'Delivered',
     },
@@ -231,7 +231,7 @@ export default function DashboardSection() {
       value: pickedUp,
       sub: 'Collected, awaiting transit',
       icon: PackageCheck,
-      iconCls: 'text-indigo-600 bg-indigo-50',
+      iconCls: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-500/10',
       onClick: () => handleStatCardClick('picked_up', 'Picked Up'),
       active: colFilters.status === 'picked_up',
     },
@@ -240,7 +240,7 @@ export default function DashboardSection() {
       value: cancelled,
       sub: 'Voided or refunded',
       icon: XCircle,
-      iconCls: 'text-rose-600 bg-rose-50',
+      iconCls: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10',
       onClick: () => handleStatCardClick('cancelled', 'Cancelled'),
       active: colFilters.status === 'cancelled',
     },
@@ -547,7 +547,7 @@ export default function DashboardSection() {
             {activeFilterCount > 0 && (
               <button
                 onClick={handleClearAllFilters}
-                className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline cursor-pointer"
+                className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 underline cursor-pointer"
               >
                 Clear All Filters
               </button>

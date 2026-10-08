@@ -183,7 +183,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
             </div>
 
             {error && (
-              <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+              <div className="p-2.5 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-1.5">
                 <ShieldAlert size={14} className="mt-0.5 flex-shrink-0" />
                 <span>{error}</span>
               </div>

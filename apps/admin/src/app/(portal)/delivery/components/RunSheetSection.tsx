@@ -148,7 +148,7 @@ function JobCard({
               </span>
               <StatusPill status={job.status} />
               {job.is_pickup_otp_verified && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                   <CheckCircle2 size={10} /> Handover OK
                 </span>
               )}

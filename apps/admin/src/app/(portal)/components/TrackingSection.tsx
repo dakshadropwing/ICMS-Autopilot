@@ -123,7 +123,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
       {msg && (
         <div className={`p-4 rounded-xl text-xs font-bold ${
-          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-500/30'
         }`}>
           {msg.text}
         </div>
@@ -174,7 +174,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         isCur
                           ? 'border-[var(--brand-hover)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
-                          ? 'border-emerald-200 bg-emerald-50 text-gray-800 dark:text-white font-semibold'
+                          ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-gray-800 dark:text-white font-semibold'
                           : 'border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)] text-gray-400 dark:text-slate-500 opacity-50'
                       }`}
                     >
@@ -255,7 +255,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">Record Tracking Milestone</h3>
                 <p className="text-xs text-gray-500 dark:text-slate-400 font-mono mt-0.5">{shipment.booking_number}</p>
               </div>
-              <button onClick={() => setShowAddModal(false)} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:text-slate-400 dark:hover:text-slate-400 dark:hover:text-slate-300 p-1">
+              <button onClick={() => setShowAddModal(false)} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 p-1">
                 <X size={18} />
               </button>
             </div>
@@ -305,7 +305,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5 cursor-pointer"
+                  className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>

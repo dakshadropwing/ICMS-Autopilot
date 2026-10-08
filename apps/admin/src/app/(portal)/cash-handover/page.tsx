@@ -118,7 +118,7 @@ export default function CashHandoverPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="stat-card stat-card--rose">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 rounded-xl"><Clock size={20} /></div>
+            <div className="p-3 bg-rose-100 text-rose-600 dark:text-rose-400 rounded-xl"><Clock size={20} /></div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">In My Hand</p>
               <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.pendingAmount.toLocaleString('en-IN')}</h3>
@@ -129,7 +129,7 @@ export default function CashHandoverPage() {
 
         <div className="stat-card stat-card--amber">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Send size={20} /></div>
+            <div className="p-3 bg-amber-100 text-amber-600 dark:text-amber-400 rounded-xl"><Send size={20} /></div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Handed Over, Unreconciled</p>
               <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.handedOverAmount.toLocaleString('en-IN')}</h3>
@@ -157,7 +157,7 @@ export default function CashHandoverPage() {
             <select
               value={hubManagerId}
               onChange={(e) => setHubManagerId(e.target.value)}
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5/50 dark:bg-white/5"
+              className="w-full px-3 py-2.5 border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5"
             >
               <option value="">Select a hub manager...</option>
               {hubManagers.map((m) => (
@@ -172,7 +172,7 @@ export default function CashHandoverPage() {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. handed over at hub counter"
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5/50 dark:bg-white/5"
+              className="w-full px-3 py-2.5 border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5"
             />
           </div>
           <button
@@ -209,7 +209,7 @@ export default function CashHandoverPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
                   <th className="py-3 px-4 w-10">
                     <input
                       type="checkbox"
@@ -228,7 +228,7 @@ export default function CashHandoverPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                 {transactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={t.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
                     <td className="py-3.5 px-4">
                       <input
                         type="checkbox"
@@ -246,15 +246,15 @@ export default function CashHandoverPage() {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_reconciled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 size={10} /> RECONCILED
                         </span>
                       ) : t.is_handed_over ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:text-amber-300">
                           <Send size={10} /> HANDED OVER
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 dark:text-rose-300">
                           <Clock size={10} /> WITH ME
                         </span>
                       )}

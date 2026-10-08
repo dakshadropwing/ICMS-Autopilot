@@ -106,7 +106,7 @@ export default function PortalModal({
           className={`crm-smooth premium-bezel relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/5">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
               {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
@@ -115,7 +115,7 @@ export default function PortalModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700:text-white hover:bg-slate-100/10 dark:hover:bg-white transition-colors cursor-pointer"
                 aria-label="Close modal"
               >
                 <X size={16} />

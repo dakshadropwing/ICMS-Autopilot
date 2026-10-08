@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/finance', '/invoices', '/payments', '/vendor-bills', '/reports', '/incentives', '/wallet', '/cash-reconciliation', '/my-incentives', '/my-wallet', '/cash-handover', '/zz-quotes-qa'];
+const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/finance', '/invoices', '/payments', '/vendor-bills', '/reports', '/incentives', '/wallet', '/cash-reconciliation', '/my-incentives', '/my-wallet', '/cash-handover', '/zz-quotes-qa', '/analytics', '/pricing', '/master/senders', '/master/receivers', '/customers', '/staff', '/kyc', '/blog', '/coupons', '/support', '/live-support', '/settings'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -805,7 +805,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <div className="premium-bezel fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
                   <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                     <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
+                      Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:text-rose-300 text-[10px] font-bold">{unreadCount}</span>}
                     </span>
                     {unreadCount > 0 && (
                       <button

@@ -23,7 +23,7 @@ function Banner({ feedback }: { feedback: Feedback }) {
       className={`flex items-start gap-2 px-4 py-3 rounded-xl text-sm font-semibold border ${
         ok
           ? 'bg-green-50 text-green-800 border-green-200'
-          : 'bg-red-50 text-red-700 border-red-200'
+          : 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30'
       }`}
     >
       {ok ? (
@@ -43,7 +43,7 @@ const TABS = [
 ];
 
 const inputCls =
-  'w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] focus:border-[var(--brand-hover)] outline-none transition-shadow text-sm';
+  'w-full px-4 py-3 border border-gray-200 dark:border-white/10 rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] focus:border-[var(--brand-hover)] outline-none transition-shadow text-sm';
 
 interface SessionItem {
   id: string;
@@ -211,7 +211,7 @@ export default function SettingsSection() {
   }, [passwordCriteria, password.new]);
 
   const passwordStrengthLabel = useMemo(() => {
-    if (passwordStrengthScore === 0) return { label: 'Empty', color: 'bg-gray-200 text-gray-500' };
+    if (passwordStrengthScore === 0) return { label: 'Empty', color: 'bg-gray-200 dark:bg-white/10 text-gray-500 dark:text-slate-400' };
     if (passwordStrengthScore <= 2) return { label: 'Weak', color: 'bg-red-500 text-white' };
     if (passwordStrengthScore === 3 || passwordStrengthScore === 4) return { label: 'Good', color: 'bg-amber-500 text-white' };
     return { label: 'Very Strong', color: 'bg-emerald-600 text-white' };
@@ -304,7 +304,7 @@ export default function SettingsSection() {
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer ${
                 activeTab === t.id
                   ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] shadow-sm'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  : 'text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-white/5'
               }`}
             >
               {t.icon} {t.label}
@@ -325,35 +325,35 @@ export default function SettingsSection() {
                       <ShieldCheck className="text-emerald-400" size={24} />
                       <h3 className="text-xl font-extrabold text-white">Security Health: Strong (94%)</h3>
                     </div>
-                    <p className="text-xs text-slate-300 max-w-xl">
+                    <p className="text-xs text-slate-300 dark:text-slate-400 max-w-xl">
                       Your administrator account is shielded with 2-Factor Authentication, active session protection, and strong credential hygiene.
                     </p>
                   </div>
                   <div className="premium-bezel flex items-center gap-3 /10 px-4 py-2.5 shrink-0">
                     <UserCheck className="text-emerald-400" size={20} />
                     <div className="text-left">
-                      <div className="text-[10px] uppercase font-bold text-slate-300">Signed In As</div>
+                      <div className="text-[10px] uppercase font-bold text-slate-300 dark:text-slate-400">Signed In As</div>
                       <div className="text-xs font-bold text-white truncate max-w-[160px]">{user?.email || 'admin@uniex.in'}</div>
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-center">
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-white dark:bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-emerald-400">Enabled</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">2-Factor Auth</div>
+                    <div className="text-[11px] text-slate-300 dark:text-slate-400 mt-0.5">2-Factor Auth</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-white dark:bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-white">{sessions.length} Active</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">Connected Devices</div>
+                    <div className="text-[11px] text-slate-300 dark:text-slate-400 mt-0.5">Connected Devices</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-white dark:bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-white">14 Days Ago</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">Password Changed</div>
+                    <div className="text-[11px] text-slate-300 dark:text-slate-400 mt-0.5">Password Changed</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3">
+                  <div className="bg-white dark:bg-[var(--bg-card)]/5 rounded-xl p-3">
                     <div className="text-base font-black text-emerald-400">0 Alerts</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">Threat Warnings</div>
+                    <div className="text-[11px] text-slate-300 dark:text-slate-400 mt-0.5">Threat Warnings</div>
                   </div>
                 </div>
               </div>
@@ -362,11 +362,11 @@ export default function SettingsSection() {
               <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <Lock size={18} className="text-[var(--brand-hover)]" />
                       Update Admin Password
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                       Ensure your password uses a high-entropy passphrase to secure administrative permissions.
                     </p>
                   </div>
@@ -376,7 +376,7 @@ export default function SettingsSection() {
                   <Banner feedback={passwordMsg} />
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
                       Current Password *
                     </label>
                     <div className="relative">
@@ -392,7 +392,7 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowCurrentPw(!showCurrentPw)}
-                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3.5 top-3.5 text-gray-400 dark:text-slate-500 hover:text-gray-600"
                       >
                         {showCurrentPw ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -400,7 +400,7 @@ export default function SettingsSection() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
                       New Password *
                     </label>
                     <div className="relative">
@@ -416,7 +416,7 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowNewPw(!showNewPw)}
-                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3.5 top-3.5 text-gray-400 dark:text-slate-500 hover:text-gray-600"
                       >
                         {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -424,14 +424,14 @@ export default function SettingsSection() {
 
                     {/* Real-time Password Strength Meter */}
                     {password.new.length > 0 && (
-                      <div className="mt-3 p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5">
+                      <div className="mt-3 p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10 space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-gray-600">Password Strength</span>
+                          <span className="text-xs font-semibold text-gray-600 dark:text-slate-400">Password Strength</span>
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${passwordStrengthLabel.color}`}>
                             {passwordStrengthLabel.label}
                           </span>
                         </div>
-                        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden flex gap-1">
+                        <div className="w-full bg-gray-200 dark:bg-white/10 h-1.5 rounded-full overflow-hidden flex gap-1">
                           {[1, 2, 3, 4, 5].map((step) => (
                             <div
                               key={step}
@@ -442,27 +442,27 @@ export default function SettingsSection() {
                                     : passwordStrengthScore <= 4
                                     ? 'bg-amber-500'
                                     : 'bg-emerald-600'
-                                  : 'bg-gray-200'
+                                  : 'bg-gray-200 dark:bg-white/10'
                               }`}
                             />
                           ))}
                         </div>
 
                         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] pt-1">
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.length ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.length ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.length ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-slate-500'}`}>
+                            {passwordCriteria.length ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 dark:border-white/15 inline-block" />}
                             8+ characters
                           </div>
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.uppercase ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.uppercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.uppercase ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-slate-500'}`}>
+                            {passwordCriteria.uppercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 dark:border-white/15 inline-block" />}
                             Uppercase letter (A-Z)
                           </div>
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.lowercase ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.lowercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.lowercase ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-slate-500'}`}>
+                            {passwordCriteria.lowercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 dark:border-white/15 inline-block" />}
                             Lowercase letter (a-z)
                           </div>
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.number ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.number ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.number ? 'text-emerald-600 font-semibold' : 'text-gray-400 dark:text-slate-500'}`}>
+                            {passwordCriteria.number ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 dark:border-white/15 inline-block" />}
                             At least one number (0-9)
                           </div>
                         </div>
@@ -471,7 +471,7 @@ export default function SettingsSection() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
                       Confirm New Password *
                     </label>
                     <div className="relative">
@@ -487,7 +487,7 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPw(!showConfirmPw)}
-                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3.5 top-3.5 text-gray-400 dark:text-slate-500 hover:text-gray-600"
                       >
                         {showConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -515,27 +515,27 @@ export default function SettingsSection() {
               <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <Smartphone size={18} className="text-[var(--brand-hover)]" />
                       Two-Factor Authentication (2FA)
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                       Add an extra layer of defense using time-based one-time password (TOTP) authenticators.
                     </p>
                   </div>
-                  <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
+                  <span className="px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
                     <CheckCircle2 size={13} /> Active & Enforced
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-col justify-between">
+                  <div className="p-4 border border-gray-200 dark:border-white/10 rounded-xl bg-gray-50 dark:bg-white/5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Smartphone size={16} className="text-gray-700" />
-                        <span className="font-bold text-sm text-gray-900">Authenticator App</span>
+                        <Smartphone size={16} className="text-gray-700 dark:text-slate-300" />
+                        <span className="font-bold text-sm text-gray-900 dark:text-white">Authenticator App</span>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                         Google Authenticator, Microsoft Authenticator, or 1Password.
                       </p>
                     </div>
@@ -543,20 +543,20 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShow2FAModal(true)}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-lg text-xs font-bold text-gray-700 dark:text-slate-300 shadow-sm transition-colors cursor-pointer"
                       >
                         Reconfigure App
                       </button>
                     </div>
                   </div>
 
-                  <div className="p-4 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-col justify-between">
+                  <div className="p-4 border border-gray-200 dark:border-white/10 rounded-xl bg-gray-50 dark:bg-white/5 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Key size={16} className="text-gray-700" />
-                        <span className="font-bold text-sm text-gray-900">Backup Emergency Codes</span>
+                        <Key size={16} className="text-gray-700 dark:text-slate-300" />
+                        <span className="font-bold text-sm text-gray-900 dark:text-white">Backup Emergency Codes</span>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                         8 single-use recovery keys available if you lose phone access.
                       </p>
                     </div>
@@ -564,7 +564,7 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowBackupCodesModal(true)}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-lg text-xs font-bold text-gray-700 dark:text-slate-300 shadow-sm transition-colors cursor-pointer"
                       >
                         View Backup Keys
                       </button>
@@ -577,11 +577,11 @@ export default function SettingsSection() {
               <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <ShieldAlert size={18} className="text-[var(--brand-hover)]" />
                       Session & Policy Controls
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                       Configure automated inactivity lockouts, login notifications, and IP restrictions.
                     </p>
                   </div>
@@ -589,11 +589,11 @@ export default function SettingsSection() {
 
                 <Banner feedback={securityPrefsMsg} />
 
-                <div className="space-y-4 divide-y divide-gray-100">
+                <div className="space-y-4 divide-y divide-gray-100 dark:divide-white/10">
                   <div className="flex items-center justify-between pt-3">
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Auto Session Inactivity Lock</div>
-                      <div className="text-xs text-gray-500 mt-0.5">Automatically log out portal session after 30 minutes of idle time.</div>
+                      <div className="text-xs font-bold text-gray-900 dark:text-white">Auto Session Inactivity Lock</div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Automatically log out portal session after 30 minutes of idle time.</div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                       <input
@@ -602,14 +602,14 @@ export default function SettingsSection() {
                         checked={sessionTimeout}
                         onChange={(e) => setSessionTimeout(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 dark:bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
 
                   <div className="flex items-center justify-between pt-3">
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Suspicious Login Email Alerts</div>
-                      <div className="text-xs text-gray-500 mt-0.5">Send high-priority email alerts when a login occurs from an unrecognised device or geolocation.</div>
+                      <div className="text-xs font-bold text-gray-900 dark:text-white">Suspicious Login Email Alerts</div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Send high-priority email alerts when a login occurs from an unrecognised device or geolocation.</div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                       <input
@@ -618,14 +618,14 @@ export default function SettingsSection() {
                         checked={suspiciousAlerts}
                         onChange={(e) => setSuspiciousAlerts(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 dark:bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
 
                   <div className="flex items-center justify-between pt-3">
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Single Active Device Enforcement</div>
-                      <div className="text-xs text-gray-500 mt-0.5">Terminate all previous sessions automatically whenever a new login succeeds.</div>
+                      <div className="text-xs font-bold text-gray-900 dark:text-white">Single Active Device Enforcement</div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Terminate all previous sessions automatically whenever a new login succeeds.</div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                       <input
@@ -634,7 +634,7 @@ export default function SettingsSection() {
                         checked={strictIpCheck}
                         onChange={(e) => setStrictIpCheck(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 dark:bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
                 </div>
@@ -659,18 +659,18 @@ export default function SettingsSection() {
               <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <Laptop size={18} className="text-[var(--brand-hover)]" />
                       Active Devices & Sessions
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                       Devices currently authorized with an active JWT token to access this admin portal.
                     </p>
                   </div>
                   {sessions.length > 1 && (
                     <button
                       onClick={handleRevokeAllOtherSessions}
-                      className="px-3.5 py-1.5 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                      className="px-3.5 py-1.5 border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 text-red-700 dark:text-red-300 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                     >
                       <LogOut size={13} /> Log Out Other Devices
                     </button>
@@ -684,38 +684,38 @@ export default function SettingsSection() {
                       className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                         sess.isCurrent
                           ? 'bg-[var(--brand-light)]/30 border-[var(--brand-hover)]'
-                          : 'bg-gray-50/50 border-gray-200'
+                          : 'bg-gray-50 dark:bg-white/5 border-gray-200 dark:border-white/10'
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className={`premium-bezel p-2.5 ${sess.isCurrent ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' : ' text-gray-600'}`}>
+                        <div className={`premium-bezel p-2.5 ${sess.isCurrent ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' : ' text-gray-600 dark:text-slate-400'}`}>
                           {sess.device.includes('iPhone') ? <Smartphone size={18} /> : <Laptop size={18} />}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-gray-900">{sess.device}</span>
+                            <span className="text-xs font-bold text-gray-900 dark:text-white">{sess.device}</span>
                             {sess.isCurrent && (
-                              <span className="px-2 py-0.2 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-extrabold">
+                              <span className="px-2 py-0.2 bg-emerald-100 text-emerald-800 dark:text-emerald-300 rounded-full text-[10px] font-extrabold">
                                 This Device
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                          <div className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                             <span>{sess.browser} ({sess.os})</span>
                             <span>·</span>
                             <span>{sess.location}</span>
                             <span>·</span>
-                            <span className="font-mono text-gray-600">{sess.ip}</span>
+                            <span className="font-mono text-gray-600 dark:text-slate-400">{sess.ip}</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
-                        <span className="text-[11px] font-semibold text-gray-500">{sess.lastActive}</span>
+                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-white/10">
+                        <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400">{sess.lastActive}</span>
                         {!sess.isCurrent && (
                           <button
                             onClick={() => handleRevokeSession(sess.id)}
-                            className="px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                           >
                             Revoke
                           </button>
@@ -730,11 +730,11 @@ export default function SettingsSection() {
               <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <Clock size={18} className="text-[var(--brand-hover)]" />
                       Recent Security Events Log
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                       Immutable record of recent sign-ins, credential checks, and administrative authorizations.
                     </p>
                   </div>
@@ -743,7 +743,7 @@ export default function SettingsSection() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-gray-50 text-gray-500 uppercase font-bold tracking-wider border-b border-gray-200 text-[10px]">
+                      <tr className="bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-slate-400 uppercase font-bold tracking-wider border-b border-gray-200 dark:border-white/10 text-[10px]">
                         <th className="px-4 py-3">Event Type</th>
                         <th className="px-4 py-3">IP Address</th>
                         <th className="px-4 py-3">Location & Device</th>
@@ -751,10 +751,10 @@ export default function SettingsSection() {
                         <th className="px-4 py-3 text-right">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                       {securityLogs.map((log) => (
-                        <tr key={log.id} className="hover:bg-gray-50/50">
-                          <td className="px-4 py-3 font-semibold text-gray-900 flex items-center gap-2">
+                        <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-white/5/50">
+                          <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                             {log.status === 'success' ? (
                               <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
                             ) : (
@@ -762,16 +762,16 @@ export default function SettingsSection() {
                             )}
                             {log.event}
                           </td>
-                          <td className="px-4 py-3 font-mono text-gray-600">{log.ip}</td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {log.location} · <span className="text-gray-400">{log.device}</span>
+                          <td className="px-4 py-3 font-mono text-gray-600 dark:text-slate-400">{log.ip}</td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-slate-400">
+                            {log.location} · <span className="text-gray-400 dark:text-slate-500">{log.device}</span>
                           </td>
-                          <td className="px-4 py-3 text-gray-500">{log.timestamp}</td>
+                          <td className="px-4 py-3 text-gray-500 dark:text-slate-400">{log.timestamp}</td>
                           <td className="px-4 py-3 text-right">
                             <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] uppercase ${
                               log.status === 'success'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-red-50 text-red-700 border border-red-200'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
+                                : 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30'
                             }`}>
                               {log.status}
                             </span>
@@ -788,15 +788,15 @@ export default function SettingsSection() {
 
           {activeTab === 'notifications' && (
             <div className="premium-bezel p-8 space-y-6">
-              <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white border-b pb-4">
                 Notification Preferences
               </h3>
               <div className="space-y-6 max-w-2xl">
                 <Banner feedback={prefsMsg} />
                 <div className="flex items-center justify-between gap-6">
                   <div>
-                    <div className="font-bold text-gray-900 text-sm">Shipment tracking alerts</div>
-                    <div className="text-xs text-gray-500 mt-1">
+                    <div className="font-bold text-gray-900 dark:text-white text-sm">Shipment tracking alerts</div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                       Email me when a shipment I am associated with changes status or enters transit exceptions.
                     </div>
                   </div>
@@ -807,7 +807,7 @@ export default function SettingsSection() {
                       checked={trackingAlerts}
                       onChange={(e) => setTrackingAlerts(e.target.checked)}
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                    <div className="w-11 h-6 bg-gray-200 dark:bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                   </label>
                 </div>
               </div>
@@ -830,7 +830,7 @@ export default function SettingsSection() {
 
           {activeTab === 'api' && (
             <div className="premium-bezel p-8 space-y-6">
-              <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white border-b pb-4">
                 API & Developer Integrations
               </h3>
               <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light)] border border-[var(--brand-hover)] rounded-xl">
@@ -850,19 +850,19 @@ export default function SettingsSection() {
       {/* 2FA Reconfiguration Modal */}
       {show2FAModal && (
         <PortalModal onClose={() => setShow2FAModal(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
               <div className="w-12 h-12 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center mx-auto">
                 <Smartphone size={24} />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Setup Authenticator App</h3>
-              <p className="text-xs text-gray-500">Scan this QR code with your authenticator application</p>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Setup Authenticator App</h3>
+              <p className="text-xs text-gray-500 dark:text-slate-400">Scan this QR code with your authenticator application</p>
             </div>
 
-            <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col items-center justify-center space-y-3">
-              <div className="w-36 h-36 bg-white border border-gray-200 rounded-lg p-2 flex items-center justify-center shadow-inner">
+            <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10 flex flex-col items-center justify-center space-y-3">
+              <div className="w-36 h-36 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-lg p-2 flex items-center justify-center shadow-inner">
                 {/* SVG QR Code Pattern */}
-                <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900 fill-current">
+                <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900 dark:text-white fill-current">
                   <rect x="10" y="10" width="25" height="25" fill="black" />
                   <rect x="15" y="15" width="15" height="15" fill="white" />
                   <rect x="18" y="18" width="9" height="9" fill="black" />
@@ -882,20 +882,20 @@ export default function SettingsSection() {
                 </svg>
               </div>
               <div className="text-center">
-                <div className="text-[10px] text-gray-400 uppercase font-bold">Manual Key</div>
-                <code className="text-xs font-mono font-bold text-gray-800 bg-white px-2 py-0.5 rounded border">
+                <div className="text-[10px] text-gray-400 dark:text-slate-500 uppercase font-bold">Manual Key</div>
+                <code className="text-xs font-mono font-bold text-gray-800 bg-white dark:bg-[var(--bg-card)] px-2 py-0.5 rounded border">
                   UNIEX-ADM7-992K-410Z
                 </code>
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-gray-700">Enter 6-Digit Code to Verify</label>
+              <label className="block text-xs font-bold text-gray-700 dark:text-slate-300">Enter 6-Digit Code to Verify</label>
               <input
                 type="text"
                 maxLength={6}
                 placeholder="123456"
-                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none"
+                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-gray-300 dark:border-white/15 rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none"
               />
             </div>
 
@@ -903,7 +903,7 @@ export default function SettingsSection() {
               <button
                 type="button"
                 onClick={() => setShow2FAModal(false)}
-                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+                className="flex-1 py-2.5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 rounded-xl text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
               >
                 Cancel
               </button>
@@ -922,18 +922,18 @@ export default function SettingsSection() {
       {/* Backup Codes Modal */}
       {showBackupCodesModal && (
         <PortalModal onClose={() => setShowBackupCodesModal(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
                 <Key size={24} />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Emergency Backup Codes</h3>
-              <p className="text-xs text-gray-500">Store these single-use codes safely in a secure password manager.</p>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Emergency Backup Codes</h3>
+              <p className="text-xs text-gray-500 dark:text-slate-400">Store these single-use codes safely in a secure password manager.</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-200 font-mono text-xs font-bold text-gray-800 text-center">
+            <div className="grid grid-cols-2 gap-2 bg-gray-50 dark:bg-white/5 p-4 rounded-xl border border-gray-200 dark:border-white/10 font-mono text-xs font-bold text-gray-800 text-center">
               {backupCodes.map((code, idx) => (
-                <div key={idx} className="bg-white p-2 rounded border border-gray-200 shadow-2xs">
+                <div key={idx} className="bg-white dark:bg-[var(--bg-card)] p-2 rounded border border-gray-200 dark:border-white/10 shadow-2xs">
                   {code}
                 </div>
               ))}
@@ -953,7 +953,7 @@ export default function SettingsSection() {
               <button
                 type="button"
                 onClick={() => setShowBackupCodesModal(false)}
-                className="w-full py-2 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+                className="w-full py-2 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 rounded-xl text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
               >
                 Close
               </button>

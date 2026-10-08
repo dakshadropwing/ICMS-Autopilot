@@ -463,7 +463,7 @@ function CreateBookingInner() {
             The booking has been registered in the system with immediate AWB reservation.
           </p>
 
-          <div className="bg-gray-50 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 rounded-2xl p-5 mb-8 flex items-center justify-between">
+          <div className="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-5 mb-8 flex items-center justify-between">
             <div className="text-left">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 dark:text-slate-500">Booking Reference</span>
               <div className="text-xl font-mono font-black text-[var(--brand-primary)]">{bookingSuccess}</div>
@@ -519,8 +519,8 @@ function CreateBookingInner() {
 
       {/* Validation Error Alert */}
       {validationError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-xs flex items-center gap-2.5 animate-in fade-in">
-          <AlertCircle size={16} className="shrink-0 text-red-600" />
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-xs flex items-center gap-2.5 animate-in fade-in">
+          <AlertCircle size={16} className="shrink-0 text-red-600 dark:text-red-400" />
           <span>{validationError}</span>
         </div>
       )}
@@ -535,7 +535,7 @@ function CreateBookingInner() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
                     1
                   </div>
                   <div>
@@ -545,7 +545,7 @@ function CreateBookingInner() {
                     <p className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">Pickup Origin (India)</p>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-md">
                   India (IN)
                 </span>
               </div>
@@ -565,7 +565,7 @@ function CreateBookingInner() {
                       fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
+                  {fieldErrors.sender_name && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.sender_name}</p>}
                 </div>
 
                 <div>
@@ -582,7 +582,7 @@ function CreateBookingInner() {
                       fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
+                  {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.sender_phone}</p>}
                 </div>
 
                 <div>
@@ -598,7 +598,7 @@ function CreateBookingInner() {
                       fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
+                  {fieldErrors.sender_email && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.sender_email}</p>}
                 </div>
 
                 <div>
@@ -634,8 +634,8 @@ function CreateBookingInner() {
                       </span>
                     )}
                   </div>
-                  {pincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{pincodeError}</p>}
-                  {pincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
+                  {pincodeError && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{pincodeError}</p>}
+                  {pincodeSuccess && <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -653,7 +653,7 @@ function CreateBookingInner() {
                         fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`} 
                     />
-                    {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
+                    {fieldErrors.sender_city && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.sender_city}</p>}
                   </div>
 
                   <div>
@@ -672,7 +672,7 @@ function CreateBookingInner() {
                         <option key={st} value={st}>{st}</option>
                       ))}
                     </select>
-                    {fieldErrors.sender_state && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_state}</p>}
+                    {fieldErrors.sender_state && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.sender_state}</p>}
                   </div>
                 </div>
 
@@ -690,7 +690,7 @@ function CreateBookingInner() {
                       fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
+                  {fieldErrors.sender_address && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.sender_address}</p>}
                 </div>
               </div>
             </div>
@@ -703,7 +703,7 @@ function CreateBookingInner() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
                     2
                   </div>
                   <div>
@@ -713,7 +713,7 @@ function CreateBookingInner() {
                     <p className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">International Consignee</p>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-md">
                   Destination
                 </span>
               </div>
@@ -745,7 +745,7 @@ function CreateBookingInner() {
                       fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
+                  {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.receiver_name}</p>}
                 </div>
 
                 <div>
@@ -778,7 +778,7 @@ function CreateBookingInner() {
                       }`} 
                     />
                   </div>
-                  {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
+                  {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
                 </div>
 
                 <div>
@@ -794,7 +794,7 @@ function CreateBookingInner() {
                       fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
+                  {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.receiver_email}</p>}
                 </div>
 
                 <div>
@@ -820,9 +820,9 @@ function CreateBookingInner() {
                         : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
-                  {receiverPincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{receiverPincodeError}</p>}
-                  {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
+                  {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
+                  {receiverPincodeError && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{receiverPincodeError}</p>}
+                  {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -840,7 +840,7 @@ function CreateBookingInner() {
                         fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`} 
                     />
-                    {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
+                    {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.receiver_city}</p>}
                   </div>
 
                   <div>
@@ -871,7 +871,7 @@ function CreateBookingInner() {
                       fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
-                  {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
+                  {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.receiver_address}</p>}
                 </div>
               </div>
             </div>
@@ -884,7 +884,7 @@ function CreateBookingInner() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
                     3
                   </div>
                   <div>
@@ -894,7 +894,7 @@ function CreateBookingInner() {
                     <p className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">Weight, rates, and 1-click dispatch</p>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-md">
                   Live Rates
                 </span>
               </div>
@@ -930,7 +930,7 @@ function CreateBookingInner() {
                     fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                   }`} 
                 />
-                {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
+                {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{fieldErrors.actual_weight}</p>}
               </div>
 
               <div>
@@ -989,7 +989,7 @@ function CreateBookingInner() {
                     <span className="text-xs text-gray-500 dark:text-slate-400 font-semibold">Calculating real-time rates...</span>
                   </div>
                 ) : options.length === 0 ? (
-                  <div className="py-6 text-center bg-amber-50/60 rounded-xl border border-amber-100 text-amber-800 font-semibold text-xs px-3">
+                  <div className="py-6 text-center bg-amber-50 dark:bg-amber-500/10 rounded-xl border border-amber-100 text-amber-800 dark:text-amber-300 font-semibold text-xs px-3">
                     Enter destination & weight to fetch live carrier quotes.
                   </div>
                 ) : (
@@ -1014,7 +1014,7 @@ function CreateBookingInner() {
                                   {opt.service_name}
                                 </span>
                                 {opt.zone && (
-                                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
+                                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100 px-1.5 py-0.2 rounded">
                                     Z{opt.zone}
                                   </span>
                                 )}

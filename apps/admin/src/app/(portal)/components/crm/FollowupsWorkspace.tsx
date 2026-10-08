@@ -99,7 +99,7 @@ export function FollowupsSummary({
             className={cn(
               "self-start rounded-md px-2 py-1 text-xs font-medium",
               counts.overdue
-                ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                ? "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300"
                 : "bg-[var(--bg-hover)] text-[var(--text-subtle)]",
             )}
           >

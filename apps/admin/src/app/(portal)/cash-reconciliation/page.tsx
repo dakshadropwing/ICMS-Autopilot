@@ -111,7 +111,7 @@ export default function CashReconciliationPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="stat-card stat-card--rose">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 rounded-xl"><Clock size={20} /></div>
+            <div className="p-3 bg-rose-100 text-rose-600 dark:text-rose-400 rounded-xl"><Clock size={20} /></div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pending Reconciliation</p>
               <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.pendingAmount.toLocaleString('en-IN')}</h3>
@@ -122,7 +122,7 @@ export default function CashReconciliationPage() {
 
         <div className="stat-card stat-card--amber">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Truck size={20} /></div>
+            <div className="p-3 bg-amber-100 text-amber-600 dark:text-amber-400 rounded-xl"><Truck size={20} /></div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Handed Over, Unreconciled</p>
               <h3 className="text-2xl font-black text-slate-900 dark:text-white">{stats.handedCount}</h3>
@@ -156,7 +156,7 @@ export default function CashReconciliationPage() {
                 type="button"
                 onClick={() => setFilter(tab.id)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  filter === tab.id ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                  filter === tab.id ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200/10 dark:hover:bg-white'
                 }`}
               >
                 {tab.label}
@@ -194,7 +194,7 @@ export default function CashReconciliationPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
                   {canReconcile && (
                     <th className="py-3 px-4 w-10">
                       <input
@@ -216,7 +216,7 @@ export default function CashReconciliationPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                 {transactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={t.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
                     {canReconcile && (
                       <td className="py-3.5 px-4">
                         <input
@@ -239,11 +239,11 @@ export default function CashReconciliationPage() {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_reconciled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 size={10} /> DONE
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:text-amber-300">
                           <Clock size={10} /> PENDING
                         </span>
                       )}

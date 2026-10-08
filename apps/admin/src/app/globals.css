@@ -632,6 +632,9 @@ a { color: inherit; text-decoration: none; }
   color: var(--text-muted);
   background: #fafbfc;
 }
+[data-app-theme="dark"] .table-card__footer {
+  background: var(--bg-card);
+}
 
 /* ── Badge ─────────────────────────────────────────────────────────────── */
 .badge {

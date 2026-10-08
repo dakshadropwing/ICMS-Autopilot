@@ -20,9 +20,12 @@ import {
   MapPin,
   Loader2,
   CheckCircle2,
+  Users,
+  Boxes,
 } from 'lucide-react';
 import PortalModal from '../components/PortalModal';
 import { Button } from '@uniex/shared-ui';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 const CAN_MANAGE_HUBS = ['admin', 'superadmin'];
 
@@ -210,7 +213,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     <PortalModal onClose={onClose} title="New Hub" maxWidth="max-w-xl">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200 font-medium">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 text-sm border border-red-200 dark:border-red-500/30 font-medium">
             <AlertCircle size={14} /> {error}
           </div>
         )}
@@ -238,9 +241,9 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             <input
               className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono uppercase outline-none transition-colors ${
                 form.code && !isHubCodeComplete
-                  ? 'border-amber-400 bg-amber-50/30'
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/10'
                   : isHubCodeComplete
-                  ? 'border-emerald-500 bg-emerald-50/20'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
                   : 'border-slate-200 dark:border-white/10 focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.code ?? ''}
@@ -293,9 +296,9 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             <input
               className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono outline-none transition-colors ${
                 form.pincode && !isPincodeValid
-                  ? 'border-amber-400 bg-amber-50/30'
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/10'
                   : isPincodeValid
-                  ? 'border-emerald-500 bg-emerald-50/20'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
                   : 'border-slate-200 dark:border-white/10 focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.pincode ?? ''}
@@ -329,7 +332,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         </div>
 
         {pincodeMessage && (
-          <div className="flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1.5 rounded-lg border border-emerald-200">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30">
             <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
             <span>{pincodeMessage}</span>
           </div>
@@ -432,7 +435,7 @@ function MergeHubModal({
     <PortalModal onClose={onClose} title="Merge Hubs" maxWidth="max-w-md">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 text-sm">
             <AlertCircle size={14} /> {error}
           </div>
         )}
@@ -512,6 +515,10 @@ export default function HubsPage() {
     load();
   }, [load]);
 
+  const activeHubs = hubs.filter((h) => h.is_active).length;
+  const totalStaff = hubs.reduce((sum, h) => sum + (h.staff_count ?? 0), 0);
+  const totalCapacity = hubs.reduce((sum, h) => sum + (h.daily_capacity ?? 0), 0);
+
   return (
     <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -546,13 +553,80 @@ export default function HubsPage() {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+          className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300"
         >
           <AlertCircle size={14} aria-hidden="true" /> {error}
         </div>
       )}
 
+      {/* KPI strip — featured hub-count tile anchors the row, matching the Finance/Operations dashboard pattern */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-cyan-800 to-cyan-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Hubs</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Building2 size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {hubs.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">Operations centers network-wide</span>
+            </div>
+          </li>
+
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-teal-50 dark:bg-teal-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Active Hubs</span>
+                <IconChip icon={CheckCircle2} tone="teal" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {activeHubs}
+              </span>
+              <span className="mt-2 text-xs font-medium text-teal-700 dark:text-teal-300">
+                {hubs.length - activeHubs} inactive
+              </span>
+            </div>
+          </li>
+
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Field Staff</span>
+                <IconChip icon={Users} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {totalStaff}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Assigned across all hubs</span>
+            </div>
+          </li>
+
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-indigo-50 dark:bg-indigo-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Daily Network Capacity</span>
+                <IconChip icon={Boxes} tone="indigo" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {totalCapacity > 0 ? totalCapacity.toLocaleString('en-IN') : '—'}
+              </span>
+              <span className="mt-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">Parcels / day, configured hubs</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
       <div className="table-card">
+        <div className="table-card__toolbar">
+          <div className="flex items-center gap-2.5">
+            <IconChip icon={Building2} tone="teal" />
+            <h2 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">All Hubs</h2>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="data-table">
             <thead>

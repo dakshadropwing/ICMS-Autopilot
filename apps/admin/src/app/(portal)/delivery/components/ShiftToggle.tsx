@@ -66,7 +66,7 @@ export default function ShiftToggle() {
       onClick={toggle}
       className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
         onShift
-          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+          ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100'
           : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
       }`}
       title={onShift ? 'End your shift' : 'Start your shift'}
@@ -74,7 +74,7 @@ export default function ShiftToggle() {
       {onShift ? <Square size={13} /> : <Play size={13} />}
       <span>{onShift ? 'On Shift' : 'Start Shift'}</span>
       {onShift && startedAt && (
-        <span className="font-mono tabular-nums text-emerald-800">{formatDuration(now - startedAt)}</span>
+        <span className="font-mono tabular-nums text-emerald-800 dark:text-emerald-300">{formatDuration(now - startedAt)}</span>
       )}
     </button>
   );

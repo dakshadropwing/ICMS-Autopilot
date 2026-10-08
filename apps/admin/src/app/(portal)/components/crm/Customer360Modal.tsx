@@ -84,7 +84,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="flex items-center space-x-2">
                 <h3 className="text-2xl font-black text-[#171A17]">{data?.customer.full_name || 'Customer 360'}</h3>
                 {data?.customer.is_verified && (
-                  <span className="p-1 bg-emerald-100 text-emerald-700 rounded-full" title="KYC Verified">
+                  <span className="p-1 bg-emerald-100 text-emerald-700 dark:text-emerald-300 rounded-full" title="KYC Verified">
                     <ShieldCheck size={14} />
                   </span>
                 )}
@@ -245,7 +245,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                             </span>
                             <div className="flex items-center gap-1.5">
                               {isOverseas && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md">
+                                <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 dark:text-emerald-300 rounded-md">
                                   {addr.country}
                                 </span>
                               )}
@@ -351,7 +351,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                                 {docType.replace(/_/g, ' ')}
                               </span>
                               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                                isApproved ? 'bg-emerald-100 text-emerald-800' : isPending ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'
+                                isApproved ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-300' : isPending ? 'bg-amber-100 text-amber-800 dark:text-amber-300' : 'bg-red-100 text-red-800 dark:text-red-300'
                               }`}>
                                 {doc.status}
                               </span>
@@ -366,7 +366,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                               </div>
                             )}
                             {doc.rejection_reason && (
-                              <div className="mt-2 bg-red-50 border border-red-200 rounded-xl p-2.5 text-red-700 text-[11px]">
+                              <div className="mt-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-2.5 text-red-700 dark:text-red-300 text-[11px]">
                                 <span className="font-bold">Rejection: </span>{doc.rejection_reason}
                               </div>
                             )}
@@ -479,7 +479,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                       </div>
                       <div className="flex items-center space-x-4">
                         {rule.margin_override_percentage !== null && <span className="font-semibold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
-                        {rule.discount_percentage !== null && <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Discount: {rule.discount_percentage}%</span>}
+                        {rule.discount_percentage !== null && <span className="font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded">Discount: {rule.discount_percentage}%</span>}
                         <button onClick={async () => {
                           await pricingAdminApi.deleteCustomerPricingRule(customerId, rule.id);
                           const rules = await pricingAdminApi.listCustomerPricingRules(customerId);

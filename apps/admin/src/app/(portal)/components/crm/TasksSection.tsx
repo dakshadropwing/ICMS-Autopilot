@@ -205,7 +205,7 @@ export default function TasksSection() {
       {success && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 p-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+          className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 p-3 text-[13px] text-emerald-800 dark:text-emerald-300"
         >
           {success}
           <button

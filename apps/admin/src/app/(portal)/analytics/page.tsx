@@ -146,8 +146,8 @@ export default function AnalyticsPage() {
       />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold flex items-center gap-2.5">
-          <AlertCircle size={16} className="shrink-0 text-rose-600" />
+        <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-2xl text-rose-800 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5">
+          <AlertCircle size={16} className="shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{error}</span>
           <button 
             type="button" 
@@ -160,7 +160,7 @@ export default function AnalyticsPage() {
       )}
 
       {loading ? (
-        <div className="py-24 flex flex-col items-center justify-center space-y-3 text-slate-400">
+        <div className="py-24 flex flex-col items-center justify-center space-y-3 text-slate-400 dark:text-slate-500">
           <RefreshCw size={28} className="animate-spin text-[var(--brand-hover)]" />
           <p className="text-xs font-semibold">Aggregating platform intelligence & telemetry…</p>
         </div>
@@ -171,15 +171,15 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="stat-card stat-card--emerald">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500">Gross Revenue</span>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Gross Revenue</span>
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
                     <DollarSign size={16} />
                   </div>
                 </div>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                   {fmtCurr(overview.total_revenue)}
                 </div>
-                <div className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold mt-1 flex items-center gap-1">
                   <TrendingUp size={12} />
                   <span>{fmtCurr(overview.monthly_revenue)} this current month</span>
                 </div>
@@ -187,27 +187,27 @@ export default function AnalyticsPage() {
 
               <div className="stat-card stat-card--sky">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500">Total Bookings</span>
-                  <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Total Bookings</span>
+                  <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 dark:text-sky-300 flex items-center justify-center">
                     <Package size={16} />
                   </div>
                 </div>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                   {overview.total_shipments.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] text-sky-700 font-semibold mt-1">
+                <div className="text-[11px] text-sky-700 dark:text-sky-300 font-semibold mt-1">
                   {overview.monthly_shipments} shipments booked this month
                 </div>
               </div>
 
               <div className="stat-card stat-card--indigo">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500">In Transit & Moving</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">In Transit & Moving</span>
                   <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
                     <Truck size={16} />
                   </div>
                 </div>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                   {overview.in_transit_count.toLocaleString('en-IN')}
                 </div>
                 <div className="text-[11px] text-indigo-700 font-semibold mt-1">
@@ -217,15 +217,15 @@ export default function AnalyticsPage() {
 
               <div className="stat-card stat-card--amber">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500">Delivery Success Rate</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Delivery Success Rate</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 dark:text-amber-300 flex items-center justify-center">
                     <CheckCircle2 size={16} />
                   </div>
                 </div>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                   {deliverySuccessRate}%
                 </div>
-                <div className="text-[11px] text-amber-700 font-semibold mt-1">
+                <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold mt-1">
                   {overview.delivered_count} confirmed deliveries
                 </div>
               </div>
@@ -233,38 +233,38 @@ export default function AnalyticsPage() {
               {/* Secondary Row */}
               <div className="stat-card">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500">Pending Pickups</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Pending Pickups</span>
                   <Clock size={14} className="text-amber-500" />
                 </div>
-                <div className="text-xl font-extrabold text-slate-900">{overview.pending_count}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Awaiting rider dispatch / collection</div>
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.pending_count}</div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Awaiting rider dispatch / collection</div>
               </div>
 
               <div className="stat-card">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500">Delivered Shipments</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Delivered Shipments</span>
                   <CheckCircle2 size={14} className="text-emerald-500" />
                 </div>
-                <div className="text-xl font-extrabold text-slate-900">{overview.delivered_count}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Proof of delivery verified</div>
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.delivered_count}</div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Proof of delivery verified</div>
               </div>
 
               <div className="stat-card">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500">Customer Accounts</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Customer Accounts</span>
                   <Users size={14} className="text-indigo-500" />
                 </div>
-                <div className="text-xl font-extrabold text-slate-900">{overview.total_users}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">{overview.active_users} active client profiles</div>
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.total_users}</div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{overview.active_users} active client profiles</div>
               </div>
 
               <div className="stat-card">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500">Cancelled / Voided</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Cancelled / Voided</span>
                   <XCircle size={14} className="text-rose-500" />
                 </div>
-                <div className="text-xl font-extrabold text-slate-900">{overview.cancelled_count}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Auto-refunded to wallet</div>
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.cancelled_count}</div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Auto-refunded to wallet</div>
               </div>
             </div>
           )}
@@ -275,16 +275,16 @@ export default function AnalyticsPage() {
               
               {/* Top International Destinations */}
               <div className="premium-bezel table-card p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Globe size={16} className="text-[var(--brand-hover)]" />
                     <span>Top Destination Lanes</span>
                   </h3>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{period} window</span>
+                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{period} window</span>
                 </div>
 
                 {report.by_country.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-8 text-center italic">No destination data in this period.</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center italic">No destination data in this period.</p>
                 ) : (
                   <div className="space-y-3">
                     {report.by_country.slice(0, 7).map((item, idx) => {
@@ -293,15 +293,15 @@ export default function AnalyticsPage() {
                       return (
                         <div key={item.country || idx} className="space-y-1">
                           <div className="flex items-center justify-between text-xs font-bold">
-                            <span className="text-slate-800 flex items-center gap-1.5">
+                            <span className="text-slate-800 dark:text-white flex items-center gap-1.5">
                               <MapPin size={11} className="text-[var(--brand-primary)]" />
                               {item.country || 'Global'}
                             </span>
-                            <span className="text-slate-600">
+                            <span className="text-slate-600 dark:text-slate-300">
                               {item.count} {item.count === 1 ? 'order' : 'orders'} {item.revenue ? `· ${fmtCurr(item.revenue)}` : ''}
                             </span>
                           </div>
-                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-100 dark:bg-white/5 h-2 rounded-full overflow-hidden">
                             <div
                               className="bg-[var(--brand-primary)] h-full rounded-full transition-all duration-500"
                               style={{ width: `${pct}%` }}
@@ -316,16 +316,16 @@ export default function AnalyticsPage() {
 
               {/* Courier & 3PL Carrier Volume Distribution */}
               <div className="premium-bezel table-card p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Truck size={16} className="text-indigo-600" />
                     <span>3PL Carrier Allocation</span>
                   </h3>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Partner Share</span>
+                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Partner Share</span>
                 </div>
 
                 {report.by_courier.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-8 text-center italic">No carrier activity recorded.</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center italic">No carrier activity recorded.</p>
                 ) : (
                   <div className="space-y-3">
                     {report.by_courier.map((item, idx) => {
@@ -334,12 +334,12 @@ export default function AnalyticsPage() {
                       return (
                         <div key={item.courier || idx} className="space-y-1">
                           <div className="flex items-center justify-between text-xs font-bold">
-                            <span className="text-slate-800">{item.courier || 'Standard Fleet'}</span>
-                            <span className="text-slate-600">
+                            <span className="text-slate-800 dark:text-white">{item.courier || 'Standard Fleet'}</span>
+                            <span className="text-slate-600 dark:text-slate-300">
                               {item.count} pkgs {item.revenue ? `· ${fmtCurr(item.revenue)}` : ''}
                             </span>
                           </div>
-                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-100 dark:bg-white/5 h-2 rounded-full overflow-hidden">
                             <div
                               className="bg-indigo-600 h-full rounded-full transition-all duration-500"
                               style={{ width: `${pct}%` }}
@@ -354,16 +354,16 @@ export default function AnalyticsPage() {
 
               {/* Status Progression Distribution */}
               <div className="premium-bezel table-card p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Activity size={16} className="text-emerald-600" />
                     <span>Lifecycle Status Health</span>
                   </h3>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Network Funnel</span>
+                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Network Funnel</span>
                 </div>
 
                 {report.by_status.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-8 text-center italic">No status data available.</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center italic">No status data available.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {report.by_status.map((item, idx) => {
@@ -373,12 +373,12 @@ export default function AnalyticsPage() {
                       const colorClass = isPositive ? 'bg-emerald-600' : isNegative ? 'bg-rose-500' : 'bg-sky-600';
 
                       return (
-                        <div key={item.status || idx} className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
+                        <div key={item.status || idx} className="p-2.5 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-white mb-1">
                             <span className="capitalize">{item.status.replace(/_/g, ' ')}</span>
-                            <span className="text-slate-500">{item.count} ({pct}%)</span>
+                            <span className="text-slate-500 dark:text-slate-400">{item.count} ({pct}%)</span>
                           </div>
-                          <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-200 dark:bg-white/10 h-1.5 rounded-full overflow-hidden">
                             <div
                               className={`${colorClass} h-full rounded-full`}
                               style={{ width: `${pct}%` }}
@@ -401,7 +401,7 @@ export default function AnalyticsPage() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-white">What This Analytics Dashboard is Meant For</h3>
-                <p className="text-xs text-slate-400">Operational purpose and business intelligence insights</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">Operational purpose and business intelligence insights</p>
               </div>
             </div>
 
@@ -410,7 +410,7 @@ export default function AnalyticsPage() {
                 <div className="font-bold text-emerald-400 flex items-center gap-1.5">
                   <TrendingUp size={14} /> 1. Revenue & Velocity Tracking
                 </div>
-                <p className="text-slate-300 leading-relaxed">
+                <p className="text-slate-300 dark:text-slate-400 leading-relaxed">
                   Aggregates gross billed volume, monthly run-rates, and average order values across prepaid and COD/cash payments.
                 </p>
               </div>
@@ -419,7 +419,7 @@ export default function AnalyticsPage() {
                 <div className="font-bold text-sky-400 flex items-center gap-1.5">
                   <Globe size={14} /> 2. Lane & Destination Density
                 </div>
-                <p className="text-slate-300 leading-relaxed">
+                <p className="text-slate-300 dark:text-slate-400 leading-relaxed">
                   Identifies highest-volume trade lanes (e.g. India to USA, UK, UAE, Canada) allowing operations to negotiate optimal carrier slab rates.
                 </p>
               </div>
@@ -428,7 +428,7 @@ export default function AnalyticsPage() {
                 <div className="font-bold text-amber-400 flex items-center gap-1.5">
                   <Truck size={14} /> 3. 3PL Routing & SLA Health
                 </div>
-                <p className="text-slate-300 leading-relaxed">
+                <p className="text-slate-300 dark:text-slate-400 leading-relaxed">
                   Monitors partner allocation (Atlantic, DHL, FedEx, Aramex) alongside delivery completion rates to prevent bottleneck delays.
                 </p>
               </div>

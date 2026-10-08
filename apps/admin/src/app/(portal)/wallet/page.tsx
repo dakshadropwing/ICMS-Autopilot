@@ -8,7 +8,7 @@ function getTxnBadge(type: string) {
   const isCredit = ['credit', 'refund', 'bonus'].includes(type);
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-      isCredit ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+      isCredit ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:text-rose-300'
     }`}>
       {isCredit ? <ArrowDownCircle size={10} /> : <ArrowUpCircle size={10} />}
       {type.replace(/_/g, ' ')}
@@ -60,7 +60,7 @@ export default function WalletLookupPage() {
             placeholder="Search by user id, email, or phone..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-3 py-2.5 border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5/50 dark:bg-white/5"
+            className="w-full pl-10 pr-3 py-2.5 border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5"
           />
         </div>
         <button
@@ -115,7 +115,7 @@ export default function WalletLookupPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                    <tr className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
                       <th className="py-3 px-4">Type</th>
                       <th className="py-3 px-4">Description</th>
                       <th className="py-3 px-4 text-right">Amount</th>
@@ -125,10 +125,10 @@ export default function WalletLookupPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                     {result.transactions.map((t) => (
-                      <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
+                      <tr key={t.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
                         <td className="py-3 px-4">{getTxnBadge(t.transaction_type)}</td>
                         <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{t.description || t.reference_id || '—'}</td>
-                        <td className={`py-3 px-4 text-right font-black ${t.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        <td className={`py-3 px-4 text-right font-black ${t.amount >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>
                           {t.amount >= 0 ? '+' : ''}₹{t.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-[11px]">₹{t.balance_after.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>

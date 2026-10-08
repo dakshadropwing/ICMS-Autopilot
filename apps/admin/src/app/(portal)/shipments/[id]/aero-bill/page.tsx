@@ -139,8 +139,8 @@ export default function AeroBillPage() {
   if (error || !bill) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-rose-50 flex items-center justify-center">
-          <AlertTriangle size={24} className="text-rose-600" />
+        <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center">
+          <AlertTriangle size={24} className="text-rose-600 dark:text-rose-400" />
         </div>
         <div className="text-center max-w-sm">
           <p className="text-sm font-semibold text-slate-900 mb-1">Failed to generate Aero Bill</p>
@@ -242,10 +242,10 @@ export default function AeroBillPage() {
         </div>
         <button
           onClick={handleDownloadLabel}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl hover:bg-amber-100 cursor-pointer transition-all shadow-sm"
+          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 rounded-xl hover:bg-amber-100 cursor-pointer transition-all shadow-sm"
           title="Download 4x6 Thermal Shipping Label / Sticker"
         >
-          <Tag size={15} className="text-amber-700" /> Thermal Label (4x6)
+          <Tag size={15} className="text-amber-700 dark:text-amber-300" /> Thermal Label (4x6)
         </button>
         <button
           onClick={handleDownloadPdf}

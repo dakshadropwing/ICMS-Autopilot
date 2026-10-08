@@ -10,13 +10,13 @@ import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
-  pending:  { pill: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',  label: 'Pending' },
-  approved: { pill: 'bg-green-100 text-green-800 border-green-200',  label: 'Approved' },
-  rejected: { pill: 'bg-red-100  text-red-800  border-red-200',      label: 'Rejected' },
+  pending:  { pill: 'bg-[var(--brand-light)] dark:bg-emerald-500/10 text-[var(--brand-hover)] dark:text-emerald-300 border-[var(--brand-hover)] dark:border-emerald-500/30',  label: 'Pending' },
+  approved: { pill: 'bg-green-100 dark:bg-green-500/10 text-green-800 dark:text-green-300 border-green-200 dark:border-green-500/30',  label: 'Approved' },
+  rejected: { pill: 'bg-red-100 dark:bg-red-500/10 text-red-800 dark:text-red-300 border-red-200 dark:border-red-500/30', label: 'Rejected' },
 };
 
 function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_STYLES[status] ?? { pill: 'bg-gray-100 text-gray-700 border-gray-200', label: status };
+  const s = STATUS_STYLES[status] ?? { pill: 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-white/10', label: status };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${s.pill}`}>
       {s.label}
@@ -58,7 +58,7 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
 function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fileName?: string | null; mimeType?: string | null }) {
   if (!fileUrl) {
     return (
-      <div className="text-xs text-gray-400 italic py-4 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+      <div className="text-xs text-gray-400 dark:text-slate-500 italic py-4 text-center bg-gray-50 dark:bg-white/5 rounded-2xl border border-dashed border-gray-200 dark:border-white/10">
         No document file available
       </div>
     );
@@ -81,13 +81,13 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Preview</div>
-        <span className="text-[11px] font-semibold text-gray-500 truncate max-w-[200px]">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500">Preview</div>
+        <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 truncate max-w-[200px]">
           {fileName || (isPdf ? 'PDF Document' : 'Document')}
         </span>
       </div>
 
-      <div className="bg-gray-50 rounded-2xl border border-gray-200 p-2 flex flex-col items-center justify-center min-h-[220px] max-h-[320px] overflow-hidden">
+      <div className="bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 p-2 flex flex-col items-center justify-center min-h-[220px] max-h-[320px] overflow-hidden">
         {isPdf ? (
           <div className="premium-bezel w-full h-72 flex flex-col overflow-hidden">
             <iframe
@@ -111,7 +111,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
           <div className="text-center p-6">
             <FileText size={40} className="mx-auto text-[var(--brand-hover)] mb-2" />
             <p className="text-sm font-bold text-gray-800">{fileName || 'Attached Document'}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Click below to open and review the file</p>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Click below to open and review the file</p>
           </div>
         )}
       </div>
@@ -129,7 +129,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
           download={fileName || 'kyc_document'}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
+          className="inline-flex items-center justify-center bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-slate-300 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
           title="Download Document"
         >
           Download
@@ -282,17 +282,17 @@ export default function KYCPage() {
       />
 
       {/* ── Main Tab Navigation: Verification Queue vs Updation Queue ─────────── */}
-      <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
+      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-white/10 pb-3">
         <button
           type="button"
           onClick={() => setActiveTab('verification')}
-          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'verification' ? 'bg-[var(--brand-primary)] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
+          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'verification' ? 'bg-[var(--brand-primary)] text-white ' : ' hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-slate-300 ' }`}
         >
           <ShieldCheck size={16} />
           <span>Document Verification</span>
           {verificationPendingCount > 0 && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-              activeTab === 'verification' ? 'bg-white text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800'
+              activeTab === 'verification' ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800 dark:text-emerald-300'
             }`}>
               {verificationPendingCount}
             </span>
@@ -302,13 +302,13 @@ export default function KYCPage() {
         <button
           type="button"
           onClick={() => setActiveTab('updation')}
-          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'updation' ? 'bg-[var(--brand-primary)] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
+          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'updation' ? 'bg-[var(--brand-primary)] text-white ' : ' hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-slate-300 ' }`}
         >
           <ArrowRightLeft size={16} />
           <span>Updation Queue</span>
           {updationPendingCount > 0 && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-              activeTab === 'updation' ? 'bg-white text-[var(--brand-hover)]' : 'bg-amber-100 text-amber-900'
+              activeTab === 'updation' ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-hover)]' : 'bg-amber-100 text-amber-900 dark:text-amber-300'
             }`}>
               {updationPendingCount}
             </span>
@@ -319,36 +319,36 @@ export default function KYCPage() {
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: activeTab === 'verification' ? 'Total Submissions' : 'Total Updates', count: counts.total, color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light)]' },
-          { label: 'Pending Review',  count: counts.pending,  color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light)]' },
-          { label: 'Approved', count: counts.approved, color: 'text-green-700', bg: 'bg-green-50' },
-          { label: 'Rejected', count: counts.rejected, color: 'text-red-700',   bg: 'bg-red-50' },
+          { label: activeTab === 'verification' ? 'Total Submissions' : 'Total Updates', count: counts.total, color: 'text-[var(--brand-hover)] dark:text-emerald-300', bg: 'bg-[var(--brand-light)] dark:bg-emerald-500/10' },
+          { label: 'Pending Review',  count: counts.pending,  color: 'text-[var(--brand-hover)] dark:text-emerald-300', bg: 'bg-[var(--brand-light)] dark:bg-emerald-500/10' },
+          { label: 'Approved', count: counts.approved, color: 'text-green-700 dark:text-green-300', bg: 'bg-green-50 dark:bg-green-500/10' },
+          { label: 'Rejected', count: counts.rejected, color: 'text-red-700 dark:text-red-300',   bg: 'bg-red-50 dark:bg-red-500/10' },
         ].map(s => (
-          <div key={s.label} className={`${s.bg} rounded-2xl p-4 border border-gray-100`}>
+          <div key={s.label} className={`${s.bg} rounded-2xl p-4 border border-gray-100 dark:border-white/10`}>
             <div className={`text-2xl font-extrabold ${s.color}`}>{loading ? '—' : s.count}</div>
-            <div className="text-xs text-gray-500 font-semibold mt-1">{s.label}</div>
+            <div className="text-xs text-gray-500 dark:text-slate-400 font-semibold mt-1">{s.label}</div>
           </div>
         ))}
       </div>
 
       {/* Error Banner */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2">
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-4 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
           <AlertCircle size={16} className="flex-shrink-0" /> {error}
         </div>
       )}
 
       {/* ── Table View ────────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
+      <div className="bg-white dark:bg-[var(--bg-card)] rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48">
             <RefreshCw size={24} className="animate-spin text-[var(--brand-hover)] mb-2" />
-            <p className="text-xs text-gray-400 font-bold uppercase">Loading Records…</p>
+            <p className="text-xs text-gray-400 dark:text-slate-500 font-bold uppercase">Loading Records…</p>
           </div>
         ) : activeTab === 'verification' ? (
           /* ── Verification Table ────────────────────────────────────────────── */
           docs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+            <div className="flex flex-col items-center justify-center h-48 text-gray-400 dark:text-slate-500">
               <ShieldCheck size={36} className="mb-3 text-gray-300" />
               <p className="font-medium">No {filter !== 'all' ? filter : ''} KYC submissions found</p>
             </div>
@@ -367,11 +367,11 @@ export default function KYCPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {docs.map(doc => (
-                    <tr key={doc.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={doc.id} className="hover:bg-gray-50 dark:hover:bg-white/5/50 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="font-semibold text-gray-900">{doc.user_name || `User #${doc.user_id}`}</div>
+                        <div className="font-semibold text-gray-900 dark:text-white">{doc.user_name || `User #${doc.user_id}`}</div>
                         {doc.user_email && (
-                          <div className="text-xs text-gray-500">{doc.user_email}</div>
+                          <div className="text-xs text-gray-500 dark:text-slate-400">{doc.user_email}</div>
                         )}
                       </td>
                       <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-hover)]">
@@ -387,13 +387,13 @@ export default function KYCPage() {
                             {doc.file_name || 'View File'} <ExternalLink size={11} />
                           </button>
                         ) : (
-                          <span className="text-xs text-gray-400">No file</span>
+                          <span className="text-xs text-gray-400 dark:text-slate-500">No file</span>
                         )}
                       </td>
                       <td className="px-6 py-4">
                         <StatusBadge status={doc.status} />
                       </td>
-                      <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
+                      <td className="px-6 py-4 text-xs text-gray-500 dark:text-slate-400 whitespace-nowrap">
                         {new Date(doc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -402,7 +402,7 @@ export default function KYCPage() {
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             doc.status === 'pending'
                               ? 'bg-[var(--brand-primary)] hover:bg-[#23582a] text-white'
-                              : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                              : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-slate-300'
                           }`}
                         >
                           {doc.status === 'pending' ? 'Review' : 'Details'}
@@ -417,7 +417,7 @@ export default function KYCPage() {
         ) : (
           /* ── Updation Queue Table ──────────────────────────────────────────── */
           updateRequests.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+            <div className="flex flex-col items-center justify-center h-48 text-gray-400 dark:text-slate-500">
               <ArrowRightLeft size={36} className="mb-3 text-gray-300" />
               <p className="font-medium">No {filter !== 'all' ? filter : ''} KYC update requests found in queue</p>
             </div>
@@ -438,11 +438,11 @@ export default function KYCPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {updateRequests.map(req => (
-                    <tr key={req.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={req.id} className="hover:bg-gray-50 dark:hover:bg-white/5/50 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="font-semibold text-gray-900">{req.user_name || `User #${req.user_id}`}</div>
+                        <div className="font-semibold text-gray-900 dark:text-white">{req.user_name || `User #${req.user_id}`}</div>
                         {req.user_email && (
-                          <div className="text-xs text-gray-500">{req.user_email}</div>
+                          <div className="text-xs text-gray-500 dark:text-slate-400">{req.user_email}</div>
                         )}
                       </td>
                       <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-hover)]">
@@ -458,12 +458,12 @@ export default function KYCPage() {
                           <button
                             type="button"
                             onClick={() => openDocInNewTab(req.existing_doc_file_url!, req.existing_doc_file_name || 'Old_Document')}
-                            className="inline-flex items-center gap-1 text-gray-600 hover:text-black hover:underline font-semibold text-xs cursor-pointer"
+                            className="inline-flex items-center gap-1 text-gray-600 dark:text-slate-400 hover:text-black hover:underline font-semibold text-xs cursor-pointer"
                           >
                             {req.existing_doc_file_name || 'View Old Doc'} <ExternalLink size={11} />
                           </button>
                         ) : (
-                          <span className="text-xs text-gray-400">N/A</span>
+                          <span className="text-xs text-gray-400 dark:text-slate-500">N/A</span>
                         )}
                       </td>
                       <td className="px-6 py-4">
@@ -476,13 +476,13 @@ export default function KYCPage() {
                             {req.file_name || 'View New Doc'} <ExternalLink size={11} />
                           </button>
                         ) : (
-                          <span className="text-xs text-gray-400">No file</span>
+                          <span className="text-xs text-gray-400 dark:text-slate-500">No file</span>
                         )}
                       </td>
                       <td className="px-6 py-4">
                         <StatusBadge status={req.status} />
                       </td>
-                      <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
+                      <td className="px-6 py-4 text-xs text-gray-500 dark:text-slate-400 whitespace-nowrap">
                         {new Date(req.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -495,7 +495,7 @@ export default function KYCPage() {
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             req.status === 'pending'
                               ? 'bg-[var(--brand-primary)] hover:bg-[#23582a] text-white'
-                              : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                              : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-slate-300'
                           }`}
                         >
                           {req.status === 'pending' ? 'Review' : 'Details'}
@@ -514,18 +514,18 @@ export default function KYCPage() {
       {selectedDoc && (
         <PortalModal onClose={() => setSelectedDoc(null)}>
           <div className="premium-bezel relative w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-white/10">
               <div>
-                <h3 className="text-base font-bold text-gray-900">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
                   KYC Review — <span className="text-[var(--brand-hover)] uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                   Uploaded by {selectedDoc.user_name || selectedDoc.user_email || `User #${selectedDoc.user_id}`}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedDoc(null)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -534,27 +534,27 @@ export default function KYCPage() {
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Customer</span>
-                  <span className="font-semibold text-gray-900">{selectedDoc.user_name || 'N/A'}</span>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Customer</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{selectedDoc.user_name || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Email</span>
-                  <span className="text-gray-700 truncate block">{selectedDoc.user_email || '—'}</span>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Email</span>
+                  <span className="text-gray-700 dark:text-slate-300 truncate block">{selectedDoc.user_email || '—'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Document Type</span>
-                  <span className="font-semibold text-gray-900 uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Document Type</span>
+                  <span className="font-semibold text-gray-900 dark:text-white uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Submitted</span>
-                  <span className="text-gray-700">
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Submitted</span>
+                  <span className="text-gray-700 dark:text-slate-300">
                     {new Date(selectedDoc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
               </div>
 
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Status</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 mb-1.5">Status</div>
                 <StatusBadge status={selectedDoc.status} />
               </div>
 
@@ -565,17 +565,17 @@ export default function KYCPage() {
               />
 
               {selectedDoc.status === 'rejected' && selectedDoc.rejection_reason && (
-                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 mb-1">Rejection Reason</div>
-                  <p className="text-sm text-red-800">{selectedDoc.rejection_reason}</p>
+                <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-4 py-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">Rejection Reason</div>
+                  <p className="text-sm text-red-800 dark:text-red-300">{selectedDoc.rejection_reason}</p>
                 </div>
               )}
 
               {selectedDoc.status === 'pending' && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1.5">
-                      Rejection Reason <span className="font-normal normal-case text-gray-400">(required only if rejecting)</span>
+                    <label className="block text-xs font-bold uppercase text-gray-500 dark:text-slate-400 tracking-wider mb-1.5">
+                      Rejection Reason <span className="font-normal normal-case text-gray-400 dark:text-slate-500">(required only if rejecting)</span>
                     </label>
                     <textarea
                       value={rejectionReason}
@@ -585,17 +585,17 @@ export default function KYCPage() {
                       }}
                       rows={3}
                       placeholder="e.g. Image blurry, name mismatch with booking..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
                     />
                     {rejectionReason.trim().length > 0 && (
-                      <p className="text-[11px] text-amber-600 font-medium mt-1">
+                      <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1">
                         Rejection reason box must be empty to approve.
                       </p>
                     )}
                   </div>
 
                   {actionError && (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
+                    <div className="flex items-center gap-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300">
                       <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
                     </div>
                   )}
@@ -626,7 +626,7 @@ export default function KYCPage() {
               {selectedDoc.status !== 'pending' && (
                 <button
                   onClick={() => setSelectedDoc(null)}
-                  className="w-full border border-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                  className="w-full border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Close
                 </button>
@@ -640,21 +640,21 @@ export default function KYCPage() {
       {selectedUpdateRequest && (
         <PortalModal onClose={() => setSelectedUpdateRequest(null)}>
           <div className="premium-bezel relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 dark:border-white/10">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-[var(--brand-hover)]" />
                 <div>
-                  <h3 className="text-base font-bold text-gray-900">
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
                     Review KYC Update Request — <span className="text-[var(--brand-hover)] uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
                   </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                     Requested by {selectedUpdateRequest.user_name || selectedUpdateRequest.user_email || `User #${selectedUpdateRequest.user_id}`}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedUpdateRequest(null)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -663,47 +663,47 @@ export default function KYCPage() {
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Customer</span>
-                  <span className="font-semibold text-gray-900">{selectedUpdateRequest.user_name || 'N/A'}</span>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Customer</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{selectedUpdateRequest.user_name || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Email</span>
-                  <span className="text-gray-700 truncate block">{selectedUpdateRequest.user_email || '—'}</span>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Email</span>
+                  <span className="text-gray-700 dark:text-slate-300 truncate block">{selectedUpdateRequest.user_email || '—'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Document Type</span>
-                  <span className="font-semibold text-gray-900 uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Document Type</span>
+                  <span className="font-semibold text-gray-900 dark:text-white uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Requested Date</span>
-                  <span className="text-gray-700">
+                  <span className="font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 text-[10px] block">Requested Date</span>
+                  <span className="text-gray-700 dark:text-slate-300">
                     {new Date(selectedUpdateRequest.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
               </div>
 
               {/* Customer's statement / reason */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <div className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                   Customer's Reason for Update
                 </div>
-                <p className="text-sm text-slate-800 font-medium whitespace-pre-wrap">
+                <p className="text-sm text-slate-800 dark:text-white font-medium whitespace-pre-wrap">
                   &ldquo;{selectedUpdateRequest.reason}&rdquo;
                 </p>
               </div>
 
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Request Status</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 mb-1.5">Request Status</div>
                 <StatusBadge status={selectedUpdateRequest.status} />
               </div>
 
               {/* Side by side comparison: Old Doc vs New Replacement Doc */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Old Doc */}
-                <div className="border border-gray-200 rounded-2xl p-3.5 bg-gray-50/50">
-                  <div className="text-xs font-bold text-gray-600 mb-2 flex items-center justify-between">
+                <div className="border border-gray-200 dark:border-white/10 rounded-2xl p-3.5 bg-gray-50 dark:bg-white/5">
+                  <div className="text-xs font-bold text-gray-600 dark:text-slate-400 mb-2 flex items-center justify-between">
                     <span>1. Current Approved Document</span>
-                    <span className="text-[10px] uppercase font-bold bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">Current</span>
+                    <span className="text-[10px] uppercase font-bold bg-gray-200 dark:bg-white/10 text-gray-700 dark:text-slate-300 px-2 py-0.5 rounded-full">Current</span>
                   </div>
                   {selectedUpdateRequest.existing_doc_file_url ? (
                     <DocPreviewBlock
@@ -712,17 +712,17 @@ export default function KYCPage() {
                       mimeType={selectedUpdateRequest.existing_doc_mime_type}
                     />
                   ) : (
-                    <div className="premium-bezel h-40 flex items-center justify-center text-xs text-gray-400 border-gray-200">
+                    <div className="premium-bezel h-40 flex items-center justify-center text-xs text-gray-400 dark:text-slate-500 border-gray-200 dark:border-white/10">
                       No previous document on file
                     </div>
                   )}
                 </div>
 
                 {/* New Replacement Doc */}
-                <div className="border border-emerald-200 rounded-2xl p-3.5 bg-emerald-50/30">
-                  <div className="text-xs font-bold text-emerald-800 mb-2 flex items-center justify-between">
+                <div className="border border-emerald-200 dark:border-emerald-500/30 rounded-2xl p-3.5 bg-emerald-50 dark:bg-emerald-500/10">
+                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 mb-2 flex items-center justify-between">
                     <span>2. New Document (Replacement)</span>
-                    <span className="text-[10px] uppercase font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">New</span>
+                    <span className="text-[10px] uppercase font-bold bg-emerald-100 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full">New</span>
                   </div>
                   <DocPreviewBlock
                     fileUrl={selectedUpdateRequest.file_url}
@@ -733,17 +733,17 @@ export default function KYCPage() {
               </div>
 
               {selectedUpdateRequest.status === 'rejected' && selectedUpdateRequest.rejection_reason && (
-                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 mb-1">Rejection Reason</div>
-                  <p className="text-sm text-red-800">{selectedUpdateRequest.rejection_reason}</p>
+                <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-4 py-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">Rejection Reason</div>
+                  <p className="text-sm text-red-800 dark:text-red-300">{selectedUpdateRequest.rejection_reason}</p>
                 </div>
               )}
 
               {selectedUpdateRequest.status === 'pending' && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1.5">
-                      Rejection Reason <span className="font-normal normal-case text-gray-400">(required only if rejecting)</span>
+                    <label className="block text-xs font-bold uppercase text-gray-500 dark:text-slate-400 tracking-wider mb-1.5">
+                      Rejection Reason <span className="font-normal normal-case text-gray-400 dark:text-slate-500">(required only if rejecting)</span>
                     </label>
                     <textarea
                       value={rejectionReason}
@@ -753,17 +753,17 @@ export default function KYCPage() {
                       }}
                       rows={2}
                       placeholder="e.g. New document copy is incomplete or invalid..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
                     />
                     {rejectionReason.trim().length > 0 && (
-                      <p className="text-[11px] text-amber-600 font-medium mt-1">
+                      <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1">
                         Rejection reason box must be empty to accept.
                       </p>
                     )}
                   </div>
 
                   {actionError && (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
+                    <div className="flex items-center gap-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700 dark:text-red-300">
                       <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
                     </div>
                   )}
@@ -794,7 +794,7 @@ export default function KYCPage() {
               {selectedUpdateRequest.status !== 'pending' && (
                 <button
                   onClick={() => setSelectedUpdateRequest(null)}
-                  className="w-full border border-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                  className="w-full border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Close
                 </button>

@@ -466,7 +466,7 @@ export default function DayEndReportSection() {
               </div>
               <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
                 <span className="text-gray-500 dark:text-slate-400 block font-medium">Gross Booked Revenue</span>
-                <span className="text-lg font-black text-emerald-700">
+                <span className="text-lg font-black text-emerald-700 dark:text-emerald-300">
                   ₹{report.total_revenue.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -484,7 +484,7 @@ export default function DayEndReportSection() {
               </div>
               <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
                 <span className="text-gray-500 dark:text-slate-400 block font-medium">Gross Profit</span>
-                <span className="text-lg font-black text-emerald-700">
+                <span className="text-lg font-black text-emerald-700 dark:text-emerald-300">
                   ₹{(report.gross_profit ?? 0).toLocaleString('en-IN')}
                 </span>
               </div>
@@ -492,7 +492,7 @@ export default function DayEndReportSection() {
                 <span className="text-gray-500 dark:text-slate-400 block font-medium">Cash Unreconciled</span>
                 <span
                   className={`text-lg font-black ${
-                    report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-gray-900 dark:text-white'
+                    report.cash_unreconciled > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-gray-900 dark:text-white'
                   }`}
                 >
                   ₹{report.cash_unreconciled.toLocaleString('en-IN')}
@@ -504,7 +504,7 @@ export default function DayEndReportSection() {
       </div>
 
       {error && (
-        <div className="print:hidden bg-red-50 border border-red-200 rounded-2xl p-4 text-red-700 text-xs font-bold">
+        <div className="print:hidden bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl p-4 text-red-700 dark:text-red-300 text-xs font-bold">
           {error}
         </div>
       )}
@@ -729,7 +729,7 @@ export default function DayEndReportSection() {
                   <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-bold">
                     {row.total_bank > 0 ? row.total_bank.toFixed(0) : ''}
                   </td>
-                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-medium text-rose-600">
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-medium text-rose-600 dark:text-rose-400">
                     {row.pending > 0 ? row.pending.toFixed(0) : ''}
                   </td>
                 </tr>
@@ -897,7 +897,7 @@ export default function DayEndReportSection() {
                 <td className="border border-[#b8aaf0] px-2 py-1 text-right">
                   {summaryBank > 0 ? summaryBank.toFixed(0) : '0'}
                 </td>
-                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-rose-600">
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-rose-600 dark:text-rose-400">
                   {summaryPending > 0 ? summaryPending.toFixed(0) : '0'}
                 </td>
                 <td className="border border-[#b8aaf0] px-2 py-1 text-right text-[#0f5132] font-black bg-green-50/50">

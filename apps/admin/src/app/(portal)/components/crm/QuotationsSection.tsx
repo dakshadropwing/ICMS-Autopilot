@@ -158,7 +158,7 @@ export default function QuotationsSection({
       {success && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+          className="flex items-start gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 p-3 text-[13px] text-emerald-800 dark:text-emerald-300"
         >
           <CheckCircle2
             size={16}
@@ -180,7 +180,7 @@ export default function QuotationsSection({
       {lookupError && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 dark:bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300"
         >
           <p>{lookupError}</p>
           <button

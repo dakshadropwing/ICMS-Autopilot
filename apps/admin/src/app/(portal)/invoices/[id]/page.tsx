@@ -448,14 +448,14 @@ export default function InvoiceEditorPage() {
         <div 
           className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-lg border flex items-center gap-3 text-xs font-bold transition-all transform animate-in fade-in slide-in-from-bottom-5 ${
             toastMessage.type === 'success' 
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-300' 
+              ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/30' 
               : toastMessage.type === 'error'
-              ? 'bg-rose-50 text-rose-900 border-rose-300'
+              ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-900 dark:text-rose-300 border-rose-300'
               : 'bg-blue-50 text-blue-900 border-blue-300'
           }`}
         >
           {toastMessage.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />}
-          {toastMessage.type === 'error' && <AlertCircle size={16} className="text-rose-600 shrink-0" />}
+          {toastMessage.type === 'error' && <AlertCircle size={16} className="text-rose-600 dark:text-rose-400 shrink-0" />}
           {toastMessage.type === 'info' && <Clock size={16} className="text-blue-600 shrink-0" />}
           <span>{toastMessage.text}</span>
         </div>
@@ -479,8 +479,8 @@ export default function InvoiceEditorPage() {
               <span 
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   isConfirmed 
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                    ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30' 
+                    : 'bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300'
                 }`}
               >
                 {isConfirmed ? <Lock size={12} /> : <Clock size={12} />}
@@ -506,8 +506,8 @@ export default function InvoiceEditorPage() {
               )}
               {saveStatus === 'saving' && (
                 <>
-                  <RefreshCw size={13} className="text-amber-600 animate-spin" />
-                  <span className="text-amber-700">Saving...</span>
+                  <RefreshCw size={13} className="text-amber-600 dark:text-amber-400 animate-spin" />
+                  <span className="text-amber-700 dark:text-amber-300">Saving...</span>
                 </>
               )}
               {saveStatus === 'unsaved' && (
@@ -518,8 +518,8 @@ export default function InvoiceEditorPage() {
               )}
               {saveStatus === 'error' && (
                 <>
-                  <AlertTriangle size={13} className="text-rose-600" />
-                  <span className="text-rose-700">Save Error</span>
+                  <AlertTriangle size={13} className="text-rose-600 dark:text-rose-400" />
+                  <span className="text-rose-700 dark:text-rose-300">Save Error</span>
                 </>
               )}
             </div>
@@ -531,7 +531,7 @@ export default function InvoiceEditorPage() {
               type="button"
               onClick={handleReopen}
               disabled={reopening}
-              className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {reopening ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
               Reopen for Edit
@@ -573,13 +573,13 @@ export default function InvoiceEditorPage() {
       <main className="max-w-6xl mx-auto mt-6 px-4 sm:px-6 space-y-6">
         {/* Dual Valuation Info Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-emerald-50/90 border border-emerald-300 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+          <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 block">Customer Product Value</span>
-              <p className="text-xs text-emerald-800 font-medium mt-0.5">Itemized goods valuation for customs performa declaration</p>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 block">Customer Product Value</span>
+              <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium mt-0.5">Itemized goods valuation for customs performa declaration</p>
             </div>
             <div className="text-right">
-              <span className="font-mono text-xl font-black text-emerald-800">
+              <span className="font-mono text-xl font-black text-emerald-800 dark:text-emerald-300">
                 ₹{Number(invoice.grand_total || invoice.customer_product_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </span>
             </div>
@@ -600,8 +600,8 @@ export default function InvoiceEditorPage() {
 
         {/* Validation errors banner */}
         {validationErrors.length > 0 && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
-            <div className="font-bold flex items-center gap-1.5 text-rose-900">
+          <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-2xl text-xs text-rose-800 dark:text-rose-300 space-y-1">
+            <div className="font-bold flex items-center gap-1.5 text-rose-900 dark:text-rose-300">
               <AlertTriangle size={15} /> Validation Required Before Confirmation:
             </div>
             <ul className="list-disc list-inside space-y-0.5 pl-1">
@@ -829,13 +829,13 @@ export default function InvoiceEditorPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Coins size={14} className="text-amber-600" /> Itemized Goods & Valuation
+              <Coins size={14} className="text-amber-600 dark:text-amber-400" /> Itemized Goods & Valuation
             </h4>
             {isDraft && (
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus size={13} /> Add Item Row
               </button>
@@ -929,7 +929,7 @@ export default function InvoiceEditorPage() {
                           />
                         )}
                       </td>
-                      <td className="p-2.5 text-right font-mono font-bold text-emerald-700">
+                      <td className="p-2.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300">
                         ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                       {isDraft && (
@@ -957,15 +957,15 @@ export default function InvoiceEditorPage() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white border border-gray-200 p-4 rounded-xl shadow-xs">
             <div className="text-xs text-gray-600">
               <span className="font-bold text-gray-700 block">Amount in Words:</span>
-              <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
+              <span className="italic text-amber-800 dark:text-amber-300 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
             </div>
             <div className="text-xs text-right space-y-1 w-full sm:w-auto">
               <div className="text-gray-500">Declared Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
               <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-                Customer Product Value: <span className={`font-mono text-base ${Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE ? 'text-rose-700' : 'text-emerald-700'}`}>₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                Customer Product Value: <span className={`font-mono text-base ${Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
               {Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE && (
-                <div className="text-[11px] font-bold text-rose-700 flex items-center justify-end gap-1">
+                <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300 flex items-center justify-end gap-1">
                   <AlertCircle size={12} />
                   Exceeds ₹{MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service limit
                 </div>

@@ -250,7 +250,7 @@ function PipelineOpportunity({
       {error && (
         <p
           role="alert"
-          className="mt-2 rounded-md bg-red-50 p-2 text-xs leading-relaxed text-red-800 dark:bg-red-500/10 dark:text-red-300"
+          className="mt-2 rounded-md bg-red-50 dark:bg-red-500/10 p-2 text-xs leading-relaxed text-red-800 dark:text-red-300"
         >
           {error}
         </p>

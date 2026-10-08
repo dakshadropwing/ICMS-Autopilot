@@ -17,9 +17,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
   open: { bg: 'bg-[var(--brand-light)]/80', text: 'text-[var(--brand-hover)]', dot: 'bg-[var(--brand-primary)]' },
-  pending: { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-500' },
-  resolved: { bg: 'bg-emerald-100/80', text: 'text-emerald-700', dot: 'bg-emerald-500' },
-  closed: { bg: 'bg-gray-100/80', text: 'text-gray-600', dot: 'bg-gray-400' },
+  pending: { bg: 'bg-amber-50 dark:bg-amber-500/10', text: 'text-amber-800 dark:text-amber-300', dot: 'bg-amber-500' },
+  resolved: { bg: 'bg-emerald-100/80', text: 'text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500' },
+  closed: { bg: 'bg-gray-100 dark:bg-white/5', text: 'text-gray-600 dark:text-slate-400', dot: 'bg-gray-400' },
 };
 
 export default function LiveSupportPage() {
@@ -153,13 +153,13 @@ export default function LiveSupportPage() {
           description="Real-time multi-tenant live support desk synced directly with customer portal."
           actions={
             <div className="flex items-center gap-3">
-              <div className="flex bg-gray-100/80 p-1 rounded-xl border border-gray-200/50 backdrop-blur">
+              <div className="flex bg-gray-100 dark:bg-white/5 p-1 rounded-xl border border-gray-200 dark:border-white/10 backdrop-blur">
                 {(['inbox', 'all'] as const).map(f => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}
                     className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                      filter === f ? 'bg-white text-[var(--brand-hover)] shadow-sm ring-1 ring-black/5' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+                      filter === f ? 'bg-white dark:bg-[var(--bg-card)] text-[var(--brand-hover)] shadow-sm ring-1 ring-black/5' : 'text-gray-500 dark:text-slate-400 hover:text-gray-800 hover:bg-gray-50 dark:hover:bg-white/5'
                     }`}
                   >
                     {f === 'inbox' ? 'Inbox' : 'All'}
@@ -168,7 +168,7 @@ export default function LiveSupportPage() {
               </div>
               <button 
                 onClick={loadList} 
-                className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 hover: hover: transition-all"
+                className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm bg-white dark:bg-[var(--bg-card)] flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 dark:text-slate-300 hover: hover: transition-all"
                 title="Refresh conversations list"
               >
                 <RefreshCw size={14} className={loading ? 'animate-spin text-[var(--brand-hover)]' : ''} />
@@ -183,13 +183,13 @@ export default function LiveSupportPage() {
               initial={{ opacity: 0, y: -10, height: 0 }} 
               animate={{ opacity: 1, y: 0, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-4 flex items-center justify-between bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl shadow-sm"
+              className="mt-4 flex items-center justify-between bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-300 px-4 py-3 rounded-2xl shadow-sm"
             >
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <AlertCircle size={16} className="text-red-600" />
+                <AlertCircle size={16} className="text-red-600 dark:text-red-400" />
                 <span>{error}</span>
               </div>
-              <button onClick={loadList} className="text-xs font-bold text-red-700 hover:text-red-900 px-3 py-1 bg-red-100 rounded-lg transition-colors">
+              <button onClick={loadList} className="text-xs font-bold text-red-700 dark:text-red-300 hover:text-red-900 px-3 py-1 bg-red-100 rounded-lg transition-colors">
                 Retry
               </button>
             </motion.div>
@@ -201,7 +201,7 @@ export default function LiveSupportPage() {
         
         {/* Sidebar: Conversation List */}
         <div className="premium-bezel flex flex-col /40 ,0,0,0.02)] overflow-hidden relative">
-          <div className="px-5 py-4 border-b border-gray-100/50 bg-white/40 backdrop-blur-sm flex justify-between items-center z-10">
+          <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]/40 backdrop-blur-sm flex justify-between items-center z-10">
             <span className="text-xs font-black text-gray-800 uppercase tracking-widest">
               {filter === 'inbox' ? 'Awaiting Response' : 'Conversations'}
             </span>
@@ -210,10 +210,10 @@ export default function LiveSupportPage() {
 
           <div className="flex-1 overflow-y-auto no-scrollbar relative z-0">
             {loading ? (
-              <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-gray-400" /></div>
+              <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-gray-400 dark:text-slate-500" /></div>
             ) : conversations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-center px-6 text-gray-400">
-                <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm mb-3">
+              <div className="flex flex-col items-center justify-center h-full text-center px-6 text-gray-400 dark:text-slate-500">
+                <div className="w-12 h-12 bg-white dark:bg-[var(--bg-card)] rounded-2xl flex items-center justify-center shadow-sm mb-3">
                   <CheckCircle2 size={20} className="text-emerald-500" />
                 </div>
                 <div className="text-sm font-bold text-gray-800">Inbox Zero!</div>
@@ -234,12 +234,12 @@ export default function LiveSupportPage() {
                       whileTap={{ scale: 0.96 }}
                       className={`w-full text-left flex flex-col p-4 rounded-2xl transition-all duration-200 border ${
                         isActive 
-                          ? 'bg-white border-[var(--brand-hover)] shadow-[0_4px_12px_rgb(0,0,0,0.04)] ring-1 ring-[var(--brand-hover)]' 
+                          ? 'bg-white dark:bg-[var(--bg-card)] border-[var(--brand-hover)] shadow-[0_4px_12px_rgb(0,0,0,0.04)] ring-1 ring-[var(--brand-hover)]' 
                           : 'bg-transparent border-transparent hover:bg-white/60 hover:shadow-sm'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1 gap-2">
-                        <span className={`text-sm font-extrabold truncate ${isActive ? 'text-[var(--brand-hover)]' : 'text-gray-900'}`}>
+                        <span className={`text-sm font-extrabold truncate ${isActive ? 'text-[var(--brand-hover)]' : 'text-gray-900 dark:text-white'}`}>
                           {c.subject || `Conversation #${c.id}`}
                         </span>
                         {c.unread_count > 0 && (
@@ -252,12 +252,12 @@ export default function LiveSupportPage() {
                         )}
                       </div>
 
-                      <div className="text-[11px] font-bold text-gray-600 mb-1 flex items-center gap-1">
-                        <UserIcon size={11} className="text-gray-400" />
+                      <div className="text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1 flex items-center gap-1">
+                        <UserIcon size={11} className="text-gray-400 dark:text-slate-500" />
                         <span className="truncate">{cName}</span>
                       </div>
                       
-                      <div className="text-xs text-gray-500 truncate mb-3 font-medium">
+                      <div className="text-xs text-gray-500 dark:text-slate-400 truncate mb-3 font-medium">
                         {c.last_message_preview || 'No messages yet'}
                       </div>
                       
@@ -268,12 +268,12 @@ export default function LiveSupportPage() {
                             {c.status}
                           </span>
                           {c.priority && c.priority !== 'normal' && (
-                            <span className="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-lg uppercase tracking-wider">
+                            <span className="text-[10px] font-bold text-red-500 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-lg uppercase tracking-wider">
                               {c.priority}
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] font-semibold text-gray-400 flex items-center gap-1">
+                        <span className="text-[10px] font-semibold text-gray-400 dark:text-slate-500 flex items-center gap-1">
                           <Clock size={10} />
                           {new Date(c.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
@@ -296,40 +296,40 @@ export default function LiveSupportPage() {
               >
                 <MessageSquare size={32} className="text-[var(--brand-hover)]" strokeWidth={1.5} />
               </motion.div>
-              <h3 className="text-lg font-black text-gray-900 mb-2">No Conversation Selected</h3>
-              <p className="text-sm text-gray-500 max-w-sm">Choose a conversation from the sidebar to view the thread and respond to the customer.</p>
+              <h3 className="text-lg font-black text-gray-900 dark:text-white mb-2">No Conversation Selected</h3>
+              <p className="text-sm text-gray-500 dark:text-slate-400 max-w-sm">Choose a conversation from the sidebar to view the thread and respond to the customer.</p>
             </div>
           ) : (
             <>
               {/* Active Thread Header */}
-              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/95 backdrop-blur-md z-10 shadow-xs relative">
+              <div className="px-6 py-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between bg-white dark:bg-[var(--bg-card)]/95 backdrop-blur-md z-10 shadow-xs relative">
                 <div className="flex items-center gap-3.5">
                   {/* Customer Avatar Icon with proper contrast */}
-                  <div className="w-10 h-10 bg-emerald-100 text-emerald-800 rounded-2xl flex items-center justify-center shadow-xs border border-emerald-200">
-                    <UserIcon size={20} className="text-emerald-700" />
+                  <div className="w-10 h-10 bg-emerald-100 text-emerald-800 dark:text-emerald-300 rounded-2xl flex items-center justify-center shadow-xs border border-emerald-200 dark:border-emerald-500/30">
+                    <UserIcon size={20} className="text-emerald-700 dark:text-emerald-300" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-gray-900">
+                      <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
                         {active.subject || `Conversation #${active.id}`}
                       </h3>
                       {isResolvedOrClosed && (
-                        <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                        <span className="bg-emerald-100 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
                           Closed
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] font-semibold text-gray-500 flex items-center gap-2.5 mt-0.5">
-                      <span className="text-gray-900 font-bold">{customerDisplayName}</span>
-                      {customerEmail && <span className="text-gray-400">({customerEmail})</span>}
-                      {active.tenant_id && <span className="bg-gray-100 px-1.5 py-0.5 rounded text-gray-600 font-medium">Tenant #{active.tenant_id}</span>}
+                    <div className="text-[11px] font-semibold text-gray-500 dark:text-slate-400 flex items-center gap-2.5 mt-0.5">
+                      <span className="text-gray-900 dark:text-white font-bold">{customerDisplayName}</span>
+                      {customerEmail && <span className="text-gray-400 dark:text-slate-500">({customerEmail})</span>}
+                      {active.tenant_id && <span className="bg-gray-100 dark:bg-white/5 px-1.5 py-0.5 rounded text-gray-600 dark:text-slate-400 font-medium">Tenant #{active.tenant_id}</span>}
                       
                       <div className="flex items-center gap-1.5">
                         <span className="relative flex h-2 w-2">
                           {connected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
-                          <span className={`relative inline-flex rounded-full h-2 w-2 ${connected ? 'bg-emerald-500' : 'bg-gray-300'}`}></span>
+                          <span className={`relative inline-flex rounded-full h-2 w-2 ${connected ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-white/10'}`}></span>
                         </span>
-                        <span className={connected ? 'text-emerald-600 font-bold' : 'text-gray-400'}>{connected ? 'Live Sync' : 'REST'}</span>
+                        <span className={connected ? 'text-emerald-600 font-bold' : 'text-gray-400 dark:text-slate-500'}>{connected ? 'Live Sync' : 'REST'}</span>
                       </div>
                     </div>
                   </div>
@@ -338,7 +338,7 @@ export default function LiveSupportPage() {
                 {/* RESOLVED ACTION BUTTON */}
                 <div>
                   {isResolvedOrClosed ? (
-                    <div className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs select-none">
+                    <div className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs select-none">
                       <CheckCircle2 size={15} className="text-emerald-600" />
                       <span>Resolved</span>
                     </div>
@@ -363,7 +363,7 @@ export default function LiveSupportPage() {
               {/* Chat Thread */}
               <div 
                 ref={scrollRef} 
-                className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50 scroll-smooth relative"
+                className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50 dark:bg-white/5 scroll-smooth relative"
                 style={{ backgroundImage: 'radial-gradient(circle at 100% 100%, #f1f5f9 0, transparent 40%), radial-gradient(circle at 0% 0%, #f8fafc 0, transparent 40%)' }}
               >
                 {loadingThread ? (
@@ -385,7 +385,7 @@ export default function LiveSupportPage() {
                             <div className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center mb-5 shadow-xs border ${
                               isBot 
                                 ? 'bg-indigo-100 text-indigo-700 border-indigo-200' 
-                                : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                : 'bg-emerald-100 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
                             }`}>
                               {isBot ? <Bot size={14} /> : <UserIcon size={14} />}
                             </div>
@@ -401,13 +401,13 @@ export default function LiveSupportPage() {
                             {m.body}
                           </div>
                         </div>
-                        <div className={`text-[10px] font-semibold text-gray-400 mt-1.5 flex items-center gap-1.5 ${mine ? 'mr-1' : 'ml-10'}`}>
+                        <div className={`text-[10px] font-semibold text-gray-400 dark:text-slate-500 mt-1.5 flex items-center gap-1.5 ${mine ? 'mr-1' : 'ml-10'}`}>
                           {mine ? (
                             <span className="text-[var(--brand-hover)] font-bold">You (Operations Staff)</span>
                           ) : isBot ? (
                             <span className="text-indigo-600 font-bold">AI Bot Assistant</span>
                           ) : (
-                            <span className="text-gray-700 font-bold">{m.sender_name || customerDisplayName}</span>
+                            <span className="text-gray-700 dark:text-slate-300 font-bold">{m.sender_name || customerDisplayName}</span>
                           )}
                           <span>·</span>
                           <span>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
@@ -420,14 +420,14 @@ export default function LiveSupportPage() {
 
               {/* Composer or Resolved Lock Banner */}
               {isResolvedOrClosed ? (
-                <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-center gap-2 text-xs font-semibold text-gray-500 select-none">
-                  <Lock size={14} className="text-gray-400" />
+                <div className="p-4 bg-gray-50 dark:bg-white/5 border-t border-gray-100 dark:border-white/10 flex items-center justify-center gap-2 text-xs font-semibold text-gray-500 dark:text-slate-400 select-none">
+                  <Lock size={14} className="text-gray-400 dark:text-slate-500" />
                   <CheckCircle2 size={14} className="text-emerald-600" />
                   <span>This conversation is <strong>Resolved &amp; Closed</strong>. Messaging is disabled for this thread.</span>
                 </div>
               ) : (
-                <div className="p-4 bg-white border-t border-gray-100 z-10">
-                  <div className="flex items-end gap-3 bg-slate-50 border border-gray-200 focus-within:border-[var(--brand-hover)] focus-within:ring-4 focus-within:ring-[var(--brand-hover)]/10 rounded-[1.5rem] p-2 transition-all">
+                <div className="p-4 bg-white dark:bg-[var(--bg-card)] border-t border-gray-100 dark:border-white/10 z-10">
+                  <div className="flex items-end gap-3 bg-slate-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 focus-within:border-[var(--brand-hover)] focus-within:ring-4 focus-within:ring-[var(--brand-hover)]/10 rounded-[1.5rem] p-2 transition-all">
                     <textarea
                       value={draft}
                       onChange={e => setDraft(e.target.value)}

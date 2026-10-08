@@ -95,7 +95,7 @@ export function QuoteFormDialog({
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-red-50 p-3 text-[13px] text-red-800 dark:bg-red-500/10 dark:text-red-300"
+            className="rounded-lg bg-red-50 dark:bg-red-500/10 p-3 text-[13px] text-red-800 dark:text-red-300"
           >
             {error}
           </p>
@@ -449,7 +449,7 @@ export function QuoteBookingDialog({
           }
         }}
       >
-        <p className="rounded-lg bg-emerald-50 p-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+        <p className="rounded-lg bg-emerald-50 dark:bg-emerald-500/10 p-3 text-[13px] text-emerald-800 dark:text-emerald-300">
           Payment will be collected as cash on pickup. Confirm both addresses
           before creating the shipment.
         </p>

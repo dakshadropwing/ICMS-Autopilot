@@ -107,7 +107,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
         {/* Content Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-2">
+            <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-2">
               <AlertTriangle size={15} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -154,14 +154,14 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
 
             {/* Live Weight Discrepancy Indicator */}
             {isDiscrepancy ? (
-              <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
-                <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
+              <div className="mt-2 p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start gap-2 animate-in fade-in duration-150">
+                <AlertTriangle size={15} className="mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 <div>
                   <strong>Weight Discrepancy Detected:</strong> Measured weight is +{diffKg} kg higher than booked. This shipment will require extra freight settlement.
                 </div>
               </div>
             ) : (
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
                 <CheckCircle2 size={13} />
                 <span>Weight verification compliant (matches declared range)</span>
               </div>

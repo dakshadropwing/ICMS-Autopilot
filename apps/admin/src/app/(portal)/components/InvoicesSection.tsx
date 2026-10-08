@@ -377,7 +377,7 @@ export default function InvoicesSection() {
                 </tr>
 
                 {/* Per Column Search Row */}
-                <tr className="bg-gray-50/70 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
+                <tr className="bg-gray-50 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
                   <td className="p-1.5">
                     <input
                       type="text"
@@ -451,13 +451,13 @@ export default function InvoicesSection() {
                       </td>
                       <td>
                         {isConfirmed ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                             <CheckCircle2 size={12} className="text-emerald-600" />
                             Confirmed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-400/30">
-                            <Clock size={12} className="text-amber-600" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                            <Clock size={12} className="text-amber-600 dark:text-amber-400" />
                             Draft — Needs Review
                           </span>
                         )}
@@ -469,12 +469,12 @@ export default function InvoicesSection() {
                             href={`/invoices/${s.id}`}
                             className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors ${
                               isConfirmed
-                                ? 'bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
-                                : 'bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-400/30 shadow-sm'
+                                ? 'bg-slate-50 dark:bg-white/5 hover:bg-slate-100/5 dark:hover:bg-white text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                : 'bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100/25 dark:hover:bg-amber-500 text-amber-800 dark:text-amber-300 border-amber-300/30 dark:border-amber-400 shadow-sm'
                             }`}
                             title={isConfirmed ? 'View / Reopen Performa Invoice' : 'Edit & Confirm Performa Invoice'}
                           >
-                            <Edit3 size={13} className={isConfirmed ? 'text-slate-500 dark:text-slate-400' : 'text-amber-700'} />
+                            <Edit3 size={13} className={isConfirmed ? 'text-slate-500 dark:text-slate-400' : 'text-amber-700 dark:text-amber-300'} />
                             <span>{isConfirmed ? 'Edit' : 'Review & Confirm'}</span>
                           </Link>
 
@@ -485,7 +485,7 @@ export default function InvoicesSection() {
                             className={`icon-btn ${
                               !isConfirmed
                                 ? 'opacity-40 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400 dark:text-slate-500 border border-gray-200 dark:border-white/10'
-                                : 'hover:bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'hover:bg-emerald-50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
                             }`}
                             title={isConfirmed ? 'Download Confirmed Performa Invoice PDF' : 'Confirm invoice to enable download'}
                           >

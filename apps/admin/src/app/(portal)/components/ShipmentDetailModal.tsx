@@ -693,7 +693,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const getStatusBadgeColor = (st: string) => {
     switch (st?.toLowerCase()) {
       case 'delivered':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        return 'bg-emerald-100 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/30';
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
@@ -711,7 +711,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
-        return 'bg-red-100 text-red-800 border-red-300';
+        return 'bg-red-100 text-red-800 dark:text-red-300 border-red-300';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-300';
     }
@@ -863,7 +863,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               label: 'Performa Invoice', 
               icon: FileSpreadsheet,
               badge: invoice ? (invoice.status === 'confirmed' ? 'Confirmed' : 'Draft') : undefined,
-              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:text-amber-300'
             },
           ].map(t => {
             const Icon = t.icon;
@@ -986,7 +986,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                 {/* Receiver Card */}
                 <div className={`bg-white border-2 rounded-2xl p-6 shadow-xs space-y-4 transition-all ${
-                  shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50/10' : 'border-slate-200'
+                  shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/10' : 'border-slate-200'
                 }`}>
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
@@ -1031,13 +1031,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   {/* Pending Address Alert Banner */}
                   {shipment.receiver_address_pending && !showEditReceiver && (
-                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
-                      <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                    <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                      <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       <div className="space-y-0.5">
-                        <p className="font-extrabold text-amber-900">
+                        <p className="font-extrabold text-amber-900 dark:text-amber-300">
                           Customer Quick Booking — Full Address Needed
                         </p>
-                        <p className="text-[11px] text-amber-800">
+                        <p className="text-[11px] text-amber-800 dark:text-amber-300">
                           The sender provided country (<strong>{shipment.receiver_country}</strong>) and postal code (<strong>{shipment.receiver_pincode || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full consignee delivery details.
                         </p>
                       </div>
@@ -1048,10 +1048,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {receiverMsg && (
                     <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
                       receiverMsg.type === 'success'
-                        ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                        : 'bg-red-50 text-red-900 border-red-300'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/30'
+                        : 'bg-red-50 dark:bg-red-500/10 text-red-900 dark:text-red-300 border-red-300'
                     }`}>
-                      {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
+                      {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 dark:text-red-400 shrink-0" />}
                       <span>{receiverMsg.text}</span>
                     </div>
                   )}
@@ -1237,7 +1237,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   )}
 
                   {!showEditReceiver && (
-                    <div className="bg-[var(--brand-light)] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
+                    <div className="bg-[var(--brand-light)] border border-emerald-300 dark:border-emerald-500/30 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
                       <ShieldCheck size={18} className="text-[var(--brand-primary)] shrink-0" />
                       <span className="font-bold">Customs Manifest Ready for {shipment.receiver_country} clearance</span>
                     </div>
@@ -1317,7 +1317,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
 
                 {statusMsg && (
-                  <p className={`text-xs font-bold ${statusMsg.includes('Failed') || statusMsg.includes('Invalid') ? 'text-red-600' : 'text-emerald-700'}`}>
+                  <p className={`text-xs font-bold ${statusMsg.includes('Failed') || statusMsg.includes('Invalid') ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'}`}>
                     {statusMsg}
                   </p>
                 )}
@@ -1454,7 +1454,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     )}
 
                     {shipment.electronics_surcharge != null && shipment.electronics_surcharge > 0 && (
-                      <div className="flex justify-between text-amber-800 font-semibold">
+                      <div className="flex justify-between text-amber-800 dark:text-amber-300 font-semibold">
                         <span>Electronics / Battery Surcharge</span>
                         <span>+₹{shipment.electronics_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
@@ -1502,7 +1502,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div>
                       <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Payment Status</span>
                       <span className={`inline-block mt-0.5 px-3 py-1 rounded-full font-black text-xs uppercase tracking-wider ${
-                        shipment.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-amber-100 text-amber-900 border border-amber-300'
+                        shipment.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30' : 'bg-amber-100 text-amber-900 dark:text-amber-300 border border-amber-300'
                       }`}>
                         {shipment.payment_status || 'PENDING'}
                       </span>
@@ -1557,7 +1557,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           isCur
                             ? 'border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-2 ring-[var(--brand-primary)]/40 shadow-xs'
                             : isDone
-                            ? 'border-emerald-200 bg-emerald-50/70 text-slate-800 font-semibold'
+                            ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-slate-800 font-semibold'
                             : 'border-slate-200 bg-white text-slate-400 font-normal opacity-60'
                         }`}
                       >
@@ -1590,7 +1590,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {eventMsg && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold ${
-                  eventMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+                  eventMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-500/30'
                 }`}>
                   {eventMsg.text}
                 </div>
@@ -1702,14 +1702,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               {invoiceToast && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center justify-between shadow-sm ${
                   invoiceToast.type === 'success' 
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                    ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' 
                     : invoiceToast.type === 'error'
-                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                    ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
                     : 'bg-blue-50 text-blue-800 border border-blue-200'
                 }`}>
                   <div className="flex items-center gap-2">
                     {invoiceToast.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600" />}
-                    {invoiceToast.type === 'error' && <AlertTriangle size={16} className="text-rose-600" />}
+                    {invoiceToast.type === 'error' && <AlertTriangle size={16} className="text-rose-600 dark:text-rose-400" />}
                     {invoiceToast.type === 'info' && <Clock size={16} className="text-blue-600" />}
                     <span>{invoiceToast.text}</span>
                   </div>
@@ -1739,8 +1739,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">#{invoice.invoice_number}</span>
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           invoice.status === 'confirmed' 
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30' 
+                            : 'bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300'
                         }`}>
                           {invoice.status === 'confirmed' ? <Lock size={12} /> : <Clock size={12} />}
                           {invoice.status === 'confirmed' ? 'Confirmed & Locked' : 'Draft — Needs Review'}
@@ -1756,9 +1756,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       {invoice.status === 'draft' && (
                         <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium text-gray-600">
                           {invoiceSaveStatus === 'saved' && <><Check size={13} className="text-emerald-600" /> <span>Saved</span></>}
-                          {invoiceSaveStatus === 'saving' && <><RefreshCw size={13} className="text-amber-600 animate-spin" /> <span className="text-amber-700">Saving...</span></>}
+                          {invoiceSaveStatus === 'saving' && <><RefreshCw size={13} className="text-amber-600 dark:text-amber-400 animate-spin" /> <span className="text-amber-700 dark:text-amber-300">Saving...</span></>}
                           {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600">Unsaved</span></>}
-                          {invoiceSaveStatus === 'error' && <><AlertTriangle size={13} className="text-rose-600" /> <span className="text-rose-700">Save Error</span></>}
+                          {invoiceSaveStatus === 'error' && <><AlertTriangle size={13} className="text-rose-600 dark:text-rose-400" /> <span className="text-rose-700 dark:text-rose-300">Save Error</span></>}
                         </div>
                       )}
 
@@ -1768,7 +1768,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           type="button"
                           onClick={handleReopenInvoice}
                           disabled={reopeningInvoice}
-                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           {reopeningInvoice ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
                           Reopen for Edit
@@ -1819,8 +1819,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   {/* Validation errors banner */}
                   {invoiceValidationErrors.length > 0 && (
-                    <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
-                      <div className="font-bold flex items-center gap-1.5 text-rose-900">
+                    <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-2xl text-xs text-rose-800 dark:text-rose-300 space-y-1">
+                      <div className="font-bold flex items-center gap-1.5 text-rose-900 dark:text-rose-300">
                         <AlertTriangle size={15} /> Validation Required Before Confirmation:
                       </div>
                       <ul className="list-disc list-inside space-y-0.5 pl-1">
@@ -2048,13 +2048,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
-                        <Coins size={14} className="text-amber-600" /> Itemized Goods & Valuation
+                        <Coins size={14} className="text-amber-600 dark:text-amber-400" /> Itemized Goods & Valuation
                       </h4>
                       {invoice.status === 'draft' && (
                         <button
                           type="button"
                           onClick={handleInvoiceAddItem}
-                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <Plus size={13} /> Add Item Row
                         </button>
@@ -2146,7 +2146,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                                     />
                                   )}
                                 </td>
-                                <td className="p-2.5 text-right font-mono font-bold text-emerald-700">
+                                <td className="p-2.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300">
                                   ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                 </td>
                                 {invoice.status === 'draft' && (
@@ -2173,12 +2173,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 border border-gray-200 p-4 rounded-xl">
                       <div className="text-xs text-gray-600">
                         <span className="font-bold text-gray-700 block">Amount in Words:</span>
-                        <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
+                        <span className="italic text-amber-800 dark:text-amber-300 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
                       </div>
                       <div className="text-xs text-right space-y-1 w-full sm:w-auto">
                         <div className="text-gray-500">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
                         <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-                          Grand Total: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                          Grand Total: <span className="font-mono text-emerald-700 dark:text-emerald-300 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                         </div>
                       </div>
                     </div>

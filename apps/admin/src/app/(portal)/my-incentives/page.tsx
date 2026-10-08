@@ -17,13 +17,13 @@ function getStatusBadge(status: string) {
   const s = (status || '').toLowerCase();
   if (s === 'paid') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
         <CheckCircle2 size={11} /> PAID
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300">
       <Clock size={11} /> {(STATUS_LABELS[s] || status || '').toUpperCase()}
     </span>
   );
@@ -93,7 +93,7 @@ export default function MyIncentivesPage() {
 
           <div className="stat-card stat-card--amber">
             <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Clock size={20} /></div>
+              <div className="p-3 bg-amber-100 text-amber-600 dark:text-amber-400 rounded-xl"><Clock size={20} /></div>
               <div>
                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pending</p>
                 <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_pending.toLocaleString('en-IN')}</h3>
@@ -137,7 +137,7 @@ export default function MyIncentivesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
                   <th className="py-3 px-4">Booking #</th>
                   <th className="py-3 px-4">Event</th>
                   <th className="py-3 px-4 text-right">Amount</th>
@@ -147,7 +147,7 @@ export default function MyIncentivesPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                 {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={item.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-[11px]">{item.booking_number || '—'}</td>
                     <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{(item.event_type || '').replace(/_/g, ' ')}</td>
                     <td className="py-3.5 px-4 text-right font-black text-slate-900 dark:text-white">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>

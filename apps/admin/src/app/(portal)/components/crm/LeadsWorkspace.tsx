@@ -80,7 +80,7 @@ export function LeadsSummary({
           type="button"
           aria-label="Filter hot leads"
           onClick={() => onFilter("hot")}
-          className="inline-flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300"
+          className="inline-flex items-center gap-2 rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[13px] font-medium text-red-700 dark:text-red-300"
         >
           <Flame size={14} aria-hidden="true" />
           Review hot leads{" "}

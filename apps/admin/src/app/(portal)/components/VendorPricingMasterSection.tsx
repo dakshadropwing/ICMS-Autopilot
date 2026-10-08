@@ -249,9 +249,9 @@ export default function VendorPricingMasterSection({
             %
           </div>
           <div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight flex items-center gap-2">
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight flex items-center gap-2">
               Pricing Console
-              <span className="text-xs sm:text-sm font-normal text-slate-500">
+              <span className="text-xs sm:text-sm font-normal text-slate-500 dark:text-slate-400">
                 — {partners.length} vendors · pick a vendor, then a tab
               </span>
             </h1>
@@ -262,10 +262,10 @@ export default function VendorPricingMasterSection({
           {/* Rate Calculator Modal Trigger */}
           <button
             onClick={() => setIsBenchOpen(true)}
-            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-[var(--brand-hover)] border border-[var(--brand-hover)] rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 text-[var(--brand-hover)] border border-[var(--brand-hover)] rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
             title="Open Live Rate Calculator Bench"
           >
-            <Calculator size={15} className="text-emerald-700" />
+            <Calculator size={15} className="text-emerald-700 dark:text-emerald-300" />
             <span>Rate Calculator</span>
           </button>
 
@@ -277,9 +277,9 @@ export default function VendorPricingMasterSection({
               setUploadModalError(null);
               setShowUploadModal(true);
             }}
-            className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-white dark:bg-[var(--bg-card)] hover:bg-slate-50/5 dark:hover:bg-white text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Upload size={14} className="text-slate-500" />
+            <Upload size={14} className="text-slate-500 dark:text-slate-400" />
             <span>Upload Rate Card</span>
           </button>
           <button
@@ -293,7 +293,7 @@ export default function VendorPricingMasterSection({
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
+        <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300 p-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
           <AlertTriangle size={16} />
           <span>{error}</span>
           <button onClick={() => setError(null)} className="ml-auto text-current opacity-60 hover:opacity-100 font-bold">×</button>
@@ -308,7 +308,7 @@ export default function VendorPricingMasterSection({
             <select
               value={activePartnerCode}
               onChange={(e) => handleVendorSelect(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-bold text-sm px-3 py-2 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer transition-all"
+              className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-slate-300/20 dark:hover:border-white text-slate-900 dark:text-white font-bold text-sm px-3 py-2 rounded-lg focus:bg-white dark:focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer transition-all"
             >
               {partners.map((p) => (
                 <option key={p.code} value={p.code}>
@@ -320,20 +320,20 @@ export default function VendorPricingMasterSection({
 
           {/* Vendor Code Badge */}
           {activePartner && (
-            <span className="px-2.5 py-1 rounded text-xs font-mono font-bold tracking-wider uppercase bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]">
+            <span className="px-2.5 py-1 rounded text-xs font-mono font-bold tracking-wider uppercase bg-emerald-50 dark:bg-emerald-500/10 text-[var(--brand-hover)] border border-[var(--brand-hover)]">
               {activePartner.code}
             </span>
           )}
 
           {/* Status Indicator Dot & Text */}
           {activePartner && (
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500">
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
                   activePartner.is_active ? 'bg-emerald-500 ring-2 ring-emerald-200' : 'bg-rose-500 ring-2 ring-rose-200'
                 }`}
               />
-              <span className="font-semibold text-slate-700 text-xs sm:text-sm">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
                 {activePartner.is_active ? 'Active in engine' : 'Disabled in engine'}
               </span>
             </div>
@@ -341,7 +341,7 @@ export default function VendorPricingMasterSection({
 
           {/* Active in Engine Checkbox */}
           {activePartner && (
-            <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200 cursor-pointer select-none">
+            <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={activePartner.is_active}
@@ -363,7 +363,7 @@ export default function VendorPricingMasterSection({
                 setEditVendorRef(activePartner.derived_reference || '');
                 setShowEditVendorModal(true);
               }}
-              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Edit2 size={13} />
               <span>Edit Details</span>
@@ -371,7 +371,7 @@ export default function VendorPricingMasterSection({
 
             <button
               onClick={() => setShowDeleteVendorModal(true)}
-              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Trash2 size={13} />
               <span>Delete</span>
@@ -383,7 +383,7 @@ export default function VendorPricingMasterSection({
                 loadPartnerTables();
               }}
               disabled={loadingPartners || loadingTables}
-              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100/5 dark:hover:bg-white rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
               title="Refresh"
             >
               <RefreshCw size={13} className={loadingPartners || loadingTables ? 'animate-spin' : ''} />
@@ -414,7 +414,7 @@ export default function VendorPricingMasterSection({
       />
 
       {/* ── 3. Top-Level Tabs ──────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-3 pt-1 rounded-t-xl shadow-xs">
+      <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)] px-3 pt-1 rounded-t-xl shadow-xs">
         {[
           { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map' },
           { id: 'rules' as const, label: 'Pricing Rules', desc: 'margin · overrides' },
@@ -427,12 +427,12 @@ export default function VendorPricingMasterSection({
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2.5 text-sm sm:text-base font-bold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
                 isActive
-                  ? 'border-emerald-600 text-emerald-900 bg-emerald-50/50 rounded-t-lg'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-t-lg'
+                  ? 'border-emerald-600 text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 rounded-t-lg'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800:text-white hover:bg-slate-50/5 dark:hover:bg-white rounded-t-lg'
               }`}
             >
               <span>{tab.label}</span>
-              <span className={`text-xs font-normal ${isActive ? 'text-emerald-700 font-medium' : 'text-slate-400'}`}>
+              <span className={`text-xs font-normal ${isActive ? 'text-emerald-700 dark:text-emerald-300 font-medium' : 'text-slate-400 dark:text-slate-500'}`}>
                 {tab.desc}
               </span>
             </button>
@@ -472,9 +472,9 @@ export default function VendorPricingMasterSection({
         </div>
       ) : (
         <div className="premium-bezel p-12 text-center">
-          <Truck size={32} className="mx-auto text-slate-400 mb-2" />
-          <p className="font-bold text-slate-800 text-sm">No delivery partners found.</p>
-          <p className="text-xs text-slate-500 mt-1">Create your first courier partner to configure rates and zones.</p>
+          <Truck size={32} className="mx-auto text-slate-400 dark:text-slate-500 mb-2" />
+          <p className="font-bold text-slate-800 dark:text-white text-sm">No delivery partners found.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Create your first courier partner to configure rates and zones.</p>
           <button
             onClick={() => setShowAddVendorModal(true)}
             className="mt-4 px-4 py-2 bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl shadow-2xs"
@@ -512,7 +512,7 @@ export default function VendorPricingMasterSection({
           maxWidth="max-w-md"
         >
           <form onSubmit={handleCreateVendor} className="space-y-3.5 text-xs">
-            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
               <span>Vendor Code *</span>
               <input
                 type="text"
@@ -520,11 +520,11 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. SKYNET, DTDC, BLUEDART"
                 value={newVendorCode}
                 onChange={(e) => setNewVendorCode(e.target.value.toUpperCase())}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-mono uppercase font-bold text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
               />
             </label>
 
-            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
               <span>Display Name *</span>
               <input
                 type="text"
@@ -532,27 +532,27 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. Skynet Worldwide Express"
                 value={newVendorName}
                 onChange={(e) => setNewVendorName(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-semibold text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
               />
             </label>
 
-            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
               <span>Pricing Mode *</span>
               <select
                 value={newVendorMode}
                 onChange={(e) => setNewVendorMode(e.target.value as any)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-semibold text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Dedicated Rate Card (Direct Tariffs)</option>
                 <option value="DERIVED">Derived Partner (Calculated off another partner)</option>
               </select>
             </label>
 
-            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowAddVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-700 dark:text-slate-300 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -579,23 +579,23 @@ export default function VendorPricingMasterSection({
           maxWidth="max-w-md"
         >
           <form onSubmit={handleUpdateVendor} className="space-y-3.5 text-xs">
-            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
               <span>Display Name</span>
               <input
                 type="text"
                 required
                 value={editVendorName}
                 onChange={(e) => setEditVendorName(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-semibold text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
               />
             </label>
 
-            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
               <span>Pricing Mode</span>
               <select
                 value={editVendorMode}
                 onChange={(e) => setEditVendorMode(e.target.value as any)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-semibold text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Own Rate Card</option>
                 <option value="DERIVED">Derived off reference vendor</option>
@@ -603,23 +603,23 @@ export default function VendorPricingMasterSection({
             </label>
 
             {editVendorMode === 'DERIVED' && (
-              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+              <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
                 <span>Reference Vendor Code</span>
                 <input
                   type="text"
                   placeholder="e.g. DHL"
                   value={editVendorRef}
                   onChange={(e) => setEditVendorRef(e.target.value.toUpperCase())}
-                  className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
+                  className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-mono uppercase text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20"
                 />
               </label>
             )}
 
-            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowEditVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-700 dark:text-slate-300 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -646,14 +646,14 @@ export default function VendorPricingMasterSection({
           maxWidth="max-w-sm"
         >
           <div className="space-y-4 text-xs">
-            <p className="text-slate-600 leading-relaxed">
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
               Are you sure you want to delete <strong>{activePartner.name} ({activePartner.code})</strong>? This will permanently remove all associated zone mappings, rate slabs, and surcharge rules. This action cannot be undone.
             </p>
-            <div className="flex justify-end items-center gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowDeleteVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-700 dark:text-slate-300 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -681,12 +681,12 @@ export default function VendorPricingMasterSection({
           maxWidth="max-w-lg"
         >
           <div className="space-y-4 text-xs">
-            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700 dark:text-slate-300">
               <span>Target Delivery Partner</span>
               <select
                 value={uploadPartnerCode}
                 onChange={(e) => setUploadPartnerCode(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 dark:bg-white/5 font-bold text-slate-900 dark:text-white focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
               >
                 {partners.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -698,7 +698,7 @@ export default function VendorPricingMasterSection({
 
             <div
               onClick={() => document.getElementById('modal-rate-file-input')?.click()}
-              className="border-2 border-dashed border-slate-300 hover:border-emerald-600 rounded-xl p-6 text-center cursor-pointer bg-slate-50 hover:bg-emerald-50/20 transition-all"
+              className="border-2 border-dashed border-slate-300 dark:border-white/15 hover:border-emerald-600 rounded-xl p-6 text-center cursor-pointer bg-slate-50 dark:bg-white/5 hover:bg-emerald-50/20 transition-all"
             >
               <input
                 id="modal-rate-file-input"
@@ -713,44 +713,44 @@ export default function VendorPricingMasterSection({
                   }
                 }}
               />
-              <Upload size={24} className="mx-auto text-slate-400 mb-2" />
+              <Upload size={24} className="mx-auto text-slate-400 dark:text-slate-500 mb-2" />
               {uploadFile ? (
                 <div>
-                  <p className="font-bold text-slate-900">{uploadFile.name}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">{(uploadFile.size / 1024).toFixed(1)} KB · Click to change file</p>
+                  <p className="font-bold text-slate-900 dark:text-white">{uploadFile.name}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{(uploadFile.size / 1024).toFixed(1)} KB · Click to change file</p>
                 </div>
               ) : (
                 <div>
-                  <p className="font-semibold text-slate-800">Click to choose file (.xlsx, .csv, .pdf)</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Standard rate sheet or tariff card format</p>
+                  <p className="font-semibold text-slate-800 dark:text-white">Click to choose file (.xlsx, .csv, .pdf)</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Standard rate sheet or tariff card format</p>
                 </div>
               )}
             </div>
 
             {uploadModalError && (
-              <div className="p-3 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl font-medium flex items-center gap-2">
-                <AlertTriangle size={14} className="shrink-0 text-rose-600" />
+              <div className="p-3 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 rounded-xl font-medium flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{uploadModalError}</span>
               </div>
             )}
 
             {uploadModalResult && (
-              <div className="p-3.5 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl space-y-1">
+              <div className="p-3.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-xl space-y-1">
                 <div className="font-bold flex items-center gap-1.5">
-                  <CheckCircle2 size={15} className="text-emerald-700" />
+                  <CheckCircle2 size={15} className="text-emerald-700 dark:text-emerald-300" />
                   <span>{uploadModalResult.dry_run ? 'Dry Run Successful (0 DB writes)' : 'Import Committed Successfully!'}</span>
                 </div>
-                <div className="text-[11px] text-slate-600">
+                <div className="text-[11px] text-slate-600 dark:text-slate-300">
                   Processed {uploadModalResult.zones_found ?? uploadModalResult.zones_imported ?? (uploadModalResult as any).zones_parsed ?? 0} zones · {uploadModalResult.slabs_found ?? uploadModalResult.slabs_imported ?? (uploadModalResult as any).slabs_parsed ?? 0} slabs
                 </div>
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+            <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowUploadModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-700 dark:text-slate-300 font-semibold cursor-pointer transition-colors"
               >
                 Close
               </button>
@@ -759,7 +759,7 @@ export default function VendorPricingMasterSection({
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(true)}
-                  className="premium-bezel px-3.5 py-1.5 hover:bg-slate-50 font-bold text-slate-700 disabled:opacity-50 cursor-pointer transition-colors flex items-center gap-1.5"
+                  className="premium-bezel px-3.5 py-1.5 hover:bg-slate-50/5 dark:hover:bg-white font-bold text-slate-700 dark:text-slate-300 disabled:opacity-50 cursor-pointer transition-colors flex items-center gap-1.5"
                 >
                   {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : null}
                   <span>{uploadingRateCard ? 'Processing...' : 'Dry-Run Test'}</span>

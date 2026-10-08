@@ -180,7 +180,7 @@ function EditHubModal({
     <PortalModal onClose={onClose} title="Edit Hub" maxWidth="max-w-xl">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200 font-medium">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 text-sm border border-red-200 dark:border-red-500/30 font-medium">
             <AlertCircle size={14} /> {error}
           </div>
         )}
@@ -207,9 +207,9 @@ function EditHubModal({
             <input
               className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono uppercase outline-none transition-colors ${
                 form.code && !isHubCodeComplete
-                  ? 'border-amber-400 bg-amber-50/30'
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/10'
                   : isHubCodeComplete
-                  ? 'border-emerald-500 bg-emerald-50/20'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
                   : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.code ?? ''}
@@ -256,9 +256,9 @@ function EditHubModal({
             <input
               className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono outline-none transition-colors ${
                 form.pincode && !isPincodeValid
-                  ? 'border-amber-400 bg-amber-50/30'
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/10'
                   : isPincodeValid
-                  ? 'border-emerald-500 bg-emerald-50/20'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
                   : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
               }`}
               value={form.pincode ?? ''}
@@ -290,7 +290,7 @@ function EditHubModal({
         </div>
 
         {pincodeMessage && (
-          <div className="flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1.5 rounded-lg border border-emerald-200">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30">
             <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
             <span>{pincodeMessage}</span>
           </div>
@@ -410,8 +410,8 @@ export default function HubDetailPage() {
   if (!hub) {
     return (
       <div className="p-8 text-center">
-        {error && <div className="text-red-600 text-sm mb-3">{error}</div>}
-        <button onClick={() => router.push('/hubs')} className="text-sm text-emerald-700 font-semibold cursor-pointer">
+        {error && <div className="text-red-600 dark:text-red-400 text-sm mb-3">{error}</div>}
+        <button onClick={() => router.push('/hubs')} className="text-sm text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer">
           ← Back to Hubs
         </button>
       </div>
@@ -464,7 +464,7 @@ export default function HubDetailPage() {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+          className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300"
         >
           <AlertCircle size={14} aria-hidden="true" /> {error}
         </div>

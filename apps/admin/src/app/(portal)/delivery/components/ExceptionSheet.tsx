@@ -148,7 +148,7 @@ function NdrForm({
             ))}
           </select>
           {action === 'return_to_origin' && (
-            <p className="text-[11px] text-red-600 font-semibold mt-1.5">
+            <p className="text-[11px] text-red-600 dark:text-red-400 font-semibold mt-1.5">
               This moves the shipment to Return to Origin, not a re-attempt.
             </p>
           )}
@@ -195,7 +195,7 @@ function NdrForm({
         </div>
 
         {error && (
-          <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <div className="px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl text-xs font-semibold text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
@@ -358,7 +358,7 @@ function CashForm({
         </div>
 
         {error && (
-          <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <div className="px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl text-xs font-semibold text-red-700 dark:text-red-300">
             {error}
           </div>
         )}

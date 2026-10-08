@@ -196,8 +196,8 @@ export default function PaymentsSection() {
   const stats = [
     { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-indigo-100 text-indigo-600' },
     { label: 'Paid',          value: paidCount,              icon: CheckCircle, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
-    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-amber-100 text-amber-600' },
-    { label: 'Failed',        value: failedCount,            icon: XCircle,     tint: 'stat-card--rose',    iconBg: 'bg-rose-100 text-rose-600' },
+    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-amber-100 text-amber-600 dark:text-amber-400' },
+    { label: 'Failed',        value: failedCount,            icon: XCircle,     tint: 'stat-card--rose',    iconBg: 'bg-rose-100 text-rose-600 dark:text-rose-400' },
   ];
 
   const renderSortIcon = (key: SortKey) => {
@@ -399,7 +399,7 @@ export default function PaymentsSection() {
                   </th>
                 </tr>
                 {/* Column Filters Row */}
-                <tr className="bg-gray-50/70 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
+                <tr className="bg-gray-50 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
                   <td className="p-1.5">
                     <input
                       type="text"

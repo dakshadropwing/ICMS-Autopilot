@@ -157,7 +157,7 @@ export default function SearchableCountrySelect({
         onKeyDown={handleKeyDown}
         className={`w-full px-3 py-2 bg-white border rounded-xl text-left flex items-center justify-between transition-all duration-150 shadow-2xs cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] ${
           error
-            ? 'border-red-300 bg-red-50/30'
+            ? 'border-red-300 bg-red-50 dark:bg-red-500/10'
             : isOpen
             ? 'border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/20'
             : 'border-gray-200 hover:border-gray-300'
@@ -230,7 +230,7 @@ export default function SearchableCountrySelect({
 
           {/* Popular Shortcuts */}
           {showPopularShortcuts && !search && (
-            <div className="p-2 bg-emerald-50/40 border-b border-gray-100">
+            <div className="p-2 bg-emerald-50 dark:bg-emerald-500/10 border-b border-gray-100">
               <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
                 <span>Top Trade Lanes</span>
               </div>
@@ -274,7 +274,7 @@ export default function SearchableCountrySelect({
                     onMouseEnter={() => setHighlightIndex(idx)}
                     className={`w-full px-3.5 py-2 text-left flex items-center justify-between transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-emerald-50 text-emerald-900 font-bold'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300 font-bold'
                         : isHighlighted
                         ? 'bg-gray-50 text-gray-900'
                         : 'hover:bg-gray-50/80 text-gray-700'
@@ -287,7 +287,7 @@ export default function SearchableCountrySelect({
                         ({c.code})
                       </span>
                       {c.popular && (
-                        <span className="px-1 py-0.2 bg-emerald-100 text-emerald-800 rounded text-[9px] font-bold">
+                        <span className="px-1 py-0.2 bg-emerald-100 text-emerald-800 dark:text-emerald-300 rounded text-[9px] font-bold">
                           Popular
                         </span>
                       )}
@@ -314,7 +314,7 @@ export default function SearchableCountrySelect({
         </div>
       )}
 
-      {error && <p className="text-[11px] text-red-600 font-medium mt-1">{error}</p>}
+      {error && <p className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">{error}</p>}
     </div>
   );
 }

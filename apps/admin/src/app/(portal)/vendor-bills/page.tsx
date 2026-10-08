@@ -43,11 +43,11 @@ import {
 import { Button } from '@uniex/shared-ui';
 
 const VENDOR_OPTIONS = [
-  { code: 'FEDEX', name: 'FedEx Express', color: 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-400/30' },
-  { code: 'DHL', name: 'DHL Express', color: 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-400/30' },
-  { code: 'ARAMEX', name: 'Aramex International', color: 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200 dark:border-red-400/30' },
-  { code: 'ATLANTIC', name: 'Atlantic Courier', color: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-400/30' },
-  { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-400/30' },
+  { code: 'FEDEX', name: 'FedEx Express', color: 'bg-purple-50/15 dark:bg-purple-500 text-purple-700 dark:text-purple-300 border-purple-200/30 dark:border-purple-400' },
+  { code: 'DHL', name: 'DHL Express', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300/30 dark:border-amber-400' },
+  { code: 'ARAMEX', name: 'Aramex International', color: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30' },
+  { code: 'ATLANTIC', name: 'Atlantic Courier', color: 'bg-blue-50/15 dark:bg-blue-500 text-blue-700 dark:text-blue-300 border-blue-200/30 dark:border-blue-400' },
+  { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-200/30 dark:border-indigo-400' },
   { code: 'UPS', name: 'UPS Express', color: 'bg-amber-900/10 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300 border-amber-900/20 dark:border-amber-400/30' },
   { code: 'CUSTOM', name: 'Other Dealer / Linehaul Vendor', color: 'bg-gray-100 dark:bg-white/5 text-gray-800 dark:text-white border-gray-300 dark:border-white/15' },
 ];
@@ -408,7 +408,7 @@ export default function VendorBillsPage() {
     const s = (status || '').toLowerCase();
     if (s === 'paid') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
           <CheckCircle2 size={12} /> PAID
         </span>
       );
@@ -422,13 +422,13 @@ export default function VendorBillsPage() {
     }
     if (s === 'overdue') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-red-100 text-red-800 border border-red-300 animate-pulse">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-red-100 text-red-800 dark:text-red-300 border border-red-300 animate-pulse">
           <AlertTriangle size={12} /> OVERDUE
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300">
         <Clock size={12} /> UNPAID
       </span>
     );
@@ -496,35 +496,35 @@ export default function VendorBillsPage() {
             </div>
           </div>
 
-          <div className="premium-bezel bg-emerald-50/20 dark:bg-emerald-500/10 p-5 flex items-center justify-between">
+          <div className="premium-bezel bg-emerald-50 dark:bg-emerald-500/10 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">Total Amount Paid</p>
               <h3 className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-1">₹{summary.total_paid_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
               <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">{summary.paid_count} Invoices Fully Settled</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100/15 dark:bg-emerald-500 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <CheckCircle2 size={24} />
             </div>
           </div>
 
-          <div className="premium-bezel bg-amber-50/20 dark:bg-amber-500/10 p-5 flex items-center justify-between">
+          <div className="premium-bezel bg-amber-50 dark:bg-amber-500/10 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">Outstanding Balance Due</p>
               <h3 className="text-2xl font-black text-amber-700 dark:text-amber-300 mt-1">₹{summary.total_outstanding_due.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
               <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium">{summary.unpaid_count + summary.partially_paid_count} Pending / Partial Bills</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100/15 dark:bg-amber-500 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Clock size={24} />
             </div>
           </div>
 
-          <div className="premium-bezel bg-red-50/20 dark:bg-red-500/10 p-5 flex items-center justify-between">
+          <div className="premium-bezel bg-red-50 dark:bg-red-500/10 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-red-800 dark:text-red-300 uppercase tracking-wider">Overdue Payable</p>
               <h3 className="text-2xl font-black text-red-600 dark:text-red-400 mt-1">₹{summary.total_overdue_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] text-red-600 mt-0.5 font-medium">{summary.overdue_count} Invoices Past Due Date</p>
+              <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 font-medium">{summary.overdue_count} Invoices Past Due Date</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
               <AlertTriangle size={24} />
             </div>
           </div>
@@ -536,7 +536,7 @@ export default function VendorBillsPage() {
         <div className="premium-bezel p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-              <Building2 size={14} className="text-emerald-700" /> Carrier / Dealer Breakdown
+              <Building2 size={14} className="text-emerald-700 dark:text-emerald-300" /> Carrier / Dealer Breakdown
             </span>
             <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">Click pill to filter</span>
           </div>
@@ -548,7 +548,7 @@ export default function VendorBillsPage() {
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                 selectedVendor === 'ALL'
                   ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                  : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200/10 dark:hover:bg-white'
               }`}
             >
               All Vendors ({summary.total_bills})
@@ -562,7 +562,7 @@ export default function VendorBillsPage() {
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-2 cursor-pointer border ${
                   selectedVendor === v.vendor_code
                     ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                    : 'bg-white dark:bg-[var(--bg-card)] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                    : 'bg-white dark:bg-[var(--bg-card)] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-slate-300/20 dark:hover:border-white'
                 }`}
               >
                 <span className="uppercase">{v.vendor_code}</span>
@@ -571,7 +571,7 @@ export default function VendorBillsPage() {
                 </span>
                 {v.total_due > 0 && (
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-extrabold ${
-                    selectedVendor === v.vendor_code ? 'bg-red-500 text-white' : 'bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300'
+                    selectedVendor === v.vendor_code ? 'bg-red-500 text-white' : 'bg-red-100/15 text-red-800 dark:text-red-300'
                   }`}>
                     Due: ₹{v.total_due.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
@@ -604,7 +604,7 @@ export default function VendorBillsPage() {
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   selectedStatus === tab.id
                     ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200/10 dark:hover:bg-white'
                 }`}
               >
                 {tab.label}
@@ -621,7 +621,7 @@ export default function VendorBillsPage() {
                 placeholder="Search Bill #, UTR, Dealer..."
                 value={searchQuery}
                 onChange={e => { setSearchQuery(e.target.value); setPage(1); }}
-                className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-600 bg-slate-50/50 dark:bg-white/5"
+                className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5"
               />
               {searchQuery && (
                 <button
@@ -638,7 +638,7 @@ export default function VendorBillsPage() {
               type="date"
               value={dateFrom}
               onChange={e => { setDateFrom(e.target.value); setPage(1); }}
-              className="border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none focus:border-emerald-600 bg-slate-50/50 dark:bg-white/5"
+              className="border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5"
               title="From Date"
             />
             <span className="text-slate-300 dark:text-slate-400 text-xs">to</span>
@@ -646,7 +646,7 @@ export default function VendorBillsPage() {
               type="date"
               value={dateTo}
               onChange={e => { setDateTo(e.target.value); setPage(1); }}
-              className="border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none focus:border-emerald-600 bg-slate-50/50 dark:bg-white/5"
+              className="border border-slate-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5"
               title="To Date"
             />
 
@@ -661,7 +661,7 @@ export default function VendorBillsPage() {
                   setDateTo('');
                   setPage(1);
                 }}
-                className="p-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
+                className="p-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:bg-slate-100/5 dark:hover:bg-white transition-all"
                 title="Reset Filters"
               >
                 <RotateCcw size={14} />
@@ -699,7 +699,7 @@ export default function VendorBillsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
                   <th className="py-3 px-4">Vendor / Dealer</th>
                   <th className="py-3 px-4">Bill # & Date</th>
                   <th className="py-3 px-4">Shipments</th>
@@ -741,7 +741,7 @@ export default function VendorBillsPage() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <div className="font-bold text-emerald-700">
+                        <div className="font-bold text-emerald-700 dark:text-emerald-300">
                           ₹{bill.paid_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                         <div className="w-16 h-1.5 bg-slate-100 dark:bg-white/5 rounded-full ml-auto mt-1 overflow-hidden">
@@ -749,7 +749,7 @@ export default function VendorBillsPage() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <span className={`font-black ${bill.balance_amount > 0 ? 'text-red-600' : 'text-slate-400 dark:text-slate-500'}`}>
+                        <span className={`font-black ${bill.balance_amount > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}>
                           ₹{bill.balance_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
@@ -774,10 +774,10 @@ export default function VendorBillsPage() {
                             href={bill.attachment_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 transition-all"
+                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 transition-all"
                             title="View Invoice PDF"
                           >
-                            <FileText size={13} className="text-emerald-700" />
+                            <FileText size={13} className="text-emerald-700 dark:text-emerald-300" />
                             <ExternalLink size={10} className="text-slate-400 dark:text-slate-500" />
                           </a>
                         ) : (
@@ -799,7 +799,7 @@ export default function VendorBillsPage() {
                           <button
                             type="button"
                             onClick={() => handleViewDetails(bill)}
-                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
                             title="View Details & Payment Ledger"
                           >
                             <Eye size={14} />
@@ -807,7 +807,7 @@ export default function VendorBillsPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteBill(bill.id)}
-                            className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 hover:bg-red-100/20 dark:hover:bg-red-500 text-red-600 dark:text-red-400 transition-all cursor-pointer"
                             title="Delete Bill"
                           >
                             <Trash2 size={14} />
@@ -831,7 +831,7 @@ export default function VendorBillsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage(p => Math.max(1, p - 1))}
-                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
               >
                 Previous
               </button>
@@ -839,7 +839,7 @@ export default function VendorBillsPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
               >
                 Next
               </button>
@@ -856,7 +856,7 @@ export default function VendorBillsPage() {
             
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <Landmark size={20} />
                 </div>
                 <div>
@@ -867,7 +867,7 @@ export default function VendorBillsPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5"
+                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100/5 dark:hover:bg-white"
               >
                 <X size={18} />
               </button>
@@ -1018,7 +1018,7 @@ export default function VendorBillsPage() {
                     placeholder="Total Amount"
                     value={newBill.total_amount}
                     onChange={e => setNewBill(prev => ({ ...prev, total_amount: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 }))}
-                    className="w-40 border-2 border-emerald-600 rounded-xl px-3.5 py-1.5 text-sm font-black text-emerald-800 text-right bg-white dark:bg-[var(--bg-card)] focus:outline-none"
+                    className="w-40 border-2 border-emerald-600 rounded-xl px-3.5 py-1.5 text-sm font-black text-emerald-800 dark:text-emerald-300 text-right bg-white dark:bg-[var(--bg-card)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1083,13 +1083,13 @@ export default function VendorBillsPage() {
                       className="w-full border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
                     />
                     {uploadingFile && (
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1 font-bold">
                         <Loader2 size={12} className="animate-spin" /> Uploading...
                       </span>
                     )}
                   </div>
                   {newBill.attachment_name && (
-                    <p className="text-[11px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold mt-1 flex items-center gap-1">
                       <Check size={12} /> {newBill.attachment_name} uploaded
                     </p>
                   )}
@@ -1114,7 +1114,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50/5 dark:hover:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1140,7 +1140,7 @@ export default function VendorBillsPage() {
             
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <CreditCard size={20} />
                 </div>
                 <div>
@@ -1151,7 +1151,7 @@ export default function VendorBillsPage() {
               <button
                 type="button"
                 onClick={() => setShowPaymentModal(false)}
-                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5"
+                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100/5 dark:hover:bg-white"
               >
                 <X size={18} />
               </button>
@@ -1165,11 +1165,11 @@ export default function VendorBillsPage() {
               </div>
               <div>
                 <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase block">Already Paid</span>
-                <span className="font-black text-emerald-700">₹{activeBill.paid_amount.toLocaleString('en-IN')}</span>
+                <span className="font-black text-emerald-700 dark:text-emerald-300">₹{activeBill.paid_amount.toLocaleString('en-IN')}</span>
               </div>
               <div>
                 <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase block">Remaining Due</span>
-                <span className="font-black text-red-600">₹{activeBill.balance_amount.toLocaleString('en-IN')}</span>
+                <span className="font-black text-red-600 dark:text-red-400">₹{activeBill.balance_amount.toLocaleString('en-IN')}</span>
               </div>
             </div>
 
@@ -1188,7 +1188,7 @@ export default function VendorBillsPage() {
                     placeholder="e.g. 25000"
                     value={paymentData.amount_paid}
                     onChange={e => setPaymentData(prev => ({ ...prev, amount_paid: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 }))}
-                    className="w-full border-2 border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm font-black text-emerald-800 bg-white dark:bg-[var(--bg-card)] focus:outline-none"
+                    className="w-full border-2 border-emerald-600 rounded-xl px-3.5 py-2.5 text-sm font-black text-emerald-800 dark:text-emerald-300 bg-white dark:bg-[var(--bg-card)] focus:outline-none"
                   />
                 </div>
 
@@ -1249,13 +1249,13 @@ export default function VendorBillsPage() {
                     className="w-full border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
                   />
                   {uploadingFile && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1 font-bold">
                       <Loader2 size={12} className="animate-spin" /> Uploading...
                     </span>
                   )}
                 </div>
                 {paymentData.receipt_attachment_url && (
-                  <p className="text-[11px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold mt-1 flex items-center gap-1">
                     <Check size={12} /> Receipt document attached
                   </p>
                 )}
@@ -1278,7 +1278,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowPaymentModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50/5 dark:hover:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1316,7 +1316,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowDetailDrawer(false)}
-                  className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5"
+                  className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100/5 dark:hover:bg-white"
                 >
                   <X size={18} />
                 </button>
@@ -1331,11 +1331,11 @@ export default function VendorBillsPage() {
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase block">Total Paid</span>
-                    <span className="text-sm font-black text-emerald-700">₹{activeBill.paid_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-sm font-black text-emerald-700 dark:text-emerald-300">₹{activeBill.paid_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase block">Balance Due</span>
-                    <span className="text-sm font-black text-red-600">₹{activeBill.balance_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-sm font-black text-red-600 dark:text-red-400">₹{activeBill.balance_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
@@ -1361,13 +1361,13 @@ export default function VendorBillsPage() {
                 {activeBill.attachment_url && (
                   <div className="pt-2 border-t border-slate-200 dark:border-white/10 flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <FileText size={14} className="text-emerald-700" /> Attached Invoice Document
+                      <FileText size={14} className="text-emerald-700 dark:text-emerald-300" /> Attached Invoice Document
                     </span>
                     <a
                       href={activeBill.attachment_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-1 transition-all"
+                      className="px-3 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 dark:text-emerald-300 text-xs font-bold flex items-center gap-1 transition-all"
                     >
                       <Download size={12} /> Download
                     </a>
@@ -1379,7 +1379,7 @@ export default function VendorBillsPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <CreditCard size={14} className="text-emerald-700" /> Payment History Ledger
+                    <CreditCard size={14} className="text-emerald-700 dark:text-emerald-300" /> Payment History Ledger
                   </h4>
                   {activeBill.balance_amount > 0 && (
                     <button
@@ -1401,7 +1401,7 @@ export default function VendorBillsPage() {
                     {activeBill.payments.map((p, idx) => (
                       <div key={p.id || idx} className="premium-bezel p-3.5 space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="font-black text-xs text-emerald-700">
+                          <span className="font-black text-xs text-emerald-700 dark:text-emerald-300">
                             + ₹{p.amount_paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </span>
                           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{p.payment_date}</span>
@@ -1415,7 +1415,7 @@ export default function VendorBillsPage() {
                               href={p.receipt_attachment_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-emerald-700 font-bold hover:underline flex items-center gap-0.5"
+                              className="text-emerald-700 dark:text-emerald-300 font-bold hover:underline flex items-center gap-0.5"
                             >
                               <FileText size={11} /> Receipt
                             </a>
@@ -1437,14 +1437,14 @@ export default function VendorBillsPage() {
               <button
                 type="button"
                 onClick={() => handleDeleteBill(activeBill.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 text-xs font-bold transition-all"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50/10 dark:hover:bg-red-500 text-xs font-bold transition-all"
               >
                 <Trash2 size={14} /> Delete Bill
               </button>
               <button
                 type="button"
                 onClick={() => setShowDetailDrawer(false)}
-                className="px-5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all"
+                className="px-5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200/10 dark:hover:bg-white text-slate-700 dark:text-slate-300 text-xs font-bold transition-all"
               >
                 Close
               </button>

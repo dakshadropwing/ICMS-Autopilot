@@ -220,7 +220,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
         {/* Header */}
         <div className="px-5 py-4 bg-white border-b border-gray-100 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 shrink-0 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100">
+            <div className="w-10 h-10 shrink-0 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border border-emerald-100 dark:border-emerald-500/20">
               <PackageCheck size={20} />
             </div>
             <div className="min-w-0">
@@ -247,7 +247,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               <span className="w-5 h-5 rounded-full bg-gray-900 text-white flex items-center justify-center text-[10px] font-bold">1</span>
               <span>Pickup Assigned & Reached Sender</span>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
               Rider at Location
             </span>
           </div>
@@ -255,7 +255,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
           {/* STEP 2: Customer Handover Verification (Pickup OTP) */}
           <div className={`p-4.5 rounded-2xl border transition-all ${
             pickupVerified
-              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+              ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-300'
               : 'bg-white border-gray-200 shadow-sm'
           }`}>
             <div className="flex items-start justify-between gap-2">
@@ -268,7 +268,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                 </span>
               </div>
               {pickupVerified && (
-                <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 px-2 py-0.5 rounded-lg">
                   <CheckCircle2 size={13} /> Verified
                 </span>
               )}
@@ -324,14 +324,14 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                 )}
 
                 {pickupError && (
-                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                  <div className="p-2.5 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-1.5">
                     <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
                     <span>{pickupError}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="mt-2 text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+              <div className="mt-2 text-xs text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-1.5">
                 <CheckCircle2 size={14} className="text-emerald-600" />
                 Physical parcel handover authorized by customer.
               </div>
@@ -342,7 +342,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
           {isCash ? (
             <div className={`p-4.5 rounded-2xl border transition-all ${
               cashCollected
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-300'
                 : 'bg-white border-[var(--brand-muted)] shadow-sm'
             }`}>
               <div className="flex items-start justify-between gap-2">
@@ -355,7 +355,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                   </span>
                 </div>
                 {cashCollected ? (
-                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 px-2 py-0.5 rounded-lg">
                     <CheckCircle2 size={13} /> ₹{(job.amount_due ?? 0).toLocaleString('en-IN')} Paid
                   </span>
                 ) : (
@@ -426,14 +426,14 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                   )}
 
                   {cashError && (
-                    <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                    <div className="p-2.5 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-1.5">
                       <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
                       <span>{cashError}</span>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="mt-2 text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+                <div className="mt-2 text-xs text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-1.5">
                   <CheckCircle2 size={14} className="text-emerald-600" />
                   Cash payment confirmed via customer OTP. Transaction recorded.
                 </div>
@@ -450,7 +450,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
 
           {/* OPTIONAL: On-Site Parcel Weight Verification */}
           <div className={`rounded-2xl border transition-all overflow-hidden ${
-            weightSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-gray-200 shadow-sm'
+            weightSaved ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30' : 'bg-white border-gray-200 shadow-sm'
           }`}>
             <button
               type="button"
@@ -458,7 +458,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               className="w-full flex items-center justify-between gap-2 p-4.5"
             >
               <div className="flex items-center gap-2">
-                <Scale size={16} className={weightSaved ? 'text-emerald-700' : 'text-gray-500'} />
+                <Scale size={16} className={weightSaved ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-500'} />
                 <span className="text-sm font-bold text-gray-900">
                   {weightSaved ? 'Parcel Weight Verified' : 'Verify Parcel Weight'}
                 </span>
@@ -468,7 +468,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               </div>
               <div className="flex items-center gap-2">
                 {weightSaved && (
-                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                  <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 px-2 py-0.5 rounded-lg">
                     <CheckCircle2 size={13} /> Saved
                   </span>
                 )}
@@ -479,7 +479,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
             {weightExpanded && (
               <div className="px-4.5 pb-4.5 space-y-3">
                 {weightSaved ? (
-                  <div className="text-xs text-emerald-800 font-medium flex items-center gap-1.5">
+                  <div className="text-xs text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-1.5">
                     <CheckCircle2 size={14} className="text-emerald-600" />
                     {parsedScaleWeight.toFixed(2)} kg on file with photo evidence
                     {savedMismatchPct != null && savedMismatchPct > 10 ? ' — flagged for freight review.' : '.'}
@@ -503,8 +503,8 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                     </div>
 
                     {isWeightMismatch && (
-                      <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
-                        <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
+                      <div className="p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start gap-2 animate-in fade-in duration-150">
+                        <AlertTriangle size={15} className="mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
                         <div>
                           <strong>Weight Mismatch:</strong> {weightMismatchPct.toFixed(1)}% off booked weight. This will be flagged for freight review.
                         </div>
@@ -533,7 +533,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                     )}
 
                     {weightError && (
-                      <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                      <div className="p-2.5 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-1.5">
                         <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
                         <span>{weightError}</span>
                       </div>
@@ -555,7 +555,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
           </div>
 
           {completeError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-start gap-2">
+            <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-2">
               <ShieldAlert size={16} className="mt-0.5 flex-shrink-0" />
               <span>{completeError}</span>
             </div>

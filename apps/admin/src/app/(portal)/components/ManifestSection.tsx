@@ -279,13 +279,13 @@ export default function ManifestSection() {
 
         {/* Alerts */}
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-red-700 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0 text-red-600" />
+          <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl p-4 text-red-700 dark:text-red-300 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0 text-red-600 dark:text-red-400" />
             {error}
           </div>
         )}
         {successMsg && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+          <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-2xl p-4 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
             <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
             {successMsg}
           </div>
@@ -471,7 +471,7 @@ export default function ManifestSection() {
               Total Weight
             </span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-emerald-700">{stats.totalWeight.toFixed(3)}</span>
+              <span className="text-xl font-black text-emerald-700 dark:text-emerald-300">{stats.totalWeight.toFixed(3)}</span>
               <span className="text-slate-400 dark:text-slate-500 font-medium text-[11px]">kg</span>
             </div>
           </div>
@@ -481,7 +481,7 @@ export default function ManifestSection() {
               Total Amount
             </span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-emerald-700">₹{stats.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <span className="text-xl font-black text-emerald-700 dark:text-emerald-300">₹{stats.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
             </div>
           </div>
 
@@ -502,7 +502,7 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('both')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'both' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white dark:hover:text-white'
+                viewMode === 'both' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900:text-white dark:hover:text-white'
               }`}
             >
               Split View (Selection &amp; Sheet)
@@ -510,7 +510,7 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('table')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'table' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white dark:hover:text-white'
+                viewMode === 'table' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900:text-white dark:hover:text-white'
               }`}
             >
               Shipment Candidates ({shipments.length})
@@ -518,7 +518,7 @@ export default function ManifestSection() {
             <button
               onClick={() => setViewMode('sheet')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'sheet' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white dark:hover:text-white'
+                viewMode === 'sheet' ? 'bg-white dark:bg-[var(--bg-card)] text-blue-700 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900:text-white dark:hover:text-white'
               }`}
             >
               Official Sheet Preview
@@ -588,7 +588,7 @@ export default function ManifestSection() {
                           key={s.id}
                           onClick={() => handleToggleSelect(s.id)}
                           className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5'
+                            isSelected ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-slate-50 dark:hover:bg-white/5'
                           }`}
                         >
                           <td className="p-2.5 text-center" onClick={(e) => e.stopPropagation()}>
@@ -608,7 +608,7 @@ export default function ManifestSection() {
                             {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
                           </td>
                           <td className="p-2.5 text-center">
-                            <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 border border-indigo-200">
                               {s.destination}
                             </span>
                           </td>
@@ -622,7 +622,7 @@ export default function ManifestSection() {
                           <td className="p-2.5 text-right font-bold text-slate-900 dark:text-white">
                             {s.chargeable_weight.toFixed(3)}
                           </td>
-                          <td className="p-2.5 text-right font-bold text-emerald-700">
+                          <td className="p-2.5 text-right font-bold text-emerald-700 dark:text-emerald-300">
                             ₹{(s.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </td>
                           <td className="p-2.5 text-center">

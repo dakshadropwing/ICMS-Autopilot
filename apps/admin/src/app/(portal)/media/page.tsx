@@ -118,7 +118,7 @@ export default function MediaLibraryPage() {
       />
 
       {error && (
-        <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
+        <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg text-xs font-semibold text-red-700 dark:text-red-300">
           <span>{error}</span>
           <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-2">✕</button>
         </div>
@@ -181,7 +181,7 @@ export default function MediaLibraryPage() {
                     <p className="text-[10px] text-gray-500 uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
                     {deletingId === asset.id ? (
                       <span className="flex items-center gap-1">
-                        <button onClick={() => handleDelete(asset.id)} className="text-[10px] font-bold text-red-600 hover:text-red-800">Delete</button>
+                        <button onClick={() => handleDelete(asset.id)} className="text-[10px] font-bold text-red-600 dark:text-red-400 hover:text-red-800">Delete</button>
                         <button onClick={() => setDeletingId(null)} className="text-[10px] text-gray-400 hover:text-gray-600">Cancel</button>
                       </span>
                     ) : (

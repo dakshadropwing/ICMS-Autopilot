@@ -201,7 +201,7 @@ export default function DeliveryPage() {
         <Metric
           label="Cash to Collect"
           value={`₹${(summary?.cash_to_collect ?? 0).toLocaleString('en-IN')}`}
-          accent="text-amber-600"
+          accent="text-amber-600 dark:text-amber-400"
         />
         <Metric
           label="Cash Collected"
@@ -211,7 +211,7 @@ export default function DeliveryPage() {
       </div>
 
       <div className="premium-bezel overflow-hidden">
-        <div className="flex items-center border-b border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5/60 dark:bg-white/5 px-4 overflow-x-auto">
+        <div className="flex items-center border-b border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-4 overflow-x-auto">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -240,7 +240,7 @@ export default function DeliveryPage() {
         <div className="p-4">
           {loadError ? (
             <div className="p-6 text-center">
-              <p className="text-sm font-bold text-red-700">{loadError}</p>
+              <p className="text-sm font-bold text-red-700 dark:text-red-300">{loadError}</p>
               <button onClick={refresh} className="btn-primary mt-4">
                 Try again
               </button>

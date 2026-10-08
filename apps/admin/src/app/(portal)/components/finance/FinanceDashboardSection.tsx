@@ -173,7 +173,7 @@ export default function FinanceDashboardSection() {
           {/* Left Column: Invoices & Alerts */}
           <div className="@5xl:col-span-2 flex flex-col gap-4">
             <section className="@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-              <header className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-amber-50 dark:bg-amber-500/10 border-amber-100 dark:border-amber-400/15">
+              <header className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-amber-50 dark:bg-amber-500/10 border-amber-100/15 dark:border-amber-400/30">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <IconChip icon={Receipt} tone="amber" />
                   <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Recent Invoices</h2>
@@ -213,8 +213,8 @@ export default function FinanceDashboardSection() {
                           <p className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">{inr(inv.amount)}</p>
                           <span className={`mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
                             inv.status === 'paid'
-                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30'
-                              : 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 ring-emerald-200/15 dark:text-emerald-300 dark:ring-emerald-400'
+                              : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 ring-amber-200/15 dark:text-amber-300 dark:ring-amber-400'
                           }`}>
                             {inv.status}
                           </span>
@@ -228,17 +228,17 @@ export default function FinanceDashboardSection() {
 
             {data.alerts.length > 0 && (
               <section className="@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-                <header className="flex min-h-[3.5rem] items-center gap-2.5 rounded-t-xl border-b px-4 bg-rose-50 dark:bg-rose-500/10 border-rose-100 dark:border-rose-400/15">
+                <header className="flex min-h-[3.5rem] items-center gap-2.5 rounded-t-xl border-b px-4 bg-rose-50 dark:bg-rose-500/10 border-rose-100/15 dark:border-rose-400/30">
                   <IconChip icon={AlertTriangle} tone="rose" />
                   <h2 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Partner Margin Alerts</h2>
-                  <span className="ml-auto rounded-full bg-rose-100 dark:bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                  <span className="ml-auto rounded-full bg-rose-100/20 dark:bg-rose-500/10 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                     {data.alerts.length}
                   </span>
                 </header>
                 <div className="flex-1 px-4 pb-4">
                   <ul className="mt-3 flex flex-col gap-2">
                     {data.alerts.map((alert, idx) => (
-                      <li key={idx} className="flex items-center justify-between gap-3 rounded-lg border border-rose-100 dark:border-rose-400/15 bg-rose-50/60 dark:bg-rose-500/5 px-3 py-2.5">
+                      <li key={idx} className="flex items-center justify-between gap-3 rounded-lg border border-rose-100/15 dark:border-rose-400/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2.5">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-[var(--text-primary)]">{alert.name} <span className="text-[var(--text-muted)] font-normal">({alert.code})</span></p>
                           <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{alert.issue}</p>
@@ -259,7 +259,7 @@ export default function FinanceDashboardSection() {
 
           {/* Right Column: Payments */}
           <section className="@container flex min-w-0 flex-col rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-            <header className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-400/15">
+            <header className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/20">
               <div className="flex min-w-0 items-center gap-2.5">
                 <IconChip icon={CreditCard} tone="brand" />
                 <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Inbound Payments</h2>
