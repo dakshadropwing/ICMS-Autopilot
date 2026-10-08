@@ -94,15 +94,17 @@ export default function WalletLookupPage() {
             </div>
           </div>
 
-          <div className="stat-card stat-card--emerald">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><Wallet size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Wallet Balance</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">{result.currency} {result.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h3>
-              </div>
+          <div className="rounded-2xl bg-gradient-to-br from-amber-800 to-amber-700 px-5 py-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Wallet Balance</span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+                <Wallet size={20} aria-hidden="true" />
+              </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{result.is_active ? 'Active wallet' : 'Wallet disabled'}</p>
+            <div className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+              {result.currency} {result.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </div>
+            <p className="mt-2 text-xs font-medium text-white/80">{result.is_active ? 'Active wallet' : 'Wallet disabled'}</p>
           </div>
 
           <div className="premium-bezel overflow-hidden">
@@ -125,7 +127,7 @@ export default function WalletLookupPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                     {result.transactions.map((t) => (
-                      <tr key={t.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
+                      <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
                         <td className="py-3 px-4">{getTxnBadge(t.transaction_type)}</td>
                         <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{t.description || t.reference_id || '—'}</td>
                         <td className={`py-3 px-4 text-right font-black ${t.amount >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>

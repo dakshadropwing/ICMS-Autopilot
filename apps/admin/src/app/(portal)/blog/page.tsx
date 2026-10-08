@@ -198,7 +198,7 @@ export default function BlogAdminPage() {
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                 {posts.map((p) => (
-                  <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5/80 transition-colors">
+                  <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-gray-900 dark:text-white">{p.title}</div>
                       <div className="text-[11px] text-gray-400 dark:text-slate-500 font-mono">/{p.slug}</div>

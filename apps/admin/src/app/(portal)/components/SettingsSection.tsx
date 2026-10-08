@@ -753,7 +753,7 @@ export default function SettingsSection() {
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                       {securityLogs.map((log) => (
-                        <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-white/5/50">
+                        <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                           <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                             {log.status === 'success' ? (
                               <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />

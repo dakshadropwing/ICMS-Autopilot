@@ -2,28 +2,25 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { getApiBaseUrl } from '@/lib/api';
-import { 
-  TrendingUp, 
-  Package, 
-  DollarSign, 
-  Users, 
-  Globe, 
-  Truck, 
-  BarChart3, 
-  RefreshCw, 
-  AlertCircle, 
-  Clock, 
-  CheckCircle2, 
-  XCircle, 
-  ShieldAlert,
-  ArrowUpRight,
+import {
+  TrendingUp,
+  Package,
+  DollarSign,
+  Users,
+  Globe,
+  Truck,
+  BarChart3,
+  RefreshCw,
+  AlertCircle,
+  Clock,
+  CheckCircle2,
+  XCircle,
   Sparkles,
-  Info,
-  Layers,
   MapPin,
   Activity
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 const API = () => getApiBaseUrl();
 const authHeaders = () => {
@@ -168,104 +165,112 @@ export default function AnalyticsPage() {
         <div className="space-y-6">
           {/* ── Top Macro KPI Cards (8 metrics) ── */}
           {overview && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="stat-card stat-card--emerald">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Gross Revenue</span>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                    <DollarSign size={16} />
+            <div className="@container flex flex-col gap-3">
+              <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-indigo-800 to-indigo-700">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Gross Revenue</span>
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                        <DollarSign size={16} aria-hidden="true" />
+                      </span>
+                    </span>
+                    <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                      {fmtCurr(overview.total_revenue)}
+                    </span>
+                    <span className="mt-2 flex items-center gap-1 text-xs font-medium text-white/80">
+                      <TrendingUp size={12} aria-hidden="true" />
+                      {fmtCurr(overview.monthly_revenue)} this month
+                    </span>
                   </div>
-                </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                  {fmtCurr(overview.total_revenue)}
-                </div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold mt-1 flex items-center gap-1">
-                  <TrendingUp size={12} />
-                  <span>{fmtCurr(overview.monthly_revenue)} this current month</span>
-                </div>
-              </div>
-
-              <div className="stat-card stat-card--sky">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Total Bookings</span>
-                  <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 dark:text-sky-300 flex items-center justify-center">
-                    <Package size={16} />
+                </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Bookings</span>
+                      <IconChip icon={Package} tone="sky" />
+                    </span>
+                    <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {overview.total_shipments.toLocaleString('en-IN')}
+                    </span>
+                    <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">
+                      {overview.monthly_shipments} booked this month
+                    </span>
                   </div>
-                </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                  {overview.total_shipments.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[11px] text-sky-700 dark:text-sky-300 font-semibold mt-1">
-                  {overview.monthly_shipments} shipments booked this month
-                </div>
-              </div>
-
-              <div className="stat-card stat-card--indigo">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">In Transit & Moving</span>
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                    <Truck size={16} />
+                </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-violet-50 dark:bg-violet-500/10">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">In Transit & Moving</span>
+                      <IconChip icon={Truck} tone="violet" />
+                    </span>
+                    <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {overview.in_transit_count.toLocaleString('en-IN')}
+                    </span>
+                    <span className="mt-2 text-xs font-medium text-violet-700 dark:text-violet-300">
+                      Active in international linehaul
+                    </span>
                   </div>
-                </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                  {overview.in_transit_count.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[11px] text-indigo-700 font-semibold mt-1">
-                  Active in international linehaul
-                </div>
-              </div>
-
-              <div className="stat-card stat-card--amber">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Delivery Success Rate</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 dark:text-amber-300 flex items-center justify-center">
-                    <CheckCircle2 size={16} />
+                </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-amber-50 dark:bg-amber-500/10">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Delivery Success Rate</span>
+                      <IconChip icon={CheckCircle2} tone="amber" />
+                    </span>
+                    <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {deliverySuccessRate}%
+                    </span>
+                    <span className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                      {overview.delivered_count} confirmed deliveries
+                    </span>
                   </div>
-                </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                  {deliverySuccessRate}%
-                </div>
-                <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold mt-1">
-                  {overview.delivered_count} confirmed deliveries
-                </div>
-              </div>
+                </li>
+              </ul>
 
               {/* Secondary Row */}
-              <div className="stat-card">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Pending Pickups</span>
-                  <Clock size={14} className="text-amber-500" />
-                </div>
-                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.pending_count}</div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Awaiting rider dispatch / collection</div>
-              </div>
-
-              <div className="stat-card">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Delivered Shipments</span>
-                  <CheckCircle2 size={14} className="text-emerald-500" />
-                </div>
-                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.delivered_count}</div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Proof of delivery verified</div>
-              </div>
-
-              <div className="stat-card">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Customer Accounts</span>
-                  <Users size={14} className="text-indigo-500" />
-                </div>
-                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.total_users}</div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{overview.active_users} active client profiles</div>
-              </div>
-
-              <div className="stat-card">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Cancelled / Voided</span>
-                  <XCircle size={14} className="text-rose-500" />
-                </div>
-                <div className="text-xl font-extrabold text-slate-900 dark:text-white">{overview.cancelled_count}</div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Auto-refunded to wallet</div>
-              </div>
+              <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-3.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Pending Pickups</span>
+                      <IconChip icon={Clock} tone="amber" size="md" />
+                    </span>
+                    <span className="mt-1.5 text-xl font-bold leading-none tabular-nums text-[var(--text-primary)]">{overview.pending_count}</span>
+                    <span className="mt-1.5 text-[11px] text-[var(--text-muted)]">Awaiting rider dispatch / collection</span>
+                  </div>
+                </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-3.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Delivered Shipments</span>
+                      <IconChip icon={CheckCircle2} tone="brand" size="md" />
+                    </span>
+                    <span className="mt-1.5 text-xl font-bold leading-none tabular-nums text-[var(--text-primary)]">{overview.delivered_count}</span>
+                    <span className="mt-1.5 text-[11px] text-[var(--text-muted)]">Proof of delivery verified</span>
+                  </div>
+                </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-3.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Customer Accounts</span>
+                      <IconChip icon={Users} tone="indigo" size="md" />
+                    </span>
+                    <span className="mt-1.5 text-xl font-bold leading-none tabular-nums text-[var(--text-primary)]">{overview.total_users}</span>
+                    <span className="mt-1.5 text-[11px] text-[var(--text-muted)]">{overview.active_users} active client profiles</span>
+                  </div>
+                </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="flex h-full w-full flex-col items-stretch px-4 py-3.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Cancelled / Voided</span>
+                      <IconChip icon={XCircle} tone="rose" size="md" />
+                    </span>
+                    <span className="mt-1.5 text-xl font-bold leading-none tabular-nums text-[var(--text-primary)]">{overview.cancelled_count}</span>
+                    <span className="mt-1.5 text-[11px] text-[var(--text-muted)]">Auto-refunded to wallet</span>
+                  </div>
+                </li>
+              </ul>
             </div>
           )}
 
@@ -274,14 +279,15 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* Top International Destinations */}
-              <div className="premium-bezel table-card p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Globe size={16} className="text-[var(--brand-hover)]" />
-                    <span>Top Destination Lanes</span>
-                  </h3>
-                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{period} window</span>
-                </div>
+              <div className="table-card">
+                <header className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-sky-50 dark:bg-sky-500/10 border-sky-100/15 dark:border-sky-400/30">
+                  <div className="flex items-center gap-2.5">
+                    <IconChip icon={Globe} tone="sky" />
+                    <h3 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Top Destination Lanes</h3>
+                  </div>
+                  <span className="text-[10px] font-bold text-sky-700 dark:text-sky-300 uppercase tracking-wider">{period} window</span>
+                </header>
+                <div className="p-6 space-y-4">
 
                 {report.by_country.length === 0 ? (
                   <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center italic">No destination data in this period.</p>
@@ -312,17 +318,19 @@ export default function AnalyticsPage() {
                     })}
                   </div>
                 )}
+                </div>
               </div>
 
               {/* Courier & 3PL Carrier Volume Distribution */}
-              <div className="premium-bezel table-card p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Truck size={16} className="text-indigo-600" />
-                    <span>3PL Carrier Allocation</span>
-                  </h3>
-                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Partner Share</span>
-                </div>
+              <div className="table-card">
+                <header className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-indigo-50 dark:bg-indigo-500/10 border-indigo-100/15 dark:border-indigo-400/30">
+                  <div className="flex items-center gap-2.5">
+                    <IconChip icon={Truck} tone="indigo" />
+                    <h3 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">3PL Carrier Allocation</h3>
+                  </div>
+                  <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider">Partner Share</span>
+                </header>
+                <div className="p-6 space-y-4">
 
                 {report.by_courier.length === 0 ? (
                   <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center italic">No carrier activity recorded.</p>
@@ -350,17 +358,19 @@ export default function AnalyticsPage() {
                     })}
                   </div>
                 )}
+                </div>
               </div>
 
               {/* Status Progression Distribution */}
-              <div className="premium-bezel table-card p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Activity size={16} className="text-emerald-600" />
-                    <span>Lifecycle Status Health</span>
-                  </h3>
-                  <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Network Funnel</span>
-                </div>
+              <div className="table-card">
+                <header className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/20">
+                  <div className="flex items-center gap-2.5">
+                    <IconChip icon={Activity} tone="brand" />
+                    <h3 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Lifecycle Status Health</h3>
+                  </div>
+                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">Network Funnel</span>
+                </header>
+                <div className="p-6 space-y-4">
 
                 {report.by_status.length === 0 ? (
                   <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center italic">No status data available.</p>
@@ -389,6 +399,7 @@ export default function AnalyticsPage() {
                     })}
                   </div>
                 )}
+                </div>
               </div>
             </div>
           )}

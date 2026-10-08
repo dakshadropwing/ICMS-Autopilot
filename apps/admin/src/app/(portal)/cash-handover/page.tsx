@@ -6,6 +6,7 @@ import {
   Banknote, CheckCircle2, Clock, Loader2, RefreshCw, ShieldCheck, Send,
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 export default function CashHandoverPage() {
   const [transactions, setTransactions] = useState<CashTransaction[]>([]);
@@ -115,39 +116,47 @@ export default function CashHandoverPage() {
         <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 text-xs font-semibold">{error}</div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="stat-card stat-card--rose">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 dark:text-rose-400 rounded-xl"><Clock size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">In My Hand</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.pendingAmount.toLocaleString('en-IN')}</h3>
+      <div className="@container">
+        <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-3">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-amber-800 to-amber-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">In My Hand</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Clock size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                ₹{stats.pendingAmount.toLocaleString('en-IN')}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">{stats.pendingCount} not yet handed over</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{stats.pendingCount} not yet handed over</p>
-        </div>
-
-        <div className="stat-card stat-card--amber">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 dark:text-amber-400 rounded-xl"><Send size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Handed Over, Unreconciled</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.handedOverAmount.toLocaleString('en-IN')}</h3>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Handed Over, Unreconciled</span>
+                <IconChip icon={Send} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                ₹{stats.handedOverAmount.toLocaleString('en-IN')}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">{stats.handedOverCount} awaiting finance sign-off</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{stats.handedOverCount} awaiting finance sign-off</p>
-        </div>
-
-        <div className="stat-card stat-card--emerald">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Reconciled</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">{stats.reconciledCount}</h3>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Reconciled</span>
+                <IconChip icon={CheckCircle2} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stats.reconciledCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Confirmed by finance</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Confirmed by finance</p>
-        </div>
+          </li>
+        </ul>
       </div>
 
       {handoverable.length > 0 && (
@@ -228,7 +237,7 @@ export default function CashHandoverPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                 {transactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
                     <td className="py-3.5 px-4">
                       <input
                         type="checkbox"

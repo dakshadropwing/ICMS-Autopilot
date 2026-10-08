@@ -64,6 +64,7 @@ import {
   X,
 } from 'lucide-react';
 import DashboardSection from './components/DashboardSection';
+import { IconChip } from './components/crm/CrmDashboardPanels';
 import PageIntro from './components/PageIntro';
 import ShipmentDetailModal from './components/ShipmentDetailModal';
 import Customer360Modal from './components/crm/Customer360Modal';
@@ -2740,7 +2741,7 @@ export function ReportsSection() {
                 className="text-xs font-semibold text-slate-800 dark:text-white bg-transparent focus:outline-none cursor-pointer"
               />
             </div>
-            <span className="text-slate-300 dark:text-slate-400 dark:text-slate-600 font-bold">→</span>
+            <span className="text-slate-300 dark:text-slate-400 font-bold">→</span>
             <div className="flex items-center gap-1">
               <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">To</span>
               <input
@@ -2774,7 +2775,7 @@ export function ReportsSection() {
                   setIsCustomRange(false);
                   setPeriod('30d');
                 }}
-                className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600:text-slate-300 font-bold px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+                className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 font-bold px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                 title="Clear custom range"
               >
                 ✕
@@ -2818,46 +2819,67 @@ export function ReportsSection() {
       ) : (
         <div className="space-y-6">
           {/* Revenue KPIs for Selected Date Range / Period */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="stat-card stat-card--emerald">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                {isCustomRange ? 'Selected Range Revenue' : `${period.toUpperCase()} Period Revenue`}
-              </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                {shipmentReport?.total_revenue != null ? fmtCurr(shipmentReport.total_revenue) : (overview ? fmtCurr(overview.total_revenue) : '₹0')}
-              </div>
-              <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold mt-1">
-                {isCustomRange ? `${fromDate} to ${toDate}` : `${period} active window`}
-              </div>
-            </div>
-
-            <div className="stat-card stat-card--sky">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Orders / Shipments</div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                {shipmentReport?.total_count != null ? shipmentReport.total_count : (overview?.total_shipments || 0)}
-              </div>
-              <div className="text-[11px] text-sky-700 dark:text-sky-300 font-semibold mt-1">Booked in selected timeframe</div>
-            </div>
-
-            <div className="stat-card stat-card--indigo">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">All-Time Gross Volume</div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                {overview ? fmtCurr(overview.total_revenue) : '₹0'}
-              </div>
-              <div className="text-[11px] text-indigo-700 font-semibold mt-1">
-                {overview?.total_shipments || 0} total shipments network-wide
-              </div>
-            </div>
-
-            <div className="stat-card stat-card--amber">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Top Active Destination</div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white truncate">
-                {shipmentReport?.by_country?.[0]?.country || 'United States'}
-              </div>
-              <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold mt-1">
-                {shipmentReport?.by_country?.[0]?.count || 0} shipments ({fmtCurr(shipmentReport?.by_country?.[0]?.revenue || 0)})
-              </div>
-            </div>
+          <div className="@container">
+            <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+              <li className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-amber-800 to-amber-700">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">
+                      {isCustomRange ? 'Selected Range Revenue' : `${period.toUpperCase()} Period Revenue`}
+                    </span>
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                      <DollarSign size={16} aria-hidden="true" />
+                    </span>
+                  </span>
+                  <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                    {shipmentReport?.total_revenue != null ? fmtCurr(shipmentReport.total_revenue) : (overview ? fmtCurr(overview.total_revenue) : '₹0')}
+                  </span>
+                  <span className="mt-2 text-xs font-medium text-white/80">
+                    {isCustomRange ? `${fromDate} to ${toDate}` : `${period} active window`}
+                  </span>
+                </div>
+              </li>
+              <li className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Orders / Shipments</span>
+                    <IconChip icon={Package} tone="sky" />
+                  </span>
+                  <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {shipmentReport?.total_count != null ? shipmentReport.total_count : (overview?.total_shipments || 0)}
+                  </span>
+                  <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Booked in selected timeframe</span>
+                </div>
+              </li>
+              <li className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-indigo-50 dark:bg-indigo-500/10">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">All-Time Gross Volume</span>
+                    <IconChip icon={TrendingUp} tone="indigo" />
+                  </span>
+                  <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {overview ? fmtCurr(overview.total_revenue) : '₹0'}
+                  </span>
+                  <span className="mt-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                    {overview?.total_shipments || 0} total shipments network-wide
+                  </span>
+                </div>
+              </li>
+              <li className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-violet-50 dark:bg-violet-500/10">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Top Active Destination</span>
+                    <IconChip icon={Globe} tone="violet" />
+                  </span>
+                  <span className="mt-2 truncate text-[28px] font-semibold leading-none tracking-tight text-[var(--text-primary)]">
+                    {shipmentReport?.by_country?.[0]?.country || 'United States'}
+                  </span>
+                  <span className="mt-2 text-xs font-medium text-violet-700 dark:text-violet-300">
+                    {shipmentReport?.by_country?.[0]?.count || 0} shipments ({fmtCurr(shipmentReport?.by_country?.[0]?.revenue || 0)})
+                  </span>
+                </div>
+              </li>
+            </ul>
           </div>
 
           {/* Country and Courier tables */}

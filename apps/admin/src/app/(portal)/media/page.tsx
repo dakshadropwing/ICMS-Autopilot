@@ -88,13 +88,13 @@ export default function MediaLibraryPage() {
         actions={
           <>
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search assets..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
               />
             </div>
             <div>
@@ -127,27 +127,27 @@ export default function MediaLibraryPage() {
       <div className="premium-bezel p-6 min-h-[500px]">
         <div className="flex items-center gap-4 mb-6">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" size={16} />
             <input 
               type="text" 
               placeholder="Search files..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-white/5 border-none rounded-xl text-sm focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-white dark:focus:bg-white/10 transition-all"
             />
           </div>
-          <div className="text-xs text-gray-500 font-medium">
+          <div className="text-xs text-gray-500 dark:text-slate-400 font-medium">
             {filteredAssets.length} item{filteredAssets.length !== 1 && 's'}
           </div>
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[var(--brand-hover)]"></div>
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-slate-500 gap-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 dark:border-white/10 border-t-[var(--brand-hover)]"></div>
             <p className="text-sm">Loading media...</p>
           </div>
         ) : filteredAssets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-slate-500 gap-3">
             <ImageIcon size={48} className="text-gray-200" />
             <p className="text-sm font-medium">No media files found</p>
             <p className="text-xs">Upload images to use them in your CMS pages.</p>
@@ -155,9 +155,9 @@ export default function MediaLibraryPage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {filteredAssets.map(asset => (
-              <div key={asset.id} className="group border border-gray-100 rounded-lg overflow-hidden bg-gray-50 hover:shadow-md transition-all relative">
+              <div key={asset.id} className="group border border-gray-100 dark:border-white/10 rounded-lg overflow-hidden bg-gray-50 dark:bg-white/5 hover:shadow-md transition-all relative">
                 
-                <div className="aspect-square bg-gray-100 flex items-center justify-center relative overflow-hidden">
+                <div className="aspect-square bg-gray-100 dark:bg-white/5 flex items-center justify-center relative overflow-hidden">
                   {asset.content_type.startsWith('image/') ? (
                     <img src={asset.url} alt={asset.original_name} className="object-cover w-full h-full" />
                   ) : (
@@ -176,16 +176,16 @@ export default function MediaLibraryPage() {
                 </div>
                 
                 <div className="p-3">
-                  <p className="text-xs font-bold text-gray-900 truncate" title={asset.original_name}>{asset.original_name}</p>
+                  <p className="text-xs font-bold text-gray-900 dark:text-white truncate" title={asset.original_name}>{asset.original_name}</p>
                   <div className="flex items-center justify-between mt-1">
-                    <p className="text-[10px] text-gray-500 uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
+                    <p className="text-[10px] text-gray-500 dark:text-slate-400 uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
                     {deletingId === asset.id ? (
                       <span className="flex items-center gap-1">
                         <button onClick={() => handleDelete(asset.id)} className="text-[10px] font-bold text-red-600 dark:text-red-400 hover:text-red-800">Delete</button>
-                        <button onClick={() => setDeletingId(null)} className="text-[10px] text-gray-400 hover:text-gray-600">Cancel</button>
+                        <button onClick={() => setDeletingId(null)} className="text-[10px] text-gray-400 dark:text-slate-500 hover:text-gray-600">Cancel</button>
                       </span>
                     ) : (
-                      <button onClick={() => handleDelete(asset.id)} className="text-gray-400 hover:text-red-500 transition-colors" title="Delete">
+                      <button onClick={() => handleDelete(asset.id)} className="text-gray-400 dark:text-slate-500 hover:text-red-500 transition-colors" title="Delete">
                         <Trash2 size={12} />
                       </button>
                     )}

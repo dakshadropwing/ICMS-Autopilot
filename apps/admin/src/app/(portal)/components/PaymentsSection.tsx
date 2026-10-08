@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { adminApi, ShipmentAdminOut } from '@/lib/api';
+import { adminApi, getApiBaseUrl, ShipmentAdminOut } from '@/lib/api';
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertCircle, RefreshCw, XCircle, ArrowUpDown, ArrowUp, ArrowDown, X, Filter } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
+import { IconChip } from './crm/CrmDashboardPanels';
 
 type PayStatus = 'all' | 'paid' | 'pending' | 'failed';
 type SortKey = 'booking_number' | 'sender_name' | 'created_at' | 'payment_id' | 'payment_mode' | 'total_price' | '_payStatus';
@@ -193,13 +194,6 @@ export default function PaymentsSection() {
 
   const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
-  const stats = [
-    { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-indigo-100 text-indigo-600' },
-    { label: 'Paid',          value: paidCount,              icon: CheckCircle, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
-    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-amber-100 text-amber-600 dark:text-amber-400' },
-    { label: 'Failed',        value: failedCount,            icon: XCircle,     tint: 'stat-card--rose',    iconBg: 'bg-rose-100 text-rose-600 dark:text-rose-400' },
-  ];
-
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 dark:text-slate-500 opacity-60 group-hover:opacity-100" />;
     return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
@@ -226,20 +220,59 @@ export default function PaymentsSection() {
       </header>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((c, i) => (
-          <div key={c.label} className={`stat-card ${c.tint}`} style={{ animationDelay: `${i * 60}ms` }}>
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${c.iconBg}`}>
-                <c.icon size={18} />
-              </div>
-              <div>
-                <div className="text-2xl font-extrabold text-gray-900 dark:text-white tabular-nums">{loading ? '—' : c.value}</div>
-                <div className="text-xs font-medium text-gray-500 dark:text-slate-400">{c.label}</div>
-              </div>
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-amber-800 to-amber-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Revenue</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <DollarSign size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {loading ? '—' : fmtCurr(totalRevenue)}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">Across all shipments</span>
             </div>
-          </div>
-        ))}
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Paid</span>
+                <IconChip icon={CheckCircle} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : paidCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Settled transactions</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-amber-50 dark:bg-amber-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Pending</span>
+                <IconChip icon={Clock} tone="amber" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : pendingCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Awaiting confirmation</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-rose-50 dark:bg-rose-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Failed</span>
+                <IconChip icon={XCircle} tone="rose" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : failedCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-rose-700 dark:text-rose-300">Needs follow-up</span>
+            </div>
+          </li>
+        </ul>
       </div>
 
       {/* Table card */}

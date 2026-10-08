@@ -41,14 +41,15 @@ import {
   Receipt
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 const VENDOR_OPTIONS = [
-  { code: 'FEDEX', name: 'FedEx Express', color: 'bg-purple-50/15 dark:bg-purple-500 text-purple-700 dark:text-purple-300 border-purple-200/30 dark:border-purple-400' },
-  { code: 'DHL', name: 'DHL Express', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300/30 dark:border-amber-400' },
+  { code: 'FEDEX', name: 'FedEx Express', color: 'bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/30' },
+  { code: 'DHL', name: 'DHL Express', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30' },
   { code: 'ARAMEX', name: 'Aramex International', color: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30' },
-  { code: 'ATLANTIC', name: 'Atlantic Courier', color: 'bg-blue-50/15 dark:bg-blue-500 text-blue-700 dark:text-blue-300 border-blue-200/30 dark:border-blue-400' },
-  { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-200/30 dark:border-indigo-400' },
-  { code: 'UPS', name: 'UPS Express', color: 'bg-amber-900/10 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300 border-amber-900/20 dark:border-amber-400/30' },
+  { code: 'ATLANTIC', name: 'Atlantic Courier', color: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30' },
+  { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30' },
+  { code: 'UPS', name: 'UPS Express', color: 'bg-amber-900/10 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300 border-amber-900/20 dark:border-amber-500/30' },
   { code: 'CUSTOM', name: 'Other Dealer / Linehaul Vendor', color: 'bg-gray-100 dark:bg-white/5 text-gray-800 dark:text-white border-gray-300 dark:border-white/15' },
 ];
 
@@ -484,50 +485,59 @@ export default function VendorBillsPage() {
 
       {/* Summary KPI Cards */}
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="premium-bezel p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Total Billed by Dealers</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white mt-1">₹{summary.total_billed_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">{summary.total_bills} Total Dealer Invoices</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-              <Receipt size={24} />
-            </div>
-          </div>
-
-          <div className="premium-bezel bg-emerald-50 dark:bg-emerald-500/10 p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">Total Amount Paid</p>
-              <h3 className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-1">₹{summary.total_paid_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">{summary.paid_count} Invoices Fully Settled</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100/15 dark:bg-emerald-500 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-              <CheckCircle2 size={24} />
-            </div>
-          </div>
-
-          <div className="premium-bezel bg-amber-50 dark:bg-amber-500/10 p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">Outstanding Balance Due</p>
-              <h3 className="text-2xl font-black text-amber-700 dark:text-amber-300 mt-1">₹{summary.total_outstanding_due.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium">{summary.unpaid_count + summary.partially_paid_count} Pending / Partial Bills</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-100/15 dark:bg-amber-500 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <Clock size={24} />
-            </div>
-          </div>
-
-          <div className="premium-bezel bg-red-50 dark:bg-red-500/10 p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-red-800 dark:text-red-300 uppercase tracking-wider">Overdue Payable</p>
-              <h3 className="text-2xl font-black text-red-600 dark:text-red-400 mt-1">₹{summary.total_overdue_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 font-medium">{summary.overdue_count} Invoices Past Due Date</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-              <AlertTriangle size={24} />
-            </div>
-          </div>
+        <div className="@container">
+          <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+            <li className="bg-[var(--bg-card)]">
+              <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-amber-800 to-amber-700">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Billed by Dealers</span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                    <Receipt size={16} aria-hidden="true" />
+                  </span>
+                </span>
+                <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                  ₹{summary.total_billed_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+                <span className="mt-2 text-xs font-medium text-white/80">{summary.total_bills} total dealer invoices</span>
+              </div>
+            </li>
+            <li className="bg-[var(--bg-card)]">
+              <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Amount Paid</span>
+                  <IconChip icon={CheckCircle2} tone="brand" />
+                </span>
+                <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                  ₹{summary.total_paid_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+                <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">{summary.paid_count} invoices fully settled</span>
+              </div>
+            </li>
+            <li className="bg-[var(--bg-card)]">
+              <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-amber-50 dark:bg-amber-500/10">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Outstanding Balance Due</span>
+                  <IconChip icon={Clock} tone="amber" />
+                </span>
+                <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                  ₹{summary.total_outstanding_due.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+                <span className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">{summary.unpaid_count + summary.partially_paid_count} pending / partial bills</span>
+              </div>
+            </li>
+            <li className="bg-[var(--bg-card)]">
+              <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-rose-50 dark:bg-rose-500/10">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Overdue Payable</span>
+                  <IconChip icon={AlertTriangle} tone="rose" />
+                </span>
+                <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                  ₹{summary.total_overdue_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+                <span className="mt-2 text-xs font-medium text-rose-700 dark:text-rose-300">{summary.overdue_count} invoices past due date</span>
+              </div>
+            </li>
+          </ul>
         </div>
       )}
 
@@ -716,7 +726,7 @@ export default function VendorBillsPage() {
                 {bills.map(bill => {
                   const percentPaid = bill.total_amount > 0 ? Math.min(100, Math.round((bill.paid_amount / bill.total_amount) * 100)) : 0;
                   return (
-                    <tr key={bill.id} className="hover:bg-slate-50/60 dark:hover:bg-white/5 transition-colors">
+                    <tr key={bill.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
                       <td className="py-3.5 px-4">
                         {getVendorBadge(bill.vendor_code, bill.vendor_name)}
                       </td>
@@ -831,7 +841,7 @@ export default function VendorBillsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage(p => Math.max(1, p - 1))}
-                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
               >
                 Previous
               </button>
@@ -839,7 +849,7 @@ export default function VendorBillsPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed font-bold"
               >
                 Next
               </button>
@@ -1114,7 +1124,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1278,7 +1288,7 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowPaymentModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>

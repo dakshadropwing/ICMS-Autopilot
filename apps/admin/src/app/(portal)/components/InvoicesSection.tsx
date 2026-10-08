@@ -24,6 +24,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
+import { IconChip } from './crm/CrmDashboardPanels';
 
 const STATUS_COLORS: Record<string, string> = {
   delivered:       'badge-green',
@@ -118,6 +119,10 @@ export default function InvoicesSection() {
 
   const confirmedCount = useMemo(() => {
     return shipments.filter(s => invoicesMap[s.id]?.status === 'confirmed').length;
+  }, [shipments, invoicesMap]);
+
+  const totalInvoicedValue = useMemo(() => {
+    return shipments.reduce((acc, s) => acc + (invoicesMap[s.id]?.grand_total ?? s.total_price ?? 0), 0);
   }, [shipments, invoicesMap]);
 
   // Filtering
@@ -237,6 +242,62 @@ export default function InvoicesSection() {
           </Button>
         </div>
       </header>
+
+      {/* Stat cards */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-amber-800 to-amber-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Invoiced Value</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <FileText size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {loading ? '—' : fmtCurr(totalInvoicedValue)}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">Across {shipments.length} performa records</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Confirmed</span>
+                <IconChip icon={CheckCircle2} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : confirmedCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Ready to download</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-amber-50 dark:bg-amber-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Needs Review</span>
+                <IconChip icon={Clock} tone="amber" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : draftCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Still in draft</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Records</span>
+                <IconChip icon={FileText} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {loading ? '—' : shipments.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">All booked shipments</span>
+            </div>
+          </li>
+        </ul>
+      </div>
 
       {/* Table Card */}
       <div className="table-card">

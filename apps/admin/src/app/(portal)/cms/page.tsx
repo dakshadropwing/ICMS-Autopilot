@@ -150,7 +150,7 @@ export default function CmsAdminPage() {
   }
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: 1100 }}>
+    <div className="cms-page" style={{ padding: '1.5rem', maxWidth: 1100 }}>
       <PageIntro
         icon={LayoutTemplate}
         title="Homepage Editor"
@@ -165,6 +165,7 @@ export default function CmsAdminPage() {
             <button
               onClick={handleTogglePublish}
               disabled={toggling}
+              className={`cms-publish-badge ${page.is_published ? 'cms-publish-badge--live' : 'cms-publish-badge--draft'}`}
               style={{
                 padding: '0.375rem 0.875rem',
                 fontSize: '0.8125rem',
@@ -172,15 +173,12 @@ export default function CmsAdminPage() {
                 border: '1px solid',
                 borderRadius: '2px',
                 cursor: toggling ? 'not-allowed' : 'pointer',
-                background: page.is_published ? '#dcfce7' : '#fef3c7',
-                color: page.is_published ? '#15803d' : '#92400e',
-                borderColor: page.is_published ? '#bbf7d0' : '#fde68a',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.375rem',
               }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: page.is_published ? '#16a34a' : '#d97706', display: 'inline-block' }} />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
               {page.is_published ? 'Live' : 'Draft'}
             </button>
           )}
@@ -198,14 +196,14 @@ export default function CmsAdminPage() {
             {addOpen && (
               <div style={{
                 position: 'absolute', right: 0, top: 'calc(100% + 4px)',
-                background: 'white', border: '1px solid var(--border-default)',
+                background: 'var(--bg-card)', border: '1px solid var(--border-default)',
                 borderRadius: '3px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
                 zIndex: 50, minWidth: 170,
               }}>
                 {SECTION_TYPES.map(t => (
                   <button key={t.key} onClick={() => handleCreateSection(t.key)}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.5625rem 0.875rem', fontSize: '0.8125rem', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid #f3f4f6', color: 'var(--text-primary)' }}
-                    onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = '#f9fafb')}
+                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.5625rem 0.875rem', fontSize: '0.8125rem', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border-soft)', color: 'var(--text-primary)' }}
+                    onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = 'var(--bg-hover)')}
                     onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = 'transparent')}
                   >{t.label}</button>
                 ))}
@@ -215,7 +213,7 @@ export default function CmsAdminPage() {
         </div>
       </div>
 
-      {error && <div className="alert alert-danger" style={{ marginBottom: '1rem' }}>{error}</div>}
+      {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '1rem', alignItems: 'start' }}>
         {/* Section list */}
@@ -229,8 +227,7 @@ export default function CmsAdminPage() {
             </div>
           ) : (
             sections.map((sec, idx) => (
-              <div key={sec.id} style={{
-                background: activeSection?.id === sec.id ? 'var(--brand-light)' : 'white',
+              <div key={sec.id} className={activeSection?.id === sec.id ? 'cms-section-item cms-section-item--active' : 'cms-section-item'} style={{
                 border: `1px solid ${activeSection?.id === sec.id ? 'var(--brand-hover)' : 'var(--border-default)'}`,
                 borderLeft: activeSection?.id === sec.id ? '3px solid var(--brand-hover)' : '1px solid var(--border-default)',
                 borderRadius: '2px',
@@ -251,12 +248,12 @@ export default function CmsAdminPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 }}>
                   <button onClick={e => { e.stopPropagation(); handleMoveSection(sec.id, 'up'); }}
                     disabled={idx === 0}
-                    style={{ background: 'none', border: 'none', cursor: idx === 0 ? 'not-allowed' : 'pointer', color: idx === 0 ? '#d1d5db' : 'var(--text-muted)', padding: '1px' }}>
+                    style={{ background: 'none', border: 'none', cursor: idx === 0 ? 'not-allowed' : 'pointer', color: idx === 0 ? 'var(--border-strong)' : 'var(--text-muted)', padding: '1px' }}>
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15"/></svg>
                   </button>
                   <button onClick={e => { e.stopPropagation(); handleMoveSection(sec.id, 'down'); }}
                     disabled={idx === sections.length - 1}
-                    style={{ background: 'none', border: 'none', cursor: idx === sections.length - 1 ? 'not-allowed' : 'pointer', color: idx === sections.length - 1 ? '#d1d5db' : 'var(--text-muted)', padding: '1px' }}>
+                    style={{ background: 'none', border: 'none', cursor: idx === sections.length - 1 ? 'not-allowed' : 'pointer', color: idx === sections.length - 1 ? 'var(--border-strong)' : 'var(--text-muted)', padding: '1px' }}>
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                   </button>
                   <button onClick={e => { e.stopPropagation(); handleDeleteSection(sec.id); }}
@@ -292,7 +289,16 @@ export default function CmsAdminPage() {
         </div>
       </div>
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .cms-section-item { background: var(--bg-card); }
+        .cms-section-item--active { background: var(--brand-light); }
+        [data-app-theme="dark"] .cms-section-item--active { background: color-mix(in srgb, var(--brand-primary) 18%, transparent); }
+        .cms-publish-badge--live { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+        .cms-publish-badge--draft { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+        [data-app-theme="dark"] .cms-publish-badge--live { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+        [data-app-theme="dark"] .cms-publish-badge--draft { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3); }
+      `}</style>
     </div>
   );
 }
@@ -314,7 +320,7 @@ function SectionEditor({
   const inputStyle: React.CSSProperties = {
     width: '100%', border: '1px solid var(--border-default)', borderRadius: '3px',
     padding: '0.5rem 0.75rem', fontSize: '0.875rem', color: 'var(--text-primary)',
-    outline: 'none', boxSizing: 'border-box', background: '#fff',
+    outline: 'none', boxSizing: 'border-box', background: 'var(--bg-card)',
   };
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)',
@@ -331,7 +337,7 @@ function SectionEditor({
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Edit the content for this section</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {saveMsg && <span style={{ fontSize: '0.8125rem', color: '#15803d', fontWeight: 500 }}>{saveMsg}</span>}
+          {saveMsg && <span style={{ fontSize: '0.8125rem', color: 'var(--brand-hover)', fontWeight: 500 }}>{saveMsg}</span>}
           <button type="submit" disabled={saving} className="btn-primary">
             {saving ? 'Saving...' : 'Save'}
           </button>
@@ -418,13 +424,13 @@ function GenericListEditor({
       </div>
 
       {items.length === 0 && (
-        <div style={{ padding: '1rem', background: '#f9fafb', border: '1px dashed var(--border-default)', borderRadius: '3px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+        <div style={{ padding: '1rem', background: 'var(--bg-hover)', border: '1px dashed var(--border-default)', borderRadius: '3px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
           No items yet — click Add item to get started.
         </div>
       )}
 
       {items.map((item, idx) => (
-        <div key={idx} style={{ border: '1px solid var(--border-default)', borderRadius: '3px', padding: '0.875rem', background: '#fafafa', position: 'relative' }}>
+        <div key={idx} style={{ border: '1px solid var(--border-default)', borderRadius: '3px', padding: '0.875rem', background: 'var(--bg-hover)', position: 'relative' }}>
           <div style={{ position: 'absolute', top: '0.5rem', right: '0.5rem' }}>
             <button type="button" onClick={() => removeItem(idx)}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 2 }}

@@ -367,7 +367,7 @@ export default function KYCPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {docs.map(doc => (
-                    <tr key={doc.id} className="hover:bg-gray-50 dark:hover:bg-white/5/50 transition-colors">
+                    <tr key={doc.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                       <td className="px-6 py-4">
                         <div className="font-semibold text-gray-900 dark:text-white">{doc.user_name || `User #${doc.user_id}`}</div>
                         {doc.user_email && (
@@ -438,7 +438,7 @@ export default function KYCPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {updateRequests.map(req => (
-                    <tr key={req.id} className="hover:bg-gray-50 dark:hover:bg-white/5/50 transition-colors">
+                    <tr key={req.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
                       <td className="px-6 py-4">
                         <div className="font-semibold text-gray-900 dark:text-white">{req.user_name || `User #${req.user_id}`}</div>
                         {req.user_email && (

@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/finance', '/invoices', '/payments', '/vendor-bills', '/reports', '/incentives', '/wallet', '/cash-reconciliation', '/my-incentives', '/my-wallet', '/cash-handover', '/zz-quotes-qa', '/analytics', '/pricing', '/master/senders', '/master/receivers', '/customers', '/staff', '/kyc', '/blog', '/coupons', '/support', '/live-support', '/settings'];
+const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/finance', '/invoices', '/payments', '/vendor-bills', '/reports', '/incentives', '/wallet', '/cash-reconciliation', '/my-incentives', '/my-wallet', '/cash-handover', '/zz-quotes-qa', '/analytics', '/pricing', '/master/senders', '/master/receivers', '/customers', '/staff', '/kyc', '/blog', '/coupons', '/support', '/live-support', '/settings', '/cms', '/cod', '/media', '/delivery-partners'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)

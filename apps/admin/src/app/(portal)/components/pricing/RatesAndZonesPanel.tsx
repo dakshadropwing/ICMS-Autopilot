@@ -941,7 +941,7 @@ export default function RatesAndZonesPanel({
                                 countryWarning: null,
                                 postcodeError: null,
                               })}
-                              className="flex items-center gap-2 cursor-pointer hover:bg-slate-100/5 dark:hover:bg-white/80 p-1 rounded-lg transition-colors group/c"
+                              className="flex items-center gap-2 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 p-1 rounded-lg transition-colors group/c"
                               title="Click to edit country or postcode"
                             >
                               <Globe size={14} className="text-slate-500 dark:text-slate-400 shrink-0 group-hover/c:text-emerald-700" />
@@ -1033,7 +1033,7 @@ export default function RatesAndZonesPanel({
 
                     return (
                       <React.Fragment key={`slab-${s.id}-${idx}`}>
-                        <tr className={`transition-colors group ${isExpanded ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'hover:bg-slate-50/5 dark:hover:bg-white/90'}`}>
+                        <tr className={`transition-colors group ${isExpanded ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'hover:bg-slate-50 dark:hover:bg-white/5'}`}>
                           {/* 1. Zone with Chevron Toggle */}
                           <td className="px-4 py-3.5 border-b border-slate-100 dark:border-white/10 font-bold text-slate-900 dark:text-white whitespace-nowrap">
                             <div className="flex items-center gap-1.5">

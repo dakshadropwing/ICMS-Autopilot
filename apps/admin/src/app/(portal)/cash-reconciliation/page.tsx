@@ -7,6 +7,7 @@ import {
   Banknote, CheckCircle2, Clock, Loader2, RefreshCw, Truck, ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 const CAN_RECONCILE_ROLES = ['finance', 'admin', 'superadmin'];
 
@@ -108,39 +109,47 @@ export default function CashReconciliationPage() {
         <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 text-xs font-semibold">{error}</div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="stat-card stat-card--rose">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 dark:text-rose-400 rounded-xl"><Clock size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pending Reconciliation</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.pendingAmount.toLocaleString('en-IN')}</h3>
+      <div className="@container">
+        <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-3">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-amber-800 to-amber-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Pending Reconciliation</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Clock size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                ₹{stats.pendingAmount.toLocaleString('en-IN')}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">{stats.pendingCount} transaction(s)</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{stats.pendingCount} transaction(s)</p>
-        </div>
-
-        <div className="stat-card stat-card--amber">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 dark:text-amber-400 rounded-xl"><Truck size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Handed Over, Unreconciled</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">{stats.handedCount}</h3>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Handed Over, Unreconciled</span>
+                <IconChip icon={Truck} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {stats.handedCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">At hub, awaiting finance sign-off</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">At hub, awaiting finance sign-off</p>
-        </div>
-
-        <div className="stat-card stat-card--emerald">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Reconciled (this view)</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.reconciledAmount.toLocaleString('en-IN')}</h3>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Reconciled (this view)</span>
+                <IconChip icon={CheckCircle2} tone="brand" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                ₹{stats.reconciledAmount.toLocaleString('en-IN')}
+              </span>
+              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">{stats.reconciledCount} transaction(s) cleared</span>
             </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{stats.reconciledCount} transaction(s) cleared</p>
-        </div>
+          </li>
+        </ul>
       </div>
 
       <div className="premium-bezel overflow-hidden">
@@ -216,7 +225,7 @@ export default function CashReconciliationPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
                 {transactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
                     {canReconcile && (
                       <td className="py-3.5 px-4">
                         <input
@@ -239,11 +248,11 @@ export default function CashReconciliationPage() {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_reconciled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 size={10} /> DONE
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:text-amber-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
                           <Clock size={10} /> PENDING
                         </span>
                       )}
