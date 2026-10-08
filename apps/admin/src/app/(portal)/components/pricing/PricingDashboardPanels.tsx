@@ -529,6 +529,10 @@ export const CARRIER_BRAND_CONFIG: Record<
     badge: 'bg-[#E31B23] text-white font-black shadow-2xs',
     borderAccent: 'border-l-[3px] border-l-[#E31B23]',
   },
+  AFTERSHIP: {
+    badge: 'bg-[#FF5A00] text-white font-black shadow-2xs',
+    borderAccent: 'border-l-[3px] border-l-[#FF5A00]',
+  },
 };
 
 export function CarrierPortfolioPanel({

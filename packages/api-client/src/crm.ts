@@ -214,6 +214,20 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
+  triggerAutoDrip: (thresholdHours?: number) =>
+    request<{
+      success: boolean;
+      scanned: number;
+      followups_created: number;
+      quotes_expired: number;
+      followup_quote_numbers: string[];
+      expired_quote_numbers: string[];
+      message: string;
+    }>(`/api/crm/quotes/auto-drip${thresholdHours ? `?threshold_hours=${thresholdHours}` : ''}`, {
+      method: 'POST',
+    }),
+
   getCustomer360: (customerId: number) =>
     request<Customer360Data>(`/api/crm/customers/${customerId}/360`),
 };
+

@@ -1,7 +1,7 @@
 /**
  * Carrier integration and management APIs
  */
-import type { CarrierRegistryItem, CarrierEligibleOptionsResponse, CarrierAllocateResponse, CarrierCreateShipmentResponse, CarrierLabelResponse, CarrierTrackingSyncResponse, CarrierHealthResponse, CarrierTrackingTelemetry, CarrierShipmentTrackingStatus } from './types';
+import type { CarrierRegistryItem, CarrierEligibleOptionsResponse, CarrierAllocateResponse, CarrierCreateShipmentResponse, CarrierLabelResponse, CarrierTrackingSyncResponse, CarrierHealthResponse, CarrierTrackingTelemetry, CarrierShipmentTrackingStatus, AfterShipRegisterResponse, AfterShipTrackingResponse } from './types';
 export declare const carrierApi: {
     getRegistry: () => Promise<{
         carriers: CarrierRegistryItem[];
@@ -25,5 +25,7 @@ export declare const carrierApi: {
     }>;
     getTelemetry: () => Promise<CarrierTrackingTelemetry>;
     testConnection: (carrierCode: string) => Promise<CarrierHealthResponse>;
+    registerAfterShip: (shipmentId: number) => Promise<AfterShipRegisterResponse>;
+    getAfterShipTracking: (trackingNumber: string) => Promise<AfterShipTrackingResponse>;
 };
 //# sourceMappingURL=carriers.d.ts.map

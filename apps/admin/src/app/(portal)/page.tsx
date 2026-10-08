@@ -58,6 +58,7 @@ import {
   Truck,
   UserCheck,
   UserCog,
+  UserX,
   Users,
   X,
 } from 'lucide-react';
@@ -66,6 +67,7 @@ import PageIntro from './components/PageIntro';
 import ShipmentDetailModal from './components/ShipmentDetailModal';
 import Customer360Modal from './components/crm/Customer360Modal';
 import PortalModal from './components/PortalModal';
+import { IconChip, Tone } from './components/crm/CrmDashboardPanels';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2593,235 +2595,260 @@ export function StaffSection() {
     return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
   });
 
-  const customers = filtered.filter((u) => u.role === 'customer');
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
+  const totalStaffCount = users.filter(u => u.role !== 'customer').length;
+  const activeStaffCount = users.filter(u => u.role !== 'customer' && u.is_active).length;
+  const opsStaffCount = users.filter(u => ['operations', 'pickup_executive', 'driver'].includes(u.role)).length;
+  const hubAndAdminCount = users.filter(u => ['hub_manager', 'admin', 'superadmin', 'finance'].includes(u.role)).length;
+
+  const staffKpis: { label: string; value: number; icon: any; tone: Tone }[] = [
+    { label: 'Total Staff', value: totalStaffCount, icon: Users, tone: 'indigo' },
+    { label: 'Active Staff', value: activeStaffCount, icon: CheckCircle, tone: 'brand' },
+    { label: 'Operations & Field', value: opsStaffCount, icon: Truck, tone: 'sky' },
+    { label: 'Hub Managers & Admin', value: hubAndAdminCount, icon: Building2, tone: 'violet' },
+  ];
+
+  const ROLE_TABS = [
+    { id: '', label: 'All Staff' },
+    { id: 'operations', label: 'Operations' },
+    { id: 'hub_manager', label: 'Hub Managers' },
+    { id: 'pickup_executive', label: 'Pickup Executives' },
+    { id: 'driver', label: 'Drivers' },
+    { id: 'finance', label: 'Finance' },
+    { id: 'admin', label: 'Admins' },
+  ];
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={UserCog}
-        title="Staff Management"
-        description="Create and manage internal staff accounts, assign organisation roles, and activate or deactivate access."
-        stat={`${sortedStaff.length} staff`}
+        title="Staff & Internal Team"
+        description="Create and manage internal staff accounts, assign organisation roles, and manage system access permissions."
+        stat={`${sortedStaff.length} staff members`}
         actions={
-          <>
-            <div className="relative">
-              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
-                className="input py-2 pl-3 pr-8 text-sm">
-                <option value="">All roles</option>
-                {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{formatLabel(r)}</option>)}
-              </select>
-              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
-            </div>
-            {activeFilterCount > 0 && (
-              <button
-                onClick={() => setColFilters({ email: '', name: '', phone: '', role: '', status: '' })}
-                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
-              >
-                Clear Column Filters
-              </button>
-            )}
+          <div className="flex items-center gap-2">
             <button onClick={load} className="btn-outline">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
             <button onClick={() => setShowCreate(true)} className="btn-primary">
-              <Plus size={14} /> Add Staff
+              <Plus size={14} />
+              <span>Add Staff</span>
             </button>
-          </>
+          </div>
         }
       />
 
       {error && (
-        <div className="alert alert-error flex items-center gap-2">
-          <AlertCircle size={16} /><span>{error}</span>
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle size={15} />
+          <span>{error}</span>
         </div>
       )}
 
-      {loading ? (
-        <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {/* Staff table */}
-          {(roleFilter === '' || roleFilter !== 'customer') && (
-            <div className="table-card">
-              <div className="table-card__toolbar">
-                <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Shield size={15} className="text-[var(--brand-hover)]" /> Organisation Staff ({sortedStaff.length})
-                </h3>
-              </div>
-              {sortedStaff.length === 0 ? (
-                <div className="p-10 text-center text-[var(--text-muted)]">
-                  <UserCog size={32} className="mx-auto mb-2 text-[var(--text-muted)]" />
-                  <p className="text-sm">No staff members match the selected filter criteria</p>
+      {/* ── CRM Contiguous KPI Ribbon ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {staffKpis.map((c) => {
+            const Icon = c.icon;
+            return (
+              <li key={c.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {c.label}
+                    </span>
+                    <IconChip icon={Icon} tone={c.tone} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading ? '—' : c.value}
+                    </span>
+                  </span>
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-hover)]">
-                          Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-hover)]">
-                          Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-hover)]">
-                          Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-[var(--brand-hover)]">
-                          Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th>Assigned Hub</th>
-                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-hover)]">
-                          Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-hover)]">
-                          Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                        </th>
-                        <th>Actions</th>
-                      </tr>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
-                      {/* Per-Column Input Filter Controls Row */}
-                      <tr className="bg-[var(--bg-surface-hover)]/90 border-b border-[var(--border-soft)]">
-                        <th className="p-1.5">
-                          <input
-                            type="text"
-                            placeholder="Filter email..."
-                            value={colFilters.email}
-                            onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
-                            className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)] transition-all"
-                          />
-                        </th>
-                        <th className="p-1.5">
-                          <input
-                            type="text"
-                            placeholder="Filter name..."
-                            value={colFilters.name}
-                            onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                            className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)] transition-all"
-                          />
-                        </th>
-                        <th className="p-1.5">
-                          <input
-                            type="text"
-                            placeholder="Filter phone..."
-                            value={colFilters.phone}
-                            onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                            className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)] transition-all"
-                          />
-                        </th>
-                        <th className="p-1.5">
-                          <select
-                            value={colFilters.role}
-                            onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
-                            className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] transition-all"
-                          >
-                            <option value="">All Roles</option>
-                            {STAFF_ROLES.map(r => <option key={r} value={r}>{formatLabel(r)}</option>)}
-                          </select>
-                        </th>
-                        <th className="p-1.5"></th>
-                        <th className="p-1.5">
-                          <select
-                            value={colFilters.status}
-                            onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                            className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] transition-all"
-                          >
-                            <option value="">All Statuses</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                          </select>
-                        </th>
-                        <th className="p-1.5"></th>
-                        <th className="p-1.5"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedStaff.map((u) => (
-                        <tr key={u.id}>
-                          <td className="font-medium text-[var(--text-primary)]">{u.email}</td>
-                          <td className="text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
-                          <td className="text-[var(--text-secondary)]">{u.phone ?? '—'}</td>
-                          <td><RoleBadge role={u.role} /></td>
-                          <td>
-                            {u.hub_name ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md">
-                                <Building2 size={11} className="text-sky-600 shrink-0" />
-                                <span>{u.hub_name}</span>
-                                <span className="text-[10px] text-sky-500 font-mono">({u.hub_code})</span>
-                              </span>
-                            ) : (
-                              <span className="text-xs text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
-                              {u.is_active ? 'Active' : 'Inactive'}
-                            </span>
-                          </td>
-                          <td className="text-xs text-[var(--text-muted)]">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                          <td>
-                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-hover)] hover:underline">
-                              Edit
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
+      {/* ── Main Workspace Card (CRM Design) ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        {/* Role Underline Navigation Tabs */}
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Role Tabs">
+            {ROLE_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRoleFilter(tab.id)}
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors ${
+                  roleFilter === tab.id
+                    ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
 
-          {/* Customer accounts */}
-          {(roleFilter === '' || roleFilter === 'customer') && customers.length > 0 && (
-            <div className="table-card">
-              <div className="table-card__toolbar">
-                <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Users size={15} className="text-[var(--text-muted)]" /> Customer Accounts ({customers.length})
-                </h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Email</th>
-                      <th>Name</th>
-                      <th>Phone</th>
-                      <th>Status</th>
-                      <th>Joined</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {customers.map((u) => (
-                      <tr key={u.id}>
-                        <td className="font-medium text-[var(--text-primary)]">{u.email}</td>
-                        <td className="text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
-                        <td className="text-[var(--text-secondary)]">{u.phone ?? '—'}</td>
-                        <td>
-                          <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
-                            {u.is_active ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        <td className="text-xs text-[var(--text-muted)]">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                        <td>
-                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-hover)] hover:underline">
-                            Edit
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+          {activeFilterCount > 0 && (
+            <button
+              onClick={() => setColFilters({ email: '', name: '', phone: '', role: '', status: '' })}
+              className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer shrink-0"
+            >
+              Clear Filters ({activeFilterCount})
+            </button>
           )}
         </div>
-      )}
+
+        {loading ? (
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+            <RefreshCw size={26} className="text-[var(--brand-primary)] animate-spin" />
+            <span className="text-xs font-medium">Loading staff directory...</span>
+          </div>
+        ) : sortedStaff.length === 0 ? (
+          <div className="p-16 text-center space-y-3">
+            <div className="w-12 h-12 bg-[var(--bg-surface)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto border border-[var(--border-soft)]">
+              <UserCog size={24} />
+            </div>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Staff Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">No staff members match the selected filter criteria.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
+                <tr>
+                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('name')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('phone')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('role')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th className="px-3 py-3 font-medium">Assigned Hub</th>
+                  <th onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('created_at')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                    Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th className="px-4 py-3 font-medium text-right">Actions</th>
+                </tr>
+
+                {/* Inline filter inputs */}
+                <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-soft)]">
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter email..."
+                      value={colFilters.email}
+                      onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter name..."
+                      value={colFilters.name}
+                      onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter phone..."
+                      value={colFilters.phone}
+                      onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <select
+                      value={colFilters.role}
+                      onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    >
+                      <option value="">All Roles</option>
+                      {STAFF_ROLES.map(r => <option key={r} value={r}>{formatLabel(r)}</option>)}
+                    </select>
+                  </td>
+                  <td className="p-1.5"></td>
+                  <td className="p-1.5">
+                    <select
+                      value={colFilters.status}
+                      onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                    >
+                      <option value="">All Statuses</option>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </td>
+                  <td className="p-1.5"></td>
+                  <td className="p-1.5"></td>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-soft)]">
+                {sortedStaff.map((u) => (
+                  <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)] text-xs font-mono">{u.phone ?? '—'}</td>
+                    <td className="px-3 py-3"><RoleBadge role={u.role} /></td>
+                    <td className="px-3 py-3">
+                      {u.hub_name ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20 px-2 py-0.5 rounded-md">
+                          <Building2 size={11} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span>{u.hub_name}</span>
+                          <span className="text-[10px] text-sky-500 font-mono">({u.hub_code})</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                        u.is_active
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20'
+                      }`}>
+                        {u.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-xs text-[var(--text-muted)] tabular-nums">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => setEditUser(u)}
+                        className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Footer */}
+        {!loading && sortedStaff.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
+            <span>Showing {sortedStaff.length} of {totalStaffCount} staff members</span>
+          </div>
+        )}
+      </div>
 
       {showCreate && <CreateStaffModal onClose={() => setShowCreate(false)} onDone={load} />}
       {editUser && <EditStaffModal user={editUser} onClose={() => setEditUser(null)} onDone={load} />}
@@ -2836,6 +2863,7 @@ export function CustomersSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQ, setSearchQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
 
@@ -2882,7 +2910,31 @@ export function CustomersSection() {
     }
   };
 
+  const totalCustomers = users.length;
+  const activeCustomers = users.filter((u) => u.is_active).length;
+  const inactiveCustomers = users.filter((u) => !u.is_active).length;
+  const newCustomers = users.filter((u) => {
+    if (!u.created_at) return false;
+    const d = new Date(u.created_at);
+    return Date.now() - d.getTime() < 30 * 24 * 60 * 60 * 1000;
+  }).length;
+
+  const customerKpis: { label: string; value: number; icon: any; tone: Tone }[] = [
+    { label: 'Total Customers', value: totalCustomers, icon: Users, tone: 'indigo' },
+    { label: 'Active Accounts', value: activeCustomers, icon: CheckCircle, tone: 'brand' },
+    { label: 'Inactive / Suspended', value: inactiveCustomers, icon: UserX, tone: 'red' },
+    { label: 'New (Last 30 Days)', value: newCustomers, icon: Clock, tone: 'sky' },
+  ];
+
+  const CUSTOMER_TABS: { id: 'all' | 'active' | 'inactive'; label: string; count: number }[] = [
+    { id: 'all', label: 'All Customers', count: totalCustomers },
+    { id: 'active', label: 'Active Accounts', count: activeCustomers },
+    { id: 'inactive', label: 'Inactive / Suspended', count: inactiveCustomers },
+  ];
+
   const filtered = users.filter((u) => {
+    if (statusFilter === 'active' && !u.is_active) return false;
+    if (statusFilter === 'inactive' && u.is_active) return false;
     if (searchQ && !((u.email ?? '') + (u.full_name ?? '') + (u.phone ?? '')).toLowerCase().includes(searchQ.trim().toLowerCase())) return false;
     if (colFilters.email && !(u.email ?? '').toLowerCase().includes(colFilters.email.trim().toLowerCase())) return false;
     if (colFilters.name && !(u.full_name ?? '').toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
@@ -2915,81 +2967,148 @@ export function CustomersSection() {
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={Users}
         title="Customers Directory"
-        description="Browse all registered customer accounts, search by email or phone, and manage customer access."
-        stat={`${users.length} customers`}
+        description="Browse registered customer accounts, view 360 customer profiles, and manage system access."
+        stat={`${sortedCustomers.length} customers`}
         actions={
-          <>
+          <button onClick={load} className="btn-outline">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
+
+      {error && (
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle size={15} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* ── CRM Contiguous KPI Ribbon ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {customerKpis.map((c) => {
+            const Icon = c.icon;
+            return (
+              <li key={c.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {c.label}
+                    </span>
+                    <IconChip icon={Icon} tone={c.tone} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading ? '—' : c.value}
+                    </span>
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* ── Main Workspace Card (CRM Design) ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        {/* Status Underline Navigation Tabs & Controls */}
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Customer Tabs">
+            {CUSTOMER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors flex items-center gap-2 ${
+                  statusFilter === tab.id
+                    ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                  statusFilter === tab.id
+                    ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'
+                }`}>
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-3">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Global customer search…"
-                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)]"
+                placeholder="Search customers..."
+                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
-            {activeFilterCount > 0 && (
+            {(activeFilterCount > 0 || searchQ) && (
               <button
-                onClick={() => setColFilters({ email: '', name: '', phone: '', status: '' })}
-                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+                onClick={() => {
+                  setSearchQ('');
+                  setColFilters({ email: '', name: '', phone: '', status: '' });
+                }}
+                className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer shrink-0"
               >
-                Clear Column Filters
+                Clear Filters
               </button>
             )}
-            <button onClick={load} className="btn-outline">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
-          </>
-        }
-      />
-
-      {error && (
-        <div className="alert alert-error flex items-center gap-2">
-          <AlertCircle size={16} /><span>{error}</span>
+          </div>
         </div>
-      )}
 
-      <div className="table-card scroll-mt-6">
         {loading ? (
-          <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+            <RefreshCw size={26} className="text-[var(--brand-primary)] animate-spin" />
+            <span className="text-xs font-medium">Loading customer directory...</span>
           </div>
         ) : sortedCustomers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-[var(--text-muted)]">
-            <Users size={36} className="mb-3 text-[var(--text-muted)]" />
-            <p className="font-medium text-sm">{searchQ || activeFilterCount > 0 ? 'No matching customers' : 'No customers yet'}</p>
+          <div className="p-16 text-center space-y-3">
+            <div className="w-12 h-12 bg-[var(--bg-surface)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto border border-[var(--border-soft)]">
+              <Users size={24} />
+            </div>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Customers Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+              {searchQ || activeFilterCount > 0
+                ? 'No customer accounts match the current filter criteria.'
+                : 'No customer accounts registered yet.'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
+            <table className="w-full min-w-[38rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]/40">
                 <tr>
-                  <th className="w-12">#</th>
-                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-hover)]">
+                  <th className="px-4 py-3 font-medium w-12 text-center">#</th>
+                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-hover)]">
+                  <th onClick={() => handleSort('name')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-hover)]">
+                  <th onClick={() => handleSort('phone')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-hover)]">
+                  <th onClick={() => handleSort('status')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-hover)]">
+                  <th onClick={() => handleSort('created_at')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
                     Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th>Actions</th>
+                  <th className="px-4 py-3 font-medium text-right">Actions</th>
                 </tr>
-
-                {/* Per-Column Filter Input Controls Row */}
-                <tr className="bg-[var(--bg-surface-hover)]/90 border-b border-[var(--border-soft)]">
+                {/* Column Filter row */}
+                <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)]/60">
                   <th className="p-1.5"></th>
                   <th className="p-1.5">
                     <input
@@ -2997,7 +3116,7 @@ export function CustomersSection() {
                       placeholder="Filter email..."
                       value={colFilters.email}
                       onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)] transition-all"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </th>
                   <th className="p-1.5">
@@ -3006,7 +3125,7 @@ export function CustomersSection() {
                       placeholder="Filter name..."
                       value={colFilters.name}
                       onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)] transition-all"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </th>
                   <th className="p-1.5">
@@ -3015,16 +3134,16 @@ export function CustomersSection() {
                       placeholder="Filter phone..."
                       value={colFilters.phone}
                       onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-[var(--text-muted)] transition-all"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </th>
                   <th className="p-1.5">
                     <select
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] transition-all"
+                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)] text-[var(--text-primary)]"
                     >
-                      <option value="">All Statuses</option>
+                      <option value="">All</option>
                       <option value="active">Active</option>
                       <option value="inactive">Inactive</option>
                     </select>
@@ -3033,34 +3152,40 @@ export function CustomersSection() {
                   <th className="p-1.5"></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {sortedCustomers.map((u, idx) => (
-                  <tr key={u.id}>
-                    <td className="text-xs text-[var(--text-muted)] font-mono">{idx + 1}</td>
-                    <td className="font-medium text-[var(--text-primary)]">{u.email}</td>
-                    <td className="text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
-                    <td className="text-[var(--text-secondary)]">{u.phone ?? '—'}</td>
-                    <td>
-                      <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
+                  <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] font-mono text-center">{idx + 1}</td>
+                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">{u.phone ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                        u.is_active
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+                          : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'
+                      }`}>
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="text-xs text-[var(--text-muted)]">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                    <td>
-                      <div className="flex items-center gap-2">
+                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] tabular-nums">
+                      {new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
                         <button
                           onClick={() => setSelectedCustomerId(u.id)}
-                          className="btn-outline text-xs py-1 px-2.5"
+                          className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
                         >
                           Customer 360
                         </button>
                         <button
                           onClick={() => handleToggleActive(u)}
                           disabled={togglingId === u.id}
-                          className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer ${
                             u.is_active
-                              ? 'border-red-200 text-red-600 hover:bg-red-50'
-                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-900/20'
+                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:hover:bg-emerald-900/20'
                           }`}
                         >
                           {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
@@ -3073,10 +3198,11 @@ export function CustomersSection() {
             </table>
           </div>
         )}
-        
-        {!loading && filtered.length > 0 && (
-          <div className="table-card__footer">
-            <span>Showing {filtered.length} of {users.length} records</span>
+
+        {/* Footer */}
+        {!loading && sortedCustomers.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
+            <span>Showing {sortedCustomers.length} of {totalCustomers} customers</span>
           </div>
         )}
       </div>

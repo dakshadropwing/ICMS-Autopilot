@@ -1148,3 +1148,131 @@ def delete_crm_quotation(tenant_id: int, quote_id: int, db: Session) -> bool:
     db.delete(quote)
     db.commit()
     return True
+
+
+def trigger_quote_auto_followups(
+    tenant_id: int,
+    user_id: int,
+    db: Session,
+    threshold_hours: int = 24,
+) -> Dict[str, Any]:
+    """Automated CRM Quotation Drip & Follow-up Engine.
+    
+    1. Scans active quotes in 'sent' or 'requested' status.
+    2. Auto-expires quotes that have crossed their valid_until timestamp.
+    3. For quotes sitting untouched > threshold_hours without a pending follow-up,
+       schedules an actionable CRMFollowUp for the sales rep with smart guidance.
+    4. Logs automated CRMActivity timeline checkpoints.
+    """
+    now = datetime.datetime.utcnow()
+    cutoff = now - datetime.timedelta(hours=threshold_hours)
+
+    quotes = db.query(CRMQuotation).filter(
+        CRMQuotation.tenant_id == tenant_id,
+        CRMQuotation.status.in_(["sent", "requested"])
+    ).all()
+
+    scanned_count = len(quotes)
+    followups_created: List[str] = []
+    quotes_expired: List[str] = []
+
+    for quote in quotes:
+        # Check expiry
+        if quote.valid_until and quote.valid_until < now:
+            quote.status = "expired"
+            quote.updated_at = now
+            quotes_expired.append(quote.quote_number)
+            
+            act = CRMActivity(
+                tenant_id=tenant_id,
+                lead_id=quote.lead_id,
+                customer_id=quote.customer_id,
+                user_id=user_id,
+                activity_type="Quotation Expired",
+                notes=f"[Auto-Drip Engine] Quote #{quote.quote_number} expired on {quote.valid_until.strftime('%d %b %Y')}.",
+                channel="System Automation",
+                direction="Outbound",
+                created_at=now,
+            )
+            db.add(act)
+            continue
+
+        # Check if created/updated before cutoff
+        ref_time = quote.updated_at or quote.created_at
+        if ref_time and ref_time > cutoff:
+            continue
+
+        # Check if a pending quote follow-up already exists
+        f_query = db.query(CRMFollowUp).filter(
+            CRMFollowUp.tenant_id == tenant_id,
+            CRMFollowUp.status == "pending",
+            CRMFollowUp.type == "Quote Follow-up",
+        )
+        if quote.lead_id:
+            f_query = f_query.filter(CRMFollowUp.lead_id == quote.lead_id)
+        elif quote.customer_id:
+            f_query = f_query.filter(CRMFollowUp.customer_id == quote.customer_id)
+        else:
+            continue
+
+        existing_followup = f_query.first()
+        if existing_followup:
+            continue
+
+        # Determine sales rep to assign
+        assigned_rep = (
+            (quote.lead.assigned_user_id if quote.lead and quote.lead.assigned_user_id else None)
+            or quote.created_by_id
+            or user_id
+        )
+
+        hours_elapsed = int((now - ref_time).total_seconds() / 3600) if ref_time else threshold_hours
+        due_date = now + datetime.timedelta(days=1)
+        priority = "high" if (quote.final_total or 0) >= 5000 else "medium"
+
+        followup = CRMFollowUp(
+            tenant_id=tenant_id,
+            lead_id=quote.lead_id,
+            customer_id=quote.customer_id,
+            title=f"Drip Follow-up: Quote #{quote.quote_number} ({quote.destination_country})",
+            type="Quote Follow-up",
+            assigned_user_id=assigned_rep,
+            due_date=due_date,
+            due_time="11:00",
+            priority=priority,
+            status="pending",
+            notes=(
+                f"[Auto-Drip Engine] Quote #{quote.quote_number} for {quote.chargeable_weight}kg to "
+                f"{quote.destination_country} (₹{quote.final_total:,.2f}) pending response for {hours_elapsed}h. "
+                f"Engage client to confirm booking or offer introductory linehaul discount."
+            ),
+            created_at=now,
+        )
+        db.add(followup)
+
+        act = CRMActivity(
+            tenant_id=tenant_id,
+            lead_id=quote.lead_id,
+            customer_id=quote.customer_id,
+            user_id=user_id,
+            activity_type="Quote Drip Scheduled",
+            notes=f"Auto-drip engine scheduled follow-up for Quote #{quote.quote_number} ({hours_elapsed}h pending).",
+            channel="System Automation",
+            direction="Outbound",
+            created_at=now,
+        )
+        db.add(act)
+        followups_created.append(quote.quote_number)
+
+    db.commit()
+
+    return {
+        "success": True,
+        "scanned": scanned_count,
+        "followups_created": len(followups_created),
+        "quotes_expired": len(quotes_expired),
+        "followup_quote_numbers": followups_created,
+        "expired_quote_numbers": quotes_expired,
+        "message": f"Auto-Drip completed: scanned {scanned_count} quotes, scheduled {len(followups_created)} follow-ups, expired {len(quotes_expired)} quotes."
+    }
+

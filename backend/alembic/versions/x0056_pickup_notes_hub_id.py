@@ -26,7 +26,8 @@ def upgrade():
 
     vendor_bill_cols = [col['name'] for col in inspector.get_columns('vendor_bills')]
     if 'hub_id' not in vendor_bill_cols:
-        op.add_column('vendor_bills', sa.Column('hub_id', sa.Integer(), sa.ForeignKey('hubs.id'), nullable=True))
+        with op.batch_alter_table('vendor_bills') as batch_op:
+            batch_op.add_column(sa.Column('hub_id', sa.Integer(), sa.ForeignKey('hubs.id', name='fk_vendor_bills_hub_id'), nullable=True))
 
 
 def downgrade():

@@ -179,6 +179,9 @@ export const adminApi = {
     getAddresses: (skip = 0, limit = 100) => request(`/api/admin/addresses?skip=${skip}&limit=${limit}`),
     getReportsOverview: () => request('/api/admin/reports/overview'),
     getDayEndReport: (date) => request(`/api/admin/reports/day-end?date=${encodeURIComponent(date)}`),
+    closeDayEndReport: (date, notes) => request(`/api/admin/reports/day-end/close?date=${encodeURIComponent(date)}${notes ? `&notes=${encodeURIComponent(notes)}` : ''}`, {
+        method: 'POST',
+    }),
 };
 export const operationsApi = {
     // Alias for backward compatibility

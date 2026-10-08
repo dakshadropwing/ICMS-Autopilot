@@ -57,12 +57,12 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation'];
+const DARK_READY_ROUTES = ['/settings', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
 // - Marketing & CRM: online marketing (Coupons, Blog, Content), CRM (Leads, Pipeline, Followups, Tasks, Quotes), Customers, Support, Analytics
-// - Finance: finance (Invoices, Payments, Vendor Bills, Financial Reports, Incentives, Wallet, Cash Recon, Pricing, Analytics)
+// - Finance: finance (Invoices, Payments, Vendor Bills, Cash Recon, Incentives, Wallet, Pricing, Analytics)
 // - Admin / Superadmin: unrestricted full access including staff credential management.
 const NAV_CATEGORIES = [
   {
@@ -81,11 +81,12 @@ const NAV_CATEGORIES = [
     name: 'Operations',
     items: [
       { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
-      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
-            { href: '/package-categories', label: 'Package Categories', icon: Package, roles: ['operations', 'admin', 'superadmin'] },
+      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/package-categories', label: 'Package Categories', icon: Package,      roles: ['operations', 'finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
-            { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
+      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
+      { href: '/delivery-partners', label: 'Delivery Partners', icon: Truck,          roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
     ],
   },
@@ -103,14 +104,10 @@ const NAV_CATEGORIES = [
       { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
       { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
+      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
-      { href: '/my-incentives',             label: 'My Incentives',           icon: Award,           roles: ['pickup_executive', 'driver'] },
-      { href: '/my-wallet',                 label: 'My Wallet',               icon: Wallet,          roles: ['pickup_executive', 'driver'] },
-      { href: '/cash-handover',             label: 'Cash Handover',           icon: Banknote,        roles: ['pickup_executive', 'driver'] },
     ],
   },
   {
@@ -123,7 +120,7 @@ const NAV_CATEGORIES = [
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
     ],
   },
   
@@ -131,7 +128,7 @@ const NAV_CATEGORIES = [
     name: 'People',
     items: [
       { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm', 'marketing'] },
-      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: ['operations'] },
+      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: [] },
       { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
     ],
   },
@@ -139,6 +136,8 @@ const NAV_CATEGORIES = [
     name: 'Marketing & Content',
     items: [
       { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     roles: ['crm', 'marketing'] },
+      { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    roles: ['crm', 'marketing'] },
+      { href: '/media',        label: 'Media Library',     icon: ImageIcon,     roles: ['crm', 'marketing'] },
       { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           roles: ['crm', 'marketing'] },
       { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      roles: ['operations', 'crm', 'marketing'] },
       { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, roles: ['operations', 'crm', 'marketing'] },

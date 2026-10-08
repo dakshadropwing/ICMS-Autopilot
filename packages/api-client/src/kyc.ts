@@ -119,5 +119,39 @@ export const kycApi = {
         body: JSON.stringify(data),
       }
     ),
+
+  autoValidate: (docId: number) =>
+    request<KYCValidationResult>(`/api/kyc/admin/${docId}/auto-validate`, {
+      method: 'POST',
+    }),
+
+  autoApprove: (docId: number) =>
+    request<{
+      success: boolean;
+      document: KYCDoc;
+      validation: KYCValidationResult;
+    }>(`/api/kyc/admin/${docId}/auto-approve`, {
+      method: 'POST',
+    }),
+
+  batchAutoValidate: () =>
+    request<{
+      total_scanned: number;
+      auto_approvable_count: number;
+      results: KYCValidationResult[];
+    }>('/api/kyc/admin/batch-auto-validate', {
+      method: 'POST',
+    }),
 };
+
+export interface KYCValidationResult {
+  doc_id: number;
+  doc_type: string;
+  user_id: number;
+  confidence_score: number;
+  risk_level: 'LOW' | 'MEDIUM' | 'HIGH';
+  recommendation: 'AUTO_APPROVE' | 'MANUAL_INSPECTION_REQUIRED' | 'REJECT';
+  reasons: string[];
+  is_auto_approvable: boolean;
+}
 

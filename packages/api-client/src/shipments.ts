@@ -337,6 +337,21 @@ export const adminApi = {
     request<DayEndReport>(
       `/api/admin/reports/day-end?date=${encodeURIComponent(date)}`
     ),
+
+  closeDayEndReport: (date: string, notes?: string) =>
+    request<{
+      success: boolean;
+      date: string;
+      is_closed: boolean;
+      health_score: number;
+      flags: string[];
+      closed_at: string;
+      closed_by: string;
+      report: DayEndReport;
+      message: string;
+    }>(`/api/admin/reports/day-end/close?date=${encodeURIComponent(date)}${notes ? `&notes=${encodeURIComponent(notes)}` : ''}`, {
+      method: 'POST',
+    }),
 };
 
 export const operationsApi = {

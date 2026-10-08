@@ -146,6 +146,7 @@ export type {
   GenerateManifestPdfPayload,
   DispatchManifestPayload,
   DispatchManifestResponse,
+  KYCValidationResult,
 } from '@uniex/api-client';
 
 export type {
@@ -199,4 +200,7 @@ export type {
   VendorSummaryItem,
   VendorBillListResponse,
   VendorBillListParams,
+  AfterShipRegisterResponse,
+  AfterShipTrackingResponse,
+  AfterShipCheckpointEvent,
 } from '@uniex/api-client';

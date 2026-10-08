@@ -253,6 +253,10 @@ class Settings(BaseSettings):
     # Skynet
     SKYNET_EMAIL: str = ""
     SKYNET_PASSWORD: str = ""
+    # AfterShip (Universal Multi-Carrier Tracking API & Webhooks)
+    AFTERSHIP_API_KEY: str = ""
+    AFTERSHIP_WEBHOOK_SECRET: str = ""
+    AFTERSHIP_BASE_URL: str = "https://api.aftership.com/v4"
 
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.

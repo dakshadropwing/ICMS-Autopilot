@@ -114,6 +114,17 @@ export declare const adminApi: {
     getAddresses: (skip?: number, limit?: number) => Promise<SavedAddress[]>;
     getReportsOverview: () => Promise<ReportsOverview>;
     getDayEndReport: (date: string) => Promise<DayEndReport>;
+    closeDayEndReport: (date: string, notes?: string) => Promise<{
+        success: boolean;
+        date: string;
+        is_closed: boolean;
+        health_score: number;
+        flags: string[];
+        closed_at: string;
+        closed_by: string;
+        report: DayEndReport;
+        message: string;
+    }>;
 };
 export declare const operationsApi: {
     getStats: () => Promise<AdminStats>;

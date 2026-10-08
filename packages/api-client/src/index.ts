@@ -24,6 +24,7 @@ export {
 export { paymentsApi } from './payments';
 export { documentsApi } from './documents';
 export { kycApi } from './kyc';
+export type { KYCValidationResult } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
 export { blogApi } from './blog';
@@ -216,6 +217,9 @@ export type {
   CarrierHealthResponse,
   CarrierTrackingTelemetry,
   CarrierShipmentTrackingStatus,
+  AfterShipRegisterResponse,
+  AfterShipCheckpointEvent,
+  AfterShipTrackingResponse,
 
   // Wallet
   WalletTransaction,

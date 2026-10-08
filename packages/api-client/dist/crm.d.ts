@@ -97,6 +97,15 @@ export declare const crmApi: {
         booking_number: string;
         shipment_id: number;
     }>;
+    triggerAutoDrip: (thresholdHours?: number) => Promise<{
+        success: boolean;
+        scanned: number;
+        followups_created: number;
+        quotes_expired: number;
+        followup_quote_numbers: string[];
+        expired_quote_numbers: string[];
+        message: string;
+    }>;
     getCustomer360: (customerId: number) => Promise<Customer360Data>;
 };
 export {};

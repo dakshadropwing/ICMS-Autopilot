@@ -101,6 +101,9 @@ export const crmApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    triggerAutoDrip: (thresholdHours) => request(`/api/crm/quotes/auto-drip${thresholdHours ? `?threshold_hours=${thresholdHours}` : ''}`, {
+        method: 'POST',
+    }),
     getCustomer360: (customerId) => request(`/api/crm/customers/${customerId}/360`),
 };
 //# sourceMappingURL=crm.js.map

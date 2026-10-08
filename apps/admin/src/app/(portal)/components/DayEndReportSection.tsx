@@ -16,6 +16,10 @@ import {
   ChevronDown,
   ChevronUp,
   SlidersHorizontal,
+  CheckCircle2,
+  ShieldCheck,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 
@@ -44,6 +48,28 @@ export default function DayEndReportSection() {
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [showExpenseEditor, setShowExpenseEditor] = useState(false);
   const [showAnalyticsCards, setShowAnalyticsCards] = useState(false);
+
+  // EOD Automated Closure state
+  const [closingEod, setClosingEod] = useState(false);
+  const [closureSuccess, setClosureSuccess] = useState<{ message: string; score: number; flags: string[] } | null>(null);
+
+  const handleCloseEod = async () => {
+    setClosingEod(true);
+    setClosureSuccess(null);
+    try {
+      const res = await adminApi.closeDayEndReport(date);
+      setClosureSuccess({
+        message: res.message,
+        score: res.health_score,
+        flags: res.flags,
+      });
+      fetchReport();
+    } catch (err: any) {
+      setError(err.message || 'Failed to close EOD report.');
+    } finally {
+      setClosingEod(false);
+    }
+  };
 
   const fetchReport = async () => {
     setLoading(true);
@@ -292,6 +318,29 @@ export default function DayEndReportSection() {
               </button>
 
               <button
+                onClick={handleCloseEod}
+                disabled={closingEod || Boolean(report?.is_closed)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  report?.is_closed
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                }`}
+                title="Run automated reconciliation audit and persist immutable EOD closure snapshot"
+              >
+                {report?.is_closed ? (
+                  <>
+                    <CheckCircle2 size={14} className="text-emerald-600" />
+                    <span>EOD Closed & Audited</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={14} className={closingEod ? 'animate-spin' : ''} />
+                    <span>{closingEod ? 'Auditing & Closing...' : 'Automate EOD Closure'}</span>
+                  </>
+                )}
+              </button>
+
+              <button
                 onClick={handlePrint}
                 className="btn-primary flex items-center gap-2 px-4 py-2 text-sm font-bold shadow-md shadow-emerald-700/20"
               >
@@ -300,6 +349,36 @@ export default function DayEndReportSection() {
             </div>
           }
         />
+
+        {/* EOD Audit Closure Banner */}
+        {closureSuccess && (
+          <div className="premium-bezel p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-emerald-600" />
+                <span className="text-xs font-bold text-emerald-800">{closureSuccess.message}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white">
+                  Health Score: {closureSuccess.score}%
+                </span>
+                <button onClick={() => setClosureSuccess(null)} className="text-emerald-600 hover:text-emerald-800">
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+            {closureSuccess.flags.length > 0 && (
+              <div className="pt-2 border-t border-emerald-200/60 space-y-1">
+                <span className="text-[11px] font-bold text-amber-800 flex items-center gap-1">
+                  <AlertTriangle size={12} /> Audit Findings ({closureSuccess.flags.length}):
+                </span>
+                {closureSuccess.flags.map((f, i) => (
+                  <div key={i} className="text-xs text-amber-900 pl-4 font-medium">• {f}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Header fields editor bar */}
         <div className="premium-bezel p-4 flex flex-wrap items-center gap-6">

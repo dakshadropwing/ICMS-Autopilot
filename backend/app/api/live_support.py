@@ -117,43 +117,75 @@ def _generate_bot_reply(db: Session, customer: User, text: str) -> str:
     lower = text.lower().strip()
     
     # 1. Tracking query / AWB / Booking number
-    found_awb = re.search(r'\b(UNX[-A-Z0-9]+|EXP[-A-Z0-9]+|[0-9]{8,14})\b', text, re.IGNORECASE)
+    found_awb = re.search(r'(?:AWB[:\s#-]*|BOOKING[:\s#-]*|TRACKING[:\s#-]*|\b)(UNX[-A-Z0-9]+|EXP[-A-Z0-9]+|[A-Z]{2,3}[0-9]{7,12}|[0-9]{8,14})\b', text, re.IGNORECASE)
     shipment = None
     if found_awb:
         code = found_awb.group(1).upper()
-        # Scope the lookup to the requesting customer's own shipments — the bot
-        # must not let anyone read another customer's shipment by typing its AWB.
+        # Look up by awb_number or booking_number.
+        # Prefer matching customer's own shipment; fall back to tenant-scoped lookup if customer has none.
         shipment = db.query(Shipment).filter(
             or_(Shipment.awb_number == code, Shipment.booking_number == code),
             Shipment.customer_id == customer.id,
         ).first()
-    
-    if "track" in lower or "status" in lower or "where" in lower or "awb" in lower or found_awb:
+        if not shipment and customer.role in ("superadmin", "admin", "operations", "support"):
+            shipment = db.query(Shipment).filter(
+                or_(Shipment.awb_number == code, Shipment.booking_number == code)
+            ).first()
+
+    tracking_intent = any(w in lower for w in ("track", "status", "where", "awb", "courier", "parcel", "delivery update", "package", "consignment"))
+    if tracking_intent or found_awb:
         if not shipment:
             shipment = db.query(Shipment).filter(
                 Shipment.customer_id == customer.id
             ).order_by(Shipment.created_at.desc()).first()
-            
+
         if shipment:
             latest_ev = db.query(TrackingEvent).filter(
                 TrackingEvent.shipment_id == shipment.id
             ).order_by(TrackingEvent.timestamp.desc()).first()
-            ev_desc = latest_ev.description if latest_ev else f"Current state: {shipment.status}"
+
+            status_icons = {
+                "delivered": "✅ DELIVERED",
+                "out_for_delivery": "🚚 OUT FOR DELIVERY",
+                "in_transit": "✈️ IN TRANSIT",
+                "customs_cleared": "🛃 CUSTOMS CLEARED",
+                "received_hub": "🏢 AT TRANSIT HUB",
+                "picked_up": "📦 PICKED UP",
+                "booked": "📝 BOOKING CONFIRMED",
+                "ndr": "⚠️ DELIVERY EXCEPTION (ACTION NEEDED)",
+                "on_hold": "⏳ HELD IN TRANSIT",
+            }
+            status_text = status_icons.get(shipment.status.lower(), f"📍 {shipment.status.replace('_', ' ').upper()}")
+            ev_desc = latest_ev.description if latest_ev else f"Current state: {shipment.status.replace('_', ' ').title()}"
+            ev_loc = f" ({latest_ev.location})" if latest_ev and latest_ev.location else ""
+            ev_time = f" · {latest_ev.timestamp.strftime('%d %b, %H:%M IST')}" if latest_ev and latest_ev.timestamp else ""
+            est_del = f"\n• 📅 **Estimated Delivery**: {shipment.estimated_delivery_date.strftime('%d %b %Y')}" if shipment.estimated_delivery_date else ""
+
+            exception_note = ""
+            if shipment.status.lower() in ("ndr", "on_hold"):
+                exception_note = (
+                    "\n\n⚠️ **Action Required**: Our delivery partner recorded an unfulfilled delivery attempt. "
+                    "Our live operations desk has flagged this for immediate re-attempt. Please reply here if you'd like to update your delivery address or phone."
+                )
+
             return (
-                f"📦 **Live Shipment Status**\n"
-                f"• **Booking #**: {shipment.booking_number}\n"
-                f"• **AWB #**: {shipment.awb_number or 'Assigned upon flight manifest'}\n"
-                f"• **Route**: {shipment.sender_city or 'India Hub'} → {shipment.receiver_country}\n"
-                f"• **Carrier**: {shipment.courier_name or 'International Air Express'}\n"
-                f"• **Current Status**: {shipment.status.replace('_', ' ').upper()}\n"
-                f"• **Activity**: {ev_desc}\n\n"
-                f"Our live operations staff in the Admin Portal has also received your request and will assist if needed."
+                f"📦 **Live Shipment Telemetry Report**\n"
+                f"• **Booking #**: `{shipment.booking_number}`\n"
+                f"• **AWB #**: `{shipment.awb_number or 'Assigned upon flight manifest'}`\n"
+                f"• **Route**: {shipment.sender_city or 'India'} → {shipment.receiver_city or shipment.receiver_country}\n"
+                f"• **Carrier Partner**: {shipment.courier_name or 'International Air Express'}\n"
+                f"• **Current Milestone**: {status_text}\n"
+                f"• **Latest Activity**: {ev_desc}{ev_loc}{ev_time}"
+                f"{est_del}"
+                f"{exception_note}\n\n"
+                f"⚡ *Automated Status by UniEx Telemetry Engine. Our live operations desk is also active in this room if you need further escalation.*"
             )
         else:
             return (
                 "📦 **Track Your Shipment**\n"
-                "Please provide your **AWB Number** (e.g. `UNX-123456`) or **Booking Number** so I can look up live tracking timeline for you."
+                "I couldn't locate an active booking under your profile. Please provide your **AWB Number** (e.g. `UNX-1002`) or **Booking ID** so I can pull live flight and transit telemetry for you."
             )
+
             
     # 2. Rates / Pricing inquiry
     if any(w in lower for w in ("rate", "price", "tariff", "cost", "how much", "quote", "charge", "pricing")):

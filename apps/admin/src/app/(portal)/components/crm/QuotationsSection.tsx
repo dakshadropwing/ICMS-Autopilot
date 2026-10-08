@@ -6,7 +6,8 @@ import { crmApi, CRMQuotation, CRMLead, QuotationBreakdown } from '@/lib/api';
 import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
   AlertCircle, DollarSign, X, ArrowRight, Package, Truck, ShieldAlert,
-  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye, Pencil, Trash2
+  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye, Pencil, Trash2,
+  Clock, Zap
 } from 'lucide-react';
 import {
   validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode
@@ -111,6 +112,21 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     payment_mode: 'cash_on_pickup',
   });
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [triggeringDrip, setTriggeringDrip] = useState(false);
+
+  const handleTriggerDrip = async () => {
+    setTriggeringDrip(true);
+    setSuccessMsg('');
+    try {
+      const res = await crmApi.triggerAutoDrip();
+      setSuccessMsg(res.message);
+      loadQuotes();
+    } catch (err: any) {
+      setFormError(err.message || 'Failed to trigger automated quotation drip');
+    } finally {
+      setTriggeringDrip(false);
+    }
+  };
 
   const loadQuotes = useCallback(async () => {
     setLoading(true);
@@ -362,6 +378,8 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         return <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><CheckCircle2 size={12} /> Accepted & Booked</span>;
       case 'rejected':
         return <span className="px-2.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><XCircle size={12} /> Rejected</span>;
+      case 'expired':
+        return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-500 border border-gray-300 rounded-md text-xs font-bold uppercase flex items-center gap-1"><Clock size={12} /> Expired</span>;
       default:
         return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold uppercase">{status}</span>;
     }
@@ -375,7 +393,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         description="Verify vendor tariffs, fuel surcharges, 18% GST, gross margins, and protection compliance before sending quotes to customers or converting into active bookings."
         stat={`${quotes.length} total quotes`}
         actions={
-          <>
+          <div className="flex items-center gap-2">
             {successMsg && (
               <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-700">
                 <CheckCircle2 size={13} /> {successMsg}
@@ -383,13 +401,22 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </div>
             )}
             <button
+              onClick={handleTriggerDrip}
+              disabled={triggeringDrip}
+              className="px-3.5 py-2 rounded-lg text-xs font-bold border border-[var(--brand-hover)]/30 text-[var(--brand-hover)] bg-[var(--brand-light)] hover:bg-[var(--brand-hover)]/10 transition-colors flex items-center gap-1.5"
+              title="Auto-scan active quotes: auto-expire overdue quotes and generate follow-up tasks for quotes older than 24h"
+            >
+              <Zap size={14} className={triggeringDrip ? 'animate-spin' : 'text-amber-500'} />
+              <span>{triggeringDrip ? 'Running Drip...' : 'Run Auto-Drip'}</span>
+            </button>
+            <button
               onClick={() => setShowCreateModal(true)}
               className="btn-primary"
             >
               <Plus size={15} />
               <span>New Quotation</span>
             </button>
-          </>
+          </div>
         }
       />
 
@@ -437,12 +464,20 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
             <p className="text-xs font-medium">Loading quotations list...</p>
           </div>
         ) : filteredQuotes.length > 0 ? (
-          filteredQuotes.map((q) => (
+          filteredQuotes.map((q) => {
+            const isPendingDrip = (q.status.toLowerCase() === 'requested' || q.status.toLowerCase() === 'sent') &&
+              (Date.now() - new Date(q.created_at || '').getTime() > 24 * 60 * 60 * 1000);
+            return (
             <div key={q.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors">
               <div>
                 <div className="flex items-center space-x-3">
                   <span className="font-black text-[#171A17] text-base">#{q.quote_number}</span>
                   {getStatusBadge(q.status)}
+                  {isPendingDrip && (
+                    <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md text-[10px] font-bold flex items-center gap-1" title="Pending response > 24 hours">
+                      <Clock size={10} /> Drip Eligible
+                    </span>
+                  )}
                   <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold">
                     {q.courier_name} {q.service_name}
                   </span>
@@ -499,7 +534,8 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </button>
               </div>
             </div>
-          ))
+          );
+        })
         ) : (
           <div className="p-16 text-center text-gray-400">
             <FileText size={36} className="mx-auto text-gray-300 mb-2" />

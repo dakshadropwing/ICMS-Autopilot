@@ -68,5 +68,14 @@ export const kycApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    autoValidate: (docId) => request(`/api/kyc/admin/${docId}/auto-validate`, {
+        method: 'POST',
+    }),
+    autoApprove: (docId) => request(`/api/kyc/admin/${docId}/auto-approve`, {
+        method: 'POST',
+    }),
+    batchAutoValidate: () => request('/api/kyc/admin/batch-auto-validate', {
+        method: 'POST',
+    }),
 };
 //# sourceMappingURL=kyc.js.map

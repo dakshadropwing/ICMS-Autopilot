@@ -25,5 +25,9 @@ export const carrierApi = {
     testConnection: (carrierCode) => request(`/api/carriers/${carrierCode}/test-connection`, {
         method: 'POST',
     }),
+    registerAfterShip: (shipmentId) => request(`/api/carriers/aftership/register/${shipmentId}`, {
+        method: 'POST',
+    }),
+    getAfterShipTracking: (trackingNumber) => request(`/api/carriers/aftership/track/${encodeURIComponent(trackingNumber)}`),
 };
 //# sourceMappingURL=carriers.js.map

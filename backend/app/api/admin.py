@@ -1,4 +1,5 @@
 import datetime
+import json
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
@@ -16,6 +17,7 @@ from app.core.security import (
     PasswordStrengthError,
 )
 from app.models.address import Address
+from app.models.audit_log import AuditLog
 from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
@@ -1129,7 +1131,93 @@ def reports_day_end(
         "bank_collected": round(float(bank_collected), 2),
         "pending_amount": round(float(pending_amount), 2),
         "pickups": pickups_list,
+        "is_closed": bool(
+            db.query(AuditLog)
+            .filter(
+                AuditLog.tenant_id == tenant_id,
+                AuditLog.action == "EOD_DAY_END_CLOSED",
+                AuditLog.entity_id == date.isoformat(),
+            )
+            .first()
+        ),
     }
+
+
+@router.post("/reports/day-end/close")
+def close_day_end_report(
+    date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
+    notes: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Staff-only: Automated EOD Operations & Finance Snapshot Closure.
+    
+    1. Computes live operational & financial reconciliation for the specified IST day.
+    2. Runs automated reconciliation audit checks (cash, unreconciled, NDRs, pending).
+    3. Calculates an operational health compliance score (0-100).
+    4. Persists an immutable EOD closure snapshot into the AuditLog ledger.
+    """
+    report = reports_day_end(date=date, db=db, current_user=current_user, tenant_id=tenant_id)
+
+    flags = []
+    if report["cash_unreconciled"] > 0:
+        flags.append(f"₹{report['cash_unreconciled']:,.2f} in collected cash remains unreconciled with accounts.")
+    if report["pending_amount"] > 0:
+        flags.append(f"₹{report['pending_amount']:,.2f} pending balance across daily shipments.")
+    if report["ndr"] > 0:
+        flags.append(f"{report['ndr']} shipment(s) currently in Non-Delivery Exception (NDR).")
+    if report["pending"] > 0:
+        flags.append(f"{report['pending']} shipment(s) pending pickup execution.")
+
+    score = 100
+    if report["cash_unreconciled"] > 0:
+        score -= 15
+    if report["pending_amount"] > 0:
+        score -= 10
+    if report["ndr"] > 0:
+        score -= 15
+    if report["pending"] > 0:
+        score -= 10
+    health_score = max(50, score)
+
+    now = datetime.datetime.utcnow()
+    audit_entry = AuditLog(
+        tenant_id=tenant_id,
+        actor_id=current_user.id,
+        actor_email=current_user.email,
+        actor_role=current_user.role,
+        action="EOD_DAY_END_CLOSED",
+        entity_type="DayEndReport",
+        entity_id=date.isoformat(),
+        new_value=json.dumps({
+            "health_score": health_score,
+            "flags": flags,
+            "total_bookings": report["total_bookings"],
+            "total_revenue": report["total_revenue"],
+            "gross_profit": report["gross_profit"],
+            "cash_collected": report["cash_collected"],
+            "cash_unreconciled": report["cash_unreconciled"],
+            "carrier_costs": report["carrier_costs"],
+        }),
+        reason=notes or f"Automated EOD Closure for {date.isoformat()} by {current_user.full_name or current_user.email}",
+        created_at=now,
+    )
+    db.add(audit_entry)
+    db.commit()
+
+    return {
+        "success": True,
+        "date": date.isoformat(),
+        "is_closed": True,
+        "health_score": health_score,
+        "flags": flags,
+        "closed_at": now.isoformat(),
+        "closed_by": current_user.full_name or current_user.email,
+        "report": report,
+        "message": f"EOD for {date.isoformat()} closed successfully with Health Score {health_score}%."
+    }
+
 
 
 @router.get("/reports/shipments")

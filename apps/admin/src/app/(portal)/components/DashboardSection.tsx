@@ -8,22 +8,7 @@ import { useRouter } from 'next/navigation';
 import { adminApi, ReportsOverview, ShipmentAdminOut } from '@/lib/api';
 import { Package, PackageCheck, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, RefreshCw, AlertCircle, LayoutDashboard, Filter, Check, PlusCircle, ClipboardList, FileStack, Building2 } from 'lucide-react';
 import PageIntro from './PageIntro';
-import OperationsDashboardSection from './OperationsDashboardSection';
-
 export default function DashboardSection() {
-  const [showNewDesign] = useState(true); // Enable the new design by default
-
-  const handleNavigate = (section: string) => {
-    console.log('Navigate to:', section);
-  };
-
-  const handleOpenNewBooking = () => {
-    console.log('Open new booking modal');
-  };
-
-  if (showNewDesign) {
-    return <OperationsDashboardSection onNavigate={handleNavigate} onOpenNewBooking={handleOpenNewBooking} />;
-  }
   const router = useRouter();
   const tableRef = useRef<HTMLDivElement>(null);
   const [overview, setOverview] = useState<ReportsOverview | null>(null);

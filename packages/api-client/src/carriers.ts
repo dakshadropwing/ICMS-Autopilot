@@ -13,6 +13,8 @@ import type {
   CarrierHealthResponse,
   CarrierTrackingTelemetry,
   CarrierShipmentTrackingStatus,
+  AfterShipRegisterResponse,
+  AfterShipTrackingResponse,
 } from './types';
 
 export const carrierApi = {
@@ -89,5 +91,18 @@ export const carrierApi = {
       {
         method: 'POST',
       }
+    ),
+
+  registerAfterShip: (shipmentId: number) =>
+    request<AfterShipRegisterResponse>(
+      `/api/carriers/aftership/register/${shipmentId}`,
+      {
+        method: 'POST',
+      }
+    ),
+
+  getAfterShipTracking: (trackingNumber: string) =>
+    request<AfterShipTrackingResponse>(
+      `/api/carriers/aftership/track/${encodeURIComponent(trackingNumber)}`
     ),
 };

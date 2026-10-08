@@ -293,6 +293,14 @@ export interface ShipmentCreate {
     pickup_slot?: string;
     coupon_code?: string;
     payment_mode?: string;
+    special_instructions?: string;
+    boxes_detail?: string;
+    boxes?: Array<{
+        actual_weight?: number;
+        length?: number;
+        width?: number;
+        height?: number;
+    }>;
 }
 export interface TrackingEvent {
     id: number;
@@ -466,6 +474,7 @@ export interface DayEndReport {
     bank_collected?: number;
     pending_amount?: number;
     pickups?: DayPickupItem[];
+    is_closed?: boolean;
 }
 export interface ManifestShipmentItem {
     id: number;
@@ -568,6 +577,7 @@ export interface KYCDoc {
     user_id: number;
     user_email?: string | null;
     user_name?: string | null;
+    user_role?: string | null;
     doc_type: string;
     file_url: string;
     file_name: string | null;
@@ -581,6 +591,7 @@ export interface KYCUpdateRequest {
     user_id: number;
     user_email?: string | null;
     user_name?: string | null;
+    user_role?: string | null;
     existing_doc_id?: number | null;
     existing_doc_file_url?: string | null;
     existing_doc_file_name?: string | null;
@@ -1435,6 +1446,35 @@ export interface CarrierShipmentTrackingStatus {
         source: string;
         raw_status?: string | null;
     } | null;
+}
+export interface AfterShipRegisterResponse {
+    success: boolean;
+    shipment_id: number;
+    booking_number: string;
+    tracking_number: string;
+    carrier_code: string;
+    aftership_id?: string | null;
+    tracking_url?: string | null;
+    mode?: string;
+    status: string;
+    message?: string;
+}
+export interface AfterShipCheckpointEvent {
+    carrier_code: string;
+    carrier_awb: string;
+    raw_status: string;
+    canonical_status: string;
+    title: string;
+    description: string;
+    location?: string | null;
+    timestamp: string;
+    event_hash: string;
+}
+export interface AfterShipTrackingResponse {
+    tracking_number: string;
+    carrier: string;
+    events_count: number;
+    events: AfterShipCheckpointEvent[];
 }
 export interface TenantIntegrationOverride {
     id: number | null;

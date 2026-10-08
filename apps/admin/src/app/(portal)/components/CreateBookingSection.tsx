@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/api';
+import { shipmentsApi, pricingApi, adminApi, CourierOption, ShipmentCreate, UserOut } from '@/lib/api';
 import {
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail,
   Globe, AlertCircle, Check, RefreshCw, Copy, PlusCircle, ArrowRight,
@@ -78,18 +78,19 @@ function CreateBookingInner() {
   // Form Data State
   const [formData, setFormData] = useState({
     // Account details
+    customer_id: searchParams?.get('customer_id') ? Number(searchParams.get('customer_id')) : undefined as number | undefined,
     book_date: searchParams?.get('book_date') || new Date().toISOString().slice(0, 10),
     booking_time: searchParams?.get('booking_time') || new Date().toTimeString().slice(0, 5).replace(':', ''),
-    client_name: searchParams?.get('client_name') || 'UCL CHENNAI (MUJEEB)',
-    client_code: searchParams?.get('client_code') || 'P0050',
-    credit_limit: '50000',
-    credit_used: '130763',
-    credit_balance: '80763',
+    client_name: searchParams?.get('client_name') || 'Direct Walk-in / Retail',
+    client_code: searchParams?.get('client_code') || 'WALK-IN',
+    credit_limit: searchParams?.get('credit_limit') || '0',
+    credit_used: searchParams?.get('credit_used') || '0',
+    credit_balance: searchParams?.get('credit_balance') || '0',
 
     // Shipper details
-    sender_origin: 'MUMBAI',
-    sender_origin_code: 'BOM',
-    sender_company: searchParams?.get('sender_company') || 'UCL CHENNAI',
+    sender_origin: searchParams?.get('sender_origin') || searchParams?.get('origin') || '',
+    sender_origin_code: searchParams?.get('sender_origin_code') || '',
+    sender_company: searchParams?.get('sender_company') || '',
     sender_name: searchParams?.get('sender_name') || searchParams?.get('name') || '',
     sender_address: searchParams?.get('sender_address') || '',
     sender_address_2: searchParams?.get('sender_address_2') || '',
@@ -105,8 +106,8 @@ function CreateBookingInner() {
     sender_document_no: '',
 
     // Consignee details
-    receiver_destination: searchParams?.get('receiver_destination') || 'NEW YORK',
-    receiver_destination_code: 'JFK',
+    receiver_destination: searchParams?.get('receiver_destination') || searchParams?.get('destination') || '',
+    receiver_destination_code: searchParams?.get('receiver_destination_code') || '',
     receiver_company: searchParams?.get('receiver_company') || '',
     receiver_name: searchParams?.get('receiver_name') || '',
     receiver_address: searchParams?.get('receiver_address') || '',
@@ -208,6 +209,20 @@ function CreateBookingInner() {
   const [receiverPincodeSuccess, setReceiverPincodeSuccess] = useState('');
   const [receiverPincodeError, setReceiverPincodeError] = useState('');
 
+  // Registered Customer Roster for quick account linking
+  const [registeredCustomers, setRegisteredCustomers] = useState<UserOut[]>([]);
+  useEffect(() => {
+    let active = true;
+    adminApi.getUsers(0, 100)
+      .then(users => {
+        if (active && Array.isArray(users)) {
+          setRegisteredCustomers(users.filter(u => u.role === 'customer' || !u.role?.includes('admin')));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   // Courier Rates
   const [options, setOptions] = useState<CourierOption[]>([]);
   const [selectedOption, setSelectedOption] = useState<CourierOption | null>(null);
@@ -246,6 +261,7 @@ function CreateBookingInner() {
               ...prev,
               sender_city: result.city || prev.sender_city,
               sender_state: result.state || prev.sender_state,
+              sender_origin: prev.sender_origin || (result.city ? result.city.toUpperCase() : prev.sender_origin),
             }));
             setPincodeSuccess(result.message || `Verified: ${result.city}, ${result.state}`);
             setPincodeError('');
@@ -308,6 +324,7 @@ function CreateBookingInner() {
               ...prev,
               receiver_city: prev.receiver_city || result.city || '',
               receiver_state: prev.receiver_state || result.state || '',
+              receiver_destination: prev.receiver_destination || (result.city ? result.city.toUpperCase() : prev.receiver_destination),
             }));
             const city = result.city || '';
             const country = formData.receiver_country || result.country || '';
@@ -378,8 +395,22 @@ function CreateBookingInner() {
       return;
     }
 
+    if (weightNum > 30) {
+      if (!silent) {
+        setValidationError('Maximum standard parcel booking weight is 30 kg. For heavier cargo, book via Enterprise Desk.');
+      }
+      return;
+    }
+
     setCalculating(true);
     try {
+      const boxesPayload = piecesList.length > 0 ? piecesList.map(p => ({
+        actual_weight: Number(p.actualWeight) || 0,
+        length: p.length ? Number(p.length) : undefined,
+        width: p.width ? Number(p.width) : undefined,
+        height: p.height ? Number(p.height) : undefined,
+      })) : undefined;
+
       const res = await pricingApi.calculate({
         destination_country: formData.receiver_country,
         destination_postal_code: formData.receiver_pincode?.trim() || undefined,
@@ -387,7 +418,8 @@ function CreateBookingInner() {
         length: formData.length ? Number(formData.length) : undefined,
         width: formData.width ? Number(formData.width) : undefined,
         height: formData.height ? Number(formData.height) : undefined,
-        category: formData.category
+        category: formData.category,
+        boxes: boxesPayload,
       });
       setOptions(res.options || []);
       if (res.options && res.options.length > 0) {
@@ -417,20 +449,24 @@ function CreateBookingInner() {
     } finally {
       setCalculating(false);
     }
-  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, fieldErrors]);
+  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, piecesList, fieldErrors]);
 
   // Auto-calculate rates debounced
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (formData.receiver_country && Number(formData.actual_weight) > 0) {
+      if (formData.receiver_country && Number(formData.actual_weight) > 0 && Number(formData.actual_weight) <= 30) {
         calculateRates(true);
       }
     }, 600);
     return () => clearTimeout(timer);
   }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
 
-  // Main package Volumetric Weight Calculation
+  // Main package Volumetric Weight Calculation (Single package or multi-box sum)
   const mainVolumetricWeight = useMemo(() => {
+    if (piecesList.length > 0) {
+      const sumVol = piecesList.reduce((acc, p) => acc + (Number(p.volumetricWeight) || 0), 0);
+      return Number(sumVol.toFixed(2));
+    }
     const l = Number(formData.length) || 0;
     const w = Number(formData.width) || 0;
     const h = Number(formData.height) || 0;
@@ -439,7 +475,7 @@ function CreateBookingInner() {
       return Number(((l * w * h * p) / 5000).toFixed(2));
     }
     return 0;
-  }, [formData.length, formData.width, formData.height, formData.pieces]);
+  }, [formData.length, formData.width, formData.height, formData.pieces, piecesList]);
 
   // Main package Chargeable Weight Calculation
   const mainChargeWeight = useMemo(() => {
@@ -464,14 +500,25 @@ function CreateBookingInner() {
     setNewPiece(updated);
   };
 
-  // Add Piece
+  // Add Piece & Auto Sync Totals to Form
   const handleAddPiece = () => {
     const act = Number(newPiece.actualWeight);
     if (!act || act <= 0) {
       alert('Please enter a valid actual weight for this piece.');
       return;
     }
-    setPiecesList(prev => [...prev, newPiece]);
+    const updated = [...piecesList, newPiece];
+    setPiecesList(updated);
+
+    // Auto sync sum of pieces and actual weight to main form
+    const totalPcs = updated.reduce((acc, p) => acc + (Number(p.pieces) || 1), 0);
+    const totalAct = updated.reduce((acc, p) => acc + (Number(p.actualWeight) || 0), 0);
+    setFormData(prev => ({
+      ...prev,
+      pieces: totalPcs.toString(),
+      actual_weight: totalAct.toFixed(2),
+    }));
+
     setNewPiece({
       childAwb: '',
       actualWeight: '',
@@ -484,9 +531,19 @@ function CreateBookingInner() {
     });
   };
 
-  // Remove Piece
+  // Remove Piece & Auto Sync Totals
   const handleRemovePiece = (idx: number) => {
-    setPiecesList(prev => prev.filter((_, i) => i !== idx));
+    const updated = piecesList.filter((_, i) => i !== idx);
+    setPiecesList(updated);
+    if (updated.length > 0) {
+      const totalPcs = updated.reduce((acc, p) => acc + (Number(p.pieces) || 1), 0);
+      const totalAct = updated.reduce((acc, p) => acc + (Number(p.actualWeight) || 0), 0);
+      setFormData(prev => ({
+        ...prev,
+        pieces: totalPcs.toString(),
+        actual_weight: totalAct.toFixed(2),
+      }));
+    }
   };
 
   // Apply Pieces Table Totals to Main Form
@@ -556,8 +613,11 @@ function CreateBookingInner() {
     const originCheck = validateRequiredText(formData.sender_origin, 'Origin City', 2);
     if (!originCheck.valid) errors.sender_origin = originCheck.message!;
 
-    const shipperCompanyCheck = validateRequiredText(formData.sender_company, 'Company Name', 2);
-    if (!shipperCompanyCheck.valid) errors.sender_company = shipperCompanyCheck.message!;
+    // Shipper company is optional (if provided, min 2 chars)
+    if (formData.sender_company.trim()) {
+      const shipperCompanyCheck = validateRequiredText(formData.sender_company, 'Company Name', 2);
+      if (!shipperCompanyCheck.valid) errors.sender_company = shipperCompanyCheck.message!;
+    }
 
     const senderNameCheck = validateFullName(formData.sender_name, 'Contact Name');
     if (!senderNameCheck.valid) errors.sender_name = senderNameCheck.message!;
@@ -578,8 +638,6 @@ function CreateBookingInner() {
     const senderStateCheck = validateIndianState(formData.sender_state);
     if (!senderStateCheck.valid) {
       errors.sender_state = senderStateCheck.message!;
-    } else if (senderStateCheck.canonical && senderStateCheck.canonical !== formData.sender_state) {
-      setFormData(prev => ({ ...prev, sender_state: senderStateCheck.canonical! }));
     }
 
     const senderPhoneCheck = validateIndianPhone(formData.sender_phone);
@@ -594,8 +652,11 @@ function CreateBookingInner() {
     const destCheck = validateRequiredText(formData.receiver_destination, 'Destination', 2);
     if (!destCheck.valid) errors.receiver_destination = destCheck.message!;
 
-    const consigneeCompanyCheck = validateRequiredText(formData.receiver_company, 'Company Name', 2);
-    if (!consigneeCompanyCheck.valid) errors.receiver_company = consigneeCompanyCheck.message!;
+    // Consignee company is optional (if provided, min 2 chars)
+    if (formData.receiver_company.trim()) {
+      const consigneeCompanyCheck = validateRequiredText(formData.receiver_company, 'Company Name', 2);
+      if (!consigneeCompanyCheck.valid) errors.receiver_company = consigneeCompanyCheck.message!;
+    }
 
     const receiverNameCheck = validateFullName(formData.receiver_name, 'Contact Name');
     if (!receiverNameCheck.valid) errors.receiver_name = receiverNameCheck.message!;
@@ -624,8 +685,12 @@ function CreateBookingInner() {
     }
 
     // 4. Services & Rates
-    const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 500);
-    if (!wtCheck.valid) errors.actual_weight = wtCheck.message!;
+    const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 30);
+    if (!wtCheck.valid) {
+      errors.actual_weight = Number(formData.actual_weight) > 30
+        ? 'Maximum parcel booking weight is 30 kg. For heavier cargo, book via Enterprise Desk.'
+        : wtCheck.message!;
+    }
 
     const pcsCheck = validatePositiveNumber(formData.pieces, 'Pieces', 1, 9999);
     if (!pcsCheck.valid) errors.pieces = pcsCheck.message!;
@@ -661,18 +726,61 @@ function CreateBookingInner() {
 
     setLoading(true);
     try {
+      // Determine canonical state if available
+      const senderStateCheck = validateIndianState(formData.sender_state);
+      const cleanSenderState = senderStateCheck.canonical || formData.sender_state;
+
+      // Incorporate company name into sender name if provided and not already included
+      let finalSenderName = formData.sender_name.trim();
+      if (formData.sender_company.trim() && !finalSenderName.toLowerCase().includes(formData.sender_company.trim().toLowerCase())) {
+        finalSenderName = `${formData.sender_company.trim()} (${finalSenderName})`;
+      }
+
+      // Incorporate consignee company into receiver name if provided and not already included
+      let finalReceiverName = formData.receiver_name.trim();
+      if (formData.receiver_company.trim() && !finalReceiverName.toLowerCase().includes(formData.receiver_company.trim().toLowerCase())) {
+        finalReceiverName = `${formData.receiver_company.trim()} (Attn: ${finalReceiverName})`;
+      }
+
+      // Format customs performa item summary if items exist
+      let fullItemDesc = formData.content?.trim() || `${formData.pieces} pcs ${formData.category}`;
+      if (performaList.length > 0) {
+        const performaSummary = performaList.map(p =>
+          `${p.package}: ${p.description || 'Item'} (Qty: ${p.quantity}, Wt: ${p.weight}kg${p.hsCode ? `, HS: ${p.hsCode}` : ''})`
+        ).join('; ');
+        fullItemDesc = `${fullItemDesc} | Manifest: ${performaSummary}`;
+      }
+
+      // Calculate fallback declared value from performa list if shipment_value is blank
+      let declaredVal = formData.shipment_value ? Number(formData.shipment_value) : undefined;
+      if (!declaredVal && performaList.length > 0) {
+        const sumPerformaVal = performaList.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+        if (sumPerformaVal > 0) declaredVal = sumPerformaVal;
+      }
+
+      // Multi-box payload
+      const boxesPayload = piecesList.length > 0 ? piecesList.map(p => ({
+        actual_weight: Number(p.actualWeight) || 0,
+        length: p.length ? Number(p.length) : undefined,
+        width: p.width ? Number(p.width) : undefined,
+        height: p.height ? Number(p.height) : undefined,
+      })) : undefined;
+
+      const boxesDetailJson = piecesList.length > 0 ? JSON.stringify(piecesList) : undefined;
+
       const payload: ShipmentCreate = {
-        sender_name: formData.sender_name,
+        customer_id: formData.customer_id,
+        sender_name: finalSenderName,
         sender_phone: formData.sender_phone,
         sender_email: formData.sender_email || undefined,
-        sender_address: formData.sender_address,
+        sender_address: formData.sender_address_2 ? `${formData.sender_address}, ${formData.sender_address_2}` : formData.sender_address,
         sender_city: formData.sender_city,
-        sender_state: formData.sender_state,
+        sender_state: cleanSenderState,
         sender_pincode: formData.sender_pincode,
-        receiver_name: formData.receiver_name,
+        receiver_name: finalReceiverName,
         receiver_phone: formData.receiver_phone,
         receiver_email: formData.receiver_email || undefined,
-        receiver_address: formData.receiver_address,
+        receiver_address: formData.receiver_address_2 ? `${formData.receiver_address}, ${formData.receiver_address_2}` : formData.receiver_address,
         receiver_city: formData.receiver_city,
         receiver_state: formData.receiver_state,
         receiver_pincode: formData.receiver_pincode,
@@ -687,8 +795,11 @@ function CreateBookingInner() {
         total_price: selectedOption.total,
         estimated_days: selectedOption.estimated_days,
         payment_mode: formData.payment_type.toLowerCase().includes('cash') ? 'cash_on_pickup' : 'prepaid_online',
-        item_description: formData.content || `${formData.pieces} pcs ${formData.category}`,
-        declared_value: formData.shipment_value ? Number(formData.shipment_value) : undefined,
+        item_description: fullItemDesc,
+        declared_value: declaredVal,
+        special_instructions: formData.instruction || undefined,
+        boxes: boxesPayload,
+        boxes_detail: boxesDetailJson,
       };
 
       const res = await shipmentsApi.create(payload);
@@ -703,18 +814,25 @@ function CreateBookingInner() {
   // Reset Form Handler
   const handleResetForm = () => {
     setBookingSuccess('');
+    setPiecesList([]);
+    setPerformaList([]);
+    setFieldErrors({});
+    setValidationError('');
+    setSelectedOption(null);
+    setOptions([]);
     setFormData({
+      customer_id: undefined,
       book_date: new Date().toISOString().slice(0, 10),
       booking_time: new Date().toTimeString().slice(0, 5).replace(':', ''),
-      client_name: 'UCL CHENNAI (MUJEEB)',
-      client_code: 'P0050',
-      credit_limit: '50000',
-      credit_used: '130763',
-      credit_balance: '80763',
+      client_name: 'Direct Walk-in / Retail',
+      client_code: 'WALK-IN',
+      credit_limit: '0',
+      credit_used: '0',
+      credit_balance: '0',
 
-      sender_origin: 'MUMBAI',
-      sender_origin_code: 'BOM',
-      sender_company: 'UCL CHENNAI',
+      sender_origin: '',
+      sender_origin_code: '',
+      sender_company: '',
       sender_name: '',
       sender_address: '',
       sender_address_2: '',
@@ -729,8 +847,8 @@ function CreateBookingInner() {
       sender_document_type: 'PAN',
       sender_document_no: '',
 
-      receiver_destination: 'NEW YORK',
-      receiver_destination_code: 'JFK',
+      receiver_destination: '',
+      receiver_destination_code: '',
       receiver_company: '',
       receiver_name: '',
       receiver_address: '',
@@ -780,12 +898,6 @@ function CreateBookingInner() {
       content: 'Export documents and business correspondence',
       instruction: 'Handle with care. Deliver directly to consignee address.',
     });
-    setPiecesList([]);
-    setPerformaList([]);
-    setOptions([]);
-    setSelectedOption(null);
-    setFieldErrors({});
-    setValidationError('');
     setPincodeSuccess('');
     setPincodeError('');
     setReceiverPincodeSuccess('');
@@ -995,7 +1107,7 @@ function CreateBookingInner() {
           </span>
         </header>
 
-        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           {/* Book Date */}
           <div className="min-w-0">
             <label htmlFor="field-book_date" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
@@ -1030,6 +1142,57 @@ function CreateBookingInner() {
             />
           </div>
 
+          {/* Customer / Account Select */}
+          <div className="min-w-0">
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5 flex items-center justify-between">
+              <span>Account Type</span>
+              {formData.customer_id && (
+                <span className="text-[10px] text-emerald-600 font-semibold">CUST #{formData.customer_id}</span>
+              )}
+            </label>
+            <select
+              value={formData.customer_id ? String(formData.customer_id) : 'walk-in'}
+              onChange={e => {
+                const val = e.target.value;
+                if (val === 'walk-in') {
+                  setFormData(p => ({
+                    ...p,
+                    customer_id: undefined,
+                    client_name: 'Direct Walk-in / Retail',
+                    client_code: 'WALK-IN',
+                    credit_limit: '0',
+                    credit_used: '0',
+                    credit_balance: '0',
+                  }));
+                } else {
+                  const cust = registeredCustomers.find(u => String(u.id) === val);
+                  if (cust) {
+                    setFormData(p => ({
+                      ...p,
+                      customer_id: cust.id,
+                      client_name: cust.full_name || cust.email,
+                      client_code: `CUST-${cust.id}`,
+                      credit_limit: '50000',
+                      credit_used: '0',
+                      credit_balance: '50000',
+                      sender_name: p.sender_name || cust.full_name || '',
+                      sender_phone: p.sender_phone || cust.phone || '',
+                      sender_email: p.sender_email || cust.email || '',
+                    }));
+                  }
+                }
+              }}
+              className={inputClass()}
+            >
+              <option value="walk-in">Direct Walk-in / Retail</option>
+              {registeredCustomers.map(u => (
+                <option key={u.id} value={String(u.id)}>
+                  {u.full_name || u.email} ({u.phone || u.email})
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Client Name */}
           <div className="min-w-0">
             <label htmlFor="field-client_name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
@@ -1040,7 +1203,7 @@ function CreateBookingInner() {
               type="text"
               value={formData.client_name}
               onChange={e => updateField('client_name', e.target.value)}
-              placeholder="Enter client company/name"
+              placeholder="Client / Company identity"
               className={inputClass(!!fieldErrors.client_name)}
             />
             {fieldErrors.client_name && (
@@ -1121,14 +1284,14 @@ function CreateBookingInner() {
             {/* Shipper Company Name */}
             <div>
               <label htmlFor="field-sender_company" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Shipper Company Name <span className="text-rose-500 font-bold">*</span>
+                Shipper Company Name <span className="text-[11px] font-normal text-[var(--text-subtle)]">(Optional for individuals)</span>
               </label>
               <input
                 id="field-sender_company"
                 type="text"
                 value={formData.sender_company}
                 onChange={e => updateField('sender_company', e.target.value)}
-                placeholder="Company or Business Name"
+                placeholder="Company / Business (Optional)"
                 className={inputClass(!!fieldErrors.sender_company)}
               />
               {fieldErrors.sender_company && (
@@ -1430,14 +1593,14 @@ function CreateBookingInner() {
             {/* Consignee Company Name */}
             <div>
               <label htmlFor="field-receiver_company" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Consignee Company Name <span className="text-rose-500 font-bold">*</span>
+                Consignee Company Name <span className="text-[11px] font-normal text-[var(--text-subtle)]">(Optional for individuals)</span>
               </label>
               <input
                 id="field-receiver_company"
                 type="text"
                 value={formData.receiver_company}
                 onChange={e => updateField('receiver_company', e.target.value)}
-                placeholder="Company / Recipient Entity"
+                placeholder="Company / Recipient Entity (Optional)"
                 className={inputClass(!!fieldErrors.receiver_company)}
               />
               {fieldErrors.receiver_company && (
@@ -1849,14 +2012,16 @@ function CreateBookingInner() {
             {/* Actual Weight & Unit */}
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
-                <label htmlFor="field-actual_weight" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Actual Weight <span className="text-rose-500 font-bold">*</span>
+                <label htmlFor="field-actual_weight" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5 flex items-center justify-between">
+                  <span>Actual Weight <span className="text-rose-500 font-bold">*</span></span>
+                  <span className="text-[10px] text-[var(--text-muted)] font-normal">Max 30 kg / parcel</span>
                 </label>
                 <input
                   id="field-actual_weight"
                   type="number"
                   step="0.01"
                   min="0.05"
+                  max="30"
                   value={formData.actual_weight}
                   onChange={e => updateField('actual_weight', e.target.value)}
                   placeholder="1.0"
