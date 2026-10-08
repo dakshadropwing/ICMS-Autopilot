@@ -19,8 +19,6 @@ const NAV_LINKS = [
   { href: '/contact', label: 'Contact' },
 ];
 
-const ADMIN_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm'];
-
 export default function NavbarClient() {
   const { isLoggedIn, user, logout } = useAuth();
   const router = useRouter();
@@ -28,15 +26,6 @@ export default function NavbarClient() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { config } = useTenantConfig();
   const [navLinks, setNavLinks] = useState(NAV_LINKS);
-  const [adminUrl, setAdminUrl] = useState<string>(process.env.NEXT_PUBLIC_ADMIN_URL || '/admin');
-
-  useEffect(() => {
-    if (process.env.NEXT_PUBLIC_ADMIN_URL) {
-      setAdminUrl(process.env.NEXT_PUBLIC_ADMIN_URL);
-    } else if (typeof window !== 'undefined' && window.location.port === '3000') {
-      setAdminUrl(`${window.location.protocol}//${window.location.hostname}:3001`);
-    }
-  }, []);
 
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/blog/posts`)
@@ -70,14 +59,11 @@ export default function NavbarClient() {
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname.startsWith(href);
 
-  const isAdmin = ADMIN_ROLES.includes(user?.role ?? '');
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
-  // Admin and the field portal both ship their own chrome. The auth screens are
-  // single-purpose and self-contained: the site nav pushed the sign-in card off
-  // the fold, and the card's own logo already links home.
-  const CHROMELESS = ['/admin', '/delivery', '/login', '/register', '/customer/login'];
+  // The auth screens are single-purpose and self-contained
+  const CHROMELESS = ['/login', '/register'];
   if (CHROMELESS.some((prefix) => pathname.startsWith(prefix))) {
     return null;
   }
@@ -171,7 +157,7 @@ export default function NavbarClient() {
                   {link.label}
                 </Link>
               ))}
-              {isLoggedIn && !isAdmin && (
+              {isLoggedIn && (
                 <Link
                   href="/dashboard"
                   aria-current={isActive('/dashboard') ? 'page' : undefined}
@@ -179,14 +165,6 @@ export default function NavbarClient() {
                 >
                   Dashboard
                 </Link>
-              )}
-              {isAdmin && (
-                <a
-                  href={adminUrl}
-                  className={desktopLinkClass('/admin')}
-                >
-                  Admin Panel
-                </a>
               )}
             </div>
 
@@ -202,37 +180,20 @@ export default function NavbarClient() {
               <div className="hidden items-center gap-2 md:flex">
                 {isLoggedIn ? (
                   <>
-                    {isAdmin ? (
-                      <a
-                        href={adminUrl}
-                        className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
-                        title="Admin Panel"
-                      >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
-                          {user?.full_name?.charAt(0)?.toUpperCase() ??
-                            user?.email?.charAt(0)?.toUpperCase() ??
-                            'A'}
-                        </span>
-                        <span className="max-w-[100px] truncate text-sm font-normal text-ink">
-                          Admin
-                        </span>
-                      </a>
-                    ) : (
-                      <Link
-                        href="/profile"
-                        className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
-                        title="My Profile"
-                      >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
-                          {user?.full_name?.charAt(0)?.toUpperCase() ??
-                            user?.email?.charAt(0)?.toUpperCase() ??
-                            'A'}
-                        </span>
-                        <span className="max-w-[100px] truncate text-sm font-normal text-ink">
-                          {user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0]}
-                        </span>
-                      </Link>
-                    )}
+                    <Link
+                      href="/profile"
+                      className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
+                      title="My Profile"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">
+                        {user?.full_name?.charAt(0)?.toUpperCase() ??
+                          user?.email?.charAt(0)?.toUpperCase() ??
+                          'U'}
+                      </span>
+                      <span className="max-w-[100px] truncate text-sm font-normal text-ink">
+                        {user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0]}
+                      </span>
+                    </Link>
                     <button
                       onClick={handleLogout}
                       className="flex h-11 w-11 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600"
@@ -288,7 +249,7 @@ export default function NavbarClient() {
                   {link.label}
                 </Link>
               ))}
-              {isLoggedIn && !isAdmin && (
+              {isLoggedIn && (
                 <Link
                   href="/dashboard"
                   onClick={() => setMobileOpen(false)}
@@ -296,15 +257,6 @@ export default function NavbarClient() {
                 >
                   Dashboard
                 </Link>
-              )}
-              {isAdmin && (
-                <a
-                  href={adminUrl}
-                  onClick={() => setMobileOpen(false)}
-                  className={mobileLinkClass('/admin')}
-                >
-                  Admin Panel
-                </a>
               )}
 
               <div className="px-3 pt-2">
@@ -321,53 +273,28 @@ export default function NavbarClient() {
               <div className="mt-2 border-t border-hairline pt-3">
                 {isLoggedIn ? (
                   <div className="px-3 py-2 space-y-2">
-                    {isAdmin ? (
-                      <a
-                        href={adminUrl}
-                        onClick={() => setMobileOpen(false)}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
-                            {user?.full_name?.charAt(0)?.toUpperCase() ??
-                              user?.email?.charAt(0)?.toUpperCase() ??
-                              'U'}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-ink">
-                              {user?.full_name ?? user?.email}
-                            </p>
-                            <p className="truncate text-xs text-brand font-normal">
-                              Admin Panel →
-                            </p>
-                          </div>
+                    <Link
+                      href="/profile"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
+                          {user?.full_name?.charAt(0)?.toUpperCase() ??
+                            user?.email?.charAt(0)?.toUpperCase() ??
+                            'U'}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-ink">
+                            {user?.full_name ?? user?.email}
+                          </p>
+                          <p className="truncate text-xs text-brand font-normal">
+                            My Profile & Settings →
+                          </p>
                         </div>
-                        <ChevronRight size={16} className="text-gray-400" />
-                      </a>
-                    ) : (
-                      <Link
-                        href="/profile"
-                        onClick={() => setMobileOpen(false)}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-medium text-white">
-                            {user?.full_name?.charAt(0)?.toUpperCase() ??
-                              user?.email?.charAt(0)?.toUpperCase() ??
-                              'U'}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-ink">
-                              {user?.full_name ?? user?.email}
-                            </p>
-                            <p className="truncate text-xs text-brand font-normal">
-                              My Profile & Settings →
-                            </p>
-                          </div>
-                        </div>
-                        <ChevronRight size={16} className="text-gray-400" />
-                      </Link>
-                    )}
+                      </div>
+                      <ChevronRight size={16} className="text-gray-400" />
+                    </Link>
                     <button
                       onClick={handleLogout}
                       className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50/50 px-3 text-xs font-medium text-red-600 hover:bg-red-100/60 transition-colors"

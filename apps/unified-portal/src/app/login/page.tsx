@@ -143,20 +143,12 @@ function LoginContent() {
   }, [resendCountdown]);
 
   const routeByRole = useCallback(
-    (role: string) => {
+    (_role?: string) => {
       if (redirectUrl && redirectUrl.startsWith('/')) {
         router.push(redirectUrl);
         return;
       }
-      if (role === 'superadmin') {
-        window.location.href = '/super-admin';
-      } else if (role === 'admin' || role === 'operations' || role === 'finance') {
-        window.location.href = '/admin';
-      } else if (role === 'pickup_executive' || role === 'driver') {
-        router.push('/delivery');
-      } else {
-        router.push('/dashboard');
-      }
+      router.push('/dashboard');
     },
     [router, redirectUrl]
   );
