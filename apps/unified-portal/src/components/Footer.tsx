@@ -21,7 +21,7 @@ const FOOTER_LINKS = {
     { label: 'Contact', href: '/contact' },
   ],
   support: [
-    { label: 'Help Centre', href: '/help' },
+    { label: 'Help & FAQ', href: '/faq' },
     { label: 'Live Support', href: '/dashboard/support' },
     { label: 'Track Shipment', href: '/track' },
     { label: 'Get a Quote', href: '/#rate-calculator' },
@@ -113,12 +113,15 @@ export default function Footer() {
           <p>
             &copy; {new Date().getFullYear()} {companyName}. All rights reserved.
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacy" className="transition-colors hover:text-white">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="transition-colors hover:text-white">
+              Terms &amp; Conditions
+            </Link>
             <Link href="/contact" className="transition-colors hover:text-white">
               Contact
-            </Link>
-            <Link href="/help" className="transition-colors hover:text-white">
-              Help
             </Link>
           </div>
         </div>

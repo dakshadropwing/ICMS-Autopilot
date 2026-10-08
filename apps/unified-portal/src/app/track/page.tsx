@@ -387,7 +387,7 @@ function TrackContent() {
                           </Link>
                         ) : (
                           <Link
-                            href="/dashboard/shipments"
+                            href="/dashboard"
                             className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
                           >
                             View All Shipments <ArrowRight size={14} />
@@ -505,7 +505,7 @@ function TrackContent() {
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
                       <Link
-                        href="/dashboard/shipments"
+                        href="/dashboard"
                         className="w-full bg-[#2C6E35] hover:bg-[#23582a] text-white px-5 py-3 rounded-xl font-medium text-xs transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.98]"
                       >
                         Go to My Shipments <ArrowRight size={15} />

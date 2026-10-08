@@ -382,7 +382,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
           transition={{ duration: 0.35 }}
         >
           <Link
-            href="/dashboard/shipments"
+            href="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-brand transition-colors"
           >
             <ArrowLeft size={14} strokeWidth={2.5} /> Back to all shipments

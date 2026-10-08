@@ -2390,14 +2390,14 @@ export default function DashboardPage() {
             </a>
 
             <Link
-              href="/help"
+              href="/faq"
               className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center cursor-pointer"
-              aria-label="Help centre"
+              aria-label="FAQ & Guides"
             >
               <div className="w-10 h-10 bg-[var(--brand-light)] rounded-xl flex items-center justify-center group-hover:bg-[var(--brand-primary)] transition-colors">
                 <HelpCircle size={18} className="text-[var(--brand-dark)] group-hover:text-white transition-colors" strokeWidth={2} />
               </div>
-              <span className="text-xs font-medium text-ink group-hover:text-brand transition-colors">Help centre</span>
+              <span className="text-xs font-medium text-ink group-hover:text-brand transition-colors">FAQ &amp; Guides</span>
             </Link>
           </div>
 

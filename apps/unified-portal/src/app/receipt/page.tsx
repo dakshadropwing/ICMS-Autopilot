@@ -377,7 +377,7 @@ function ReceiptContent() {
                 <span>Aerobill</span>
               </Link>
               <Link
-                href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
+                href={`/dashboard/shipments/${shipment.id}/proforma-invoice`}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
                 title="View and print official Performa Invoice matching 91318522 customs format"
               >
@@ -387,7 +387,7 @@ function ReceiptContent() {
             </>
           ) : (
             <Link
-              href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
+              href={`/dashboard/shipments/${shipment.id}/proforma-invoice`}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
               title="View and print official Performa Invoice"
             >
