@@ -38,16 +38,7 @@ def track_shipment(
     from app.core.deps import resolve_tenant_from_request
     tenant_id = resolve_tenant_from_request(request, db)
     if tenant_id is None and not settings.is_production:
-        host = request.headers.get("host", "").split(":")[0].strip().lower()
-        origin = request.headers.get("origin", "")
-        origin_domain = ""
-        if origin:
-            import urllib.parse
-            origin_domain = (urllib.parse.urlparse(origin).netloc or "").split(":")[0].strip().lower()
-
-        req_domain = origin_domain or host
-        if not req_domain or req_domain in ("localhost", "127.0.0.1", "testclient", "testserver"):
-            tenant_id = settings.DEFAULT_TENANT_ID
+        tenant_id = settings.DEFAULT_TENANT_ID
 
     if tenant_id is None:
         # Unknown or invalid domain

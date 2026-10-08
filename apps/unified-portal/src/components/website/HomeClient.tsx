@@ -561,7 +561,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
     }
     setTrackLoading(true); setTrackError(''); setTrackResult(null);
     try {
-      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const headers: Record<string, string> = {
+        'x-tenant-slug': process.env.NEXT_PUBLIC_TENANT_SLUG || 'uniex',
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`, { headers });
       if (res.status === 404) throw new Error('No shipment found for that number. Double-check and try again.');
       if (!res.ok) throw new Error(`Server error ${res.status}`);
       const data: ShipmentOut = await res.json();
