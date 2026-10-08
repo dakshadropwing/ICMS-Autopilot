@@ -96,7 +96,7 @@ export function AppShell({
       {/* Desktop rail */}
       <aside className="glass-strong sticky top-0 hidden h-dvh w-64 shrink-0 flex-col md:flex">
         <div className="flex items-center gap-3 px-5 py-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/15">
+          <div className="flex h-10 w-10 items-center justify-center rounded-none bg-accent/15">
             <Package className="h-5 w-5 text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -115,7 +115,7 @@ export function AppShell({
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`focus-ring flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm transition-colors ${
+                className={`focus-ring flex min-h-11 items-center gap-3 rounded-none px-3 text-sm transition-colors ${
                   active
                     ? 'bg-accent/15 font-medium text-accent'
                     : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
@@ -132,7 +132,7 @@ export function AppShell({
         <div className="px-3 pb-6 pt-4">
           <button
             onClick={signOut}
-            className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-sm text-muted-foreground transition-colors hover:bg-danger-surface hover:text-danger"
+            className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-none px-3 text-sm text-muted-foreground transition-colors hover:bg-danger-surface hover:text-danger"
           >
             <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             Sign out
@@ -149,7 +149,7 @@ export function AppShell({
           <Link
             href="/profile"
             aria-label="Profile"
-            className="focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-medium text-accent md:hidden"
+            className="focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-none bg-accent/15 text-sm font-medium text-accent md:hidden"
           >
             {initial}
           </Link>
@@ -208,7 +208,7 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label="More destinations"
-            className="glass-strong absolute inset-x-0 bottom-0 rounded-t-lg p-5"
+            className="glass-strong absolute inset-x-0 bottom-0 rounded-none p-5"
             style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -216,7 +216,7 @@ export function AppShell({
               <button
                 onClick={() => setSheetOpen(false)}
                 aria-label="Close menu"
-                className="focus-ring flex h-11 w-11 items-center justify-center rounded-sm text-muted-foreground"
+                className="focus-ring flex h-11 w-11 items-center justify-center rounded-none text-muted-foreground"
               >
                 <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -227,7 +227,7 @@ export function AppShell({
                 <Link
                   key={href}
                   href={href}
-                  className="focus-ring flex min-h-12 items-center gap-3 rounded-sm px-3 text-sm text-foreground"
+                  className="focus-ring flex min-h-12 items-center gap-3 rounded-none px-3 text-sm text-foreground"
                 >
                   <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                   {label}
@@ -235,7 +235,7 @@ export function AppShell({
               ))}
               <button
                 onClick={signOut}
-                className="focus-ring mt-2 flex min-h-12 w-full items-center gap-3 rounded-sm px-3 text-sm text-danger"
+                className="focus-ring mt-2 flex min-h-12 w-full items-center gap-3 rounded-none px-3 text-sm text-danger"
               >
                 <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 Sign out
@@ -252,7 +252,7 @@ export function AppShell({
 export function ShellSkeleton() {
   return (
     <div className="flex min-h-dvh items-center justify-center p-6" aria-busy="true">
-      <div className="glass w-full max-w-sm space-y-4 rounded-lg p-6">
+      <div className="glass w-full max-w-sm space-y-4 rounded-none p-6">
         <div className="skeleton h-4 w-32" />
         <div className="skeleton h-3 w-full" />
         <div className="skeleton h-3 w-3/4" />

@@ -821,7 +821,7 @@ export default function ProformaInvoiceView({
                       color: '#065f46',
                       backgroundColor: '#d1fae5',
                       padding: '3px 8px',
-                      borderRadius: '4px',
+                      borderRadius: '0px',
                       cursor: 'pointer',
                       border: '1px solid #a7f3d0',
                     }}

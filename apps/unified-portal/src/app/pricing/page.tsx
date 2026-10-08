@@ -94,7 +94,7 @@ export default function PricingPage() {
   const [carrierFilter, setCarrierFilter] = useState<string>('all');
 
   // Dynamic Categories
-  const [categories, setCategories] = useState<{code: string, label: string}[]>([]);
+  const [categories, setCategories] = useState<{code: string, label: string, desc?: string}[]>([]);
   useEffect(() => {
     fetch('/api/package-categories?active_only=true')
       .then(res => res.json())
@@ -455,7 +455,7 @@ export default function PricingPage() {
         <div className="mx-auto max-w-6xl">
           <motion.div
             variants={fadeUp} initial="hidden" animate="show"
-            className="rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.20)] sm:p-8 md:p-10"
+            className="rounded-none border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.20)] sm:p-8 md:p-10"
           >
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
 

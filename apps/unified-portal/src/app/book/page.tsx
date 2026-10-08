@@ -62,6 +62,11 @@ const COUNTRY_DIAL_CODE: Record<string, string> = {
   'United Kingdom': '+44', 'United States': '+1', 'Vietnam': '+84',
 };
 
+interface PackageItem {
+  description: string;
+  value: number;
+}
+
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },
   { label: '12 PM – 3 PM', tag: 'Afternoon' },
@@ -386,7 +391,7 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
 // ─── Section Card Wrapper ──────────────────────────────────────────────────────
 
 function SectionCard({ title, subtitle, icon: Icon, children }: {
-  title: string; subtitle: string; icon: React.ElementType; children: React.ReactNode;
+  title: string; subtitle: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>; children: React.ReactNode;
 }) {
   return (
     <div className="bg-white rounded-lg p-3 sm:p-4 border border-gray-100 shadow-[var(--shadow-card)] h-full flex flex-col">
@@ -461,6 +466,24 @@ function BookContent() {
   const [destinationCountry, setDestinationCountry] = useState(urlCountry || 'United States');
   const [destinationPostal, setDestinationPostal] = useState(params.get('postal') || '');
   const [category, setCategory] = useState(urlItemType);
+  const [categories, setCategories] = useState<{ code: string; label: string }[]>(() =>
+    CATEGORIES.map(c => ({ code: c.id, label: c.label }))
+  );
+
+  useEffect(() => {
+    fetch('/api/package-categories?active_only=true')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data.map((d: any) => ({
+            code: d.code || d.id || d.name,
+            label: d.label || d.name || d.code,
+          })));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
   const itemDescription = useMemo(() => packageItems.map(i => i.description).filter(Boolean).join(', '), [packageItems]);
   const declaredValue = useMemo(() => packageItems.reduce((sum, item) => sum + (item.value || 0), 0), [packageItems]);

@@ -82,7 +82,7 @@ function GoogleSSOButton() {
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           width: '100%', padding: '0.65rem 1rem',
-          border: '1px solid #dadce0', borderRadius: 6,
+          border: '1px solid #dadce0', borderRadius: 0,
           background: '#fff', color: '#3c4043',
           fontSize: '0.875rem', fontWeight: 500,
           textDecoration: 'none', cursor: 'pointer',

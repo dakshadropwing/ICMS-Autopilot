@@ -25,7 +25,7 @@ export function GlassCard({
 }) {
   return (
     <div
-      className={`glass rounded-lg rise ${className}`}
+      className={`glass rounded-none rise ${className}`}
       style={index === undefined ? undefined : ({ '--i': index } as CSSProperties)}
     >
       {children}
@@ -75,7 +75,7 @@ export function StatusPill({ status }: { status: string | null | undefined }) {
   const Icon = TONE_ICON[tone];
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${TONE_CLASS[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-none px-2.5 py-1 text-xs font-medium ${TONE_CLASS[tone]}`}
     >
       <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
       {statusLabel(status)}
@@ -96,7 +96,7 @@ export function Notice({ tone, children }: { tone: 'ok' | 'danger'; children: Re
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={`flex items-start gap-2.5 rounded-md px-4 py-3 text-sm ${
+      className={`flex items-start gap-2.5 rounded-none px-4 py-3 text-sm ${
         tone === 'ok' ? 'bg-ok-surface text-ok' : 'bg-danger-surface text-danger'
       }`}
     >
@@ -120,7 +120,7 @@ export function RowSkeleton({ rows = 3 }: { rows?: number }) {
             <Skeleton className="h-3.5 w-32" />
             <Skeleton className="h-3 w-48" />
           </div>
-          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-20 rounded-none" />
         </div>
       ))}
     </div>
@@ -140,7 +140,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-muted">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-muted">
         <Icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
       </div>
       <p className="text-sm font-medium text-foreground">{title}</p>
@@ -164,7 +164,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
  */
 export function Button({ variant = 'primary', className = '', children, ...props }: ButtonProps) {
   const base =
-    'focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-[background-color,box-shadow,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
+    'focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-none px-5 text-sm font-medium transition-[background-color,box-shadow,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
 
   const variants: Record<string, string> = {
     primary: 'bg-accent text-white hover:bg-accent-dark',
@@ -205,7 +205,7 @@ export function Field({ label, hint, error, id, className = '', ...props }: Fiel
         aria-describedby={describedBy || undefined}
         aria-invalid={error ? true : undefined}
         style={{ borderColor: 'var(--glass-border)' }}
-        className={`focus-ring min-h-11 w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground ${className}`}
+        className={`focus-ring min-h-11 w-full rounded-none border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground ${className}`}
         {...props}
       />
       {hint ? (

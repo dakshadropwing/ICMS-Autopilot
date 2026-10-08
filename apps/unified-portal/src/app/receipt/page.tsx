@@ -216,7 +216,7 @@ function ReceiptContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const [downloadingDoc, setDownloadingDoc] = useState<'awb' | 'invoice' | null>(null);
+  const [downloadingDoc, setDownloadingDoc] = useState<'awb' | 'invoice' | 'proforma' | null>(null);
 
   useEffect(() => {
     if (!bookingNumber) { setError('No booking number provided'); setLoading(false); return; }

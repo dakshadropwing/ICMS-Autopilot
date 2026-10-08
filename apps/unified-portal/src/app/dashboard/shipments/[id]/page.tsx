@@ -180,7 +180,7 @@ function ShipmentProgress({ status }: { status: string }) {
 
 function SectionCard({ title, icon: Icon, children }: {
   title: string;
-  icon: React.ElementType;
+  icon: React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
   children: React.ReactNode;
 }) {
   return (

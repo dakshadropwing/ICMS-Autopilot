@@ -57,7 +57,7 @@ export default function Logo({ variant = 'dark', size = 'md', priority = false }
           display: 'inline-flex',
           alignItems: 'center',
           background: '#FFFFFF',
-          borderRadius: 10,
+          borderRadius: 0,
           padding: '6px 12px',
           boxShadow: '0 1px 2px rgba(0,0,0,0.15)',
         }}

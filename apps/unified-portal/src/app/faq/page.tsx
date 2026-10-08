@@ -278,9 +278,9 @@ export default function FAQPage() {
         )}
 
         {/* Still have questions CTA */}
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-10 bg-[var(--ink-deep)] rounded-[2rem] p-8 sm:p-10 text-center relative overflow-hidden shadow-2xl">
-          <div className="absolute right-0 top-0 w-64 h-64 bg-brand/20 blur-[80px] rounded-full pointer-events-none" />
-          <div className="absolute left-0 bottom-0 w-64 h-64 bg-brand-dark/20 blur-[80px] rounded-full pointer-events-none" />
+        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-10 bg-[var(--ink-deep)] rounded-none p-8 sm:p-10 text-center relative overflow-hidden shadow-2xl">
+          <div className="absolute right-0 top-0 w-64 h-64 bg-brand/20 blur-[80px] rounded-none pointer-events-none" />
+          <div className="absolute left-0 bottom-0 w-64 h-64 bg-brand-dark/20 blur-[80px] rounded-none pointer-events-none" />
 
           <div className="relative z-10">
             <h2 className="h2-section text-white mb-3">Still need help?</h2>
