@@ -26,7 +26,7 @@ const FOOTER_LINKS = {
     { label: 'Track Shipment', href: '/track' },
     { label: 'Get a Quote', href: '/#rate-calculator' },
     { label: 'Book Shipment', href: '/book' },
-    { label: 'Customer Portal', href: '/dashboard' },
+    { label: 'Login', href: '/login' },
   ],
 };
 

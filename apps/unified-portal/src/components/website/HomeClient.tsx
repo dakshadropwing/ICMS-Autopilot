@@ -1001,7 +1001,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </div>
                   </div>
                   <span className="shrink-0 text-[10px] font-medium uppercase tracking-tightst text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
-                    July 2026 Tariffs
+                    {new Date().toLocaleString('default', { month: 'long' })} {new Date().getFullYear()} Tariffs
                   </span>
                 </div>
 
