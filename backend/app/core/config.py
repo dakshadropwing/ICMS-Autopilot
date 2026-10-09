@@ -250,6 +250,11 @@ class Settings(BaseSettings):
     # Shiprocket (email+password auth — token auto-refreshed every 24 h)
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""
+    # Atlantic Courier (Cloud Partner API)
+    ATLANTIC_API_BASE_URL: str = "https://cloud.atlanticcourier.net"
+    ATLANTIC_USERNAME: str = ""
+    ATLANTIC_PASSWORD: str = ""
+    ATLANTIC_CUSTOMER_CODE: str = ""
     # Skynet
     SKYNET_EMAIL: str = ""
     SKYNET_PASSWORD: str = ""
