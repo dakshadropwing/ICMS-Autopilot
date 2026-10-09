@@ -177,8 +177,8 @@ def test_worked_example_4_volumetric_weight(db_session):
     Example 4: Volumetric Weight Scenario
     Package: 40 x 30 x 20 cm, 2 kg actual
     Volumetric = (40 * 30 * 20) / 5000 = 4.8 kg
-    Chargeable = 2.0 kg (billed on actual weight)
-    Rate slab lookup = 2.0 kg slab
+    Chargeable = 4.8 kg (max(actual, volumetric))
+    Rate slab lookup = 5.0 kg slab
     """
     req = PricingRequest(
         destination_country="United States",
@@ -190,10 +190,10 @@ def test_worked_example_4_volumetric_weight(db_session):
     )
     res = calculate_pricing(req, db_session)
     assert res.volumetric_weight == 4.8
-    assert res.chargeable_weight == 2.0
+    assert res.chargeable_weight == 4.8
 
     dhl_opt = next(o for o in res.options if o.courier_name.startswith("DHL"))
-    # Base rate for 2.0 kg USA Zone 12
+    # Base rate for 4.8 kg USA Zone 12 (resolved against 5.0 kg slab)
     assert dhl_opt.base_rate > 0
 
 

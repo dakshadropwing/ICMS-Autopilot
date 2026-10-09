@@ -93,19 +93,20 @@ def test_food_herbal_and_insurance(client):
                   declared_value=85000)["insurance_fee"] == pytest.approx(1275.0)
 
 
-def test_multi_box_charges_actual_weight(client):
-    """Multi-box shipments are charged strictly on total actual weight,
-    while volumetric weight is tracked per box."""
+def test_multi_box_charges_volumetric_when_exceeding_actual(client):
+    """Multi-box shipments are charged on max(total_actual, total_volumetric),
+    while volumetric and chargeable weights are tracked per box."""
     body = quote(client, boxes=[
         {"length": 30, "width": 20, "height": 20, "actual_weight": 5.0},   # 2.4 vol
         {"length": 60, "width": 50, "height": 40, "actual_weight": 2.0},   # 24.0 vol
     ])
-    assert body["chargeable_weight"] == 7.0        # 5.0 + 2.0 actual weight
     assert body["actual_weight"] == 7.0
+    assert body["volumetric_weight"] == 26.4
+    assert body["chargeable_weight"] == 26.4        # max(7.0 actual, 26.4 vol)
     assert len(body["boxes"]) == 2
     assert body["boxes"][0]["chargeable_weight"] == 5.0
     assert body["boxes"][0]["volumetric_weight"] == 2.4
-    assert body["boxes"][1]["chargeable_weight"] == 2.0
+    assert body["boxes"][1]["chargeable_weight"] == 24.0
     assert body["boxes"][1]["volumetric_weight"] == 24.0
 
 

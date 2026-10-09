@@ -96,11 +96,11 @@ def resolve_lane(db: Session, country: str) -> Optional[object]:
 
 def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
     """
-    Volumetric Weight = (Length x Width x Height in cm) / 5000 (computed per box).
-    Chargeable Weight = actual weight (charged strictly based on actual weight).
+    Volumetric Weight = (Length x Width x Height in cm) / divisor (computed per box).
+    Chargeable Weight = max(Total Actual Weight, Total Volumetric Weight, min_chargeable).
     """
     breakdown: List[BoxBreakdown] = []
-    total_actual = total_volumetric = total_chargeable = 0.0
+    total_actual = total_volumetric = 0.0
 
     for box in req.resolved_boxes():
         actual = float(box.actual_weight or 0.0)
@@ -110,7 +110,7 @@ def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
             )
         else:
             volumetric = 0.0
-        chargeable = round(actual, 3)
+        chargeable = round(max(actual, volumetric), 3)
 
         breakdown.append(BoxBreakdown(
             length=box.length,
@@ -122,9 +122,8 @@ def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
         ))
         total_actual += actual
         total_volumetric += volumetric
-        total_chargeable += chargeable
 
-    total_chargeable = round(max(total_chargeable, min_chargeable), 3)
+    total_chargeable = round(max(total_actual, total_volumetric, min_chargeable), 3)
     return (
         round(total_actual, 3),
         round(total_volumetric, 3),
