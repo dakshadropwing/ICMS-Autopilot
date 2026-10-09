@@ -214,11 +214,25 @@ jobs:
             fi
 
             echo "=== Freeing disk space before build ==="
-            sudo journalctl --vacuum-size=100M 2>/dev/null || true
+            sudo journalctl --vacuum-size=50M 2>/dev/null || true
             sudo apt-get clean 2>/dev/null || true
             sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
-            sudo docker image prune -f 2>/dev/null || true
+            sudo docker system prune -af 2>/dev/null || true
+            sudo docker builder prune -af 2>/dev/null || true
             df -h /
+
+            echo "=== Starting database services ==="
+            sudo docker compose up -d postgres redis postgres-superadmin
+
+            echo "=== Waiting for postgres to be ready ==="
+            for i in $(seq 1 30); do
+              if sudo docker compose exec -T postgres pg_isready -U uniex -d uniex 2>/dev/null; then
+                echo "  Postgres is ready!"
+                break
+              fi
+              echo "  Waiting for Postgres ($i/30)..."
+              sleep 2
+            done
 
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
