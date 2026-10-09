@@ -29,6 +29,7 @@ jobs:
 
           # ── Auth ──────────────────────────────────────────────────────────
           JWT_SECRET=${{ secrets.JWT_SECRET }}
+          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET || secrets.JWT_SECRET }}
           JWT_ALGORITHM=HS256
           JWT_EXPIRE_MINUTES=480
           REFRESH_TOKEN_DAYS=30

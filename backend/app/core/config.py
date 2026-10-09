@@ -336,9 +336,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_production(self):
-        """Refuse to boot in production with committed placeholder secrets."""
         if not self.is_production:
             return self
+
+        # Safely derive INTERNAL_SERVICE_SECRET from JWT_SECRET if not explicitly configured in production
+        if (
+            getattr(self, "INTERNAL_SERVICE_SECRET", None) == _INSECURE_DEFAULTS.get("INTERNAL_SERVICE_SECRET")
+            and self.JWT_SECRET
+            and self.JWT_SECRET != _INSECURE_DEFAULTS.get("JWT_SECRET")
+            and len(self.JWT_SECRET) >= 32
+        ):
+            self.INTERNAL_SERVICE_SECRET = hashlib.sha256(
+                f"internal-service:{self.JWT_SECRET}".encode("utf-8")
+            ).hexdigest()
 
         problems = []
         for field, insecure in _INSECURE_DEFAULTS.items():
