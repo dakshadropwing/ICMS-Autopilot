@@ -124,6 +124,26 @@ jobs:
           ENABLE_DOCS=false
           EOF
 
+          cat > superadmin-backend/.env << 'EOF'
+          ENV=production
+          DATABASE_URL=postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
+          DB_POOL_SIZE=10
+          DB_MAX_OVERFLOW=20
+          DB_POOL_RECYCLE=300
+          DB_POOL_PRE_PING=true
+          JWT_SECRET=${{ secrets.JWT_SECRET || 'b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e' }}
+          JWT_ALGORITHM=HS256
+          MONOLITH_INTERNAL_URL=http://backend:8000
+          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET || secrets.JWT_SECRET || 'bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb' }}
+          FRONTEND_URL=https://superadminuniex.santhoshv.xyz
+          ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
+          API_RATE_LIMIT=120/minute
+          MUTATION_RATE_LIMIT=30/minute
+          RATE_LIMITS_ENABLED=true
+          ENABLE_DOCS=false
+          DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375
+          EOF
+
       # -----------------------------------------------------------------------
       # Remove stale Alembic migration files from EC2 before copying so
       # previously renamed or deleted revisions do not collide.
@@ -169,6 +189,30 @@ jobs:
             set -euo pipefail
             cd ~/Client/Uniex
 
+            mkdir -p superadmin-backend
+            if [ ! -f superadmin-backend/.env ]; then
+              echo "superadmin-backend/.env missing on EC2, generating fallback..."
+              cat > superadmin-backend/.env << 'SA_EOF'
+ENV=production
+DATABASE_URL=postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
+DB_POOL_SIZE=10
+DB_MAX_OVERFLOW=20
+DB_POOL_RECYCLE=300
+DB_POOL_PRE_PING=true
+JWT_SECRET=b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e
+JWT_ALGORITHM=HS256
+MONOLITH_INTERNAL_URL=http://backend:8000
+INTERNAL_SERVICE_SECRET=bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb
+FRONTEND_URL=https://superadminuniex.santhoshv.xyz
+ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
+API_RATE_LIMIT=120/minute
+MUTATION_RATE_LIMIT=30/minute
+RATE_LIMITS_ENABLED=true
+ENABLE_DOCS=false
+DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375
+SA_EOF
+            fi
+
             echo "=== Freeing disk space before build ==="
             # Remove all stopped containers, dangling images, unused networks,
             # and the entire build cache so the fresh build has room to work.
@@ -186,6 +230,9 @@ jobs:
 
             echo "=== Rebuilding and restarting containers ==="
             sudo docker compose up -d --build --remove-orphans
+
+            echo "=== Running superadmin migrations ==="
+            sudo docker compose exec -T superadmin-backend alembic upgrade head || true
 
             echo "=== Waiting for backend health check (up to 60s) ==="
             HEALTHY=false
