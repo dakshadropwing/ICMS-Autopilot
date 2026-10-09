@@ -16,14 +16,18 @@ depends_on = None
 
 
 def upgrade() -> None:
-    try:
-        op.add_column('addresses', sa.Column('address_type', sa.String(), nullable=True, server_default='sender'))
-    except Exception:
-        pass
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if insp.has_table('addresses'):
+        cols = {c['name'] for c in insp.get_columns('addresses')}
+        if 'address_type' not in cols:
+            op.add_column('addresses', sa.Column('address_type', sa.String(), nullable=True, server_default='sender'))
 
 
 def downgrade() -> None:
-    try:
-        op.drop_column('addresses', 'address_type')
-    except Exception:
-        pass
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if insp.has_table('addresses'):
+        cols = {c['name'] for c in insp.get_columns('addresses')}
+        if 'address_type' in cols:
+            op.drop_column('addresses', 'address_type')

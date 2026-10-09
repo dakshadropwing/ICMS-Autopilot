@@ -73,10 +73,9 @@ def upgrade() -> None:
             batch_op.create_foreign_key(
                 'fk_shipments_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
             )
-        try:
-            op.create_index('ix_shipments_hub_id', 'shipments', ['hub_id'])
-        except Exception:
-            pass
+    shipment_indexes = [idx['name'] for idx in insp.get_indexes('shipments')]
+    if 'ix_shipments_hub_id' not in shipment_indexes:
+        op.create_index('ix_shipments_hub_id', 'shipments', ['hub_id'])
 
 
 def downgrade() -> None:
