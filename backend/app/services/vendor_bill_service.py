@@ -61,6 +61,8 @@ def create_vendor_bill(
         attachment_name=payload.attachment_name,
         notes=payload.notes,
         awb_count=payload.awb_count or 0,
+        awb_list=payload.awb_list,
+        manifest_no=payload.manifest_no,
         created_by_user_id=user_id,
     )
     db.add(bill)

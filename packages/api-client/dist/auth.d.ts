@@ -23,7 +23,13 @@ export declare const authApi: {
     }>;
     mfaEnable: (totp_code: string) => Promise<void>;
     mfaDisable: (totp_code: string) => Promise<void>;
-    mfaCompleteLogin: (mfa_token: string, totp_code: string) => Promise<TokenResponse>;
+    mfaCompleteLogin: (mfa_token: string, totp_code: string, backup_code?: string) => Promise<TokenResponse>;
+    /** Second factor for staff email/password login — submit the 6-digit OTP sent to the user's inbox. */
+    loginOtpComplete: (mfa_token: string, otp: string) => Promise<TokenResponse>;
+    /** Resend the login email OTP. Requires the mfa_token returned by /auth/login. */
+    loginOtpResend: (mfa_token: string) => Promise<{
+        message: string;
+    }>;
     forgotPassword: (email: string) => Promise<{
         message: string;
     }>;

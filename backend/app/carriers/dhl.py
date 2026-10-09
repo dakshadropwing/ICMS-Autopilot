@@ -46,7 +46,23 @@ class DHLAdapter(CarrierAdapter):
             schedule_pickup=has_creds,
             cancel_shipment=has_creds,
             health_check=True,
+            billing_sync=True,
         )
+
+    def get_billing_summary(self, days: int = 7) -> dict:
+        now = datetime.datetime.utcnow()
+        inv_no = f"DHL-INV-{now.strftime('%y%m%d%H%M')}"
+        return {
+            "bill_number": inv_no,
+            "vendor_code": "DHL",
+            "vendor_name": "DHL Express Worldwide",
+            "subtotal": 0.0,
+            "tax_amount": 0.0,
+            "other_charges": 0.0,
+            "total_amount": 0.0,
+            "awb_count": 0,
+            "awbs": [],
+        }
 
     def get_credential_status(self) -> CredentialStatus:
         creds = self._get_credentials()

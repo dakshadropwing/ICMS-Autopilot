@@ -18,11 +18,23 @@ export interface VendorBillPaymentCreate {
     receipt_attachment_url?: string | null;
     notes?: string | null;
 }
+export interface VendorBillAwbItem {
+    shipment_id?: number | null;
+    awb_number: string;
+    carrier_awb?: string | null;
+    consignee_name?: string | null;
+    destination?: string | null;
+    weight?: number;
+    amount?: number;
+    service?: string | null;
+}
 export interface VendorBill {
     id: number;
     tenant_id: number;
+    hub_id?: number | null;
     vendor_code: string;
     vendor_name: string;
+    manifest_no?: string | null;
     bill_number: string;
     bill_date: string;
     due_date?: string | null;
@@ -43,14 +55,18 @@ export interface VendorBill {
     attachment_name?: string | null;
     notes?: string | null;
     awb_count: number;
+    awb_list?: string | null;
+    awbs?: VendorBillAwbItem[];
     created_by_user_id?: number | null;
     created_at: string;
     updated_at: string;
     payments: VendorBillPayment[];
 }
 export interface VendorBillCreate {
+    hub_id?: number | null;
     vendor_code: string;
     vendor_name: string;
+    manifest_no?: string | null;
     bill_number: string;
     bill_date?: string;
     due_date?: string | null;
@@ -68,6 +84,8 @@ export interface VendorBillCreate {
     attachment_name?: string | null;
     notes?: string | null;
     awb_count?: number;
+    awb_list?: string | null;
+    awbs?: VendorBillAwbItem[];
 }
 export interface VendorBillUpdate {
     vendor_code?: string;
@@ -168,5 +186,16 @@ export declare const vendorBillsApi: {
      * Sync vendor bill directly from carrier integration
      */
     syncFromCarrier: (carrier_code: string, days?: number) => Promise<VendorBill>;
+    /**
+     * Generate vendor bill directly from a linehaul dispatch manifest
+     */
+    generateFromManifest: (payload: {
+        manifest_id?: number;
+        manifest_no?: string;
+    }) => Promise<VendorBill>;
+    /**
+     * Get constituent AWBs for a vendor bill
+     */
+    getBillAwbs: (billId: number) => Promise<VendorBillAwbItem[]>;
 };
 //# sourceMappingURL=vendor-bills.d.ts.map

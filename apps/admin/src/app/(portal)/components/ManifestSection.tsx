@@ -62,10 +62,13 @@ import {
   ArrowUpRight,
   Copy,
   Tag,
+  Receipt,
+  Loader2,
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 import {
   manifestApi,
+  vendorBillsApi,
   ManifestShipmentItem,
   ManifestHistoryItem,
   ManifestDetailResponse,
@@ -147,6 +150,7 @@ export default function ManifestSection() {
   const [selectedHistoryManifest, setSelectedHistoryManifest] = useState<ManifestDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [downloadingHistoryId, setDownloadingHistoryId] = useState<number | null>(null);
+  const [generatingBillId, setGeneratingBillId] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -277,6 +281,24 @@ export default function ManifestSection() {
       alert(`Download failed: ${err?.message || 'Error'}`);
     } finally {
       setDownloadingHistoryId(null);
+    }
+  };
+
+  // Generate Vendor Bill directly from manifest
+  const handleGenerateVendorBill = async (m: ManifestHistoryItem | ManifestDetailResponse) => {
+    setGeneratingBillId(m.id);
+    setError('');
+    try {
+      const bill = await vendorBillsApi.generateFromManifest({
+        manifest_id: m.id,
+        manifest_no: m.manifest_no,
+      });
+      setSuccessMsg(`Vendor Bill #${bill.bill_number} generated/linked for ${m.manifest_no} (${bill.awb_count} AWBs, ₹${bill.total_amount.toLocaleString('en-IN')})! Check under Vendor Bills.`);
+      setTimeout(() => setSuccessMsg(''), 6000);
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || err?.message || 'Failed to generate vendor bill from manifest');
+    } finally {
+      setGeneratingBillId(null);
     }
   };
 
@@ -1194,6 +1216,20 @@ export default function ManifestSection() {
                                 <FileDown size={12} className={downloadingHistoryId === m.id ? 'animate-bounce' : ''} />
                                 <span>PDF</span>
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGenerateVendorBill(m)}
+                                disabled={generatingBillId === m.id}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer disabled:opacity-50"
+                                title="Generate or link Vendor Bill from this Manifest"
+                              >
+                                {generatingBillId === m.id ? (
+                                  <Loader2 size={12} className="animate-spin text-emerald-700" />
+                                ) : (
+                                  <Receipt size={12} className="text-emerald-700" />
+                                )}
+                                <span>Bill</span>
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -1392,6 +1428,20 @@ export default function ManifestSection() {
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] dark:hover:bg-white/10 border border-[var(--border-default)] dark:border-white/10 transition-colors cursor-pointer"
                 >
                   Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGenerateVendorBill(selectedHistoryManifest)}
+                  disabled={generatingBillId === selectedHistoryManifest.id}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                  title="Generate or link Vendor Bill from this Manifest"
+                >
+                  {generatingBillId === selectedHistoryManifest.id ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Receipt size={14} />
+                  )}
+                  <span>Generate Vendor Bill</span>
                 </button>
                 <button
                   type="button"
