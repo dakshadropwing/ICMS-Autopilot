@@ -103,23 +103,23 @@ def get_tenant_id(
 ) -> int:
     """Resolve tenant_id for the authenticated user.
 
-    If an explicit X-Tenant-ID header is supplied, honour it.
-    If the user has an assigned tenant_id, use it.
-    For superadmins or requests identified with tenant slug, default to 1.
+    Only superadmins may override via X-Tenant-ID (for cross-tenant operations
+    and impersonation). All other roles are strictly scoped to their own
+    tenant_id and cannot supply a header override.
     """
-    if x_tenant_id:
+    if x_tenant_id and current_user.role == "superadmin":
         try:
             return int(x_tenant_id)
         except ValueError:
-            pass
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="X-Tenant-ID header must be a valid integer.",
+            )
 
     if current_user.tenant_id:
         return current_user.tenant_id
 
     if current_user.role == "superadmin":
-        return 1
-
-    if x_tenant_slug and x_tenant_slug.strip().lower() == "uniex":
         return 1
 
     raise HTTPException(

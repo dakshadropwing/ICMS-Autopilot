@@ -335,7 +335,7 @@ def verify_aftership_webhook_signature(raw_body: bytes, signature_header: Option
     AfterShip calculates the HMAC-SHA256 of the request body using the webhook secret
     and sends it in the `aftership-hmac-sha256` header (base64 encoded).
     """
-    secret = getattr(settings, "AFTERSHIP_WEBHOOK_SECRET", "") or getattr(settings, "AFTERSHIP_API_KEY", "") or os.getenv("AFTERSHIP_WEBHOOK_SECRET", "")
+    secret = getattr(settings, "AFTERSHIP_WEBHOOK_SECRET", "") or os.getenv("AFTERSHIP_WEBHOOK_SECRET", "")
     if not secret:
         # In development/test mode, allow if no secret set
         return not settings.is_production

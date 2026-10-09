@@ -312,8 +312,8 @@ class Settings(BaseSettings):
     TRACKING_RATE_LIMIT: str = "20/minute"
     WEBHOOK_RATE_LIMIT: str = "120/minute"
 
-    # Expose /docs and /redoc. Off in production by default.
-    ENABLE_DOCS: bool = True
+    # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
+    ENABLE_DOCS: bool = False
     ALLOW_DEV_OTP: bool = False
 
     # --- Account lockout after repeated failed logins ---
@@ -345,8 +345,8 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be at least 32 characters")
 
         # Refuse PAYMENT_MOCK_MODE in production — it bypasses signature verification.
-        # if getattr(self, "PAYMENT_MOCK_MODE", False):
-        #     problems.append("PAYMENT_MOCK_MODE must be False in production")
+        if getattr(self, "PAYMENT_MOCK_MODE", False):
+            problems.append("PAYMENT_MOCK_MODE must be False in production")
 
         # Refuse SQLite fallback in production — data loss risk on container restart.
         if getattr(self, "ALLOW_SQLITE_FALLBACK", False):

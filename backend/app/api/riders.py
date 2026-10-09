@@ -2,6 +2,7 @@
 Rider Application & Onboarding Router (BE2).
 """
 import datetime
+import secrets
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr
@@ -57,7 +58,7 @@ def submit_rider_application(
             # validates it belongs to the reviewer's own tenant.
             new_user = User(
                 email=req.email.lower(),
-                hashed_password=get_password_hash("RiderAppTemp123!"),
+                hashed_password=get_password_hash(secrets.token_urlsafe(16)),
                 full_name=req.full_name,
                 phone=req.phone,
                 role="customer",

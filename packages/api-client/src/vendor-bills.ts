@@ -1,4 +1,4 @@
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
 
 export interface VendorBillPayment {
   id: number;
@@ -216,9 +216,7 @@ export const vendorBillsApi = {
     formData.append('file', file);
 
     const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
-    const baseUrl = typeof window !== 'undefined' && (window as any).__API_BASE_URL__ 
-      ? (window as any).__API_BASE_URL__ 
-      : 'http://localhost:8000';
+    const baseUrl = getApiBaseUrl();
 
     const headers: Record<string, string> = {};
     if (token) {

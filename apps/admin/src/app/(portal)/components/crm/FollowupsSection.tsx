@@ -165,6 +165,30 @@ export default function FollowupsSection() {
     }
   };
 
+  const handleCancel = async (item: CRMFollowUp) => {
+    if (pendingRef.current.has(item.id)) return;
+    pendingRef.current.add(item.id);
+    setPending(new Set(pendingRef.current));
+    setItems((current) =>
+      current.map((row) => row.id === item.id ? { ...row, status: 'cancelled' } : row)
+    );
+    try {
+      const updated = await crmApi.updateFollowup(item.id, { status: 'cancelled' });
+      setItems((current) =>
+        current.map((row) => (row.id === item.id ? updated : row))
+      );
+      setSuccess('Follow-up cancelled.');
+    } catch (failure) {
+      setItems((current) =>
+        current.map((row) => (row.id === item.id ? item : row))
+      );
+      setErrors((current) => ({ ...current, [item.id]: leadErrorMessage(failure, 'Could not cancel this follow-up. Try again.') }));
+    } finally {
+      pendingRef.current.delete(item.id);
+      setPending(new Set(pendingRef.current));
+    }
+  };
+
   const save = async (values: FollowupFormValues) => {
     const payload = followupPayload(values);
     if (editing) {
@@ -305,6 +329,7 @@ export default function FollowupsSection() {
             onToggle={(item) => void toggle(item)}
             onEdit={setEditing}
             onDelete={setDeleting}
+            onCancel={(item) => void handleCancel(item)}
           />
           {pinned.length > 0 && bucket !== "all" && (
             <p className="-mt-3 text-xs text-[var(--text-subtle)]">

@@ -1,4 +1,5 @@
 import datetime
+import secrets
 import uuid
 from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
@@ -262,7 +263,7 @@ def convert_lead_to_customer(tenant_id: int, lead_id: int, convert_in: LeadConve
                 email=auto_email,
                 full_name=convert_in.customer_name or lead.full_name,
                 phone=search_phone,
-                hashed_password=get_password_hash(convert_in.password or "Customer@123"),
+                hashed_password=get_password_hash(convert_in.password or secrets.token_urlsafe(16)),
                 role="customer",
                 is_active=True,
                 is_verified=True,

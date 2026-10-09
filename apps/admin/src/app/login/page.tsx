@@ -51,7 +51,7 @@ function GoogleSSOButton() {
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           width: '100%', padding: '0.625rem 1rem',
-          border: '1px solid #dadce0', borderRadius: 0,
+          border: '1px solid #dadce0', borderRadius: '1rem',
           background: '#fff', color: '#3c4043',
           fontSize: '0.875rem', fontWeight: 500,
           textDecoration: 'none', cursor: 'pointer',
@@ -215,7 +215,7 @@ export default function AdminLoginPage() {
       }} className="login-left-panel">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '3.5rem' }}>
-            <div style={{ width: 32, height: 32, background: 'var(--brand-hover)', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 32, height: 32, background: 'var(--brand-hover)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
@@ -237,7 +237,7 @@ export default function AdminLoginPage() {
         <div style={{ borderTop: '1px solid #1f2937', paddingTop: '1.5rem' }}>
           {['Shipment lifecycle management', 'Multi-carrier allocation', 'CRM & sales pipeline', 'Financial reconciliation'].map(f => (
             <div key={f} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <div style={{ width: 4, height: 4, background: 'var(--brand-hover)', borderRadius: '0px', flexShrink: 0 }} />
+              <div style={{ width: 5, height: 5, background: 'var(--brand-hover)', borderRadius: '50%', flexShrink: 0 }} />
               <span style={{ color: '#6b7280', fontSize: '0.8125rem' }}>{f}</span>
             </div>
           ))}
@@ -264,7 +264,7 @@ export default function AdminLoginPage() {
                   background: error.includes('successfully') ? '#f0fdf4' : '#fef2f2',
                   border: `1px solid ${error.includes('successfully') ? '#bbf7d0' : '#fecaca'}`,
                   borderLeft: `3px solid ${error.includes('successfully') ? '#16a34a' : '#dc2626'}`,
-                  borderRadius: '0px',
+                  borderRadius: '0.5rem',
                   padding: '0.625rem 0.875rem',
                   fontSize: '0.8125rem',
                   color: error.includes('successfully') ? '#15803d' : '#b91c1c',
@@ -338,10 +338,10 @@ export default function AdminLoginPage() {
 
               <GoogleSSOButton />
 
-              <div style={{ marginTop: '2rem', padding: '0.875rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '0px' }}>
+              <div style={{ marginTop: '2rem', padding: '0.875rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '0.75rem' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Demo credentials</div>
                 <div style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: 1.8 }}>
-                  Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '0px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '0px', fontSize: '0.75rem' }}>Admin@1234</code>
+                  Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>Admin@1234</code>
                 </div>
               </div>
             </>
@@ -360,7 +360,7 @@ export default function AdminLoginPage() {
               </p>
 
               {fpError && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '3px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
                   {fpError}
                 </div>
               )}
@@ -408,12 +408,12 @@ export default function AdminLoginPage() {
               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>Set new password</h2>
 
               {fpMessage && (
-                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderLeft: '3px solid #16a34a', borderRadius: '0px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#15803d', marginBottom: '1.25rem', fontWeight: 500 }}>
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderLeft: '3px solid #16a34a', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#15803d', marginBottom: '1.25rem', fontWeight: 500 }}>
                   {fpMessage}
                 </div>
               )}
               {fpError && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '3px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
                   {fpError}
                 </div>
               )}

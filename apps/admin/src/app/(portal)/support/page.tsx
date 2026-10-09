@@ -5,7 +5,7 @@ import { supportApi, type SupportTicket } from '@/lib/api';
 import {
   LifeBuoy, MessageSquare, RefreshCw, Search, Clock, CheckCircle2,
   AlertCircle, ChevronRight, User as UserIcon, Send, Loader2,
-  Mail, Phone, Tag, ShieldAlert, Sparkles, Filter, X
+  Mail, Phone, Tag, ShieldAlert, Sparkles, Filter, X, PlusCircle
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
 import PageIntro from '../components/PageIntro';
@@ -70,6 +70,12 @@ export default function SupportPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Create Ticket Modal
+  const [showCreate, setShowCreate] = useState(false);
+  const [createForm, setCreateForm] = useState({ subject: '', message: '', category: 'general', priority: 'normal' });
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+
   // Active Ticket Response Modal
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
   const [staffReply, setStaffReply] = useState('');
@@ -93,6 +99,21 @@ export default function SupportPage() {
   useEffect(() => {
     fetchTickets();
   }, [fetchTickets]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    setCreateError('');
+    try {
+      await supportApi.createTicket(createForm);
+      await fetchTickets();
+      setShowCreate(false);
+    } catch (e: unknown) {
+      setCreateError(e instanceof Error ? e.message : 'Failed to create ticket');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,6 +230,14 @@ export default function SupportPage() {
         stat={`${openCount} Open Tickets`}
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant="primary"
+              className="btn-compact h-9 px-3 gap-1.5 text-xs font-semibold cursor-pointer"
+              onClick={() => { setShowCreate(true); setCreateError(''); setCreateForm({ subject: '', message: '', category: 'general', priority: 'normal' }); }}
+            >
+              <PlusCircle size={13} />
+              <span>Open Ticket</span>
+            </Button>
             <Button
               variant="outline"
               className="btn-compact h-9 px-3 gap-1.5 text-xs font-semibold text-[var(--text-primary)] border-[var(--border-default)] hover:bg-[var(--bg-hover)] cursor-pointer"
@@ -427,6 +456,110 @@ export default function SupportPage() {
         </div>
 
       </div>
+
+      {/* ── Create Ticket Modal ── */}
+      {showCreate && (
+        <PortalModal
+          isOpen={true}
+          onClose={() => setShowCreate(false)}
+          title="Open Support Ticket"
+          subtitle="Create a new ticket on behalf of a customer"
+          maxWidth="max-w-lg"
+        >
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                Subject *
+              </label>
+              <input
+                required
+                type="text"
+                value={createForm.subject}
+                onChange={(e) => setCreateForm((f) => ({ ...f, subject: e.target.value }))}
+                placeholder="Brief description of the issue..."
+                className="w-full px-3.5 py-2.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] rounded-xl text-xs outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                  Category
+                </label>
+                <select
+                  value={createForm.category}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, category: e.target.value }))}
+                  className="w-full px-3 py-2.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-xl text-xs font-semibold outline-none"
+                >
+                  <option value="general">General</option>
+                  <option value="shipping">Shipping</option>
+                  <option value="billing">Billing</option>
+                  <option value="technical">Technical</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                  Priority
+                </label>
+                <select
+                  value={createForm.priority}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, priority: e.target.value }))}
+                  className="w-full px-3 py-2.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-xl text-xs font-semibold outline-none"
+                >
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
+                Message *
+              </label>
+              <textarea
+                required
+                rows={4}
+                value={createForm.message}
+                onChange={(e) => setCreateForm((f) => ({ ...f, message: e.target.value }))}
+                placeholder="Describe the customer's issue in detail..."
+                className="w-full px-3.5 py-2.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] rounded-xl text-xs outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 resize-none"
+              />
+            </div>
+
+            {createError && (
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs rounded-xl flex items-center gap-2 font-semibold">
+                <AlertCircle size={14} />
+                <span>{createError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1 border-t border-[var(--border-soft)]">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowCreate(false)}
+                disabled={creating}
+                className="btn-compact h-9 px-4 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={creating}
+                className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 cursor-pointer"
+              >
+                {creating ? <Loader2 size={14} className="animate-spin" /> : <PlusCircle size={14} />}
+                <span>{creating ? 'Creating…' : 'Create Ticket'}</span>
+              </Button>
+            </div>
+          </form>
+        </PortalModal>
+      )}
 
       {/* ── Ticket Detail & Response Modal ── */}
       {activeTicket && (

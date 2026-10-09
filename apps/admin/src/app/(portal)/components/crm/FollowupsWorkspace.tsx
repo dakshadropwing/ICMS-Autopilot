@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Ban,
   Bell,
   CalendarClock,
   Check,
@@ -181,6 +182,7 @@ export function FollowupsWorkspace({
   onToggle,
   onEdit,
   onDelete,
+  onCancel,
 }: {
   items: CRMFollowUp[];
   allItems: CRMFollowUp[];
@@ -199,6 +201,7 @@ export function FollowupsWorkspace({
   onToggle: (item: CRMFollowUp) => void;
   onEdit: (item: CRMFollowUp) => void;
   onDelete: (item: CRMFollowUp) => void;
+  onCancel?: (item: CRMFollowUp) => void;
 }) {
   const completed = allItems.filter((item) => doneToday(item, today)).length;
   const total = completed + counts.today + counts.overdue;
@@ -501,6 +504,18 @@ export function FollowupsWorkspace({
                         <Pencil size={12} aria-hidden="true" />
                         Edit
                       </button>
+                      {onCancel && item.status !== 'cancelled' && item.status !== 'completed' && (
+                        <button
+                          type="button"
+                          aria-label={`Cancel ${item.title}`}
+                          disabled={busy}
+                          onClick={() => onCancel(item)}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-300 dark:hover:bg-amber-500/10"
+                        >
+                          <Ban size={12} aria-hidden="true" />
+                          Cancel
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={`Delete ${item.title}`}

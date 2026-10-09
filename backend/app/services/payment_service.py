@@ -254,7 +254,7 @@ def verify_wallet_topup(
     if existing:
         return existing
 
-    if MOCK_MODE or razorpay_order_id.startswith("mock_"):
+    if MOCK_MODE or (not settings.is_production and razorpay_order_id.startswith("mock_")):
         if amount_hint is None or amount_hint <= 0:
             raise HTTPException(status_code=400, detail="Invalid top-up amount.")
         credit_amount = round(float(amount_hint), 2)
@@ -311,7 +311,7 @@ def verify_and_capture(
     """
     _require_configured()
 
-    if MOCK_MODE or razorpay_order_id.startswith("mock_") or razorpay_payment_id.startswith("mock_"):
+    if MOCK_MODE or (not settings.is_production and (razorpay_order_id.startswith("mock_") or razorpay_payment_id.startswith("mock_"))):
         # In mock mode, trust whatever is sent and mark paid
         shipment = (
             db.query(Shipment)

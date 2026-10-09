@@ -4,9 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
-import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound, Info, ArrowLeft, Mail, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
-
-const DEMO_CREDENTIALS = { email: 'superadmin@uniex.in', password: 'SuperAdmin@2026' };
+import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound, ArrowLeft, Mail, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 
 type Step = 'credentials' | 'mfa';
 type View = 'login' | 'forgot' | 'reset';
@@ -80,7 +78,6 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const [showDemoCreds, setShowDemoCreds] = useState(false);
 
   // ── Forgot / reset state
   const [fpEmail, setFpEmail] = useState('');
@@ -461,31 +458,10 @@ export default function LoginPage() {
           {view === 'login' && step === 'credentials' && (
             <>
               <div className="mb-8">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
-                  <button
-                    type="button"
-                    onClick={() => setShowDemoCreds(v => !v)}
-                    aria-label="Show demo login credentials"
-                    aria-expanded={showDemoCreds}
-                    className="flex items-center justify-center rounded-full"
-                    style={{ width: 20, height: 20, color: 'var(--text-4)', cursor: 'default' }}
-                  >
-                    <Info size={14} />
-                  </button>
-                </div>
+                <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
                 <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
                   Enter your credentials to access the admin console
                 </p>
-                {showDemoCreds && (
-                  <div
-                    className="mt-3 text-xs rounded-md border px-3 py-2 space-y-1 font-mono"
-                    style={{ background: 'var(--surface-subtle)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
-                  >
-                    <div>Email: {DEMO_CREDENTIALS.email}</div>
-                    <div>Password: {DEMO_CREDENTIALS.password}</div>
-                  </div>
-                )}
               </div>
 
               {successBanner && successBox(successBanner)}

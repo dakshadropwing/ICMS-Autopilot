@@ -1,3 +1,12 @@
+"""Tenant isolation tests.
+
+Contains:
+  1. Integration tests (test_multi_tenant_isolation, test_shipment_tenant_isolation)
+     that exercise the full stack against a real SQLite test DB.
+  2. Targeted unit tests (TestGetTenantId) that verify the cross-tenant
+     authorization fix in app/core/deps.get_tenant_id() using a standalone
+     FastAPI app with mocked dependencies — no DB required.
+"""
 import pytest
 from app.models.tenant import Tenant
 from app.models.user import User
@@ -150,3 +159,123 @@ def test_shipment_tenant_isolation(client, make_user, db):
 
     res_ops_cross = client.get(f"/api/operations/shipments/{s2_id}", headers=u1_ops["headers"])
     assert res_ops_cross.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Targeted unit tests for get_tenant_id() cross-tenant authorization fix
+# ---------------------------------------------------------------------------
+from unittest.mock import MagicMock, patch
+from fastapi import FastAPI, Depends
+from fastapi.testclient import TestClient as _TC
+from app.core.deps import get_current_user, get_tenant_id
+
+
+def _make_user(role: str, tenant_id=None) -> MagicMock:
+    """Return a mock User with the given role and tenant_id."""
+    u = MagicMock(spec=User)
+    u.role = role
+    u.tenant_id = tenant_id
+    u.is_active = True
+    return u
+
+
+def _build_test_app(mock_user: MagicMock) -> _TC:
+    """Create an isolated FastAPI app that exposes GET /tenant-id.
+
+    The endpoint resolves the tenant_id via get_tenant_id() and returns it as
+    JSON so the test can inspect the result without touching any DB.
+    """
+    app = FastAPI()
+
+    async def _fake_get_current_user():
+        return mock_user
+
+    app.dependency_overrides[get_current_user] = _fake_get_current_user
+
+    @app.get("/tenant-id")
+    def read_tenant_id(tenant_id: int = Depends(get_tenant_id)):
+        return {"tenant_id": tenant_id}
+
+    return _TC(app)
+
+
+class TestGetTenantId:
+    """Regression tests for the X-Tenant-ID header authorization fix."""
+
+    # ------------------------------------------------------------------
+    # 1. Regular user (role=admin, tenant_id=1) cannot override to tenant 2
+    # ------------------------------------------------------------------
+    def test_regular_user_cannot_override_tenant_via_header(self):
+        mock_user = _make_user(role="admin", tenant_id=1)
+        client = _build_test_app(mock_user)
+
+        resp = client.get("/tenant-id", headers={"X-Tenant-ID": "2"})
+
+        # The header must be silently ignored for non-superadmin users; the
+        # response must use the user's own tenant_id, NOT the header value.
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["tenant_id"] == 1, (
+            f"Expected tenant_id=1 (user's own), got {data['tenant_id']}. "
+            "A non-superadmin user was able to override the tenant — fix is broken!"
+        )
+
+    # ------------------------------------------------------------------
+    # 2. Superadmin CAN override to another tenant via X-Tenant-ID header
+    # ------------------------------------------------------------------
+    def test_superadmin_can_override_tenant_via_header(self):
+        mock_user = _make_user(role="superadmin", tenant_id=1)
+        client = _build_test_app(mock_user)
+
+        resp = client.get("/tenant-id", headers={"X-Tenant-ID": "99"})
+
+        assert resp.status_code == 200
+        assert resp.json()["tenant_id"] == 99
+
+    # ------------------------------------------------------------------
+    # 3. Non-superadmin user with no tenant_id gets 400
+    # ------------------------------------------------------------------
+    def test_user_without_tenant_id_gets_400(self):
+        mock_user = _make_user(role="admin", tenant_id=None)
+        client = _build_test_app(mock_user)
+
+        resp = client.get("/tenant-id")
+
+        assert resp.status_code == 400
+        assert "tenant" in resp.json()["detail"].lower()
+
+    # ------------------------------------------------------------------
+    # 4. Invalid (non-integer) X-Tenant-ID value returns 400
+    # ------------------------------------------------------------------
+    def test_invalid_x_tenant_id_header_returns_400(self):
+        mock_user = _make_user(role="superadmin", tenant_id=1)
+        client = _build_test_app(mock_user)
+
+        resp = client.get("/tenant-id", headers={"X-Tenant-ID": "not-a-number"})
+
+        assert resp.status_code == 400
+        assert "integer" in resp.json()["detail"].lower()
+
+    # ------------------------------------------------------------------
+    # 5. Without any header a normal user gets their own tenant_id
+    # ------------------------------------------------------------------
+    def test_normal_user_without_header_gets_own_tenant_id(self):
+        mock_user = _make_user(role="admin", tenant_id=7)
+        client = _build_test_app(mock_user)
+
+        resp = client.get("/tenant-id")  # no X-Tenant-ID header
+
+        assert resp.status_code == 200
+        assert resp.json()["tenant_id"] == 7
+
+    # ------------------------------------------------------------------
+    # Bonus: superadmin with no tenant_id and no header falls back to 1
+    # ------------------------------------------------------------------
+    def test_superadmin_without_header_falls_back_to_tenant_1(self):
+        mock_user = _make_user(role="superadmin", tenant_id=None)
+        client = _build_test_app(mock_user)
+
+        resp = client.get("/tenant-id")
+
+        assert resp.status_code == 200
+        assert resp.json()["tenant_id"] == 1
