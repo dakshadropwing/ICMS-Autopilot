@@ -91,6 +91,24 @@ class CarrierRegistry:
     def keys(self):
         return self._adapters.keys()
 
+    def resolve_carrier_code(self, candidate: Optional[str]) -> Optional[str]:
+        """Resolve a carrier code from a code, display name, or partial string."""
+        if not candidate:
+            return None
+        c_clean = candidate.strip().lower()
+        # 1. Exact match against registered keys
+        if c_clean in self._adapters:
+            return c_clean
+        # 2. Match against display names
+        for code, ad in self._adapters.items():
+            if ad.display_name.strip().lower() == c_clean:
+                return code
+        # 3. Substring match
+        for code, ad in self._adapters.items():
+            if code in c_clean or c_clean in ad.display_name.lower():
+                return code
+        return None
+
     def get_quotes_for_all_carriers(self, request: CarrierQuoteRequest) -> List[CarrierQuoteResponse]:
         """Retrieve normalized quotes from all registered carriers, excluding
         Shiprocket — quotes now come from UniEx's own imported rate cards

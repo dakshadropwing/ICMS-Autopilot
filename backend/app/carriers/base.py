@@ -88,6 +88,9 @@ class CarrierShipmentRequest(BaseModel):
     declared_value: Optional[float] = 0.0
     currency: str = "INR"
     idempotency_key: str
+    boxes: Optional[List[Any]] = None
+    items: Optional[List[Any]] = None
+    invoice_number: Optional[str] = None
 
 
 class CarrierShipmentResponse(BaseModel):

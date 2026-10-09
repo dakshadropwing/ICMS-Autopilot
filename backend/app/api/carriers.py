@@ -27,6 +27,8 @@ class CarrierAllocateRequest(BaseModel):
 
 
 class CarrierCreateShipmentRequest(BaseModel):
+    carrier_code: Optional[str] = None
+    service_code: Optional[str] = None
     idempotency_key: Optional[str] = None
 
 
@@ -179,24 +181,20 @@ def create_carrier_shipment(
             "label_url": existing.label_url,
         }
 
-    # Resolve carrier code from shipment.carrier_code (canonical) or fall back
-    # to exact-match lookup against the registry by display name.
-    # Substring matching on courier_name was vulnerable to injection.
-    carrier_code = getattr(shipment, "carrier_code", None)
+    # Resolve carrier code from body.carrier_code, shipment.carrier_code, or shipment.courier_name
+    carrier_code = None
+    if body and body.carrier_code:
+        carrier_code = carrier_registry.resolve_carrier_code(body.carrier_code)
     if not carrier_code:
-        # Exact case-insensitive match against registry keys
-        courier_str = (shipment.courier_name or "").strip().lower()
-        for registered_code in carrier_registry.keys():
-            if registered_code.lower() == courier_str:
-                carrier_code = registered_code
-                break
-        # Final fallback: use Shiprocket (covers DHL, FedEx, Aramex, Blue Dart, etc.)
-        if not carrier_code:
-            carrier_code = "shiprocket"
+        carrier_code = getattr(shipment, "carrier_code", None)
+    if not carrier_code and shipment.courier_name:
+        carrier_code = carrier_registry.resolve_carrier_code(shipment.courier_name)
+    if not carrier_code:
+        carrier_code = "shiprocket"
 
     adapter = carrier_registry.get(carrier_code)
     if not adapter:
-        raise HTTPException(status_code=400, detail=f"No carrier adapter available for '{shipment.courier_name}'")
+        raise HTTPException(status_code=400, detail=f"No carrier adapter available for '{shipment.courier_name or carrier_code}'")
 
     caps = adapter.get_capabilities()
     if not caps.create_shipment:
@@ -228,12 +226,22 @@ def create_carrier_shipment(
             "note": "Carrier operates via authoritative rate card / manual linehaul allocation.",
         }
 
+    # Parse boxes if available in shipment.boxes_detail
+    boxes = []
+    if shipment.boxes_detail:
+        try:
+            raw_boxes = json.loads(shipment.boxes_detail) if isinstance(shipment.boxes_detail, str) else shipment.boxes_detail
+            if isinstance(raw_boxes, list):
+                boxes = raw_boxes
+        except Exception as exc:
+            logger.warning("Failed to parse boxes_detail for shipment %s: %s", shipment.id, exc)
+
     idemp_key = (body.idempotency_key if body else None) or f"SHP-{shipment.id}-{shipment.booking_number}"
     req = CarrierShipmentRequest(
         shipment_id=shipment.id,
         booking_number=shipment.booking_number,
         master_awb=shipment.awb_number or shipment.booking_number,
-        service_code=shipment.service_name,
+        service_code=(body.service_code if body and body.service_code else shipment.service_name),
         sender_name=shipment.sender_name or "UniEx Sender",
         sender_phone=shipment.sender_phone or "+919876543210",
         sender_address=shipment.sender_address or "Bangalore Hub",
@@ -248,8 +256,12 @@ def create_carrier_shipment(
         actual_weight=shipment.actual_weight or 1.0,
         chargeable_weight=shipment.chargeable_weight or shipment.actual_weight or 1.0,
         category=shipment.category or "parcel",
+        item_description=shipment.item_description or shipment.description or "General Goods",
+        declared_value=shipment.declared_value or shipment.customer_product_value or 500.0,
         currency=shipment.currency or "INR",
         idempotency_key=idemp_key,
+        boxes=boxes if boxes else None,
+        invoice_number=shipment.invoice_number,
     )
 
     # Direct carrier only — bookings no longer fall back to Shiprocket;

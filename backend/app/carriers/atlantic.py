@@ -262,11 +262,15 @@ class AtlanticAdapter(CarrierAdapter):
                 url = f"{self.base_url}/api/v1/Awbentry/Awbentry"
                 dimensions = []
                 for b in getattr(request, "boxes", []) or []:
+                    w = b.get("actual_weight") or b.get("weight") if isinstance(b, dict) else getattr(b, "actual_weight", getattr(b, "weight", 1.0))
+                    l = b.get("length") if isinstance(b, dict) else getattr(b, "length", 10.0)
+                    wd = b.get("width") if isinstance(b, dict) else getattr(b, "width", 10.0)
+                    h = b.get("height") if isinstance(b, dict) else getattr(b, "height", 10.0)
                     dimensions.append({
-                        "ActualWeight": f"{float(getattr(b, 'weight', 1.0)):.3f}",
-                        "Vol_WeightL": f"{float(getattr(b, 'length', 10.0)):.3f}",
-                        "Vol_WeightW": f"{float(getattr(b, 'width', 10.0)):.3f}",
-                        "Vol_WeightH": f"{float(getattr(b, 'height', 10.0)):.3f}",
+                        "ActualWeight": f"{float(w or 1.0):.3f}",
+                        "Vol_WeightL": f"{float(l or 10.0):.3f}",
+                        "Vol_WeightW": f"{float(wd or 10.0):.3f}",
+                        "Vol_WeightH": f"{float(h or 10.0):.3f}",
                     })
                 weight_val = float(
                     getattr(
@@ -538,6 +542,7 @@ class AtlanticAdapter(CarrierAdapter):
             status="allocated",
             label_format="pdf",
             label_url=f"/api/carriers/shipments/{getattr(request, 'shipment_id', 'new')}/label",
+            integration_mode="RATE_CARD",
             raw_response={
                 "provider": "Atlantic Courier",
                 "awb": atl_awb,

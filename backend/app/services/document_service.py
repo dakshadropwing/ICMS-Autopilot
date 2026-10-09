@@ -1906,7 +1906,12 @@ def generate_dispatch_manifest_pdf(
 
     for idx, item in enumerate(shipments, start=1):
         if isinstance(item, dict):
-            awb = item.get("awb") or item.get("awb_number") or item.get("carrier_awb") or item.get("booking_number") or "-"
+            primary_awb = item.get("awb") or item.get("awb_number") or item.get("booking_number") or "-"
+            c_awb = item.get("carrier_awb")
+            if c_awb and c_awb != primary_awb:
+                awb = f"{primary_awb}<br/><font size=6 color='#555555'>3PL: {c_awb}</font>"
+            else:
+                awb = primary_awb
             consignee = item.get("consignee") or item.get("receiver_name") or "-"
             city = item.get("city") or item.get("receiver_city") or ""
             postal = item.get("postal_code") or item.get("receiver_pincode") or ""
@@ -1927,7 +1932,12 @@ def generate_dispatch_manifest_pdf(
             amt = float(item.get("amount") or item.get("total_price") or 0.0)
         else:
             # SQLAlchemy Shipment instance
-            awb = item.awb_number or item.carrier_awb or item.booking_number or "-"
+            primary_awb = item.awb_number or item.booking_number or "-"
+            c_awb = item.carrier_awb
+            if c_awb and c_awb != primary_awb:
+                awb = f"{primary_awb}<br/><font size=6 color='#555555'>3PL: {c_awb}</font>"
+            else:
+                awb = primary_awb or c_awb or "-"
             consignee = item.receiver_name or "-"
             city = item.receiver_city or ""
             postal = item.receiver_pincode or ""
