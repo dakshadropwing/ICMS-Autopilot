@@ -185,6 +185,8 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          timeout: 30m
+          command_timeout: 30m
           script: |
             set -euo pipefail
             cd ~/Client/Uniex
@@ -212,8 +214,9 @@ jobs:
             fi
 
             echo "=== Freeing disk space before build ==="
-            # Remove all stopped containers, dangling images, unused networks,
-            # and the entire build cache so the fresh build has room to work.
+            sudo journalctl --vacuum-size=100M 2>/dev/null || true
+            sudo apt-get clean 2>/dev/null || true
+            sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
             sudo docker system prune -af 2>/dev/null || true
             sudo docker builder prune -af 2>/dev/null || true
             df -h /
