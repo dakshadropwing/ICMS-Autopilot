@@ -125,6 +125,21 @@ jobs:
           EOF
 
       # -----------------------------------------------------------------------
+      # Remove stale Alembic migration files from EC2 before copying so
+      # previously renamed or deleted revisions do not collide.
+      # -----------------------------------------------------------------------
+      - name: Clean stale migration files on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            mkdir -p ~/Client/Uniex/backend/alembic/versions ~/Client/Uniex/superadmin-backend/alembic/versions
+            rm -rf ~/Client/Uniex/backend/alembic/versions/*
+            rm -rf ~/Client/Uniex/superadmin-backend/alembic/versions/*
+
+      # -----------------------------------------------------------------------
       # Copy source to EC2 (excludes .env — it's written above from secrets).
       # Uses tar so large node_modules aren't copied (they're in .dockerignore).
       # -----------------------------------------------------------------------
@@ -157,13 +172,13 @@ jobs:
             echo "=== Freeing disk space before build ==="
             # Remove all stopped containers, dangling images, unused networks,
             # and the entire build cache so the fresh build has room to work.
-            sudo docker system prune -af --volumes 2>/dev/null || true
+            sudo docker system prune -af 2>/dev/null || true
             sudo docker builder prune -af 2>/dev/null || true
             df -h /
 
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
-              sh -c "alembic upgrade head"
+              sh -c "alembic upgrade heads"
 
             echo "=== Seeding production tenant-domain mappings ==="
             sudo docker compose run --rm backend \
