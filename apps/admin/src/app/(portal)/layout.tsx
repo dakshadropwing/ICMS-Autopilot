@@ -528,7 +528,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
-          <div className={`flex items-center gap-1 flex-shrink-0 ${railText(collapsed)}`}>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              onClick={toggleSidebarTheme}
+              className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={sidebarTheme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              <span key={sidebarTheme} className="theme-icon-in flex">
+                {sidebarTheme === 'dark' ? <Sun size={16} strokeWidth={2.3} /> : <Moon size={16} strokeWidth={2.3} />}
+              </span>
+            </button>
             <button
               onClick={() => setNavOpen(false)}
               className="sidebar-hover-tint lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
