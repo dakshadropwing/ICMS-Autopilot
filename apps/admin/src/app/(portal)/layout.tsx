@@ -86,7 +86,6 @@ const NAV_CATEGORIES = [
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
       { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
-      { href: '/delivery-partners', label: 'Delivery Partners', icon: Truck,          roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
     ],
   },

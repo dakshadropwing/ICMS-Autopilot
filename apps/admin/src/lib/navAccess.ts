@@ -64,6 +64,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/reports/day-end',
       '/delivery',
       '/delivery-partners',
+      '/pricing',
       '/hubs',
       '/hub-reports',
       '/invoices',
