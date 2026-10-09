@@ -307,7 +307,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
     if not user:
         return generic
 
-    token = secrets.token_hex(16).upper()  # 32-char hex, 128 bits of entropy
+    token = secrets.token_hex(6).upper()  # 12-char hex, 48 bits — matches the UI's maxLength=12
     code_hash = _hash_token(token)
     expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
 
