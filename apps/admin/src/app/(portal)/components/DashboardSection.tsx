@@ -75,6 +75,7 @@ export default function DashboardSection() {
       status: '',
     });
     setActiveFilterName('');
+    setTimeout(scrollToTable, 80);
   };
 
   // Shimmer skeleton that mirrors the real layout

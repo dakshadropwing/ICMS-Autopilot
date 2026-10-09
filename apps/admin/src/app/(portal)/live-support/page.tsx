@@ -102,7 +102,12 @@ export default function LiveSupportPage() {
         try {
           const data = JSON.parse(ev.data);
           if (data.type === 'message' && data.message) {
-            setMessages(prev => prev.some(m => m.id === data.message.id) ? prev : [...prev, data.message]);
+            // Remove any optimistic placeholder (negative ids) with same body, then add real message
+            setMessages(prev => {
+              if (prev.some(m => m.id === data.message.id)) return prev;
+              const withoutOptimistic = prev.filter(m => !(m.id < 0 && m.body === data.message.body && m.is_staff));
+              return [...withoutOptimistic, data.message];
+            });
           } else if (data.type === 'status') {
             setConversations(prev => prev.map(c => c.id === id ? { ...c, status: data.status } : c));
           }
@@ -152,23 +157,36 @@ export default function LiveSupportPage() {
     const text = draft.trim();
     if (!text || activeId == null) return;
     setSending(true);
+    setDraft('');
     const ws = wsRef.current;
     try {
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'message', body: text }));
-        setDraft('');
+        // Optimistic: add message immediately; server echo replaces it via id dedup
+        const optimistic: LiveMessage = {
+          id: -Date.now(),
+          conversation_id: activeId,
+          body: text,
+          sender_id: user?.id ?? 0,
+          sender_name: user?.full_name || user?.email || 'You',
+          sender_role: 'staff',
+          is_staff: true,
+          attachment_url: null,
+          created_at: new Date().toISOString(),
+        };
+        setMessages(prev => [...prev, optimistic]);
       } else {
         // Fallback to REST API
         const msg = await liveSupportApi.sendMessage(activeId, text);
         setMessages(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
-        setDraft('');
       }
     } catch (e: unknown) {
+      setDraft(text); // restore draft on failure
       setError(e instanceof Error ? e.message : 'Failed to send message');
     } finally {
       setSending(false);
     }
-  }, [draft, activeId]);
+  }, [draft, activeId, user]);
 
   const changeStatus = useCallback(async (newStatus: 'open' | 'pending' | 'resolved' | 'closed') => {
     if (activeId == null) return;

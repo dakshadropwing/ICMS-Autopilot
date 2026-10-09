@@ -85,6 +85,13 @@ export default function InvoicesSection() {
     fetchData();
   }, [fetchData]);
 
+  // Re-fetch when window regains focus (e.g. user confirmed an invoice on the detail page and came back)
+  useEffect(() => {
+    const onFocus = () => fetchData();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [fetchData]);
+
   const [downloadingProformaId, setDownloadingProformaId] = useState<number | null>(null);
 
   const handleDownloadProforma = async (shipmentId: number, bookingNumber: string) => {

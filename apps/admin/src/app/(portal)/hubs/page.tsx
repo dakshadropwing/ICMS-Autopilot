@@ -386,12 +386,13 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             <input
               className="crm-input mt-1 w-full font-mono"
               value={form.phone ?? ''}
-              maxLength={15}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              maxLength={13}
+              inputMode="numeric"
+              onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/[^\d+]/g, '') })}
               placeholder="9876543210"
               required
             />
-            <div className="text-[10px] text-[var(--text-muted)] mt-1">10-digit Indian mobile number</div>
+            <div className="text-[10px] text-[var(--text-muted)] mt-1">10-digit Indian mobile number (or +91XXXXXXXXXX)</div>
           </div>
         </div>
 

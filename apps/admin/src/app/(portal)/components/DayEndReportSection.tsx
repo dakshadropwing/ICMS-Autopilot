@@ -663,14 +663,14 @@ export default function DayEndReportSection() {
         </div>
 
         {/* ── 2. SECTION 1: PICKUP / INCOMING (UP TO 15) ── */}
-        <div className="mt-1.5">
+        <div className="mt-1.5 print:overflow-visible overflow-x-auto">
           {/* Header Bar */}
-          <div className="bg-[#004c99] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between">
+          <div className="bg-[#004c99] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between min-w-[900px] print:min-w-0">
             <span>1. PICKUP / INCOMING (UP TO 15)</span>
           </div>
 
           {/* Table */}
-          <table className="w-full border-collapse border border-[#7eb0dc] text-[10px] leading-tight">
+          <table className="w-full min-w-[900px] print:min-w-0 border-collapse border border-[#7eb0dc] text-[10px] leading-tight">
             <thead>
               <tr className="bg-[#d9e9f9] text-[#003366] font-bold">
                 <th
@@ -833,14 +833,14 @@ export default function DayEndReportSection() {
         </div>
 
         {/* ── 3. SECTION 2: EXPENSES (10) ── */}
-        <div className="mt-2.5">
+        <div className="mt-2.5 print:overflow-visible overflow-x-auto">
           {/* Header Bar */}
-          <div className="bg-[#0f7b3a] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between">
+          <div className="bg-[#0f7b3a] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between min-w-[700px] print:min-w-0">
             <span>2. EXPENSES (10)</span>
           </div>
 
           {/* Table */}
-          <table className="w-full border-collapse border border-[#7ec794] text-[10px] leading-tight">
+          <table className="w-full min-w-[700px] print:min-w-0 border-collapse border border-[#7ec794] text-[10px] leading-tight">
             <thead>
               <tr className="bg-[#d4edda] text-[#0f5132] font-bold">
                 <th className="border border-[#7ec794] px-1 py-1 text-center w-[35px]">
