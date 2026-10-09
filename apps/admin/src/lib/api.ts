@@ -197,6 +197,7 @@ export type {
   PaymentWidget,
   PartnerAlert,
   VendorBill,
+  VendorBillAwbItem,
   VendorBillCreate,
   VendorBillUpdate,
   VendorBillPayment,

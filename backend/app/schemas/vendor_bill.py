@@ -50,6 +50,8 @@ class VendorBillCreate(BaseModel):
     attachment_name: Optional[str] = None
     notes: Optional[str] = None
     awb_count: int = Field(0, ge=0)
+    awb_list: Optional[str] = None
+    manifest_no: Optional[str] = None
 
 
 class VendorBillUpdate(BaseModel):
@@ -75,6 +77,8 @@ class VendorBillUpdate(BaseModel):
     attachment_name: Optional[str] = None
     notes: Optional[str] = None
     awb_count: Optional[int] = None
+    awb_list: Optional[str] = None
+    manifest_no: Optional[str] = None
 
 
 class VendorBillOut(BaseModel):
@@ -106,6 +110,9 @@ class VendorBillOut(BaseModel):
     attachment_name: Optional[str] = None
     notes: Optional[str] = None
     awb_count: int
+    awb_list: Optional[str] = None
+    manifest_no: Optional[str] = None
+    awbs: List[dict] = []
 
     created_by_user_id: Optional[int] = None
     created_at: datetime.datetime
@@ -113,6 +120,16 @@ class VendorBillOut(BaseModel):
     payments: List[VendorBillPaymentOut] = []
 
     model_config = {"from_attributes": True}
+
+    def model_post_init(self, __context):
+        if self.awb_list and not self.awbs:
+            try:
+                import json
+                parsed = json.loads(self.awb_list)
+                if isinstance(parsed, list):
+                    self.awbs = parsed
+            except Exception:
+                pass
 
 
 class VendorSummaryItem(BaseModel):

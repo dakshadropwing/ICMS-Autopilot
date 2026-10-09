@@ -35,9 +35,19 @@ export const authApi = {
         method: 'POST',
         body: JSON.stringify({ totp_code }),
     }),
-    mfaCompleteLogin: (mfa_token, totp_code) => request('/api/auth/mfa/complete-login', {
+    mfaCompleteLogin: (mfa_token, totp_code, backup_code) => request('/api/auth/mfa/complete-login', {
         method: 'POST',
-        body: JSON.stringify({ mfa_token, totp_code }),
+        body: JSON.stringify({ mfa_token, totp_code, backup_code }),
+    }),
+    /** Second factor for staff email/password login — submit the 6-digit OTP sent to the user's inbox. */
+    loginOtpComplete: (mfa_token, otp) => request('/api/auth/login-otp/complete', {
+        method: 'POST',
+        body: JSON.stringify({ mfa_token, otp }),
+    }),
+    /** Resend the login email OTP. Requires the mfa_token returned by /auth/login. */
+    loginOtpResend: (mfa_token) => request('/api/auth/login-otp/resend', {
+        method: 'POST',
+        body: JSON.stringify({ mfa_token }),
     }),
     forgotPassword: (email) => request('/api/auth/forgot-password', {
         method: 'POST',

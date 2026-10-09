@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   vendorBillsApi, 
   VendorBill, 
+  VendorBillAwbItem,
   VendorBillSummary, 
   VendorBillCreate, 
   VendorBillPaymentCreate,
@@ -38,7 +40,11 @@ import {
   RefreshCw,
   Loader2,
   Check,
-  Receipt
+  Receipt,
+  Copy,
+  MapPin,
+  Truck,
+  FileSpreadsheet
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 
@@ -50,6 +56,15 @@ const VENDOR_OPTIONS = [
   { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   { code: 'UPS', name: 'UPS Express', color: 'bg-amber-900/10 text-amber-900 border-amber-900/20' },
   { code: 'CUSTOM', name: 'Other Dealer / Linehaul Vendor', color: 'bg-gray-100 text-gray-800 border-gray-300' },
+];
+
+const CARRIER_SYNC_OPTIONS = [
+  { code: 'ATLANTIC', name: 'Atlantic Courier (Partner pan050)', badge: 'Cloud API', color: 'bg-blue-50 text-blue-700 border-blue-200', description: 'Auto-fetches partner consignments & carrier tracking AWBs via cloud.atlanticcourier.net integration' },
+  { code: 'DHL', name: 'DHL Express', badge: 'MyDHL+ XML', color: 'bg-amber-50 text-amber-800 border-amber-300', description: 'Aggregates dispatched international DHL Express shipments with carrier tracking numbers' },
+  { code: 'FEDEX', name: 'FedEx Web Services', badge: 'REST API', color: 'bg-purple-50 text-purple-700 border-purple-200', description: 'Aggregates dispatched FedEx consignments with master tracking numbers' },
+  { code: 'UPS', name: 'UPS Worldwide Express', badge: 'OAuth 2.0', color: 'bg-amber-900/10 text-amber-900 border-amber-900/20', description: 'Pulls UPS tracking numbers & freight charges for reconciliation' },
+  { code: 'SHIPROCKET', name: 'Shiprocket 3PL', badge: 'API Token', color: 'bg-indigo-50 text-indigo-700 border-indigo-200', description: 'Fetches completed Shiprocket consignments & 3PL AWB numbers' },
+  { code: 'ARAMEX', name: 'Aramex International', badge: 'REST API', color: 'bg-red-50 text-red-700 border-red-200', description: 'Aggregates Middle East / International linehaul shipments' },
 ];
 
 const PAYMENT_METHODS = [
@@ -79,6 +94,12 @@ export default function VendorBillsPage() {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [totalCount, setTotalCount] = useState<number>(0);
 
+  // Mounted state for portals
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   // Modals & Drawers
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -86,6 +107,23 @@ export default function VendorBillsPage() {
   const [showDetailDrawer, setShowDetailDrawer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+
+  // Sync Carrier Bill State
+  const [showSyncCarrierModal, setShowSyncCarrierModal] = useState(false);
+  const [syncCarrierCode, setSyncCarrierCode] = useState('ATLANTIC');
+  const [syncDays, setSyncDays] = useState(7);
+
+  // AWB Breakdown Modal State
+  const [showAwbModal, setShowAwbModal] = useState(false);
+  const [awbModalBill, setAwbModalBill] = useState<VendorBill | null>(null);
+  const [awbListLoading, setAwbListLoading] = useState(false);
+  const [awbItems, setAwbItems] = useState<VendorBillAwbItem[]>([]);
+  const [copiedAwb, setCopiedAwb] = useState<string | null>(null);
+
+  // Drawer Constituent AWBs State
+  const [drawerAwbs, setDrawerAwbs] = useState<VendorBillAwbItem[]>([]);
+  const [drawerTab, setDrawerTab] = useState<'awbs' | 'payments'>('awbs');
+  const [drawerAwbsLoading, setDrawerAwbsLoading] = useState(false);
 
   // Create Bill Form State
   const [newBill, setNewBill] = useState<{
@@ -341,12 +379,93 @@ export default function VendorBillsPage() {
     }
   };
 
+  // Copy AWB to clipboard
+  const handleCopyAwb = (awb: string) => {
+    navigator.clipboard.writeText(awb);
+    setCopiedAwb(awb);
+    setTimeout(() => setCopiedAwb(null), 2000);
+  };
+
+  // Open AWB Breakdown Modal
+  const handleOpenAwbModal = async (bill: VendorBill) => {
+    setAwbModalBill(bill);
+    setShowAwbModal(true);
+    setAwbItems([]);
+    if (bill.awbs && bill.awbs.length > 0) {
+      setAwbItems(bill.awbs);
+      return;
+    }
+    if (bill.awb_list) {
+      try {
+        const parsed = JSON.parse(bill.awb_list);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setAwbItems(parsed);
+          return;
+        }
+      } catch {}
+    }
+    setAwbListLoading(true);
+    try {
+      const res = await vendorBillsApi.getBillAwbs(bill.id);
+      setAwbItems(res || []);
+    } catch {
+      setAwbItems([]);
+    } finally {
+      setAwbListLoading(false);
+    }
+  };
+
+  // Export Constituent AWBs to CSV
+  const handleExportAwbsCSV = (items: VendorBillAwbItem[], billNo: string) => {
+    if (!items.length) {
+      alert('No constituent shipments to export');
+      return;
+    }
+    const headers = ['#', 'Master AWB', '3PL Carrier AWB', 'Consignee Name', 'Destination Country', 'Chargeable Weight (kg)', 'Freight Cost (INR)', 'Service'];
+    const rows = items.map((it, idx) => [
+      idx + 1,
+      `"${it.awb_number}"`,
+      `"${it.carrier_awb || ''}"`,
+      `"${(it.consignee_name || '').replace(/"/g, '""')}"`,
+      `"${it.destination || ''}"`,
+      it.weight || 0,
+      it.amount || 0,
+      `"${it.service || ''}"`,
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `AWBs_Bill_${billNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // Open Bill Details Slide-Over
   const handleViewDetails = async (bill: VendorBill) => {
+    setDrawerAwbs([]);
+    setDrawerTab('awbs');
     try {
       const fullBill = await vendorBillsApi.get(bill.id);
       setActiveBill(fullBill);
       setShowDetailDrawer(true);
+      if (fullBill.awbs && fullBill.awbs.length > 0) {
+        setDrawerAwbs(fullBill.awbs);
+      } else if (fullBill.awb_list) {
+        try {
+          const parsed = JSON.parse(fullBill.awb_list);
+          setDrawerAwbs(Array.isArray(parsed) ? parsed : []);
+        } catch {
+          setDrawerAwbs([]);
+        }
+      } else {
+        setDrawerAwbsLoading(true);
+        vendorBillsApi.getBillAwbs(bill.id)
+          .then(res => setDrawerAwbs(res || []))
+          .catch(() => setDrawerAwbs([]))
+          .finally(() => setDrawerAwbsLoading(false));
+      }
     } catch {
       setActiveBill(bill);
       setShowDetailDrawer(true);
@@ -369,17 +488,16 @@ export default function VendorBillsPage() {
     }
   };
 
-  // Export to CSV
-  
-  const handleSyncShiprocket = async () => {
-    if (!confirm('This will fetch completed shipments from Shiprocket for the last 7 days and generate a consolidated Vendor Bill. Proceed?')) return;
+  // Sync Vendor Bill directly from 3PL Carrier API
+  const handleExecuteCarrierSync = async () => {
+    setSyncingCarrier(true);
     try {
-      setSyncingCarrier(true);
-      await vendorBillsApi.syncFromCarrier('shiprocket', 7);
-      await loadData();
-      alert('Successfully synced bills from Shiprocket!');
+      const res = await vendorBillsApi.syncFromCarrier(syncCarrierCode.toLowerCase(), syncDays);
+      setShowSyncCarrierModal(false);
+      await loadData(true);
+      alert(`Successfully synced bill #${res.bill_number} for ${res.vendor_name} (${res.awb_count} constituent AWBs, ₹${res.total_amount.toLocaleString('en-IN')})!`);
     } catch (err: any) {
-      alert(err.response?.data?.detail || err.message || 'Failed to sync from Shiprocket');
+      alert(err?.response?.data?.detail || err?.message || `Failed to sync vendor bill from ${syncCarrierCode}`);
     } finally {
       setSyncingCarrier(false);
     }
@@ -497,12 +615,13 @@ export default function VendorBillsPage() {
 
           <button
             type="button"
-            onClick={handleSyncShiprocket}
+            onClick={() => setShowSyncCarrierModal(true)}
             disabled={syncingCarrier}
-            className="border border-indigo-200 rounded-lg shadow-sm bg-indigo-50 inline-flex items-center gap-2 px-4 py-2.5 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition-all cursor-pointer"
+            className="border border-indigo-200 dark:border-indigo-800 rounded-lg shadow-sm bg-indigo-50 dark:bg-indigo-950/40 inline-flex items-center gap-2 px-4 py-2.5 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all cursor-pointer"
+            title="Fetch and consolidate vendor bills directly from 3PL Carrier APIs"
           >
             {syncingCarrier ? <Loader2 size={15} className="animate-spin" /> : <CloudDownload size={15} />}
-            <span>Sync Shiprocket</span>
+            <span>Sync Carrier Bill</span>
           </button>
 
 
@@ -763,9 +882,21 @@ export default function VendorBillsPage() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-2 py-0.5 rounded-md">
-                          <Package size={12} className="text-[var(--text-muted)]" /> {bill.awb_count || 1} AWB{bill.awb_count !== 1 ? 's' : ''}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAwbModal(bill)}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
+                          title="Click to inspect constituent Master AWBs and 3PL Carrier tracking numbers"
+                        >
+                          <Package size={12} className="text-blue-500" />
+                          <span>{bill.awb_count || 1} AWB{bill.awb_count !== 1 ? 's' : ''}</span>
+                          <Eye size={10} className="text-blue-400 opacity-70" />
+                        </button>
+                        {bill.manifest_no && (
+                          <div className="text-[10px] text-[var(--text-muted)] font-mono mt-0.5 truncate max-w-[130px]" title={`Manifest: ${bill.manifest_no}`}>
+                            {bill.manifest_no}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-black text-[var(--text-primary)]">
                         ₹{bill.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -833,6 +964,14 @@ export default function VendorBillsPage() {
                           )}
                           <button
                             type="button"
+                            onClick={() => handleOpenAwbModal(bill)}
+                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-700 dark:text-blue-300 transition-all cursor-pointer"
+                            title="Inspect Constituent AWBs"
+                          >
+                            <Package size={14} />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleViewDetails(bill)}
                             className="p-1.5 rounded-lg bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] transition-all cursor-pointer"
                             title="View Details & Payment Ledger"
@@ -885,7 +1024,7 @@ export default function VendorBillsPage() {
       </div>
 
       {/* ── RECORD VENDOR BILL MODAL ─────────────────────────────────────── */}
-      {showCreateModal && (
+      {mounted && showCreateModal && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="premium-bezel w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-6">
             
@@ -1165,11 +1304,12 @@ export default function VendorBillsPage() {
 
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── RECORD PAYMENT MODAL ─────────────────────────────────────────── */}
-      {showPaymentModal && activeBill && (
+      {mounted && showPaymentModal && activeBill && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="premium-bezel w-full max-w-lg p-6 sm:p-7 space-y-6">
             
@@ -1329,11 +1469,12 @@ export default function VendorBillsPage() {
 
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── BILL DETAILS & PAYMENT LEDGER SLIDE-OVER DRAWER ─────────────── */}
-      {showDetailDrawer && activeBill && (
+      {mounted && showDetailDrawer && activeBill && createPortal(
         <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
           <div className="bg-[var(--bg-card)] w-full max-w-xl h-full shadow-2xl p-6 sm:p-8 flex flex-col justify-between overflow-y-auto space-y-6">
             
@@ -1351,11 +1492,29 @@ export default function VendorBillsPage() {
                 <button
                   type="button"
                   onClick={() => setShowDetailDrawer(false)}
-                  className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] rounded-xl hover:bg-[var(--bg-surface-hover)]"
+                  className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] rounded-xl hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                 >
                   <X size={18} />
                 </button>
               </div>
+
+              {/* Manifest Badge if present */}
+              {activeBill.manifest_no && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs font-bold">
+                  <div className="flex items-center gap-2">
+                    <Layers size={15} className="text-blue-600 dark:text-blue-400" />
+                    <span>Linehaul Manifest: <b className="font-mono">{activeBill.manifest_no}</b></span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyAwb(activeBill.manifest_no!)}
+                    className="p-1 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 transition-colors cursor-pointer"
+                    title="Copy manifest #"
+                  >
+                    {copiedAwb === activeBill.manifest_no ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                  </button>
+                </div>
+              )}
 
               {/* Financial Balance Summary Card */}
               <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-soft)] p-5 space-y-4">
@@ -1410,60 +1569,183 @@ export default function VendorBillsPage() {
                 )}
               </div>
 
-              {/* Payment History / Ledger */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
-                    <CreditCard size={14} className="text-emerald-700" /> Payment History Ledger
-                  </h4>
-                  {activeBill.balance_amount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenPayment(activeBill)}
-                      className="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
-                    >
-                      <Plus size={12} /> Add Payment
-                    </button>
+              {/* Drawer Tabs Switcher */}
+              <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setDrawerTab('awbs')}
+                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    drawerTab === 'awbs'
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
+                  }`}
+                >
+                  Constituent AWBs ({drawerAwbs.length || activeBill.awb_count || 0})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDrawerTab('payments')}
+                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    drawerTab === 'payments'
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
+                  }`}
+                >
+                  Payment Ledger ({activeBill.payments?.length || 0})
+                </button>
+              </div>
+
+              {/* TAB 1: CONSTITUENT AWBS */}
+              {drawerTab === 'awbs' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                      <Package size={14} className="text-emerald-700" /> Itemized Shipments ({drawerAwbs.length})
+                    </h4>
+                    {drawerAwbs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleExportAwbsCSV(drawerAwbs, activeBill.bill_number)}
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
+                      >
+                        <Download size={12} /> Export CSV
+                      </button>
+                    )}
+                  </div>
+
+                  {drawerAwbsLoading ? (
+                    <div className="p-10 text-center text-[var(--text-muted)] space-y-2">
+                      <Loader2 size={24} className="animate-spin mx-auto text-emerald-700" />
+                      <p className="text-xs font-bold">Loading itemized AWBs...</p>
+                    </div>
+                  ) : drawerAwbs.length === 0 ? (
+                    <div className="p-6 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl text-center text-xs text-[var(--text-muted)] space-y-1">
+                      <p className="font-bold">No individual AWBs stored for this bill.</p>
+                      <p className="text-[11px]">Directly synced carrier bills and manifest bills persist itemized consignments.</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-[var(--border-soft)] rounded-xl max-h-[350px] overflow-y-auto custom-scrollbar">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-soft)] text-[var(--text-muted)] text-[10px] font-bold uppercase sticky top-0">
+                            <th className="py-2 px-2.5">#</th>
+                            <th className="py-2 px-2.5">Master AWB</th>
+                            <th className="py-2 px-2.5">3PL Carrier AWB</th>
+                            <th className="py-2 px-2.5">Consignee</th>
+                            <th className="py-2 px-2.5 text-center">Dest</th>
+                            <th className="py-2 px-2.5 text-right">Wt (kg)</th>
+                            <th className="py-2 px-2.5 text-right">Cost (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-soft)] text-[11px]">
+                          {drawerAwbs.map((it, idx) => (
+                            <tr key={idx} className="hover:bg-[var(--bg-surface)]/60">
+                              <td className="py-2 px-2.5 text-[var(--text-muted)]">{idx + 1}</td>
+                              <td className="py-2 px-2.5 font-mono font-bold text-blue-600 whitespace-nowrap">
+                                <div className="flex items-center gap-1">
+                                  <span>{it.awb_number}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyAwb(it.awb_number)}
+                                    className="text-slate-400 hover:text-blue-600 p-0.5 cursor-pointer"
+                                  >
+                                    {copiedAwb === it.awb_number ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="py-2 px-2.5 whitespace-nowrap">
+                                {it.carrier_awb ? (
+                                  <div className="inline-flex items-center gap-1 font-mono font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
+                                    <span>{it.carrier_awb}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyAwb(it.carrier_awb!)}
+                                      className="text-indigo-400 hover:text-indigo-700 p-0.5 cursor-pointer"
+                                    >
+                                      {copiedAwb === it.carrier_awb ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[var(--text-muted)] italic">Linehaul</span>
+                                )}
+                              </td>
+                              <td className="py-2 px-2.5 font-semibold text-[var(--text-primary)] truncate max-w-[110px]" title={it.consignee_name || ''}>
+                                {it.consignee_name || '—'}
+                              </td>
+                              <td className="py-2 px-2.5 text-center font-bold text-[10px]">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{it.destination || '—'}</span>
+                              </td>
+                              <td className="py-2 px-2.5 text-right font-mono font-bold tabular-nums">
+                                {Number(it.weight || 0).toFixed(2)}
+                              </td>
+                              <td className="py-2 px-2.5 text-right font-bold text-emerald-700 tabular-nums">
+                                ₹{Number(it.amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
+              )}
 
-                {(!activeBill.payments || activeBill.payments.length === 0) ? (
-                  <div className="p-6 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl text-center text-xs text-[var(--text-muted)]">
-                    No payment transactions logged against this bill yet.
+              {/* TAB 2: PAYMENT HISTORY LEDGER */}
+              {drawerTab === 'payments' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                      <CreditCard size={14} className="text-emerald-700" /> Payment History Ledger
+                    </h4>
+                    {activeBill.balance_amount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPayment(activeBill)}
+                        className="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
+                      >
+                        <Plus size={12} /> Add Payment
+                      </button>
+                    )}
                   </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {activeBill.payments.map((p, idx) => (
-                      <div key={p.id || idx} className="premium-bezel p-3.5 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-black text-xs text-emerald-700">
-                            + ₹{p.amount_paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </span>
-                          <span className="text-[11px] font-bold text-[var(--text-muted)]">{p.payment_date}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                          <span className="uppercase font-mono font-bold text-[var(--text-primary)]">
-                            {p.transaction_reference ? `UTR: ${p.transaction_reference}` : (p.payment_method || '').replace(/_/g, ' ')}
-                          </span>
-                          {p.receipt_attachment_url && (
-                            <a
-                              href={p.receipt_attachment_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-emerald-700 font-bold hover:underline flex items-center gap-0.5"
-                            >
-                              <FileText size={11} /> Receipt
-                            </a>
+
+                  {(!activeBill.payments || activeBill.payments.length === 0) ? (
+                    <div className="p-6 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl text-center text-xs text-[var(--text-muted)]">
+                      No payment transactions logged against this bill yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {activeBill.payments.map((p, idx) => (
+                        <div key={p.id || idx} className="premium-bezel p-3.5 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-black text-xs text-emerald-700">
+                              + ₹{p.amount_paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            </span>
+                            <span className="text-[11px] font-bold text-[var(--text-muted)]">{p.payment_date}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                            <span className="uppercase font-mono font-bold text-[var(--text-primary)]">
+                              {p.transaction_reference ? `UTR: ${p.transaction_reference}` : (p.payment_method || '').replace(/_/g, ' ')}
+                            </span>
+                            {p.receipt_attachment_url && (
+                              <a
+                                href={p.receipt_attachment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-emerald-700 font-bold hover:underline flex items-center gap-0.5"
+                              >
+                                <FileText size={11} /> Receipt
+                              </a>
+                            )}
+                          </div>
+                          {p.notes && (
+                            <p className="text-[10px] text-[var(--text-muted)] italic mt-0.5">{p.notes}</p>
                           )}
                         </div>
-                        {p.notes && (
-                          <p className="text-[10px] text-[var(--text-muted)] italic mt-0.5">{p.notes}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
             </div>
 
@@ -1472,21 +1754,330 @@ export default function VendorBillsPage() {
               <button
                 type="button"
                 onClick={() => handleDeleteBill(activeBill.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-bold transition-all"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-bold transition-all cursor-pointer"
               >
                 <Trash2 size={14} /> Delete Bill
               </button>
               <button
                 type="button"
                 onClick={() => setShowDetailDrawer(false)}
-                className="px-5 py-2 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] text-xs font-bold transition-all"
+                className="px-5 py-2 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] text-xs font-bold transition-all cursor-pointer"
               >
                 Close
               </button>
             </div>
 
           </div>
-        </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── SYNC CARRIER BILL MODAL ─────────────────────────────────────── */}
+      {mounted && showSyncCarrierModal && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="premium-bezel w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-5 bg-[var(--bg-card)]">
+            <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <CloudDownload size={22} />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-[var(--text-primary)]">Sync Carrier Vendor Bill</h3>
+                  <p className="text-xs text-[var(--text-muted)] font-medium">Auto-aggregate dispatched shipments & carrier tracking AWBs</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSyncCarrierModal(false)}
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] rounded-xl hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-2">
+                  Select 3PL Carrier Partner *
+                </label>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {CARRIER_SYNC_OPTIONS.map((c) => {
+                    const isSelected = syncCarrierCode === c.code;
+                    return (
+                      <div
+                        key={c.code}
+                        onClick={() => setSyncCarrierCode(c.code)}
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+                          isSelected
+                            ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/30 ring-1 ring-indigo-600'
+                            : 'border-[var(--border-soft)] hover:border-indigo-300 bg-[var(--bg-surface)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                            {c.code.slice(0, 3)}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-[var(--text-primary)]">{c.name}</span>
+                              <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
+                                {c.badge}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{c.description}</p>
+                          </div>
+                        </div>
+                        <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${isSelected ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>
+                          {isSelected && <Check size={12} strokeWidth={3} />}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] uppercase mb-1.5">
+                  Lookback Window
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { days: 7, label: 'Last 7 Days' },
+                    { days: 14, label: 'Last 14 Days' },
+                    { days: 30, label: 'Last 30 Days' },
+                    { days: 60, label: 'Last 60 Days' },
+                  ].map((p) => (
+                    <button
+                      key={p.days}
+                      type="button"
+                      onClick={() => setSyncDays(p.days)}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
+                        syncDays === p.days
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-secondary)] hover:border-indigo-300'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3 bg-blue-50/70 border border-blue-200/60 rounded-xl text-xs text-blue-800 space-y-1">
+                <p className="font-bold flex items-center gap-1.5">
+                  <CheckCircle2 size={13} className="text-blue-600 shrink-0" />
+                  Automatic AWB Association
+                </p>
+                <p className="text-[11px] text-blue-700 leading-relaxed">
+                  Consignments will be linked with their Master Tracking Number and 3PL Carrier AWB. The bill will be persisted directly into PostgreSQL and available for accounting reconciliation.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowSyncCarrierModal(false)}
+                className="px-4 py-2.5 rounded-xl border border-[var(--border-soft)] text-[var(--text-secondary)] text-xs font-bold hover:bg-[var(--bg-surface)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExecuteCarrierSync}
+                disabled={syncingCarrier}
+                className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 transition-all shadow-md disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+              >
+                {syncingCarrier ? <Loader2 size={14} className="animate-spin" /> : <CloudDownload size={14} />}
+                <span>{syncingCarrier ? 'Syncing with Carrier...' : `Sync ${syncCarrierCode} Bills`}</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── CONSTITUENT AWBS MODAL ─────────────────────────────────────── */}
+      {mounted && showAwbModal && awbModalBill && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-[var(--bg-card)] w-full max-w-5xl max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-[var(--border-default)] dark:border-white/10">
+            
+            {/* Modal Header */}
+            <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-default)] dark:border-white/10 flex items-center justify-between gap-4 bg-[var(--bg-surface)]/60">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 shrink-0">
+                  <Package size={20} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-bold text-sm sm:text-base text-[var(--text-primary)] font-mono tracking-tight">
+                      Bill #{awbModalBill.bill_number}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
+                      {awbModalBill.vendor_name}
+                    </span>
+                    {awbModalBill.manifest_no && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-500/10 text-blue-700 border border-blue-500/20">
+                        Manifest: {awbModalBill.manifest_no}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Itemized constituent Master AWBs, 3PL Carrier AWBs, and linehaul cargo values
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAwbModal(false)}
+                className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* KPI Ribbon */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border-default)] dark:bg-white/10 border-b border-[var(--border-default)]">
+              <div className="p-3.5 bg-[var(--bg-card)] text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Total AWBs</div>
+                <div className="text-xl font-black text-[var(--text-primary)] mt-1 tabular-nums">
+                  {awbItems.length || awbModalBill.awb_count}
+                </div>
+              </div>
+              <div className="p-3.5 bg-[var(--bg-card)] text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Total Weight</div>
+                <div className="text-xl font-black text-amber-600 mt-1 font-mono tabular-nums">
+                  {awbItems.reduce((acc, it) => acc + (Number(it.weight) || 0), 0).toFixed(2)} <span className="text-xs font-semibold text-[var(--text-muted)]">kg</span>
+                </div>
+              </div>
+              <div className="p-3.5 bg-[var(--bg-card)] text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Total Freight Billed</div>
+                <div className="text-xl font-black text-emerald-600 mt-1 tabular-nums">
+                  ₹{awbModalBill.total_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </div>
+              </div>
+              <div className="p-3.5 bg-[var(--bg-card)] text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Payment Status</div>
+                <div className="text-sm font-black mt-2">
+                  {getStatusBadge(awbModalBill.payment_status)}
+                </div>
+              </div>
+            </div>
+
+            {/* Consignments Table */}
+            <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0 p-4 sm:p-5 custom-scrollbar">
+              {awbListLoading ? (
+                <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+                  <Loader2 size={32} className="animate-spin text-blue-600" />
+                  <p className="text-xs font-bold">Loading itemized consignments...</p>
+                </div>
+              ) : awbItems.length === 0 ? (
+                <div className="p-16 text-center space-y-3 text-[var(--text-muted)]">
+                  <Package size={32} className="mx-auto text-[var(--text-muted)]" />
+                  <p className="text-xs font-bold">No individual AWBs recorded for this vendor bill.</p>
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--border-default)] text-[var(--text-muted)] font-bold uppercase text-[10px] tracking-wider bg-[var(--bg-surface)]">
+                      <th className="py-2.5 px-3 w-10 text-center whitespace-nowrap">#</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Master AWB</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">3PL Carrier AWB</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Consignee</th>
+                      <th className="py-2.5 px-3 text-center whitespace-nowrap">Destination</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Service</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Weight</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Freight Cost (INR)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-default)]/60">
+                    {awbItems.map((it, idx) => (
+                      <tr key={idx} className="hover:bg-[var(--bg-surface)] transition-colors">
+                        <td className="py-3 px-3 text-center text-[var(--text-muted)] font-semibold whitespace-nowrap">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
+                            <span>{it.awb_number}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyAwb(it.awb_number)}
+                              className="text-blue-300 hover:text-blue-600 p-0.5 transition-colors cursor-pointer"
+                              title="Copy Master AWB"
+                            >
+                              {copiedAwb === it.awb_number ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          {it.carrier_awb ? (
+                            <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
+                              <span>{it.carrier_awb}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyAwb(it.carrier_awb!)}
+                                className="text-indigo-400 hover:text-indigo-700 p-0.5 transition-colors cursor-pointer"
+                                title="Copy 3PL tracking number"
+                              >
+                                {copiedAwb === it.carrier_awb ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-[var(--text-muted)] font-mono whitespace-nowrap">Linehaul Direct</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap font-semibold text-[var(--text-primary)]">
+                          {it.consignee_name || '—'}
+                        </td>
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {it.destination || '—'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap text-xs text-[var(--text-secondary)]">
+                          {it.service || 'Linehaul'}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-xs tabular-nums whitespace-nowrap">
+                          {Number(it.weight || 0).toFixed(2)} kg
+                        </td>
+                        <td className="py-3 px-3 text-right font-bold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                          ₹{Number(it.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--border-default)] dark:border-white/10 flex items-center justify-between gap-3 bg-[var(--bg-surface)]/50 flex-wrap">
+              <div className="text-xs text-[var(--text-muted)]">
+                Showing <b>{awbItems.length}</b> consignment(s)
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleExportAwbsCSV(awbItems, awbModalBill.bill_number)}
+                  disabled={awbItems.length === 0}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border border-[var(--border-soft)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors cursor-pointer disabled:opacity-40"
+                >
+                  <Download size={14} />
+                  <span>Export AWBs CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAwbModal(false)}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>,
+        document.body
       )}
 
     </div>

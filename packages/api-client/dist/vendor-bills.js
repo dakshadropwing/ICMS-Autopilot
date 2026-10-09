@@ -96,10 +96,24 @@ export const vendorBillsApi = {
      * Sync vendor bill directly from carrier integration
      */
     syncFromCarrier: (carrier_code, days = 7) => {
-        return request('/api/vendor-bills/sync-from-carrier', {
+        return request(`/api/vendor-bills/sync-from-carrier?carrier_code=${encodeURIComponent(carrier_code)}&days=${days}`, {
             method: 'POST',
-            body: JSON.stringify({ carrier_code, days }),
         });
+    },
+    /**
+     * Generate vendor bill directly from a linehaul dispatch manifest
+     */
+    generateFromManifest: (payload) => {
+        return request('/api/vendor-bills/generate-from-manifest', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        });
+    },
+    /**
+     * Get constituent AWBs for a vendor bill
+     */
+    getBillAwbs: (billId) => {
+        return request(`/api/vendor-bills/${billId}/awbs`);
     },
 };
 //# sourceMappingURL=vendor-bills.js.map
