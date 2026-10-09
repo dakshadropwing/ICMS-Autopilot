@@ -453,6 +453,34 @@ button.card:hover,
 .btn-outline:hover  { background: var(--glass-brand-bg); }
 .btn-outline:active { transform: scale(0.98); }
 
+/* Secondary / ghost button — bordered, neutral, no fill. Used for Cancel,
+   Refresh, and any non-primary action that sits beside a .btn-primary. */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-weight: 500;
+  border: 1px solid var(--border-default);
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  min-height: 36px;
+  border-radius: 0 !important;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base);
+  cursor: pointer;
+}
+.btn-secondary:hover  { background: var(--bg-secondary); border-color: var(--border-strong); color: var(--text-primary); }
+.btn-secondary:active { transform: scale(0.98); }
+
+/* Hides the scrollbar track while keeping the element scrollable. */
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 /* Status badges. Each pairs a tinted surface with text dark enough to clear
    4.5:1 on it, so status never depends on colour alone when combined with the
    label text already inside the badge. */

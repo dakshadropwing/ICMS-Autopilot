@@ -407,30 +407,45 @@ def send_support_reply_notification(
     if not settings.EMAIL_ENABLED:
         return
 
-    preview = reply_preview[:200] + ("..." if len(reply_preview) > 200 else "")
-    subject = f"New reply on your ticket {ticket_number}"
+    preview = reply_preview[:300] + ("…" if len(reply_preview) > 300 else "")
+    ticket_url = f"{PORTAL_URL}/dashboard/support?ticket={ticket_number}"
+    subject = f"We've replied to your support request — {ticket_number}"
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
 <div class="wrap">
   <div class="top-bar"></div>
   <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
   <div class="body">
     <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
-    <p style="font-size:13px;color:#475569;margin-bottom:12px;">
-      Our support team has replied to your ticket <strong>{ticket_number}</strong>.
+    <p style="font-size:13px;color:#475569;margin-bottom:20px;line-height:1.6;">
+      Good news — our support team has responded to your request. Here's what they said:
     </p>
-    <div style="background:#f8fafc;border-left:3px solid #1d4ed8;padding:12px 16px;border-radius:2px;font-size:13px;color:#374151;line-height:1.6;">
-      {preview}
+
+    <div style="border:1px solid #e2e8f0;border-radius:3px;overflow:hidden;margin-bottom:24px;">
+      <div style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;align-items:center;gap:10px;">
+        <span style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;">Support Reply</span>
+        <span style="margin-left:auto;" class="badge">{ticket_number}</span>
+      </div>
+      <div style="padding:16px;font-size:13px;color:#374151;line-height:1.7;white-space:pre-wrap;">{preview}</div>
     </div>
-    <a class="cta" href="{PORTAL_URL}/dashboard/support?ticket={ticket_number}">View Full Reply</a>
+
+    <a class="cta" href="{ticket_url}">View Full Conversation</a>
+
+    <p class="note">
+      You can reply directly in the support portal. Our team is here to help.<br>
+      If you believe this was resolved, no action is needed.
+    </p>
   </div>
   {_FOOTER}
 </div></body></html>"""
 
     text = (
-        f"New reply on ticket {ticket_number}\n\n"
-        f"Hi {customer_name},\n"
+        f"Support reply on ticket {ticket_number}\n"
+        f"{'=' * 48}\n\n"
+        f"Hi {customer_name},\n\n"
+        f"Our support team has responded to your request:\n\n"
         f"{preview}\n\n"
-        f"View at: {PORTAL_URL}/dashboard/support?ticket={ticket_number}\n"
+        f"{'─' * 48}\n"
+        f"View the full conversation: {ticket_url}\n"
     )
     try:
         _send(to_email, subject, html, text)
