@@ -256,3 +256,31 @@ def test_atlantic_get_quote():
     assert quote.carrier_code == "atlantic"
     assert quote.total_rate > 0
     assert quote.source == QuoteSource.RATE_CARD
+
+
+def test_atlantic_cancel_shipment_success():
+    """Verify cancel_shipment posts to CancelAWB endpoint."""
+    adapter = AtlanticAdapter(
+        username="pan050",
+        password="test_password",
+        customer_code="pan050",
+    )
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "Response": {
+            "Message": "Success",
+            "StatusCode": "0",
+        }
+    }
+
+    with patch("requests.post", return_value=mock_resp) as mock_post:
+        res = adapter.cancel_shipment("9221380220", reason="Test cancellation")
+        assert res["success"] is True
+        assert res["message"] == "Success"
+        mock_post.assert_called_once()
+        call_json = mock_post.call_args[1]["json"]
+        assert call_json["AWBNo"] == "9221380220"
+        assert call_json["CustomerCode"] == "pan050"
+

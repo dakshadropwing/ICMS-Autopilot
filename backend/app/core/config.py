@@ -252,9 +252,12 @@ class Settings(BaseSettings):
     SHIPROCKET_PASSWORD: str = ""
     # Atlantic Courier (Cloud Partner API)
     ATLANTIC_API_BASE_URL: str = "https://cloud.atlanticcourier.net"
-    ATLANTIC_USERNAME: str = ""
-    ATLANTIC_PASSWORD: str = ""
-    ATLANTIC_CUSTOMER_CODE: str = ""
+    ATLANTIC_USERNAME: str = "pan050"
+    ATLANTIC_PASSWORD: str = "TallGate19"
+    ATLANTIC_CUSTOMER_CODE: str = "pan050"
+    ATLANTIC_COMPANY_CODE: str = "ACS"
+    ATLANTIC_VENDOR_CODE: str = "TC1"
+    ATLANTIC_DEFAULT_SERVICE: str = "FEDEX"
     # Skynet
     SKYNET_EMAIL: str = ""
     SKYNET_PASSWORD: str = ""
