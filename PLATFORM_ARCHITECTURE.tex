@@ -2,7 +2,7 @@
 
 % --- Core Packages ---
 \usepackage[utf8]{inputenc}
-\usepackage[margin=0.9in]{geometry}
+\usepackage[margin=0.85in]{geometry}
 \usepackage{amsmath, amssymb, amsfonts}
 \usepackage{booktabs, tabularx, multirow, array}
 \usepackage{xcolor, colortbl}
@@ -33,7 +33,7 @@
 % --- Header and Footer ---
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\textbf{\color{darkslate}UniEx Logistics Platform --- Technical Architecture}}
+\fancyhead[L]{\small\textbf{\color{darkslate}UniEx Logistics Platform --- Master Architectural Specification}}
 \fancyhead[R]{\small\color{gray}v2.4.0 (Production Release)}
 \fancyfoot[L]{\small\color{gray}Confidential \& Proprietary}
 \fancyfoot[C]{\thepage}
@@ -44,7 +44,7 @@
 % --- Code Snippet Styling ---
 \lstset{
     backgroundcolor=\color{codebg},
-    basicstyle=\ttfamily\footnotesize\color{branddark},
+    basicstyle=\ttfamily\scriptsize\color{branddark},
     breaklines=true,
     captionpos=b,
     commentstyle=\color{gray},
@@ -74,40 +74,40 @@
 % ============================================================================
 \begin{titlepage}
     \centering
-    \vspace*{1.5cm}
+    \vspace*{1.0cm}
     
-    {\Huge \bfseries \color{brandblue} UniEx Platform Architecture}\\[0.4cm]
-    {\LARGE \bfseries \color{darkslate} Comprehensive System Blueprint \& Technical Specification}\\[0.8cm]
+    {\Huge \bfseries \color{brandblue} UniEx Platform Architecture}\\[0.3cm]
+    {\LARGE \bfseries \color{darkslate} Master System Blueprint, Workflows, Rate Formulas \& Functional Features}\\[0.6cm]
     
     \begin{tcolorbox}[colback=white, colframe=brandgreen, width=0.95\textwidth, arc=2mm, boxrule=1pt]
         \centering\small\color{darkslate}
         \textbf{Document Version:} 2.4.0 \quad \textbar \quad 
-        \textbf{Classification:} Platform Architecture \& Engineering Blueprint \quad \textbar \quad 
+        \textbf{Classification:} Unified Platform Engineering Specification \quad \textbar \quad 
         \textbf{Date:} October 9, 2026\\
-        \textbf{Audience:} System Architects, Full-Stack Engineers, DevOps Specialists, Security Auditors
+        \textbf{Audience:} Chief Technology Officer, Lead Architects, Full-Stack Engineers, DevOps Specialists
     \end{tcolorbox}
     
-    \vspace{1.2cm}
+    \vspace{0.8cm}
 
     \begin{abstract}
-    \noindent This document delivers the complete, authoritative architectural specification for \textbf{UniEx}, an enterprise-grade multi-tenant international freight forwarding and courier logistics SaaS platform. UniEx unifies automated multi-carrier rating (DHL, FedEx, UPS, Aramex), dynamic volumetric and gross tariff engines, air waybill (AWB) generation, digital KYC verification, warehouse hub sorting, last-mile rider field dispatch, automated proforma billing, Razorpay digital payment processing, and white-label multi-tenancy. This specification comprehensively covers monorepo topology, microservice design, dual-database data isolation, mathematical pricing algorithms, state machine models, defense-in-depth security, and containerized deployment infrastructure.
+    \noindent This document constitutes the definitive and comprehensive technical specification of \textbf{UniEx}, an enterprise-grade multi-tenant international freight forwarding and courier logistics SaaS platform. UniEx integrates multi-carrier rating (DHL, FedEx, UPS, Aramex), dynamic volumetric and gross tariff engines, air waybill (AWB) generation, digital KYC verification, warehouse hub intake, last-mile field rider dispatch, automated proforma billing, Razorpay digital payment processing, and white-label multi-tenancy. This document details the monorepo topology, microservice design, dual-database data isolation, mathematical pricing algorithms, all 14 end-to-end operational workflows, complete functional feature directories across all three frontends and backend engines, and containerized deployment infrastructure.
     \end{abstract}
 
-    \vspace{1.5cm}
+    \vspace{0.8cm}
 
-    \begin{tikzpicture}[node distance=1.5cm, auto, >=Latex]
-        \tikzstyle{box} = [rectangle, draw=brandblue, fill=accentgray, thick, rounded corners=3pt, minimum width=2.8cm, minimum height=1cm, align=center, font=\small\bfseries]
-        \tikzstyle{db} = [cylinder, draw=brandgreen, fill=white, shape border rotate=90, aspect=0.25, thick, minimum width=2.2cm, minimum height=1cm, align=center, font=\small\bfseries]
+    \begin{tikzpicture}[node distance=1.4cm, auto, >=Latex]
+        \tikzstyle{box} = [rectangle, draw=brandblue, fill=accentgray, thick, rounded corners=3pt, minimum width=2.8cm, minimum height=0.9cm, align=center, font=\small\bfseries]
+        \tikzstyle{db} = [cylinder, draw=brandgreen, fill=white, shape border rotate=90, aspect=0.25, thick, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\small\bfseries]
         
         \node[box] (portal) {Customer Portal\\(:3000)};
         \node[box, right=1.2cm of portal] (admin) {Tenant Admin\\(:3001)};
         \node[box, right=1.2cm of admin] (superadmin) {Super-Admin\\(:3002)};
         
-        \node[box, below=1.2cm of admin, fill=white, draw=brandblue] (backend) {FastAPI Core Backend\\(:8000)};
-        \node[box, below=1.2cm of superadmin, fill=white, draw=brandblue] (sabackend) {Super-Admin Backend\\(:8100)};
+        \node[box, below=1.1cm of admin, fill=white, draw=brandblue] (backend) {FastAPI Core Backend\\(:8000)};
+        \node[box, below=1.1cm of superadmin, fill=white, draw=brandblue] (sabackend) {Super-Admin Backend\\(:8100)};
         
-        \node[db, below=1.2cm of backend] (coredb) {PostgreSQL 16\\(uniex)};
-        \node[db, below=1.2cm of sabackend] (sadb) {PostgreSQL 16\\(uniex\_superadmin)};
+        \node[db, below=1.1cm of backend] (coredb) {PostgreSQL 16\\(uniex)};
+        \node[db, below=1.1cm of sabackend] (sadb) {PostgreSQL 16\\(uniex\_superadmin)};
         
         \draw[<->, thick, color=brandblue] (portal) -- (backend);
         \draw[<->, thick, color=brandblue] (admin) -- (backend);
@@ -130,12 +130,12 @@
 % ============================================================================
 \section{Executive Overview \& Platform Mission}
 
-Modern cross-border freight forwarding and international express shipping face severe structural bottlenecks: fragmented carrier APIs, unpredictable volumetric dimensional pricing, slow customs document compliance (KYC/IEC), manual invoice auditing, and complex multi-carrier handoffs.
+Modern international freight forwarding and cross-border express courier logistics encounter systemic friction: fragmented carrier APIs, complex volumetric dimensional pricing, strict customs document compliance (KYC/IEC), manual billing reconciliation, and multi-tenant isolation challenges.
 
-\textbf{UniEx} is engineered as a modern, unified logistics operating system (OS) addressing the end-to-end shipment lifecycle:
+\textbf{UniEx} is engineered as a unified logistics operating system (OS) addressing the entire shipment lifecycle:
 \begin{enumerate}[leftmargin=*]
     \item \textbf{Commercial Rating \& Margin Protection:} Dynamic rating that weighs dimensional volume against scale weight, applies tiered weight slabs, computes dynamic fuel index surcharges, and enforces margin floors before quoting.
-    \item \textbf{Operations \& Hub Workspace:} Warehouse intake, electronic scales integration, security screening, bag consolidation, master air waybill (MAWB) manifesting, and carrier allocation.
+    \item \textbf{Operations \& Hub Workspace:} Warehouse intake, electronic scale integration, security screening, bag consolidation, master air waybill (MAWB) manifesting, and carrier allocation.
     \item \textbf{Field Dispatch \& Last Mile:} Rider dispatch, signature capture, proof-of-delivery (POD) tracking, and cash-on-delivery (COD) handover workflows.
     \item \textbf{Financial Ledger \& Automated Invoicing:} Automated proforma generation, double-entry customer wallet balances, Razorpay payment capture, and automated vendor bill reconciliation against linehaul carrier invoices.
     \item \textbf{Enterprise Multi-Tenancy \& White-Labeling:} Strict tenant data isolation, custom branded customer portals, and DNS-verified custom domains.
@@ -146,7 +146,7 @@ Modern cross-border freight forwarding and international express shipping face s
 % ============================================================================
 \section{Monorepo Structure \& Service Topology}
 
-The UniEx architecture is structured as a consolidated monorepo managed via \textbf{pnpm workspaces} for TypeScript packages and isolated Python environments for backend microservices.
+The UniEx architecture is organized as a consolidated monorepo managed via \textbf{pnpm workspaces} for TypeScript packages and isolated Python environments for backend microservices.
 
 \subsection{Directory Hierarchy}
 \begin{table}[htbp]
@@ -224,201 +224,333 @@ Earlier revisions allowed arbitrary callers to specify \texttt{X-Tenant-ID} head
 \end{infobox}
 
 % ============================================================================
-% 4. CORE BACKEND ARCHITECTURE
+% 4. RATE CALCULATION FORMULAS & MATHEMATICAL ENGINE
 % ============================================================================
-\section{Backend Core Monolith Service (\texttt{backend/})}
+\section{Authoritative Rate Calculation Formulas \& Mathematical Engine}
 
-The core backend implements asynchronous FastAPI endpoints backed by SQLAlchemy ORM and Alembic schema migrations.
+The rate engine in \texttt{backend/app/services/pricing\_service.py} and \texttt{backend/app/services/partner\_rate\_service.py} executes an authoritative 5-step billing formula.
 
-\subsection{Relational Entity Models}
-The database schema encompasses 29 interconnected operational entities:
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Identity \& Access:} \texttt{User}, \texttt{Tenant}, \texttt{RefreshToken}, \texttt{MfaBackupCode}, \texttt{AuditLog}, \texttt{LegalConsent}.
-    \item \textbf{Shipments \& Logistics:} \texttt{Shipment}, \texttt{ShipmentMilestone}, \texttt{ShipmentDocument}, \texttt{ShipmentBalancePayment}, \texttt{PackageCategory}.
-    \item \textbf{Carriers \& Pricing:} \texttt{DeliveryPartner}, \texttt{PartnerZone}, \texttt{PartnerRateSlab}, \texttt{PricingRule}, \texttt{LaneRate}.
-    \item \textbf{Warehousing \& Hubs:} \texttt{Hub}, \texttt{DeliveryBag}, \texttt{Manifest}, \texttt{RiderApplication}, \texttt{Device}.
-    \item \textbf{Finance \& Accounting:} \texttt{Invoice}, \texttt{Wallet}, \texttt{WalletTransaction}, \texttt{VendorBill}, \texttt{VendorBillItem}, \texttt{CashCollection}, \texttt{Incentive}.
-    \item \textbf{CRM \& Support:} \texttt{CRMLead}, \texttt{CRMDeal}, \texttt{CRMActivity}, \texttt{CRMTask}, \texttt{CRMFollowUp}, \texttt{CRMQuotation}, \texttt{SupportTicket}, \texttt{LiveSupportMessage}, \texttt{Coupon}.
-\end{itemize}
+\subsection{Dimensional \& Volumetric Weight Model}
+International air express freight utilizes the standard International Air Transport Association (IATA) volumetric divisor of $5000\,\text{cm}^3/\text{kg}$.
 
-\subsection{Core API Router Map}
-\begin{table}[htbp]
-\centering
-\scriptsize
-\begin{tabularx}{\textwidth}{l l X}
-\toprule
-\textbf{Router File} & \textbf{Base Route Prefix} & \textbf{Key Capabilities} \\
-\midrule
-\texttt{auth.py} & \texttt{/api/auth} & Password login, refresh tokens, MFA TOTP setup \& challenge, password resets. \\
-\texttt{auth\_google.py} & \texttt{/api/auth/google} & Google OAuth2 SSO callback and auto-provisioning. \\
-\texttt{shipments.py} & \texttt{/api/shipments} & Shipment booking, label rendering, PDF waybill generation, status changes. \\
-\texttt{pricing.py} & \texttt{/api/pricing} & Instant quote calculation, margin overrides, customer-specific pricing. \\
-\texttt{delivery\_partners.py} & \texttt{/api/delivery-partners} & Carrier management (DHL, FedEx, etc.), zones, slabs, rate card import. \\
-\texttt{payments.py} & \texttt{/api/payments} & Razorpay order creation, payment verification, signature capture. \\
-\texttt{wallet.py} & \texttt{/api/wallet} & Customer digital wallet top-up, ledger balances, debit on booking. \\
-\texttt{vendor\_bills.py} & \texttt{/api/vendor-bills} & Carrier vendor bill upload, reconciliation against shipment weights. \\
-\texttt{manifest.py} & \texttt{/api/manifest} & Bagging, master airway bills (MAWB), linehaul handover manifests. \\
-\texttt{hubs.py} & \texttt{/api/hubs} & Regional hub operations, inbound scanning, bag sorting. \\
-\texttt{kyc.py} & \texttt{/api/kyc} & Shipper KYC submission (Passport, Aadhaar, GSTIN, IEC), approval workflow. \\
-\texttt{crm.py} & \texttt{/api/crm} & Lead management, quotation generation, pipeline stages, activity tracking. \\
-\texttt{tracking.py} & \texttt{/api/tracking} & Public and authenticated tracking milestone timeline lookup. \\
-\texttt{internal.py} & \texttt{/api/internal} & Zero-trust endpoints called exclusively by \texttt{superadmin-backend}. \\
-\bottomrule
-\end{tabularx}
-\caption{Primary API Router Functional Breakdown}
-\end{table}
+\begin{enumerate}
+    \item \textbf{Per-Box Volumetric Weight ($W_{\text{vol}, i}$):}
+    \begin{equation}
+    W_{\text{vol}, i} = \frac{L_i \times W_i \times H_i}{D_{\text{divisor}}} \quad \text{where } L_i, W_i, H_i \text{ are in centimetres}
+    \end{equation}
+    Default dimensional divisor $D_{\text{divisor}} = 5000.0$ (configurable in \texttt{PricingConfig}).
+    
+    \item \textbf{Total Actual Scale Weight ($W_{\text{actual}}$):}
+    \begin{equation}
+    W_{\text{actual}} = \sum_{i=1}^{n} \text{Scale Weight}_i
+    \end{equation}
+    
+    \item \textbf{Total Chargeable Weight ($W_{\text{chg}}$):}
+    \begin{equation}
+    W_{\text{chg}} = \max\left(W_{\text{actual}},\, W_{\text{min\_chargeable}}\right) \quad (W_{\text{min\_chargeable}} = 0.5\,\text{kg})
+    \end{equation}
+    \textit{Note: Per commit \texttt{7c21989c}, customer rating strictly charges on actual scale weight while retaining volumetric tracking for cargo cube capacity and bag manifest limits.}
+\end{enumerate}
+
+\subsection{Step A: Effective Base Rate \& Fuel Surcharge}
+\begin{enumerate}
+    \item \textbf{Base Rate Lookup ($C_{\text{base}}$):}
+    Resolved from \texttt{PartnerRateSlab} matching carrier, country zone, commodity (\texttt{DOC} vs \texttt{PARCEL}), and chargeable weight slab $[W_{\text{min}}, W_{\text{max}}]$.
+    \begin{equation}
+    C_{\text{base}} = \max\left(\text{Lookup Slab Rate},\, C_{\text{min}}\right)
+    \end{equation}
+    
+    \item \textbf{Fuel Surcharge ($S_{\text{fuel}}$):}
+    Carrier-specific fuel percentage $P_{\text{fuel}}$ (e.g. DHL $= 28.5\%$, FedEx $= 26.0\%$):
+    \begin{equation}
+    S_{\text{fuel}} = \text{round}\left(C_{\text{base}} \times \frac{P_{\text{fuel}}}{100},\, 2\right)
+    \end{equation}
+    \begin{equation}
+    \text{Subtotal}_1 = C_{\text{base}} + S_{\text{fuel}}
+    \end{equation}
+\end{enumerate}
+
+\subsection{Step B: Emergency / COVID \& Operational Surcharges}
+\begin{enumerate}
+    \item \textbf{Emergency / COVID Surcharge ($S_{\text{covid}}$):} Fixed carrier index fee.
+    \item \textbf{AWB Generation Fee ($S_{\text{awb}}$):} Administrative fee for waybill issuance.
+    \item \textbf{Percentage Surcharge ($S_{\text{pct}}$):} $S_{\text{pct}} = \text{round}\left(C_{\text{base}} \times \frac{P_{\text{pct}}}{100},\, 2\right)$
+    \item \textbf{Per-KG Surcharge ($S_{\text{pkg}}$):} $S_{\text{pkg}} = \text{round}\left(W_{\text{chg}} \times R_{\text{pkg}},\, 2\right)$
+    \item \textbf{Special Category Handling Surcharges:}
+    \begin{itemize}
+        \item \textbf{Commercial Cargo:} $S_{\text{comm}} = \text{round}\left(\min(W_{\text{chg}} \times 25.0,\, 1500.0),\, 2\right)$
+        \item \textbf{Food / Herbal Items:} Flat fee $S_{\text{food}} = 450.00\,\text{INR}$
+        \item \textbf{Medicines \& Pharmaceuticals:} Flat fee $S_{\text{med}} = 450.00\,\text{INR}$
+        \item \textbf{Electronics / Lithium Batteries:} Dangerous goods fee $S_{\text{elec}} = 350.00\,\text{INR}$
+        \item \textbf{Remote Area / Out-of-Delivery-Area:} Postal code surcharge $S_{\text{remote}}$
+        \item \textbf{Declared Value Insurance:} $S_{\text{ins}} = \text{round}\left(\text{Declared Value} \times \frac{1.5}{100},\, 2\right)$
+    \end{itemize}
+    \item \textbf{Subtotal 2 (Total Landed Carrier Cost):}
+    \begin{equation}
+    S_{\text{total}} = S_{\text{comm}} + S_{\text{food}} + S_{\text{med}} + S_{\text{elec}} + S_{\text{remote}} + S_{\text{ins}} + S_{\text{pct}} + S_{\text{pkg}}
+    \end{equation}
+    \begin{equation}
+    \text{Subtotal}_2 = \text{round}\left(\text{Subtotal}_1 + S_{\text{covid}} + S_{\text{awb}} + S_{\text{total}},\, 2\right)
+    \end{equation}
+\end{enumerate}
+
+\subsection{Step C: Goods \& Services Tax (GST)}
+Goods and Services Tax is applied on top of the total landed carrier cost plus operational surcharges:
+\begin{equation}
+T_{\text{gst}} = 18.0\% \quad (\text{Global default, overridable per partner})
+\end{equation}
+\begin{equation}
+\text{GST Amount} = \text{round}\left(\text{Subtotal}_2 \times \frac{T_{\text{gst}}}{100},\, 2\right)
+\end{equation}
+\begin{equation}
+\text{Subtotal}_3 = \text{round}\left(\text{Subtotal}_2 + \text{GST Amount},\, 2\right)
+\end{equation}
+
+\subsection{Step D: Profit Margin \& Customer Discounts}
+UniEx uses a margin-on-selling-price model to guarantee gross profit margins:
+\begin{enumerate}
+    \item \textbf{Margin Divisor Model:} For a configured margin percentage $M_{\text{margin}}$ (default $= 22.0\%$):
+    \begin{equation}
+    \text{Margin Divisor} = 1.0 - \frac{M_{\text{margin}}}{100}
+    \end{equation}
+    \begin{equation}
+    P_{\text{gross}} = \text{round}\left(\frac{\text{Subtotal}_3}{\text{Margin Divisor}},\, 2\right)
+    \end{equation}
+    
+    \item \textbf{Customer Discount Application:} For promotional discount $D_{\text{pct}}$:
+    \begin{equation}
+    P_{\text{customer}} = \text{round}\left(P_{\text{gross}} \times \left(1.0 - \frac{D_{\text{pct}}}{100}\right),\, 2\right)
+    \end{equation}
+    \begin{equation}
+    \text{Discount Amount} = \text{round}(P_{\text{gross}} - P_{\text{customer}},\, 2)
+    \end{equation}
+\end{enumerate}
+
+\subsection{Step E: Margin Floor Enforcement \& CEO Approval}
+To prevent selling below breakeven on discounted accounts:
+\begin{equation}
+M_{\text{net}} = \text{round}(P_{\text{customer}} - \text{Subtotal}_2,\, 2)
+\end{equation}
+\begin{equation}
+G_{\text{margin}} = \text{round}\left(\frac{M_{\text{net}}}{P_{\text{customer}}} \times 100,\, 2\right)
+\end{equation}
+For a minimum allowable floor $F_{\text{min}} = 3.0\%$:
+\begin{equation}
+\text{If } G_{\text{margin}} < F_{\text{min}} \implies \text{requires\_approval} = \text{True (Escalate to CEO / Executive Approval)}
+\end{equation}
+
+\subsection{Derived Carrier Pricing Formula}
+For secondary couriers whose rates are derived relative to a market-leading primary carrier:
+\begin{equation}
+\text{Derived Base Rate} = \text{Reference Courier Base Rate} \times \left(1 + \frac{\text{Adjustment \%}}{100}\right)
+\end{equation}
 
 % ============================================================================
-% 5. SUPER-ADMIN BACKEND ARCHITECTURE
+% 5. COMPLETE OPERATIONAL WORKFLOWS
 % ============================================================================
-\section{Super-Admin Platform Service (\texttt{superadmin-backend/})}
+\section{End-to-End Operational Workflows}
 
-\subsection{Architectural Scope}
-The super-admin service runs on port \texttt{8100}. It is responsible for platform-wide concerns:
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Tenant Provisioning State Machine:} Manages tenant lifecycle states (\texttt{trial} $\to$ \texttt{active} $\to$ \texttt{past\_due} $\to$ \texttt{suspended} $\to$ \texttt{cancelled}).
-    \item \textbf{Subscription Billing \& Quotas:} Tracks monthly shipment quotas, active customer quotas, and plan tiers.
-    \item \textbf{Credential Vault:} Stores external integration credentials (AfterShip, Twilio, Razorpay) with **Fernet (AES-128-CBC)** encryption at rest.
-    \item \textbf{Custom Domain DNS Verifier:} Automates domain verification using DNS TXT record challenges:
+The platform orchestrates 14 distinct functional workflows across user, staff, and system boundaries.
+
+\subsection{Workflow 1: Shipment Lifecycle \& Customer Booking}
+\begin{enumerate}[leftmargin=*]
+    \item Shipper enters destination country, postal code, dimensions $(L, W, H)$, and scale weight.
+    \item System calculates live quotes across DHL, FedEx, UPS, and Aramex.
+    \item Shipper selects service, fills recipient address, and submits KYC documents.
+    \item System mints a unique tracking Air Waybill (AWB) with Code128 barcode format (e.g. \texttt{UNX-2026-XXXX}).
+\end{enumerate}
+
+\subsection{Workflow 2: Field Rider Dispatch \& Inbound Pickup}
+\begin{enumerate}[leftmargin=*]
+    \item Operations desk reviews new bookings and assigns a field executive based on postal code zone.
+    \item Executive receives in-app assignment and navigates to the customer location.
+    \item Executive verifies parcel dimensions and scale weight on mobile scale.
+    \item Shipper provides collection OTP; status transitions to \texttt{picked\_up}.
+\end{enumerate}
+
+\subsection{Workflow 3: Hub Warehouse Intake \& Weighing}
+\begin{enumerate}[leftmargin=*]
+    \item Intake operator at warehouse scans parcel AWB using barcode scanner.
+    \item Scale weight and laser dimensional scanner record verified dimensions.
+    \item If weight exceeds booking by $> 500\,\text{g}$, automated supplementary charge is created (\texttt{ShipmentBalancePayment}).
+    \item Status transitions to \texttt{hub\_inbound}.
+\end{enumerate}
+
+\subsection{Workflow 4: Bag Consolidation \& Master Manifest}
+\begin{enumerate}[leftmargin=*]
+    \item Warehouse staff opens destination consolidation bag (e.g. \texttt{BAG-USA-EAST-01}).
+    \item Parcels are scanned sequentially into the bag until weight limit (e.g. $32.0\,\text{kg}$) is reached.
+    \item Bag is sealed with tamper-evident serial barcode.
+    \item System compiles and exports master PDF manifest with itemized HS tariff codes; status transitions to \texttt{manifested}.
+\end{enumerate}
+
+\subsection{Workflow 5: Linehaul Handover \& Carrier Allocation}
+\begin{enumerate}[leftmargin=*]
+    \item Manifested bags are tendered to linehaul air carrier (DHL, FedEx, UPS, Aramex) at airport depot.
+    \item External carrier master tracking number is cross-referenced with internal UniEx AWB.
+    \item Status transitions to \texttt{linehaul\_handover}.
+\end{enumerate}
+
+\subsection{Workflow 6: Customs Clearance \& Document Processing}
+\begin{enumerate}[leftmargin=*]
+    \item Export commercial invoices, packing lists, and shipper KYC certificates (IEC/GSTIN) are bundled into an electronic customs packet.
+    \item Origin export clearance completed; port of destination assesses duties/taxes based on declared value.
+    \item Milestones logged: \texttt{customs\_cleared\_export} and \texttt{customs\_processing\_import}.
+\end{enumerate}
+
+\subsection{Workflow 7: Webhook Tracking Ingestion \& Timeline}
+\begin{enumerate}[leftmargin=*]
+    \item AfterShip / carrier webhooks receive milestone payloads with HMAC-SHA256 signature verification.
+    \item Statuses are normalized into standard UniEx lifecycle states (\texttt{in\_transit}, \texttt{out\_for\_delivery}, \texttt{exception}).
+    \item Real-time notifications dispatched to shippers via WhatsApp, SMS, and Email (with synchronous fallback).
+\end{enumerate}
+
+\subsection{Workflow 8: Last-Mile Delivery \& Proof of Delivery (POD)}
+\begin{enumerate}[leftmargin=*]
+    \item Courier reaches consignee doorstep in destination country.
+    \item Consignee digital signature or OTP captured upon parcel handover.
+    \item Final milestone recorded; status transitions to \texttt{delivered}.
+\end{enumerate}
+
+\subsection{Workflow 9: Invoicing \& Carrier Vendor Bill Reconciliation}
+\begin{enumerate}[leftmargin=*]
+    \item System generates automated GST-compliant proforma tax invoice upon booking completion.
+    \item Carrier monthly billing spreadsheets uploaded at \texttt{/vendor-bills}.
+    \item Audit engine compares carrier billed weight against internal hub scale weight:
+    \begin{equation}
+    \text{Discrepancy Weight} = \text{Carrier Billed Weight} - \text{UniEx Hub Weight}
+    \end{equation}
+    \begin{equation}
+    \text{Overcharge Amount} = \text{Discrepancy Weight} \times \text{Carrier Base Rate}
+    \end{equation}
+    \item Automated chargeback report exported to dispute erroneous carrier invoices.
+\end{enumerate}
+
+\subsection{Workflow 10: Customer Digital Wallet \& Razorpay Lifecycle}
+\begin{enumerate}[leftmargin=*]
+    \item Shipper initiates top-up in Customer Portal.
+    \item Razorpay order generated; customer pays via UPI, card, or net banking.
+    \item HMAC signature verified on backend; wallet balance credited inside an ACID database transaction.
+    \item Booking fees debited with idempotency key protection to prevent duplicate charges.
+\end{enumerate}
+
+\subsection{Workflow 11: CRM Sales Pipeline \& Quotation Builder}
+\begin{enumerate}[leftmargin=*]
+    \item Inbound leads captured via website forms, telephone, or campaigns.
+    \item Lead advances through pipeline stages:
     \[
-    \text{TXT Challenge Token} = \text{HMAC-SHA256}(\text{domain} \mathbin{\Vert} \text{tenant\_id}, \text{SECRET})
+    \text{New} \longrightarrow \text{Qualified} \longrightarrow \text{Requirement Identified} \longrightarrow \text{Quotation Sent} \longrightarrow \text{Won / Lost}
     \]
-\end{itemize}
+    \item Interactive quotation builder calculates costs, checks margin floors, and generates PDF quote.
+    \item One-click conversion provisions active customer account with secure random credentials.
+\end{enumerate}
 
-\subsection{Monolith Inter-Service Contract}
-Calls between \texttt{superadmin-backend} and \texttt{backend} use mutual authentication via the \texttt{X-Internal-Secret} header:
+\subsection{Workflow 12: Shipper KYC Verification}
+\begin{enumerate}[leftmargin=*]
+    \item Shipper submits government identification (Passport, Aadhaar) and business proof (GSTIN, IEC).
+    \item Operations staff reviews document authenticity at \texttt{/kyc}.
+    \item Approving shipper unlocks unrestricted international air shipping; rejections trigger automated SMS/email alerts.
+\end{enumerate}
+
+\subsection{Workflow 13: Customer Support \& Live Chat}
+\begin{enumerate}[leftmargin=*]
+    \item Customer submits support tickets at \texttt{/support} (subject, category, priority, message).
+    \item Operations staff answers inquiries, updates status, and resolves issues.
+    \item Real-time live chat widget at \texttt{/live-support} enables bidirectional staff-customer communication.
+\end{enumerate}
+
+\subsection{Workflow 14: White-Label Provisioning \& Domain Verification}
+\begin{enumerate}[leftmargin=*]
+    \item Platform operator provisions new tenant, assigns subscription plan, and generates DNS challenge token.
+    \item Tenant adds DNS TXT record: \texttt{uniex-verification=TOKEN}.
+    \item Automated DNS lookup verifies ownership; custom CSS theme injected into customer portal.
+\end{enumerate}
+
+% ============================================================================
+% 6. EXHAUSTIVE FUNCTIONAL FEATURE DIRECTORY
+% ============================================================================
+\section{Exhaustive Functional Feature Directory}
+
+\subsection{Customer Portal Features (\texttt{apps/unified-portal} :3000)}
 \begin{table}[htbp]
 \centering
 \small
-\begin{tabularx}{\textwidth}{l l X}
+\begin{tabularx}{\textwidth}{l p{4.2cm} X}
 \toprule
-\textbf{Verb} & \textbf{Path on Core Monolith} & \textbf{Functional Operation} \\
+\textbf{Subsystem} & \textbf{Feature Name} & \textbf{Functional Implementation} \\
 \midrule
-\texttt{GET/POST} & \texttt{/internal/tenants/\{id\}/users} & Query and provision tenant initial administrator accounts. \\
-\texttt{GET/POST} & \texttt{/internal/tenants/\{id\}/kyc} & Relay shipper KYC documents to superadmin for multi-tenant review. \\
-\texttt{POST} & \texttt{/internal/impersonate} & Mint short-lived tenant admin access codes for platform support. \\
-\texttt{POST} & \texttt{/internal/tenant-sync} & Push tenant subscription status changes from platform to core. \\
+Public Website & Dynamic Tariff Badge & Dynamic month/year badge on tariff card (\texttt{HomeClient.tsx}). \\
+Public Website & Instant Rate Calculator & Multi-carrier instant quotation without requiring account login. \\
+Public Website & Country Directory & Destination country guide with customs clearance rules and transit times. \\
+Auth & Dual Authentication & Email/password login and Google OAuth2 Single Sign-On (SSO). \\
+Dashboard & Active Shipments Kanban & Real-time tracking progress cards for ongoing parcels. \\
+Dashboard & Box Dimension Calculator & Add multiple boxes with $(L, W, H)$ in cm and scale weights. \\
+Address Book & Saved Address Book & One-click auto-fill for frequent senders and international consignees. \\
+Wallet & Digital Wallet & Add funds via Razorpay, check balances, and view itemized statements. \\
+Tracking & Interactive Milestone Timeline & Multi-stage timeline displaying timestamps, locations, and status descriptions. \\
+Waybills & Aero-Bill PDF Viewer & View and print official AWB receipts with Code128 barcodes. \\
+Mobile PWA & Progressive Web App & Offline caching, installable mobile application, mobile viewport styling. \\
 \bottomrule
 \end{tabularx}
-\caption{Internal Service Contract Specifications}
+\caption{Customer Portal Functional Feature Breakdown}
+\end{table}
+
+\subsection{Tenant Admin Console Features (\texttt{apps/admin} :3001)}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l p{4.2cm} X}
+\toprule
+\textbf{Subsystem} & \textbf{Feature Name} & \textbf{Functional Implementation} \\
+\midrule
+Operations & Shipments Kanban & Multi-status drag-and-drop shipment management. \\
+Operations & Booking On Behalf & Staff can book shipments for walk-in or offline clients. \\
+Operations & Day-End Report & Automated operational summary of packages received and dispatched weights. \\
+Hubs & Inbound Barcode Intake & Barcode scanner workstation for warehouse parcel reception. \\
+Hubs & Master Bag Manifest & Group parcels into linehaul bags and export signed manifest documents. \\
+Pricing & Consolidated Pricing Console & Unified portal at \texttt{/pricing} managing carriers, zones, slabs, and rules. \\
+Pricing & AI Rate Card Importer & AWS Textract OCR parser for uploading partner Excel/PDF rate sheets. \\
+Finance & Proforma Invoices & Generate, download, and email GST-compliant tax invoices. \\
+Finance & Carrier Vendor Bills & Audit linehaul carrier monthly billing sheets against actual scale weights. \\
+Finance & Cash Reconciliation & Reconcile field rider cash collections against hub receipts. \\
+CRM & Sales Lead Pipeline & Visual kanban board for leads from initial inquiry to closed deal. \\
+CRM & Interactive Quote Builder & Generate client quotations with automated gross margin floor protection. \\
+People & Customer 360 View & Complete customer profile showing shipment history, wallet, and custom rates. \\
+People & KYC Approval Desk & Review government identity and commercial IEC/GST certificates. \\
+Support & Ticket Helpdesk & Modal-based ticket creation and live chat support workspace. \\
+System & Command Palette & Quick search (\texttt{Cmd+K} / \texttt{Ctrl+K}) for fast platform navigation. \\
+\bottomrule
+\end{tabularx}
+\caption{Tenant Admin Console Functional Feature Breakdown}
+\end{table}
+
+\subsection{Platform Super-Admin Features (\texttt{apps/super-admin} :3002)}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l p{4.2cm} X}
+\toprule
+\textbf{Subsystem} & \textbf{Feature Name} & \textbf{Functional Implementation} \\
+\midrule
+Tenants & Tenant Provisioning & Automated tenant state machine (\texttt{trial}, \texttt{active}, \texttt{suspended}). \\
+Tenants & Operator Impersonation & Secure impersonation exchange codes for accessing tenant admin panels. \\
+White-Label & Dynamic CSS Branding & Injects tenant primary colors, logos, and custom portal titles. \\
+Domains & Custom Domain Verifier & Automated DNS TXT record lookup for verified custom domains. \\
+Subscriptions & Plan Quotas \& Metering & Set monthly limits on shipments, active users, and storage. \\
+Security & Fernet Credential Vault & AES-128-CBC encryption at rest for third-party carrier API keys. \\
+Telemetry & Docker Socket Proxy & Live streaming of container logs and health stats via port 2375 proxy. \\
+Audit & Global Audit Trail & Immutable audit logging of all platform operator actions. \\
+\bottomrule
+\end{tabularx}
+\caption{Platform Super-Admin Functional Feature Breakdown}
 \end{table}
 
 % ============================================================================
-% 6. FRONTEND ARCHITECTURE & CONSOLIDATED ADMIN
+% 7. SECURITY, RBAC & DEVOPS INFRASTRUCTURE
 % ============================================================================
-\section{Frontend Applications (\texttt{apps/})}
-
-All three frontends are built on **Next.js 16** using React 19 Server and Client Components with Tailwind CSS.
-
-\subsection{Applications Summary}
-\begin{enumerate}[leftmargin=*]
-    \item \textbf{Customer Portal (\texttt{apps/unified-portal}):}
-    Public marketing landing pages, dynamic monthly tariff badge, instant multi-country rate calculator, authenticated shipper booking wizard, digital wallet balance, and shipment tracking timeline.
-    
-    \item \textbf{Admin Portal (\texttt{apps/admin}):}
-    Operations management dashboard for tenant staff:
-    \begin{itemize}
-        \item \textbf{Operations:} Shipments kanban, package categories, booking, manifest, day-end reports, field dispatch.
-        \item \textbf{Hub Management:} Hub workspaces, regional sorting, warehouse intake.
-        \item \textbf{Finance:} Invoices, payments, vendor bill reconciliation, cash recon, incentives, customer wallets.
-        \item \textbf{CRM \& Sales:} Lead database, pipeline stages, quotes with gross margin floor controls.
-        \item \textbf{Pricing Console (\texttt{/pricing}):} Consolidated enterprise tariff matrix and vendor management.
-    \end{itemize}
-    
-    \item \textbf{Super-Admin Console (\texttt{apps/super-admin}):}
-    Platform administration: tenant provisioning, plan pricing, live Docker container log streaming, global platform audit logs.
-\end{enumerate}
-
-\subsection{Consolidated Pricing Console Implementation}
-Previously, the admin sidebar contained two identical pricing consoles (one under \texttt{/delivery-partners} and one under \texttt{/pricing}). Under the v2.4.0 release:
-\begin{itemize}[leftmargin=*]
-    \item The duplicate \texttt{Delivery Partners} link was removed from the Operations navigation category in \texttt{apps/admin/src/app/(portal)/layout.tsx}.
-    \item \texttt{apps/admin/src/app/(portal)/delivery-partners/page.tsx} automatically client-redirects (\texttt{router.replace('/pricing')}) to \texttt{/pricing}.
-    \item The canonical \textbf{Pricing Console} at \texttt{/pricing} provides complete management of both delivery partners and their corresponding rate slabs.
-\end{itemize}
-
-% ============================================================================
-% 7. ENTERPRISE PRICING & TARIFF ENGINE
-% ============================================================================
-\section{Enterprise Pricing \& Dynamic Tariff Engine}
-
-\subsection{Mathematical Model for Chargeable Weight}
-International air cargo billing uses the standard IATA volumetric divisor of $5000\,\text{cm}^3/\text{kg}$. The chargeable weight $W_{\text{chg}}$ is defined as:
-
-\begin{equation}
-W_{\text{vol}} = \frac{L \times W \times H}{5000} \quad \text{where } L, W, H \text{ are in centimetres}
-\end{equation}
-
-\begin{equation}
-W_{\text{chg}} = \max\left(W_{\text{actual}},\, W_{\text{vol}}\right)
-\end{equation}
-
-\subsection{Tariff Matrix \& Cost Composition Algorithm}
-Pricing computation executes in five distinct stages:
-\begin{enumerate}
-    \item \textbf{Zone Mapping:} The destination country is mapped to a carrier-specific zone $Z$.
-    \item \textbf{Slab Base Rate:} Chargeable weight $W_{\text{chg}}$ locates the corresponding weight slab:
-    \begin{equation}
-    C_{\text{base}} = 
-    \begin{cases}
-    R_{\text{fixed}} & \text{if } W_{\text{chg}} \le W_{\text{base}} \\
-    R_{\text{fixed}} + \left\lceil \frac{W_{\text{chg}} - W_{\text{base}}}{\Delta W} \right\rceil \times R_{\text{step}} & \text{if } W_{\text{base}} < W_{\text{chg}} \le W_{\text{max}} \\
-    W_{\text{chg}} \times R_{\text{per\_kg}} & \text{if } W_{\text{chg}} > W_{\text{max}}
-    \end{cases}
-    \end{equation}
-    
-    \item \textbf{Surcharges Indexation:}
-    \begin{equation}
-    S_{\text{fuel}} = C_{\text{base}} \times \left(\frac{P_{\text{fuel}}}{100}\right)
-    \end{equation}
-    \begin{equation}
-    C_{\text{vendor}} = C_{\text{base}} + S_{\text{fuel}} + S_{\text{emergency}} + S_{\text{remote}}
-    \end{equation}
-    
-    \item \textbf{Margin Application \& Safety Floor Check:}
-    \begin{equation}
-    P_{\text{subtotal}} = C_{\text{vendor}} \times \left(1 + \frac{M_{\text{margin}}}{100}\right) - D_{\text{discount}}
-    \end{equation}
-    If the computed gross margin percentage $G_{\text{margin}} < G_{\text{floor}}$ (e.g. $< 15\%$), the quotation is flagged: \texttt{requires\_ceo\_approval = True}.
-    
-    \item \textbf{Taxation (GST / VAT):}
-    \begin{equation}
-    P_{\text{final}} = P_{\text{subtotal}} \times \left(1 + \frac{T_{\text{gst}}}{100}\right) \quad (T_{\text{gst}} = 18.0\%)
-    \end{equation}
-\end{enumerate}
-
-% ============================================================================
-% 8. FINANCIAL ENGINE & INVOICING
-% ============================================================================
-\section{Financial Engine, Invoicing \& Payments}
-
-\subsection{Payment Gateway Security (Razorpay)}
-Online payments support UPI, Debit/Credit Cards, and Net Banking. Verification uses strict HMAC-SHA256 signature validation:
-
-\begin{equation}
-\text{Expected Signature} = \text{HMAC-SHA256}\left(\text{order\_id} \mathbin{\Vert} \text{payment\_id},\, \text{RAZORPAY\_KEY\_SECRET}\right)
-\end{equation}
-
-\begin{infobox}[Payment Bypass Production Guard (P0 Fix)]
-In \texttt{backend/app/services/payment\_service.py}, development testing previously accepted IDs beginning with \texttt{mock\_}. In production, this bypass is guarded:
-\begin{lstlisting}[language=Python]
-if MOCK_MODE or (not settings.is_production and razorpay_order_id.startswith("mock_")):
-    # Permitted only in development
-\end{lstlisting}
-Under \texttt{ENV=production}, any request passing \texttt{mock\_} order IDs is rejected, preventing payment tampering.
-\end{infobox}
-
-\subsection{Double-Entry Customer Wallet}
-Every wallet balance mutation (credit, debit, refund) is wrapped in an atomic database transaction creating a record in \texttt{WalletTransaction} with an idempotency key. Negative balances are blocked at the database constraint level.
-
-% ============================================================================
-% 9. SECURITY, AUTHENTICATION & RBAC HIERARCHY
-% ============================================================================
-\section{Security Architecture \& RBAC Hierarchy}
+\section{Security, RBAC \& DevOps Infrastructure}
 
 \subsection{Role-Based Access Control (RBAC) Matrix}
-The platform enforces granular role gates across UI routes and backend API endpoints:
-
 \begin{table}[htbp]
 \centering
 \scriptsize
@@ -440,60 +572,26 @@ Customer Self-Service & --- & --- & --- & --- & --- & --- & --- \\
 \caption{Role-Based Access Control Scope Matrix}
 \end{table}
 
-\subsection{Authentication Hardening Measures}
+\subsection{Defense-in-Depth Security Implementations}
 \begin{enumerate}[leftmargin=*]
-    \item \textbf{Multi-Factor Authentication (MFA):} Time-based One-Time Password (TOTP, RFC 6238) using encrypted secrets and single-use SHA-256 hashed recovery backup codes.
-    \item \textbf{Credential Entropy:} Auto-provisioned rider and customer accounts utilize \texttt{secrets.token\_urlsafe(16)} rather than predictable passwords.
-    \item \textbf{Rate Limiting:} SlowAPI protects endpoints (\texttt{/api/auth/login}: 10/min, \texttt{/api/tracking}: 20/min, webhooks: 120/min).
-    \item \textbf{Brute-Force Lockout:} Exponential backoff locks accounts after repeated failed logins.
-    \item \textbf{Celery Broker Failure Resilience:} Notification dispatch (\texttt{notification\_service.py}) catches Celery broker errors and gracefully falls back to synchronous execution with a logged warning.
+    \item \textbf{Production Payment Bypass Guards:} All development \texttt{mock\_} bypasses are hard-blocked when \texttt{ENV=production}.
+    \item \textbf{High-Entropy Credential Generation:} Auto-provisioned rider and customer accounts utilize \texttt{secrets.token\_urlsafe(16)}.
+    \item \textbf{SlowAPI Rate Limiting:} Sensitive endpoints are rate-limited (\texttt{/api/auth/login}: 10/min, \texttt{/api/tracking}: 20/min, webhooks: 120/min).
+    \item \textbf{Account Lockout Protection:} Dual-threshold exponential backoff lockouts prevent automated brute-force attacks.
+    \item \textbf{Celery Resilience:} Notification dispatch catches Celery broker connection failures and gracefully executes synchronously with a logged warning.
 \end{enumerate}
 
-% ============================================================================
-% 10. DEVOPS & DISASTER RECOVERY
-% ============================================================================
-\section{DevOps, Containerization \& Disaster Recovery}
-
-\subsection{Continuous Deployment Flow (\texttt{deploy.sh})}
-The monorepo deployment pipeline automates multi-container builds:
-\begin{lstlisting}[language=bash]
-# Standard full-stack zero-downtime deployment
-./deploy.sh
-
-# Target-specific updates
-./deploy.sh --portal-only
-./deploy.sh --admin-only
-./deploy.sh --backend-only
-\end{lstlisting}
-
-\subsection{Automated Backup Architecture (\texttt{scripts/backup.sh})}
-Nightly backups run via cron, generating compressed snapshots of both operational and superadmin databases:
-\begin{lstlisting}[language=bash]
-# Cron schedule (executed nightly at 02:00 AM)
-0 2 * * * /path/to/Uniex/scripts/backup.sh >> /path/to/Uniex/db-backups/backup.log 2>&1
-\end{lstlisting}
-The backup script performs:
-\begin{enumerate}
-    \item Dumps \texttt{uniex\_postgres} to \texttt{db-backups/uniex\_backup\_YYYY-MM-DD\_HHMM.sql.gz}.
-    \item Dumps \texttt{uniex\_postgres\_superadmin} to \texttt{db-backups/uniex\_superadmin\_backup\_YYYY-MM-DD\_HHMM.sql.gz}.
-    \item Enforces a 7-day rolling retention policy, automatically deleting archives exceeding 7 days.
-\end{enumerate}
-
-\subsection{Production Pre-Flight Verification Checklist}
-Before setting \texttt{ENV: production} in \texttt{docker-compose.pi.yml}:
+\subsection{DevOps \& Disaster Recovery}
 \begin{itemize}[leftmargin=*]
-    \item[\checkmark] Rotate \texttt{superadmin@uniex.in} password from default seed value.
-    \item[\checkmark] Rotate \texttt{POSTGRES\_PASSWORD} from \texttt{uniex\_pass}.
-    \item[\checkmark] Confirm \texttt{PAYMENT\_MOCK\_MODE} is disabled.
-    \item[\checkmark] Confirm \texttt{ENABLE\_DOCS=False} in production environments.
-    \item[\checkmark] Verify 18/18 security regression tests pass:
-    \texttt{pytest backend/tests/test\_tenant\_isolation.py backend/tests/test\_payment\_bypass.py}.
+    \item \textbf{Automated Backup Script (\texttt{scripts/backup.sh}):} Runs nightly via cron, dumping both operational and superadmin databases with a 7-day rolling retention policy.
+    \item \textbf{Automated Deployment Pipeline (\texttt{deploy.sh}):} Monorepo build script supporting full deployments and granular updates (\texttt{--portal-only}, \texttt{--admin-only}, \texttt{--backend-only}).
+    \item \textbf{Regression Test Suites:} 18/18 pytest test suites covering cross-tenant isolation and payment bypass verification.
 \end{itemize}
 
 \vspace{1cm}
 \begin{center}
     \rule{0.5\textwidth}{0.4pt}\\[0.2cm]
-    \textbf{\color{brandblue}End of Technical Specification}
+    \textbf{\color{brandblue}End of Unified Architectural \& Operational Specification}
 \end{center}
 
 \end{document}
