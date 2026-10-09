@@ -1,14 +1,14 @@
 """Add awb_list and manifest_no to vendor_bills
 
-Revision ID: x0058_vendor_bill_awb_list
-Revises: x0057_manifests_table
+Revision ID: x0059_vendor_bill_awb_list
+Revises: x0058_coupon_eligible_for
 Create Date: 2026-10-10 03:22:00.000000
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = 'x0058_vendor_bill_awb_list'
-down_revision = 'x0057_manifests_table'
+revision = 'x0059_vendor_bill_awb_list'
+down_revision = 'x0058_coupon_eligible_for'
 branch_labels = None
 depends_on = None
 
