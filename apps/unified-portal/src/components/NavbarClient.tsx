@@ -118,17 +118,6 @@ export default function NavbarClient() {
               </a>
             )}
           </div>
-          <div className="hidden items-center gap-4 text-white/70 sm:flex">
-            <Link href="/#rate-calculator" className="font-normal transition-colors hover:text-white">
-              Get a Quote
-            </Link>
-            <span className="text-white/30" aria-hidden="true">
-              |
-            </span>
-            <Link href="/contact" className="transition-colors hover:text-white">
-              Contact Us
-            </Link>
-          </div>
         </div>
       </div>
 

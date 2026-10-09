@@ -141,7 +141,8 @@ const LABEL = "block text-[11px] sm:text-[12px] font-medium text-ink-soft mb-1";
 
 function OrderSummary({
   country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, onRemovePromo, promoError, validatingPromo,
-  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode
+  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode,
+  promoEligibilityPending, onEligibilityConfirm, onEligibilityDismiss,
 }: {
   country: string;
   courier: string;
@@ -161,6 +162,9 @@ function OrderSummary({
   isRemote: boolean;
   remoteSurcharge: number;
   initialCode?: string;
+  promoEligibilityPending?: { code: string; eligible_for: string; message: string } | null;
+  onEligibilityConfirm?: (category: string) => void;
+  onEligibilityDismiss?: () => void;
 }) {
   const [code, setCode] = useState(initialCode || '');
 
@@ -272,6 +276,36 @@ function OrderSummary({
           </form>
         )}
         {promoError && <p className="text-[10px] text-red-600 font-medium mt-1.5">{promoError}</p>}
+        {promoEligibilityPending && onEligibilityConfirm && onEligibilityDismiss && (
+          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
+            <p className="font-medium text-amber-800 mb-2">{promoEligibilityPending.message}</p>
+            <p className="text-amber-700 mb-2.5">Are you eligible? Confirm your category to apply this code:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {promoEligibilityPending.eligible_for.split(',').map(cat => {
+                const key = cat.trim();
+                if (!key) return null;
+                const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onEligibilityConfirm(key)}
+                    className="px-2.5 py-1 bg-brand text-white rounded-md text-[11px] font-medium hover:bg-brand-dark cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={onEligibilityDismiss}
+                className="px-2.5 py-1 bg-gray-100 text-gray-600 rounded-md text-[11px] font-medium hover:bg-gray-200 cursor-pointer"
+              >
+                Not eligible
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Price Breakdown */}
@@ -333,6 +367,7 @@ function OrderSummary({
 
 const STEPS = [
   { label: 'Shipment Details', Icon: Package },
+  { label: 'Review Booking', Icon: CheckCircle2 },
   { label: 'Payment & KYC', Icon: CreditCard },
 ];
 
@@ -535,6 +570,13 @@ function BookContent() {
   const [promoDiscount, setPromoDiscount] = useState<CouponValidateResponse | null>(null);
   const [validatingPromo, setValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState('');
+  // When a coupon has eligibility restrictions, we hold the pending code and
+  // eligible_for string here until the customer confirms their category.
+  const [promoEligibilityPending, setPromoEligibilityPending] = useState<{
+    code: string;
+    eligible_for: string;
+    message: string;
+  } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, UPI, CASH
   const [upiId, setUpiId] = useState('');
   const [walletBalance, setWalletBalance] = useState<number>(0);
@@ -615,14 +657,11 @@ function BookContent() {
       if (draftJson) {
         const d = JSON.parse(draftJson);
         if (d && typeof d === 'object') {
-          if (d.step && [1, 2, 3].includes(d.step)) {
-            // Steps 1 & 2 merged into one combined step. A draft saved
-            // before that change may have step 2 (old receiver step, whose
-            // fields were never actually validated against the new
-            // combined-step rules) — resume on the new step 1 rather than
-            // skip validation. Only old step 3 (payment — already past
-            // both validations) maps to the new step 2.
-            setStep(d.step === 3 ? 2 : 1);
+          if (d.step && [1, 2, 3, 4].includes(d.step)) {
+            // Resume at step 1 for safety so validation always runs;
+            // old drafts at step 3 (payment, pre-review-step) also restart
+            // at step 1 since the review step is now mandatory.
+            setStep(1);
           }
           // A quote handed off via URL (from the homepage rate calculator, or
           // a "Book with X" link) must win over a stale draft from an earlier,
@@ -856,9 +895,9 @@ function BookContent() {
       };
       window.addEventListener('focus', handleFocus);
 
-      // Real-time polling every 3.5s while on Step 2 (Payment & KYC) and KYC is not yet approved
+      // Real-time polling every 3.5s while on Step 3 (Payment & KYC) and KYC is not yet approved
       let interval: NodeJS.Timeout | null = null;
-      if (step === 2 && !isKycVerified) {
+      if (step === 3 && !isKycVerified) {
         interval = setInterval(() => {
           fetchKyc();
         }, 3500);
@@ -869,7 +908,7 @@ function BookContent() {
         if (interval) clearInterval(interval);
       };
     }
-  }, [isLoggedIn, step, isKycVerified]);
+  }, [isLoggedIn, step, isKycVerified]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setS = (k: string, v: any) => {
     setSender(f => ({ ...f, [k]: v }));
@@ -923,6 +962,8 @@ function BookContent() {
           setReceiver(prev => ({
             ...prev,
             postal_code: cleanPostal,
+            // Always overwrite with verified data so the locked display stays
+            // consistent with the postal code the user entered in Step 1.
             city: res.city || prev.city,
             state: res.state || prev.state,
           }));
@@ -1174,17 +1215,26 @@ function BookContent() {
   };
 
   // ─── Promo Code ────────────────────────────────────────────────────────────
-  const handleApplyPromo = async (promoCode: string) => {
+  const handleApplyPromo = async (promoCode: string, customerCategory?: string) => {
     if (!promoCode.trim()) return;
     setValidatingPromo(true);
     setPromoError('');
+    setPromoEligibilityPending(null);
     try {
       const res = await couponsApi.validate({
         code: promoCode.trim(),
         order_amount: totalPrice,
+        ...(customerCategory ? { customer_category: customerCategory } : {}),
       });
       if (res.valid) {
         setPromoDiscount(res);
+      } else if (res.eligible_for && !customerCategory) {
+        // Coupon has eligibility restrictions — ask the customer to confirm before rejecting.
+        setPromoEligibilityPending({
+          code: promoCode.trim(),
+          eligible_for: res.eligible_for,
+          message: res.message,
+        });
       } else {
         setPromoDiscount(null);
         setPromoError(res.message);
@@ -1194,6 +1244,18 @@ function BookContent() {
     } finally {
       setValidatingPromo(false);
     }
+  };
+
+  const handleEligibilityConfirm = (category: string) => {
+    if (!promoEligibilityPending) return;
+    handleApplyPromo(promoEligibilityPending.code, category);
+  };
+
+  const handleEligibilityDismiss = () => {
+    if (promoEligibilityPending) {
+      setPromoError(promoEligibilityPending.message);
+    }
+    setPromoEligibilityPending(null);
   };
 
   // Auto-apply promo from URL if provided (e.g. STUDENT30)
@@ -1236,6 +1298,108 @@ function BookContent() {
   };
 
   // ─── Step Navigation & Strict Validations ──────────────────────────────────
+  // Validate a single field by key and set/clear its error immediately.
+  // Called from onBlur handlers so feedback appears as the user leaves each field.
+  const handleFieldBlur = (fieldKey: string) => {
+    let msg = '';
+    switch (fieldKey) {
+      case 'sender_full_name':
+        if (!senderAddressPending) {
+          const v = sender.full_name?.trim() || '';
+          if (v.length < 2) msg = 'Sender full name is mandatory (min 2 characters).';
+          else if (!/^[a-zA-Z\s.]{2,60}$/.test(v)) msg = 'Sender name can only contain letters, spaces, and periods.';
+        }
+        break;
+      case 'sender_phone':
+        if (!senderAddressPending) {
+          const r = validateIndianPhone(sender.phone);
+          if (!r.valid) msg = r.message!;
+        }
+        break;
+      case 'sender_email':
+        if (!senderAddressPending) {
+          const r = validateEmail(sender.email, false);
+          if (!r.valid) msg = r.message!;
+        }
+        break;
+      case 'sender_address1':
+        if (!senderAddressPending) {
+          if (!sender.address1 || sender.address1.trim().length < 5)
+            msg = 'Pickup Address Line 1 is required (min 5 characters).';
+        }
+        break;
+      case 'sender_city':
+        if (!senderAddressPending) {
+          const r = validateIndianCity(sender.city);
+          if (!r.valid) msg = r.message!;
+        }
+        break;
+      case 'sender_state':
+        if (!senderAddressPending) {
+          const r = validateIndianState(sender.state);
+          if (!r.valid) msg = r.message!;
+        }
+        break;
+      case 'receiver_full_name':
+        if (!receiverAddressPending) {
+          const v = receiver.full_name?.trim() || '';
+          if (v.length < 2) msg = 'Receiver / Consignee full name is required (min 2 characters).';
+          else if (!/^[a-zA-Z\s.-]{2,60}$/.test(v)) msg = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
+        }
+        break;
+      case 'receiver_phone':
+        if (!receiverAddressPending) {
+          const _dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
+          const _phoneClean = (receiver.phone || '').replace(/\s/g, '');
+          const _localPart = _dialCode && _phoneClean.startsWith(_dialCode)
+            ? _phoneClean.slice(_dialCode.length).replace(/[\s\-]/g, '')
+            : _phoneClean.replace(/^\+/, '').replace(/[\s\-]/g, '');
+          if (!_phoneClean || _localPart.length < 5)
+            msg = _dialCode
+              ? `Enter the recipient's local phone number after the ${_dialCode} code.`
+              : 'Valid international receiver contact number is required (min 5 digits).';
+          else if (!/^\+?[\d\s\-]{7,20}$/.test(receiver.phone.trim()))
+            msg = 'Please enter a valid phone number (digits and spaces only).';
+        }
+        break;
+      case 'receiver_email':
+        if (!receiverAddressPending && receiver.email?.trim()) {
+          const r = validateEmail(receiver.email, false);
+          if (!r.valid) msg = r.message!;
+        }
+        break;
+      case 'receiver_address':
+        if (!receiverAddressPending) {
+          if (!receiver.address || receiver.address.trim().length < 5)
+            msg = 'Full international delivery street address is required (min 5 characters).';
+        }
+        break;
+      case 'receiver_city':
+        if (!receiverAddressPending) {
+          const v = receiver.city?.trim() || '';
+          if (v.length < 2) msg = 'Destination City is required.';
+          else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(v)) msg = 'City can only contain letters, spaces, hyphens, and apostrophes.';
+        }
+        break;
+      case 'receiver_state':
+        if (!receiverAddressPending) {
+          if (!receiver.state || receiver.state.trim().length < 2)
+            msg = 'Destination State / Province / District is required.';
+        }
+        break;
+      default:
+        break;
+    }
+    setFieldErrors(fe => {
+      if (!msg) {
+        const copy = { ...fe };
+        delete copy[fieldKey];
+        return copy;
+      }
+      return { ...fe, [fieldKey]: msg };
+    });
+  };
+
   // Package, sender, and receiver details are all collected on one combined
   // step, so one handler validates all three before moving to Payment & KYC.
   const handleShipmentDetailsNext = (e?: React.FormEvent) => {
@@ -1677,6 +1841,7 @@ function BookContent() {
                               required={!senderAddressPending}
                               value={sender.full_name}
                               onChange={e => setS('full_name', e.target.value)}
+                              onBlur={() => handleFieldBlur('sender_full_name')}
                               className={fieldErrors.sender_full_name ? INPUT_ERROR : INPUT_VALID}
                               placeholder="Your name or Company name"
                             />
@@ -1695,6 +1860,7 @@ function BookContent() {
                                 maxLength={10}
                                 value={cleanIndianMobile(sender.phone)}
                                 onChange={e => setS('phone', cleanIndianMobile(e.target.value))}
+                                onBlur={() => handleFieldBlur('sender_phone')}
                                 className={`flex-1 border-2 rounded-r-xl px-3 py-2 text-xs sm:text-sm font-medium bg-[#F9FBF9] focus:bg-white focus:outline-none ${fieldErrors.sender_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand'
                                   }`}
                                 placeholder="9840123456"
@@ -1716,6 +1882,7 @@ function BookContent() {
                               type="email"
                               value={sender.email}
                               onChange={e => setS('email', e.target.value)}
+                              onBlur={() => handleFieldBlur('sender_email')}
                               className={fieldErrors.sender_email ? INPUT_ERROR : INPUT_VALID}
                               placeholder="sender@example.com"
                             />
@@ -1764,15 +1931,47 @@ function BookContent() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (typeof window !== 'undefined' && navigator.geolocation) {
-                                    navigator.geolocation.getCurrentPosition(
-                                      (pos) => {
-                                        setS('lat', pos.coords.latitude);
-                                        setS('lng', pos.coords.longitude);
-                                      },
-                                      () => { }
-                                    );
+                                  if (typeof window === 'undefined' || !navigator.geolocation) {
+                                    setError('Geolocation is not supported by your browser.');
+                                    return;
                                   }
+                                  navigator.geolocation.getCurrentPosition(
+                                    async (pos) => {
+                                      const { latitude: lat, longitude: lng } = pos.coords;
+                                      setS('lat', lat);
+                                      setS('lng', lng);
+                                      try {
+                                        const resp = await fetch(
+                                          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`,
+                                          { headers: { 'User-Agent': 'UniEx-Portal/1.0' } }
+                                        );
+                                        if (!resp.ok) throw new Error('Lookup failed');
+                                        const geo = await resp.json();
+                                        const addr = geo.address || {};
+                                        const road = addr.road || addr.pedestrian || addr.footway || '';
+                                        const houseNumber = addr.house_number ? `${addr.house_number}, ` : '';
+                                        const address1 = `${houseNumber}${road}`.trim();
+                                        const city = addr.city || addr.town || addr.village || addr.county || '';
+                                        const state = addr.state || '';
+                                        const pincode = addr.postcode || '';
+                                        if (address1) setS('address1', address1);
+                                        if (city) setS('city', city);
+                                        if (state) setS('state', state);
+                                        if (pincode) setS('pincode', pincode);
+                                      } catch {
+                                        // Coords stored; address fields stay as typed by user.
+                                      }
+                                    },
+                                    (err) => {
+                                      const msgs: Record<number, string> = {
+                                        1: 'Location permission denied. Please allow location access in your browser settings.',
+                                        2: 'Location unavailable. Please enter your address manually.',
+                                        3: 'Location request timed out. Please try again.',
+                                      };
+                                      setError(msgs[err.code] || 'Could not detect your location.');
+                                    },
+                                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                                  );
                                 }}
                                 className="text-[10px] text-brand font-medium flex items-center gap-1 hover:underline cursor-pointer"
                               >
@@ -1783,6 +1982,7 @@ function BookContent() {
                               required={!senderAddressPending}
                               value={sender.address1}
                               onChange={e => setS('address1', e.target.value)}
+                              onBlur={() => handleFieldBlur('sender_address1')}
                               className={fieldErrors.sender_address1 ? INPUT_ERROR : INPUT_VALID}
                               placeholder="Door / Building No, Street Name"
                             />
@@ -1821,6 +2021,7 @@ function BookContent() {
                                 value={sender.city}
                                 readOnly={Boolean(pincodeResolvedMsg && sender.city)}
                                 onChange={e => setS('city', e.target.value)}
+                                onBlur={() => handleFieldBlur('sender_city')}
                                 className={`${fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID} ${
                                   pincodeResolvedMsg && sender.city ? 'bg-gray-50 text-gray-700 font-medium border-gray-200 cursor-not-allowed pr-8' : ''
                                 }`}
@@ -1855,6 +2056,7 @@ function BookContent() {
                                 <select
                                   value={sender.state}
                                   onChange={e => setS('state', e.target.value)}
+                                  onBlur={() => handleFieldBlur('sender_state')}
                                   className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
                                   required={!senderAddressPending}
                                 >
@@ -2002,6 +2204,7 @@ function BookContent() {
                           required={!receiverAddressPending}
                           value={receiver.full_name}
                           onChange={e => setR('full_name', e.target.value)}
+                          onBlur={() => handleFieldBlur('receiver_full_name')}
                           className={fieldErrors.receiver_full_name ? INPUT_ERROR : INPUT_VALID}
                           placeholder={receiverAddressPending ? "Recipient legal name (optional for quick booking)" : "Recipient's legal full name (as on identity doc)"}
                         />
@@ -2023,6 +2226,7 @@ function BookContent() {
                             type="tel"
                             value={receiver.phone}
                             onChange={e => setR('phone', e.target.value)}
+                            onBlur={() => handleFieldBlur('receiver_phone')}
                             className={fieldErrors.receiver_phone ? INPUT_ERROR : INPUT_VALID}
                             placeholder={`${COUNTRY_DIAL_CODE[destinationCountry] || '+1'} 555 123 4567`}
                           />
@@ -2038,6 +2242,7 @@ function BookContent() {
                             type="email"
                             value={receiver.email}
                             onChange={e => setR('email', e.target.value)}
+                            onBlur={() => handleFieldBlur('receiver_email')}
                             className={fieldErrors.receiver_email ? INPUT_ERROR : INPUT_VALID}
                             placeholder="recipient@example.com"
                           />
@@ -2058,6 +2263,7 @@ function BookContent() {
                           required={!receiverAddressPending}
                           value={receiver.address}
                           onChange={e => setR('address', e.target.value)}
+                          onBlur={() => handleFieldBlur('receiver_address')}
                           className={fieldErrors.receiver_address ? INPUT_ERROR : INPUT_VALID}
                           placeholder={receiverAddressPending ? "Street address (optional for quick booking)" : "Building / Suite / Apt, Street Name"}
                         />
@@ -2078,6 +2284,7 @@ function BookContent() {
                             required={!receiverAddressPending}
                             value={receiver.city}
                             onChange={e => setR('city', e.target.value)}
+                            onBlur={() => handleFieldBlur('receiver_city')}
                             className={fieldErrors.receiver_city ? INPUT_ERROR : INPUT_VALID}
                             placeholder="e.g. New York, London, Dubai"
                           />
@@ -2095,6 +2302,7 @@ function BookContent() {
                             required={!receiverAddressPending}
                             value={receiver.state}
                             onChange={e => setR('state', e.target.value)}
+                            onBlur={() => handleFieldBlur('receiver_state')}
                             className={fieldErrors.receiver_state ? INPUT_ERROR : INPUT_VALID}
                             placeholder="e.g. California, Ontario, Greater London"
                           />
@@ -2106,7 +2314,7 @@ function BookContent() {
                         </div>
                       </div>
 
-                      {/* Destination Country & Postal Code (Locked Display) */}
+                      {/* Destination Country & Postal Code (Locked from Step 1) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className={LABEL}>Destination Country (Locked)</label>
@@ -2121,6 +2329,16 @@ function BookContent() {
                             <span>{destinationPostal || receiver.postal_code || 'N/A'}</span>
                             <Lock size={12} className="text-gray-400" />
                           </div>
+                          {destLocationMsg && (
+                            <p className={`text-[10px] font-medium mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${
+                              destLocationType === 'success'
+                                ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                : 'text-amber-700 bg-amber-50 border-amber-200'
+                            }`}>
+                              <span>{destLocationMsg}</span>
+                            </p>
+                          )}
+                          <p className="text-[10px] text-gray-400 mt-0.5">Set in Step 1 · City &amp; State auto-populated above</p>
                         </div>
                       </div>
 
@@ -2496,8 +2714,11 @@ function BookContent() {
                   isRemote={isRemote}
                   remoteSurcharge={remoteSurcharge}
                   initialCode={urlPromo}
+                  promoEligibilityPending={promoEligibilityPending}
+                  onEligibilityConfirm={handleEligibilityConfirm}
+                  onEligibilityDismiss={handleEligibilityDismiss}
                 />
-                
+
                 {/* Submit Action */}
                 <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-2xs flex flex-col gap-3">
                   <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary w-full py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1">
@@ -2511,10 +2732,107 @@ function BookContent() {
 
             </div>
           </div>
+        ) : step === 2 ? (
+          /* ── Step 2: Review Booking ──────────────────────────────── */
+          <div key="step2-review" className="flex flex-col xl:flex-row gap-5 items-start">
+            <div className="flex-1 min-w-0 w-full space-y-3">
+              <SectionCard title="Review Your Booking" subtitle="Confirm all details before proceeding to payment." icon={CheckCircle2}>
+                <div className="space-y-4 text-xs">
+                  {/* Sender */}
+                  <div>
+                    <p className="text-[10px] font-bold tracking-widest text-ink-soft uppercase mb-1.5">Sender (Pickup)</p>
+                    <div className="bg-gray-50 rounded-lg p-3 space-y-1">
+                      <p className="font-semibold text-ink">{sender.full_name}</p>
+                      <p className="text-ink-soft">{sender.address1}{sender.address2 ? `, ${sender.address2}` : ''}</p>
+                      <p className="text-ink-soft">{sender.city}, {sender.state} — {sender.pincode}</p>
+                      <p className="text-ink-soft">{sender.phone}{sender.email ? ` · ${sender.email}` : ''}</p>
+                      {sender.pickup_date && <p className="text-brand font-medium">Pickup: {sender.pickup_date}</p>}
+                    </div>
+                  </div>
+                  {/* Receiver */}
+                  <div>
+                    <p className="text-[10px] font-bold tracking-widest text-ink-soft uppercase mb-1.5">Receiver (Destination)</p>
+                    <div className="bg-gray-50 rounded-lg p-3 space-y-1">
+                      <p className="font-semibold text-ink">{receiver.full_name || '(To be confirmed by Ops)'}</p>
+                      <p className="text-ink-soft">{receiver.address || receiver.city}</p>
+                      {receiver.city && receiver.state && <p className="text-ink-soft">{receiver.city}, {receiver.state}</p>}
+                      <p className="text-ink-soft">{destinationCountry}{destinationPostal ? ` — ${destinationPostal}` : ''}</p>
+                      {receiver.phone && <p className="text-ink-soft">{receiver.phone}</p>}
+                    </div>
+                  </div>
+                  {/* Package */}
+                  <div>
+                    <p className="text-[10px] font-bold tracking-widest text-ink-soft uppercase mb-1.5">Package</p>
+                    <div className="bg-gray-50 rounded-lg p-3 space-y-1">
+                      <p className="text-ink"><span className="font-medium">Carrier:</span> {selectedCourier || '—'}</p>
+                      <p className="text-ink"><span className="font-medium">Weight:</span> {actualWeight ? `${actualWeight} kg` : 'Pending weigh-in'}</p>
+                      <p className="text-ink"><span className="font-medium">Items:</span> {packageItems.map(i => i.description).filter(Boolean).join(', ') || '—'}</p>
+                      <p className="text-ink"><span className="font-medium">Declared Value:</span> ₹{declaredValue.toLocaleString('en-IN')}</p>
+                      {days && <p className="text-emerald-700 font-medium">Est. Transit: {days}</p>}
+                    </div>
+                  </div>
+                  {/* Price */}
+                  <div className="border-t border-gray-100 pt-3 flex items-center justify-between">
+                    <span className="font-semibold text-ink">Estimated Total</span>
+                    <span className="text-base font-bold text-brand">
+                      ₹{(promoDiscount?.valid ? promoDiscount.final_amount : totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  {promoDiscount?.valid && (
+                    <p className="text-[11px] text-brand font-medium flex items-center gap-1">
+                      <CheckCircle2 size={11} /> Promo {promoDiscount.code} applied — saved ₹{promoDiscount.discount_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </p>
+                  )}
+                </div>
+              </SectionCard>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="flex-1 btn-outline py-3 px-4 text-sm font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft size={14} /> Edit Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setStep(3); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className="flex-1 btn-primary py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1"
+                >
+                  Confirm & Pay <ChevronRight size={16} strokeWidth={3} />
+                </button>
+              </div>
+            </div>
+
+            <div className="w-full xl:w-[360px] 2xl:w-[380px] shrink-0 sticky top-20">
+              <OrderSummary
+                country={destinationCountry}
+                courier={selectedCourier}
+                itemType={category}
+                weight={actualWeight}
+                chargeableWeight={chargeableWeight}
+                total={totalPrice}
+                days={days}
+                promoDiscount={promoDiscount}
+                onApplyPromo={handleApplyPromo}
+                onRemovePromo={handleRemovePromo}
+                promoError={promoError}
+                validatingPromo={validatingPromo}
+                useWallet={useWallet}
+                walletBalance={walletBalance}
+                isRemote={isRemote}
+                remoteSurcharge={remoteSurcharge}
+                initialCode={urlPromo}
+                promoEligibilityPending={promoEligibilityPending}
+                onEligibilityConfirm={handleEligibilityConfirm}
+                onEligibilityDismiss={handleEligibilityDismiss}
+              />
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col xl:flex-row gap-5 items-start">
             <div className="flex-1 min-w-0 w-full">
-                <div key="step2" className="space-y-3">
+                <div key="step3" className="space-y-3">
                   <SectionCard
                     title="3. Order Review, KYC Compliance & Payment"
                     subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking."
@@ -2836,6 +3154,9 @@ function BookContent() {
               isRemote={isRemote}
               remoteSurcharge={remoteSurcharge}
               initialCode={urlPromo}
+              promoEligibilityPending={promoEligibilityPending}
+              onEligibilityConfirm={handleEligibilityConfirm}
+              onEligibilityDismiss={handleEligibilityDismiss}
             />
             </div>
 

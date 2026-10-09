@@ -32,6 +32,9 @@ class Coupon(Base):
     # (null = unlimited per customer, subject to the global max_uses).
     max_uses_per_user = Column(Integer, nullable=True)
     valid_until = Column(DateTime, nullable=True)
+    # Comma-separated eligibility categories (e.g. "student,new_customer").
+    # Null / empty string means all customers are eligible.
+    eligible_for = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 

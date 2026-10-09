@@ -513,6 +513,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
     [allCountryNames],
   );
 
+  const [originCountry, setOriginCountry] = useState('India');
   const [country, setCountry] = useState('United States');
   // Held as a string so the field can be cleared and partially typed ("0.",
   // "1.2") without a clamp fighting the keystrokes. Parsed at submit time.
@@ -619,6 +620,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       if (firstBad) {
         document.getElementById(firstBad === 'dimensions' ? 'rate-length' : `rate-${firstBad}`)?.focus();
       }
+      return;
+    }
+
+    if (originCountry !== 'India') {
+      setError('');
+      setResult(null);
+      setFieldErrors({});
+      window.location.href = '/contact';
       return;
     }
 
@@ -1006,7 +1015,35 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </div>
 
                 <form onSubmit={handleSearch} className="space-y-4">
-                  
+
+                  {/* Origin Country */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-ink-soft uppercase tracking-[0.14em] mb-1.5">
+                      Origin Country *
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={originCountry}
+                        onChange={e => setOriginCountry(e.target.value)}
+                        className="w-full border rounded-xl px-4 py-3 bg-white text-sm text-ink font-medium appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all border-hairline focus:ring-brand"
+                      >
+                        <option value="India">India</option>
+                        <optgroup label="Other origins (contact us for quote)">
+                          {allCountryNames.filter(c => c !== 'India').map(c => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </optgroup>
+                      </select>
+                      <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
+                    </div>
+                    {originCountry !== 'India' && (
+                      <p className="mt-1.5 text-[11px] text-amber-700 font-medium flex items-center gap-1 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        <span>📦</span>
+                        <span>For shipments originating outside India, <a href="/contact" className="underline font-semibold">contact us</a> for a custom rate quote.</span>
+                      </p>
+                    )}
+                  </div>
+
                   {/* Destination Country */}
                   <div>
                     <label className="block text-[11px] font-medium text-ink-soft uppercase tracking-[0.14em] mb-1.5">

@@ -744,6 +744,8 @@ export interface SupportTicket {
 export interface CouponValidateRequest {
   code: string;
   order_amount: number;
+  /** Customer-declared eligibility category (e.g. "student"). */
+  customer_category?: string;
 }
 
 export interface CouponValidateResponse {
@@ -754,6 +756,8 @@ export interface CouponValidateResponse {
   discount_amount: number;
   final_amount: number;
   message: string;
+  /** Non-null when the coupon is restricted to certain customer categories. */
+  eligible_for?: string | null;
 }
 
 export interface Coupon {
@@ -767,6 +771,7 @@ export interface Coupon {
   is_active: boolean;
   usage_count: number;
   max_uses?: number | null;
+  eligible_for?: string | null;
   valid_until?: string | null;
   created_at: string;
 }

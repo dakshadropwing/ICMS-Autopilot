@@ -26,6 +26,8 @@ router = APIRouter(prefix="/coupons", tags=["coupons"])
 class CouponValidateRequest(BaseModel):
     code: str
     order_amount: float = Field(..., gt=0)
+    # Optional: customer-declared category for eligibility check.
+    customer_category: Optional[str] = None
 
 
 class CouponValidateResponse(BaseModel):
@@ -36,6 +38,8 @@ class CouponValidateResponse(BaseModel):
     discount_amount: float
     final_amount: float
     message: str
+    # Non-empty when the coupon is restricted to specific customer categories.
+    eligible_for: Optional[str] = None
 
 
 class CouponCreate(BaseModel):
@@ -49,6 +53,7 @@ class CouponCreate(BaseModel):
     max_uses: Optional[int] = Field(None, ge=1)
     max_uses_per_user: Optional[int] = Field(None, ge=1)
     valid_until: Optional[datetime.datetime] = None
+    eligible_for: Optional[str] = None
 
 
 class CouponUpdate(BaseModel):
@@ -61,6 +66,7 @@ class CouponUpdate(BaseModel):
     max_uses: Optional[int] = Field(None, ge=1)
     max_uses_per_user: Optional[int] = Field(None, ge=1)
     valid_until: Optional[datetime.datetime] = None
+    eligible_for: Optional[str] = None
 
 
 class CouponOut(BaseModel):
@@ -76,6 +82,7 @@ class CouponOut(BaseModel):
     max_uses: Optional[int] = None
     max_uses_per_user: Optional[int] = None
     valid_until: Optional[datetime.datetime] = None
+    eligible_for: Optional[str] = None
     created_at: datetime.datetime
     model_config = {"from_attributes": True}
 
@@ -129,6 +136,21 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
             message=f"Minimum order amount of ₹{coupon.min_order_amount:,.2f} required for this code."
         )
 
+    # Eligibility check: if the coupon restricts to specific customer categories,
+    # verify the customer has declared they belong to one of those categories.
+    eligible_for = getattr(coupon, 'eligible_for', None) or ''
+    if eligible_for:
+        allowed = [c.strip().lower() for c in eligible_for.split(',') if c.strip()]
+        declared = (req.customer_category or '').strip().lower()
+        if declared not in allowed:
+            readable = ' or '.join(c.replace('_', ' ').title() for c in allowed)
+            return CouponValidateResponse(
+                valid=False, code=code_clean, discount_type=coupon.discount_type,
+                discount_value=0.0, discount_amount=0.0, final_amount=req.order_amount,
+                eligible_for=eligible_for,
+                message=f"This promo code is available only for {readable} customers. Please confirm your eligibility."
+            )
+
     # Calculate discount
     if coupon.discount_type == "percentage":
         discount = (req.order_amount * coupon.discount_value) / 100.0
@@ -147,6 +169,7 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
         discount_value=coupon.discount_value,
         discount_amount=round(discount, 2),
         final_amount=round(final_amt, 2),
+        eligible_for=getattr(coupon, 'eligible_for', None) or None,
         message=f"Promo code {coupon.code} applied! Saved ₹{discount:,.2f}."
     )
 
