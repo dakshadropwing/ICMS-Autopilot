@@ -108,14 +108,16 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
             "service_name": "Express Worldwide",
             "pickup_date": datetime.date.today().isoformat(),
             "pickup_slot": "morning",
+            "payment_mode": "cash_on_pickup",
         },
     )
     assert book_resp.status_code == 201, book_resp.text
     shipment_id = book_resp.json()["id"]
 
     # 2. List manifest candidate shipments
+    assigned_carrier = book_resp.json().get("courier_name") or "DHL"
     list_resp = client.get(
-        "/api/manifest/shipments?carrier_code=DHL",
+        f"/api/manifest/shipments?carrier_code={assigned_carrier}",
         headers=ops_user["headers"],
     )
     assert list_resp.status_code == 200, list_resp.text
@@ -130,7 +132,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
         json={
             "manifest_no": "MAN-DHL-TEST-01",
             "date": "21-09-2026",
-            "carrier_code": "DHL",
+            "carrier_code": assigned_carrier,
             "shipment_ids": [shipment_id],
         },
     )
@@ -144,7 +146,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
         headers=ops_user["headers"],
         json={
             "manifest_no": "MAN-DHL-TEST-01",
-            "carrier_code": "DHL Express",
+            "carrier_code": assigned_carrier,
             "shipment_ids": [shipment_id],
             "remarks": "Handed over to airport linehaul feeder vehicle",
         },
@@ -152,3 +154,24 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
     assert dispatch_resp.status_code == 200, dispatch_resp.text
     assert dispatch_resp.json()["success"] is True
     assert dispatch_resp.json()["dispatched_count"] == 1
+
+    # 5. Verify persistent manifest in /api/manifest/history
+    hist_resp = client.get(
+        "/api/manifest/history",
+        headers=ops_user["headers"],
+    )
+    assert hist_resp.status_code == 200, hist_resp.text
+    hist_data = hist_resp.json()
+    assert hist_data["total_count"] >= 1
+    found_manifest = next((m for m in hist_data["manifests"] if m["manifest_no"] == "MAN-DHL-TEST-01"), None)
+    assert found_manifest is not None
+    assert found_manifest["status"] == "dispatched"
+
+    # 6. Verify manifest download endpoint
+    dl_resp = client.get(
+        f"/api/manifest/{found_manifest['id']}/download",
+        headers=ops_user["headers"],
+    )
+    assert dl_resp.status_code == 200
+    assert dl_resp.headers["content-type"] == "application/pdf"
+    assert dl_resp.content.startswith(b"%PDF-")

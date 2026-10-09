@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Carrier Dispatch Manifest — Operations Console
+ * Carrier Dispatch Manifest — Operations Console & Archive
  * 
  * Features:
  * 1. Robust Candidate Fetching:
@@ -19,6 +19,11 @@
  *    - Pixel-perfect A4 dispatch manifest sheet view.
  *    - Direct ReportLab PDF download & browser printing.
  *    - One-click bulk dispatch state transition.
+ * 5. Manifest Archive & Historical Persistence:
+ *    - Stored in Postgres database with full consignment item audit trail.
+ *    - Search past manifests by Manifest #, carrier, date, and status.
+ *    - 1-click re-downloading of generated official PDFs.
+ *    - Detailed consignment breakdown modal with individual 3PL tracking AWBs.
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -50,9 +55,20 @@ import {
   Banknote,
   MapPin,
   Check,
+  History,
+  FileDown,
+  Clock,
+  ArrowUpRight,
+  Copy,
+  Tag,
 } from 'lucide-react';
 import PageIntro from './PageIntro';
-import { manifestApi, ManifestShipmentItem } from '@/lib/api';
+import {
+  manifestApi,
+  ManifestShipmentItem,
+  ManifestHistoryItem,
+  ManifestDetailResponse,
+} from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 
 const CARRIER_OPTIONS = [
@@ -82,6 +98,9 @@ const STATUS_OPTIONS = [
 export default function ManifestSection() {
   const { user } = useAuth();
 
+  // Mode switcher: 'create' | 'history'
+  const [manifestTab, setManifestTab] = useState<'create' | 'history'>('create');
+
   // Filters (Defaults to ALL active candidate shipments across all dates)
   const [carrier, setCarrier] = useState('ALL');
   const [fromDate, setFromDate] = useState('');
@@ -98,6 +117,7 @@ export default function ManifestSection() {
   const [successMsg, setSuccessMsg] = useState('');
   const [dispatching, setDispatching] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Manifest Document Customizations
   const [manifestNo, setManifestNo] = useState(() => {
@@ -116,6 +136,22 @@ export default function ManifestSection() {
   const [manifestStaffName, setManifestStaffName] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [viewMode, setViewMode] = useState<'both' | 'table' | 'sheet'>('both');
+
+  // Manifest Archive & History State
+  const [historyList, setHistoryList] = useState<ManifestHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyCarrier, setHistoryCarrier] = useState('ALL');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('ALL');
+  const [selectedHistoryManifest, setSelectedHistoryManifest] = useState<ManifestDetailResponse | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [downloadingHistoryId, setDownloadingHistoryId] = useState<number | null>(null);
+
+  const handleCopyAwb = (awb: string) => {
+    navigator.clipboard.writeText(awb);
+    setCopiedId(awb);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   // Quick Date Presets
   const applyDatePreset = (preset: 'all' | 'today' | '7days' | '30days') => {
@@ -157,22 +193,74 @@ export default function ManifestSection() {
 
       const list: ManifestShipmentItem[] = data.shipments || [];
       setShipments(list);
-      // Auto-select all candidate shipments by default for convenient single-click dispatch
       setSelectedIds(new Set(list.map((s) => s.id)));
     } catch (err: any) {
-      setError(err instanceof Error ? err.message : 'Error fetching manifest candidate shipments');
-      setShipments([]);
-      setSelectedIds(new Set());
+      setError(err instanceof Error ? err.message : 'Failed to fetch candidate shipments.');
     } finally {
       setLoading(false);
     }
   }, [carrier, statusFilter, fromDate, toDate, searchQuery]);
 
+  // Fetch manifest history
+  const fetchHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const data = await manifestApi.getHistory({
+        carrier_code: historyCarrier !== 'ALL' ? historyCarrier : undefined,
+        status: historyStatus !== 'ALL' ? historyStatus : undefined,
+        search: historySearch.trim() || undefined,
+        limit: 100,
+      });
+      setHistoryList(data.manifests || []);
+    } catch (err: any) {
+      console.warn('Could not load manifest history:', err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyCarrier, historyStatus, historySearch]);
+
   useEffect(() => {
     fetchShipments();
   }, [fetchShipments]);
 
-  // Handle selection toggles
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  // Open History Detail Modal
+  const handleOpenHistoryDetail = async (manifestId: number) => {
+    setDetailLoading(true);
+    try {
+      const detail = await manifestApi.getById(manifestId);
+      setSelectedHistoryManifest(detail);
+    } catch (err: any) {
+      alert(`Could not load manifest details: ${err?.message || 'Error'}`);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  // Download stored PDF from history
+  const handleDownloadHistoryPdf = async (manifestId: number, no: string) => {
+    setDownloadingHistoryId(manifestId);
+    try {
+      const blob = await manifestApi.downloadPdf(manifestId);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `manifest_${no.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(`Download failed: ${err?.message || 'Error'}`);
+    } finally {
+      setDownloadingHistoryId(null);
+    }
+  };
+
+  // Selection handlers
   const handleToggleSelect = (id: number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -190,7 +278,7 @@ export default function ManifestSection() {
     setSelectedIds(new Set());
   };
 
-  const handleInvertSelect = () => {
+  const handleInvertSelection = () => {
     setSelectedIds((prev) => {
       const next = new Set<number>();
       for (const s of shipments) {
@@ -205,27 +293,49 @@ export default function ManifestSection() {
     return shipments.filter((s) => selectedIds.has(s.id));
   }, [shipments, selectedIds]);
 
-  // Aggregate stats
+  // Aggregated Statistics
   const stats = useMemo(() => {
-    const totalPcs = selectedShipments.reduce((acc, s) => acc + (s.pcs || 1), 0);
-    const totalWeight = selectedShipments.reduce((acc, s) => acc + (s.chargeable_weight || s.actual_weight || 0), 0);
-    const totalAmount = selectedShipments.reduce((acc, s) => acc + (s.amount || 0), 0);
-    const destSet = new Set(selectedShipments.map((s) => s.destination));
+    let pcs = 0;
+    let actualWeight = 0;
+    let chargeableWeight = 0;
+    let amount = 0;
+    const dests = new Set<string>();
+
+    for (const s of selectedShipments) {
+      pcs += s.pcs || 1;
+      actualWeight += s.actual_weight || 0;
+      chargeableWeight += s.chargeable_weight || s.actual_weight || 0;
+      amount += s.amount || 0;
+      if (s.destination) dests.add(s.destination.trim());
+    }
+
     return {
       count: selectedShipments.length,
-      totalPcs,
-      totalWeight: Number(totalWeight.toFixed(3)),
-      totalAmount: Number(totalAmount.toFixed(2)),
-      uniqueDestinations: destSet.size,
+      totalPcs: pcs,
+      totalActualWeight: actualWeight,
+      totalChargeableWeight: chargeableWeight,
+      totalAmount: amount,
+      destinationCount: dests.size,
     };
   }, [selectedShipments]);
 
-  // Download official ReportLab PDF
+  // Reset all filters to default
+  const handleResetFilters = () => {
+    setCarrier('ALL');
+    setStatusFilter('ALL');
+    setFromDate('');
+    setToDate('');
+    setActiveDatePreset('all');
+    setSearchQuery('');
+  };
+
+  // PDF Download (ReportLab via API)
   const handleDownloadPdf = async () => {
     if (selectedShipments.length === 0) {
-      setError('Please select at least one shipment to generate the manifest PDF.');
+      setError('Select at least one shipment to generate manifest PDF.');
       return;
     }
+
     setDownloadingPdf(true);
     setError('');
     try {
@@ -247,7 +357,8 @@ export default function ManifestSection() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      setSuccessMsg('Manifest PDF downloaded successfully!');
+      setSuccessMsg('Manifest PDF generated and saved successfully!');
+      fetchHistory();
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err: any) {
       setError(err instanceof Error ? err.message : 'Failed to download manifest PDF.');
@@ -283,6 +394,7 @@ export default function ManifestSection() {
 
       setSuccessMsg(data.message || 'Shipments successfully marked as dispatched!');
       fetchShipments();
+      fetchHistory();
       setTimeout(() => setSuccessMsg(''), 5000);
     } catch (err: any) {
       setError(err instanceof Error ? err.message : 'Dispatch failed.');
@@ -298,62 +410,104 @@ export default function ManifestSection() {
         <PageIntro
           icon={FileSpreadsheet}
           title="Carrier Dispatch Manifest"
-          description="Consolidate, preview, print, and export official carrier handover dispatch manifests for linehaul air & surface cargo."
+          description="Consolidate, preview, print, export official carrier handover dispatch manifests, and inspect historical linehaul records."
           stat={`${selectedShipments.length} / ${shipments.length} Selected`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={fetchShipments}
-                disabled={loading}
+                onClick={manifestTab === 'create' ? fetchShipments : fetchHistory}
+                disabled={loading || historyLoading}
                 className="crm-btn-secondary"
-                title="Refresh Candidate Shipments"
+                title="Refresh Records"
               >
-                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                <RefreshCw size={14} className={loading || historyLoading ? 'animate-spin' : ''} />
                 <span>Refresh</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setShowSettings(!showSettings)}
-                className="crm-btn-secondary"
-              >
-                <SlidersHorizontal size={14} />
-                <span>{showSettings ? 'Hide Header Meta' : 'Edit Header Meta'}</span>
-              </button>
+              {manifestTab === 'create' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowSettings(!showSettings)}
+                    className="crm-btn-secondary"
+                  >
+                    <SlidersHorizontal size={14} />
+                    <span>{showSettings ? 'Hide Header Meta' : 'Edit Header Meta'}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={handleDownloadPdf}
-                disabled={downloadingPdf || selectedShipments.length === 0}
-                className="crm-btn-secondary !text-blue-700 dark:!text-blue-300 !border-blue-300 dark:!border-blue-700 hover:!bg-blue-50 dark:hover:!bg-blue-950/40"
-              >
-                <Download size={14} className={downloadingPdf ? 'animate-bounce' : ''} />
-                <span>Download PDF</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={downloadingPdf || selectedShipments.length === 0}
+                    className="crm-btn-secondary !text-blue-700 dark:!text-blue-300 !border-blue-300 dark:!border-blue-700 hover:!bg-blue-50 dark:hover:!bg-blue-950/40"
+                  >
+                    <Download size={14} className={downloadingPdf ? 'animate-bounce' : ''} />
+                    <span>Download PDF</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={handlePrint}
-                disabled={selectedShipments.length === 0}
-                className="crm-btn-secondary"
-              >
-                <Printer size={14} />
-                <span>Print Manifest</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={handlePrint}
+                    disabled={selectedShipments.length === 0}
+                    className="crm-btn-secondary"
+                  >
+                    <Printer size={14} />
+                    <span>Print Manifest</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={handleMarkDispatched}
-                disabled={dispatching || selectedShipments.length === 0}
-                className="crm-btn-primary"
-              >
-                <Send size={14} className={dispatching ? 'animate-pulse' : ''} />
-                <span>Mark Dispatched ({selectedShipments.length})</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleMarkDispatched}
+                    disabled={dispatching || selectedShipments.length === 0}
+                    className="crm-btn-primary"
+                  >
+                    <Send size={14} className={dispatching ? 'animate-pulse' : ''} />
+                    <span>Mark Dispatched ({selectedShipments.length})</span>
+                  </button>
+                </>
+              )}
             </div>
           }
         />
+
+        {/* Primary Tab Switcher */}
+        <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl w-fit">
+          <button
+            type="button"
+            onClick={() => setManifestTab('create')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              manifestTab === 'create'
+                ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
+            }`}
+          >
+            <FileSpreadsheet size={15} />
+            <span>Create & Dispatch Manifest</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setManifestTab('history');
+              fetchHistory();
+            }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              manifestTab === 'history'
+                ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]'
+            }`}
+          >
+            <Layers size={15} />
+            <span>Manifest Archive & History</span>
+            {historyList.length > 0 && (
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                manifestTab === 'history' ? 'bg-white/20 text-white' : 'bg-[var(--border-default)] text-[var(--text-primary)]'
+              }`}>
+                {historyList.length}
+              </span>
+            )}
+          </button>
+        </div>
 
         {/* Alerts */}
         {error && (
@@ -379,664 +533,943 @@ export default function ManifestSection() {
           </div>
         )}
 
-        {/* ── Contiguous Executive KPI Ribbon ── */}
-        <div className="crm-kpi-bar @container">
-          <ul className="grid grid-cols-2 sm:grid-cols-5 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-            <li className="bg-[var(--bg-card)]">
-              <div className="p-3.5 flex flex-col justify-between h-full">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Selected Parcels
-                </span>
-                <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="text-2xl font-black text-[var(--text-primary)] tabular-nums">{stats.count}</span>
-                  <span className="text-xs text-[var(--text-muted)] font-medium">/ {shipments.length} total</span>
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
-                  {stats.count === shipments.length && shipments.length > 0 ? '100% manifest batch' : `${Math.round((stats.count / (shipments.length || 1)) * 100)}% included`}
-                </div>
-              </div>
-            </li>
+        {/* ══════════════════════════════════════════════════════════════ */}
+        {/* VIEW 1: CREATE & DISPATCH MANIFEST                             */}
+        {/* ══════════════════════════════════════════════════════════════ */}
+        {manifestTab === 'create' && (
+          <>
+            {/* ── Contiguous Executive KPI Ribbon ── */}
+            <div className="crm-kpi-bar @container">
+              <ul className="grid grid-cols-2 sm:grid-cols-5 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+                <li className="bg-[var(--bg-card)]">
+                  <div className="p-3.5 flex flex-col justify-between h-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Selected Parcels
+                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-1">
+                      <span className="text-2xl font-black text-[var(--text-primary)] tabular-nums">{stats.count}</span>
+                      <span className="text-xs text-[var(--text-muted)] font-medium">/ {shipments.length} total</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
+                      {stats.count === shipments.length && shipments.length > 0 ? '100% manifest batch' : `${Math.round((stats.count / (shipments.length || 1)) * 100)}% included`}
+                    </div>
+                  </div>
+                </li>
 
-            <li className="bg-[var(--bg-card)]">
-              <div className="p-3.5 flex flex-col justify-between h-full">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Total Packages / Pcs
-                </span>
-                <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="text-2xl font-black text-blue-700 dark:text-blue-400 tabular-nums">{stats.totalPcs}</span>
-                  <span className="text-xs text-[var(--text-muted)] font-medium">boxes</span>
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
-                  Physical cargo items
-                </div>
-              </div>
-            </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="p-3.5 flex flex-col justify-between h-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Total Packages / Pcs
+                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-1">
+                      <span className="text-2xl font-black text-blue-700 dark:text-blue-400 tabular-nums">{stats.totalPcs}</span>
+                      <span className="text-xs text-[var(--text-muted)] font-medium">boxes</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
+                      Physical cargo items
+                    </div>
+                  </div>
+                </li>
 
-            <li className="bg-[var(--bg-card)]">
-              <div className="p-3.5 flex flex-col justify-between h-full">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Total Chargeable Weight
-                </span>
-                <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="text-2xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums font-mono">
-                    {stats.totalWeight.toFixed(3)}
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)] font-medium">KG</span>
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
-                  Payload linehaul total
-                </div>
-              </div>
-            </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="p-3.5 flex flex-col justify-between h-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Total Chargeable Weight
+                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-1">
+                      <span className="text-2xl font-black text-amber-700 dark:text-amber-400 tabular-nums font-mono">
+                        {stats.totalChargeableWeight.toFixed(2)}
+                      </span>
+                      <span className="text-xs text-[var(--text-muted)] font-medium">kg</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
+                      Act: {stats.totalActualWeight.toFixed(2)} kg
+                    </div>
+                  </div>
+                </li>
 
-            <li className="bg-[var(--bg-card)]">
-              <div className="p-3.5 flex flex-col justify-between h-full">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Manifest Value
-                </span>
-                <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="text-2xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
-                    ₹{stats.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
-                  Freight invoice amount
-                </div>
-              </div>
-            </li>
+                <li className="bg-[var(--bg-card)]">
+                  <div className="p-3.5 flex flex-col justify-between h-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Consignment Value
+                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-1">
+                      <span className="text-2xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums font-mono">
+                        ₹{stats.totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
+                      Declared freight base
+                    </div>
+                  </div>
+                </li>
 
-            <li className="bg-[var(--bg-card)]">
-              <div className="p-3.5 flex flex-col justify-between h-full">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Destinations
-                </span>
-                <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="text-2xl font-black text-indigo-700 dark:text-indigo-400 tabular-nums">
-                    {stats.uniqueDestinations}
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)] font-medium">countries</span>
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
-                  Unique flight routes
-                </div>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* ── Filter Configuration Card ── */}
-        <div className="crm-card p-4 space-y-4">
-          {/* Quick Date Presets */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-default)]">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mr-1">
-                Timeline:
-              </span>
-              {[
-                { id: 'all', label: 'All Active Candidates' },
-                { id: 'today', label: 'Today' },
-                { id: '7days', label: 'Last 7 Days' },
-                { id: '30days', label: 'Last 30 Days' },
-              ].map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => applyDatePreset(p.id as any)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    activeDatePreset === p.id
-                      ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-card)] border border-[var(--border-default)]'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
+                <li className="bg-[var(--bg-card)] col-span-2 sm:col-span-1">
+                  <div className="p-3.5 flex flex-col justify-between h-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Destinations
+                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-1">
+                      <span className="text-2xl font-black text-indigo-700 dark:text-indigo-400 tabular-nums">
+                        {stats.destinationCount}
+                      </span>
+                      <span className="text-xs text-[var(--text-muted)] font-medium">countries</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] font-medium mt-1">
+                      Cross-border linehaul
+                    </div>
+                  </div>
+                </li>
+              </ul>
             </div>
 
-            {(fromDate || toDate) && (
-              <button
-                type="button"
-                onClick={() => applyDatePreset('all')}
-                className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-rose-600 transition-colors cursor-pointer"
-              >
-                <RotateCcw size={12} />
-                <span>Reset to All Candidates</span>
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {/* Carrier Filter */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                Carrier / Co-Loader
-              </label>
-              <select
-                value={carrier}
-                onChange={(e) => setCarrier(e.target.value)}
-                className="crm-input w-full text-xs"
-              >
-                {CARRIER_OPTIONS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* From Date */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                From Date
-              </label>
-              <div className="flex items-center gap-1.5 crm-input">
-                <Calendar size={13} className="text-[var(--text-muted)] shrink-0" />
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => {
-                    setFromDate(e.target.value);
-                    setActiveDatePreset('all');
-                  }}
-                  className="w-full text-xs font-semibold text-[var(--text-primary)] bg-transparent outline-none cursor-pointer"
-                />
-              </div>
-            </div>
-
-            {/* To Date */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                To Date
-              </label>
-              <div className="flex items-center gap-1.5 crm-input">
-                <Calendar size={13} className="text-[var(--text-muted)] shrink-0" />
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => {
-                    setToDate(e.target.value);
-                    setActiveDatePreset('all');
-                  }}
-                  className="w-full text-xs font-semibold text-[var(--text-primary)] bg-transparent outline-none cursor-pointer"
-                />
-              </div>
-            </div>
-
-            {/* Status Filter */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                Status
-              </label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="crm-input w-full text-xs"
-              >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Search Input */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                Search
-              </label>
-              <div className="flex items-center gap-1.5 crm-input">
-                <Search size={13} className="text-[var(--text-muted)] shrink-0" />
-                <input
-                  type="text"
-                  placeholder="AWB, Receiver, City, Country..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full text-xs text-[var(--text-primary)] bg-transparent outline-none placeholder:text-[var(--text-muted)]"
-                />
-                {searchQuery && (
-                  <button onClick={() => setSearchQuery('')} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-                    <X size={12} />
+            {/* ── Metadata Settings Collapsible ── */}
+            {showSettings && (
+              <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl p-4 shadow-sm animate-in slide-in-from-top-2 duration-200">
+                <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-default)]">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal size={16} className="text-blue-700 dark:text-blue-400" />
+                    <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
+                      Manifest Sheet Metadata
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setShowSettings(false)}
+                    className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    Done
                   </button>
-                )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Manifest Number</label>
+                    <input
+                      type="text"
+                      value={manifestNo}
+                      onChange={(e) => setManifestNo(e.target.value)}
+                      className="crm-input w-full font-mono text-xs"
+                      placeholder="e.g. UNX-MAN-260921/1"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Manifest Date</label>
+                    <input
+                      type="text"
+                      value={manifestDate}
+                      onChange={(e) => setManifestDate(e.target.value)}
+                      className="crm-input w-full font-mono text-xs"
+                      placeholder="DD-MM-YYYY"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Issuer Company</label>
+                    <input
+                      type="text"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      className="crm-input w-full text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Dispatched By (Staff Name)</label>
+                    <input
+                      type="text"
+                      value={manifestStaffName}
+                      onChange={(e) => setManifestStaffName(e.target.value)}
+                      className="crm-input w-full text-xs"
+                      placeholder={user?.full_name || 'Ops Executive'}
+                    />
+                  </div>
+                  <div className="sm:col-span-2 md:col-span-4">
+                    <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Company Registered Hub Address</label>
+                    <input
+                      type="text"
+                      value={companyAddress}
+                      onChange={(e) => setCompanyAddress(e.target.value)}
+                      className="crm-input w-full text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── Filters & Search Console ── */}
+            <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* Timeline Presets */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mr-1">
+                    Timeline:
+                  </span>
+                  {(['all', 'today', '7days', '30days'] as const).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => applyDatePreset(preset)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        activeDatePreset === preset
+                          ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--border-default)] border border-[var(--border-default)]'
+                      }`}
+                    >
+                      {preset === 'all' && 'All Candidates'}
+                      {preset === 'today' && 'Today'}
+                      {preset === '7days' && 'Last 7 Days'}
+                      {preset === '30days' && 'Last 30 Days'}
+                    </button>
+                  ))}
+                </div>
+
+                {/* View Mode Toggle */}
+                <div className="flex items-center gap-1 p-1 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('both')}
+                    className={`px-2.5 py-1 rounded text-xs font-bold cursor-pointer transition-colors ${
+                      viewMode === 'both' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    All Panels
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('table')}
+                    className={`px-2.5 py-1 rounded text-xs font-bold cursor-pointer transition-colors ${
+                      viewMode === 'table' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    Selection Grid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('sheet')}
+                    className={`px-2.5 py-1 rounded text-xs font-bold cursor-pointer transition-colors ${
+                      viewMode === 'sheet' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    Official A4 Sheet
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-[var(--border-default)]">
+                {/* Search */}
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Search Consignment</label>
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="AWB, 3PL, consignee, country…"
+                      className="crm-input w-full pl-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Carrier */}
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Linehaul Carrier Partner</label>
+                  <select
+                    value={carrier}
+                    onChange={(e) => setCarrier(e.target.value)}
+                    className="crm-input w-full text-xs font-semibold"
+                  >
+                    {CARRIER_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Status Filter */}
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Logistics Status</label>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="crm-input w-full text-xs font-semibold"
+                  >
+                    {STATUS_OPTIONS.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Reset and Selection Summary */}
+                <div className="flex items-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="crm-btn-secondary !py-2 text-xs flex-1"
+                    title="Reset to all active candidate shipments"
+                  >
+                    <RotateCcw size={13} />
+                    <span>Reset Filters</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Editable Manifest Header Settings (Drawer/Accordion) */}
-        {showSettings && (
-          <div className="crm-card p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-black uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2">
-                <UserCheck size={15} className="text-blue-600" />
-                Manifest Header &amp; Sign-off Information
-              </h4>
-              <span className="text-[11px] text-[var(--text-muted)] italic">
-                * These values format the top header boxes on the printed/downloaded dispatch manifest.
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div>
-                <label className="font-bold text-[var(--text-secondary)] block mb-1">Manifest Number:</label>
-                <input
-                  type="text"
-                  value={manifestNo}
-                  onChange={(e) => setManifestNo(e.target.value)}
-                  className="crm-input w-full font-mono font-bold"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-[var(--text-secondary)] block mb-1">Manifest Date:</label>
-                <input
-                  type="text"
-                  value={manifestDate}
-                  onChange={(e) => setManifestDate(e.target.value)}
-                  className="crm-input w-full font-bold"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-[var(--text-secondary)] block mb-1">Company / Hub Name:</label>
-                <input
-                  type="text"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  className="crm-input w-full font-bold"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-[var(--text-secondary)] block mb-1">Dispatched By Staff:</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Arun Prakash / Ops Lead"
-                  value={manifestStaffName}
-                  onChange={(e) => setManifestStaffName(e.target.value)}
-                  className="crm-input w-full"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="font-bold text-[var(--text-secondary)] block mb-1 text-xs">Company / Hub Address:</label>
-              <input
-                type="text"
-                value={companyAddress}
-                onChange={(e) => setCompanyAddress(e.target.value)}
-                className="crm-input w-full text-xs"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* View Toggle Bar & Selection Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-default)] pb-2">
-          <div className="flex items-center gap-1 bg-[var(--bg-surface)] p-1 rounded-xl border border-[var(--border-default)]">
-            <button
-              type="button"
-              onClick={() => setViewMode('both')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'both' ? 'bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              Split View (Selection &amp; Sheet)
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'table' ? 'bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              Shipment Candidates ({shipments.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('sheet')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'sheet' ? 'bg-[var(--bg-card)] text-[var(--brand-primary)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              Official Sheet Preview
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSelectAll}
-              disabled={shipments.length === 0}
-              className="text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer disabled:opacity-40"
-            >
-              Select All
-            </button>
-            <span className="text-[var(--text-muted)] text-xs">·</span>
-            <button
-              type="button"
-              onClick={handleDeselectAll}
-              disabled={selectedIds.size === 0}
-              className="text-xs font-bold text-[var(--text-secondary)] hover:underline cursor-pointer disabled:opacity-40"
-            >
-              Deselect All
-            </button>
-            <span className="text-[var(--text-muted)] text-xs">·</span>
-            <button
-              type="button"
-              onClick={handleInvertSelect}
-              disabled={shipments.length === 0}
-              className="text-xs font-bold text-[var(--text-secondary)] hover:underline cursor-pointer disabled:opacity-40"
-            >
-              Invert
-            </button>
-          </div>
-        </div>
-
-        {/* Candidate Shipments Selector Table */}
-        {(viewMode === 'both' || viewMode === 'table') && (
-          <div className="crm-card overflow-hidden">
-            <div className="p-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between">
+            {/* ── Selection Action Strip ── */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl p-3 shadow-xs">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={selectedIds.size === shipments.length ? handleDeselectAll : handleSelectAll}
-                  className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] hover:text-[var(--brand-primary)] cursor-pointer"
+                  onClick={handleSelectAll}
+                  className="px-2.5 py-1 text-xs font-bold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
                 >
-                  {selectedIds.size === shipments.length && shipments.length > 0 ? (
-                    <CheckSquare size={16} className="text-[var(--brand-primary)]" />
-                  ) : (
-                    <Square size={16} className="text-[var(--text-muted)]" />
-                  )}
-                  <span>
-                    {selectedIds.size === shipments.length && shipments.length > 0
-                      ? `All ${shipments.length} Selected`
-                      : `${selectedIds.size} of ${shipments.length} Selected`}
-                  </span>
+                  Select All ({shipments.length})
                 </button>
-              </div>
-              <span className="text-xs text-[var(--text-muted)] font-medium">
-                Click any row to toggle inclusion in the dispatch manifest.
-              </span>
-            </div>
-
-            {loading ? (
-              <div className="py-12 text-center text-xs text-[var(--text-muted)] flex flex-col items-center justify-center gap-2">
-                <RefreshCw size={20} className="animate-spin text-[var(--brand-primary)]" />
-                <span>Loading dispatchable shipments…</span>
-              </div>
-            ) : shipments.length === 0 ? (
-              <div className="py-14 text-center text-xs text-[var(--text-muted)] flex flex-col items-center justify-center gap-2">
-                <Package size={28} className="text-[var(--text-muted)] opacity-60" />
-                <span className="font-bold text-sm text-[var(--text-primary)]">No shipments found for criteria</span>
-                <span className="max-w-md">
-                  Try switching the timeline filter to &ldquo;All Active Candidates&rdquo; or clearing the search query to view all available inventory.
-                </span>
+                <span className="text-[var(--text-muted)]">|</span>
                 <button
                   type="button"
-                  onClick={() => applyDatePreset('all')}
-                  className="crm-btn-secondary !text-xs mt-2"
+                  onClick={handleDeselectAll}
+                  className="px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] rounded-lg transition-colors cursor-pointer"
                 >
-                  Reset Timeline to All Candidates
+                  Deselect All
+                </button>
+                <span className="text-[var(--text-muted)]">|</span>
+                <button
+                  type="button"
+                  onClick={handleInvertSelection}
+                  className="px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] rounded-lg transition-colors cursor-pointer"
+                >
+                  Invert Selection
                 </button>
               </div>
-            ) : (
-              <div className="overflow-x-auto max-h-[420px]">
+
+              <div className="text-xs font-bold text-[var(--text-secondary)]">
+                <span className="text-emerald-700 dark:text-emerald-400 font-mono">{selectedShipments.length}</span> of{' '}
+                <span className="font-mono">{shipments.length}</span> shipments targeted for manifest
+              </div>
+            </div>
+
+            {/* ── Candidate Shipments Grid ── */}
+            {(viewMode === 'both' || viewMode === 'table') && (
+              <div className="crm-card overflow-hidden">
+                <div className="p-4 border-b border-[var(--border-default)] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Package size={16} className="text-blue-700 dark:text-blue-400" />
+                    <h3 className="font-bold text-sm text-[var(--text-primary)]">
+                      Dispatchable Candidate Shipments
+                    </h3>
+                  </div>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    Click any row or checkbox to include in this manifest batch
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th className="w-10 text-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedShipments.length === shipments.length && shipments.length > 0}
+                            onChange={(e) => {
+                              if (e.target.checked) handleSelectAll();
+                              else handleDeselectAll();
+                            }}
+                            className="rounded cursor-pointer accent-[var(--brand-primary)] size-4"
+                          />
+                        </th>
+                        <th className="w-12 text-center">#</th>
+                        <th>AWB / Tracking #</th>
+                        <th>Consignee</th>
+                        <th>Destination</th>
+                        <th>Country</th>
+                        <th>Service</th>
+                        <th className="text-right">Actual Wt</th>
+                        <th className="text-center">Dims (cm)</th>
+                        <th className="text-right">Chg Wt</th>
+                        <th className="text-right">Freight (INR)</th>
+                        <th>Logistics Stage</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {loading ? (
+                        <tr>
+                          <td colSpan={12} className="text-center py-12 text-[var(--text-muted)]">
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <RefreshCw size={22} className="animate-spin text-blue-700" />
+                              <span className="text-xs font-bold">Scanning candidate consignments…</span>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : shipments.length === 0 ? (
+                        <tr>
+                          <td colSpan={12} className="text-center py-12 text-[var(--text-muted)]">
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <AlertCircle size={24} className="text-[var(--text-muted)]" />
+                              <span className="text-xs font-bold">No candidate shipments found matching the selected filters.</span>
+                              <button
+                                type="button"
+                                onClick={handleResetFilters}
+                                className="text-xs text-blue-700 dark:text-blue-400 font-bold hover:underline mt-1"
+                              >
+                                Clear all filters to view all active shipments
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : (
+                        shipments.map((s, idx) => {
+                          const isSelected = selectedIds.has(s.id);
+                          return (
+                            <tr
+                              key={s.id}
+                              onClick={() => handleToggleSelect(s.id)}
+                              className={`cursor-pointer transition-colors ${
+                                isSelected ? 'bg-blue-50/50 dark:bg-blue-950/20 font-medium' : 'hover:bg-[var(--bg-surface)]'
+                              }`}
+                            >
+                              <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => handleToggleSelect(s.id)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="rounded cursor-pointer accent-[var(--brand-primary)] size-4"
+                                />
+                              </td>
+                              <td className="text-center text-[var(--text-muted)] font-semibold">{idx + 1}</td>
+                              <td>
+                                <div className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                                  {s.awb}
+                                </div>
+                                {s.carrier_awb && (
+                                  <div className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-bold mt-0.5">
+                                    <span className="bg-indigo-50 dark:bg-indigo-950/60 px-1 py-0.2 rounded border border-indigo-200 dark:border-indigo-800 text-[10px]">
+                                      3PL: {s.carrier_awb}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleCopyAwb(s.carrier_awb!);
+                                      }}
+                                      className="text-[var(--text-muted)] hover:text-indigo-600 p-0.5"
+                                      title="Copy 3PL tracking number"
+                                    >
+                                      {copiedId === s.carrier_awb ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="font-semibold text-[var(--text-primary)] truncate max-w-[160px]">
+                                {s.consignee}
+                              </td>
+                              <td className="text-[var(--text-secondary)] truncate max-w-[140px]">
+                                {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
+                              </td>
+                              <td className="text-center">
+                                <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+                                  {s.destination}
+                                </span>
+                              </td>
+                              <td className="font-medium text-[var(--text-secondary)]">{s.service}</td>
+                              <td className="text-right font-medium text-[var(--text-primary)] tabular-nums font-mono">
+                                {s.actual_weight.toFixed(3)}
+                              </td>
+                              <td className="text-center font-mono text-[11px] text-[var(--text-muted)]">
+                                {s.length && s.width && s.height ? `[${s.length}x${s.width}x${s.height}]` : '—'}
+                              </td>
+                              <td className="text-right font-bold text-[var(--text-primary)] tabular-nums font-mono">
+                                {s.chargeable_weight.toFixed(3)}
+                              </td>
+                              <td className="text-right font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                ₹{(s.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              </td>
+                              <td>
+                                <span className="badge badge-gray !text-[10px] font-bold uppercase">
+                                  {s.status.replace(/_/g, ' ')}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════ */}
+        {/* VIEW 2: MANIFEST ARCHIVE & HISTORY                             */}
+        {/* ══════════════════════════════════════════════════════════════ */}
+        {manifestTab === 'history' && (
+          <div className="space-y-4">
+            {/* History Filter Bar */}
+            <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Search Manifest #</label>
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
+                    <input
+                      type="text"
+                      value={historySearch}
+                      onChange={(e) => setHistorySearch(e.target.value)}
+                      placeholder="e.g. UNX-MAN…"
+                      className="crm-input w-full pl-8 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Carrier Partner</label>
+                  <select
+                    value={historyCarrier}
+                    onChange={(e) => setHistoryCarrier(e.target.value)}
+                    className="crm-input w-full text-xs font-semibold"
+                  >
+                    {CARRIER_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">Manifest Status</label>
+                  <select
+                    value={historyStatus}
+                    onChange={(e) => setHistoryStatus(e.target.value)}
+                    className="crm-input w-full text-xs font-semibold"
+                  >
+                    <option value="ALL">All Manifest Statuses</option>
+                    <option value="dispatched">Dispatched to Linehaul</option>
+                    <option value="generated">Generated (Draft / Ready)</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-end gap-2">
+                <button
+                  type="button"
+                  onClick={fetchHistory}
+                  disabled={historyLoading}
+                  className="crm-btn-secondary !py-2 text-xs"
+                >
+                  <RefreshCw size={13} className={historyLoading ? 'animate-spin' : ''} />
+                  <span>Refresh Archive</span>
+                </button>
+              </div>
+            </div>
+
+            {/* History Table */}
+            <div className="crm-card overflow-hidden">
+              <div className="p-4 border-b border-[var(--border-default)] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Layers size={16} className="text-blue-700 dark:text-blue-400" />
+                  <h3 className="font-bold text-sm text-[var(--text-primary)]">
+                    Historical Dispatched Manifests
+                  </h3>
+                </div>
+                <span className="text-xs text-[var(--text-muted)] font-mono">
+                  {historyList.length} total manifest records found
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
                 <table className="data-table">
-                  <thead className="sticky top-0 z-10">
+                  <thead>
                     <tr>
-                      <th className="w-10 text-center"></th>
-                      <th className="w-12 text-center">#</th>
-                      <th className="min-w-[140px]">AWB / Booking No</th>
-                      <th className="min-w-[150px]">Consignee</th>
-                      <th className="min-w-[140px]">City &amp; Postal</th>
-                      <th className="w-24 text-center">Destination</th>
-                      <th className="min-w-[120px]">Service / Carrier</th>
-                      <th className="w-24 text-right">Actual Wt</th>
-                      <th className="w-28 text-center">Dimensions</th>
-                      <th className="w-24 text-right">Chg Wt (kg)</th>
-                      <th className="w-24 text-right">Amount (₹)</th>
-                      <th className="w-28 text-center">Status</th>
+                      <th>Manifest Number</th>
+                      <th>Carrier / Partner</th>
+                      <th>Hub Origin</th>
+                      <th>Dispatch Date</th>
+                      <th className="text-center">Parcels</th>
+                      <th className="text-right">Chargeable Wt</th>
+                      <th className="text-right">Total Value</th>
+                      <th>Status</th>
+                      <th>Dispatched By</th>
+                      <th className="text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {shipments.map((s, idx) => {
-                      const isSelected = selectedIds.has(s.id);
-                      return (
-                        <tr
-                          key={s.id}
-                          onClick={() => handleToggleSelect(s.id)}
-                          className={`cursor-pointer transition-colors select-none ${
-                            isSelected
-                              ? 'bg-blue-50/70 dark:bg-blue-950/30 font-medium'
-                              : 'hover:bg-[var(--bg-surface)]/60'
-                          }`}
-                        >
-                          <td
-                            className="text-center w-10"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleSelect(s.id);
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => handleToggleSelect(s.id)}
-                              onClick={(e) => e.stopPropagation()}
-                              className="rounded cursor-pointer accent-[var(--brand-primary)] size-4"
-                            />
+                    {historyLoading ? (
+                      <tr>
+                        <td colSpan={10} className="text-center py-12 text-[var(--text-muted)]">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <RefreshCw size={22} className="animate-spin text-blue-700" />
+                            <span className="text-xs font-bold">Loading manifest archives…</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : historyList.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="text-center py-12 text-[var(--text-muted)]">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <History size={26} className="text-[var(--text-muted)]" />
+                            <span className="text-xs font-bold">No dispatched manifests found in this archive.</span>
+                            <span className="text-[11px] text-[var(--text-muted)]">
+                              Generate and dispatch a manifest batch from the "Create & Dispatch Manifest" tab to record it permanently.
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      historyList.map((m) => (
+                        <tr key={m.id} className="hover:bg-[var(--bg-surface)] transition-colors">
+                          <td className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                            {m.manifest_no}
                           </td>
-                          <td className="text-center text-[var(--text-muted)] font-semibold">{idx + 1}</td>
                           <td>
-                            <div className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                              {s.awb}
+                            <div className="font-bold text-xs text-[var(--text-primary)]">{m.carrier_code}</div>
+                          </td>
+                          <td className="text-xs text-[var(--text-secondary)] font-medium">
+                            {m.hub_name || 'Main Gateway'}
+                          </td>
+                          <td className="text-xs text-[var(--text-muted)] font-mono">
+                            {m.dispatch_date ? new Date(m.dispatch_date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : (m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '—')}
+                          </td>
+                          <td className="text-center font-bold text-xs tabular-nums">
+                            {m.total_shipments} <span className="text-[10px] text-[var(--text-muted)] font-normal">({m.total_pcs} pcs)</span>
+                          </td>
+                          <td className="text-right font-mono font-bold text-xs tabular-nums">
+                            {m.total_weight.toFixed(2)} kg
+                          </td>
+                          <td className="text-right font-bold text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            ₹{m.total_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                          </td>
+                          <td>
+                            <span className={`badge ${m.status === 'dispatched' ? 'badge-blue' : 'badge-amber'} !text-[10px] font-bold uppercase`}>
+                              {m.status}
+                            </span>
+                          </td>
+                          <td className="text-xs text-[var(--text-muted)]">
+                            {m.created_by || 'Operations'}
+                          </td>
+                          <td className="text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenHistoryDetail(m.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--border-default)] text-[var(--text-primary)] text-xs font-semibold border border-[var(--border-default)] transition-colors cursor-pointer"
+                                title="View consignments in this manifest"
+                              >
+                                <Eye size={12} />
+                                <span>Consignments</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadHistoryPdf(m.id, m.manifest_no)}
+                                disabled={downloadingHistoryId === m.id}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer disabled:opacity-50"
+                                title="Re-download generated PDF"
+                              >
+                                <FileDown size={12} className={downloadingHistoryId === m.id ? 'animate-bounce' : ''} />
+                                <span>PDF</span>
+                              </button>
                             </div>
-                            {s.carrier_awb && s.carrier_awb !== s.awb && (
-                              <div className="text-[10px] text-[var(--text-muted)] font-mono">
-                                3PL: {s.carrier_awb}
-                              </div>
-                            )}
-                          </td>
-                          <td className="font-semibold text-[var(--text-primary)] truncate max-w-[160px]">
-                            {s.consignee}
-                          </td>
-                          <td className="text-[var(--text-secondary)] truncate max-w-[140px]">
-                            {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
-                          </td>
-                          <td className="text-center">
-                            <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
-                              {s.destination}
-                            </span>
-                          </td>
-                          <td className="font-medium text-[var(--text-secondary)]">{s.service}</td>
-                          <td className="text-right font-medium text-[var(--text-primary)] tabular-nums font-mono">
-                            {s.actual_weight.toFixed(3)}
-                          </td>
-                          <td className="text-center font-mono text-[11px] text-[var(--text-muted)]">
-                            {s.length && s.width && s.height ? `[${s.length}x${s.width}x${s.height}]` : '—'}
-                          </td>
-                          <td className="text-right font-bold text-[var(--text-primary)] tabular-nums font-mono">
-                            {s.chargeable_weight.toFixed(3)}
-                          </td>
-                          <td className="text-right font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                            ₹{(s.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="text-center">
-                            <span className="badge badge-green !text-[10px] uppercase font-bold">
-                              {s.status.replace(/_/g, ' ')}
-                            </span>
                           </td>
                         </tr>
-                      );
-                    })}
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
-            )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* ══════════════════════════════════════════════════════════════
-          OFFICIAL DISPATCH MANIFEST SHEET (PIXEL-PERFECT SPECIFICATION)
-      ══════════════════════════════════════════════════════════════ */}
-      {(viewMode === 'both' || viewMode === 'sheet') && (
+      {/* ══════════════════════════════════════════════════════════════ */}
+      {/* HISTORICAL MANIFEST DETAIL MODAL                               */}
+      {/* ══════════════════════════════════════════════════════════════ */}
+      {selectedHistoryManifest && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="p-4 border-b border-[var(--border-default)] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-700 dark:text-blue-400">
+                  <FileSpreadsheet size={18} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-[var(--text-primary)] font-mono">
+                    Manifest #{selectedHistoryManifest.manifest_no}
+                  </h3>
+                  <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-2 mt-0.5">
+                    <span>Carrier: <b>{selectedHistoryManifest.carrier_code}</b></span>
+                    <span>•</span>
+                    <span>Hub: <b>{selectedHistoryManifest.hub_name || 'Main Hub'}</b></span>
+                    <span>•</span>
+                    <span>Status: <b className="uppercase">{selectedHistoryManifest.status}</b></span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedHistoryManifest(null)}
+                className="p-1.5 hover:bg-[var(--bg-surface)] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal KPI Strip */}
+            <div className="grid grid-cols-4 gap-px bg-[var(--border-default)] border-b border-[var(--border-default)]">
+              <div className="p-3 bg-[var(--bg-surface)] text-center">
+                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Consignments</div>
+                <div className="text-base font-black text-[var(--text-primary)] mt-0.5">
+                  {selectedHistoryManifest.total_shipments}
+                </div>
+              </div>
+              <div className="p-3 bg-[var(--bg-surface)] text-center">
+                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Packages / Pcs</div>
+                <div className="text-base font-black text-blue-700 dark:text-blue-400 mt-0.5">
+                  {selectedHistoryManifest.total_pcs}
+                </div>
+              </div>
+              <div className="p-3 bg-[var(--bg-surface)] text-center">
+                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Chargeable Weight</div>
+                <div className="text-base font-black text-amber-700 dark:text-amber-400 mt-0.5 font-mono">
+                  {selectedHistoryManifest.total_weight.toFixed(2)} kg
+                </div>
+              </div>
+              <div className="p-3 bg-[var(--bg-surface)] text-center">
+                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Freight Value</div>
+                <div className="text-base font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  ₹{selectedHistoryManifest.total_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Consignments Table */}
+            <div className="overflow-y-auto flex-1 p-4">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="w-10 text-center">#</th>
+                    <th>Master AWB</th>
+                    <th>3PL Tracking AWB</th>
+                    <th>Consignee</th>
+                    <th>Destination</th>
+                    <th>Service</th>
+                    <th className="text-right">Weight (kg)</th>
+                    <th className="text-right">Freight (INR)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedHistoryManifest.items.map((it, idx) => (
+                    <tr key={it.id} className="hover:bg-[var(--bg-surface)] transition-colors">
+                      <td className="text-center text-[var(--text-muted)] font-semibold">{idx + 1}</td>
+                      <td className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                        {it.awb_number}
+                      </td>
+                      <td>
+                        {it.carrier_awb ? (
+                          <div className="flex items-center gap-1 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400">
+                            <span>{it.carrier_awb}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyAwb(it.carrier_awb!)}
+                              className="text-[var(--text-muted)] hover:text-indigo-600 p-0.5 cursor-pointer"
+                              title="Copy 3PL tracking number"
+                            >
+                              {copiedId === it.carrier_awb ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-[var(--text-muted)] font-mono">Direct Linehaul</span>
+                        )}
+                      </td>
+                      <td className="font-semibold text-xs text-[var(--text-primary)]">{it.consignee_name}</td>
+                      <td>
+                        <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+                          {it.destination_country}
+                        </span>
+                      </td>
+                      <td className="text-xs text-[var(--text-secondary)]">{it.service || 'Air Express'}</td>
+                      <td className="text-right font-mono font-bold text-xs tabular-nums">
+                        {it.chargeable_weight.toFixed(3)}
+                      </td>
+                      <td className="text-right font-bold text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        ₹{(it.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-[var(--border-default)] flex items-center justify-between bg-[var(--bg-surface)]/40">
+              <div className="text-xs text-[var(--text-muted)]">
+                Dispatched by: <b>{selectedHistoryManifest.created_by || 'Operations Hub Manager'}</b>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedHistoryManifest(null)}
+                  className="crm-btn-secondary text-xs"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadHistoryPdf(selectedHistoryManifest.id, selectedHistoryManifest.manifest_no)}
+                  className="crm-btn-primary text-xs"
+                >
+                  <Download size={13} />
+                  <span>Download Official PDF</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════ */}
+      {/* OFFICIAL DISPATCH MANIFEST A4 PRINT SHEET (Print & View)       */}
+      {/* ══════════════════════════════════════════════════════════════ */}
+      {manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet') && (
         <div
           id="uniex-dispatch-manifest-sheet"
-          className="bg-white border-2 border-black rounded-xs p-6 shadow-md max-w-[1050px] mx-auto text-black font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
-          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+          className="bg-white text-black p-8 rounded-xl border border-gray-200 shadow-lg print:shadow-none print:border-none print:p-0 max-w-[1050px] mx-auto font-sans text-xs w-full"
         >
-          {/* 1. Centered Title Banner */}
-          <div className="border border-black py-1 px-4 text-center font-black text-sm tracking-wider uppercase bg-white">
-            DISPATCH MANIFEST
-          </div>
-
-          {/* 2. Top Header Box (Org info on Left | Manifest Meta on Right) */}
-          <div className="border-x border-b border-black grid grid-cols-[1fr_240px] p-2 gap-4 items-start">
-            {/* Left Header */}
+          {/* Header Grid */}
+          <div className="flex items-start justify-between border-b-2 border-black pb-4 mb-4">
             <div>
-              <h2 className="text-xl font-black uppercase tracking-tight leading-tight">{companyName}</h2>
-              <p className="text-[11px] font-semibold text-slate-800 mt-1 max-w-[440px] leading-tight">
+              <div className="text-2xl font-black tracking-tight text-blue-900 font-sans">
+                {companyName}
+              </div>
+              <div className="text-[10px] text-gray-600 max-w-sm mt-1 leading-tight font-medium">
                 {companyAddress}
-              </p>
+              </div>
+              <div className="text-[10px] text-gray-700 mt-1 font-semibold">
+                Tel: +91 98400 12345 / +91 44 2250 1234 • Email: ops@uniex.in
+              </div>
             </div>
 
-            {/* Right Meta Info Box */}
-            <div className="border-l border-black pl-3 text-xs space-y-1">
-              <div className="grid grid-cols-[95px_1fr] items-center">
-                <span className="font-black uppercase tracking-tight text-[11px]">MANIFEST NO :</span>
-                <span className="font-bold font-mono text-xs">{manifestNo}</span>
+            <div className="text-right">
+              <div className="text-base font-black tracking-wider uppercase bg-black text-white px-3 py-1 rounded inline-block">
+                CARRIER DISPATCH MANIFEST
               </div>
-              <div className="grid grid-cols-[95px_1fr] items-center">
-                <span className="font-black uppercase tracking-tight text-[11px]">DATE :</span>
-                <span className="font-semibold text-xs">{manifestDate}</span>
+              <div className="mt-2 text-xs font-mono font-bold">
+                Manifest No: <span className="text-blue-900 font-extrabold">{manifestNo}</span>
               </div>
-              <div className="grid grid-cols-[95px_1fr] items-center">
-                <span className="font-black uppercase tracking-tight text-[11px]">CUSTOMER :</span>
-                <span className="font-bold text-xs uppercase">
-                  {carrier === 'ALL' ? 'MIXED / CARRIER' : carrier}
-                </span>
+              <div className="text-xs font-bold text-gray-700">Date: {manifestDate}</div>
+              <div className="text-xs font-bold text-gray-700">
+                Carrier: <span className="font-extrabold">{carrier === 'ALL' ? 'UNIVERSAL / CO-LOADER' : carrier}</span>
               </div>
             </div>
           </div>
 
-          {/* 3. Main Manifest 10-Column Table */}
-          <table className="w-full border-collapse border-x border-b border-black text-[11px] leading-tight">
+          {/* Consignments Sheet Table */}
+          <table className="w-full border-collapse border border-black text-[10px] mb-4">
             <thead>
-              <tr className="border-b border-black bg-slate-100 font-bold text-center text-[10px]">
-                <th className="border-r border-black p-1.5 w-[30px]">
-                  Sr.<br />No.
-                </th>
-                <th className="border-r border-black p-1.5 w-[95px]">
-                  AWB No
-                </th>
-                <th className="border-r border-black p-1.5 min-w-[120px] text-left">
-                  Consignee
-                </th>
-                <th className="border-r border-black p-1.5 min-w-[110px]">
-                  City<br />Postal Code
-                </th>
-                <th className="border-r border-black p-1.5 w-[65px]">
-                  Destination
-                </th>
-                <th className="border-r border-black p-1.5 min-w-[100px]">
-                  Service
-                </th>
-                <th className="border-r border-black p-1.5 min-w-[110px]">
-                  Act. Weight &amp;<br />Dimensions
-                </th>
-                <th className="border-r border-black p-1.5 w-[35px]">
-                  Pcs
-                </th>
-                <th className="border-r border-black p-1.5 w-[65px] text-right">
-                  Weight
-                </th>
-                <th className="p-1.5 w-[80px] text-right">
-                  Amount (₹)
-                </th>
+              <tr className="bg-gray-100 text-black border-b border-black font-bold uppercase tracking-wider">
+                <th className="border border-black p-1 text-center w-8">#</th>
+                <th className="border border-black p-1 text-left">Master AWB</th>
+                <th className="border border-black p-1 text-left">Consignee Name & Destination</th>
+                <th className="border border-black p-1 text-center w-12">Country</th>
+                <th className="border border-black p-1 text-left">Service</th>
+                <th className="border border-black p-1 text-right w-14">Act Wt</th>
+                <th className="border border-black p-1 text-right w-14">Chg Wt</th>
+                <th className="border border-black p-1 text-center w-8">Pcs</th>
+                <th className="border border-black p-1 text-right w-16">Freight</th>
+                <th className="border border-black p-1 text-center w-24">Sign / Stamp</th>
               </tr>
             </thead>
             <tbody>
               {selectedShipments.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="p-6 text-center text-slate-500 italic">
-                    No shipments selected for this manifest. Select candidate shipments from above.
+                  <td colSpan={10} className="border border-black p-4 text-center text-gray-500 font-semibold">
+                    No shipments currently selected for this manifest batch. Toggle checkboxes in the grid above.
                   </td>
                 </tr>
               ) : (
-                selectedShipments.map((row, idx) => {
-                  const dimsStr =
-                    row.length && row.width && row.height
-                      ? `[${row.length}x${row.width}x${row.height}]`
-                      : '';
-                  const cityPostal =
-                    row.city && row.postal_code
-                      ? `${row.city}-${row.postal_code}`.toUpperCase()
-                      : (row.city || row.postal_code || '-').toUpperCase();
-
-                  return (
-                    <tr key={`manifest-row-${row.id}`} className="border-b border-black/60">
-                      <td className="border-r border-black/60 p-1 text-center font-bold">
-                        {idx + 1}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-center font-mono font-bold">
-                        {row.awb}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-left font-semibold uppercase truncate max-w-[140px]">
-                        {row.consignee}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-center font-medium uppercase truncate max-w-[120px]">
-                        {cityPostal}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-center font-bold uppercase">
-                        {row.destination}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-center font-semibold uppercase">
-                        {row.service}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-center font-medium">
-                        {row.actual_weight.toFixed(3)} {dimsStr}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-center font-bold">
-                        {row.pcs || 1}
-                      </td>
-                      <td className="border-r border-black/60 p-1 text-right font-bold">
-                        {row.chargeable_weight.toFixed(3)}
-                      </td>
-                      <td className="p-1 text-right font-bold">
-                        ₹{(row.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  );
-                })
+                selectedShipments.map((s, idx) => (
+                  <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50">
+                    <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
+                    <td className="border border-black p-1 font-mono font-bold text-blue-900">
+                      <div>{s.awb}</div>
+                      {s.carrier_awb && s.carrier_awb !== s.awb && (
+                        <div className="text-[9px] text-gray-600 font-mono">3PL: {s.carrier_awb}</div>
+                      )}
+                    </td>
+                    <td className="border border-black p-1">
+                      <div className="font-bold">{s.consignee}</div>
+                      <div className="text-[9px] text-gray-600">{s.city} {s.postal_code}</div>
+                    </td>
+                    <td className="border border-black p-1 text-center font-bold">{s.destination}</td>
+                    <td className="border border-black p-1 font-medium">{s.service}</td>
+                    <td className="border border-black p-1 text-right font-mono tabular-nums">{s.actual_weight.toFixed(3)}</td>
+                    <td className="border border-black p-1 text-right font-mono font-bold tabular-nums">{s.chargeable_weight.toFixed(3)}</td>
+                    <td className="border border-black p-1 text-center font-bold tabular-nums">{s.pcs}</td>
+                    <td className="border border-black p-1 text-right font-mono tabular-nums">
+                      ₹{(s.amount || 0).toFixed(2)}
+                    </td>
+                    <td className="border border-black p-1 text-center text-[9px] text-gray-400">
+                      ____________
+                    </td>
+                  </tr>
+                ))
               )}
-
-              {/* Total Footer Row */}
-              <tr className="font-black border-t-2 border-black bg-slate-50">
-                <td colSpan={7} className="border-r border-black p-1.5 text-right uppercase tracking-wider text-xs">
-                  Total
-                </td>
-                <td className="border-r border-black p-1.5 text-center text-xs">
-                  {stats.totalPcs}
-                </td>
-                <td className="border-r border-black p-1.5 text-right text-xs">
-                  {stats.totalWeight.toFixed(3)}
-                </td>
-                <td className="p-1.5 text-right text-xs">
-                  ₹{stats.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </td>
-              </tr>
             </tbody>
+            <tfoot>
+              <tr className="bg-gray-200 text-black font-extrabold border-t-2 border-black">
+                <td colSpan={5} className="border border-black p-1 text-right uppercase tracking-wider">
+                  Consolidated Totals ({selectedShipments.length} consignments):
+                </td>
+                <td className="border border-black p-1 text-right font-mono tabular-nums">
+                  {stats.totalActualWeight.toFixed(3)}
+                </td>
+                <td className="border border-black p-1 text-right font-mono tabular-nums text-blue-950">
+                  {stats.totalChargeableWeight.toFixed(3)}
+                </td>
+                <td className="border border-black p-1 text-center tabular-nums">{stats.totalPcs}</td>
+                <td className="border border-black p-1 text-right font-mono tabular-nums">
+                  ₹{stats.totalAmount.toFixed(2)}
+                </td>
+                <td className="border border-black p-1"></td>
+              </tr>
+            </tfoot>
           </table>
 
-          {/* 4. Verification & Dual Sign-off Blocks */}
-          <div className="border-x border-b border-black grid grid-cols-2 mt-0">
-            <div className="border-r border-black p-2 flex flex-col justify-between h-20">
-              <span className="font-black text-[11px] uppercase tracking-wider">MANIFEST BY</span>
-              <span className="text-[9px] text-slate-500 border-t border-dashed border-slate-400 pt-0.5">
-                Signature / Stamp / Date
+          {/* Handover Declarations & Signatures */}
+          <div className="mt-8 pt-4 border-t border-black grid grid-cols-2 gap-8 text-[11px]">
+            <div>
+              <div className="font-bold text-gray-800 uppercase tracking-wider mb-1">
+                Dispatching Logistics Hub Associate
+              </div>
+              <p className="text-[10px] text-gray-600 mb-6">
+                I hereby certify that the above mentioned consignments have been inspected, weighed, scale-verified, and handed over in secure condition.
+              </p>
+              <div className="border-t border-black w-48 pt-1 font-bold">
+                Authorized Signature
+              </div>
+              <span className="text-[10px] text-gray-600">
+                UniEx Logistics Operations
               </span>
             </div>
-            <div className="p-2 flex flex-col justify-between h-20">
-              <span className="font-black text-[11px] uppercase tracking-wider">CHECKED BY</span>
-              <span className="text-[9px] text-slate-500 border-t border-dashed border-slate-400 pt-0.5">
+
+            <div className="text-right">
+              <div className="font-bold text-gray-800 uppercase tracking-wider mb-1">
+                Receiving Carrier / Co-Loader Agent
+              </div>
+              <p className="text-[10px] text-gray-600 mb-6">
+                Received the above mentioned {stats.count} shipment(s) totaling {stats.totalPcs} piece(s) and {stats.totalChargeableWeight.toFixed(2)} kg in intact, sound, and sealed condition.
+              </p>
+              <div className="border-t border-black w-48 ml-auto pt-1 font-bold">
+                Receiver Signature
+              </div>
+              <span className="text-[10px] text-gray-600">
                 Carrier Sign / Stamp / Date
               </span>
             </div>

@@ -580,6 +580,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
         const match =
           (s.booking_number || '').toLowerCase().includes(q) ||
           (s.awb_number || '').toLowerCase().includes(q) ||
+          (s.carrier_awb || '').toLowerCase().includes(q) ||
           (s.sender_name || '').toLowerCase().includes(q) ||
           (s.receiver_name || '').toLowerCase().includes(q) ||
           (s.sender_city || '').toLowerCase().includes(q) ||
@@ -1497,6 +1498,24 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                             )}
                           </button>
                         </div>
+                        {s.carrier_awb && (
+                          <div className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-medium mt-0.5">
+                            <span className="bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold">
+                              3PL: {s.carrier_awb}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopyAwb(s.carrier_awb!);
+                              }}
+                              className="text-[var(--text-muted)] hover:text-indigo-600 cursor-pointer"
+                              title="Copy 3PL tracking number"
+                            >
+                              {copiedId === s.carrier_awb ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                            </button>
+                          </div>
+                        )}
                       </td>
 
                       {/* Customer / Shipper */}

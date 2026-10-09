@@ -12,7 +12,11 @@ export declare const carrierApi: {
         service_code?: string;
         idempotency_key?: string;
     }) => Promise<CarrierAllocateResponse>;
-    createShipment: (shipmentId: number, idempotencyKey?: string) => Promise<CarrierCreateShipmentResponse>;
+    createShipment: (shipmentId: number, data?: string | {
+        carrier_code?: string;
+        service_code?: string;
+        idempotency_key?: string;
+    }) => Promise<CarrierCreateShipmentResponse>;
     getLabel: (shipmentId: number, format?: string) => Promise<CarrierLabelResponse>;
     syncTracking: (shipmentId: number) => Promise<CarrierTrackingSyncResponse>;
     getTrackingStatus: (shipmentId: number) => Promise<CarrierShipmentTrackingStatus>;
