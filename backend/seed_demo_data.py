@@ -26,13 +26,17 @@ from app.core.security import get_password_hash
 from app.core.rbac import ensure_rbac_seeded
 import app.models
 
-from app.models.tenant import Tenant
+from app.models.tenant import Tenant, TenantDomain
 from app.models.hub import Hub
 from app.models.user import User
 from app.models.address import Address
 from app.models.kyc import KYCDocument
 from app.models.shipment import Shipment
+from app.models.carrier import CarrierShipment
 from app.models.tracking import TrackingEvent
+from seed_tenant_domains import PRODUCTION_DOMAINS
+from seed_delivery_partners import seed_dhl, seed_atlantic, seed_derived_partners
+from import_rate_cards import run_from_seed
 from app.models.cash import CashTransaction
 from app.models.delivery import ProofOfDelivery, NonDeliveryReport
 from app.models.wallet import WalletAccount, WalletTransaction
@@ -255,8 +259,8 @@ def seed_database():
 
         ensure_rbac_seeded(db)
 
-        # 1. Ensure Tenant 1
-        print("\n[1] Seeding Organization Tenant...")
+        # 1. Ensure Tenant 1 & Production Host Domains
+        print("\n[1] Seeding Organization Tenant & Domains...")
         tenant = db.query(Tenant).filter(Tenant.id == 1).first()
         if not tenant:
             tenant = Tenant(
@@ -272,6 +276,18 @@ def seed_database():
             db.add(tenant)
             db.commit()
             print("   + Created Tenant: UniEx International (ID: 1)")
+
+        for dom in PRODUCTION_DOMAINS + ["dropwing.local", "localhost", "127.0.0.1"]:
+            if not db.query(TenantDomain).filter(TenantDomain.domain == dom).first():
+                db.add(TenantDomain(
+                    tenant_id=1,
+                    domain=dom,
+                    is_primary=(dom == "uniex.santhoshv.xyz"),
+                    is_verified=True,
+                    ssl_status="active",
+                ))
+        db.commit()
+        print(f"   + Seeded Tenant Domains for production & local hosts.")
 
         # 2. Seed Hubs
         print("\n[2] Seeding Multi-City Logistics Hubs...")
@@ -309,6 +325,22 @@ def seed_database():
                 hub.is_active = hd["is_active"]
         db.commit()
         print("   + 4 Hubs synchronized (Chennai, Bengaluru, Mumbai, Hyderabad).")
+
+        # 2b. Seed Delivery Partners & Lane Rates
+        print("\n[2b] Seeding Delivery Partners & Rate Cards...")
+        try:
+            seed_dhl(db)
+            seed_atlantic(db)
+            seed_derived_partners(db)
+            print("   + Seeded Delivery Partners (DHL, Atlantic, UPS, Aramex).")
+        except Exception as e:
+            print(f"   ! Delivery partners warning: {e}")
+
+        try:
+            run_from_seed()
+            print("   + Seeded Destination Lanes and Lane Rates from JSON.")
+        except Exception as e:
+            print(f"   ! Lane rates warning: {e}")
 
         # 3. Seed Staff & Pickup Executives
         print("\n[3] Seeding Staff & Pickup Executives...")
@@ -485,12 +517,21 @@ def seed_database():
                 assigned_rider_id = chennai_rider2.id if i % 2 == 0 else chennai_rider.id
                 assigned_at = datetime.datetime.utcnow() - datetime.timedelta(days=random.randint(1, 10))
 
+            # Carrier 3PL AWB for vendor allocated and subsequent lifecycle stages
+            carrier_awb = None
+            if target_status in ["vendor_allocated", "dispatched", "in_transit", "customs_cleared", "out_for_delivery", "delivered"]:
+                if dest["courier"] == "Atlantic":
+                    carrier_awb = f"9221380{220 + i}"
+                else:
+                    carrier_awb = f"{dest['courier'][:3].upper()}{8800000 + i*111}"
+
             shipment = db.query(Shipment).filter(Shipment.booking_number == awb).first()
             if not shipment:
                 shipment = Shipment(
                     tenant_id=1,
                     booking_number=awb,
                     awb_number=awb,
+                    carrier_awb=carrier_awb,
                     customer_id=primary_cust.id,
                     sender_name="Jeba Kumar",
                     sender_phone=primary_cust.phone,
@@ -514,6 +555,7 @@ def seed_database():
                     actual_weight=weight,
                     chargeable_weight=weight,
                     volumetric_weight=weight * 0.8,
+                    boxes_detail=json.dumps([{"length": 25.0, "width": 20.0, "height": 15.0, "actual_weight": weight}]),
                     category="Documents & Commercial Samples",
                     item_description="Export grade samples and paperwork",
                     declared_value=5000.0 + (i * 1000),
@@ -537,6 +579,23 @@ def seed_database():
                 db.add(shipment)
                 db.flush()
                 created_shipments += 1
+
+                if carrier_awb:
+                    carrier_code_map = {"Atlantic": "atlantic", "DHL": "dhl", "UPS": "ups", "FedEx": "fedex", "Aramex": "aramex", "DPD": "dpd"}
+                    c_code = carrier_code_map.get(dest["courier"], "atlantic")
+                    cs = CarrierShipment(
+                        shipment_id=shipment.id,
+                        carrier_code=c_code,
+                        carrier_service=f"{dest['courier']} International Express",
+                        carrier_shipment_id=f"CARRIER-SHP-{carrier_awb}",
+                        carrier_tracking_number=carrier_awb,
+                        idempotency_key=f"SEED-{shipment.id}-{carrier_awb}",
+                        status="allocated",
+                        label_format="pdf",
+                        label_url=f"/api/carriers/shipments/{shipment.id}/label",
+                        raw_response=json.dumps({"provider": dest["courier"], "awb": carrier_awb}),
+                    )
+                    db.add(cs)
 
                 # Tracking Events Timeline
                 if target_status == "cancelled":
