@@ -1,4 +1,4 @@
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
 export const vendorBillsApi = {
     /**
      * List vendor bills with filters & pagination
@@ -76,9 +76,7 @@ export const vendorBillsApi = {
         const formData = new FormData();
         formData.append('file', file);
         const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
-        const baseUrl = typeof window !== 'undefined' && window.__API_BASE_URL__
-            ? window.__API_BASE_URL__
-            : 'http://localhost:8000';
+        const baseUrl = getApiBaseUrl();
         const headers = {};
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
