@@ -8,6 +8,7 @@ import {
   adminApi, 
   documentsApi,
   adminInvoiceApi,
+  carrierApi,
   AdminInvoice,
   AdminInvoiceUpdatePayload,
   InvoiceItem,
@@ -249,6 +250,93 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [invoiceValidationErrors, setInvoiceValidationErrors] = useState<string[]>([]);
   const [invoiceToast, setInvoiceToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   const invoiceDebounceRef = useRef<NodeJS.Timeout | null>(null);
+
+  // 3PL Carrier Booking & Label State
+  const [selectedCarrier, setSelectedCarrier] = useState(() => {
+    const courier = (initialShipment?.courier_name || '').toLowerCase();
+    if (courier.includes('atlantic')) return 'atlantic';
+    if (courier.includes('dhl')) return 'dhl';
+    if (courier.includes('fedex')) return 'fedex';
+    if (courier.includes('ups')) return 'ups';
+    if (courier.includes('aramex')) return 'aramex';
+    return 'atlantic';
+  });
+  const [bookingCarrier, setBookingCarrier] = useState(false);
+  const [syncingTracking, setSyncingTracking] = useState(false);
+  const [downloadingCarrierLabel, setDownloadingCarrierLabel] = useState(false);
+  const [carrierActionMsg, setCarrierActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleBook3plCarrier = async () => {
+    if (!shipment?.id) return;
+    setBookingCarrier(true);
+    setCarrierActionMsg(null);
+    try {
+      const res = await carrierApi.createShipment(shipment.id, {
+        carrier_code: selectedCarrier,
+      });
+      if (res.success) {
+        setCarrierActionMsg({
+          type: 'success',
+          text: `Consignment successfully booked with ${res.carrier_code?.toUpperCase()}! Carrier AWB: ${res.carrier_awb || 'Allocated'}`,
+        });
+        await fetchData();
+        if (onRefresh) onRefresh();
+      } else {
+        setCarrierActionMsg({
+          type: 'error',
+          text: res.message || 'Failed to book consignment with carrier.',
+        });
+      }
+    } catch (err: any) {
+      setCarrierActionMsg({
+        type: 'error',
+        text: err?.message || 'Carrier API booking error. Check carrier connection and credentials.',
+      });
+    } finally {
+      setBookingCarrier(false);
+    }
+  };
+
+  const handleDownload3plLabel = async () => {
+    if (!shipment?.id) return;
+    setDownloadingCarrierLabel(true);
+    try {
+      const res = await carrierApi.getLabel(shipment.id);
+      if (res.content && res.content.startsWith('data:application/pdf;base64,')) {
+        const link = document.createElement('a');
+        link.href = res.content;
+        link.download = `Label_${res.carrier_code || 'Carrier'}_${res.carrier_awb || shipment.id}.pdf`;
+        link.click();
+      } else if (res.content && res.content.length > 50 && !res.content.startsWith('http')) {
+        const link = document.createElement('a');
+        link.href = `data:application/pdf;base64,${res.content}`;
+        link.download = `Label_${res.carrier_code || 'Carrier'}_${res.carrier_awb || shipment.id}.pdf`;
+        link.click();
+      } else if (res.url) {
+        window.open(res.url, '_blank');
+      } else {
+        alert('Label generated, but direct download is not available from carrier gateway.');
+      }
+    } catch (err: any) {
+      alert(`Label retrieval failed: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setDownloadingCarrierLabel(false);
+    }
+  };
+
+  const handleSyncCarrierTracking = async () => {
+    if (!shipment?.id) return;
+    setSyncingTracking(true);
+    try {
+      const res = await carrierApi.syncTracking(shipment.id);
+      alert(res.message || 'Tracking synchronized with carrier gateway.');
+      await fetchData();
+    } catch (err: any) {
+      alert(`Sync failed: ${err?.message || 'Could not reach carrier API'}`);
+    } finally {
+      setSyncingTracking(false);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -1641,17 +1729,114 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
               </div>
               
-              <div className="flex items-center justify-between flex-wrap gap-3 bg-[var(--brand-light)] p-4 rounded-2xl border border-[var(--border-soft)]">
-                <div className="flex items-center gap-2">
-                  <Truck size={20} className="text-[var(--brand-primary)]" />
-                  <span className="text-sm font-bold text-[#0a0d16]">Carrier AWB: <b className="font-mono text-[var(--brand-hover)]">{shipment.carrier_awb || shipment.awb_number || 'Pending Ingestion'}</b></span>
+              {/* 3PL Carrier Operations Card */}
+              <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl p-4 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-700 dark:text-indigo-400">
+                      <Truck size={17} />
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                        3PL Vendor Carrier & Gateway Tracking
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-xs font-bold text-[var(--text-primary)]">
+                          {shipment.courier_name || 'Linehaul Partner'}:
+                        </span>
+                        {shipment.carrier_awb ? (
+                          <div className="flex items-center gap-1.5 font-mono font-black text-indigo-700 dark:text-indigo-300 text-sm">
+                            <span>{shipment.carrier_awb}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(shipment.carrier_awb);
+                                alert('Carrier AWB copied to clipboard');
+                              }}
+                              className="text-[var(--text-muted)] hover:text-indigo-600 p-0.5 rounded cursor-pointer"
+                              title="Copy carrier tracking AWB"
+                            >
+                              <Tag size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                            Pending 3PL Booking
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {shipment.carrier_awb ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleDownload3plLabel}
+                          disabled={downloadingCarrierLabel}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          <Download size={13} className={downloadingCarrierLabel ? 'animate-bounce' : ''} />
+                          <span>{downloadingCarrierLabel ? 'Fetching Label…' : '3PL Label'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSyncCarrierTracking}
+                          disabled={syncingTracking}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-default)] hover:bg-[var(--bg-surface)] text-[var(--text-primary)] text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw size={13} className={syncingTracking ? 'animate-spin' : ''} />
+                          <span>Sync Gateways</span>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <select
+                          value={selectedCarrier}
+                          onChange={(e) => setSelectedCarrier(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="atlantic">Atlantic Courier (Economy Express API)</option>
+                          <option value="dhl">DHL Express (Worldwide Air)</option>
+                          <option value="fedex">FedEx International Priority</option>
+                          <option value="ups">UPS Worldwide Express</option>
+                          <option value="aramex">Aramex Middle East Direct</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleBook3plCarrier}
+                          disabled={bookingCarrier}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          <Plane size={13} className={bookingCarrier ? 'animate-pulse' : ''} />
+                          <span>{bookingCarrier ? 'Booking Consignment…' : 'Book with Carrier'}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      onClick={() => setShowAddEvent(v => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+                    >
+                      <Plus size={14} /> {showAddEvent ? 'Close Form' : 'Add Milestone'}
+                    </button>
+                  </div>
                 </div>
-                <button
-                  onClick={() => setShowAddEvent(v => !v)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-sm font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  <Plus size={15} /> {showAddEvent ? 'Close Form' : 'Add Tracking Milestone'}
-                </button>
+
+                {carrierActionMsg && (
+                  <div className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 ${
+                    carrierActionMsg.type === 'success' ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20' : 'bg-red-500/10 text-red-800 dark:text-red-300 border border-red-500/20'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={14} className="shrink-0" />
+                      <span>{carrierActionMsg.text}</span>
+                    </div>
+                    <button onClick={() => setCarrierActionMsg(null)} className="p-0.5 hover:opacity-70 cursor-pointer">
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {eventMsg && (

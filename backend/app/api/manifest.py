@@ -2,20 +2,26 @@
 Dispatch Manifest API Router.
 
 Supports querying candidate shipments by carrier & timeline, generating pixel-perfect
-ReportLab dispatch manifest PDFs, and recording carrier dispatch handovers.
+ReportLab dispatch manifest PDFs, persistent storage in database and disk, re-downloading
+historical manifests, and recording carrier dispatch handovers.
 """
 import datetime
+import os
+import re
 from typing import Any, Dict, List, Optional
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, func
+from sqlalchemy import or_, and_, func, desc
 
+from app.core.config import settings
 from app.core.deps import get_current_user, get_db, get_tenant_id, require_role
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
+from app.models.manifest import Manifest, ManifestItem
+from app.models.hub import Hub
 from app.services.document_service import generate_dispatch_manifest_pdf
 
 logger = logging.getLogger("icms.manifest.api")
@@ -23,24 +29,124 @@ router = APIRouter(prefix="/manifest", tags=["Dispatch Manifest"])
 
 ALLOWED_MANIFEST_ROLES = ["admin", "superadmin", "operations", "pickup_executive", "driver", "finance", "hub_manager"]
 
-# Shipments in these statuses are done; dispatching a manifest must never
-# touch them (a "Dispatched" event appearing after "Delivered" on a public
-# tracking timeline is a data-integrity bug, not a re-dispatch).
 _TERMINAL_STATUSES = {"delivered", "return_to_origin", "cancelled"}
 
 
 def _scope_to_actor(q, current_user: User):
-    """Restrict the shipment query to what this role is actually allowed to
-    touch. Mirrors the scoping already enforced elsewhere in the codebase:
-    hub_manager is confined to require_hub_access's single hub, and field
-    roles' run-sheet is confined to their own assigned_rider_id. Manifest
-    had neither, letting a pickup_executive or driver view/PDF/dispatch any
-    shipment tenant-wide, and a hub_manager act outside their own hub."""
+    """Restrict the shipment query to what this role is actually allowed to touch."""
     if current_user.role == "hub_manager":
         return q.filter(Shipment.hub_id == current_user.hub_id)
     if current_user.role in ("pickup_executive", "driver"):
         return q.filter(Shipment.assigned_rider_id == current_user.id)
     return q
+
+
+def _sanitize_filename(name: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_\-\.]", "_", name)
+
+
+def _persist_manifest_record(
+    db: Session,
+    tenant_id: int,
+    manifest_no: str,
+    carrier_code: str,
+    shipments: List[Shipment],
+    current_user: User,
+    hub_id: Optional[int] = None,
+    remarks: Optional[str] = None,
+    pdf_bytes: Optional[bytes] = None,
+    status_val: str = "generated",
+    dispatch_date: Optional[datetime.datetime] = None,
+) -> Manifest:
+    """Helper to persist or update Manifest and ManifestItem records and save PDF to disk."""
+    safe_no = _sanitize_filename(manifest_no)
+    filename = f"manifest_{safe_no}.pdf"
+
+    pdf_rel_path = None
+    pdf_abs_path = None
+    pdf_url = None
+
+    if pdf_bytes:
+        manifest_dir = os.path.join(settings.UPLOAD_DIR, "manifests")
+        os.makedirs(manifest_dir, exist_ok=True)
+        pdf_abs_path = os.path.join(manifest_dir, filename)
+        with open(pdf_abs_path, "wb") as f:
+            f.write(pdf_bytes)
+        pdf_rel_path = f"manifests/{filename}"
+        pdf_url = f"/api/uploads/manifests/{filename}"
+
+    manifest = db.query(Manifest).filter(
+        Manifest.tenant_id == tenant_id,
+        Manifest.manifest_no == manifest_no,
+    ).first()
+
+    total_pcs = len(shipments)
+    total_weight = sum(float(s.chargeable_weight or s.actual_weight or 1.0) for s in shipments)
+    total_amount = sum(float(s.total_price or s.base_price or 0.0) for s in shipments)
+
+    now = datetime.datetime.utcnow()
+
+    if not manifest:
+        manifest = Manifest(
+            tenant_id=tenant_id,
+            manifest_no=manifest_no,
+            carrier_code=carrier_code or "ALL",
+            hub_id=hub_id or getattr(current_user, "hub_id", None),
+            dispatch_date=dispatch_date,
+            total_shipments=len(shipments),
+            total_pcs=total_pcs,
+            total_weight=round(total_weight, 3),
+            total_amount=round(total_amount, 2),
+            status=status_val,
+            pdf_path=pdf_abs_path,
+            pdf_url=pdf_url,
+            remarks=remarks,
+            created_by_id=current_user.id,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(manifest)
+        db.flush()
+    else:
+        manifest.carrier_code = carrier_code or manifest.carrier_code
+        if hub_id:
+            manifest.hub_id = hub_id
+        if dispatch_date:
+            manifest.dispatch_date = dispatch_date
+        manifest.total_shipments = len(shipments)
+        manifest.total_pcs = total_pcs
+        manifest.total_weight = round(total_weight, 3)
+        manifest.total_amount = round(total_amount, 2)
+        manifest.status = status_val
+        if pdf_abs_path:
+            manifest.pdf_path = pdf_abs_path
+            manifest.pdf_url = pdf_url
+        if remarks:
+            manifest.remarks = remarks
+        manifest.updated_at = now
+        # Clear existing items to re-sync
+        db.query(ManifestItem).filter(ManifestItem.manifest_id == manifest.id).delete()
+        db.flush()
+
+    for s in shipments:
+        item = ManifestItem(
+            manifest_id=manifest.id,
+            shipment_id=s.id,
+            awb_number=s.awb_number or s.booking_number or f"SHP-{s.id}",
+            carrier_awb=s.carrier_awb,
+            consignee_name=s.receiver_name or "Consignee",
+            destination_country=s.receiver_country or "-",
+            service=s.service_name or s.courier_name or "Air Express",
+            chargeable_weight=float(s.chargeable_weight or s.actual_weight or 1.0),
+            actual_weight=float(s.actual_weight or 1.0),
+            amount=float(s.total_price or s.base_price or 0.0),
+            created_at=now,
+        )
+        db.add(item)
+
+    db.commit()
+    db.refresh(manifest)
+    return manifest
 
 
 class ManifestShipmentItem(BaseModel):
@@ -78,6 +184,7 @@ class GenerateManifestPdfRequest(BaseModel):
     status_filter: Optional[str] = None
     hub_id: Optional[int] = None
     search: Optional[str] = None
+    remarks: Optional[str] = None
 
 
 class DispatchManifestRequest(BaseModel):
@@ -85,6 +192,7 @@ class DispatchManifestRequest(BaseModel):
     carrier_code: Optional[str] = None
     manifest_no: Optional[str] = None
     remarks: Optional[str] = None
+    hub_id: Optional[int] = None
 
 
 @router.get("/shipments")
@@ -235,49 +343,54 @@ def list_manifest_candidate_shipments(
     }
 
 
-@router.post("/pdf")
-def generate_manifest_pdf_endpoint(
+def _resolve_candidate_shipments(
+    req: GenerateManifestPdfRequest,
+    db: Session,
+    tenant_id: int,
+    current_user: User,
+) -> List[Shipment]:
+    """Helper to query shipments corresponding to manifest request."""
+    if req.shipment_ids:
+        q = db.query(Shipment).filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.id.in_(req.shipment_ids),
+        )
+        return _scope_to_actor(q, current_user).order_by(Shipment.created_at.asc()).all()
+
+    q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    q = _scope_to_actor(q, current_user)
+    if req.carrier_code and req.carrier_code.strip() and req.carrier_code.upper() != "ALL":
+        c_term = f"%{req.carrier_code.strip()}%"
+        q = q.filter(
+            or_(
+                Shipment.courier_name.ilike(c_term),
+                Shipment.service_name.ilike(c_term),
+                Shipment.carrier_awb.ilike(c_term),
+            )
+        )
+    if req.status_filter and req.status_filter.strip() and req.status_filter.upper() != "ALL":
+        q = q.filter(Shipment.status == req.status_filter.strip())
+    if req.from_date:
+        start_dt = datetime.datetime.combine(req.from_date, datetime.time.min)
+        q = q.filter(Shipment.created_at >= start_dt)
+    if req.to_date:
+        end_dt = datetime.datetime.combine(req.to_date, datetime.time.max)
+        q = q.filter(Shipment.created_at <= end_dt)
+    if req.hub_id:
+        q = q.filter(Shipment.hub_id == req.hub_id)
+
+    return q.order_by(Shipment.created_at.asc()).limit(150).all()
+
+
+@router.post("/generate")
+def generate_and_save_manifest(
     req: GenerateManifestPdfRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Generate and stream the ReportLab Dispatch Manifest PDF."""
-    shipments_list = []
-
-    if req.shipment_ids:
-        # Fetch specific selected shipments
-        q = db.query(Shipment).filter(
-            Shipment.tenant_id == tenant_id,
-            Shipment.id.in_(req.shipment_ids),
-        )
-        shipments_list = _scope_to_actor(q, current_user).order_by(Shipment.created_at.asc()).all()
-    else:
-        # Build query based on filters
-        q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
-        q = _scope_to_actor(q, current_user)
-        if req.carrier_code and req.carrier_code.strip() and req.carrier_code.upper() != "ALL":
-            c_term = f"%{req.carrier_code.strip()}%"
-            q = q.filter(
-                or_(
-                    Shipment.courier_name.ilike(c_term),
-                    Shipment.service_name.ilike(c_term),
-                    Shipment.carrier_awb.ilike(c_term),
-                )
-            )
-        if req.status_filter and req.status_filter.strip() and req.status_filter.upper() != "ALL":
-            q = q.filter(Shipment.status == req.status_filter.strip())
-        if req.from_date:
-            start_dt = datetime.datetime.combine(req.from_date, datetime.time.min)
-            q = q.filter(Shipment.created_at >= start_dt)
-        if req.to_date:
-            end_dt = datetime.datetime.combine(req.to_date, datetime.time.max)
-            q = q.filter(Shipment.created_at <= end_dt)
-        if req.hub_id:
-            q = q.filter(Shipment.hub_id == req.hub_id)
-
-        shipments_list = q.order_by(Shipment.created_at.asc()).limit(150).all()
-
+    """Generate ReportLab Dispatch Manifest PDF and persist Manifest in the database."""
+    shipments_list = _resolve_candidate_shipments(req, db, tenant_id, current_user)
     if not shipments_list:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -307,12 +420,264 @@ def generate_manifest_pdf_endpoint(
             detail=f"Failed to generate manifest PDF: {str(exc)}",
         )
 
-    filename = f"manifest_{manifest_no.replace('/', '_')}.pdf"
+    saved_manifest = _persist_manifest_record(
+        db=db,
+        tenant_id=tenant_id,
+        manifest_no=manifest_no,
+        carrier_code=req.carrier_code or "ALL",
+        shipments=shipments_list,
+        current_user=current_user,
+        hub_id=req.hub_id,
+        remarks=req.remarks,
+        pdf_bytes=pdf_bytes,
+        status_val="generated",
+    )
+
+    return {
+        "success": True,
+        "manifest_id": saved_manifest.id,
+        "manifest_no": saved_manifest.manifest_no,
+        "carrier_code": saved_manifest.carrier_code,
+        "total_shipments": saved_manifest.total_shipments,
+        "total_weight": saved_manifest.total_weight,
+        "total_amount": saved_manifest.total_amount,
+        "status": saved_manifest.status,
+        "pdf_url": saved_manifest.pdf_url,
+        "created_at": saved_manifest.created_at.isoformat() if saved_manifest.created_at else None,
+    }
+
+
+@router.post("/pdf")
+def generate_manifest_pdf_endpoint(
+    req: GenerateManifestPdfRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Generate, persist, and stream the ReportLab Dispatch Manifest PDF."""
+    shipments_list = _resolve_candidate_shipments(req, db, tenant_id, current_user)
+    if not shipments_list:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No shipments found for the specified manifest criteria",
+        )
+
+    manifest_no = req.manifest_no or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
+    manifest_date = req.date or datetime.date.today().strftime("%d-%m-%Y")
+
+    manifest_meta = {
+        "manifest_no": manifest_no,
+        "date": manifest_date,
+        "carrier_code": req.carrier_code or "ALL",
+        "company_name": req.company_name or "UNIEX COURIER",
+        "company_address": req.company_address or "POOMAGAL 1ST STREET AMBAL NAGAR EKKATTUTHANGAL, Chennai, Tamil Nadu, India",
+    }
+
+    try:
+        pdf_bytes = generate_dispatch_manifest_pdf(
+            manifest_meta=manifest_meta,
+            shipments=shipments_list,
+        )
+    except Exception as exc:
+        logger.error(f"Error generating dispatch manifest PDF: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate manifest PDF: {str(exc)}",
+        )
+
+    # Persist in background DB record so manifest is never lost
+    try:
+        _persist_manifest_record(
+            db=db,
+            tenant_id=tenant_id,
+            manifest_no=manifest_no,
+            carrier_code=req.carrier_code or "ALL",
+            shipments=shipments_list,
+            current_user=current_user,
+            hub_id=req.hub_id,
+            remarks=req.remarks,
+            pdf_bytes=pdf_bytes,
+            status_val="generated",
+        )
+    except Exception as exc:
+        logger.warning(f"Could not persist manifest record during PDF stream: {exc}")
+
+    filename = f"manifest_{_sanitize_filename(manifest_no)}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "no-cache",
+        },
+    )
+
+
+@router.get("/history")
+def list_manifest_history(
+    carrier_code: Optional[str] = Query(None, description="Filter by carrier"),
+    status_filter: Optional[str] = Query(None, alias="status", description="Filter by manifest status"),
+    from_date: Optional[datetime.date] = Query(None, description="Start date"),
+    to_date: Optional[datetime.date] = Query(None, description="End date"),
+    search: Optional[str] = Query(None, description="Search manifest number"),
+    hub_id: Optional[int] = Query(None, description="Filter by hub"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve historical dispatch manifests stored in database."""
+    q = db.query(Manifest).filter(Manifest.tenant_id == tenant_id)
+
+    if current_user.role == "hub_manager" and current_user.hub_id:
+        q = q.filter(Manifest.hub_id == current_user.hub_id)
+
+    if hub_id:
+        q = q.filter(Manifest.hub_id == hub_id)
+
+    if carrier_code and carrier_code.strip() and carrier_code.upper() != "ALL":
+        q = q.filter(Manifest.carrier_code.ilike(f"%{carrier_code.strip()}%"))
+
+    if status_filter and status_filter.strip() and status_filter.upper() != "ALL":
+        q = q.filter(Manifest.status == status_filter.strip().lower())
+
+    if from_date:
+        start_dt = datetime.datetime.combine(from_date, datetime.time.min)
+        q = q.filter(Manifest.created_at >= start_dt)
+    if to_date:
+        end_dt = datetime.datetime.combine(to_date, datetime.time.max)
+        q = q.filter(Manifest.created_at <= end_dt)
+
+    if search and search.strip():
+        q = q.filter(Manifest.manifest_no.ilike(f"%{search.strip()}%"))
+
+    total_count = q.count()
+    offset = (page - 1) * limit
+    manifests = q.order_by(desc(Manifest.created_at)).offset(offset).limit(limit).all()
+
+    items = []
+    for m in manifests:
+        creator_name = m.created_by.full_name if m.created_by else None
+        hub_name = m.hub.name if m.hub else None
+        items.append({
+            "id": m.id,
+            "manifest_no": m.manifest_no,
+            "carrier_code": m.carrier_code,
+            "hub_id": m.hub_id,
+            "hub_name": hub_name,
+            "dispatch_date": m.dispatch_date.isoformat() if m.dispatch_date else None,
+            "total_shipments": m.total_shipments,
+            "total_pcs": m.total_pcs,
+            "total_weight": m.total_weight,
+            "total_amount": m.total_amount,
+            "status": m.status,
+            "pdf_url": m.pdf_url,
+            "remarks": m.remarks,
+            "created_by": creator_name,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        })
+
+    return {
+        "manifests": items,
+        "total_count": total_count,
+        "page": page,
+        "limit": limit,
+    }
+
+
+@router.get("/{manifest_id}")
+def get_manifest_details(
+    manifest_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve full details of a specific stored manifest, including constituent items."""
+    m = db.query(Manifest).filter(Manifest.id == manifest_id, Manifest.tenant_id == tenant_id).first()
+    if not m:
+        raise HTTPException(status_code=404, detail="Manifest not found")
+
+    items = []
+    for it in m.items:
+        items.append({
+            "id": it.id,
+            "shipment_id": it.shipment_id,
+            "awb_number": it.awb_number,
+            "carrier_awb": it.carrier_awb,
+            "consignee_name": it.consignee_name,
+            "destination_country": it.destination_country,
+            "service": it.service,
+            "chargeable_weight": it.chargeable_weight,
+            "actual_weight": it.actual_weight,
+            "amount": it.amount,
+        })
+
+    return {
+        "id": m.id,
+        "manifest_no": m.manifest_no,
+        "carrier_code": m.carrier_code,
+        "hub_id": m.hub_id,
+        "hub_name": m.hub.name if m.hub else None,
+        "dispatch_date": m.dispatch_date.isoformat() if m.dispatch_date else None,
+        "total_shipments": m.total_shipments,
+        "total_pcs": m.total_pcs,
+        "total_weight": m.total_weight,
+        "total_amount": m.total_amount,
+        "status": m.status,
+        "pdf_url": m.pdf_url,
+        "remarks": m.remarks,
+        "created_by": m.created_by.full_name if m.created_by else None,
+        "created_at": m.created_at.isoformat() if m.created_at else None,
+        "items": items,
+    }
+
+
+@router.get("/{manifest_id}/download")
+def download_manifest_pdf(
+    manifest_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Re-download or regenerate the stored PDF for a specific manifest."""
+    m = db.query(Manifest).filter(Manifest.id == manifest_id, Manifest.tenant_id == tenant_id).first()
+    if not m:
+        raise HTTPException(status_code=404, detail="Manifest not found")
+
+    # If file exists on disk, read it directly
+    if m.pdf_path and os.path.isfile(m.pdf_path):
+        with open(m.pdf_path, "rb") as f:
+            pdf_bytes = f.read()
+    else:
+        # Regenerate PDF from linked shipments
+        shipment_ids = [it.shipment_id for it in m.items]
+        shipments_list = db.query(Shipment).filter(Shipment.id.in_(shipment_ids)).all() if shipment_ids else []
+        manifest_meta = {
+            "manifest_no": m.manifest_no,
+            "date": m.created_at.strftime("%d-%m-%Y") if m.created_at else datetime.date.today().strftime("%d-%m-%Y"),
+            "carrier_code": m.carrier_code or "ALL",
+            "company_name": "UNIEX COURIER",
+            "company_address": "POOMAGAL 1ST STREET AMBAL NAGAR EKKATTUTHANGAL, Chennai, Tamil Nadu, India",
+        }
+        pdf_bytes = generate_dispatch_manifest_pdf(manifest_meta=manifest_meta, shipments=shipments_list)
+
+        # Save to disk for future fast access
+        manifest_dir = os.path.join(settings.UPLOAD_DIR, "manifests")
+        os.makedirs(manifest_dir, exist_ok=True)
+        pdf_abs_path = os.path.join(manifest_dir, f"manifest_{_sanitize_filename(m.manifest_no)}.pdf")
+        with open(pdf_abs_path, "wb") as f:
+            f.write(pdf_bytes)
+        m.pdf_path = pdf_abs_path
+        m.pdf_url = f"/api/uploads/manifests/manifest_{_sanitize_filename(m.manifest_no)}.pdf"
+        db.commit()
+
+    filename = f"manifest_{_sanitize_filename(m.manifest_no)}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-cache",
         },
     )
@@ -325,7 +690,7 @@ def dispatch_manifest_shipments(
     current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Mark selected manifest shipments as dispatched to carrier."""
+    """Mark selected manifest shipments as dispatched to carrier and update persistent manifest record."""
     if not req.shipment_ids:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -344,7 +709,7 @@ def dispatch_manifest_shipments(
             detail="No matching shipments found in tenant scope",
         )
 
-    manifest_id_str = req.manifest_no or f"MAN-{datetime.date.today().strftime('%Y%m%d')}"
+    manifest_id_str = req.manifest_no or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
     carrier_name = req.carrier_code or "Carrier Linehaul"
     dispatched_count = 0
     skipped_terminal = []
@@ -352,8 +717,6 @@ def dispatch_manifest_shipments(
     now = datetime.datetime.utcnow()
     for s in shipments:
         if s.status in _TERMINAL_STATUSES:
-            # Already delivered / returned / cancelled -- never write a
-            # "Dispatched" event onto a closed shipment's timeline.
             skipped_terminal.append(s.id)
             continue
 
@@ -363,22 +726,41 @@ def dispatch_manifest_shipments(
                 detail=f"Cannot dispatch shipment {s.awb_number or s.booking_number} because payment is pending or there is a balance due."
             )
 
-        # If not yet in transit / dispatched, move forward
+        # Move status forward to dispatched if not already past dispatched
         if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):
             s.status = "dispatched"
 
-        # Log dispatch tracking event
+        # Log dispatch tracking event with 3PL carrier tracking number if available
+        desc = f"Dispatched & handed over to {carrier_name} under Manifest {manifest_id_str}."
+        if s.carrier_awb:
+            desc += f" 3PL Tracking: {s.carrier_awb}."
+        if req.remarks:
+            desc += f" {req.remarks}"
+
         event = TrackingEvent(
             shipment_id=s.id,
             status="dispatched",
             location="Origin Gateway / Hub",
-            description=f"Dispatched & handed over to {carrier_name} under Manifest {manifest_id_str}. {req.remarks or ''}".strip(),
+            title=f"Dispatched via {carrier_name}",
+            description=desc.strip(),
             timestamp=now,
         )
         db.add(event)
         dispatched_count += 1
 
-    db.commit()
+    # Persist or update the Manifest in database
+    saved_manifest = _persist_manifest_record(
+        db=db,
+        tenant_id=tenant_id,
+        manifest_no=manifest_id_str,
+        carrier_code=carrier_name,
+        shipments=shipments,
+        current_user=current_user,
+        hub_id=req.hub_id,
+        remarks=req.remarks,
+        status_val="dispatched",
+        dispatch_date=now,
+    )
 
     message = f"Successfully recorded dispatch handover for {dispatched_count} shipment(s)."
     if skipped_terminal:
@@ -386,9 +768,10 @@ def dispatch_manifest_shipments(
 
     return {
         "success": True,
-        "dispatched_count": dispatched_count,
-        "skipped_terminal_ids": skipped_terminal,
+        "manifest_id": saved_manifest.id,
         "manifest_no": manifest_id_str,
         "carrier_code": carrier_name,
+        "dispatched_count": dispatched_count,
+        "skipped_terminal_ids": skipped_terminal,
         "message": message,
     }

@@ -309,7 +309,8 @@ def poll_carrier_shipment(db: Session, carrier_shipment_id: int) -> Dict[str, An
 
     # Credential Check: If adapter reports credentials missing, do not fake LIVE or poll endlessly
     cred_status = adapter.get_credential_status()
-    if cred_status == "CREDENTIAL_REQUIRED" and not adapter.capabilities.health_check:
+    caps = adapter.get_capabilities()
+    if cred_status == "CREDENTIAL_REQUIRED" and not caps.health_check:
         carrier_shipment.last_sync_status = "CREDENTIAL_REQUIRED"
         carrier_shipment.last_sync_at = datetime.datetime.utcnow()
         carrier_shipment.last_sync_error = "Official carrier API credentials not configured"

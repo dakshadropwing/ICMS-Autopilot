@@ -9,10 +9,15 @@ export const carrierApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
-    createShipment: (shipmentId, idempotencyKey) => request(`/api/carriers/shipments/${shipmentId}/create-shipment`, {
-        method: 'POST',
-        body: JSON.stringify(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
-    }),
+    createShipment: (shipmentId, data) => {
+        const body = typeof data === 'string'
+            ? { idempotency_key: data }
+            : data || {};
+        return request(`/api/carriers/shipments/${shipmentId}/create-shipment`, {
+            method: 'POST',
+            body: JSON.stringify(body),
+        });
+    },
     getLabel: (shipmentId, format = 'pdf') => request(`/api/carriers/shipments/${shipmentId}/label?format=${format}`),
     syncTracking: (shipmentId) => request(`/api/carriers/shipments/${shipmentId}/sync-tracking`, {
         method: 'POST',

@@ -564,10 +564,66 @@ export interface DispatchManifestPayload {
 
 export interface DispatchManifestResponse {
   success: boolean;
+  manifest_id?: number;
   dispatched_count: number;
   manifest_no: string;
   carrier_code?: string;
   message: string;
+}
+
+export interface ManifestHistoryItem {
+  id: number;
+  manifest_no: string;
+  carrier_code: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
+  dispatch_date?: string | null;
+  total_shipments: number;
+  total_pcs: number;
+  total_weight: number;
+  total_amount: number;
+  status: string;
+  pdf_url?: string | null;
+  remarks?: string | null;
+  created_by?: string | null;
+  created_at?: string | null;
+}
+
+export interface ManifestHistoryResponse {
+  manifests: ManifestHistoryItem[];
+  total_count: number;
+  page: number;
+  limit: number;
+}
+
+export interface ManifestItemDetail {
+  id: number;
+  shipment_id: number;
+  awb_number: string;
+  carrier_awb?: string | null;
+  consignee_name?: string | null;
+  destination_country?: string | null;
+  service?: string | null;
+  chargeable_weight: number;
+  actual_weight: number;
+  amount: number;
+}
+
+export interface ManifestDetailResponse extends ManifestHistoryItem {
+  items: ManifestItemDetail[];
+}
+
+export interface GenerateManifestResponse {
+  success: boolean;
+  manifest_id: number;
+  manifest_no: string;
+  carrier_code: string;
+  total_shipments: number;
+  total_weight: number;
+  total_amount: number;
+  status: string;
+  pdf_url?: string | null;
+  created_at?: string | null;
 }
 
 // ---- Addresses ----

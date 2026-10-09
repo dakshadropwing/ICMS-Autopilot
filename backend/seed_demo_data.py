@@ -38,6 +38,7 @@ from seed_tenant_domains import PRODUCTION_DOMAINS
 from seed_delivery_partners import seed_dhl, seed_atlantic, seed_derived_partners
 from import_rate_cards import run_from_seed
 from app.models.cash import CashTransaction
+from app.models.manifest import Manifest, ManifestItem
 from app.models.delivery import ProofOfDelivery, NonDeliveryReport
 from app.models.wallet import WalletAccount, WalletTransaction
 from app.models.crm import CRMLead, CRMActivity
@@ -666,6 +667,88 @@ def seed_database():
 
         db.commit()
         print(f"   + {created_shipments} Shipments seeded across all lifecycle stages.")
+
+        # 5b. Seed Historical Manifests
+        print("\n[5b] Seeding Historical Dispatched Manifests...")
+        if db.query(Manifest).count() == 0:
+            dispatched_shipments = db.query(Shipment).filter(Shipment.status.in_(["dispatched", "in_transit", "customs_cleared", "out_for_delivery", "delivered"])).all()
+            admin_user = db.query(User).filter(User.role == "admin").first()
+            admin_id = admin_user.id if admin_user else 1
+
+            if dispatched_shipments:
+                m1_shipments = dispatched_shipments[:3]
+                m2_shipments = dispatched_shipments[3:6] if len(dispatched_shipments) > 3 else dispatched_shipments
+
+                m1_no = "UNX-MAN-261009/1"
+                m1_w = sum(float(s.chargeable_weight or 1.0) for s in m1_shipments)
+                m1_amt = sum(float(s.total_price or 2000.0) for s in m1_shipments)
+                m1 = Manifest(
+                    tenant_id=1,
+                    manifest_no=m1_no,
+                    carrier_code="Atlantic Courier",
+                    hub_id=1,
+                    dispatch_date=datetime.datetime.utcnow() - datetime.timedelta(days=1),
+                    total_shipments=len(m1_shipments),
+                    total_pcs=len(m1_shipments),
+                    total_weight=round(m1_w, 3),
+                    total_amount=round(m1_amt, 2),
+                    status="dispatched",
+                    remarks="Bulk linehaul dispatch to Atlantic Courier Gateway Chennai",
+                    created_by_id=admin_id,
+                    created_at=datetime.datetime.utcnow() - datetime.timedelta(days=1),
+                )
+                db.add(m1)
+                db.flush()
+                for s in m1_shipments:
+                    db.add(ManifestItem(
+                        manifest_id=m1.id,
+                        shipment_id=s.id,
+                        awb_number=s.awb_number or s.booking_number,
+                        carrier_awb=s.carrier_awb,
+                        consignee_name=s.receiver_name,
+                        destination_country=s.receiver_country,
+                        service=s.service_name or s.courier_name,
+                        chargeable_weight=float(s.chargeable_weight or 1.0),
+                        actual_weight=float(s.actual_weight or 1.0),
+                        amount=float(s.total_price or 2000.0),
+                    ))
+
+                if m2_shipments:
+                    m2_no = "UNX-MAN-261008/1"
+                    m2_w = sum(float(s.chargeable_weight or 1.0) for s in m2_shipments)
+                    m2_amt = sum(float(s.total_price or 2000.0) for s in m2_shipments)
+                    m2 = Manifest(
+                        tenant_id=1,
+                        manifest_no=m2_no,
+                        carrier_code="DHL Express",
+                        hub_id=1,
+                        dispatch_date=datetime.datetime.utcnow() - datetime.timedelta(days=2),
+                        total_shipments=len(m2_shipments),
+                        total_pcs=len(m2_shipments),
+                        total_weight=round(m2_w, 3),
+                        total_amount=round(m2_amt, 2),
+                        status="dispatched",
+                        remarks="Air Express handover to DHL Express Hub",
+                        created_by_id=admin_id,
+                        created_at=datetime.datetime.utcnow() - datetime.timedelta(days=2),
+                    )
+                    db.add(m2)
+                    db.flush()
+                    for s in m2_shipments:
+                        db.add(ManifestItem(
+                            manifest_id=m2.id,
+                            shipment_id=s.id,
+                            awb_number=s.awb_number or s.booking_number,
+                            carrier_awb=s.carrier_awb,
+                            consignee_name=s.receiver_name,
+                            destination_country=s.receiver_country,
+                            service=s.service_name or s.courier_name,
+                            chargeable_weight=float(s.chargeable_weight or 1.0),
+                            actual_weight=float(s.actual_weight or 1.0),
+                            amount=float(s.total_price or 2000.0),
+                        ))
+                db.commit()
+                print("   + Historical manifests seeded.")
 
         # 6. Seed CMS, Blog, Support Tickets & CRM Leads
         print("\n[6] Seeding CMS Content, Blog Posts, CRM Leads & Support...")

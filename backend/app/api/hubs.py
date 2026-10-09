@@ -13,6 +13,7 @@ from app.models.user import User
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
+from app.models.manifest import Manifest, ManifestItem
 from app.schemas.hub import (
     HubOut,
     HubDetailOut,
@@ -750,8 +751,8 @@ def dispatch_hub_shipments(
 
         if body.carrier_name:
             s.courier_name = body.carrier_name
-        if body.carrier_awb:
-            s.carrier_awb = body.carrier_awb
+        if body.carrier_awb and body.carrier_awb.strip():
+            s.carrier_awb = body.carrier_awb.strip()
         if body.driver_id and body.dispatch_type == "last_mile":
             s.assigned_rider_id = body.driver_id
         if body.destination_hub_id and body.dispatch_type == "inter_hub":
@@ -759,9 +760,10 @@ def dispatch_hub_shipments(
 
         # Detailed tracking event description
         if body.dispatch_type == "3pl_carrier":
+            active_carrier_awb = body.carrier_awb.strip() if (body.carrier_awb and body.carrier_awb.strip()) else s.carrier_awb
             desc = f"Handed over from {hub.name} to {body.carrier_name or 'Linehaul Carrier'} under Manifest #{manifest_str}."
-            if body.carrier_awb:
-                desc += f" 3PL Tracking #{body.carrier_awb}."
+            if active_carrier_awb:
+                desc += f" 3PL Tracking #{active_carrier_awb}."
         elif body.dispatch_type == "inter_hub":
             dest_hub = db.query(Hub).filter(Hub.id == body.destination_hub_id).first()
             dest_name = dest_hub.name if dest_hub else f"Hub #{body.destination_hub_id}"
@@ -784,6 +786,63 @@ def dispatch_hub_shipments(
             timestamp=now,
         ))
         dispatched_shipments.append(s)
+
+    # Persist or update Manifest record for 3PL and Inter-hub dispatches
+    if body.dispatch_type in ("3pl_carrier", "inter_hub"):
+        try:
+            m = db.query(Manifest).filter(
+                Manifest.tenant_id == tenant_id,
+                Manifest.manifest_no == manifest_str,
+            ).first()
+            carrier_code = body.carrier_name if body.dispatch_type == "3pl_carrier" else "Inter-Hub Linehaul"
+            total_w = sum(float(s.chargeable_weight or s.actual_weight or 1.0) for s in dispatched_shipments)
+            total_amt = sum(float(s.total_price or s.base_price or 0.0) for s in dispatched_shipments)
+            if not m:
+                m = Manifest(
+                    tenant_id=tenant_id,
+                    manifest_no=manifest_str,
+                    carrier_code=carrier_code or "Linehaul",
+                    hub_id=hub.id,
+                    dispatch_date=now,
+                    total_shipments=len(dispatched_shipments),
+                    total_pcs=len(dispatched_shipments),
+                    total_weight=round(total_w, 3),
+                    total_amount=round(total_amt, 2),
+                    status="dispatched",
+                    remarks=body.dispatch_notes,
+                    created_by_id=current_user.id,
+                    created_at=now,
+                    updated_at=now,
+                )
+                db.add(m)
+                db.flush()
+            else:
+                m.status = "dispatched"
+                m.dispatch_date = now
+                m.total_shipments = len(dispatched_shipments)
+                m.total_pcs = len(dispatched_shipments)
+                m.total_weight = round(total_w, 3)
+                m.total_amount = round(total_amt, 2)
+                m.updated_at = now
+                db.query(ManifestItem).filter(ManifestItem.manifest_id == m.id).delete()
+                db.flush()
+
+            for s in dispatched_shipments:
+                db.add(ManifestItem(
+                    manifest_id=m.id,
+                    shipment_id=s.id,
+                    awb_number=s.awb_number or s.booking_number or f"SHP-{s.id}",
+                    carrier_awb=s.carrier_awb,
+                    consignee_name=s.receiver_name,
+                    destination_country=s.receiver_country,
+                    service=s.service_name or s.courier_name,
+                    chargeable_weight=float(s.chargeable_weight or s.actual_weight or 1.0),
+                    actual_weight=float(s.actual_weight or 1.0),
+                    amount=float(s.total_price or s.base_price or 0.0),
+                    created_at=now,
+                ))
+        except Exception as exc:
+            pass
 
     db.commit()
     for s in dispatched_shipments:

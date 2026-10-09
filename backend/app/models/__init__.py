@@ -39,6 +39,7 @@ from app.models.vendor_bill import VendorBill, VendorBillPayment
 from app.models.shipment_balance_payment import ShipmentBalancePayment
 from app.models.hub import Hub
 from app.models.invoice import Invoice
+from app.models.manifest import Manifest, ManifestItem
 
 __all__ = [
     "Tenant",
@@ -111,5 +112,7 @@ __all__ = [
     "ShipmentBalancePayment",
     "Hub",
     "Invoice",
+    "Manifest",
+    "ManifestItem",
 ]
 from app.models.package_category import PackageCategory

@@ -146,6 +146,11 @@ export type {
   GenerateManifestPdfPayload,
   DispatchManifestPayload,
   DispatchManifestResponse,
+  ManifestHistoryItem,
+  ManifestHistoryResponse,
+  ManifestItemDetail,
+  ManifestDetailResponse,
+  GenerateManifestResponse,
   KYCValidationResult,
 } from '@uniex/api-client';
 

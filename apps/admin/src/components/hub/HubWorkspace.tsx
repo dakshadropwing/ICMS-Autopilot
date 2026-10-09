@@ -678,14 +678,17 @@ function HubDispatchModal({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Carrier AWB / Tracking #</label>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Carrier AWB / Master Tracking #</label>
                 <input
                   type="text"
                   value={carrierAwb}
                   onChange={(e) => setCarrierAwb(e.target.value)}
-                  placeholder="e.g. 7842910492"
+                  placeholder="Leave blank to keep parcel 3PL AWBs"
                   className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-lg text-xs font-mono font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                 />
+                <span className="text-[10px] text-[var(--text-muted)] mt-1 block">
+                  Optional master bag/linehaul AWB. If blank, each consignment preserves its individual 3PL tracking number.
+                </span>
               </div>
             </div>
           </div>
