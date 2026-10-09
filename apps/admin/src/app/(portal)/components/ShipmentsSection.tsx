@@ -481,12 +481,16 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
   const [trackingModalShipment, setTrackingModalShipment] = useState<AdminShipment | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Group filters are client-side only — don't pass them to the API as a status value
+  const GROUP_FILTERS = ['in_transit_group', 'pending_group', 'exceptions_group'];
+
   // Load Shipments Callback
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchAdminShipments(userRole, statusFilter);
+      const apiStatus = GROUP_FILTERS.includes(statusFilter) ? '' : statusFilter;
+      const data = await fetchAdminShipments(userRole, apiStatus);
       setShipments(data || []);
     } catch (err: any) {
       setError(err?.message || 'Failed to retrieve shipments directory');

@@ -39,7 +39,7 @@ def get_crm_dashboard(tenant_id: int, db: Session) -> CrmDashboardStats:
     leads = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id).all()
     total_leads = len(leads)
     new_leads = sum(1 for l in leads if l.pipeline_stage == "New")
-    qualified_leads = sum(1 for l in leads if l.pipeline_stage in ("Qualified", "Requirement Identified", "Quotation Sent", "Negotiation"))
+    qualified_leads = sum(1 for l in leads if l.pipeline_stage == "Qualified")
     converted_leads = sum(1 for l in leads if l.status == "converted" or l.pipeline_stage == "Won")
     lost_leads = sum(1 for l in leads if l.status == "lost" or l.pipeline_stage == "Lost")
     

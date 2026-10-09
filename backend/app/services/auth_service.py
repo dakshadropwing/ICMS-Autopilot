@@ -370,8 +370,29 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
     # before receiving real tokens. Issue a short-lived challenge token instead.
     if user.role == "superadmin" and user.mfa_enabled and user.mfa_secret:
         mfa_token = create_access_token(
-            {"sub": str(user.id), "mfa_pending": True},
+            {"sub": str(user.id), "mfa_pending": True, "mfa_method": "totp"},
             expires_delta=timedelta(minutes=2),
+        )
+        return TokenResponse(
+            access_token=None,
+            refresh_token=None,
+            user_id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            mfa_required=True,
+            mfa_token=mfa_token,
+        )
+
+    # Email OTP 2FA for all non-customer staff. Customer accounts use phone OTP
+    # login (which is already a single-factor flow via a separate endpoint) and
+    # are excluded here to avoid a double-OTP loop.
+    if user.role != "customer":
+        from app.services.otp_service import generate_login_otp
+        generate_login_otp(user.email, db)
+        mfa_token = create_access_token(
+            {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
+            expires_delta=timedelta(minutes=10),
         )
         return TokenResponse(
             access_token=None,

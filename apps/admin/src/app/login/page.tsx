@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 
-type Step = 'login' | 'forgot' | 'reset';
+type Step = 'login' | 'otp' | 'forgot' | 'reset';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing'];
 const FIELD_ROLES = ['pickup_executive', 'driver'];
@@ -72,7 +72,7 @@ function GoogleSSOButton() {
 }
 
 export default function AdminLoginPage() {
-  const { login, user } = useAuth();
+  const { login, applyToken, user } = useAuth();
   const router = useRouter();
 
   // ── Login state ──────────────────────────────────────────────────────────
@@ -80,6 +80,15 @@ export default function AdminLoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+
+  // ── OTP step state ───────────────────────────────────────────────────────
+  const [mfaToken, setMfaToken] = useState('');
+  const [mfaEmail, setMfaEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpResendCooldown, setOtpResendCooldown] = useState(0);
+  const otpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ── Forgot / reset state ─────────────────────────────────────────────────
   const [step, setStep] = useState<Step>('login');
@@ -98,12 +107,25 @@ export default function AdminLoginPage() {
     if (dest) router.push(dest);
   }, [user, router]);
 
+  const startOtpCooldown = useCallback(() => {
+    setOtpResendCooldown(60);
+    if (otpTimerRef.current) clearInterval(otpTimerRef.current);
+    otpTimerRef.current = setInterval(() => {
+      setOtpResendCooldown(c => {
+        if (c <= 1) { clearInterval(otpTimerRef.current!); return 0; }
+        return c - 1;
+      });
+    }, 1000);
+  }, []);
+
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       await login(form);
+      // login() only resolves without throwing when the user is fully authenticated
+      // (customers — not expected on this portal, but handle gracefully).
       const profile = await authApi.me();
       const dest = landingPathFor(profile.role);
       if (dest) {
@@ -112,11 +134,55 @@ export default function AdminLoginPage() {
         setError('This portal is restricted to authorised staff. Contact your administrator.');
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Invalid email or password.');
+      const e = err as { mfa_required?: boolean; mfa_token?: string; user_email?: string };
+      if (e?.mfa_required && e?.mfa_token) {
+        setMfaToken(e.mfa_token);
+        setMfaEmail(e.user_email ?? form.email);
+        setOtpCode('');
+        setOtpError('');
+        setStep('otp');
+        startOtpCooldown();
+      } else {
+        setError(err instanceof Error ? err.message : 'Invalid email or password.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [form, login, router]);
+  }, [form, login, router, startOtpCooldown]);
+
+  const handleOtpSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOtpError('');
+    setOtpLoading(true);
+    try {
+      const res = await authApi.loginOtpComplete(mfaToken, otpCode.trim());
+      if (res.access_token) {
+        await applyToken(res.access_token);
+        const profile = await authApi.me();
+        const dest = landingPathFor(profile.role);
+        if (dest) {
+          router.push(dest);
+        } else {
+          setOtpError('This portal is restricted to authorised staff. Contact your administrator.');
+        }
+      }
+    } catch (err: unknown) {
+      setOtpError(err instanceof Error ? err.message : 'Invalid OTP. Please try again.');
+    } finally {
+      setOtpLoading(false);
+    }
+  }, [mfaToken, otpCode, applyToken, router]);
+
+  const handleOtpResend = useCallback(async () => {
+    if (otpResendCooldown > 0) return;
+    try {
+      await authApi.loginOtpResend(mfaToken);
+      setOtpError('');
+      startOtpCooldown();
+    } catch (err: unknown) {
+      setOtpError(err instanceof Error ? err.message : 'Failed to resend OTP. Try again.');
+    }
+  }, [mfaToken, otpResendCooldown, startOtpCooldown]);
 
   // Step 1: send reset code
   const handleForgotSubmit = async (e: React.FormEvent) => {
@@ -344,6 +410,67 @@ export default function AdminLoginPage() {
                   Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>Admin@1234</code>
                 </div>
               </div>
+            </>
+          )}
+
+          {/* ── OTP VERIFICATION STEP ──────────────────────────────────── */}
+          {step === 'otp' && (
+            <>
+              <button onClick={() => { setStep('login'); setOtpCode(''); setOtpError(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: '0.8125rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.375rem', padding: 0 }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"/></svg>
+                Back to sign in
+              </button>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>
+                Verify your identity
+              </h2>
+              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.75rem' }}>
+                A 6-digit code was sent to <strong>{mfaEmail}</strong>. Enter it below to complete sign-in.
+              </p>
+
+              {otpError && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                  {otpError}
+                </div>
+              )}
+
+              <form onSubmit={handleOtpSubmit}>
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <label style={labelStyle}>Verification code</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    value={otpCode}
+                    onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="123456"
+                    style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.3em', fontSize: '1.25rem', textAlign: 'center' }}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
+                    <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Valid for 10 minutes</span>
+                    <button
+                      type="button"
+                      onClick={handleOtpResend}
+                      disabled={otpResendCooldown > 0}
+                      style={{ background: 'none', border: 'none', cursor: otpResendCooldown > 0 ? 'default' : 'pointer', fontSize: '0.75rem', color: otpResendCooldown > 0 ? '#9ca3af' : 'var(--brand-hover)', fontWeight: 500 }}
+                    >
+                      {otpResendCooldown > 0 ? `Resend in ${otpResendCooldown}s` : 'Resend code'}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={otpLoading || otpCode.length < 6}
+                  style={{ width: '100%', background: (otpLoading || otpCode.length < 6) ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: (otpLoading || otpCode.length < 6) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
+                >
+                  {otpLoading ? 'Verifying…' : 'Verify & sign in'}
+                </button>
+              </form>
             </>
           )}
 

@@ -246,6 +246,84 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
     return clean_p, code
 
 
+# ---------------------------------------------------------------------------
+# Login OTP (email 2FA for staff login)
+# ---------------------------------------------------------------------------
+
+def generate_login_otp(email: str, db: Session) -> Optional[str]:
+    """Issue a 6-digit email OTP as the second factor for staff login.
+
+    Stored with key ``login:{email}`` to avoid colliding with account-
+    verification OTPs issued at registration.  Returns the plaintext code in
+    dev mode only so CI can complete the flow without a real inbox.
+    """
+    key = f"login:{_normalize_email(email)}"
+    now = datetime.datetime.utcnow()
+
+    # Invalidate any outstanding login OTPs for this address
+    db.query(EmailOTP).filter(
+        EmailOTP.email == key,
+        EmailOTP.consumed_at.is_(None),
+    ).update({EmailOTP.consumed_at: now}, synchronize_session=False)
+
+    code = _generate_code()
+    db.add(EmailOTP(
+        email=key,
+        code_hash=_hash_code(code),
+        expires_at=now + datetime.timedelta(seconds=OTP_EXPIRY_SECONDS),
+        attempts=0,
+    ))
+    db.commit()
+
+    _deliver(_normalize_email(email), code)
+
+    if not settings.is_production:
+        logger.warning("LOGIN_OTP_DEV email=%s code=%s", email, code)
+        return code
+    return None
+
+
+def verify_login_otp(email: str, otp: str, db: Session) -> None:
+    """Verify a login OTP.  Raises HTTPException on any failure."""
+    key = f"login:{_normalize_email(email)}"
+    now = datetime.datetime.utcnow()
+
+    generic_failure = HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid or expired OTP. Please request a new one.",
+    )
+
+    challenge = (
+        db.query(EmailOTP)
+        .filter(EmailOTP.email == key, EmailOTP.consumed_at.is_(None))
+        .order_by(EmailOTP.id.desc())
+        .first()
+    )
+
+    if challenge is None or challenge.expires_at < now:
+        raise generic_failure
+
+    if challenge.attempts >= MAX_VERIFY_ATTEMPTS:
+        challenge.consumed_at = now
+        db.commit()
+        logger.warning("LOGIN_OTP_LOCKED email=%s (attempt cap reached)", email)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect attempts. Please request a new code.",
+        )
+
+    challenge.attempts += 1
+    db.commit()
+
+    if not hmac.compare_digest(challenge.code_hash, _hash_code(otp.strip())):
+        logger.warning("LOGIN_OTP_FAIL email=%s attempt=%d", email, challenge.attempts)
+        raise generic_failure
+
+    challenge.consumed_at = now
+    db.commit()
+    logger.info("LOGIN_OTP_VERIFIED email=%s", email)
+
+
 def verify_phone_otp_and_get_user(phone: str, otp: str, db: Session) -> User:
     """Verify phone SMS OTP and return/auto-provision customer user."""
     clean_p = _normalize_phone(phone)
