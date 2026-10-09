@@ -27,6 +27,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
   Printer,
@@ -146,6 +147,25 @@ export default function ManifestSection() {
   const [selectedHistoryManifest, setSelectedHistoryManifest] = useState<ManifestDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [downloadingHistoryId, setDownloadingHistoryId] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedHistoryManifest) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedHistoryManifest(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [selectedHistoryManifest]);
 
   const handleCopyAwb = (awb: string) => {
     navigator.clipboard.writeText(awb);
@@ -869,7 +889,7 @@ export default function ManifestSection() {
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th className="w-10 text-center">
+                        <th className="w-10 text-center whitespace-nowrap">
                           <input
                             type="checkbox"
                             checked={selectedShipments.length === shipments.length && shipments.length > 0}
@@ -880,17 +900,17 @@ export default function ManifestSection() {
                             className="rounded cursor-pointer accent-[var(--brand-primary)] size-4"
                           />
                         </th>
-                        <th className="w-12 text-center">#</th>
-                        <th>AWB / Tracking #</th>
-                        <th>Consignee</th>
-                        <th>Destination</th>
-                        <th>Country</th>
-                        <th>Service</th>
-                        <th className="text-right">Actual Wt</th>
-                        <th className="text-center">Dims (cm)</th>
-                        <th className="text-right">Chg Wt</th>
-                        <th className="text-right">Freight (INR)</th>
-                        <th>Logistics Stage</th>
+                        <th className="w-12 text-center whitespace-nowrap">#</th>
+                        <th className="whitespace-nowrap">AWB / Tracking #</th>
+                        <th className="whitespace-nowrap">Consignee</th>
+                        <th className="whitespace-nowrap">Destination</th>
+                        <th className="whitespace-nowrap">Country</th>
+                        <th className="whitespace-nowrap">Service</th>
+                        <th className="text-right whitespace-nowrap">Actual Wt</th>
+                        <th className="text-center whitespace-nowrap">Dims (cm)</th>
+                        <th className="text-right whitespace-nowrap">Chg Wt</th>
+                        <th className="text-right whitespace-nowrap">Freight (INR)</th>
+                        <th className="whitespace-nowrap">Logistics Stage</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -930,7 +950,7 @@ export default function ManifestSection() {
                                 isSelected ? 'bg-blue-50/50 dark:bg-blue-950/20 font-medium' : 'hover:bg-[var(--bg-surface)]'
                               }`}
                             >
-                              <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                              <td className="text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                 <input
                                   type="checkbox"
                                   checked={isSelected}
@@ -939,14 +959,14 @@ export default function ManifestSection() {
                                   className="rounded cursor-pointer accent-[var(--brand-primary)] size-4"
                                 />
                               </td>
-                              <td className="text-center text-[var(--text-muted)] font-semibold">{idx + 1}</td>
-                              <td>
-                                <div className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                              <td className="text-center text-[var(--text-muted)] font-semibold whitespace-nowrap">{idx + 1}</td>
+                              <td className="whitespace-nowrap">
+                                <div className="font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
                                   {s.awb}
                                 </div>
                                 {s.carrier_awb && (
-                                  <div className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-bold mt-0.5">
-                                    <span className="bg-indigo-50 dark:bg-indigo-950/60 px-1 py-0.2 rounded border border-indigo-200 dark:border-indigo-800 text-[10px]">
+                                  <div className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-bold mt-0.5 whitespace-nowrap">
+                                    <span className="bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 text-[10px]">
                                       3PL: {s.carrier_awb}
                                     </span>
                                     <button
@@ -963,31 +983,31 @@ export default function ManifestSection() {
                                   </div>
                                 )}
                               </td>
-                              <td className="font-semibold text-[var(--text-primary)] truncate max-w-[160px]">
+                              <td className="font-semibold text-[var(--text-primary)] whitespace-nowrap">
                                 {s.consignee}
                               </td>
-                              <td className="text-[var(--text-secondary)] truncate max-w-[140px]">
+                              <td className="text-[var(--text-secondary)] whitespace-nowrap">
                                 {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
                               </td>
-                              <td className="text-center">
+                              <td className="text-center whitespace-nowrap">
                                 <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
                                   {s.destination}
                                 </span>
                               </td>
-                              <td className="font-medium text-[var(--text-secondary)]">{s.service}</td>
-                              <td className="text-right font-medium text-[var(--text-primary)] tabular-nums font-mono">
+                              <td className="font-medium text-[var(--text-secondary)] whitespace-nowrap">{s.service}</td>
+                              <td className="text-right font-medium text-[var(--text-primary)] tabular-nums font-mono whitespace-nowrap">
                                 {s.actual_weight.toFixed(3)}
                               </td>
-                              <td className="text-center font-mono text-[11px] text-[var(--text-muted)]">
+                              <td className="text-center font-mono text-[11px] text-[var(--text-muted)] whitespace-nowrap">
                                 {s.length && s.width && s.height ? `[${s.length}x${s.width}x${s.height}]` : '—'}
                               </td>
-                              <td className="text-right font-bold text-[var(--text-primary)] tabular-nums font-mono">
+                              <td className="text-right font-bold text-[var(--text-primary)] tabular-nums font-mono whitespace-nowrap">
                                 {s.chargeable_weight.toFixed(3)}
                               </td>
-                              <td className="text-right font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                              <td className="text-right font-bold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                                 ₹{(s.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                               </td>
-                              <td>
+                              <td className="whitespace-nowrap">
                                 <span className="badge badge-gray !text-[10px] font-bold uppercase">
                                   {s.status.replace(/_/g, ' ')}
                                 </span>
@@ -1087,16 +1107,16 @@ export default function ManifestSection() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Manifest Number</th>
-                      <th>Carrier / Partner</th>
-                      <th>Hub Origin</th>
-                      <th>Dispatch Date</th>
-                      <th className="text-center">Parcels</th>
-                      <th className="text-right">Chargeable Wt</th>
-                      <th className="text-right">Total Value</th>
-                      <th>Status</th>
-                      <th>Dispatched By</th>
-                      <th className="text-right">Actions</th>
+                      <th className="whitespace-nowrap">Manifest Number</th>
+                      <th className="whitespace-nowrap">Carrier / Partner</th>
+                      <th className="whitespace-nowrap">Hub Origin</th>
+                      <th className="whitespace-nowrap">Dispatch Date</th>
+                      <th className="text-center whitespace-nowrap">Parcels</th>
+                      <th className="text-right whitespace-nowrap">Chargeable Wt</th>
+                      <th className="text-right whitespace-nowrap">Total Value</th>
+                      <th className="whitespace-nowrap">Status</th>
+                      <th className="whitespace-nowrap">Dispatched By</th>
+                      <th className="text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1124,36 +1144,36 @@ export default function ManifestSection() {
                     ) : (
                       historyList.map((m) => (
                         <tr key={m.id} className="hover:bg-[var(--bg-surface)] transition-colors">
-                          <td className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                          <td className="font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
                             {m.manifest_no}
                           </td>
-                          <td>
+                          <td className="whitespace-nowrap">
                             <div className="font-bold text-xs text-[var(--text-primary)]">{m.carrier_code}</div>
                           </td>
-                          <td className="text-xs text-[var(--text-secondary)] font-medium">
+                          <td className="text-xs text-[var(--text-secondary)] font-medium whitespace-nowrap">
                             {m.hub_name || 'Main Gateway'}
                           </td>
-                          <td className="text-xs text-[var(--text-muted)] font-mono">
+                          <td className="text-xs text-[var(--text-muted)] font-mono whitespace-nowrap">
                             {m.dispatch_date ? new Date(m.dispatch_date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : (m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '—')}
                           </td>
-                          <td className="text-center font-bold text-xs tabular-nums">
+                          <td className="text-center font-bold text-xs tabular-nums whitespace-nowrap">
                             {m.total_shipments} <span className="text-[10px] text-[var(--text-muted)] font-normal">({m.total_pcs} pcs)</span>
                           </td>
-                          <td className="text-right font-mono font-bold text-xs tabular-nums">
+                          <td className="text-right font-mono font-bold text-xs tabular-nums whitespace-nowrap">
                             {m.total_weight.toFixed(2)} kg
                           </td>
-                          <td className="text-right font-bold text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          <td className="text-right font-bold text-xs text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                             ₹{m.total_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                           </td>
-                          <td>
+                          <td className="whitespace-nowrap">
                             <span className={`badge ${m.status === 'dispatched' ? 'badge-blue' : 'badge-amber'} !text-[10px] font-bold uppercase`}>
                               {m.status}
                             </span>
                           </td>
-                          <td className="text-xs text-[var(--text-muted)]">
+                          <td className="text-xs text-[var(--text-muted)] whitespace-nowrap">
                             {m.created_by || 'Operations'}
                           </td>
-                          <td className="text-right">
+                          <td className="text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
@@ -1188,117 +1208,169 @@ export default function ManifestSection() {
       </div>
 
       {/* ══════════════════════════════════════════════════════════════ */}
-      {/* HISTORICAL MANIFEST DETAIL MODAL                               */}
+      {/* HISTORICAL MANIFEST DETAIL MODAL (PORTALED TO BODY)            */}
       {/* ══════════════════════════════════════════════════════════════ */}
-      {selectedHistoryManifest && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-150">
+      {mounted && selectedHistoryManifest && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
+          {/* Full-bleed True Viewport Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-950/75 dark:bg-black/85 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
+            onClick={() => setSelectedHistoryManifest(null)}
+          />
+
+          {/* Dialog Container */}
+          <div
+            className="relative z-10 w-full max-w-5xl bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-default)] dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_65px_-12px_rgba(0,0,0,0.35)] flex flex-col max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Modal Header */}
-            <div className="p-4 border-b border-[var(--border-default)] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-700 dark:text-blue-400">
-                  <FileSpreadsheet size={18} />
+            <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-default)] dark:border-white/10 flex items-center justify-between gap-4 bg-[var(--bg-surface)]/60 dark:bg-slate-800/40">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                  <FileSpreadsheet size={20} />
                 </div>
-                <div>
-                  <h3 className="font-bold text-sm text-[var(--text-primary)] font-mono">
-                    Manifest #{selectedHistoryManifest.manifest_no}
-                  </h3>
-                  <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-2 mt-0.5">
-                    <span>Carrier: <b>{selectedHistoryManifest.carrier_code}</b></span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-bold text-sm sm:text-base text-[var(--text-primary)] dark:text-white font-mono tracking-tight whitespace-nowrap">
+                      Manifest #{selectedHistoryManifest.manifest_no}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyAwb(selectedHistoryManifest.manifest_no)}
+                      className="text-[var(--text-muted)] hover:text-blue-600 p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                      title="Copy Manifest Number"
+                    >
+                      {copiedId === selectedHistoryManifest.manifest_no ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                    </button>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap">
+                      {selectedHistoryManifest.status}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[var(--text-muted)] flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                      <Truck size={12} className="text-blue-600" />
+                      {selectedHistoryManifest.carrier_code}
+                    </span>
                     <span>•</span>
-                    <span>Hub: <b>{selectedHistoryManifest.hub_name || 'Main Hub'}</b></span>
-                    <span>•</span>
-                    <span>Status: <b className="uppercase">{selectedHistoryManifest.status}</b></span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                      <MapPin size={12} className="text-emerald-600" />
+                      {selectedHistoryManifest.hub_name || 'Main Hub'}
+                    </span>
+                    {selectedHistoryManifest.dispatch_date && (
+                      <>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                          <Clock size={12} className="text-amber-600" />
+                          {new Date(selectedHistoryManifest.dispatch_date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedHistoryManifest(null)}
-                className="p-1.5 hover:bg-[var(--bg-surface)] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                aria-label="Close modal"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Modal KPI Strip */}
-            <div className="grid grid-cols-4 gap-px bg-[var(--border-default)] border-b border-[var(--border-default)]">
-              <div className="p-3 bg-[var(--bg-surface)] text-center">
-                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Consignments</div>
-                <div className="text-base font-black text-[var(--text-primary)] mt-0.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border-default)] dark:bg-white/10 border-b border-[var(--border-default)] dark:border-white/10">
+              <div className="p-3.5 bg-[var(--bg-card)] dark:bg-slate-900 text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Consignments</div>
+                <div className="text-lg sm:text-xl font-black text-[var(--text-primary)] dark:text-white mt-1 tabular-nums whitespace-nowrap">
                   {selectedHistoryManifest.total_shipments}
                 </div>
               </div>
-              <div className="p-3 bg-[var(--bg-surface)] text-center">
-                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Packages / Pcs</div>
-                <div className="text-base font-black text-blue-700 dark:text-blue-400 mt-0.5">
+              <div className="p-3.5 bg-[var(--bg-card)] dark:bg-slate-900 text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Packages / Pcs</div>
+                <div className="text-lg sm:text-xl font-black text-blue-600 dark:text-blue-400 mt-1 tabular-nums whitespace-nowrap">
                   {selectedHistoryManifest.total_pcs}
                 </div>
               </div>
-              <div className="p-3 bg-[var(--bg-surface)] text-center">
-                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Chargeable Weight</div>
-                <div className="text-base font-black text-amber-700 dark:text-amber-400 mt-0.5 font-mono">
-                  {selectedHistoryManifest.total_weight.toFixed(2)} kg
+              <div className="p-3.5 bg-[var(--bg-card)] dark:bg-slate-900 text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Chargeable Weight</div>
+                <div className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 mt-1 font-mono whitespace-nowrap tabular-nums">
+                  {selectedHistoryManifest.total_weight.toFixed(2)}{' '}
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">kg</span>
                 </div>
               </div>
-              <div className="p-3 bg-[var(--bg-surface)] text-center">
-                <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Freight Value</div>
-                <div className="text-base font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
+              <div className="p-3.5 bg-[var(--bg-card)] dark:bg-slate-900 text-center">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">Freight Value</div>
+                <div className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 whitespace-nowrap tabular-nums">
                   ₹{selectedHistoryManifest.total_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                 </div>
               </div>
             </div>
 
             {/* Modal Consignments Table */}
-            <div className="overflow-y-auto flex-1 p-4">
-              <table className="data-table">
+            <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0 p-4 sm:p-5 custom-scrollbar">
+              <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr>
-                    <th className="w-10 text-center">#</th>
-                    <th>Master AWB</th>
-                    <th>3PL Tracking AWB</th>
-                    <th>Consignee</th>
-                    <th>Destination</th>
-                    <th>Service</th>
-                    <th className="text-right">Weight (kg)</th>
-                    <th className="text-right">Freight (INR)</th>
+                  <tr className="border-b border-[var(--border-default)] dark:border-white/10 text-[var(--text-muted)] font-semibold uppercase text-[10px] tracking-wider">
+                    <th className="py-2.5 px-3 w-10 text-center whitespace-nowrap">#</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Master AWB</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">3PL Tracking AWB</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Consignee</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-center">Destination</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Service</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Weight</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Freight (INR)</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[var(--border-default)]/60 dark:divide-white/5">
                   {selectedHistoryManifest.items.map((it, idx) => (
-                    <tr key={it.id} className="hover:bg-[var(--bg-surface)] transition-colors">
-                      <td className="text-center text-[var(--text-muted)] font-semibold">{idx + 1}</td>
-                      <td className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                        {it.awb_number}
+                    <tr key={it.id} className="hover:bg-[var(--bg-surface)] dark:hover:bg-white/[0.03] transition-colors">
+                      <td className="py-3 px-3 text-center text-[var(--text-muted)] font-semibold whitespace-nowrap">
+                        {idx + 1}
                       </td>
-                      <td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
+                          {it.awb_number}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {it.carrier_awb ? (
-                          <div className="flex items-center gap-1 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400">
+                          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-md border border-indigo-200/60 dark:border-indigo-800/60">
                             <span>{it.carrier_awb}</span>
                             <button
                               type="button"
                               onClick={() => handleCopyAwb(it.carrier_awb!)}
-                              className="text-[var(--text-muted)] hover:text-indigo-600 p-0.5 cursor-pointer"
+                              className="text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 p-0.5 transition-colors cursor-pointer"
                               title="Copy 3PL tracking number"
                             >
                               {copiedId === it.carrier_awb ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-[var(--text-muted)] font-mono">Direct Linehaul</span>
+                          <span className="text-[11px] text-[var(--text-muted)] font-mono whitespace-nowrap">Direct Linehaul</span>
                         )}
                       </td>
-                      <td className="font-semibold text-xs text-[var(--text-primary)]">{it.consignee_name}</td>
-                      <td>
-                        <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="font-semibold text-xs text-[var(--text-primary)] dark:text-white">
+                          {it.consignee_name}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                           {it.destination_country}
                         </span>
                       </td>
-                      <td className="text-xs text-[var(--text-secondary)]">{it.service || 'Air Express'}</td>
-                      <td className="text-right font-mono font-bold text-xs tabular-nums">
-                        {it.chargeable_weight.toFixed(3)}
+                      <td className="py-3 px-3 whitespace-nowrap text-xs text-[var(--text-secondary)]">
+                        {it.service || 'Air Express'}
                       </td>
-                      <td className="text-right font-bold text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      <td className="py-3 px-3 text-right font-mono font-bold text-xs tabular-nums whitespace-nowrap">
+                        {it.chargeable_weight.toFixed(3)} kg
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                         ₹{(it.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
@@ -1308,30 +1380,33 @@ export default function ManifestSection() {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 border-t border-[var(--border-default)] flex items-center justify-between bg-[var(--bg-surface)]/40">
-              <div className="text-xs text-[var(--text-muted)]">
-                Dispatched by: <b>{selectedHistoryManifest.created_by || 'Operations Hub Manager'}</b>
+            <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--border-default)] dark:border-white/10 flex items-center justify-between gap-3 bg-[var(--bg-surface)]/50 dark:bg-slate-800/40 flex-wrap">
+              <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 whitespace-nowrap">
+                <UserCheck size={14} className="text-blue-600" />
+                <span>Dispatched by: <b className="text-[var(--text-primary)] dark:text-white">{selectedHistoryManifest.created_by || 'Operations Hub Manager'}</b></span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelectedHistoryManifest(null)}
-                  className="crm-btn-secondary text-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] dark:hover:bg-white/10 border border-[var(--border-default)] dark:border-white/10 transition-colors cursor-pointer"
                 >
                   Close
                 </button>
                 <button
                   type="button"
                   onClick={() => handleDownloadHistoryPdf(selectedHistoryManifest.id, selectedHistoryManifest.manifest_no)}
-                  className="crm-btn-primary text-xs"
+                  disabled={downloadingHistoryId === selectedHistoryManifest.id}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <Download size={13} />
+                  <Download size={14} className={downloadingHistoryId === selectedHistoryManifest.id ? 'animate-bounce' : ''} />
                   <span>Download Official PDF</span>
                 </button>
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ══════════════════════════════════════════════════════════════ */}
