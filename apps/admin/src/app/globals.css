@@ -1150,7 +1150,7 @@ table:not(.print-sheet table) tbody tr:hover td {
 /* ── Segmented control ────────────────────────────────────────────────── */
 .seg-control {
   display: inline-flex;
-  background: #f1f5f9;
+  background: var(--bg-surface-hover);
   border-radius: 10px;
   padding: 3px;
   gap: 2px;

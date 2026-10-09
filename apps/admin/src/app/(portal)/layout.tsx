@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/media', '/coupons'];
+const DARK_READY_ROUTES = ['/', '/settings', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/media', '/coupons'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -529,16 +529,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </Link>
           <div className={`flex items-center gap-1 flex-shrink-0 ${railText(collapsed)}`}>
-            <button
-              onClick={toggleSidebarTheme}
-              className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
-              aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            >
-              <span key={sidebarTheme} className="theme-icon-in flex">
-                {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
-              </span>
-            </button>
             <button
               onClick={() => setNavOpen(false)}
               className="sidebar-hover-tint lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"

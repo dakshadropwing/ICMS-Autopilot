@@ -379,9 +379,9 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       case 'rejected':
         return <span className="px-2.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><XCircle size={12} /> Rejected</span>;
       case 'expired':
-        return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-500 border border-gray-300 rounded-md text-xs font-bold uppercase flex items-center gap-1"><Clock size={12} /> Expired</span>;
+        return <span className="px-2.5 py-0.5 bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border border-[var(--border-default)] rounded-md text-xs font-bold uppercase flex items-center gap-1"><Clock size={12} /> Expired</span>;
       default:
-        return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold uppercase">{status}</span>;
+        return <span className="px-2.5 py-0.5 bg-[var(--bg-surface-hover)] text-[var(--text-primary)] rounded-md text-xs font-semibold uppercase">{status}</span>;
     }
   };
 
@@ -432,11 +432,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors flex items-center gap-1.5 ${
                   statusFilter === tab
                     ? 'bg-[var(--brand-hover)] text-white shadow-sm'
-                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]/70 hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span>{tab}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${statusFilter === tab ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'}`}>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${statusFilter === tab ? 'bg-white/20 text-white' : 'bg-[var(--border-default)] text-[var(--text-secondary)]'}`}>
                   {count}
                 </span>
               </button>
@@ -445,21 +445,21 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search size={14} className="absolute left-3 top-3 text-gray-400" />
+          <Search size={14} className="absolute left-3 top-3 text-[var(--text-muted)]" />
           <input
             type="text"
             placeholder="Search by quote #, country..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 font-medium"
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface-hover)] border border-[var(--border-default)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
       </div>
 
       {/* Quotation List */}
-      <div className="premium-bezel overflow-hidden divide-y divide-gray-100">
+      <div className="premium-bezel overflow-hidden divide-y divide-[var(--border-default)]">
         {loading ? (
-          <div className="p-12 text-center text-gray-400">
+          <div className="p-12 text-center text-[var(--text-muted)]">
             <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[var(--brand-hover)]" />
             <p className="text-xs font-medium">Loading quotations list...</p>
           </div>
@@ -468,21 +468,21 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
             const isPendingDrip = (q.status.toLowerCase() === 'requested' || q.status.toLowerCase() === 'sent') &&
               (Date.now() - new Date(q.created_at || '').getTime() > 24 * 60 * 60 * 1000);
             return (
-            <div key={q.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors">
+            <div key={q.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[var(--bg-surface-hover)] transition-colors">
               <div>
                 <div className="flex items-center space-x-3">
-                  <span className="font-black text-[#171A17] text-base">#{q.quote_number}</span>
+                  <span className="font-black text-[var(--text-primary)] text-base">#{q.quote_number}</span>
                   {getStatusBadge(q.status)}
                   {isPendingDrip && (
                     <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md text-[10px] font-bold flex items-center gap-1" title="Pending response > 24 hours">
                       <Clock size={10} /> Drip Eligible
                     </span>
                   )}
-                  <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold">
+                  <span className="px-2.5 py-0.5 bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] rounded-md text-xs font-semibold">
                     {q.courier_name} {q.service_name}
                   </span>
                 </div>
-                <div className="text-xs text-gray-500 mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="text-xs text-[var(--text-subtle)] mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span>Destination: <strong>{q.destination_country}</strong></span>
                   <span>Weight: <strong>{q.actual_weight} kg</strong> (Chg: {q.chargeable_weight} kg)</span>
                   <span>Base: ₹{q.base_rate} · Fuel: ₹{q.fuel_surcharge} · GST: ₹{q.gst_amount}</span>
@@ -492,13 +492,13 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
               <div className="flex items-center space-x-3 self-end md:self-center">
                 <div className="text-right mr-2">
-                  <div className="text-xs text-gray-400 uppercase font-bold">Customer Total</div>
+                  <div className="text-xs text-[var(--text-muted)] uppercase font-bold">Customer Total</div>
                   <div className="text-xl font-black text-[var(--brand-hover)]">₹{q.final_total?.toLocaleString()}</div>
                 </div>
 
                 <button
                   onClick={() => setVerifyQuote(q)}
-                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm transition-colors flex items-center space-x-1.5"
+                  className="px-3.5 py-2 bg-[var(--text-primary)] hover:opacity-80 text-[var(--bg-card)] rounded-xl text-xs font-bold shadow-sm transition-all flex items-center space-x-1.5"
                 >
                   <Calculator size={13} />
                   <span>Verify Cost & Margin</span>
@@ -520,14 +520,14 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
                 <button
                   onClick={() => handleOpenEditQuote(q)}
-                  className="p-2 text-gray-400 hover:text-[var(--brand-hover)] hover:bg-gray-100 rounded-xl transition-colors"
+                  className="p-2 text-[var(--text-muted)] hover:text-[var(--brand-hover)] hover:bg-[var(--bg-surface-hover)] rounded-xl transition-colors"
                   title="Edit Quotation"
                 >
                   <Pencil size={15} />
                 </button>
                 <button
                   onClick={() => setDeletingQuote(q)}
-                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+                  className="p-2 text-[var(--text-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
                   title="Delete Quotation"
                 >
                   <Trash2 size={15} />
@@ -537,10 +537,10 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
           );
         })
         ) : (
-          <div className="p-16 text-center text-gray-400">
-            <FileText size={36} className="mx-auto text-gray-300 mb-2" />
-            <p className="font-semibold text-gray-600">No matching quotations found</p>
-            <p className="text-xs text-gray-400 mt-1">Try adjusting your status filter or search query, or click "New Quotation".</p>
+          <div className="p-16 text-center text-[var(--text-muted)]">
+            <FileText size={36} className="mx-auto text-[var(--text-muted)] opacity-40 mb-2" />
+            <p className="font-semibold text-[var(--text-secondary)]">No matching quotations found</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">Try adjusting your status filter or search query, or click "New Quotation".</p>
           </div>
         )}
       </div>
@@ -548,20 +548,20 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Verify Vendor Cost & Margin Modal */}
       {verifyQuote && (
         <PortalModal onClose={() => setVerifyQuote(null)}>
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center pb-4 border-b border-gray-100">
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 border-b border-[var(--border-default)]">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xl font-bold text-[#171A17]">Verify Cost & Margin</h3>
+                  <h3 className="text-xl font-bold text-[var(--text-primary)]">Verify Cost & Margin</h3>
                   <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2.5 py-0.5 rounded-md border border-[var(--brand-hover)]">
                     #{verifyQuote.quote_number}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Destination: <strong className="text-gray-800">{verifyQuote.destination_country}</strong> · Weight: <strong className="text-gray-800">{verifyQuote.actual_weight} kg</strong> (Chargeable: {verifyQuote.chargeable_weight} kg)
+                <p className="text-xs text-[var(--text-subtle)] mt-1">
+                  Destination: <strong className="text-[var(--text-primary)]">{verifyQuote.destination_country}</strong> · Weight: <strong className="text-[var(--text-primary)]">{verifyQuote.actual_weight} kg</strong> (Chargeable: {verifyQuote.chargeable_weight} kg)
                 </p>
               </div>
-              <button onClick={() => setVerifyQuote(null)} className="text-gray-400 hover:text-gray-600 p-1">
+              <button onClick={() => setVerifyQuote(null)} className="text-[var(--text-muted)] hover:text-[var(--text-secondary)] p-1">
                 <X size={20} />
               </button>
             </div>

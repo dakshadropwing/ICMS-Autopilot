@@ -419,7 +419,7 @@ export default function VendorPricingMasterSection({
       )}
 
       {/* ── Top-Level Navigation Tabs (High-End Pill Bar) ── */}
-      <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 rounded-xl border border-[var(--border-default)] overflow-x-auto shadow-2xs">
+      <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface-hover)] dark:bg-slate-800/60 rounded-xl border border-[var(--border-default)] overflow-x-auto shadow-2xs">
         {[
           { id: 'overview' as const, label: 'Overview & Automations', desc: 'KPIs · simulator · health', icon: Activity, badge: `${partners.length} Carriers` },
           { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map', icon: Layers, badge: `${zones.length} Zones` },
@@ -470,7 +470,7 @@ export default function VendorPricingMasterSection({
                 const brand = CARRIER_BRAND_CONFIG[codeKey] || {
                   badge: isSelected
                     ? 'bg-[var(--brand-primary)] text-white font-bold'
-                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] dark:bg-[var(--bg-card)]/10 dark:text-slate-200 font-bold',
+                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] dark:bg-slate-700 dark:text-slate-100 font-bold',
                   borderAccent: '',
                 };
 
@@ -531,7 +531,7 @@ export default function VendorPricingMasterSection({
                     setEditVendorRef(activePartner.derived_reference || '');
                     setShowEditVendorModal(true);
                   }}
-                  className="px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] dark:text-slate-300 bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-[var(--bg-card)]/5 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                  className="px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] dark:text-slate-300 bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-slate-700/60 dark:hover:bg-slate-700 rounded-lg transition-all cursor-pointer flex items-center gap-1"
                 >
                   <Edit2 size={12} />
                   <span>Edit</span>

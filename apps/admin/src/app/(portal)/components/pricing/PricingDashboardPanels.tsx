@@ -582,7 +582,7 @@ export function CarrierPortfolioPanel({
             const brand = CARRIER_BRAND_CONFIG[codeKey] || {
               badge: isSelected
                 ? 'bg-[var(--brand-primary)] text-white font-bold'
-                : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] dark:bg-[var(--bg-card)]/10 dark:text-slate-200 font-bold',
+                : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] dark:bg-slate-700 dark:text-slate-100 font-bold',
               borderAccent: isSelected ? 'border-l-[3px] border-l-[var(--brand-primary)]' : '',
             };
 
@@ -594,7 +594,7 @@ export function CarrierPortfolioPanel({
                   'group relative flex flex-col justify-between p-3.5 rounded-xl border transition-all cursor-pointer text-left',
                   brand.borderAccent,
                   isSelected
-                    ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] shadow-xs ring-1 ring-[var(--brand-primary)]/30'
+                    ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_6%,white)] dark:bg-[color-mix(in_srgb,var(--brand-primary)_15%,black)] shadow-xs ring-1 ring-[var(--brand-primary)]/30'
                     : 'border-[var(--border-default)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:shadow-2xs'
                 )}
               >
@@ -637,7 +637,7 @@ export function CarrierPortfolioPanel({
                   </div>
 
                   {/* Mode & Details */}
-                  <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[var(--text-subtle)] mb-3">
+                  <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[var(--text-secondary)] mb-3">
                     <span
                       className={cn(
                         'px-1.5 py-0.5 rounded font-medium',
