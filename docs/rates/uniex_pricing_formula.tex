@@ -1,0 +1,1183 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Core Mathematical & Typography Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage{geometry}
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.2cm,
+    right=2.2cm,
+    headheight=14pt,
+    footskip=1.2cm
+}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{float}
+
+% --- Corporate Color Palette ---
+\definecolor{UniExDark}{HTML}{0F172A}      % Slate 900
+\definecolor{UniExNavy}{HTML}{1E293B}      % Slate 800
+\definecolor{UniExBlue}{HTML}{0284C7}      % Sky 600
+\definecolor{UniExLightBlue}{HTML}{E0F2FE} % Sky 100
+\definecolor{UniExTeal}{HTML}{0D9488}      % Teal 600
+\definecolor{UniExRed}{HTML}{DC2626}       % Red 600
+\definecolor{UniExGreen}{HTML}{16A34A}     % Green 600
+\definecolor{UniExGray}{HTML}{F8FAFC}      % Slate 50
+\definecolor{UniExBorder}{HTML}{CBD5E1}    % Slate 300
+
+% --- Hyperref Setup ---
+\hypersetup{
+    colorlinks=true,
+    linkcolor=UniExBlue,
+    citecolor=UniExTeal,
+    urlcolor=UniExBlue,
+    hypertexnames=false,
+    pdftitle={UniEx ICMS Pricing Engine Mathematical Specification},
+    pdfauthor={UniEx International Logistics Engineering},
+    pdfsubject={Algorithmic and Mathematical Formulation of Courier Pricing Engine}
+}
+
+% --- Custom Math Symbols & Commands ---
+\newcommand{\INR}{\text{INR~}}
+\newcommand{\ceil}[1]{\left\lceil #1 \right\rceil}
+\newcommand{\floor}[1]{\left\lfloor #1 \right\rfloor}
+
+% --- Box Styles ---
+\newtcolorbox{formulabox}[1]{
+    enhanced,
+    colback=UniExGray,
+    colframe=UniExBlue,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily,
+    title={#1},
+    arc=3mm,
+    boxrule=1pt,
+    left=4mm,
+    right=4mm,
+    top=3mm,
+    bottom=3mm,
+    breakable
+}
+
+\newtcolorbox{warningbox}[1]{
+    enhanced,
+    colback=white,
+    colframe=UniExRed,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily,
+    title={#1},
+    arc=2mm,
+    boxrule=1.2pt,
+    left=4mm,
+    right=4mm,
+    top=3mm,
+    bottom=3mm,
+    breakable
+}
+
+\newtcolorbox{safebox}[1]{
+    enhanced,
+    colback=white,
+    colframe=UniExGreen,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily,
+    title={#1},
+    arc=2mm,
+    boxrule=1.2pt,
+    left=4mm,
+    right=4mm,
+    top=3mm,
+    bottom=3mm,
+    breakable
+}
+
+% --- Header & Footer Configuration ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textsf{\textbf{UniEx ICMS} $\cdot$ Pricing Engine Mathematical Specification}}
+\fancyhead[R]{\textsf{v2.4 Production Standard}}
+\fancyfoot[L]{\textsf{\small Confidential $\cdot$ Proprietary Logistics Algorithm}}
+\fancyfoot[C]{\thepage}
+\fancyfoot[R]{\textsf{\small October 2026}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Document Body ---
+\begin{document}
+
+% --- Title Page / Header Block ---
+\begin{center}
+    {\fontsize{20}{24}\selectfont \textbf{\textsf{UniEx Integrated Cargo Management System (ICMS)}}}\\[0.3cm]
+    {\Large \textbf{\textsf{Authoritative Mathematical Specification \& Billing Pipeline}}}\\[0.2cm]
+    {\large \textsf{Formal Formulations for Volumetric Rounding, Carrier Zone Resolution, Multi-Tier Surcharges, GST Treatment, Margin Floor Safeguards, and Pickup Payouts}}\\[0.4cm]
+    \rule{\textwidth}{1.5pt}\\[0.3cm]
+    \textbf{Engineering \& Operations Architecture Documentation} $\cdot$ Version 2.4-Production $\cdot$ October 2026\\[0.1cm]
+    \rule{\textwidth}{0.6pt}
+\end{center}
+
+\vspace{0.3cm}
+
+\begin{abstract}
+\noindent This document delivers the authoritative, mathematically closed-form specification for the UniEx ICMS rate calculation, billing pipeline, and pricing engine. As an international courier aggregator, UniEx interfaces with Tier-1 carriers (DHL Express, FedEx, Atlantic Courier, UPS, Aramex, and DPD) as well as custom direct transit corridors. The pricing architecture establishes a strict separation between wholesale vendor costs, additive statutory and criteria surcharges, Goods \& Services Tax (GST) input tax credit (ITC) mechanics, commercial profit margins, promotional discounts, and internal operational compensation. Every stage of computation—from multi-box dimensional volumetric weight aggregation ($\delta = 5000\,\text{cm}^3/\text{kg}$), through carrier-isolated postal prefix zone resolution, multi-tier slab interpolations, the 5-stage sequential billing chain ($S_1 \to S_2 \to S_3 \to S_4 \to S_5$), up to the mandatory $3.0\%$ realized margin safeguard floor ($\text{RED\_MARGIN\_RISK}$)—is rigorously formalized with complete mathematical definitions, constraints, and concrete numerical proofs.
+\end{abstract}
+
+\vspace{0.4cm}
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+\section{System Architecture \& Mathematical Notation}
+% ---------------------------------------------------------------------------
+
+\subsection{Aggregator Business Model Overview}
+UniEx operates as an international express logistics coordinator. The core engineering objective of the pricing engine is twofold:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{High-Fidelity Wholesale Reconciliation:} Accurately map user parcel parameters (weight, dimensions, destination, commodity classification) to wholesale carrier tariffs, accounting for carrier-specific fuel fluctuations, emergency fees, documentation charges, and out-of-area delivery penalties.
+    \item \textbf{Deterministic Commercial Protection:} Protect corporate profitability against negative-margin orders, volatile fuel swings, and excessive marketing discounts via parameterized markups and hard real-time margin floor checks.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tcolorbox}[colback=white,colframe=UniExDark,title=\textsf{The 5-Stage Sequential Pricing Flow},arc=2mm]
+\small
+\textbf{Stage 1: Dimension \& Weight Normalization}
+\[
+\text{Box Specs } (L_i, W_i, H_i, A_i) \xrightarrow{\delta = 5000} \text{Chargeable Weight } W_{\text{chg}} = \max\left(\sum_{i=1}^n \max(A_i, V_i),\, W_{\min}\right)
+\]
+\vspace{-2mm}
+\begin{center}$\boldsymbol{\downarrow}$\end{center}
+\vspace{-2mm}
+\textbf{Stage 2: Carrier-Specific Zone \& Base Tariff Lookup}
+\[
+(\text{Country}, \text{Postal Code}, \text{Carrier}) \xrightarrow{\text{Hierarchy}} \text{Zone } Z \xrightarrow{\text{Slab Matrix}} \text{Base Cost } B = \max(\text{Tariff}(Z, W_{\text{chg}}),\, \mu_{\min})
+\]
+\vspace{-2mm}
+\begin{center}$\boldsymbol{\downarrow}$\end{center}
+\vspace{-2mm}
+\textbf{Stage 3: Net Freight \& Fuel Surcharge (Subtotal 1)}
+\[
+F = \text{round}\left(B \times \frac{f_{\%}}{100}, 2\right) \implies S_1 = B + F
+\]
+\vspace{-2mm}
+\begin{center}$\boldsymbol{\downarrow}$\end{center}
+\vspace{-2mm}
+\textbf{Stage 4: Mandatory Surcharges \& Taxable Base (Subtotal 2)}
+\[
+S_2 = S_1 + C_{\text{covid}} + A_{\text{awb}} + S_{\text{comm}} + S_{\text{food}} + S_{\text{med}} + S_{\text{elec}} + S_{\text{remote}} + I_{\text{ins}} + S_{\text{criteria}}
+\]
+\vspace{-2mm}
+\begin{center}$\boldsymbol{\downarrow}$\end{center}
+\vspace{-2mm}
+\textbf{Stage 5: Statutory GST, Profit Margin, Discount \& Floor Check}
+\[
+G = \text{round}(S_2 \times \tau_{\text{gst}}, 2) \implies S_3 = S_2 + G
+\]
+\[
+P_{\text{gross}} = \text{round}\left(\frac{S_3}{1 - M/100}, 2\right), \quad P_{\text{cust}} = \text{round}\left(P_{\text{gross}} \times \left(1 - \frac{d}{100}\right), 2\right)
+\]
+\[
+R_M = \frac{P_{\text{cust}} - S_2}{P_{\text{cust}}} \times 100\% \ge \theta_{\text{floor}} \; (3.0\%)
+\]
+\end{tcolorbox}
+\caption{End-to-end architectural pipeline of the UniEx ICMS Pricing Engine.}
+\end{figure}
+
+\newpage
+\subsection{Global Mathematical Notation Registry}
+Throughout this specification, symbols and variables conform to the definitions in Table~\ref{tab:notation_registry}.
+
+\begin{table}[H]
+\centering
+\fontsize{8.5}{11}\selectfont
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{l p{8cm} l}
+\toprule
+\textbf{Symbol} & \textbf{Formal Definition} & \textbf{Standard Metric / Units} \\
+\midrule
+$n$ & Total count of individual physical boxes in consignment & $\mathbb{N}^+$ \\
+$L_i, W_i, H_i$ & Outer physical dimensions of box $i$ (Length, Width, Height) & Centimeters ($\text{cm}$) \\
+$A_i$ & Actual physical scale weight of box $i$ & Kilograms ($\text{kg}$) \\
+$V_i$ & Computed volumetric (dimensional) weight of box $i$ & Kilograms ($\text{kg}$) \\
+$\delta$ & Volumetric divisor standard (IATA default) & $5000\,\text{cm}^3/\text{kg}$ \\
+$W_{\text{act}}$ & Gross physical weight of shipment: $\sum A_i$ & Kilograms ($\text{kg}$) \\
+$W_{\text{vol}}$ & Total volumetric weight of shipment: $\sum V_i$ & Kilograms ($\text{kg}$) \\
+$W_{\text{chg}}$ & System chargeable weight & Kilograms ($\text{kg}$) \\
+$W_{\min}$ & Minimum billable consignment threshold (default: 0.5 kg) & Kilograms ($\text{kg}$) \\
+$Z$ & Carrier-specific resolved destination zone & Discrete Zone Code \\
+$B$ & Wholesale base carrier freight cost & Indian Rupees ($\INR$) \\
+$\mu_{\min}$ & Carrier / partner minimum cost gate floor & $\INR$ \\
+$f_{\%}$ & Carrier dynamic fuel surcharge percentage & Percent ($\%$) \\
+$F$ & Computed carrier fuel surcharge amount & $\INR$ \\
+$S_1$ & Net wholesale freight before secondary fees: $B + F$ & $\INR$ \\
+$C_{\text{covid}}$ & Emergency / COVID carrier surcharge (with fuel applied) & $\INR$ \\
+$A_{\text{awb}}$ & Air Waybill / documentation fee (e.g., Atlantic $\INR 100$) & $\INR$ \\
+$S_{\text{comm}}$ & Commercial CSB-V customs clearance surcharge & $\INR$ \\
+$S_{\text{food}}$ & Food, spices, and herbal commodity surcharge & $\INR$ \\
+$S_{\text{med}}$ & Prescription medicines / pharmaceuticals surcharge & $\INR$ \\
+$S_{\text{elec}}$ & Electronics, circuit boards, and battery surcharge & $\INR$ \\
+$S_{\text{remote}}$ & Out-of-delivery-area / remote postal surcharge & $\INR$ \\
+$I_{\text{ins}}$ & Transit insurance premium on declared parcel value & $\INR$ \\
+$S_2$ & Total wholesale taxable landed cost (Subtotal 2) & $\INR$ \\
+$\tau_{\text{gst}}$ & Statutory Goods \& Services Tax rate (default: $18.0\%$) & Percent / Decimal ($0.18$) \\
+$G$ & Statutory GST amount payable & $\INR$ \\
+$S_3$ & Total post-tax landed operating cost (Subtotal 3) & $\INR$ \\
+$M$ & Target commercial gross profit margin & Percent ($\%$) \\
+$P_{\text{gross}}$ & Protected catalog customer selling price before promos & $\INR$ \\
+$d$ & Customer discount rate (promotional or negotiated SLA) & Percent ($\%$) \\
+$P_{\text{cust}}$ & Final quoted billable price presented to customer & $\INR$ \\
+$\Pi$ & Net realized commercial gross profit: $P_{\text{cust}} - S_2$ & $\INR$ \\
+$R_M$ & Realized profit margin percentage & Percent ($\%$) \\
+$\theta_{\text{floor}}$ & CEO approval safety floor threshold (default: $3.0\%$) & Percent ($3.0\%$) \\
+$\Omega_{\text{pickup}}$ & Operational payout allocated to pickup executive & $\INR$ \\
+\bottomrule
+\end{tabularx}
+\caption{Mathematical variable registry and standard engineering units.}
+\label{tab:notation_registry}
+\end{table}
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Volumetric Dimensionality \& Weight Quantization}
+% ---------------------------------------------------------------------------
+
+\subsection{Piece-Level Dimensional Formulation}
+Air cargo networks operate under severe volumetric density constraints. The physical space occupied by low-density cargo prevents aircraft from reaching maximum payload tonnage. Consequently, International Air Transport Association (IATA) regulations mandate charging on the higher of actual gross weight or volumetric equivalent.
+
+For any individual physical piece $i \in \{1, 2, \dots, n\}$ with length $L_i$, width $W_i$, and height $H_i$ measured in centimeters, its volumetric weight $V_i$ is given by:
+
+\begin{formulabox}{Volumetric Weight Equation}
+\begin{equation}
+V_i = \text{round}\left( \frac{L_i \times W_i \times H_i}{\delta}, \; 3 \right)
+\label{eq:volumetric}
+\end{equation}
+where $\delta = 5000\,\text{cm}^3/\text{kg}$ represents the standard commercial courier volumetric divisor.
+\end{formulabox}
+
+\subsection{Multi-Box Aggregation Principles}
+In multi-piece consignments, a naive summation of actual weights versus total volumetric weights can lead to significant revenue leakage or vendor penalties. The UniEx pricing engine implements the strict \textbf{Piece-by-Piece Dominance Rule}:
+
+\begin{formulabox}{Consignment Chargeable Weight Formulation}
+\begin{align}
+W_{\text{act}} &= \sum_{i=1}^n A_i \\
+W_{\text{vol}} &= \sum_{i=1}^n V_i \\
+W_{\text{chg}} &= \text{round}\left( \max\left( \sum_{i=1}^n \max(A_i, V_i), \; W_{\text{act}}, \; W_{\text{vol}}, \; W_{\min} \right), \; 3 \right)
+\label{eq:chargeable}
+\end{align}
+where $W_{\min} = 0.5\,\text{kg}$ is the global platform minimum billable threshold.
+\end{formulabox}
+
+\noindent \textbf{Carrier-Specific Gating:} When quoting a specific delivery partner $p$, the effective chargeable weight $W_{\text{eff}, p}$ cannot fall below that partner's operational minimum:
+\begin{equation}
+W_{\text{eff}, p} = \max\left( W_{\text{chg}}, \; W_{\min, p} \right)
+\end{equation}
+\textit{Example:} Atlantic Courier's USA Premium Ground product enforces $W_{\min, \text{Atlantic}} = 6.0\,\text{kg}$ and a single box ceiling of $22.0\,\text{kg}$. A shipment of $3.5\,\text{kg}$ is gated to $6.0\,\text{kg}$ for Atlantic, while remaining $3.5\,\text{kg}$ for DHL Express.
+
+\subsection{Discretization Slabs \& Rounding Functions}
+Carrier rate matrices do not price continuously across the real number line $\mathbb{R}^+$. Tariffs are published in discrete weight brackets (slabs). The quantization mapping $\mathcal{Q}(W, \text{Category})$ is defined as:
+
+\subsubsection{\texorpdfstring{Category 1: Documents (DOC) with $W \le 2.0\,\text{kg}$}{Category 1: Documents (DOC) with W <= 2.0 kg}}
+Documents (unbound paper, passports, contracts, letters) are priced in exact $0.5\,\text{kg}$ intervals up to $2.0\,\text{kg}$:
+\begin{equation}
+\mathcal{Q}_{\text{DOC}}(W) = \min \{ s \in \{0.5, 1.0, 1.5, 2.0\} \mid s \ge W \}
+\end{equation}
+Any document exceeding $2.0\,\text{kg}$ is automatically reclassified as a non-document parcel ($\text{PARCEL}$).
+
+\subsubsection{\texorpdfstring{Category 2: Non-Documents / Parcels (PARCEL) with $W \le 20.0\,\text{kg}$}{Category 2: Non-Documents / Parcels (PARCEL) with W <= 20.0 kg}}
+Light and medium packages are quantized to the nearest half-kilogram ceiling:
+\begin{equation}
+\mathcal{Q}_{\le 20}(W) = \frac{\ceil{2 \times W}}{2}
+\end{equation}
+\textit{Examples:} $3.12\,\text{kg} \to 3.50\,\text{kg}$; $4.01\,\text{kg} \to 4.50\,\text{kg}$; $4.98\,\text{kg} \to 5.00\,\text{kg}$.
+
+\subsubsection{\texorpdfstring{Category 3: Non-Documents / Parcels (PARCEL) with $20.0 < W \le 30.0\,\text{kg}$}{Category 3: Non-Documents / Parcels (PARCEL) with 20.0 < W <= 30.0 kg}}
+Intermediate cargo packages are quantized to the nearest full-kilogram ceiling:
+\begin{equation}
+\mathcal{Q}_{20-30}(W) = \ceil{W}
+\end{equation}
+\textit{Examples:} $20.15\,\text{kg} \to 21.00\,\text{kg}$; $24.80\,\text{kg} \to 25.00\,\text{kg}$.
+
+\subsubsection{\texorpdfstring{Category 4: Heavy Consignments ($W > 30.0\,\text{kg}$)}{Category 4: Heavy Consignments (W > 30.0 kg)}}
+Tariff tables cap discrete matrix tables at $30.0\,\text{kg}$. Consignments exceeding this ceiling are calculated by linear marginal extrapolation using the published incremental per-kilogram rate $r_{\text{inc}}$:
+\begin{equation}
+B(W) = B(30.0) + \ceil{W - 30.0} \times r_{\text{inc}}
+\end{equation}
+where $r_{\text{inc}} = B(30.0) - B(29.0)$ in standard flat matrices unless an explicit incremental slab is registered.
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Carrier-Specific Zone Resolution Hierarchy}
+% ---------------------------------------------------------------------------
+
+\subsection{The Spatial Routing Problem}
+A foundational vulnerability in freight aggregation systems is assuming that geopolitical country boundaries map to a single universal "Zone." Every global carrier operates completely independent routing networks, sorting hubs, and bilateral linehaul contracts:
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{United Kingdom (GB):} Resolves to \textbf{Zone 7} in DHL Express Worldwide, \textbf{Zone 4} in Atlantic Express, and \textbf{Zone D} in FedEx International Priority.
+    \item \textbf{United States (US):} Resolves to \textbf{Zone 12} for Continental 48 states in DHL, while Alaska, Hawaii, and Puerto Rico resolve to \textbf{Zone 9} (Non-Continental North America). In Atlantic Courier, USA is segmented by destination ZIP into \textbf{Zones UP2 through UP8}.
+\end{itemize}
+
+\subsection{Country-Scoped Postal Resolution Algorithm}
+To prevent postal code collisions across countries (e.g., postal code \texttt{01000} exists in multiple sovereign nations), the UniEx resolution algorithm enforces strict \textbf{Country-Scoped Hierarchy}:
+
+\begin{algorithm}[H]
+\caption{Carrier-Specific Country-Aware Zone Resolution}
+\begin{algorithmic}[1]
+\Require Carrier code $K$, Destination Country $C$, Destination Postal Code $P$, Service $S$
+\Ensure Resolved Zone Object $Z$ or $\text{Null}$
+\State $C_{\text{clean}} \gets \text{Lower}(\text{Trim}(C))$
+\State $\mathcal{C}_{\text{candidates}} \gets \{C_{\text{clean}}\} \cup \text{Aliases}(C_{\text{clean}})$
+\If{$P \text{ is provided and } P \neq \emptyset$}
+    \State $P_{\text{clean}} \gets \text{Upper}(\text{RemoveSpaces}(P))$
+    \Comment{\textbf{Priority 1: Country-Scoped Longest Prefix Match}}
+    \For{$L = \min(12, \text{Len}(P_{\text{clean}})) \textbf{ down to } 1$}
+        \State $\text{prefix} \gets \text{Substring}(P_{\text{clean}}, 0, L)$
+        \State $\text{Matches} \gets \text{DB.Find}(K, \text{Type}=\text{"POSTCODE\_PREFIX"}, \text{Value}=\text{prefix})$
+        \State $\text{Valid} \gets \{m \in \text{Matches} \mid \text{Lower}(m.\text{country}) \in \mathcal{C}_{\text{candidates}}\}$
+        \If{$\text{Valid} \neq \emptyset$}
+            \State \Return $\text{SelectByService}(\text{Valid}, S)$
+        \EndIf
+    \EndFor
+    \Comment{\textbf{Priority 2: Country-Scoped Numeric Range Match}}
+    \If{$\text{IsNumeric}(P_{\text{clean}})$}
+        \State $N \gets \text{ToInteger}(P_{\text{clean}})$
+        \State $\text{Ranges} \gets \text{DB.Find}(K, \text{Type}=\text{"POSTCODE\_RANGE"})$
+        \State $\text{CountryRanges} \gets \{r \in \text{Ranges} \mid \text{Lower}(r.\text{country}) \in \mathcal{C}_{\text{candidates}}\}$
+        \For{$r \in \text{CountryRanges}$}
+            \State $(R_{\text{start}}, R_{\text{end}}) \gets \text{ParseRange}(r.\text{match\_value})$
+            \If{$R_{\text{start}} \le N \le R_{\text{end}}$}
+                \State \Return $r$
+            \EndIf
+        \EndFor
+    \EndIf
+\EndIf
+\Comment{\textbf{Priority 3: Exact Normalized Country Match}}
+\State $Z_{\text{exact}} \gets \text{DB.FindOne}(K, \text{Type}=\text{"COUNTRY"}, \text{Value}=C_{\text{clean}})$
+\If{$Z_{\text{exact}} \neq \text{Null}$} \Return $Z_{\text{exact}}$ \EndIf
+\Comment{\textbf{Priority 4: Alias Dictionary Mapping}}
+\For{$a \in \text{Aliases}(C_{\text{clean}})$}
+    \State $Z_{\text{alias}} \gets \text{DB.FindOne}(K, \text{Type}=\text{"COUNTRY"}, \text{Value}=a)$
+    \If{$Z_{\text{alias}} \neq \text{Null}$} \Return $Z_{\text{alias}}$ \EndIf
+\EndFor
+\Comment{\textbf{Priority 5: Substring Fallback Match ($\text{Len} > 3$)}}
+\State \Return $\text{DB.FindSubstring}(K, \text{Type}=\text{"COUNTRY"}, C_{\text{clean}})$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Remote Area Postal Pattern Detection}
+When a destination postal code matches the carrier's Remote / Out-of-Delivery Area register, the engine injects a fixed remote surcharge:
+\begin{equation}
+S_{\text{remote}} = \begin{cases} 
+\INR 1200.00, & \text{if } \text{RegexMatch}(C, P) = \text{True} \\
+\INR 0.00, & \text{otherwise}
+\end{cases}
+\end{equation}
+\textit{Examples of registered remote patterns:}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{United Kingdom:} Scottish Highlands \& Islands (\texttt{IV}, \texttt{HS}, \texttt{KW}, \texttt{ZE}, \texttt{PA20-PA78}, \texttt{PH17-PH50}), Channel Islands (\texttt{GY}, \texttt{JE}), Isle of Man (\texttt{IM}).
+    \item \textbf{United States:} Alaska (\texttt{995-999}), Hawaii (\texttt{967-968}), Puerto Rico (\texttt{006-009}), Guam (\texttt{969}).
+    \item \textbf{Canada:} Nunavut (\texttt{X0A-X0C}), Northwest Territories (\texttt{X0E-X0G}), Yukon (\texttt{Y0A-Y0B}).
+\end{itemize}
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Wholesale Tariff Lookup Models}
+% ---------------------------------------------------------------------------
+
+\subsection{Supported Rate Basis Architectures}
+Once the carrier zone $Z$ and quantized weight $W$ are determined, the wholesale base rate $B$ is resolved via one of four rate basis models implemented in \texttt{partner\_rate\_service.py}:
+
+\subsubsection{Model 1: Ascending Flat Matrix (\texttt{FLAT})}
+Used by DHL Worldwide and FedEx International Priority for packages under $30.0\,\text{kg}$. Rates are published as discrete lump-sum amounts for weight ceilings. The winning slab $s^*$ is the smallest ceiling covering $W$:
+\begin{equation}
+s^* = \arg\min_{s \in \mathcal{S}_{\text{FLAT}}} \{ s.\text{upto\_weight\_kg} \mid s.\text{upto\_weight\_kg} \ge W \}
+\end{equation}
+\begin{equation}
+B_{\text{FLAT}} = \max\left( s^*.\text{rate}, \; s^*.\text{min\_charge} \right)
+\end{equation}
+
+\subsubsection{Model 2: Tiered Bracket / Descending Threshold (\texttt{PER\_KG})}
+Used by Atlantic Courier and wholesale cargo consolidators. The unit rate per kilogram decreases as total shipment weight crosses specific tonnage tiers:
+\begin{equation}
+B_{\text{PER\_KG}} = \max\left( s^*.\text{rate} \times \max(W, s^*.\text{min\_weight\_kg}), \; s^*.\text{min\_charge} \right)
+\end{equation}
+The slab resolution supports two modes:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Ranged Interval Bracket:} Matches when $s.\text{from\_weight\_kg} < W \le s.\text{upto\_weight\_kg}$.
+    \item \textbf{Descending Threshold:} Matches the highest slab where $W \ge s.\text{upto\_weight\_kg}$.
+\end{enumerate}
+
+\subsubsection{Model 3: Incremental Base Step (\texttt{INCREMENTAL\_PER\_KG})}
+Used for heavy freight extrapolation and specialized courier tariffs:
+\begin{equation}
+B_{\text{INC}} = B_0 + \ceil{\frac{W - W_0}{\Delta W}} \times \Delta W \times r_{\text{step}}
+\end{equation}
+where $B_0$ is the base charge for the initial threshold weight $W_0$, $\Delta W$ is the step interval in kg (typically $0.5$ or $1.0\,\text{kg}$), and $r_{\text{step}}$ is the marginal rate per kg.
+
+\subsubsection{Model 4: Derived Multiplier Pricing (\texttt{DERIVED})}
+For partner carriers who do not provide standalone digital rate cards (e.g., UPS Express Saver or Aramex Priority during sheet renewals), tariffs are derived dynamically from a reference carrier (typically DHL Express):
+\begin{equation}
+B_{\text{DERIVED}} = \text{round}\left( B_{\text{ref}} \times \lambda_{\text{carrier}}, \; 2 \right)
+\end{equation}
+\begin{equation}
+\lambda_{\text{UPS}} = 0.92, \quad \lambda_{\text{Aramex}} = 0.88
+\end{equation}
+
+\subsection{Effective Base Rate \& Minimum Cost Gating}
+To protect against negative margin contracts where a vendor tariff or negotiated API rate might drop below operational overhead, the system enforces the \textbf{Minimum Cost Gate}:
+\begin{equation}
+B_{\text{eff}} = \max\left( B, \; \mu_{\min, p}, \; \mu_{\min, z} \right)
+\label{eq:base_gate}
+\end{equation}
+where $\mu_{\min, p}$ is the partner-level floor and $\mu_{\min, z}$ is the zone-specific floor rule.
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{The 5-Stage Sequential Billing Pipeline}
+% ---------------------------------------------------------------------------
+
+\subsection{Stage A: Base Rate Gating \& Fuel Surcharge (Subtotal 1)}
+The dynamic fuel surcharge accounts for monthly aviation kerosene fluctuations. It is computed as a direct percentage of the gated base rate:
+
+\begin{formulabox}{Stage A: Net Freight Formulation}
+\begin{align}
+B_{\text{eff}} &= \max(B, \mu_{\min}) \\
+F &= \text{round}\left( \frac{B_{\text{eff}}}{100.0} \times f_{\%}, \; 2 \right) \\
+S_1 &= B_{\text{eff}} + F
+\label{eq:subtotal1}
+\end{align}
+\end{formulabox}
+
+\noindent \textbf{Carrier Fuel Policies in UniEx ICMS:}
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{DHL Express:} $f_{\%} = 0.0\%$ (Tariffs imported from \texttt{DHL ALL IN RATES 2026ABROAD.xlsx} are All-In net rates with pre-integrated fuel).
+    \item \textbf{Atlantic Courier:} $f_{\%} = 0.0\%$ (Tariffs imported from \texttt{atlantic of Gros Rate 15th July 2026.xlsx} are all-inclusive gross rates).
+    \item \textbf{FedEx International Priority:} $f_{\%} = 24.5\%$ (Dynamic indexed monthly surcharge).
+    \item \textbf{UPS Express Saver:} $f_{\%} = 26.0\%$.
+    \item \textbf{Aramex Priority Express:} $f_{\%} = 22.0\%$.
+    \item \textbf{DPD Europe Express:} $f_{\%} = 18.0\%$.
+\end{itemize}
+
+\subsection{Stage B: Add-On Surcharges \& Taxable Freight Base (Subtotal 2)}
+Stage B aggregates all operational fees, carrier documentation charges, commodity hazard fees, and transit insurance into the comprehensive \textbf{Wholesale Taxable Landed Base} ($S_2$):
+
+\begin{formulabox}{Stage B: Surcharges \& Subtotal 2 Formulation}
+\begin{align}
+C_{\text{covid}} &= \begin{cases}
+\text{round}\left( C_0 + \left( \frac{C_0}{100.0} \times f_{\%} \right), \; 2 \right), & \text{if } C_0 > 0 \\
+0.00, & \text{otherwise}
+\end{cases} \\
+S_{\text{pct}} &= \text{round}\left( \frac{B_{\text{eff}}}{100.0} \times p_{\%}, \; 2 \right) \\
+S_{\text{pkg}} &= \text{round}\left( W_{\text{chg}} \times p_{\text{kg}}, \; 2 \right) \\
+S_{\text{comm}} &= \begin{cases}
+\text{round}\left( \min(W_{\text{chg}} \times 25.00, \; 1500.00), \; 2 \right), & \text{if Commercial CSB-V} \\
+0.00, & \text{otherwise}
+\end{cases} \\
+S_{\text{food}} &= \begin{cases} 450.00, & \text{if Food / Herbal / Ayurvedic} \\ 0.00, & \text{otherwise} \end{cases} \\
+S_{\text{med}} &= \begin{cases} 450.00, & \text{if Pharmaceuticals / Medicine} \\ 0.00, & \text{otherwise} \end{cases} \\
+S_{\text{elec}} &= \begin{cases} 350.00, & \text{if Electronics / Batteries} \\ 0.00, & \text{otherwise} \end{cases} \\
+I_{\text{ins}} &= \begin{cases}
+\text{round}\left( V_{\text{declared}} \times \frac{1.5}{100.0}, \; 2 \right), & \text{if } V_{\text{declared}} > 0 \\
+0.00, & \text{otherwise}
+\end{cases}
+\end{align}
+\begin{equation}
+\Sigma_{\text{surcharges}} = S_{\text{comm}} + S_{\text{food}} + S_{\text{med}} + S_{\text{elec}} + S_{\text{remote}} + I_{\text{ins}} + S_{\text{pct}} + S_{\text{pkg}}
+\end{equation}
+\begin{equation}
+S_2 = \text{round}\left( S_1 + C_{\text{covid}} + A_{\text{awb}} + \Sigma_{\text{surcharges}}, \; 2 \right)
+\label{eq:subtotal2}
+\end{equation}
+\end{formulabox}
+
+\noindent \textbf{Documentation Notes:}
+\begin{itemize}[leftmargin=1.2cm]
+    \item $A_{\text{awb}} = \INR 100.00$ for Atlantic Courier (mandatory AWB processing charge). All other carriers default to $\INR 0.00$.
+    \item $S_{\text{comm}}$ represents the mandatory Courier Shipping Bill V (CSB-V) commercial filing fee with Indian Customs. It scales at $\INR 25/\text{kg}$ but is strictly capped at $\INR 1500.00$.
+\end{itemize}
+
+\subsection{Stage C: Goods \& Services Tax (Subtotal 3)}
+Indian statutory taxation mandates an $18.0\%$ Goods \& Services Tax (GST) across outbound international express courier transportation:
+
+\begin{formulabox}{Stage C: Statutory Tax \& Total Landed Cost Formulation}
+\begin{align}
+\tau_{\text{gst}} &= \frac{\text{Override}(\text{Partner.gst}, \; \text{Config.gst}, \; 18.0)}{100.0} \\
+G &= \text{round}\left( S_2 \times \tau_{\text{gst}}, \; 2 \right) \\
+S_3 &= \text{round}\left( S_2 + G, \; 2 \right)
+\label{eq:subtotal3}
+\end{align}
+\end{formulabox}
+
+\noindent In accounting taxonomy, $S_2$ represents the \textbf{Taxable Value}, $G$ represents the \textbf{Tax Liability}, and $S_3$ represents the \textbf{Gross Wholesale Landed Outlay}.
+
+\subsection{Stage D: Commercial Margin \& Customer Quoted Price}
+The commercial pricing model converts wholesale landed cost into the public customer rate. Two distinct formulations exist in industry practice:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item \textbf{Cost-Plus Multiplier ($1 + M/100$):} Standard markup on cost.
+    \item \textbf{Gross Margin Divisor ($1 / (1 - M/100)$):} True commercial gross margin where profit constitutes exactly $M\%$ of the retail selling price.
+\end{enumerate}
+
+In \texttt{pricing\_service.py}, UniEx implements the authoritative \textbf{Gross Margin Divisor Formula}:
+
+\begin{formulabox}{Stage D: Gross Retail Price Formulation}
+\begin{equation}
+\text{Divisor}(M) = \begin{cases}
+1.0 - \frac{M}{100.0}, & \text{if } 0.0 < M < 100.0 \\
+1.0, & \text{if } M \le 0.0 \\
+0.0001, & \text{if } M \ge 100.0
+\end{cases}
+\end{equation}
+\begin{equation}
+P_{\text{gross}} = \text{round}\left( \frac{S_3}{\text{Divisor}(M)}, \; 2 \right)
+\label{eq:gross_price}
+\end{equation}
+\end{formulabox}
+
+\noindent \textbf{Margin Resolution Precedence:} The effective margin $M$ is resolved via hierarchical override:
+\begin{equation}
+M = \text{FirstNonNull}\left( M_{\text{CustomerRule}}, \; M_{\text{PartnerZoneRule}}, \; M_{\text{PartnerDefault}}, \; M_{\text{GlobalConfig}} \; [22.0\%] \right)
+\end{equation}
+
+\noindent \textbf{Customer Discount Execution:} Promotional codes, student discounts, and account-level volume agreements are applied against the protected gross retail price:
+\begin{align}
+d &= \max\left( d_{\text{request}}, \; d_{\text{customer\_rule}}, \; 0.0 \right) \\
+P_{\text{cust}} &= \text{round}\left( P_{\text{gross}} \times \left(1.0 - \frac{d}{100.0}\right), \; 2 \right) \\
+\Delta_{\text{discount}} &= \text{round}\left( P_{\text{gross}} - P_{\text{cust}}, \; 2 \right)
+\label{eq:customer_price}
+\end{align}
+
+\subsection{Stage E: Profitability Verification \& Margin Floor Safeguard}
+A critical risk in logistics aggregation is "margin inversion," where aggressive promotional discounts ($d$) combined with non-discountable third-party fuel surcharges cause the company to lose money on shipments. The engine performs an unyielding runtime margin check:
+
+\begin{formulabox}{Stage E: Realized Profitability \& Safety Floor}
+\begin{align}
+\Pi &= \text{round}\left( P_{\text{cust}} - S_2, \; 2 \right) \quad \text{(Gross Margin Amount)} \\
+R_M &= \begin{cases}
+\text{round}\left( \frac{\Pi}{P_{\text{cust}}} \times 100.0, \; 2 \right), & \text{if } P_{\text{cust}} > 0 \\
+0.00, & \text{otherwise}
+\end{cases}
+\end{align}
+\begin{equation}
+\text{Status}(R_M) = \begin{cases}
+\mathbf{GREEN\_SAFE}, & \text{if } R_M \ge \theta_{\text{floor}} \; (3.0\%) \\
+\mathbf{RED\_MARGIN\_RISK}, & \text{if } R_M < \theta_{\text{floor}} \; (3.0\%)
+\end{cases}
+\label{eq:floor_check}
+\end{equation}
+\end{formulabox}
+
+\begin{warningbox}{Red Margin Risk Operational Directive}
+When $\text{Status}(R_M) = \mathbf{RED\_MARGIN\_RISK}$:
+\begin{itemize}[leftmargin=1cm]
+    \item The shipment booking is blocked from instantaneous automated carrier dispatch.
+    \item The system flags \texttt{requires\_ceo\_approval = True} in the booking payload.
+    \item An operational alert is routed to executive finance for manual rate override or rejection.
+\end{itemize}
+\end{warningbox}
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Fiscal, Customs \& Operational Directives}
+% ---------------------------------------------------------------------------
+
+\subsection{Rule 1: The Freight-Only Markup Principle (Duty Exclusion)}
+For Delivery Duty Paid (DDP) shipments (e.g., Atlantic Nigeria / Kenya Duty Paid modes), the carrier invoices destination customs duty and clearance fees on behalf of the consignee. 
+
+\begin{formulabox}{Rule 1: Commercial Markup Duty Isolation}
+Under UniEx financial compliance directives, \textbf{customs duty is a pure passthrough disbursement and must NEVER be subject to commercial profit markup}. Applying a $22\%$ margin to government customs tariffs inflates prices artificially and violates customs brokerage agreements:
+\begin{equation}
+\text{Markup Base} = S_3 - \text{Destination Duty} - \text{Recoverable Vendor GST}
+\end{equation}
+\begin{equation}
+P_{\text{cust, DDP}} = \left( \frac{\text{Markup Base}}{1 - M/100} \right) + \text{Destination Duty} + \text{Disbursement Handling Fee}
+\end{equation}
+\end{formulabox}
+
+\subsection{Rule 2: Input Tax Credit (ITC) Non-Cascading Principle}
+Under Section 16 of the Indian Central Goods \& Services Tax (CGST) Act 2017, registered GST logistics aggregators receive $100\%$ Input Tax Credit (ITC) on GST invoiced by wholesale carriers (DHL, Atlantic, FedEx):
+\begin{equation}
+\text{Net Cash Outlay to Vendor} = S_2 \quad (\text{since } G_{\text{vendor}} \text{ is fully credited against outbound tax liability})
+\end{equation}
+Therefore, when computing gross commercial margins, the system measures net realized profit as:
+\begin{equation}
+\Pi = P_{\text{cust}} - S_2
+\end{equation}
+rather than $P_{\text{cust}} - S_3$. This mathematically sound treatment prevents double taxation and ensures competitive retail quotes.
+
+\subsection{Rule 3: Public API View Sanitization (Margin Privacy)}
+To preserve commercial confidentiality, public customer-facing APIs (\path{/api/pricing/calculate}) execute an automated data sanitization filter on the response payload:
+\begin{itemize}[leftmargin=1.2cm]
+    \item \textbf{Scrubbed Fields:} Internal wholesale parameters are zeroed or stripped before public serialization:
+    \begin{center}
+    \texttt{base\_rate}, \texttt{fuel\_surcharge}, \texttt{rate\_per\_kg}, \texttt{total\_before\_gst}, \texttt{gross\_margin\_amount}, \texttt{gross\_margin\_percentage}, \texttt{requires\_ceo\_approval}.
+    \end{center}
+    \item \textbf{Exposed Fields:} The customer receives only the transparent all-inclusive quote ($P_{\text{cust}}$), the itemized statutory GST component ($G$), and public commodity add-ons.
+    \item \textbf{Internal Admin Access:} Only authenticated administrators accessing the internal calculation API or booking audit ledgers receive the unredacted 5-stage pricing ledger.
+\end{itemize}
+
+\subsection{Rule 4: Pickup Executive Compensation Formula}
+To account for internal first-mile logistics costs, the pricing engine internally allocates operational driver remuneration $\Omega_{\text{pickup}}$ for each consignment:
+
+\begin{formulabox}{Pickup Executive Remuneration Formula}
+\begin{equation}
+\Omega_{\text{pickup}} = \text{round}\left( \max\left( \Omega_{\min}, \; \omega_{\text{kg}} \times W_{\text{chg}}, \; \alpha \times P_{\text{cust}} \right), \; 2 \right)
+\label{eq:pickup_payout}
+\end{equation}
+where:
+\begin{itemize}
+    \item $\Omega_{\min} = \INR 50.00$ (Minimum base callout allowance)
+    \item $\omega_{\text{kg}} = \INR 10.00/\text{kg}$ (Weight-handling allowance)
+    \item $\alpha = 0.02$ ($2.0\%$ commission on final invoice value)
+\end{itemize}
+\end{formulabox}
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Carrier Rate Card Directory \& Tariff Schedules}
+% ---------------------------------------------------------------------------
+
+\subsection{Carrier Integration Matrix}
+Table~\ref{tab:carrier_directory} summarizes the operational parameters for all integrated courier partners.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X c c c c}
+\toprule
+\textbf{Carrier Code} & \textbf{Service Offering} & \textbf{Pricing Mode} & \textbf{Fuel \%} & \textbf{AWB Fee} & \textbf{Transit Days} \\
+\midrule
+\textbf{DHL} & DHL Express Worldwide & \texttt{RATE\_CARD} & $0.0\%$ (All-In) & $\INR 0$ & 3--5 Days \\
+\textbf{ATLANTIC} & Atlantic Premium Ground & \texttt{RATE\_CARD} & $0.0\%$ & $\INR 100$ & 4--7 Days \\
+\textbf{FEDEX} & FedEx International Priority & \texttt{RATE\_CARD} & $24.5\%$ & $\INR 0$ & 3--6 Days \\
+\textbf{UPS} & UPS Express Saver & \texttt{DERIVED} ($0.92 \times \text{DHL}$) & $26.0\%$ & $\INR 0$ & 4--7 Days \\
+\textbf{ARAMEX} & Aramex Priority Express & \texttt{DERIVED} ($0.88 \times \text{DHL}$) & $22.0\%$ & $\INR 0$ & 4--8 Days \\
+\textbf{DPD} & DPD Europe Express & \texttt{RATE\_CARD} & $18.0\%$ & $\INR 0$ & 5--8 Days \\
+\textbf{SPECIAL} & UniEx Custom Direct & \texttt{OVERRIDE} & $0.0\%$ & $\INR 0$ & Custom \\
+\bottomrule
+\end{tabularx}
+\caption{Carrier operational parameters and surcharge configuration.}
+\label{tab:carrier_directory}
+\end{table}
+
+\subsection{DHL Express Worldwide Published Tariff Matrix (INR Base)}
+Tariffs from \texttt{DHL ALL IN RATES 2026ABROAD.xlsx}. Rates are wholesale net all-in (fuel included).
+
+\begin{table}[htbp]
+\centering
+\fontsize{7.5}{9.5}\selectfont
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{c *{10}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{KG} & \textbf{Z1 (Gulf)} & \textbf{Z2 (SEA)} & \textbf{Z3 (China)} & \textbf{Z4 (ME)} & \textbf{Z5 (FE)} & \textbf{Z7 (EU)} & \textbf{Z9 (CA)} & \textbf{Z12 (US)} & \textbf{Z13 (AF)} & \textbf{Z14 (AU)} \\
+\midrule
+\multicolumn{11}{l}{\textbf{A. Documents (DOC)}} \\
+\textbf{0.5} & 2,191 & 2,073 & 2,550 & 2,268 & 3,167 & 2,707 & 2,914 & 2,906 & 4,503 & 2,903 \\
+\textbf{1.0} & 2,742 & 2,728 & 3,010 & 2,739 & 3,882 & 3,135 & 3,360 & 3,311 & 5,418 & 3,568 \\
+\textbf{1.5} & 3,156 & 3,185 & 3,604 & 3,153 & 4,530 & 3,565 & 3,581 & 3,652 & 6,412 & 4,207 \\
+\textbf{2.0} & 3,565 & 3,636 & 4,193 & 3,559 & 5,174 & 3,995 & 4,009 & 3,989 & 7,404 & 4,849 \\
+\midrule
+\multicolumn{11}{l}{\textbf{B. Non-Documents / Parcels (PARCEL)}} \\
+\textbf{0.5} & 2,268 & 2,253 & 2,550 & 2,407 & 3,003 & 2,726 & 2,999 & 2,960 & 5,128 & 3,065 \\
+\textbf{1.0} & 2,739 & 2,701 & 3,103 & 2,703 & 3,709 & 3,153 & 3,410 & 3,329 & 6,375 & 3,170 \\
+\textbf{2.0} & 3,674 & 3,691 & 4,196 & 3,286 & 5,087 & 4,013 & 4,182 & 4,014 & 8,359 & 4,330 \\
+\textbf{5.0} & 6,043 & 6,182 & 7,003 & 5,884 & 7,529 & 7,331 & 7,113 & 6,832 & 13,956 & 7,249 \\
+\textbf{10.0} & 14,511 & 14,914 & 15,677 & 10,739 & 13,474 & 9,738 & 10,175 & 9,688 & 21,838 & 11,288 \\
+\textbf{20.0} & 25,562 & 23,565 & 20,727 & 20,757 & 22,621 & 17,933 & 19,239 & 19,208 & 32,932 & 19,856 \\
+\textbf{30.0} & 30,964 & 31,906 & 31,159 & 25,455 & 30,031 & 23,893 & 28,966 & 28,791 & 52,035 & 29,128 \\
+\bottomrule
+\end{tabularx}
+\caption{DHL Express Worldwide baseline rate schedule (INR, Wholesale All-In).}
+\label{tab:dhl_rates}
+\end{table}
+
+\subsection{Atlantic Multi-Tier Bracket Rates (July 2026)}
+From \texttt{atlantic of Gros Rate 15th July 2026.xlsx}. Billing basis: $\INR/\text{kg}$. AWB Fee: $\INR 100$.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l c *{4}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Destination Zone / Country} & \textbf{Mode} & \textbf{6+ to 10.9 kg} & \textbf{11+ to 15.9 kg} & \textbf{16+ to 20.9 kg} & \textbf{21+ to 22.0 kg} \\
+\midrule
+\textbf{USA Zone 2 (UP2)} & Ground & $\INR 875/\text{kg}$ & $\INR 760/\text{kg}$ & $\INR 715/\text{kg}$ & $\INR 700/\text{kg}$ \\
+\textbf{USA Zone 3 (UP3)} & Ground & $\INR 875/\text{kg}$ & $\INR 760/\text{kg}$ & $\INR 730/\text{kg}$ & $\INR 715/\text{kg}$ \\
+\textbf{USA Zone 4 (UP4)} & Ground & $\INR 875/\text{kg}$ & $\INR 760/\text{kg}$ & $\INR 740/\text{kg}$ & $\INR 730/\text{kg}$ \\
+\textbf{USA Zone 5 (UP5)} & Ground & $\INR 875/\text{kg}$ & $\INR 780/\text{kg}$ & $\INR 760/\text{kg}$ & $\INR 750/\text{kg}$ \\
+\textbf{USA Zone 6 (UP6)} & Ground & $\INR 875/\text{kg}$ & $\INR 810/\text{kg}$ & $\INR 790/\text{kg}$ & $\INR 780/\text{kg}$ \\
+\textbf{USA Zone 7 (UP7)} & Ground & $\INR 915/\text{kg}$ & $\INR 845/\text{kg}$ & $\INR 820/\text{kg}$ & $\INR 810/\text{kg}$ \\
+\textbf{USA Zone 8 (UP8)} & Ground & $\INR 935/\text{kg}$ & $\INR 875/\text{kg}$ & $\INR 855/\text{kg}$ & $\INR 830/\text{kg}$ \\
+\midrule
+\textbf{Country Destination} & \textbf{Mode} & \textbf{Up to 5 kg} & \textbf{6+ kg} & \textbf{8+ kg} & \textbf{11+ kg} \\
+\midrule
+\textbf{Kenya (SELF)} & Duty Extra & $\INR 325/\text{kg}$ & $\INR 325/\text{kg}$ & $\INR 325/\text{kg}$ & $\INR 325/\text{kg}$ \\
+\textbf{Kenya (DUTY PAID)} & Duty Paid & $\INR 620/\text{kg}$ & $\INR 620/\text{kg}$ & $\INR 620/\text{kg}$ & $\INR 620/\text{kg}$ \\
+\textbf{Nigeria (SELF)} & Duty Extra & $\INR 390/\text{kg}$ & $\INR 390/\text{kg}$ & $\INR 390/\text{kg}$ & $\INR 390/\text{kg}$ \\
+\textbf{Nigeria (DUTY PAID)} & Duty Paid & $\INR 890/\text{kg}$ & $\INR 890/\text{kg}$ & $\INR 890/\text{kg}$ & $\INR 890/\text{kg}$ \\
+\textbf{Ghana (SELF)} & Duty Extra & $\INR 500/\text{kg}$ & $\INR 500/\text{kg}$ & $\INR 500/\text{kg}$ & $\INR 480/\text{kg}$ \\
+\textbf{Tanzania (SELF)} & Duty Extra & $\INR 340/\text{kg}$ & $\INR 340/\text{kg}$ & $\INR 340/\text{kg}$ & $\INR 340/\text{kg}$ \\
+\bottomrule
+\end{tabularx}
+\caption{Atlantic Courier multi-tier unit rate table ($\INR/\text{kg}$).}
+\label{tab:atlantic_rates}
+\end{table}
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Concrete Numerical End-to-End Walkthroughs}
+% ---------------------------------------------------------------------------
+
+To demonstrate the exact numerical precision of the equations, five diverse real-world shipments are traced through every mathematical step.
+
+\subsection{Case Study 1: 1.0 kg Legal Document to United Kingdom (DHL Express)}
+\textbf{Shipment Profile:} 1 envelope, $A_1 = 0.85\,\text{kg}$, dimensions $30 \times 22 \times 3\,\text{cm}$. Category: \texttt{DOCUMENT}. Destination: London, United Kingdom (\texttt{SW1A 1AA}). Customer Promo: $10.0\%$.
+
+\subsubsection{Step-by-Step Calculation Ledger}
+\begin{enumerate}
+    \item \textbf{Weight Normalization:}
+    \[
+    V_1 = \frac{30 \times 22 \times 3}{5000} = \frac{1980}{5000} = 0.396\,\text{kg}
+    \]
+    \[
+    W_{\text{chg}} = \max(0.85, 0.396, 0.5) = 0.85\,\text{kg} \xrightarrow{\mathcal{Q}_{\text{DOC}}} 1.0\,\text{kg}
+    \]
+    \item \textbf{Zone Resolution:} Destination \texttt{United Kingdom} resolves to DHL \textbf{Zone 7}.
+    \item \textbf{Base Rate Lookup:} From Table~\ref{tab:dhl_rates}, Document 1.0 kg Zone 7 rate is:
+    \[
+    B = \INR 3134.77 \quad (\text{seed published rate: } \INR 3135.00)
+    \]
+    \item \textbf{Stage A (Net Freight):} DHL Fuel is $0.0\%$.
+    \[
+    F = \INR 0.00 \implies S_1 = \INR 3134.77
+    \]
+    \item \textbf{Stage B (Surcharges):} Standard non-commercial document; no surcharges apply.
+    \[
+    \Sigma_{\text{surcharges}} = 0.00, \quad A_{\text{awb}} = 0.00 \implies S_2 = \INR 3134.77
+    \]
+    \item \textbf{Stage C (GST):} Statutory $18.0\%$ tax:
+    \[
+    G = \text{round}(3134.77 \times 0.18, 2) = \INR 564.26
+    \]
+    \[
+    S_3 = 3134.77 + 564.26 = \INR 3699.03
+    \]
+    \item \textbf{Stage D (Margin \& Discount):} Standard margin $M = 22.0\%$, customer discount $d = 10.0\%$.
+    \[
+    \text{Divisor} = 1.0 - 0.22 = 0.78
+    \]
+    \[
+    P_{\text{gross}} = \text{round}\left(\frac{3699.03}{0.78}, 2\right) = \INR 4742.35
+    \]
+    \textit{(Note: If cost-plus $1 + M/100$ is configured: $P_{\text{gross}} = 3699.03 \times 1.22 = \INR 4512.82$.)}
+    \[
+    P_{\text{cust}} = \text{round}(4742.35 \times (1 - 0.10), 2) = \INR 4268.12
+    \]
+    \[
+    \Delta_{\text{discount}} = 4742.35 - 4268.12 = \INR 474.23
+    \]
+    \item \textbf{Stage E (Profitability Verification):}
+    \[
+    \Pi = 4268.12 - 3134.77 = \INR 1133.35
+    \]
+    \[
+    R_M = \frac{1133.35}{4268.12} \times 100\% = 26.55\%
+    \]
+    Condition $R_M \ge 3.0\%$ is satisfied $\implies$ \textbf{GREEN\_SAFE}.
+    \item \textbf{Pickup Executive Payout:}
+    \[
+    \Omega_{\text{pickup}} = \max(50.0, \; 10.0 \times 1.0, \; 0.02 \times 4268.12) = \max(50.0, 10.0, 85.36) = \INR 85.36
+    \]
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{0.8\textwidth}{X r}
+\toprule
+\textbf{Invoice Line Item} & \textbf{Amount (INR)} \\
+\midrule
+Wholesale Base Freight (DHL Zone 7, 1.0 kg Doc) & 3,134.77 \\
+Fuel Surcharge (0.0\% All-In) & 0.00 \\
+Documentation / Special Fees & 0.00 \\
+\textbf{Taxable Value (Subtotal 2)} & \textbf{3,134.77} \\
+Statutory GST (18\%) & 564.26 \\
+\textbf{Landed Cost (Subtotal 3)} & \textbf{3,699.03} \\
+Commercial Protected Price (22\% Margin) & 4,742.35 \\
+Promotional Discount (10\% Promo) & -474.23 \\
+\midrule
+\textbf{Total Amount Payable by Customer} & \textbf{INR 4,268.12} \\
+\midrule
+Realized Gross Profit ($\Pi$) & INR 1,133.35 \\
+Realized Margin Percentage ($R_M$) & 26.55\% (GREEN\_SAFE) \\
+Pickup Executive Payout & INR 85.36 \\
+\bottomrule
+\end{tabularx}
+\caption{Case Study 1 itemized billing summary.}
+\end{table}
+
+\newpage
+\subsection{Case Study 2: 5.0 kg Ayurvedic Food Consignment to USA (DHL Express)}
+\textbf{Shipment Profile:} 1 box, $A_1 = 4.2\,\text{kg}$, dimensions $35 \times 28 \times 25\,\text{cm}$. Category: \texttt{FOOD}. Commodity flag: \texttt{is\_food\_herbal = True}. Declared Value: $\INR 12,000.00$. Destination: New York, USA (\texttt{10001}). Customer Discount: $5.0\%$.
+
+\subsubsection{Step-by-Step Calculation Ledger}
+\begin{enumerate}
+    \item \textbf{Weight Normalization:}
+    \[
+    V_1 = \frac{35 \times 28 \times 25}{5000} = \frac{24500}{5000} = 4.90\,\text{kg}
+    \]
+    \[
+    W_{\text{chg}} = \max(4.2, 4.9, 0.5) = 4.90\,\text{kg} \xrightarrow{\mathcal{Q}_{\le 20}} 5.0\,\text{kg}
+    \]
+    \item \textbf{Zone Resolution:} Continental USA postal code \texttt{10001} resolves to DHL \textbf{Zone 12}.
+    \item \textbf{Base Rate Lookup:} From Table~\ref{tab:dhl_rates}, Parcel 5.0 kg Zone 12 base rate:
+    \[
+    B = \INR 6831.55 \quad (\text{seed matrix rate: } \INR 6832.00)
+    \]
+    \item \textbf{Stage A (Net Freight):} DHL fuel is $0.0\% \implies S_1 = \INR 6831.55$.
+    \item \textbf{Stage B (Add-on Surcharges):}
+    \begin{itemize}
+        \item Food / Herbal handling fee: $S_{\text{food}} = \INR 450.00$.
+        \item Declared Value Insurance ($1.5\%$ of $\INR 12,000$):
+        \[
+        I_{\text{ins}} = 12000 \times 0.015 = \INR 180.00
+        \]
+        \item Total Surcharges: $\Sigma = 450.00 + 180.00 = \INR 630.00$.
+    \end{itemize}
+    \[
+    S_2 = S_1 + \Sigma = 6831.55 + 630.00 = \INR 7461.55
+    \]
+    \item \textbf{Stage C (GST):}
+    \[
+    G = \text{round}(7461.55 \times 0.18, 2) = \INR 1343.08
+    \]
+    \[
+    S_3 = 7461.55 + 1343.08 = \INR 8804.63
+    \]
+    \item \textbf{Stage D (Margin \& Discount):} Margin $M = 22.0\%$, Discount $d = 5.0\%$.
+    \[
+    P_{\text{gross}} = \text{round}\left(\frac{8804.63}{1 - 0.22}, 2\right) = \text{round}\left(\frac{8804.63}{0.78}, 2\right) = \INR 11287.99
+    \]
+    \[
+    P_{\text{cust}} = \text{round}(11287.99 \times (1 - 0.05), 2) = \INR 10723.59
+    \]
+    \[
+    \Delta_{\text{discount}} = 11287.99 - 10723.59 = \INR 564.40
+    \]
+    \item \textbf{Stage E (Profitability Verification):}
+    \[
+    \Pi = 10723.59 - 7461.55 = \INR 3262.04
+    \]
+    \[
+    R_M = \frac{3262.04}{10723.59} \times 100\% = 30.42\% \ge 3.0\% \implies \mathbf{GREEN\_SAFE}
+    \]
+    \item \textbf{Pickup Executive Payout:}
+    \[
+    \Omega_{\text{pickup}} = \max(50.0, \; 10.0 \times 5.0, \; 0.02 \times 10723.59) = \max(50.0, 50.0, 214.47) = \INR 214.47
+    \]
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{0.8\textwidth}{X r}
+\toprule
+\textbf{Invoice Line Item} & \textbf{Amount (INR)} \\
+\midrule
+Wholesale Base Freight (DHL Zone 12, 5.0 kg Parcel) & 6,831.55 \\
+Fuel Surcharge (0.0\% All-In) & 0.00 \\
+Food \& Herbal Inspection Surcharge & 450.00 \\
+Transit Insurance (1.5\% on INR 12,000) & 180.00 \\
+\textbf{Taxable Value (Subtotal 2)} & \textbf{7,461.55} \\
+Statutory GST (18\%) & 1,343.08 \\
+\textbf{Landed Cost (Subtotal 3)} & \textbf{8,804.63} \\
+Commercial Protected Price (22\% Margin) & 11,287.99 \\
+Customer Discount (5\%) & -564.40 \\
+\midrule
+\textbf{Total Amount Payable by Customer} & \textbf{INR 10,723.59} \\
+\midrule
+Realized Gross Profit ($\Pi$) & INR 3,262.04 \\
+Realized Margin Percentage ($R_M$) & 30.42\% (GREEN\_SAFE) \\
+Pickup Executive Payout & INR 214.47 \\
+\bottomrule
+\end{tabularx}
+\caption{Case Study 2 itemized billing summary.}
+\end{table}
+
+\newpage
+\subsection{Case Study 3: 8.0 kg Commercial Consignment to Kenya (Atlantic SELF)}
+\textbf{Shipment Profile:} 1 box, $A_1 = 8.0\,\text{kg}$, dimensions $40 \times 30 \times 25\,\text{cm}$. Category: \texttt{COMMERCIAL}. Destination: Nairobi, Kenya. Partner: Atlantic Courier (\texttt{SELF} mode, Duty Extra).
+
+\subsubsection{Step-by-Step Calculation Ledger}
+\begin{enumerate}
+    \item \textbf{Weight Normalization:}
+    \[
+    V_1 = \frac{40 \times 30 \times 25}{5000} = \frac{30000}{5000} = 6.0\,\text{kg}
+    \]
+    \[
+    W_{\text{chg}} = \max(8.0, 6.0, 0.5) = 8.0\,\text{kg}
+    \]
+    \item \textbf{Zone \& Rate Bracket Lookup:} Country \texttt{Kenya} in Atlantic SELF mode prices from the \textbf{8+ kg bracket} in Table~\ref{tab:atlantic_rates}:
+    \[
+    r = \INR 325.00/\text{kg} \implies B = 8.0 \times 325.00 = \INR 2600.00
+    \]
+    \item \textbf{Stage A (Net Freight):} Atlantic fuel is $0.0\% \implies S_1 = \INR 2600.00$.
+    \item \textbf{Stage B (Add-on Surcharges):}
+    \begin{itemize}
+        \item Mandatory Atlantic AWB Charge: $A_{\text{awb}} = \INR 100.00$.
+        \item Commercial CSB-V customs filing:
+        \[
+        S_{\text{comm}} = \min(8.0 \times 25.00, 1500.00) = \INR 200.00
+        \]
+    \end{itemize}
+    \[
+    S_2 = S_1 + A_{\text{awb}} + S_{\text{comm}} = 2600.00 + 100.00 + 200.00 = \INR 2900.00
+    \]
+    \item \textbf{Stage C (GST):}
+    \[
+    G = \text{round}(2900.00 \times 0.18, 2) = \INR 522.00
+    \]
+    \[
+    S_3 = 2900.00 + 522.00 = \INR 3422.00
+    \]
+    \item \textbf{Stage D (Margin \& Discount):} Margin $M = 22.0\%$, Discount $d = 0.0\%$.
+    \[
+    P_{\text{gross}} = \text{round}\left(\frac{3422.00}{0.78}, 2\right) = \INR 4387.18
+    \]
+    \[
+    P_{\text{cust}} = \INR 4387.18
+    \]
+    \item \textbf{Stage E (Profitability Verification):}
+    \[
+    \Pi = 4387.18 - 2900.00 = \INR 1487.18
+    \]
+    \[
+    R_M = \frac{1487.18}{4387.18} \times 100\% = 33.89\% \ge 3.0\% \implies \mathbf{GREEN\_SAFE}
+    \]
+    \item \textbf{Pickup Executive Payout:}
+    \[
+    \Omega_{\text{pickup}} = \max(50.0, \; 10.0 \times 8.0, \; 0.02 \times 4387.18) = \max(50.0, 80.0, 87.74) = \INR 87.74
+    \]
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{0.8\textwidth}{X r}
+\toprule
+\textbf{Invoice Line Item} & \textbf{Amount (INR)} \\
+\midrule
+Wholesale Base Freight (Atlantic Kenya 8+ kg @ 325/kg) & 2,600.00 \\
+Fuel Surcharge (0.0\% Gross Rate) & 0.00 \\
+Carrier Air Waybill Fee (Atlantic AWB) & 100.00 \\
+Commercial CSB-V Customs Filing Fee & 200.00 \\
+\textbf{Taxable Value (Subtotal 2)} & \textbf{2,900.00} \\
+Statutory GST (18\%) & 522.00 \\
+\textbf{Landed Cost (Subtotal 3)} & \textbf{3,422.00} \\
+Commercial Protected Price (22\% Margin) & 4,387.18 \\
+Promotional Discount & 0.00 \\
+\midrule
+\textbf{Total Amount Payable by Customer} & \textbf{INR 4,387.18} \\
+\midrule
+Realized Gross Profit ($\Pi$) & INR 1,487.18 \\
+Realized Margin Percentage ($R_M$) & 33.89\% (GREEN\_SAFE) \\
+Pickup Executive Payout & INR 87.74 \\
+\bottomrule
+\end{tabularx}
+\caption{Case Study 3 itemized billing summary.}
+\end{table}
+
+\newpage
+\subsection{Case Study 4: Multi-Box Consignment to Scottish Highlands (Remote Area)}
+\textbf{Shipment Profile:} Multi-box non-document consignment to Inverness, United Kingdom (\texttt{IV1 1AA}).
+\begin{itemize}
+    \item Box 1: $A_1 = 3.5\,\text{kg}$, dimensions $40 \times 30 \times 20\,\text{cm}$.
+    \item Box 2: $A_2 = 2.0\,\text{kg}$, dimensions $50 \times 40 \times 30\,\text{cm}$.
+\end{itemize}
+Carrier: DHL Express Worldwide. Category: \texttt{PARCEL}. Promo Discount: $0.0\%$.
+
+\subsubsection{Step-by-Step Calculation Ledger}
+\begin{enumerate}
+    \item \textbf{Multi-Box Volumetric Normalization:}
+    \[
+    V_1 = \frac{40 \times 30 \times 20}{5000} = \frac{24000}{5000} = 4.80\,\text{kg} \implies \max(A_1, V_1) = \max(3.5, 4.8) = 4.80\,\text{kg}
+    \]
+    \[
+    V_2 = \frac{50 \times 40 \times 30}{5000} = \frac{60000}{5000} = 12.00\,\text{kg} \implies \max(A_2, V_2) = \max(2.0, 12.0) = 12.00\,\text{kg}
+    \]
+    \[
+    W_{\text{act}} = 3.5 + 2.0 = 5.5\,\text{kg}, \quad W_{\text{vol}} = 4.8 + 12.0 = 16.8\,\text{kg}
+    \]
+    Using Equation~\ref{eq:chargeable}:
+    \[
+    W_{\text{chg}} = \max(4.80 + 12.00, \; 5.5, \; 16.8, \; 0.5) = 16.80\,\text{kg} \xrightarrow{\mathcal{Q}_{\le 20}} 17.0\,\text{kg}
+    \]
+    \textit{Critical Insight:} The shipment's physical weight is only $5.5\,\text{kg}$, but it bills at \textbf{17.0 kg} due to volumetric displacement.
+    \item \textbf{Zone \& Postal Verification:} 
+    \begin{itemize}
+        \item Destination country \texttt{United Kingdom} resolves to DHL \textbf{Zone 7}.
+        \item Postal prefix \texttt{IV1} matches the Scottish Highlands remote pattern.
+        \item Remote Area Surcharge triggered: $S_{\text{remote}} = \INR 1200.00$.
+    \end{itemize}
+    \item \textbf{Base Rate Lookup:} DHL Zone 7 Parcel matrix rate for $17.0\,\text{kg}$:
+    \[
+    B(17.0\,\text{kg}) = \INR 15394.00
+    \]
+    \item \textbf{Stage A (Net Freight):} DHL fuel is $0.0\% \implies S_1 = \INR 15394.00$.
+    \item \textbf{Stage B (Add-on Surcharges):}
+    \[
+    S_2 = S_1 + S_{\text{remote}} = 15394.00 + 1200.00 = \INR 16594.00
+    \]
+    \item \textbf{Stage C (GST):}
+    \[
+    G = \text{round}(16594.00 \times 0.18, 2) = \INR 2986.92
+    \]
+    \[
+    S_3 = 16594.00 + 2986.92 = \INR 19580.92
+    \]
+    \item \textbf{Stage D (Margin \& Customer Price):} Margin $M = 22.0\%$, Discount $d = 0.0\%$.
+    \[
+    P_{\text{gross}} = P_{\text{cust}} = \text{round}\left(\frac{19580.92}{0.78}, 2\right) = \INR 25103.74
+    \]
+    \item \textbf{Stage E (Profitability Verification):}
+    \[
+    \Pi = 25103.74 - 16594.00 = \INR 8509.74
+    \]
+    \[
+    R_M = \frac{8509.74}{25103.74} \times 100\% = 33.89\% \ge 3.0\% \implies \mathbf{GREEN\_SAFE}
+    \]
+    \item \textbf{Pickup Executive Payout:}
+    \[
+    \Omega_{\text{pickup}} = \max(50.0, \; 10.0 \times 17.0, \; 0.02 \times 25103.74) = \max(50.0, 170.0, 502.07) = \INR 502.07
+    \]
+\end{enumerate}
+
+\newpage
+\subsection{Case Study 5: Deep Discount Stress Test (Red Margin Floor Trigger)}
+\textbf{Shipment Profile:} 1.0 kg Document to UK (identical to Case Study 1, $S_2 = \INR 3134.77, S_3 = \INR 3699.03, P_{\text{gross}} = \INR 4742.35$), but the marketing sales team authorizes an aggressive promotional discount of \textbf{38.0\%} ($d = 38.0\%$).
+
+\subsubsection{Step-by-Step Calculation Ledger}
+\begin{enumerate}
+    \item \textbf{Discount Execution:}
+    \[
+    P_{\text{cust}} = \text{round}(4742.35 \times (1.0 - 0.38), 2) = \text{round}(4742.35 \times 0.62, 2) = \INR 2940.26
+    \]
+    \item \textbf{Realized Profit \& Margin Evaluation:}
+    \[
+    \Pi = P_{\text{cust}} - S_2 = 2940.26 - 3134.77 = -\INR 194.51
+    \]
+    \[
+    R_M = \frac{-194.51}{2940.26} \times 100\% = -6.62\%
+    \]
+    \item \textbf{Margin Floor Evaluation (Equation~\ref{eq:floor_check}):}
+    \[
+    R_M = -6.62\% < \theta_{\text{floor}} \; (3.0\%) \implies \mathbf{RED\_MARGIN\_RISK}
+    \]
+\end{enumerate}
+
+\begin{warningbox}{Automated System Response: Booking Quarantine}
+\noindent \textbf{Engine Behavior:}
+\begin{enumerate}[leftmargin=1.2cm]
+    \item The quotation response assigns \texttt{margin\_health\_badge = "RED\_MARGIN\_RISK"}.
+    \item The engine sets \texttt{requires\_ceo\_approval = True}.
+    \item The checkout endpoint locks the order in \texttt{PENDING\_APPROVAL} status and prevents instant payment capture via Razorpay until an executive with role \texttt{SUPER\_ADMIN} or \texttt{CEO} signs off on the negative gross margin.
+\end{enumerate}
+\end{warningbox}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{0.8\textwidth}{X r}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Wholesale Taxable Landed Cost ($S_2$) & INR 3,134.77 \\
+Protected Gross Retail Price ($P_{\text{gross}}$) & INR 4,742.35 \\
+Applied Customer Discount & 38.0\% (-INR 1,802.09) \\
+Offered Customer Selling Price ($P_{\text{cust}}$) & INR 2,940.26 \\
+\midrule
+\textbf{Realized Dollar Margin ($\Pi$)} & \textbf{-INR 194.51} \\
+\textbf{Realized Margin Percentage ($R_M$)} & \textbf{-6.62\%} \\
+Platform Margin Safety Floor ($\theta_{\text{floor}}$) & +3.00\% \\
+\midrule
+\textbf{Operational Risk Verdict} & \textbf{RED\_MARGIN\_RISK (LOCKED)} \\
+\bottomrule
+\end{tabularx}
+\caption{Case Study 5 deep discount stress test ledger.}
+\end{table}
+
+\newpage
+% ---------------------------------------------------------------------------
+\section{Summary Algorithmic Implementation}
+% ---------------------------------------------------------------------------
+
+The complete computational logic of the UniEx ICMS rate engine is formally codified in Algorithm~\ref{alg:pricing_pipeline}.
+
+\begin{algorithm}[H]
+\caption{The Complete UniEx ICMS 5-Stage Rate Pipeline}
+\label{alg:pricing_pipeline}
+\begin{algorithmic}[1]
+\Require Request $R = (C, P, \text{Boxes}, \text{Cat}, d, V_{\text{decl}}, \text{CustID})$, Carrier $K$, Global Config $\Omega$
+\Ensure Courier Option DTO or $\text{Null}$
+
+\Statex \Comment{\textbf{Step 1: Multi-Box Dimensional Normalization}}
+\State $W_{\text{act}} \gets 0, \; W_{\text{vol}} \gets 0, \; W_{\text{sum\_max}} \gets 0$
+\For{$\text{box} \in R.\text{Boxes}$}
+    \State $V_i \gets \text{round}\left( \frac{\text{box}.L \times \text{box}.W \times \text{box}.H}{\Omega.\delta}, 3 \right)$
+    \State $W_{\text{act}} \gets W_{\text{act}} + \text{box}.A$
+    \State $W_{\text{vol}} \gets W_{\text{vol}} + V_i$
+    \State $W_{\text{sum\_max}} \gets W_{\text{sum\_max}} + \max(\text{box}.A, V_i)$
+\EndFor
+\State $W_{\text{chg}} \gets \text{round}\left( \max(W_{\text{sum\_max}}, W_{\text{act}}, W_{\text{vol}}, \Omega.W_{\min}), 3 \right)$
+\State $W_{\text{eff}} \gets \max(W_{\text{chg}}, K.W_{\min})$
+
+\Statex \Comment{\textbf{Step 2: Country-Scoped Postal Zone Resolution}}
+\State $Z \gets \text{ResolveZone}(K.\text{code}, C, P)$
+\If{$Z = \text{Null}$} \Return $\text{Null}$ \EndIf
+
+\Statex \Comment{\textbf{Step 3: Base Tariff Resolution \& Minimum Cost Gating}}
+\State $\text{Quote} \gets \text{LookupSlab}(K.\text{code}, Z.\text{zone}, W_{\text{eff}}, R.\text{Cat})$
+\If{$\text{Quote} = \text{Null}$} \Return $\text{Null}$ \EndIf
+\State $B_{\text{eff}} \gets \max(\text{Quote}.\text{cost}, K.\mu_{\min}, Z.\mu_{\min})$
+
+\Statex \Comment{\textbf{Step 4: The 5-Stage Sequential Billing Pipeline}}
+\State $F \gets \text{round}\left( \frac{B_{\text{eff}}}{100.0} \times K.f_{\%}, 2 \right)$
+\State $S_1 \gets B_{\text{eff}} + F$
+\State $C_{\text{covid}} \gets \text{round}\left( K.C_0 \times \left(1 + \frac{K.f_{\%}}{100.0}\right), 2 \right)$
+\State $S_{\text{remote}} \gets \text{VerifyPostal}(C, P).\text{surcharge}$
+\State $\Sigma \gets \text{ComputeCommoditySurcharges}(R, W_{\text{eff}}, \Omega) + S_{\text{remote}}$
+\State $S_2 \gets \text{round}(S_1 + C_{\text{covid}} + K.A_{\text{awb}} + \Sigma, 2)$
+\State $G \gets \text{round}(S_2 \times (K.\tau_{\text{gst}} / 100.0), 2)$
+\State $S_3 \gets \text{round}(S_2 + G, 2)$
+\State $M \gets \text{ResolveMargin}(R.\text{CustID}, K.\text{code}, Z.\text{zone}, \Omega)$
+\State $P_{\text{gross}} \gets \text{round}\left( \frac{S_3}{1.0 - (M / 100.0)}, 2 \right)$
+\State $d_{\text{eff}} \gets \max(d, \text{ResolveCustomerDiscount}(R.\text{CustID}, K.\text{code}))$
+\State $P_{\text{cust}} \gets \text{round}\left( P_{\text{gross}} \times \left(1.0 - \frac{d_{\text{eff}}}{100.0}\right), 2 \right)$
+
+\Statex \Comment{\textbf{Step 5: Margin Floor Verification \& Operational Safeguard}}
+\State $\Pi \gets \text{round}(P_{\text{cust}} - S_2, 2)$
+\State $R_M \gets \text{round}\left( \frac{\Pi}{P_{\text{cust}}} \times 100.0, 2 \right)$
+\State $\text{NeedsApproval} \gets R_M < \Omega.\theta_{\text{floor}}$
+\State $\Omega_{\text{pickup}} \gets \text{round}\left( \max(50.0, 10.0 \times W_{\text{eff}}, 0.02 \times P_{\text{cust}}), 2 \right)$
+
+\State \Return $\text{BuildCourierOption}(P_{\text{cust}}, G, S_2, \Pi, R_M, \text{NeedsApproval}, \Omega_{\text{pickup}})$
+\end{algorithmic}
+\end{algorithm}
+
+\vspace{0.8cm}
+\begin{center}
+\rule{0.6\textwidth}{0.4pt}\\[0.2cm]
+\textsf{\textbf{End of Authoritative Specification}} $\cdot$ \textsf{UniEx ICMS Rate Engine}
+\end{center}
+
+\end{document}
