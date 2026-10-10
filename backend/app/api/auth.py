@@ -81,7 +81,9 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate with email + password."""
     _forwarded = request.headers.get("x-forwarded-for", "")
     if _forwarded:
-        client_ip = _forwarded.split(",")[-1].strip()
+        # X-Forwarded-For: <client>, <proxy1>, <proxy2>
+        # The original client IP is always the FIRST element.
+        client_ip = _forwarded.split(",")[0].strip()
     else:
         client_ip = request.client.host if request.client else "unknown"
     request_tenant_id = resolve_tenant_from_request(request, db)

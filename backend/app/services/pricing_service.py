@@ -35,23 +35,50 @@ logger = logging.getLogger("icms.pricing")
 from app.core.cache import pricing_cache
 
 
-def invalidate_pricing_cache():
-    pricing_cache.clear()
+def invalidate_pricing_cache(tenant_id: Optional[int] = None):
+    """Clear pricing config cache.
+
+    Pass tenant_id to clear only that tenant's cached config (and the platform
+    default, since it is the fallback for all tenants). Omit to clear everything.
+    """
+    if tenant_id is not None:
+        pricing_cache.delete(f"pricing_config:{tenant_id}")
+        pricing_cache.delete("pricing_config:None")
+    else:
+        pricing_cache.clear()
 
 
-def get_pricing_config(db: Session) -> PricingConfig:
-    """Return the singleton pricing config, creating it with defaults if absent."""
-    cached = pricing_cache.get("pricing_config")
+def get_pricing_config(db: Session, tenant_id: Optional[int] = None) -> PricingConfig:
+    """Return the pricing config for the given tenant, falling back to the
+    platform default (tenant_id=NULL) when no tenant-specific row exists.
+
+    Resolution order:
+      1. Tenant-specific row (tenant_id = <tenant_id>)
+      2. Platform default row (tenant_id = NULL)
+      3. Synthetic in-memory defaults (first time only — creates the NULL row)
+    """
+    cache_key = f"pricing_config:{tenant_id}"
+    cached = pricing_cache.get(cache_key)
     if cached is not None:
         return db.merge(cached, load=False)
 
-    config = db.query(PricingConfig).first()
+    config: Optional[PricingConfig] = None
+
+    if tenant_id is not None:
+        config = db.query(PricingConfig).filter(PricingConfig.tenant_id == tenant_id).first()
+
     if config is None:
-        config = PricingConfig()
+        # Fall back to the platform default row (tenant_id IS NULL).
+        config = db.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+
+    if config is None:
+        # First boot: create the platform default row.
+        config = PricingConfig(tenant_id=None)
         db.add(config)
         db.commit()
         db.refresh(config)
-    pricing_cache.set("pricing_config", config, ttl_seconds=600)
+
+    pricing_cache.set(cache_key, config, ttl_seconds=600)
     return config
 
 
@@ -321,13 +348,16 @@ def calculate_courier_bill(
 # Main Calculation Entrypoint
 # ---------------------------------------------------------------------------
 
-def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
+def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
     """
     Main rate calculation entry point.
     Resolves country through carrier-specific zones, validates postal codes & remote areas,
     and returns quotes for all eligible carriers.
+
+    tenant_id selects the tenant's own pricing config; falls back to the
+    platform default when absent.
     """
-    config = get_pricing_config(db)
+    config = get_pricing_config(db, tenant_id=tenant_id)
     divisor = _f(config.volumetric_divisor, 5000.0)
     min_chargeable = _f(config.min_chargeable_weight_kg, 0.5)
 
@@ -362,11 +392,21 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
 
     # -----------------------------------------------------------------------
     # 0. Admin CountryRateOverride Check (Highest Priority if active)
+    # Tenant-specific override wins; fall back to platform default (NULL tenant).
     # -----------------------------------------------------------------------
-    override = db.query(CountryRateOverride).filter(
-        CountryRateOverride.country_name.ilike(clean_country),
-        CountryRateOverride.is_active.is_(True),
-    ).first()
+    override = None
+    if tenant_id is not None:
+        override = db.query(CountryRateOverride).filter(
+            CountryRateOverride.country_name.ilike(clean_country),
+            CountryRateOverride.is_active.is_(True),
+            CountryRateOverride.tenant_id == tenant_id,
+        ).first()
+    if override is None:
+        override = db.query(CountryRateOverride).filter(
+            CountryRateOverride.country_name.ilike(clean_country),
+            CountryRateOverride.is_active.is_(True),
+            CountryRateOverride.tenant_id.is_(None),
+        ).first()
 
     if override:
         base_rate = round(float(override.per_kg_rate) * chargeable, 2)
@@ -436,20 +476,32 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         # 3. Customer Level Overrides
         customer_discount = 0.0
         if req.customer_id:
+            # Build tenant filter: match tenant_id exactly, or NULL-tenant rules
+            # as platform-wide fallback (created before tenant isolation).
+            from sqlalchemy import or_
+            tenant_filter = (
+                or_(CustomerPricingRule.tenant_id == tenant_id, CustomerPricingRule.tenant_id.is_(None))
+                if tenant_id is not None
+                else CustomerPricingRule.tenant_id.is_(None)
+            )
+
             # Check for customer override specifically for this partner+zone, or just partner
             cust_rule = db.query(CustomerPricingRule).filter(
+                tenant_filter,
                 CustomerPricingRule.customer_id == req.customer_id,
                 CustomerPricingRule.partner_code == partner_code,
                 CustomerPricingRule.zone == zone
             ).first()
             if not cust_rule:
                 cust_rule = db.query(CustomerPricingRule).filter(
+                    tenant_filter,
                     CustomerPricingRule.customer_id == req.customer_id,
                     CustomerPricingRule.partner_code == partner_code,
                     CustomerPricingRule.zone.is_(None)
                 ).first()
             if not cust_rule:
                 cust_rule = db.query(CustomerPricingRule).filter(
+                    tenant_filter,
                     CustomerPricingRule.customer_id == req.customer_id,
                     CustomerPricingRule.partner_code.is_(None),
                     CustomerPricingRule.zone.is_(None)
@@ -608,11 +660,11 @@ def select_courier_option(options, courier_name: Optional[str], service_name: Op
     return options[0], not bool(courier_name)
 
 
-def calculate_pricing_for_customer(req: PricingRequest, db: Session) -> PricingResponse:
+def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
     """Public/customer quote: same final prices as `calculate_pricing`, every
     vendor-cost/margin/formula signal stripped to zero so nothing about our
     cost structure is inferable from the response."""
-    response = calculate_pricing(req, db)
+    response = calculate_pricing(req, db, tenant_id=tenant_id)
     for option in response.options:
         option.gross_margin_amount = 0.0
         option.gross_margin_percentage = 0.0
@@ -637,10 +689,10 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session) -> PricingR
     return response
 
 
-def build_admin_breakdown(response: PricingResponse, db: Session) -> List[dict]:
+def build_admin_breakdown(response: PricingResponse, db: Session, tenant_id: Optional[int] = None) -> List[dict]:
     """Per-courier cost split for staff: vendor cost, fuel, GST, margin, and
     the pickup-executive payout rule — everything the customer view hides."""
-    config = get_pricing_config(db)
+    config = get_pricing_config(db, tenant_id=tenant_id)
     rows = []
     for option in response.options:
         payout = partner_rate_service.compute_pickup_payout(

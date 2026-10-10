@@ -203,9 +203,7 @@ def list_pickup_partners(
         User.is_active.is_(True),
     )
     if getattr(current_user, "tenant_id", None) is not None:
-        q = q.filter(
-            (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
-        )
+        q = q.filter(User.tenant_id == current_user.tenant_id)
     if current_user.role == 'hub_manager' and current_user.hub_id:
         q = q.filter(User.hub_id == current_user.hub_id)
     elif hub_id is not None:

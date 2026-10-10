@@ -29,6 +29,9 @@ _IMPORT_CACHE_TTL_SECONDS = 900
 router = APIRouter(prefix="/partners", tags=["delivery-partners"])
 
 _STAFF = ("superadmin", "admin", "finance", "operations")
+# Rate-card master data (partner configs, zones, slabs) is platform-wide —
+# only superadmins may mutate it, since a change affects every tenant.
+_WRITE = ("superadmin",)
 
 
 def _check_num(v: Optional[float], name: str, min_val: Optional[float] = 0.0, max_val: Optional[float] = None) -> Optional[float]:
@@ -255,7 +258,7 @@ def list_partners(db: Session = Depends(get_db), current_user: User = Depends(re
 @router.post("/seed-from-doc")
 def seed_partners_from_doc(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     """Seed / re-import rate sheets directly from `/home/ashwin/Beyawned/Uniex/doc`."""
     import os
@@ -294,7 +297,7 @@ def seed_partners_from_doc(
 @router.post("/{code}")
 def create_partner(
     code: str, name: str, pricing_mode: str = "RATE_CARD",
-    db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF)),
+    db: Session = Depends(get_db), current_user: User = Depends(require_role(*_WRITE)),
 ):
     code = code.upper()
     existing = db.query(DeliveryPartner).filter(DeliveryPartner.code == code).first()
@@ -312,7 +315,7 @@ def create_partner(
 @router.patch("/{code}")
 def update_partner(
     code: str, req: PartnerUpdate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
     if not partner:
@@ -331,7 +334,7 @@ def update_partner(
 
 @router.delete("/{code}")
 def delete_partner(
-    code: str, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF)),
+    code: str, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_WRITE)),
 ):
     partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
     if not partner:
@@ -366,7 +369,7 @@ def list_zones(
 @router.post("/{code}/zones")
 def create_zone(
     code: str, req: ZoneCreate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
     if not partner:
@@ -425,7 +428,7 @@ def create_zone(
 @router.patch("/zones/{zone_id}")
 def update_zone(
     zone_id: int, req: ZoneUpdate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     zone = db.query(PartnerZone).filter(PartnerZone.id == zone_id).first()
     if not zone:
@@ -453,7 +456,7 @@ def update_zone(
 
 
 @router.delete("/zones/{zone_id}")
-def delete_zone(zone_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))):
+def delete_zone(zone_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_WRITE))):
     zone = db.query(PartnerZone).filter(PartnerZone.id == zone_id).first()
     if not zone:
         raise HTTPException(404, "Zone not found")
@@ -579,7 +582,7 @@ def list_slabs(
 @router.post("/{code}/slabs")
 def create_slab(
     code: str, req: SlabCreate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
     if not partner:
@@ -661,7 +664,7 @@ def _perform_update_slab(slab_id: int, req: SlabUpdate, db: Session, current_use
 @router.patch("/{code}/slabs/{slab_id}")
 def update_partner_slab(
     code: str, slab_id: int, req: SlabUpdate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     return _perform_update_slab(slab_id, req, db, current_user)
 
@@ -670,14 +673,14 @@ def update_partner_slab(
 @router.patch("/slabs/{slab_id}")
 def update_slab(
     slab_id: int, req: SlabUpdate, code: Optional[str] = None, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     return _perform_update_slab(slab_id, req, db, current_user)
 
 
 @router.delete("/{code}/slabs/{slab_id}")
 def delete_partner_slab(
-    code: str, slab_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+    code: str, slab_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_WRITE))
 ):
     slab = db.query(PartnerRateSlab).filter(PartnerRateSlab.id == slab_id).first()
     if not slab:
@@ -689,7 +692,7 @@ def delete_partner_slab(
 
 @router.delete("/slabs/{slab_id}")
 def delete_slab(
-    slab_id: int, code: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+    slab_id: int, code: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_WRITE))
 ):
     slab = db.query(PartnerRateSlab).filter(PartnerRateSlab.id == slab_id).first()
     if not slab:
@@ -710,7 +713,7 @@ def list_zone_rules(
 @router.post("/{code}/zone-rules")
 def create_zone_rule(
     code: str, req: PartnerZoneRuleCreate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     existing = db.query(PartnerZoneRule).filter(
         PartnerZoneRule.partner_code == code.upper(),
@@ -745,7 +748,7 @@ def create_zone_rule(
 @router.patch("/zone-rules/{rule_id}")
 def update_zone_rule(
     rule_id: int, req: PartnerZoneRuleUpdate, db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     rule = db.query(PartnerZoneRule).filter(PartnerZoneRule.id == rule_id).first()
     if not rule:
@@ -760,7 +763,7 @@ def update_zone_rule(
 
 @router.delete("/zone-rules/{rule_id}")
 def delete_zone_rule(
-    rule_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+    rule_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_WRITE))
 ):
     rule = db.query(PartnerZoneRule).filter(PartnerZoneRule.id == rule_id).first()
     if not rule:
@@ -776,7 +779,7 @@ def import_master_rate_guide(
     file: UploadFile = File(...),
     dry_run: bool = Form(False),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     """Import a hand-authored Markdown master rate guide (.md/.markdown, an
     'ALL'/'MASTER' target code, or content starting with '# '). This is a
@@ -817,7 +820,7 @@ def preview_rate_card_import(
     code: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     """Step 1 of the rate-card import wizard: extract every table AWS
     Textract can find in the uploaded file (any vendor, any layout — Excel/
@@ -870,7 +873,7 @@ def commit_rate_card_import(
     code: str,
     body: RateCardImportCommitRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     """Step 2: apply an admin-confirmed column mapping against the grids
     cached by `/import/preview`, then run the exact same verification/
@@ -1014,7 +1017,7 @@ def list_lanes(
 def create_lane(
     req: LaneCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     existing = db.query(DestinationLane).filter(DestinationLane.code == req.code.upper()).first()
     if existing:
@@ -1038,7 +1041,7 @@ def update_lane(
     lane_id: int,
     req: LaneUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     lane = db.query(DestinationLane).filter(DestinationLane.id == lane_id).first()
     if not lane:
@@ -1055,7 +1058,7 @@ def update_lane(
 def delete_lane(
     lane_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     lane = db.query(DestinationLane).filter(DestinationLane.id == lane_id).first()
     if not lane:
@@ -1080,7 +1083,7 @@ def create_lane_country(
     lane_code: str,
     req: LaneCountryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     existing = db.query(LaneCountry).filter(LaneCountry.country_name == req.country_name.strip().lower()).first()
     if existing:
@@ -1096,7 +1099,7 @@ def create_lane_country(
 def delete_lane_country(
     country_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     lc = db.query(LaneCountry).filter(LaneCountry.id == country_id).first()
     if not lc:
@@ -1126,7 +1129,7 @@ def create_lane_slab(
     lane_code: str,
     req: LaneRateCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     slab = LaneRate(
         lane_code=lane_code.upper(), zone=req.zone,
@@ -1144,7 +1147,7 @@ def update_lane_slab(
     slab_id: int,
     req: LaneRateUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     slab = db.query(LaneRate).filter(LaneRate.id == slab_id).first()
     if not slab:
@@ -1161,7 +1164,7 @@ def update_lane_slab(
 def delete_lane_slab(
     slab_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*_STAFF)),
+    current_user: User = Depends(require_role(*_WRITE)),
 ):
     slab = db.query(LaneRate).filter(LaneRate.id == slab_id).first()
     if not slab:

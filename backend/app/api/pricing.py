@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role, get_current_user, get_current_user_optional
+from app.core.deps import get_db, require_role, get_current_user, get_current_user_optional, get_tenant_id
 from app.schemas.pricing import PricingRequest, PricingResponse
 from app.services.pricing_service import (
     calculate_pricing,
@@ -82,9 +82,10 @@ def calculate_rate(
     return full internal breakdown (base_rate, fuel_surcharge, margins).
     For public customer quotes, return sanitized final prices without internal costs."""
     _scope_customer_id(req, current_user)
+    tenant_id = getattr(current_user, "tenant_id", None) if current_user else None
     if current_user and current_user.role in _STAFF_ROLES:
-        return calculate_pricing(req, db)
-    return calculate_pricing_for_customer(req, db)
+        return calculate_pricing(req, db, tenant_id=tenant_id)
+    return calculate_pricing_for_customer(req, db, tenant_id=tenant_id)
 
 
 @router.post("/calculate/breakdown")
@@ -95,10 +96,11 @@ def calculate_rate_with_breakdown(
 ):
     """Staff-only quote: full per-courier cost split — vendor cost, fuel, GST,
     margin, and the pickup-executive payout rule."""
-    response = calculate_pricing(req, db)
+    tenant_id = getattr(current_user, "tenant_id", None)
+    response = calculate_pricing(req, db, tenant_id=tenant_id)
     return {
         "quote": response,
-        "breakdown": build_admin_breakdown(response, db),
+        "breakdown": build_admin_breakdown(response, db, tenant_id=tenant_id),
     }
 
 
@@ -116,20 +118,30 @@ def list_supported_countries():
 
 
 @router.get("/config")
-def get_pricing_config(
+def get_pricing_config_endpoint(
     include_inactive: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
-    """Get active pricing configuration (GST %, fuel surcharge %, courier multipliers)."""
-    cfg = db.query(PricingConfig).first()
-    if not cfg:
-        cfg = PricingConfig()
-        db.add(cfg)
-        db.commit()
-        db.refresh(cfg)
+    """Get tenant's own pricing configuration (GST %, fuel surcharge %, etc.).
 
+    Superadmins see the platform default (tenant_id=NULL). Tenant admins see
+    their own tenant's config, falling back to the platform default values.
+    """
+    from app.services.pricing_service import get_pricing_config as _get_cfg
+    tenant_id = getattr(current_user, "tenant_id", None)
+    cfg = _get_cfg(db, tenant_id=tenant_id)
+
+    # Country overrides: tenant-specific rows + platform defaults for countries
+    # the tenant has not overridden.
     query = db.query(CountryRateOverride)
+    if tenant_id is not None:
+        from sqlalchemy import or_
+        query = query.filter(
+            or_(CountryRateOverride.tenant_id == tenant_id, CountryRateOverride.tenant_id.is_(None))
+        )
+    else:
+        query = query.filter(CountryRateOverride.tenant_id.is_(None))
     if not include_inactive:
         query = query.filter(CountryRateOverride.is_active == True)
     rates = query.order_by(CountryRateOverride.country_name).all()
@@ -145,6 +157,7 @@ def get_pricing_config(
         "pickup_payout_min_inr", "pickup_payout_per_kg_inr", "pickup_payout_pct",
     ]
     payload = {name: getattr(cfg, name) for name in fields}
+    payload["tenant_id"] = cfg.tenant_id
     payload["country_overrides"] = rates
     return payload
 
@@ -155,11 +168,31 @@ def update_pricing_config(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
-    """Admin: update global fuel surcharge %, GST %, or courier rate multipliers."""
-    cfg = db.query(PricingConfig).first()
-    if not cfg:
-        cfg = PricingConfig()
-        db.add(cfg)
+    """Admin: update this tenant's fuel surcharge %, GST %, or courier rate multipliers.
+
+    Each tenant writes its own row. Superadmins update the platform default row
+    (tenant_id=NULL). Changes do NOT affect any other tenant's pricing.
+    """
+    from app.services.pricing_service import invalidate_pricing_cache
+    tenant_id = getattr(current_user, "tenant_id", None)
+
+    # Fetch (or create) the row for this specific tenant.
+    if tenant_id is not None:
+        cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id == tenant_id).first()
+        if not cfg:
+            # Clone the platform default as the new tenant-specific starting point.
+            platform_cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+            cfg = PricingConfig(tenant_id=tenant_id)
+            if platform_cfg:
+                for field in req.model_fields:
+                    setattr(cfg, field, getattr(platform_cfg, field, None))
+            db.add(cfg)
+    else:
+        # Superadmin — update the platform default row.
+        cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+        if not cfg:
+            cfg = PricingConfig(tenant_id=None)
+            db.add(cfg)
 
     changes = req.model_dump(exclude_unset=True)
     before = {field: getattr(cfg, field, None) for field in changes}
@@ -176,8 +209,7 @@ def update_pricing_config(
 
     db.commit()
     db.refresh(cfg)
-    from app.services.pricing_service import invalidate_pricing_cache
-    invalidate_pricing_cache()
+    invalidate_pricing_cache(tenant_id=tenant_id)
     return cfg
 
 
@@ -188,8 +220,16 @@ def list_country_overrides(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
-    """Admin: list all custom per-country rate overrides."""
+    """Admin: list this tenant's custom per-country rate overrides."""
+    from sqlalchemy import or_
+    tenant_id = getattr(current_user, "tenant_id", None)
     query = db.query(CountryRateOverride)
+    if tenant_id is not None:
+        query = query.filter(
+            or_(CountryRateOverride.tenant_id == tenant_id, CountryRateOverride.tenant_id.is_(None))
+        )
+    else:
+        query = query.filter(CountryRateOverride.tenant_id.is_(None))
     if not include_inactive:
         query = query.filter(CountryRateOverride.is_active == True)
     if search:
@@ -204,11 +244,20 @@ def create_or_update_rate_override(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
-    """Admin: add or update custom per-country rate override."""
+    """Admin: add or update a per-country rate override for this tenant only."""
+    tenant_id = getattr(current_user, "tenant_id", None)
     c_name = req.country_name.strip()
-    override = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name)).first()
+    query = db.query(CountryRateOverride).filter(
+        CountryRateOverride.country_name.ilike(c_name)
+    )
+    if tenant_id is not None:
+        query = query.filter(CountryRateOverride.tenant_id == tenant_id)
+    else:
+        query = query.filter(CountryRateOverride.tenant_id.is_(None))
+    override = query.first()
+
     if not override:
-        override = CountryRateOverride(country_name=c_name)
+        override = CountryRateOverride(country_name=c_name, tenant_id=tenant_id)
         db.add(override)
 
     override.per_kg_rate = req.per_kg_rate
@@ -228,7 +277,13 @@ def delete_rate_override(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
-    override = db.query(CountryRateOverride).filter(CountryRateOverride.id == override_id).first()
+    """Admin: delete a rate override. Tenant admins can only delete their own rows."""
+    tenant_id = getattr(current_user, "tenant_id", None)
+    query = db.query(CountryRateOverride).filter(CountryRateOverride.id == override_id)
+    if tenant_id is not None:
+        # Prevent a tenant admin from deleting the platform default row.
+        query = query.filter(CountryRateOverride.tenant_id == tenant_id)
+    override = query.first()
     if not override:
         raise HTTPException(status_code=404, detail="Rate override not found")
     db.delete(override)
