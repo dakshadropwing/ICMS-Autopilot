@@ -418,13 +418,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
   return (
     <ToastProvider>
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ height: '100vh', overflow: 'hidden', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
         {/* Impersonation Banner */}
         {impersonatingTenant && (
           <div style={{
             background: 'var(--warning-bg)', borderBottom: '1px solid var(--warning-border)',
             padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            gap: 12, position: 'sticky', top: 0, zIndex: 50,
+            gap: 12, flexShrink: 0, zIndex: 50,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'var(--warning-text)', minWidth: 0 }}>
               <ShieldAlert size={14} style={{ flexShrink: 0 }} />
@@ -442,7 +442,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         <header style={{
           display: 'none',
           background: 'var(--surface)', borderBottom: '1px solid var(--border)',
-          padding: '10px 16px', alignItems: 'center', gap: 10, position: 'sticky', top: 0, zIndex: 40,
+          padding: '10px 16px', alignItems: 'center', gap: 10, flexShrink: 0, zIndex: 40,
         }}
           className="mobile-header"
         >
@@ -467,9 +467,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           </button>
         </header>
 
-        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minHeight: 0 }}>
           {/* Desktop sidebar */}
-          <div style={{ position: 'sticky', top: 0, height: '100vh', flexShrink: 0 }} className="desktop-sidebar">
+          <div style={{ flexShrink: 0 }} className="desktop-sidebar">
             <Sidebar
               collapsed={collapsed}
               onCollapse={toggleCollapsed}
