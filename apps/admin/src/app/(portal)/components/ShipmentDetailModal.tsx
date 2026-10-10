@@ -226,10 +226,21 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   const [eventMsg, setEventMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Global toast (works in both light and dark themes via CSS variables)
+  const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const showToast = (type: 'success' | 'error' | 'info', text: string, duration = 4000) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), duration);
+  };
+
   // Status update
   const [statusVal, setStatusVal] = useState(initialShipment?.status || 'booked');
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [pendingCancelConfirm, setPendingCancelConfirm] = useState(false);
+
+  // Payment reminder
+  const [sendingEmailReminder, setSendingEmailReminder] = useState(false);
 
   // Documents dropdown & downloads
   const [docsMenuOpen, setDocsMenuOpen] = useState(false);
@@ -268,6 +279,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   const handleBook3plCarrier = async () => {
     if (!shipment?.id) return;
+    if (shipment.payment_status && shipment.payment_status !== 'paid') {
+      const msg = 'Cannot book with carrier: payment is still pending. Collect payment before booking the consignment.';
+      setCarrierActionMsg({ type: 'error', text: msg });
+      showToast('error', msg);
+      return;
+    }
     setBookingCarrier(true);
     setCarrierActionMsg(null);
     try {
@@ -752,7 +769,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       });
       onRefresh();
     } catch (err: any) {
-      setEventMsg({ type: 'error', text: err.message || 'Failed to add tracking event.' });
+      const errText = err.message || 'Failed to add tracking event.';
+      setEventMsg({ type: 'error', text: errText });
+      showToast('error', errText);
     } finally {
       setAddingEvent(false);
     }
@@ -782,9 +801,29 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       }));
       onRefresh();
     } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message || 'Failed to update status.' });
+      const errText = err.message || 'Failed to update status.';
+      setStatusMsg({ type: 'error', text: errText });
+      showToast('error', errText);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleSendEmailReminder = async () => {
+    if (!token || !shipment?.id) return;
+    setSendingEmailReminder(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/payment-reminder`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to send reminder');
+      showToast('success', 'Payment reminder email sent to customer.');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to send payment reminder.');
+    } finally {
+      setSendingEmailReminder(false);
     }
   };
 
@@ -882,6 +921,23 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+      {/* Global toast — works with both light and dark themes */}
+      {toast && (
+        <div className={`fixed top-5 right-5 z-[200] flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-bold max-w-sm animate-in slide-in-from-top-3 duration-200 ${
+          toast.type === 'success'
+            ? 'bg-emerald-600 text-white'
+            : toast.type === 'error'
+            ? 'bg-red-600 text-white'
+            : 'bg-indigo-600 text-white'
+        }`}>
+          {toast.type === 'success' && <CheckCircle2 size={16} className="shrink-0" />}
+          {toast.type === 'error' && <AlertTriangle size={16} className="shrink-0" />}
+          <span className="flex-1">{toast.text}</span>
+          <button onClick={() => setToast(null)} className="opacity-70 hover:opacity-100 cursor-pointer shrink-0">
+            <X size={14} />
+          </button>
+        </div>
+      )}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
       <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 z-10">
         
@@ -1427,7 +1483,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Next Step:</span>
                       <select
                         value={statusVal}
-                        onChange={e => handleUpdateStatus(e.target.value)}
+                        onChange={e => {
+                          if (e.target.value === 'cancelled') {
+                            setPendingCancelConfirm(true);
+                            return;
+                          }
+                          handleUpdateStatus(e.target.value);
+                        }}
                         disabled={updatingStatus}
                         className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] disabled:opacity-50"
                       >
@@ -1474,6 +1536,62 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <p className={`text-xs font-bold ${statusMsg.type === 'error' ? 'text-rose-600' : 'text-emerald-600'}`}>
                     {statusMsg.text}
                   </p>
+                )}
+
+                {/* Cancel confirmation panel */}
+                {pendingCancelConfirm && (
+                  <div className="border border-red-300 bg-red-50 rounded-xl p-4 space-y-3 animate-in slide-in-from-top-2 duration-150">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle size={18} className="text-red-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-black text-red-800">Cancel this shipment?</p>
+                        <p className="text-xs text-red-600 mt-0.5">This action is irreversible. The customer will receive a cancellation email with a link to contact support.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => { setPendingCancelConfirm(false); handleUpdateStatus('cancelled'); }}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-black rounded-xl transition-all cursor-pointer shadow-sm"
+                      >
+                        Yes, Cancel Shipment
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingCancelConfirm(false)}
+                        className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                      >
+                        Go Back
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Payment reminder buttons (shown when payment is not yet collected) */}
+                {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) &&
+                  shipment.payment_status && shipment.payment_status !== 'paid' && (
+                  <div className="border-t border-amber-200 pt-3 flex flex-wrap items-center gap-2.5">
+                    <span className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
+                      <AlertTriangle size={13} className="shrink-0" />
+                      Payment pending — remind customer:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSendEmailReminder}
+                      disabled={sendingEmailReminder}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                    >
+                      <Mail size={13} className={sendingEmailReminder ? 'animate-pulse' : ''} />
+                      {sendingEmailReminder ? 'Sending…' : 'Remind via Email'}
+                    </button>
+                    <a
+                      href={`tel:${shipment.sender_phone || shipment.customer_phone || ''}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-400 text-amber-700 hover:bg-amber-50 text-xs font-bold transition-all cursor-pointer"
+                    >
+                      <Phone size={13} />
+                      Remind via Phone
+                    </a>
+                  </div>
                 )}
               </div>
 

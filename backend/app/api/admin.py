@@ -455,6 +455,43 @@ def assign_delivery(
 
 
 # ---------------------------------------------------------------------------
+# Payment reminder
+# ---------------------------------------------------------------------------
+
+@router.post("/shipments/{shipment_id}/payment-reminder")
+def send_payment_reminder_email(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Send a payment reminder email to the customer for a payment-pending shipment."""
+    from app.services.email_service import send_payment_reminder
+
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    if shipment.payment_status == "paid":
+        raise HTTPException(status_code=400, detail="Payment has already been completed for this shipment.")
+
+    customer = db.query(User).filter(User.id == shipment.customer_id).first()
+    if not customer or not customer.email:
+        raise HTTPException(status_code=400, detail="Customer email not found.")
+
+    send_payment_reminder(
+        to_email=customer.email,
+        customer_name=customer.full_name or customer.email,
+        booking_number=shipment.booking_number or f"AWB-{shipment.id}",
+        amount=float(shipment.total_price or 0),
+    )
+    return {"message": "Payment reminder sent successfully."}
+
+
+# ---------------------------------------------------------------------------
 # Stats (legacy)
 # ---------------------------------------------------------------------------
 

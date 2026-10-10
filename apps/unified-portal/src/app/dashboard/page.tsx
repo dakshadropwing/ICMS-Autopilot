@@ -2061,16 +2061,16 @@ export default function DashboardPage() {
                 <motion.div variants={staggerItem}>
                   <Link
                     href="/book"
-                    className="group flex flex-col h-full bg-[var(--ink-deep)] hover:bg-brand text-white rounded-3xl p-6 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
+                    className="group flex flex-col h-full bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200"
                   >
-                    <div className="w-11 h-11 bg-white/10 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-white/15 transition-colors">
-                      <Send size={20} strokeWidth={2} />
+                    <div className="w-11 h-11 bg-brand-light rounded-2xl flex items-center justify-center mb-4 group-hover:bg-brand/10 transition-colors">
+                      <Send size={20} className="text-brand" strokeWidth={2} />
                     </div>
-                    <p className="font-medium text-xl mb-1 leading-tight">Send a package</p>
-                    <p className="text-white/70 text-sm font-normal leading-snug">
+                    <p className="font-medium text-xl text-ink mb-1 leading-tight">Send a package</p>
+                    <p className="text-ink-soft text-sm font-normal leading-snug">
                       Get an instant quote, book worldwide pickup, and download air waybill.
                     </p>
-                    <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-white/80 group-hover:text-white transition-colors">
+                    <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-brand group-hover:text-brand-dark transition-colors">
                       Get started <ArrowRight size={14} strokeWidth={2.5} />
                     </div>
                   </Link>

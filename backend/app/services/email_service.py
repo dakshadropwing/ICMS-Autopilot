@@ -194,6 +194,16 @@ def send_status_update(
     badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "out_for_delivery") else ""
     subject = f"Shipment Update: {human} — {booking_number}"
 
+    support_section = ""
+    if new_status == "cancelled":
+        support_url = f"{PORTAL_URL}/dashboard/support"
+        support_section = f"""
+    <div style="margin-top:20px;padding:16px;background:#fef9ec;border:1px solid #fcd34d;border-radius:8px;">
+      <p style="font-size:13px;color:#92400e;margin:0 0 8px 0;font-weight:700;">Need help with your shipment?</p>
+      <p style="font-size:12px;color:#78350f;margin:0 0 12px 0;">Our support team is ready to assist you. Start a live chat and we'll get back to you right away.</p>
+      <a href="{support_url}" style="display:inline-block;padding:10px 20px;background:#1e40af;color:#fff;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">💬 Get Support</a>
+    </div>"""
+
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
 <div class="wrap">
   <div class="top-bar"></div>
@@ -207,6 +217,7 @@ def send_status_update(
       <tr><td class="lbl">Current Status</td><td class="val"><span class="badge {badge_cls}">{human}</span></td></tr>
     </table>
     <a class="cta" href="{PORTAL_URL}/dashboard">View Shipment</a>
+    {support_section}
   </div>
   {_FOOTER}
 </div></body></html>"""
@@ -525,6 +536,51 @@ def send_admin_contact_notification(
         # Ensure uniex@gmail.com explicitly gets it as requested
         if admin_to.lower() != "uniex@gmail.com":
             _send("uniex@gmail.com", email_subject, html, text)
+    except Exception:
+        traceback.print_exc()
+
+
+# ── 9. Payment reminder ──────────────────────────────────────────────────────
+
+def send_payment_reminder(
+    to_email: str,
+    customer_name: str,
+    booking_number: str,
+    amount: float,
+    payment_url: str = "",
+) -> None:
+    if not settings.EMAIL_ENABLED:
+        return
+
+    amount_str = f"₹{amount:,.2f}"
+    pay_link = payment_url or f"{PORTAL_URL}/dashboard"
+    subject = f"Action Required: Payment Pending — {booking_number}"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar" style="background:#d97706;"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
+  <div class="body">
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your shipment booking is awaiting payment. Please complete the payment to confirm your shipment and schedule pickup.</p>
+    <table class="info-table">
+      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
+      <tr><td class="lbl">Amount Due</td><td class="val"><strong style="color:#92400e;">{amount_str}</strong></td></tr>
+      <tr><td class="lbl">Payment Status</td><td class="val"><span class="badge amber">Payment Pending</span></td></tr>
+    </table>
+    <a class="cta" href="{pay_link}" style="background:#d97706;">Complete Payment Now</a>
+    <p class="note">If you have already completed the payment, please ignore this reminder. For assistance, contact our support team.</p>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+
+    text = (
+        f"Payment Reminder — {booking_number}\n\n"
+        f"Hi {customer_name},\n"
+        f"Your payment of {amount_str} is pending for booking {booking_number}.\n\n"
+        f"Complete payment at: {pay_link}\n"
+    )
+    try:
+        _send(to_email, subject, html, text)
     except Exception:
         traceback.print_exc()
 

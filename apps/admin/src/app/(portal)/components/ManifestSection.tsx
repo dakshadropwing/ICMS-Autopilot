@@ -1549,7 +1549,7 @@ export default function ManifestSection() {
               )}
             </tbody>
             <tfoot>
-              <tr className="bg-gray-200 text-black font-extrabold border-t-2 border-black">
+              <tr className="bg-[var(--brand-light)] text-[var(--text-primary)] font-extrabold border-t-2 border-[var(--border-default)]">
                 <td colSpan={5} className="border border-black p-1 text-right uppercase tracking-wider">
                   Consolidated Totals ({selectedShipments.length} consignments):
                 </td>

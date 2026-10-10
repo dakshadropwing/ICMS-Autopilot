@@ -56,6 +56,17 @@ def _is_staff(db: Session, user: User) -> bool:
     return user_has_permission(db, user, "support.respond")
 
 
+def _has_human_staff_replied(db: Session, conv: SupportConversation) -> bool:
+    """Return True if a human (non-bot) staff agent has already sent a message in this conversation.
+    Used to suppress bot replies once a live agent takes over the conversation.
+    """
+    return db.query(SupportMessage).filter(
+        SupportMessage.conversation_id == conv.id,
+        SupportMessage.is_staff == True,
+        SupportMessage.sender_role != "bot",
+    ).first() is not None
+
+
 def _room(conversation_id: int) -> str:
     return f"support:{conversation_id}"
 
@@ -292,9 +303,9 @@ async def create_conversation(
     db.add(msg)
     db.commit()
 
-    # Generate and attach bot reply if opened by a customer
+    # Generate bot reply only if no human agent has responded yet
     bot_msg = None
-    if not _is_staff(db, user):
+    if not _is_staff(db, user) and not _has_human_staff_replied(db, conv):
         bot_msg = _persist_bot_reply(db, conv, user, body.message)
 
     db.refresh(conv)
@@ -407,7 +418,7 @@ async def post_message(
     await support_manager.broadcast(
         _room(conv.id), {"type": "message", "message": _serialize_message(msg)}
     )
-    if not _is_staff(db, user):
+    if not _is_staff(db, user) and not _has_human_staff_replied(db, conv):
         bot_msg = _persist_bot_reply(db, conv, user, body.body)
         if bot_msg:
             await support_manager.broadcast(
@@ -569,7 +580,7 @@ async def support_ws(websocket: WebSocket, conversation_id: int, token: Optional
                     await support_manager.broadcast(
                         room, {"type": "message", "message": _serialize_message(msg)}
                     )
-                    if not _is_staff(db, user):
+                    if not _is_staff(db, user) and not _has_human_staff_replied(db, conv):
                         bot_msg = _persist_bot_reply(db, conv, user, text[:4000])
                         if bot_msg:
                             await support_manager.broadcast(

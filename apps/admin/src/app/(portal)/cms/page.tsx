@@ -43,16 +43,9 @@ export default function CmsAdminPage() {
   const loadData = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const pages = await apiFetch<CMSPage[]>('/api/cms/pages');
-      let home = pages.find(p => p.slug === 'home');
-      if (!home) {
-        home = await apiFetch<CMSPage>('/api/cms/pages', {
-          method: 'POST',
-          body: JSON.stringify({ slug: 'home', title: 'Homepage', is_published: false }),
-        });
-      }
+      const home = await apiFetch<CMSPage>('/api/cms/pages/by-slug/home');
       setPage(home);
-      setSections((home.sections || []).sort((a, b) => a.sort_order - b.sort_order));
+      setSections([...(home.sections || [])].sort((a, b) => a.sort_order - b.sort_order));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load CMS data');
     } finally {
@@ -126,7 +119,7 @@ export default function CmsAdminPage() {
     const idx = sections.findIndex(s => s.id === sectionId);
     const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (targetIdx < 0 || targetIdx >= sections.length) return;
-    const reordered = [...sections];
+    const reordered = sections.map(s => ({ ...s }));
     [reordered[idx], reordered[targetIdx]] = [reordered[targetIdx], reordered[idx]];
     reordered.forEach((s, i) => { s.sort_order = i; });
     setSections(reordered);

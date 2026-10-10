@@ -61,37 +61,52 @@ def validate_kyc_document(doc: KYCDocument, db: Session) -> Dict[str, Any]:
         score -= 5
 
     # 2. Pattern Matching on file name or metadata
+    # For doc types with well-known identifier patterns, match is a positive signal (+10)
+    # and a miss is a negative signal (-20) because legitimate documents typically
+    # contain or are named after their identifier.
     fn = (doc.file_name or "").upper()
     doc_type = (doc.doc_type or "").lower()
 
     if doc_type == "pan":
         m = PAN_REGEX.search(fn)
         if m:
-            reasons.append(f"Valid PAN alphanumeric pattern '{m.group(0)}' detected.")
+            reasons.append(f"Valid PAN alphanumeric pattern '{m.group(0)}' detected in filename.")
             score = min(100, score + 10)
         else:
-            reasons.append("PAN document uploaded without standard 10-character filename match.")
+            reasons.append("Filename does not contain a recognisable PAN pattern — manual verification required.")
+            score -= 20
+            if risk != "HIGH":
+                risk = "MEDIUM"
     elif doc_type == "aadhaar":
         m = AADHAAR_REGEX.search(fn)
         if m:
-            reasons.append("Valid 12-digit Aadhaar UID pattern detected.")
+            reasons.append("Valid 12-digit Aadhaar UID pattern detected in filename.")
             score = min(100, score + 10)
         else:
-            reasons.append("Aadhaar document scan uploaded.")
+            reasons.append("Filename does not contain a recognisable Aadhaar UID — manual verification required.")
+            score -= 20
+            if risk != "HIGH":
+                risk = "MEDIUM"
     elif doc_type in ("gst_certificate", "gst_iec"):
         m = GSTIN_REGEX.search(fn)
         if m:
-            reasons.append(f"Valid 15-character GSTIN pattern detected.")
+            reasons.append("Valid 15-character GSTIN pattern detected in filename.")
             score = min(100, score + 10)
         else:
-            reasons.append("Business GST registration document uploaded.")
+            reasons.append("Filename does not contain a recognisable GSTIN — manual verification required.")
+            score -= 20
+            if risk != "HIGH":
+                risk = "MEDIUM"
     elif doc_type == "passport":
         m = PASSPORT_REGEX.search(fn)
         if m:
-            reasons.append(f"Valid passport alphanumeric pattern detected.")
+            reasons.append("Valid passport alphanumeric pattern detected in filename.")
             score = min(100, score + 10)
         else:
-            reasons.append("Passport photo/page uploaded.")
+            reasons.append("Filename does not contain a recognisable passport number — manual verification required.")
+            score -= 20
+            if risk != "HIGH":
+                risk = "MEDIUM"
 
     # 3. User Credibility Cross-checks
     user = doc.user
@@ -109,12 +124,12 @@ def validate_kyc_document(doc: KYCDocument, db: Session) -> Dict[str, Any]:
             reasons.append("Account email is pending verification.")
 
     final_score = max(0, min(100, score))
-    if final_score >= 80 and risk != "HIGH":
+    if final_score >= 90 and risk == "LOW":
         rec = "AUTO_APPROVE"
-        risk = "LOW"
     elif final_score >= 55 and risk != "HIGH":
         rec = "MANUAL_INSPECTION_REQUIRED"
-        risk = "MEDIUM"
+        if risk == "LOW":
+            risk = "MEDIUM"
     else:
         rec = "MANUAL_INSPECTION_REQUIRED" if risk != "HIGH" else "REJECT"
         risk = "HIGH"
