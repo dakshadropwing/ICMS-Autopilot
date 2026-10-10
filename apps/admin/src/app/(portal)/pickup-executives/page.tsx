@@ -41,6 +41,8 @@ interface Shipment {
   status: string;
   assigned_rider_id: number | null;
   pickup_date: string | null;
+  pickup_slot?: string | null;
+  assigned_at?: string | null;
   total_price: number | null;
   currency: string;
   payment_mode?: string | null;

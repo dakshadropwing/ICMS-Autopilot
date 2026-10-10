@@ -61,30 +61,47 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+import { ThemeProvider } from "@/contexts/ThemeContext";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${outfit.variable}`} suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#1F7A3D" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var saved = localStorage.getItem('uniex_portal_theme');
+                  var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                  document.documentElement.setAttribute('data-theme', theme);
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
       </head>
       <body
-        className="bg-white text-[#171A17] antialiased"
+        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased transition-colors duration-200"
         style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
       >
-        <TenantConfigProvider>
-          <FeatureFlagsProvider>
-            <AuthProvider>
-              <ParticleBackground />
-              <ScrollToTop />
-              <NavbarClient />
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
-                {children}
-              </Suspense>
-            </AuthProvider>
-          </FeatureFlagsProvider>
-        </TenantConfigProvider>
+        <ThemeProvider>
+          <TenantConfigProvider>
+            <FeatureFlagsProvider>
+              <AuthProvider>
+                <ParticleBackground />
+                <ScrollToTop />
+                <NavbarClient />
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+                  {children}
+                </Suspense>
+              </AuthProvider>
+            </FeatureFlagsProvider>
+          </TenantConfigProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

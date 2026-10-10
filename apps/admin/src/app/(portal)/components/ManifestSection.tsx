@@ -72,6 +72,7 @@ import {
   ManifestShipmentItem,
   ManifestHistoryItem,
   ManifestDetailResponse,
+  ManifestItemDetail,
 } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -1363,7 +1364,7 @@ export default function ManifestSection() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-default)]/60 dark:divide-white/5">
-                  {selectedHistoryManifest.items.map((it, idx) => (
+                  {selectedHistoryManifest.items.map((it: ManifestItemDetail, idx: number) => (
                     <tr key={it.id} className="hover:bg-[var(--bg-surface)] dark:hover:bg-white/[0.03] transition-colors">
                       <td className="py-3 px-3 text-center text-[var(--text-muted)] font-semibold whitespace-nowrap">
                         {idx + 1}

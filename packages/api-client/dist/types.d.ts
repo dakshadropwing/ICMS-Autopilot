@@ -11,6 +11,7 @@ export interface TokenResponse {
     role: string;
     mfa_required?: boolean;
     mfa_token?: string | null;
+    dev_otp?: string | null;
 }
 export interface RegisterPayload {
     email: string;
@@ -686,6 +687,12 @@ export interface SupportTicket {
 export interface CouponValidateRequest {
     code: string;
     order_amount: number;
+    /** Customer-declared eligibility category (e.g. "student"). */
+    customer_category?: string;
+    /** Email address for eligibility checks (e.g. academic email for student promos). */
+    email?: string;
+    /** Student OTP verification code if already prompted. */
+    student_otp?: string;
 }
 export interface CouponValidateResponse {
     valid: boolean;
@@ -695,6 +702,32 @@ export interface CouponValidateResponse {
     discount_amount: number;
     final_amount: number;
     message: string;
+    /** Non-null when the coupon is restricted to certain customer categories. */
+    eligible_for?: string | null;
+    is_student_code?: boolean;
+    requires_student_email?: boolean;
+    requires_student_verification?: boolean;
+    student_email?: string | null;
+    is_student_email_valid?: boolean | null;
+}
+export interface StudentOtpSendRequest {
+    code: string;
+    email: string;
+}
+export interface StudentOtpSendResponse {
+    message: string;
+    email: string;
+    dev_otp?: string;
+}
+export interface StudentOtpVerifyRequest {
+    code: string;
+    email: string;
+    otp: string;
+}
+export interface StudentOtpVerifyResponse {
+    verified: boolean;
+    message: string;
+    email: string;
 }
 export interface Coupon {
     id: number;
@@ -707,6 +740,7 @@ export interface Coupon {
     is_active: boolean;
     usage_count: number;
     max_uses?: number | null;
+    eligible_for?: string | null;
     valid_until?: string | null;
     created_at: string;
 }
@@ -1155,6 +1189,7 @@ export interface TenantInfo {
     users_count: number;
     shipments_count: number;
     customers_count: number;
+    webhook_url?: string | null;
     features?: {
         id?: number;
         key: string;
@@ -1452,6 +1487,7 @@ export interface CarrierTrackingSyncResponse {
     checkpoints_synced: number;
     new_events_added: number;
     current_status: string;
+    message?: string;
 }
 export interface CarrierHealthResponse {
     carrier_code: string;

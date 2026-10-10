@@ -8,11 +8,27 @@ import type {
   CouponValidateResponse,
   Coupon,
   CouponCreate,
+  StudentOtpSendRequest,
+  StudentOtpSendResponse,
+  StudentOtpVerifyRequest,
+  StudentOtpVerifyResponse,
 } from './types';
 
 export const couponsApi = {
   validate: (data: CouponValidateRequest) =>
     request<CouponValidateResponse>('/api/coupons/validate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  sendStudentOtp: (data: StudentOtpSendRequest) =>
+    request<StudentOtpSendResponse>('/api/coupons/student/send-otp', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  verifyStudentOtp: (data: StudentOtpVerifyRequest) =>
+    request<StudentOtpVerifyResponse>('/api/coupons/student/verify-otp', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

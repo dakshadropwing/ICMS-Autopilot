@@ -25,6 +25,7 @@ class TokenResponse(BaseModel):
     role: str
     mfa_required: bool = False
     mfa_token: Optional[str] = None
+    dev_otp: Optional[str] = None
 
 
 class RefreshRequest(BaseModel):

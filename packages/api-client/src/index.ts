@@ -123,6 +123,11 @@ export type {
   GenerateManifestPdfPayload,
   DispatchManifestPayload,
   DispatchManifestResponse,
+  ManifestHistoryItem,
+  ManifestHistoryResponse,
+  ManifestItemDetail,
+  ManifestDetailResponse,
+  GenerateManifestResponse,
 
   // Payments
   CreateOrderResponse,

@@ -49,7 +49,7 @@ const PROOF = [
 const INPUT_CLASS =
   'w-full rounded-md border border-hairline bg-[#F9FBF9] py-3 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/35 focus:border-brand';
 
-type View = 'login' | 'forgot' | 'reset';
+type View = 'login' | 'forgot' | 'reset' | 'email_otp';
 
 /**
  * Hidden until the backend reports Google OAuth2 is actually configured
@@ -103,7 +103,7 @@ function GoogleSSOButton() {
 }
 
 function LoginContent() {
-  const { login, loginWithPhoneOtp, user } = useAuth();
+  const { login, loginWithPhoneOtp, completeEmailOtp, resendEmailOtp, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect');
@@ -115,6 +115,13 @@ function LoginContent() {
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
+
+  // ── Email OTP MFA state
+  const [emailMfaToken, setEmailMfaToken] = useState('');
+  const [emailMfaTarget, setEmailMfaTarget] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailDevOtpHint, setEmailDevOtpHint] = useState('');
+  const [emailResendCountdown, setEmailResendCountdown] = useState(0);
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -142,6 +149,12 @@ function LoginContent() {
     return () => clearTimeout(timer);
   }, [resendCountdown]);
 
+  useEffect(() => {
+    if (emailResendCountdown <= 0) return;
+    const timer = setTimeout(() => setEmailResendCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [emailResendCountdown]);
+
   const routeByRole = useCallback(
     (_role?: string) => {
       if (redirectUrl && redirectUrl.startsWith('/')) {
@@ -160,9 +173,18 @@ function LoginContent() {
       setSuccessMsg('');
       setLoading(true);
       try {
-        await login(form);
-        const profile = await authApi.me();
-        routeByRole(profile.role);
+        const res = await login(form);
+        if (res.mfa_required && res.mfa_token) {
+          setEmailMfaToken(res.mfa_token);
+          setEmailMfaTarget(res.email || form.email);
+          if (res.dev_otp) setEmailDevOtpHint(res.dev_otp);
+          setEmailResendCountdown(60);
+          setView('email_otp');
+          setSuccessMsg('A 6-digit verification code has been sent to your email.');
+        } else {
+          const profile = await authApi.me();
+          routeByRole(profile.role);
+        }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Login failed');
       } finally {
@@ -171,6 +193,46 @@ function LoginContent() {
     },
     [form, login, routeByRole]
   );
+
+  const handleVerifyEmailOtp = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!emailOtp || emailOtp.trim().length < 6) {
+        setError('Please enter the 6-digit code sent to your email.');
+        return;
+      }
+      setError('');
+      setSuccessMsg('');
+      setLoading(true);
+      try {
+        const tokenRes = await completeEmailOtp(emailMfaToken, emailOtp.trim());
+        setSuccessMsg('Email verified. Taking you through now.');
+        routeByRole(tokenRes.role);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'That code is invalid or has expired.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [emailMfaToken, emailOtp, completeEmailOtp, routeByRole]
+  );
+
+  const handleResendEmailOtp = useCallback(async () => {
+    if (!emailMfaToken) return;
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const res = await resendEmailOtp(emailMfaToken);
+      setEmailResendCountdown(60);
+      if (res.dev_otp) setEmailDevOtpHint(res.dev_otp);
+      setSuccessMsg(res.message || 'A new verification code has been sent to your email.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not resend verification code.');
+    } finally {
+      setLoading(false);
+    }
+  }, [emailMfaToken, resendEmailOtp]);
 
   const handleSendPhoneOtp = useCallback(
     async (e?: React.SyntheticEvent) => {
@@ -556,6 +618,103 @@ function LoginContent() {
                   ) : (
                     <>Set new password <ArrowRight size={16} aria-hidden="true" /></>
                   )}
+                </button>
+              </form>
+            </>
+          )}
+
+          {/* ── EMAIL OTP VERIFICATION ─────────────────────────── */}
+          {view === 'email_otp' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setView('login');
+                  setError('');
+                  setSuccessMsg('');
+                }}
+                className="mb-5 flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back to sign in
+              </button>
+              <div className="mb-7">
+                <p className="eyebrow mb-2">Two-step verification</p>
+                <h1 className="text-3xl font-medium tracking-tight text-ink">Verify your email</h1>
+                <p className="mt-1.5 text-sm font-normal text-ink-soft">
+                  We sent a 6-digit verification code to <span className="font-semibold text-ink">{emailMfaTarget}</span>. Enter it below to sign in.
+                </p>
+              </div>
+
+              {error && (
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-normal text-red-800">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {successMsg && (
+                <div role="status" className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-normal text-emerald-900">
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
+                {emailDevOtpHint && (
+                  <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900">
+                    <span>Test code</span>
+                    <span className="rounded-sm border border-emerald-300 bg-white px-2.5 py-0.5 font-mono text-sm tracking-widest font-semibold">
+                      {emailDevOtpHint}
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="login-email-otp" className={labelClass}>
+                    6-digit verification code
+                  </label>
+                  <div className="relative">
+                    <KeyRound size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="login-email-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      required
+                      maxLength={6}
+                      autoFocus
+                      value={emailOtp}
+                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                      className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
+                      placeholder="000000"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-xs">
+                  {emailResendCountdown > 0 ? (
+                    <span className="text-ink-muted">
+                      Resend code available in{' '}
+                      <span className="tabular-nums font-semibold text-ink">{emailResendCountdown}</span>s
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendEmailOtp}
+                      className="font-medium text-brand hover:underline"
+                    >
+                      Resend code
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || emailOtp.length < 6}
+                  className={`${primaryButtonClass} mt-2`}
+                >
+                  {submitLabel('Verifying', 'Verify and sign in', CheckCircle2)}
                 </button>
               </form>
             </>

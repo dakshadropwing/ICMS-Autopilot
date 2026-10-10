@@ -8,10 +8,13 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
@@ -73,7 +76,7 @@ const INPUT_CLASS =
   'w-full rounded-md border bg-[#F9FBF9] py-3.5 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/40';
 
 function RegisterContent() {
-  const { register } = useAuth();
+  const { register, completeEmailOtp, resendEmailOtp } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect');
@@ -90,6 +93,20 @@ function RegisterContent() {
   const [showPw, setShowPw] = useState(false);
   const [showCPw, setShowCPw] = useState(false);
   const [agreed, setAgreed] = useState(false);
+
+  // ── Email OTP verification step
+  const [step, setStep] = useState<'form' | 'verify_otp'>('form');
+  const [mfaToken, setMfaToken] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState('');
+  const [resendCountdown, setResendCountdown] = useState(0);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const timer = setTimeout(() => setResendCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCountdown]);
 
   // Restore saved form draft from sessionStorage on mount
   useEffect(() => {
@@ -146,14 +163,22 @@ function RegisterContent() {
       setLoading(true);
       try {
         const { confirm_password: _confirm, ...payload } = form;
-        await register(payload);
-        try {
-          sessionStorage.removeItem('uniex_register_draft');
-        } catch {}
-        if (redirectUrl && redirectUrl.startsWith('/')) {
-          router.push(redirectUrl);
+        const res = await register(payload);
+        if (res.mfa_required && res.mfa_token) {
+          setMfaToken(res.mfa_token);
+          setRegisteredEmail(res.email || form.email);
+          if (res.dev_otp) setDevOtpHint(res.dev_otp);
+          setResendCountdown(60);
+          setStep('verify_otp');
         } else {
-          router.push('/dashboard');
+          try {
+            sessionStorage.removeItem('uniex_register_draft');
+          } catch {}
+          if (redirectUrl && redirectUrl.startsWith('/')) {
+            router.push(redirectUrl);
+          } else {
+            router.push('/dashboard');
+          }
         }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'We could not create that account.');
@@ -163,6 +188,49 @@ function RegisterContent() {
     },
     [form, passwordScore, register, router, redirectUrl]
   );
+
+  const handleVerifyOtp = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!otp || otp.trim().length < 6) {
+        setError('Please enter the 6-digit code sent to your email.');
+        return;
+      }
+      setError('');
+      setLoading(true);
+      try {
+        await completeEmailOtp(mfaToken, otp.trim());
+        try {
+          sessionStorage.removeItem('uniex_register_draft');
+        } catch {}
+        if (redirectUrl && redirectUrl.startsWith('/')) {
+          router.push(redirectUrl);
+        } else {
+          router.push('/dashboard');
+        }
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Invalid or expired code.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [mfaToken, otp, completeEmailOtp, redirectUrl, router]
+  );
+
+  const handleResendOtp = useCallback(async () => {
+    if (!mfaToken) return;
+    setError('');
+    setLoading(true);
+    try {
+      const res = await resendEmailOtp(mfaToken);
+      setResendCountdown(60);
+      if (res.dev_otp) setDevOtpHint(res.dev_otp);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not resend verification code.');
+    } finally {
+      setLoading(false);
+    }
+  }, [mfaToken, resendEmailOtp]);
 
   const labelClass = 'mb-2 block text-xs font-medium uppercase tracking-wider text-ink-soft';
   const iconClass =
@@ -190,10 +258,16 @@ function RegisterContent() {
             <Link href="/" className="mb-4 inline-flex" aria-label="UniEx home">
               <Logo size="md" variant="light" />
             </Link>
-            <p className="eyebrow mb-2 justify-center text-emerald-300">Join UniEx</p>
-            <h1 className="mb-2 text-3xl font-medium tracking-tight text-white">Create account</h1>
+            <p className="eyebrow mb-2 justify-center text-emerald-300">
+              {step === 'verify_otp' ? 'Step 2 of 2' : 'Join UniEx'}
+            </p>
+            <h1 className="mb-2 text-3xl font-medium tracking-tight text-white">
+              {step === 'verify_otp' ? 'Verify email' : 'Create account'}
+            </h1>
             <p className="text-xs font-normal text-emerald-100/80">
-              Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.
+              {step === 'verify_otp'
+                ? 'Confirm your email address to activate your account.'
+                : 'Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.'}
             </p>
           </div>
 
@@ -208,202 +282,293 @@ function RegisterContent() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="reg-name" className={labelClass}>
-                  Full name <span aria-hidden="true">*</span>
-                </label>
-                <div className="relative">
-                  <User size={18} className={iconClass} aria-hidden="true" />
-                  <input
-                    id="reg-name"
-                    type="text"
-                    required
-                    autoComplete="name"
-                    value={form.full_name}
-                    onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
-                    style={{ borderColor: 'var(--border-default)' }}
-                    className={`${INPUT_CLASS} pl-12 pr-4`}
-                    placeholder="As it appears on your ID"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="reg-email" className={labelClass}>
-                    Email <span aria-hidden="true">*</span>
-                  </label>
-                  <div className="relative">
-                    <Mail size={16} className={iconClass} aria-hidden="true" />
-                    <input
-                      id="reg-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={form.email}
-                      onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                      style={{ borderColor: 'var(--border-default)' }}
-                      className={`${INPUT_CLASS} pl-11 pr-3`}
-                      placeholder="you@email.com"
-                    />
-                  </div>
-                </div>
+            {step === 'verify_otp' ? (
+              <div className="space-y-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('form');
+                    setError('');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-100/75 hover:text-white"
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  Back to edit details
+                </button>
 
                 <div>
-                  <label htmlFor="reg-phone" className={labelClass}>
-                    Phone
-                  </label>
-                  <div className="relative">
-                    <Phone size={16} className={iconClass} aria-hidden="true" />
-                    <input
-                      id="reg-phone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={form.phone}
-                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                      style={{ borderColor: 'var(--border-default)' }}
-                      className={`${INPUT_CLASS} pl-11 pr-3`}
-                      placeholder="+91 98765 43210"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="reg-password" className={labelClass}>
-                  Password <span aria-hidden="true">*</span>
-                </label>
-                <div className="relative">
-                  <Lock size={18} className={iconClass} aria-hidden="true" />
-                  <input
-                    id="reg-password"
-                    type={showPw ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    minLength={8}
-                    value={form.password}
-                    onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                    style={{ borderColor: 'var(--border-default)' }}
-                    className={`${INPUT_CLASS} pl-12 pr-14`}
-                    placeholder="At least 8 characters"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw((s) => !s)}
-                    aria-label={showPw ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPw}
-                    className={toggleClass}
-                  >
-                    {showPw ? (
-                      <EyeOff size={18} aria-hidden="true" />
-                    ) : (
-                      <Eye size={18} aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-                <PasswordStrengthBar password={form.password} />
-              </div>
-
-              <div>
-                <label htmlFor="reg-confirm" className={labelClass}>
-                  Confirm password <span aria-hidden="true">*</span>
-                </label>
-                <div className="relative">
-                  <Lock size={18} className={iconClass} aria-hidden="true" />
-                  <input
-                    id="reg-confirm"
-                    type={showCPw ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    value={form.confirm_password}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, confirm_password: e.target.value }))
-                    }
-                    aria-invalid={passwordsMatch === false ? true : undefined}
-                    aria-describedby={passwordsMatch === null ? undefined : 'reg-confirm-state'}
-                    style={{
-                      borderColor:
-                        passwordsMatch === false
-                          ? '#fca5a5'
-                          : passwordsMatch === true
-                            ? 'var(--brand-tint-border)'
-                            : 'var(--border-default)',
-                    }}
-                    className={`${INPUT_CLASS} pl-12 pr-14`}
-                    placeholder="Re-enter password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCPw((s) => !s)}
-                    aria-label={showCPw ? 'Hide password' : 'Show password'}
-                    aria-pressed={showCPw}
-                    className={toggleClass}
-                  >
-                    {showCPw ? (
-                      <EyeOff size={18} aria-hidden="true" />
-                    ) : (
-                      <Eye size={18} aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-                {/* Match state was communicated by border colour alone. It now
-                    carries an icon and a sentence too. */}
-                {passwordsMatch !== null && (
-                  <p
-                    id="reg-confirm-state"
-                    aria-live="polite"
-                    className={`mt-1.5 flex items-center gap-1 text-[11px] font-normal ${
-                      passwordsMatch ? 'text-brand' : 'text-red-600'
-                    }`}
-                  >
-                    {passwordsMatch ? (
-                      <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-                    ) : (
-                      <X size={12} strokeWidth={2.5} aria-hidden="true" />
-                    )}
-                    {passwordsMatch ? 'Passwords match' : 'Passwords do not match'}
+                  <h2 className="text-lg font-medium tracking-tight text-white">Enter confirmation code</h2>
+                  <p className="mt-1 text-xs font-normal text-emerald-100/80">
+                    We sent a 6-digit code to <span className="font-semibold text-white">{registeredEmail}</span>. Enter it below to activate your account.
                   </p>
+                </div>
+
+                {devOtpHint && (
+                  <div className="flex items-center justify-between rounded-md bg-white/10 px-3.5 py-2.5 text-xs font-normal text-emerald-100">
+                    <span>Test code</span>
+                    <span className="rounded-sm border border-emerald-400 bg-black/40 px-2.5 py-0.5 font-mono text-sm tracking-widest font-semibold text-emerald-300">
+                      {devOtpHint}
+                    </span>
+                  </div>
                 )}
+
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <div>
+                    <label htmlFor="reg-otp" className={labelClass}>
+                      6-digit code
+                    </label>
+                    <div className="relative">
+                      <KeyRound size={18} className={iconClass} aria-hidden="true" />
+                      <input
+                        id="reg-otp"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        required
+                        maxLength={6}
+                        autoFocus
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                        className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
+                        placeholder="000000"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="text-xs">
+                    {resendCountdown > 0 ? (
+                      <span className="text-emerald-100/60">
+                        Resend available in{' '}
+                        <span className="tabular-nums font-semibold text-emerald-200">{resendCountdown}</span>s
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleResendOtp}
+                        className="font-medium text-emerald-300 hover:underline"
+                      >
+                        Resend code
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || otp.length < 6}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                        Verifying…
+                      </>
+                    ) : (
+                      <>
+                        Complete verification
+                        <CheckCircle2 size={16} aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </form>
               </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="reg-name" className={labelClass}>
+                    Full name <span aria-hidden="true">*</span>
+                  </label>
+                  <div className="relative">
+                    <User size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="reg-name"
+                      type="text"
+                      required
+                      autoComplete="name"
+                      value={form.full_name}
+                      onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
+                      style={{ borderColor: 'var(--border-default)' }}
+                      className={`${INPUT_CLASS} pl-12 pr-4`}
+                      placeholder="As it appears on your ID"
+                    />
+                  </div>
+                </div>
 
-              <label className="mt-3 flex cursor-pointer select-none items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  required
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-brand"
-                />
-                <span className="text-xs leading-relaxed text-ink-soft">
-                  I agree to the{' '}
-                  <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
-                    Terms of Service
-                  </Link>{' '}
-                  and{' '}
-                  <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
-                    Privacy Policy
-                  </Link>
-                  .
-                </span>
-              </label>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="reg-email" className={labelClass}>
+                      Email <span aria-hidden="true">*</span>
+                    </label>
+                    <div className="relative">
+                      <Mail size={16} className={iconClass} aria-hidden="true" />
+                      <input
+                        id="reg-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={form.email}
+                        onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                        style={{ borderColor: 'var(--border-default)' }}
+                        className={`${INPUT_CLASS} pl-11 pr-3`}
+                        placeholder="you@email.com"
+                      />
+                    </div>
+                  </div>
 
-              <button
-                type="submit"
-                disabled={loading || !agreed || passwordsMatch === false}
-                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                    Creating account
-                  </>
-                ) : (
-                  'Create account'
-                )}
-              </button>
-            </form>
+                  <div>
+                    <label htmlFor="reg-phone" className={labelClass}>
+                      Phone
+                    </label>
+                    <div className="relative">
+                      <Phone size={16} className={iconClass} aria-hidden="true" />
+                      <input
+                        id="reg-phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={form.phone}
+                        onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                        style={{ borderColor: 'var(--border-default)' }}
+                        className={`${INPUT_CLASS} pl-11 pr-3`}
+                        placeholder="+91 98765 43210"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="reg-password" className={labelClass}>
+                    Password <span aria-hidden="true">*</span>
+                  </label>
+                  <div className="relative">
+                    <Lock size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="reg-password"
+                      type={showPw ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={form.password}
+                      onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                      style={{ borderColor: 'var(--border-default)' }}
+                      className={`${INPUT_CLASS} pl-12 pr-14`}
+                      placeholder="At least 8 characters"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw((s) => !s)}
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPw}
+                      className={toggleClass}
+                    >
+                      {showPw ? (
+                        <EyeOff size={18} aria-hidden="true" />
+                      ) : (
+                        <Eye size={18} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  <PasswordStrengthBar password={form.password} />
+                </div>
+
+                <div>
+                  <label htmlFor="reg-confirm" className={labelClass}>
+                    Confirm password <span aria-hidden="true">*</span>
+                  </label>
+                  <div className="relative">
+                    <Lock size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="reg-confirm"
+                      type={showCPw ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      value={form.confirm_password}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, confirm_password: e.target.value }))
+                      }
+                      aria-invalid={passwordsMatch === false ? true : undefined}
+                      aria-describedby={passwordsMatch === null ? undefined : 'reg-confirm-state'}
+                      style={{
+                        borderColor:
+                          passwordsMatch === false
+                            ? '#fca5a5'
+                            : passwordsMatch === true
+                              ? 'var(--brand-tint-border)'
+                              : 'var(--border-default)',
+                      }}
+                      className={`${INPUT_CLASS} pl-12 pr-14`}
+                      placeholder="Re-enter password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCPw((s) => !s)}
+                      aria-label={showCPw ? 'Hide password' : 'Show password'}
+                      aria-pressed={showCPw}
+                      className={toggleClass}
+                    >
+                      {showCPw ? (
+                        <EyeOff size={18} aria-hidden="true" />
+                      ) : (
+                        <Eye size={18} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {/* Match state was communicated by border colour alone. It now
+                      carries an icon and a sentence too. */}
+                  {passwordsMatch !== null && (
+                    <p
+                      id="reg-confirm-state"
+                      aria-live="polite"
+                      className={`mt-1.5 flex items-center gap-1 text-[11px] font-normal ${
+                        passwordsMatch ? 'text-brand' : 'text-red-600'
+                      }`}
+                    >
+                      {passwordsMatch ? (
+                        <Check size={12} strokeWidth={2.5} aria-hidden="true" />
+                      ) : (
+                        <X size={12} strokeWidth={2.5} aria-hidden="true" />
+                      )}
+                      {passwordsMatch ? 'Passwords match' : 'Passwords do not match'}
+                    </p>
+                  )}
+                </div>
+
+                <label className="mt-3 flex cursor-pointer select-none items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-brand"
+                  />
+                  <span className="text-xs leading-relaxed text-ink-soft">
+                    I agree to the{' '}
+                    <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
+                      Terms of Service
+                    </Link>{' '}
+                    and{' '}
+                    <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
+                      Privacy Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={loading || !agreed || passwordsMatch === false}
+                  className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      Creating account
+                    </>
+                  ) : (
+                    'Create account'
+                  )}
+                </button>
+              </form>
+            )}
 
             <p className="mt-6 text-center text-xs text-ink-soft">
               Already have an account?{' '}

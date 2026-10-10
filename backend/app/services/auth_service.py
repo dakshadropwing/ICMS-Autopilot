@@ -248,14 +248,22 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
 
     logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, resolved_tenant_id)
 
-    token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
+    from app.services.otp_service import generate_login_otp
+    dev_code = generate_login_otp(user.email, db)
+    mfa_token = create_access_token(
+        {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
+        expires_delta=timedelta(minutes=10),
+    )
     return TokenResponse(
-        access_token=token,
-        refresh_token=refresh_service.issue(db, user),
+        access_token=None,
+        refresh_token=None,
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,
         role=user.role,
+        mfa_required=True,
+        mfa_token=mfa_token,
+        dev_otp=dev_code,
     )
 
 
@@ -384,12 +392,11 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             mfa_token=mfa_token,
         )
 
-    # Email OTP 2FA for all non-customer staff. Customer accounts use phone OTP
-    # login (which is already a single-factor flow via a separate endpoint) and
-    # are excluded here to avoid a double-OTP loop.
-    if user.role != "customer":
+    # Email OTP 2FA is bypassed for admin and super admin panel staff.
+    # It is enforced for customer portal accounts logging in with email/password.
+    if user.role == "customer":
         from app.services.otp_service import generate_login_otp
-        generate_login_otp(user.email, db)
+        dev_code = generate_login_otp(user.email, db)
         mfa_token = create_access_token(
             {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
             expires_delta=timedelta(minutes=10),
@@ -403,6 +410,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             role=user.role,
             mfa_required=True,
             mfa_token=mfa_token,
+            dev_otp=dev_code,
         )
 
     token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})

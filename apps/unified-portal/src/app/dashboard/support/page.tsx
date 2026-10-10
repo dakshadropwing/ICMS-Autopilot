@@ -317,7 +317,7 @@ function SupportContent() {
 
             {/* Back */}
             <button
-              onClick={() => router.history?.length > 1 ? router.back() : router.push('/dashboard')}
+              onClick={() => (typeof window !== 'undefined' && window.history.length > 1 ? router.back() : router.push('/dashboard'))}
               className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink mb-8 transition-colors"
             >
               <ArrowLeft size={14} /> Back

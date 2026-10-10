@@ -116,6 +116,18 @@ def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional
                 detail="You have already used this coupon the maximum number of times.",
             )
 
+    # Student promo code verification check
+    eligible = (getattr(coupon, "eligible_for", None) or "").strip().lower()
+    if ("student" in eligible or "student" in (coupon.code or "").lower()) and customer_id is not None:
+        from app.models.user import User
+        from app.api.coupons import is_student_email
+        cust = db.query(User).filter(User.id == customer_id).first()
+        if cust and cust.email and not is_student_email(cust.email):
+            raise HTTPException(
+                status_code=422,
+                detail="This promo code is restricted to students with an official academic email (.edu, .ac.in, etc.)."
+            )
+
     if (coupon.discount_type or "percentage") == "percentage":
         discount = subtotal * (coupon.discount_value / 100.0)
     else:

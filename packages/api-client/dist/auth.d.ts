@@ -29,6 +29,7 @@ export declare const authApi: {
     /** Resend the login email OTP. Requires the mfa_token returned by /auth/login. */
     loginOtpResend: (mfa_token: string) => Promise<{
         message: string;
+        dev_otp?: string;
     }>;
     forgotPassword: (email: string) => Promise<{
         message: string;

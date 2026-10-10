@@ -8,7 +8,7 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle
+  Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle, GraduationCap
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -137,12 +137,21 @@ const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-2 focus:ring-brand
 const INPUT_ERROR = `${INPUT_BASE} border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-100 focus:border-red-500 placeholder-red-300 text-red-950`;
 const LABEL = "block text-[11px] sm:text-[12px] font-medium text-ink-soft mb-1";
 
+interface PromoStudentState {
+  code: string;
+  email: string;
+  message: string;
+  requiresEmail: boolean;
+  requiresOtp: boolean;
+}
+
 // ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
 function OrderSummary({
   country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, onRemovePromo, promoError, validatingPromo,
   selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode,
   promoEligibilityPending, onEligibilityConfirm, onEligibilityDismiss,
+  promoStudentState, onStudentSubmit, onStudentDismiss,
 }: {
   country: string;
   courier: string;
@@ -165,14 +174,25 @@ function OrderSummary({
   promoEligibilityPending?: { code: string; eligible_for: string; message: string } | null;
   onEligibilityConfirm?: (category: string) => void;
   onEligibilityDismiss?: () => void;
+  promoStudentState?: PromoStudentState | null;
+  onStudentSubmit?: (code: string, email: string, otp?: string) => void;
+  onStudentDismiss?: () => void;
 }) {
   const [code, setCode] = useState(initialCode || '');
+  const [studentEmailInput, setStudentEmailInput] = useState('');
+  const [studentOtpInput, setStudentOtpInput] = useState('');
 
   useEffect(() => {
     if (initialCode && !code) {
       setCode(initialCode);
     }
   }, [initialCode]);
+
+  useEffect(() => {
+    if (promoStudentState?.email) {
+      setStudentEmailInput(promoStudentState.email);
+    }
+  }, [promoStudentState?.email]);
 
   const handleRemove = () => {
     onRemovePromo();
@@ -303,6 +323,90 @@ function OrderSummary({
               >
                 Not eligible
               </button>
+            </div>
+          </div>
+        )}
+        {promoStudentState && onStudentSubmit && onStudentDismiss && (
+          <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/80 p-3 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-indigo-900 mb-1.5">
+              <GraduationCap size={15} className="text-indigo-600 shrink-0" />
+              <span>Student Promo Verification</span>
+            </div>
+            <p className="text-[11px] text-indigo-800 mb-2 leading-relaxed">
+              {promoStudentState.message}
+            </p>
+
+            <div className="space-y-2">
+              <div>
+                <label className="block text-[10px] font-medium uppercase tracking-wider text-indigo-700 mb-1">
+                  Academic Email (.edu, .ac.in)
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="student@college.edu or name@univ.ac.in"
+                  value={studentEmailInput}
+                  onChange={(e) => setStudentEmailInput(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                />
+              </div>
+
+              {promoStudentState.requiresOtp && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-indigo-700">
+                      6-Digit Code
+                    </label>
+                    <button
+                      type="button"
+                      disabled={validatingPromo}
+                      onClick={() => onStudentSubmit(promoStudentState.code, studentEmailInput.trim())}
+                      className="text-[10px] text-indigo-600 hover:underline cursor-pointer"
+                    >
+                      Resend code
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    placeholder="000000"
+                    value={studentOtpInput}
+                    onChange={(e) => setStudentOtpInput(e.target.value.replace(/\D/g, ''))}
+                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-md text-center font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={validatingPromo || !studentEmailInput.trim() || (promoStudentState.requiresOtp && studentOtpInput.length < 6)}
+                  onClick={() =>
+                    onStudentSubmit(
+                      promoStudentState.code,
+                      studentEmailInput.trim(),
+                      promoStudentState.requiresOtp ? studentOtpInput.trim() : undefined
+                    )
+                  }
+                  className="flex-1 py-1.5 px-3 bg-indigo-600 text-white rounded-md text-[11px] font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  {validatingPromo ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : promoStudentState.requiresOtp ? (
+                    'Verify & Apply'
+                  ) : (
+                    'Send Verification Code'
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={onStudentDismiss}
+                  className="py-1.5 px-2.5 bg-white border border-gray-200 text-gray-600 rounded-md text-[11px] font-medium hover:bg-gray-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -577,6 +681,7 @@ function BookContent() {
     eligible_for: string;
     message: string;
   } | null>(null);
+  const [promoStudentState, setPromoStudentState] = useState<PromoStudentState | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, UPI, CASH
   const [upiId, setUpiId] = useState('');
   const [walletBalance, setWalletBalance] = useState<number>(0);
@@ -1215,19 +1320,41 @@ function BookContent() {
   };
 
   // ─── Promo Code ────────────────────────────────────────────────────────────
-  const handleApplyPromo = async (promoCode: string, customerCategory?: string) => {
+  const handleApplyPromo = async (
+    promoCode: string,
+    customerCategory?: string,
+    studentEmail?: string,
+    studentOtp?: string
+  ) => {
     if (!promoCode.trim()) return;
     setValidatingPromo(true);
     setPromoError('');
-    setPromoEligibilityPending(null);
+    if (!studentEmail && !studentOtp) {
+      setPromoEligibilityPending(null);
+    }
     try {
+      const emailCandidate = studentEmail || sender.email || user?.email || undefined;
       const res = await couponsApi.validate({
         code: promoCode.trim(),
         order_amount: totalPrice,
         ...(customerCategory ? { customer_category: customerCategory } : {}),
+        ...(emailCandidate ? { email: emailCandidate } : {}),
+        ...(studentOtp ? { student_otp: studentOtp } : {}),
       });
+
       if (res.valid) {
         setPromoDiscount(res);
+        setPromoStudentState(null);
+        setPromoEligibilityPending(null);
+      } else if (res.is_student_code && (res.requires_student_email || res.requires_student_verification)) {
+        setPromoStudentState({
+          code: promoCode.trim(),
+          email: res.student_email || (emailCandidate && emailCandidate.includes('@') ? emailCandidate : ''),
+          message: res.message,
+          requiresEmail: !!res.requires_student_email,
+          requiresOtp: !!res.requires_student_verification,
+        });
+        setPromoDiscount(null);
       } else if (res.eligible_for && !customerCategory) {
         // Coupon has eligibility restrictions — ask the customer to confirm before rejecting.
         setPromoEligibilityPending({
@@ -1244,6 +1371,15 @@ function BookContent() {
     } finally {
       setValidatingPromo(false);
     }
+  };
+
+  const handleStudentPromoSubmit = (code: string, email: string, otp?: string) => {
+    handleApplyPromo(code, 'student', email, otp);
+  };
+
+  const handleStudentPromoDismiss = () => {
+    setPromoStudentState(null);
+    setPromoError('');
   };
 
   const handleEligibilityConfirm = (category: string) => {
@@ -1267,6 +1403,8 @@ function BookContent() {
 
   const handleRemovePromo = () => {
     setPromoDiscount(null);
+    setPromoStudentState(null);
+    setPromoEligibilityPending(null);
     setPromoError('');
   };
 
@@ -2717,6 +2855,9 @@ function BookContent() {
                   promoEligibilityPending={promoEligibilityPending}
                   onEligibilityConfirm={handleEligibilityConfirm}
                   onEligibilityDismiss={handleEligibilityDismiss}
+                  promoStudentState={promoStudentState}
+                  onStudentSubmit={handleStudentPromoSubmit}
+                  onStudentDismiss={handleStudentPromoDismiss}
                 />
 
                 {/* Submit Action */}
@@ -2826,6 +2967,9 @@ function BookContent() {
                 promoEligibilityPending={promoEligibilityPending}
                 onEligibilityConfirm={handleEligibilityConfirm}
                 onEligibilityDismiss={handleEligibilityDismiss}
+                promoStudentState={promoStudentState}
+                onStudentSubmit={handleStudentPromoSubmit}
+                onStudentDismiss={handleStudentPromoDismiss}
               />
             </div>
           </div>
@@ -3157,6 +3301,9 @@ function BookContent() {
               promoEligibilityPending={promoEligibilityPending}
               onEligibilityConfirm={handleEligibilityConfirm}
               onEligibilityDismiss={handleEligibilityDismiss}
+              promoStudentState={promoStudentState}
+              onStudentSubmit={handleStudentPromoSubmit}
+              onStudentDismiss={handleStudentPromoDismiss}
             />
             </div>
 

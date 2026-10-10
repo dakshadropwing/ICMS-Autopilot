@@ -7,6 +7,14 @@ export const couponsApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    sendStudentOtp: (data) => request('/api/coupons/student/send-otp', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    verifyStudentOtp: (data) => request('/api/coupons/student/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
     adminList: () => request('/api/coupons/admin'),
     adminCreate: (data) => request('/api/coupons/admin', {
         method: 'POST',

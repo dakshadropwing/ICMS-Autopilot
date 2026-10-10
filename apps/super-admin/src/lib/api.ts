@@ -101,6 +101,7 @@ export type {
   StaffIncentiveItem,
   StaffIncentiveSummary,
   TenantIntegrationOverride,
+  TenantUsageRow,
 } from '@uniex/api-client';
 
 // Re-export all API namespaces

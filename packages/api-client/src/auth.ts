@@ -79,7 +79,7 @@ export const authApi = {
 
   /** Resend the login email OTP. Requires the mfa_token returned by /auth/login. */
   loginOtpResend: (mfa_token: string) =>
-    request<{ message: string }>('/api/auth/login-otp/resend', {
+    request<{ message: string; dev_otp?: string }>('/api/auth/login-otp/resend', {
       method: 'POST',
       body: JSON.stringify({ mfa_token }),
     }),

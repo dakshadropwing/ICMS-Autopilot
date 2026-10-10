@@ -10,6 +10,7 @@ import {
   XCircle, LayoutDashboard, Receipt, Globe, Lock,
   Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
   ChevronRight as ChevronRightIcon, Loader2, Terminal, BarChart2, UserCog,
+  Sun, Moon,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/ui';
 
@@ -140,6 +141,8 @@ function Sidebar({
   logout,
   onClose,
   mobile = false,
+  theme = 'dark',
+  toggleTheme,
 }: {
   collapsed: boolean;
   onCollapse?: () => void;
@@ -148,6 +151,8 @@ function Sidebar({
   logout: () => void;
   onClose?: () => void;
   mobile?: boolean;
+  theme?: 'light' | 'dark';
+  toggleTheme?: () => void;
 }) {
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
@@ -238,18 +243,33 @@ function Sidebar({
       {/* User */}
       <div style={{ borderTop: '1px solid var(--nav-border)', padding: 10 }}>
         {collapsed && !mobile ? (
-          <button
-            onClick={logout}
-            title="Logout"
-            style={{
-              width: 40, height: 40, borderRadius: 8,
-              background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
-              color: 'var(--text-1)', fontSize: 12, fontWeight: 700,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            {initials}
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+            {toggleTheme && (
+              <button
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                style={{
+                  width: 32, height: 32, borderRadius: 8,
+                  background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
+                  color: 'var(--text-1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                {theme === 'dark' ? <Sun size={13} style={{ color: '#FBBF24' }} /> : <Moon size={13} />}
+              </button>
+            )}
+            <button
+              onClick={logout}
+              title="Logout"
+              style={{
+                width: 40, height: 40, borderRadius: 8,
+                background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
+                color: 'var(--text-1)', fontSize: 12, fontWeight: 700,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              {initials}
+            </button>
+          </div>
         ) : (
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8,
@@ -271,6 +291,15 @@ function Sidebar({
                 {user?.email}
               </div>
             </div>
+            {toggleTheme && (
+              <button
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4, flexShrink: 0 }}
+              >
+                {theme === 'dark' ? <Sun size={13} style={{ color: '#FBBF24' }} /> : <Moon size={13} />}
+              </button>
+            )}
             <button
               onClick={logout}
               title="Logout"
@@ -297,6 +326,28 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sa_theme') as 'light' | 'dark' | null;
+      if (saved) {
+        setTheme(saved);
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    } catch {}
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(prev => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('sa_theme', next);
+      } catch {}
+      document.documentElement.setAttribute('data-theme', next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -407,6 +458,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
             </span>
           </div>
+          <button
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: 4, marginLeft: 'auto' }}
+          >
+            {theme === 'dark' ? <Sun size={17} style={{ color: '#FBBF24' }} /> : <Moon size={17} />}
+          </button>
         </header>
 
         <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
@@ -418,6 +476,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               pathname={pathname}
               user={user}
               logout={logout}
+              theme={theme}
+              toggleTheme={toggleTheme}
             />
           </div>
 
@@ -436,6 +496,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   logout={logout}
                   onClose={() => setMobileOpen(false)}
                   mobile
+                  theme={theme}
+                  toggleTheme={toggleTheme}
                 />
               </div>
             </>

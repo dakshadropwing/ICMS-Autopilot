@@ -418,6 +418,8 @@ def login_otp_complete(
         raise HTTPException(status_code=400, detail="Invalid token.")
 
     verify_login_otp(user.email, body.otp, db)
+    user.is_verified = True
+    db.commit()
 
     _forwarded = request.headers.get("x-forwarded-for", "")
     client_ip = _forwarded.split(",")[-1].strip() if _forwarded else (
@@ -466,8 +468,8 @@ def login_otp_resend(
     if not user:
         raise HTTPException(status_code=400, detail="Invalid token.")
 
-    generate_login_otp(user.email, db)
-    return {"message": "A new OTP has been sent to your email address."}
+    dev_code = generate_login_otp(user.email, db)
+    return {"message": "A new OTP has been sent to your email address.", "dev_otp": dev_code}
 
 
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---

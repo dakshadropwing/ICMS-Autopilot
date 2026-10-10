@@ -786,7 +786,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           {/* Right section: Notifications & User Role badge */}
-          <div className="flex items-center gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
+            {/* Theme toggle button */}
+            <button
+              onClick={toggleSidebarTheme}
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={sidebarTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-default)] bg-[var(--bg-card)] transition-colors relative flex items-center justify-center cursor-pointer shadow-2xs"
+            >
+              <span key={sidebarTheme} className="theme-icon-in flex">
+                {sidebarTheme === 'dark' ? (
+                  <Sun size={18} strokeWidth={2} className="text-amber-400" />
+                ) : (
+                  <Moon size={18} strokeWidth={2} className="text-[var(--text-secondary)]" />
+                )}
+              </span>
+            </button>
+
             {/* Notification Bell */}
             <div ref={notifRef} className="relative">
               <button
