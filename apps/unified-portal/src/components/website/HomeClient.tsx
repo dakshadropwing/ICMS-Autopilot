@@ -7,9 +7,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 
 import { 
-  ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock, 
+  ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock,
   Package, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
-  ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText,
+  ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText, MessageSquare,
   GraduationCap, Smartphone, ShieldCheck, Search, AlertTriangle, Info,
   Scale, FileCheck, Sparkles
 } from 'lucide-react';
@@ -624,10 +624,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
     }
 
     if (originCountry !== 'India') {
-      setError('');
-      setResult(null);
-      setFieldErrors({});
-      window.location.href = '/contact';
+      // Non-India origins are not yet supported for live rate calculation.
+      // The inline warning already guides the user to contact us — just stop here.
       return;
     }
 
@@ -1024,11 +1022,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     <div className="relative">
                       <select
                         value={originCountry}
-                        onChange={e => setOriginCountry(e.target.value)}
+                        onChange={e => { setOriginCountry(e.target.value); setResult(null); setError(''); }}
                         className="w-full border rounded-xl px-4 py-3 bg-white text-sm text-ink font-medium appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all border-hairline focus:ring-brand"
                       >
-                        <option value="India">India</option>
-                        <optgroup label="Other origins (contact us for quote)">
+                        <optgroup label="★ Common origins">
+                          <option value="India">India</option>
+                        </optgroup>
+                        <optgroup label="Other countries (A–Z)">
                           {allCountryNames.filter(c => c !== 'India').map(c => (
                             <option key={c} value={c}>{c}</option>
                           ))}
@@ -1228,15 +1228,24 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   </div>
 
                   {/* Submit Button */}
-                  <motion.button
-                    type="submit"
-                    disabled={loading}
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
-                  >
-                    {loading ? <><Loader2 size={16} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={16} /> Calculate Live Rates</>}
-                  </motion.button>
+                  {originCountry !== 'India' ? (
+                    <Link
+                      href="/contact"
+                      className="w-full bg-amber-500 hover:bg-amber-600 text-white py-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                    >
+                      <MessageSquare size={16} /> Get Custom Quote
+                    </Link>
+                  ) : (
+                    <motion.button
+                      type="submit"
+                      disabled={loading}
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={{ scale: 0.98 }}
+                      className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                    >
+                      {loading ? <><Loader2 size={16} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={16} /> Calculate Live Rates</>}
+                    </motion.button>
+                  )}
 
                 </form>
 

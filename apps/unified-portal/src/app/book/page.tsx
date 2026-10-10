@@ -708,6 +708,9 @@ function BookContent() {
   const [saveAddressModal, setSaveAddressModal] = useState<SavedAddressInitial | null>(null);
   const [itemDetailsModal, setItemDetailsModal] = useState(false);
 
+  // Address verification state (Step 1 — called before advancing to Review)
+  const [validatingAddress, setValidatingAddress] = useState(false);
+
   // Receiver postal code auto-lookup state (country-aware)
   const [receiverPostalLoading, setReceiverPostalLoading] = useState(false);
   const [receiverPostalMsg, setReceiverPostalMsg] = useState('');
@@ -1538,9 +1541,34 @@ function BookContent() {
     });
   };
 
+  // Calls the backend address validation service (Google / Nominatim fallback).
+  // Returns null on any service error so the caller can decide whether to block.
+  const validateAddressViaAPI = async (fields: {
+    address_line1: string;
+    address_line2?: string;
+    city: string;
+    state: string;
+    postal_code: string;
+    country: string;
+  }): Promise<{ is_valid: boolean; message: string } | null> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    if (!token) return null;
+    try {
+      const res = await fetch(`${API_URL}/api/address/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify(fields),
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
+
   // Package, sender, and receiver details are all collected on one combined
   // step, so one handler validates all three before moving to Payment & KYC.
-  const handleShipmentDetailsNext = (e?: React.FormEvent) => {
+  const handleShipmentDetailsNext = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!isLoggedIn) {
       const redirectTarget = typeof window !== 'undefined'
@@ -1675,6 +1703,68 @@ function BookContent() {
       setFieldErrors(errors);
       setError('Please resolve all highlighted fields before continuing.');
       return;
+    }
+
+    // Verify addresses via backend service before advancing to Review.
+    // We run both in parallel and surface any unverifiable address inline here
+    // in Step 1, rather than letting the user reach Payment & KYC to find out.
+    // If the external service itself errors (network down, API limit) we let
+    // the user proceed — the backend will re-validate on shipment creation.
+    setValidatingAddress(true);
+    try {
+      const calls: Promise<{ type: string; result: { is_valid: boolean; message: string } | null }>[] = [];
+
+      if (!senderAddressPending && sender.address1 && sender.city) {
+        calls.push(
+          validateAddressViaAPI({
+            address_line1: sender.address1,
+            address_line2: sender.address2 || undefined,
+            city: sender.city,
+            state: sender.state,
+            postal_code: sender.pincode,
+            country: 'India',
+          }).then(result => ({ type: 'sender', result }))
+        );
+      }
+
+      if (!receiverAddressPending && receiver.address && receiver.city) {
+        calls.push(
+          validateAddressViaAPI({
+            address_line1: receiver.address,
+            city: receiver.city,
+            state: receiver.state,
+            postal_code: receiver.postal_code || destinationPostal,
+            country: destinationCountry,
+          }).then(result => ({ type: 'receiver', result }))
+        );
+      }
+
+      const results = await Promise.all(calls);
+      const addressErrors: Record<string, string> = {};
+
+      for (const { type, result } of results) {
+        if (result && !result.is_valid) {
+          if (type === 'sender') {
+            addressErrors.sender_address1 = result.message
+              ? `Pickup address could not be verified: ${result.message}`
+              : 'Pickup address could not be verified. Please check the street address, city, and PIN code.';
+          } else {
+            addressErrors.receiver_address = result.message
+              ? `Delivery address could not be verified: ${result.message}`
+              : 'Delivery address could not be verified. Please check the street address, city, and country.';
+          }
+        }
+      }
+
+      if (Object.keys(addressErrors).length > 0) {
+        setFieldErrors(addressErrors);
+        setError('One or more addresses could not be verified. Please review the highlighted fields.');
+        return;
+      }
+    } catch {
+      // Validation service unavailable — proceed without blocking.
+    } finally {
+      setValidatingAddress(false);
     }
 
     setError('');
@@ -2862,8 +2952,8 @@ function BookContent() {
 
                 {/* Submit Action */}
                 <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-2xs flex flex-col gap-3">
-                  <button type="button" onClick={() => handleShipmentDetailsNext()} className="btn-primary w-full py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1">
-                    Continue <ChevronRight size={16} strokeWidth={3} />
+                  <button type="button" onClick={() => handleShipmentDetailsNext()} disabled={validatingAddress} className="btn-primary w-full py-3 px-6 text-sm shadow-md hover:shadow-lg cursor-pointer flex justify-center items-center gap-1 disabled:opacity-60">
+                    {validatingAddress ? <><Loader2 size={15} className="animate-spin" /> Verifying addresses…</> : <>Continue <ChevronRight size={16} strokeWidth={3} /></>}
                   </button>
                   <Link href="/" className="flex justify-center items-center gap-1.5 text-[11px] font-medium text-ink-soft hover:text-ink transition-colors">
                     <ArrowLeft size={12} strokeWidth={2.5} /> Return to Home

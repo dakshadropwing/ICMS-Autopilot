@@ -447,7 +447,7 @@ export default function ManifestSection() {
   };
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none overflow-x-hidden print:overflow-x-visible">
       {/* ── Screen-only Toolbar & Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
         <PageIntro
@@ -582,7 +582,7 @@ export default function ManifestSection() {
         {manifestTab === 'create' && (
           <>
             {/* ── Contiguous Executive KPI Ribbon ── */}
-            <div className="crm-kpi-bar @container">
+            <div className="crm-kpi-bar @container w-full min-w-0">
               <ul className="grid grid-cols-2 sm:grid-cols-5 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
                 <li className="bg-[var(--bg-card)]">
                   <div className="p-3.5 flex flex-col justify-between h-full">

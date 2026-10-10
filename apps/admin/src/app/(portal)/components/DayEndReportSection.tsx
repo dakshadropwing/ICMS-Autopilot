@@ -273,7 +273,7 @@ export default function DayEndReportSection() {
   };
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none overflow-x-hidden print:overflow-x-visible">
       {/* ── SCREEN ONLY: Toolbar & Configuration Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
         <PageIntro
@@ -588,7 +588,8 @@ export default function DayEndReportSection() {
         style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
       >
         {/* ── 1. HEADER SECTION (Logo | Daily Report Banner | Meta Box) ── */}
-        <div className="grid grid-cols-[280px_1fr_240px] items-center gap-3 pb-2.5">
+        <div className="overflow-x-auto print:overflow-visible">
+        <div className="grid grid-cols-[280px_1fr_240px] items-center gap-3 pb-2.5 min-w-[760px] print:min-w-0">
           {/* Logo */}
           <div className="flex flex-col justify-center">
             <div className="flex items-center">
@@ -660,6 +661,7 @@ export default function DayEndReportSection() {
               </div>
             </div>
           </div>
+        </div>
         </div>
 
         {/* ── 2. SECTION 1: PICKUP / INCOMING (UP TO 15) ── */}
