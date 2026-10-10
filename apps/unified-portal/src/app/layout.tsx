@@ -67,25 +67,12 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${outfit.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
       <head>
         <meta name="theme-color" content="#1F7A3D" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var saved = localStorage.getItem('uniex_portal_theme');
-                  var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                  document.documentElement.setAttribute('data-theme', theme);
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
       </head>
       <body
-        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased transition-colors duration-200"
+        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased"
         style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
       >
         <ThemeProvider>

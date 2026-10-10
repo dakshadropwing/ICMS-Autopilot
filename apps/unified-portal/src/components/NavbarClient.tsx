@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, ChevronRight, LogOut, Mail, Menu, Moon, Package, Phone, Sun, X } from 'lucide-react';
+import { AlertTriangle, ChevronRight, LogOut, Mail, Menu, Package, Phone, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Logo from './Logo';
@@ -22,7 +21,6 @@ const NAV_LINKS = [
 
 export default function NavbarClient() {
   const { isLoggedIn, user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -134,7 +132,7 @@ export default function NavbarClient() {
               onClick={() => setMobileOpen(false)}
               aria-label="UniEx home"
             >
-              <Logo size="md" variant={theme === 'dark' ? 'light' : 'dark'} priority />
+              <Logo size="md" variant="dark" priority />
             </Link>
 
             <div className="hidden items-center gap-6 text-sm font-normal text-ink-soft lg:flex">
@@ -160,21 +158,6 @@ export default function NavbarClient() {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
-              {/* Theme Toggle Button (Desktop & Tablet) */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-md border border-hairline bg-surface text-ink transition-all hover:bg-canvas hover:border-brand/40 cursor-pointer shadow-2xs"
-              >
-                {theme === 'dark' ? (
-                  <Sun size={17} strokeWidth={2} className="text-amber-400 transition-transform duration-300 hover:rotate-45" />
-                ) : (
-                  <Moon size={17} strokeWidth={2} className="text-ink-soft transition-transform duration-300 hover:-rotate-12" />
-                )}
-              </button>
-
               <Link
                 href="/book"
                 className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md bg-brand px-5 text-sm font-medium text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.98] md:inline-flex"
@@ -220,21 +203,6 @@ export default function NavbarClient() {
                   </>
                 )}
               </div>
-
-              {/* Theme Toggle Button (Mobile Topbar) */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="flex sm:hidden h-10 w-10 items-center justify-center rounded-md border border-hairline bg-surface text-ink transition-colors hover:bg-canvas cursor-pointer"
-              >
-                {theme === 'dark' ? (
-                  <Sun size={17} strokeWidth={2} className="text-amber-400" />
-                ) : (
-                  <Moon size={17} strokeWidth={2} className="text-ink-soft" />
-                )}
-              </button>
 
               <button
                 onClick={() => setMobileOpen((open) => !open)}
@@ -291,30 +259,7 @@ export default function NavbarClient() {
                 </Link>
               </div>
 
-              {/* Mobile Drawer Appearance Toggle */}
-              <div className="mx-3 mt-3 flex items-center justify-between border-t border-hairline pt-3">
-                <span className="text-xs font-semibold text-ink-soft uppercase tracking-wider">Appearance</span>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="flex items-center gap-2 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand/40"
-                  aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                >
-                  {theme === 'dark' ? (
-                    <>
-                      <Sun size={14} strokeWidth={2} className="text-amber-400" />
-                      <span>Light Mode</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon size={14} strokeWidth={2} className="text-ink-soft" />
-                      <span>Dark Mode</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <div className="mt-2 border-t border-hairline pt-3">
+              <div className="mt-3 border-t border-hairline pt-3">
                 {isLoggedIn ? (
                   <div className="px-3 py-2 space-y-2">
                     <Link
