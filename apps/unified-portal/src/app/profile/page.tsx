@@ -140,7 +140,7 @@ export default function ProfilePage() {
     const pendingDocs = docs.filter(d => d.status === 'pending' && !d.is_superseded);
     const rejectedDocs = docs.filter(d => d.status === 'rejected' && !d.is_superseded);
 
-    if (kycStatus?.all_approved || (profile?.is_verified && rejectedDocs.length === 0 && pendingDocs.length === 0)) {
+    if ((kycStatus?.all_approved && docs.length > 0) || (profile?.is_verified && docs.length > 0 && rejectedDocs.length === 0 && pendingDocs.length === 0)) {
       return {
         label: 'Verified & Approved',
         badgeText: 'Active • Verified',

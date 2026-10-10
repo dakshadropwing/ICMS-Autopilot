@@ -890,7 +890,7 @@ function KYCSection() {
               );
             }
 
-            if (statusInfo?.all_approved && activeRejectedDocs.length === 0) {
+            if (statusInfo?.all_approved && docs.length > 0 && activeRejectedDocs.length === 0) {
               return (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3 text-emerald-800">
                   <CheckCircle size={20} className="shrink-0 text-emerald-700" />

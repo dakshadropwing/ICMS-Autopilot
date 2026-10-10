@@ -277,10 +277,24 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [downloadingCarrierLabel, setDownloadingCarrierLabel] = useState(false);
   const [carrierActionMsg, setCarrierActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Cash-on-pickup modes collect payment at the door — payment gate does not apply.
+  const isCashMode = ['cash_on_pickup', 'pay_on_pickup'].includes(shipment?.payment_mode || '');
+
+  // Returns a human-readable error string if a payment gate blocks the action, or null if clear.
+  const paymentGateError = (): string | null => {
+    if (isCashMode) return null;
+    const ps = (shipment?.payment_status || '').toLowerCase();
+    if (!ps || ps !== 'paid') {
+      return 'Payment is still pending. Collect payment before performing this operation.';
+    }
+    return null;
+  };
+
   const handleBook3plCarrier = async () => {
     if (!shipment?.id) return;
-    if (shipment.payment_status && shipment.payment_status !== 'paid') {
-      const msg = 'Cannot book with carrier: payment is still pending. Collect payment before booking the consignment.';
+    const pgErr = paymentGateError();
+    if (pgErr) {
+      const msg = `Cannot book with carrier: ${pgErr}`;
       setCarrierActionMsg({ type: 'error', text: msg });
       showToast('error', msg);
       return;
@@ -343,6 +357,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   const handleSyncCarrierTracking = async () => {
     if (!shipment?.id) return;
+    const pgErr = paymentGateError();
+    if (pgErr) {
+      showToast('error', `Cannot sync carrier tracking: ${pgErr}`);
+      return;
+    }
     setSyncingTracking(true);
     try {
       const res = await carrierApi.syncTracking(shipment.id);
@@ -733,10 +752,25 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
+  // Statuses that require payment to be collected before they can be applied.
+  const PAYMENT_GATED_STATUSES = new Set([
+    'pickup_assigned', 'picked_up', 'hub_received', 'weight_verified', 'docs_verified',
+    'awb_assigned', 'carrier_handed_over', 'in_transit',
+    'customs_cleared', 'out_for_delivery', 'delivered',
+  ]);
+
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddingEvent(true);
     setEventMsg(null);
+    const pgErr = paymentGateError();
+    if (pgErr && PAYMENT_GATED_STATUSES.has(eventStatus)) {
+      const msg = `Cannot add milestone "${eventStatus}": ${pgErr}`;
+      setEventMsg({ type: 'error', text: msg });
+      showToast('error', msg);
+      setAddingEvent(false);
+      return;
+    }
     try {
       const newEv = await adminApi.addTracking(shipment.id, {
         status: eventStatus,
@@ -781,6 +815,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     if (!newStatus || newStatus === shipment.status || newStatus === currentShipment?.status) return;
     setUpdatingStatus(true);
     setStatusMsg(null);
+    const pgErr = paymentGateError();
+    if (pgErr && PAYMENT_GATED_STATUSES.has(newStatus)) {
+      const msg = `Cannot transition to "${newStatus}": ${pgErr}`;
+      setStatusMsg({ type: 'error', text: msg });
+      showToast('error', msg);
+      setUpdatingStatus(false);
+      return;
+    }
     try {
       const updated = await adminApi.updateStatus(shipment.id, { status: newStatus });
       setStatusVal(newStatus);

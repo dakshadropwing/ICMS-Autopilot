@@ -484,8 +484,8 @@ def update_shipment_status(
 
     # ── Bug #17: KYC Guard ──
     KYC_REQUIRED_STATUSES = {
-        "pickup_assigned", "assigned", "driver_assigned", "picked_up", "received_hub", 
-        "weight_verified", "docs_verified", "awb_generated", "vendor_allocated", 
+        "pickup_assigned", "assigned", "driver_assigned", "picked_up", "received_hub",
+        "weight_verified", "docs_verified", "awb_generated", "vendor_allocated",
         "manifested", "dispatched", "in_transit", "customs_cleared"
     }
     if status_str in KYC_REQUIRED_STATUSES:
@@ -494,6 +494,27 @@ def update_shipment_status(
             raise HTTPException(
                 status_code=409,
                 detail=f"Customer KYC is pending or not approved. Complete KYC before moving shipment to '{status_str}'.",
+            )
+
+    # ── Payment Guard ──
+    # Cash-on-pickup modes collect payment at the door; prepaid shipments must be
+    # paid before any operational status can be applied.
+    PAYMENT_GATED_STATUSES = {
+        "pickup_assigned", "picked_up", "hub_received", "weight_verified", "docs_verified",
+        "awb_assigned", "carrier_handed_over", "in_transit",
+        "customs_cleared", "out_for_delivery", "delivered",
+    }
+    CASH_MODES = {"cash_on_pickup", "pay_on_pickup"}
+    is_cash_mode = (shipment.payment_mode or "").lower() in CASH_MODES
+    if status_str in PAYMENT_GATED_STATUSES and not is_cash_mode:
+        ps = (shipment.payment_status or "").lower()
+        if ps != "paid":
+            raise HTTPException(
+                status_code=402,
+                detail=(
+                    f"Payment is pending for shipment {shipment.booking_number}. "
+                    f"Collect payment before transitioning to '{status_str}'."
+                ),
             )
 
     shipment.status = status_str
@@ -630,6 +651,25 @@ def add_tracking_event(
 
     # Clean and normalize status string
     raw_status = (body.status or "").strip().lower().replace(" ", "_").replace("-", "_")
+
+    # ── Payment Guard for tracking events ──
+    _TRACKING_PAYMENT_GATED = {
+        "pickup_assigned", "picked_up", "hub_received", "weight_verified", "docs_verified",
+        "awb_assigned", "carrier_handed_over", "in_transit",
+        "customs_cleared", "out_for_delivery", "delivered",
+    }
+    _CASH_MODES = {"cash_on_pickup", "pay_on_pickup"}
+    _normalized_for_gate = raw_status.replace(" ", "_").replace("-", "_")
+    if _normalized_for_gate in _TRACKING_PAYMENT_GATED:
+        _is_cash = (shipment.payment_mode or "").lower() in _CASH_MODES
+        if not _is_cash and (shipment.payment_status or "").lower() != "paid":
+            raise HTTPException(
+                status_code=402,
+                detail=(
+                    f"Payment is pending for shipment {shipment.booking_number}. "
+                    f"Collect payment before adding a '{_normalized_for_gate}' milestone."
+                ),
+            )
     if raw_status == "assigned":
         status_str = "pickup_assigned"
     elif raw_status in ("returned", "rto"):

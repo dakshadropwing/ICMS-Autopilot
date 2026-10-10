@@ -273,7 +273,7 @@ export default function DayEndReportSection() {
   };
 
   return (
-    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none overflow-x-hidden print:overflow-x-visible">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none overflow-x-auto print:overflow-x-visible">
       {/* ── SCREEN ONLY: Toolbar & Configuration Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
         <PageIntro
