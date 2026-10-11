@@ -334,12 +334,24 @@ function TrackContent() {
                 <div>
                   <p className="text-gray-400 font-normal mb-0.5">Route</p>
                   <p className="font-medium text-[#171A17] break-words">
-                    {result.origin_city || 'India'} &rarr; {result.destination_country || result.receiver_country || (result.destination_city ? `${result.destination_city}` : 'International')}
+                    {(() => {
+                      const PLACEHOLDER_FRAGS = ['pending ops', 'to be filled', 'ops entry', 'admin/ops'];
+                      const city = result.origin_city || '';
+                      const isPlaceholder = PLACEHOLDER_FRAGS.some(f => city.toLowerCase().includes(f));
+                      return isPlaceholder || !city ? 'India' : city;
+                    })()} &rarr; {result.destination_country || result.receiver_country || (result.destination_city ? `${result.destination_city}` : 'International')}
                   </p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-normal mb-0.5">Recipient</p>
-                  <p className="font-normal text-[#171A17]">{result.receiver_name_masked || 'Verified Recipient'}</p>
+                  <p className="font-normal text-[#171A17]">
+                    {(() => {
+                      const name = result.receiver_name_masked || '';
+                      const PLACEHOLDER_FRAGS = ['to be', 'filled', 'admin', 'ops', 'confirmed'];
+                      const isPlaceholder = PLACEHOLDER_FRAGS.some(f => name.toLowerCase().includes(f));
+                      return isPlaceholder || !name ? 'Verified Recipient' : name;
+                    })()}
+                  </p>
                 </div>
               </div>
             </div>
@@ -467,12 +479,19 @@ function TrackContent() {
                                   <p className="text-xs font-medium text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
                                   {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
                                 </div>
-                                {evt.location && (
-                                  <p className="text-xs text-[#2C6E35] font-medium mb-0.5 break-words flex items-center gap-1.5">
-                                    <MapPin size={13} className="shrink-0 text-[#2C6E35]" />
-                                    <span>Location: {evt.location}</span>
-                                  </p>
-                                )}
+                                {(() => {
+                                  const loc = evt.location || '';
+                                  // Suppress placeholder and country-only location values
+                                  const SUPPRESS = ['india', 'pending ops', 'to be filled', 'ops entry', ''];
+                                  const show = loc && !SUPPRESS.some(s => loc.toLowerCase().trim() === s) &&
+                                    !['pending', 'admin/ops'].some(s => loc.toLowerCase().includes(s));
+                                  return show ? (
+                                    <p className="text-xs text-[#2C6E35] font-medium mb-0.5 break-words flex items-center gap-1.5">
+                                      <MapPin size={13} className="shrink-0 text-[#2C6E35]" />
+                                      <span>{loc}</span>
+                                    </p>
+                                  ) : null;
+                                })()}
                                 {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
                               </div>
                             </div>
