@@ -993,13 +993,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <span className={`px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${getStatusBadgeColor(shipment.status)}`}>
                 {shipment.status.replace(/_/g, ' ')}
               </span>
-              {shipment.payment_status && (
+              {isCashMode ? (
+                <span className="px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-blue-950/60 text-blue-300 border border-blue-700">
+                  Cash on Pickup
+                </span>
+              ) : shipment.payment_status ? (
                 <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
                   shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--bg-card)]/10 text-amber-300 border border-white/20'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
-              )}
+              ) : null}
             </div>
 
             <p className="text-sm text-[#dfe2ea] flex items-center gap-2 flex-wrap">

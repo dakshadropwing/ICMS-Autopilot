@@ -644,12 +644,16 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           ...(height && { height: parseFloat(height) }),
         }),
       });
-      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      if (!res.ok) {
+        if (res.status >= 500) throw new Error('Our server is temporarily unavailable. Please try again in a moment.');
+        if (res.status === 404) throw new Error('Rate service not found. Please contact support.');
+        throw new Error(`Could not retrieve rates (error ${res.status}). Please try again.`);
+      }
       const data = await res.json();
       setResult(data);
       setTimeout(() => document.getElementById('rate-calculator-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
     } catch (e: unknown) {
-      setError(e instanceof Error ? `Could not fetch rates: ${e.message}` : 'Unknown error');
+      setError(e instanceof Error ? e.message : 'Unable to fetch rates. Please check your connection and try again.');
     } finally { setLoading(false); }
   };
 

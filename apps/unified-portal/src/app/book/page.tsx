@@ -2812,8 +2812,14 @@ function BookContent() {
                                   <Scale size={13} className="text-emerald-700 shrink-0" />
                                   <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
                                 </div>
-                                <div className="bg-brand text-white font-semibold text-[10px] px-2 py-0.5 rounded-lg shrink-0">
-                                  Chargeable: {chargeableWeight} KG
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <div className="bg-brand text-white font-semibold text-[10px] px-2 py-0.5 rounded-lg">
+                                    Chargeable: {chargeableWeight} KG
+                                  </div>
+                                  <span
+                                    title={`Chargeable weight = max(actual, volumetric). Volumetric = L×W×H ÷ 5000. You are billed for ${chargeableWeight} kg${volumetricWeight > (typeof actualWeight === 'number' ? actualWeight : 0) ? ' because the package is light but takes up more space' : ''}.`}
+                                    className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[9px] font-black flex items-center justify-center cursor-help"
+                                  >?</span>
                                 </div>
                               </div>
                             </>
