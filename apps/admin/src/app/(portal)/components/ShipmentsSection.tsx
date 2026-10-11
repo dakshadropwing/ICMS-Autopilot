@@ -486,19 +486,21 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
   const GROUP_FILTERS = ['in_transit_group', 'pending_group', 'exceptions_group'];
 
   // Load Shipments Callback
+  // Always fetches ALL shipments without a status filter so KPI counts remain
+  // accurate when the user clicks a KPI card. Status filtering is done
+  // client-side in filteredShipments, leaving the counts stable.
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const apiStatus = GROUP_FILTERS.includes(statusFilter) ? '' : statusFilter;
-      const data = await fetchAdminShipments(userRole, apiStatus);
+      const data = await fetchAdminShipments(userRole, '');
       setShipments(data || []);
     } catch (err: any) {
       setError(err?.message || 'Failed to retrieve shipments directory');
     } finally {
       setLoading(false);
     }
-  }, [userRole, statusFilter]);
+  }, [userRole]);
 
   useEffect(() => {
     void loadData();

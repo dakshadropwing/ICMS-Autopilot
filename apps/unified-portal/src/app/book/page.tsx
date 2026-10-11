@@ -759,7 +759,11 @@ function BookContent() {
   const [isHydrated, setIsHydrated] = useState(false);
   const latestReqIdRef = useRef<number>(0);
 
-  const isKycVerified = Boolean(kycStatus?.all_approved || kycStatus?.documents?.some(d => d.status === 'approved'));
+  // Show "Verified" only when a document is actually present and approved.
+  // The backend's all_approved flag can be true due to is_verified=True on the
+  // user account (admin manual approval) even with no submitted documents, so
+  // we require at least one approved document record to display Verified/APPROVED.
+  const isKycVerified = Boolean(kycStatus?.documents?.some(d => d.status === 'approved'));
 
   // ─── LocalStorage Persistence ───────────────────────────────────────────────
   // Hydrate from localStorage on initial mount

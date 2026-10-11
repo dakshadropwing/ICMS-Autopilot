@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, Loader2 } from 'lucide-react';
+import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, Loader2, AlertCircle, CreditCard } from 'lucide-react';
 import { getApiBaseUrl, shipmentsApi, documentsApi } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
 import { WhatsAppIcon } from '@/components/WhatsAppButton';
@@ -32,6 +32,8 @@ function ConfirmationContent() {
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [estimatedDays, setEstimatedDays] = useState<string | null>(null);
   const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState<string | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
+  const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
 
   // If no shipment_id param, try to look it up by booking number
@@ -56,6 +58,8 @@ function ConfirmationContent() {
       .then(data => {
         if (data?.estimated_days) setEstimatedDays(data.estimated_days);
         if (data?.estimated_delivery_date) setEstimatedDeliveryDate(data.estimated_delivery_date);
+        if (data?.payment_status) setPaymentStatus(data.payment_status);
+        if (data?.payment_mode) setPaymentMode(data.payment_mode);
       })
       .catch(() => {});
   }, [shipmentId, token]);
@@ -79,6 +83,15 @@ function ConfirmationContent() {
     ? `https://wa.me/919600879666?text=${encodeURIComponent(`Hi, I just booked a shipment. AWB Number: ${booking}. Please confirm the pickup details.`)}`
     : 'https://wa.me/919600879666';
 
+  // Payment pending guard: online/prepaid shipments that haven't been paid
+  // should not show "Booking Confirmed!". We wait until the shipment data has
+  // loaded (paymentStatus !== null) before deciding which state to show.
+  const isPaymentPending =
+    paymentStatus !== null &&
+    paymentStatus.toLowerCase() === 'payment_pending' &&
+    paymentMode !== null &&
+    !['cash_on_pickup', 'cash', 'pay_on_pickup'].includes((paymentMode || '').toLowerCase());
+
   return (
     <div className="min-h-screen bg-[var(--bg-page)]">
       {WA_BUTTON}
@@ -91,6 +104,38 @@ function ConfirmationContent() {
           animate="show"
           className="bg-[var(--bg-card)] shadow-[var(--shadow-elevated)] border border-[var(--border-default)] w-full max-w-lg p-6 sm:p-10 text-center"
         >
+          {isPaymentPending ? (
+            <>
+              <div className="w-20 h-20 bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto mb-6">
+                <AlertCircle size={44} className="text-amber-500" />
+              </div>
+              <h1 className="text-2xl font-medium text-ink mb-2">Payment Not Completed</h1>
+              <p className="text-ink-soft mb-6">
+                Your booking has been created but payment has not been received. Complete payment to confirm your shipment.
+              </p>
+              {booking && (
+                <div className="bg-amber-50 border border-amber-200 p-4 mb-6">
+                  <div className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-1">Booking Reference</div>
+                  <div className="text-xl font-semibold font-mono text-amber-900 break-all">{booking}</div>
+                  <div className="text-xs text-amber-700 mt-1">Payment is required before this shipment is processed</div>
+                </div>
+              )}
+              {shipmentId && token && (
+                <div className="mb-6">
+                  <a href={`/pay/${shipmentId}`} className="w-full btn-primary flex items-center justify-center gap-2 py-3">
+                    <CreditCard size={18} />
+                    Complete Payment Now
+                  </a>
+                </div>
+              )}
+              <div className="flex flex-col gap-3">
+                <Link href="/dashboard" className="btn-secondary flex items-center justify-center gap-2 py-3 text-sm">
+                  <Home size={16} /> Go to Dashboard
+                </Link>
+              </div>
+            </>
+          ) : (
+          <>
           <div className="w-20 h-20 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] flex items-center justify-center mx-auto mb-6">
             <CheckCircle size={44} className="text-brand" />
           </div>
@@ -166,6 +211,8 @@ function ConfirmationContent() {
               </Link>
             </div>
           </div>
+          </>
+          )}
         </motion.div>
       </div>
 
