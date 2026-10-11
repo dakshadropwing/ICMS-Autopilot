@@ -1255,6 +1255,50 @@ def close_day_end_report(
 
 
 
+@router.get("/reports/day-end/history")
+def get_eod_history(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Return past EOD closure records from the audit log, most-recent first."""
+    entries = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.action == "EOD_DAY_END_CLOSED",
+            AuditLog.tenant_id == tenant_id,
+        )
+        .order_by(AuditLog.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    result = []
+    for e in entries:
+        try:
+            data = json.loads(e.new_value or "{}")
+        except Exception:
+            data = {}
+        result.append({
+            "id": e.id,
+            "date": e.entity_id,
+            "closed_at": e.created_at.isoformat() if e.created_at else None,
+            "closed_by": e.actor_email,
+            "health_score": data.get("health_score"),
+            "flags": data.get("flags", []),
+            "total_bookings": data.get("total_bookings"),
+            "total_revenue": data.get("total_revenue"),
+            "gross_profit": data.get("gross_profit"),
+            "cash_collected": data.get("cash_collected"),
+            "cash_unreconciled": data.get("cash_unreconciled"),
+            "carrier_costs": data.get("carrier_costs"),
+            "reason": e.reason,
+        })
+    return result
+
+
 @router.get("/reports/shipments")
 def reports_shipments(
     period: Optional[str] = Query(default=None),

@@ -605,6 +605,9 @@ function BookContent() {
   const [destinationCountry, setDestinationCountry] = useState(urlCountry || 'United States');
   const [destinationPostal, setDestinationPostal] = useState(params.get('postal') || '');
   const [category, setCategory] = useState(urlItemType);
+  const [shipmentType, setShipmentType] = useState<'document' | 'parcel'>(
+    urlItemType === 'Document & Parcels' ? 'document' : 'parcel'
+  );
   const [categories, setCategories] = useState<{ code: string; label: string }[]>(() =>
     CATEGORIES.map(c => ({ code: c.id, label: c.label }))
   );
@@ -707,6 +710,7 @@ function BookContent() {
   // used to live here.
   const [saveAddressModal, setSaveAddressModal] = useState<SavedAddressInitial | null>(null);
   const [itemDetailsModal, setItemDetailsModal] = useState(false);
+  const [customsGuideOpen, setCustomsGuideOpen] = useState(false);
 
   // Address verification state (Step 1 — called before advancing to Review)
   const [validatingAddress, setValidatingAddress] = useState(false);
@@ -1590,14 +1594,16 @@ function BookContent() {
     if (!postalCheck.valid) {
       errors.destinationPostal = postalCheck.message || 'Please enter a valid destination postal / ZIP code format.';
     }
-    if (packageItems.length === 0 || packageItems.some(i => !i.description || i.description.trim().length < 3)) {
-      errors.itemDescription = 'Please add all package items with valid descriptions.';
-    }
-    if (declaredValue <= 0) {
-      errors.declaredValue = 'Total declared value must be greater than ₹0.';
-    }
-    if (declaredValue > 25000) {
-      errors.declaredValue = 'Total declared value exceeds ₹25,000 maximum limit.';
+    if (shipmentType !== 'document') {
+      if (packageItems.length === 0 || packageItems.some(i => !i.description || i.description.trim().length < 3)) {
+        errors.itemDescription = 'Please add all package items with valid descriptions.';
+      }
+      if (declaredValue <= 0) {
+        errors.declaredValue = 'Total declared value must be greater than ₹0.';
+      }
+      if (declaredValue > 25000) {
+        errors.declaredValue = 'Total declared value exceeds ₹25,000 maximum limit.';
+      }
     }
     if (!weightPending && (!actualWeight || actualWeight < 0.1 || actualWeight > 30)) {
       errors.actualWeight = 'Weight must be between 0.1 kg and 30 kg.';
@@ -1850,8 +1856,8 @@ function BookContent() {
         width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
         height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
         category: category,
-        item_description: itemDescription,
-        declared_value: typeof declaredValue === 'number' ? declaredValue : 1000,
+        item_description: shipmentType === 'document' ? 'Documents' : itemDescription,
+        declared_value: shipmentType === 'document' ? 0 : (typeof declaredValue === 'number' ? declaredValue : 1000),
 
         // Carrier & Pricing selection
         courier_name: selectedCourier || 'Standard Carrier',
@@ -2708,7 +2714,37 @@ function BookContent() {
                           </div>
                         )}
 
-                        {/* Category Dropdown */}
+                        {/* Shipment Type Toggle */}
+                        <div>
+                          <label className={LABEL}>What are you shipping? *</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            {([
+                              { type: 'parcel' as const, label: 'Goods / Parcel', icon: '📦', desc: 'Products, samples, gifts' },
+                              { type: 'document' as const, label: 'Documents', icon: '📄', desc: 'Letters, contracts, certificates' },
+                            ] as const).map(opt => (
+                              <button
+                                key={opt.type}
+                                type="button"
+                                onClick={() => {
+                                  setShipmentType(opt.type);
+                                  if (opt.type === 'document') setCategory('Document & Parcels');
+                                }}
+                                className={`flex flex-col items-center gap-1 px-3 py-2.5 rounded-lg border text-center transition-all ${
+                                  shipmentType === opt.type
+                                    ? 'border-brand bg-brand-light/40 shadow-sm'
+                                    : 'border-gray-200 bg-gray-50 hover:border-gray-300'
+                                }`}
+                              >
+                                <span className="text-lg leading-none">{opt.icon}</span>
+                                <span className={`text-xs font-semibold ${shipmentType === opt.type ? 'text-brand' : 'text-ink'}`}>{opt.label}</span>
+                                <span className="text-[10px] text-ink-soft">{opt.desc}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Category Dropdown — hidden for documents */}
+                        {shipmentType === 'parcel' && (
                         <div>
                           <label className={LABEL}>Package Category *</label>
                           <select
@@ -2724,6 +2760,51 @@ function BookContent() {
                             ))}
                           </select>
                         </div>
+                        )}
+
+                        {/* Customs guidance for international shipments */}
+                        {destinationCountry && destinationCountry !== 'India' && (
+                          <div className="rounded-lg border border-blue-200 bg-blue-50/60 overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => setCustomsGuideOpen(v => !v)}
+                              className="w-full flex items-center justify-between px-3 py-2 text-left"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm">🌍</span>
+                                <span className="text-[11px] font-semibold text-blue-900">International Customs — What you need to know</span>
+                              </div>
+                              <span className="text-blue-500 text-xs">{customsGuideOpen ? '▲' : '▼'}</span>
+                            </button>
+                            {customsGuideOpen && (
+                              <div className="px-3 pb-3 space-y-2 text-[11px] text-blue-900">
+                                <div className="h-px bg-blue-200 mb-2" />
+                                <div className="flex items-start gap-2">
+                                  <span className="shrink-0">📋</span>
+                                  <div><span className="font-semibold">Customs declaration required.</span> All commercial shipments must declare the contents and value accurately. Mismatched declarations can cause delays or confiscation.</div>
+                                </div>
+                                {shipmentType === 'parcel' && (
+                                  <div className="flex items-start gap-2">
+                                    <span className="shrink-0">💰</span>
+                                    <div><span className="font-semibold">Declare the true commercial value</span> of goods in INR. Undervaluing to avoid duties is illegal and may result in fines.</div>
+                                  </div>
+                                )}
+                                <div className="flex items-start gap-2">
+                                  <span className="shrink-0">🚫</span>
+                                  <div><span className="font-semibold">Prohibited items</span> include: lithium batteries (standalone), narcotics, firearms, counterfeit goods, and perishable food without phytosanitary certificates. Check destination country regulations before shipping.</div>
+                                </div>
+                                <div className="flex items-start gap-2">
+                                  <span className="shrink-0">⏳</span>
+                                  <div><span className="font-semibold">Customs clearance</span> typically adds 1–3 business days. Delays may occur during holidays or if additional duties are assessed at destination.</div>
+                                </div>
+                                <div className="flex items-start gap-2">
+                                  <span className="shrink-0">💬</span>
+                                  <div>Questions? <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer" className="underline font-medium">WhatsApp us</a> or call <span className="font-medium">+91 96008 79666</span> before booking.</div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
 
                         {/* Weight and Dimensions */}
                         <div className="space-y-1.5">
@@ -2830,9 +2911,9 @@ function BookContent() {
                           )}
                         </div>
 
-                        {/* Description & Declared Value */}
+                        {/* Description & Declared Value — not required for documents */}
                         {/* Item Details Summary & Modal Trigger */}
-                        <div>
+                        {shipmentType === 'parcel' && <div>
                           <label className={LABEL}>Customs & Item Value</label>
                           <div 
                             onClick={() => setItemDetailsModal(true)}
@@ -2856,7 +2937,7 @@ function BookContent() {
                               <AlertCircle size={10} /> Item details & value are required.
                             </p>
                           )}
-                        </div>
+                        </div>}
 
                         {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
                         <div className="pt-2 border-t border-gray-100">

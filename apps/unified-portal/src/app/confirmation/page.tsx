@@ -30,12 +30,13 @@ function ConfirmationContent() {
 
   const [shipmentId, setShipmentId] = useState<number | null>(shipmentIdParam ? Number(shipmentIdParam) : null);
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const [estimatedDays, setEstimatedDays] = useState<string | null>(null);
+  const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState<string | null>(null);
   const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
 
   // If no shipment_id param, try to look it up by booking number
   useEffect(() => {
     if (!shipmentId && booking) {
-      // Use the tracking API to find the shipment ID
       fetch(`${API_BASE}/api/shipments/track/${encodeURIComponent(booking)}`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {},
       })
@@ -44,6 +45,20 @@ function ConfirmationContent() {
         .catch(() => {});
     }
   }, [booking, shipmentId, token]);
+
+  // Fetch estimated delivery info from the shipment record
+  useEffect(() => {
+    if (!shipmentId || !token) return;
+    fetch(`${API_BASE}/api/shipments/${shipmentId}`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.estimated_days) setEstimatedDays(data.estimated_days);
+        if (data?.estimated_delivery_date) setEstimatedDeliveryDate(data.estimated_delivery_date);
+      })
+      .catch(() => {});
+  }, [shipmentId, token]);
 
   const downloadAwb = () => {
     if (!shipmentId || !token) return;
@@ -92,11 +107,13 @@ function ConfirmationContent() {
             </div>
           )}
 
-          {(courier || country || total) && (
+          {(courier || country || total || estimatedDays || estimatedDeliveryDate) && (
             <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 mb-6 text-left space-y-2">
               {courier && <div className="flex justify-between text-sm"><span className="text-ink-soft">Courier</span><span className="font-medium text-ink">{courier}</span></div>}
               {country && <div className="flex justify-between text-sm"><span className="text-ink-soft">Destination</span><span className="font-medium text-ink">{country}</span></div>}
               {total && <div className="flex justify-between text-sm"><span className="text-ink-soft">Amount Paid</span><span className="font-medium text-brand text-base">₹{total}</span></div>}
+              {estimatedDays && <div className="flex justify-between text-sm"><span className="text-ink-soft">Est. Transit</span><span className="font-medium text-ink">{estimatedDays}</span></div>}
+              {estimatedDeliveryDate && <div className="flex justify-between text-sm"><span className="text-ink-soft">Est. Delivery</span><span className="font-medium text-emerald-700">{new Date(estimatedDeliveryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>}
             </div>
           )}
 

@@ -53,6 +53,34 @@ export default function DayEndReportSection() {
   const [closingEod, setClosingEod] = useState(false);
   const [closureSuccess, setClosureSuccess] = useState<{ message: string; score: number; flags: string[] } | null>(null);
 
+  // EOD History
+  type EodHistoryItem = {
+    id: number; date: string; closed_at: string | null; closed_by: string | null;
+    health_score: number | null; flags: string[]; total_bookings: number | null;
+    total_revenue: number | null; gross_profit: number | null;
+  };
+  const [eodHistory, setEodHistory] = useState<EodHistoryItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const fetchEodHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const data = await adminApi.getEodHistory(20);
+      setEodHistory(data);
+    } catch {
+      // silently ignore
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleToggleHistory = () => {
+    const next = !showHistory;
+    setShowHistory(next);
+    if (next && eodHistory.length === 0) fetchEodHistory();
+  };
+
   const handleCloseEod = async () => {
     setClosingEod(true);
     setClosureSuccess(null);
@@ -341,6 +369,14 @@ export default function DayEndReportSection() {
               </button>
 
               <button
+                onClick={handleToggleHistory}
+                className="btn-outline flex items-center gap-1.5 text-xs font-semibold"
+              >
+                {showHistory ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                EOD History
+              </button>
+
+              <button
                 onClick={handlePrint}
                 className="btn-primary flex items-center gap-2 px-4 py-2 text-sm font-bold shadow-md shadow-emerald-700/20"
               >
@@ -375,6 +411,62 @@ export default function DayEndReportSection() {
                 {closureSuccess.flags.map((f, i) => (
                   <div key={i} className="text-xs text-amber-900 pl-4 font-medium">• {f}</div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* EOD Closure History */}
+        {showHistory && (
+          <div className="premium-bezel p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-emerald-600" /> EOD Closure History
+              </span>
+              <button onClick={fetchEodHistory} disabled={loadingHistory} className="btn-outline text-xs flex items-center gap-1">
+                <RefreshCw size={12} className={loadingHistory ? 'animate-spin' : ''} /> Refresh
+              </button>
+            </div>
+            {loadingHistory ? (
+              <div className="text-xs text-[var(--text-muted)] py-4 text-center">Loading history…</div>
+            ) : eodHistory.length === 0 ? (
+              <div className="text-xs text-[var(--text-muted)] py-4 text-center">No EOD closures recorded yet.</div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-[var(--border-default)]">
+                <table className="w-full text-xs">
+                  <thead className="bg-[var(--bg-alt)]">
+                    <tr>
+                      {['Date', 'Health', 'Bookings', 'Revenue', 'Gross Profit', 'Closed By', 'Closed At', 'Flags'].map(h => (
+                        <th key={h} className="px-3 py-2 text-left font-semibold text-[var(--text-muted)] whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-default)]">
+                    {eodHistory.map(row => (
+                      <tr key={row.id} className="hover:bg-[var(--bg-alt)] transition-colors">
+                        <td className="px-3 py-2 font-mono font-semibold text-[var(--text-primary)]">{row.date}</td>
+                        <td className="px-3 py-2">
+                          <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${
+                            (row.health_score ?? 0) >= 90 ? 'bg-emerald-100 text-emerald-800' :
+                            (row.health_score ?? 0) >= 70 ? 'bg-amber-100 text-amber-800' :
+                            'bg-red-100 text-red-800'
+                          }`}>{row.health_score ?? '—'}%</span>
+                        </td>
+                        <td className="px-3 py-2 text-[var(--text-secondary)]">{row.total_bookings ?? '—'}</td>
+                        <td className="px-3 py-2 text-[var(--text-secondary)]">₹{(row.total_revenue ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                        <td className="px-3 py-2 text-[var(--text-secondary)]">₹{(row.gross_profit ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                        <td className="px-3 py-2 text-[var(--text-secondary)] truncate max-w-[140px]">{row.closed_by ?? '—'}</td>
+                        <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{row.closed_at ? new Date(row.closed_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
+                        <td className="px-3 py-2">
+                          {row.flags.length === 0
+                            ? <span className="text-emerald-600 font-semibold">✓ Clean</span>
+                            : <span className="text-amber-700 font-semibold">{row.flags.length} flag{row.flags.length > 1 ? 's' : ''}</span>
+                          }
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

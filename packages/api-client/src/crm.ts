@@ -52,6 +52,15 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
+  importLeadsCsv: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ imported: number; errors: Array<{ row: number; error: string }>; message: string }>(
+      '/api/crm/leads/import-csv',
+      { method: 'POST', body: form },
+    );
+  },
+
   getLead: (id: number) => request<CRMLead>(`/api/crm/leads/${id}`),
 
   updateLead: (id: number, data: Partial<CRMLead>) =>

@@ -356,6 +356,23 @@ export const adminApi = {
     }>(`/api/admin/reports/day-end/close?date=${encodeURIComponent(date)}${notes ? `&notes=${encodeURIComponent(notes)}` : ''}`, {
       method: 'POST',
     }),
+
+  getEodHistory: (limit = 30, skip = 0) =>
+    request<Array<{
+      id: number;
+      date: string;
+      closed_at: string | null;
+      closed_by: string | null;
+      health_score: number | null;
+      flags: string[];
+      total_bookings: number | null;
+      total_revenue: number | null;
+      gross_profit: number | null;
+      cash_collected: number | null;
+      cash_unreconciled: number | null;
+      carrier_costs: number | null;
+      reason: string | null;
+    }>>(`/api/admin/reports/day-end/history?limit=${limit}&skip=${skip}`),
 };
 
 export const operationsApi = {
