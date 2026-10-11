@@ -592,6 +592,12 @@ def update_shipment_status(
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
+    # Mark cash-on-pickup shipments as cash_collected upon delivery.
+    _CASH_MODES_DEL = {"cash_on_pickup", "pay_on_pickup"}
+    if status_str == "delivered" and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
+        if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+            shipment.payment_status = "cash_collected"
+
     # Cancelling a paid shipment refunds the customer's wallet (idempotently),
     # withholding a cancellation fee only when it was already picked up. This is
     # folded into the same commit as the status change so the refund and the
@@ -779,6 +785,29 @@ def add_tracking_event(
         shipment.sender_city if status_str in ("booked", "pending", "confirmed", "pickup_assigned", "picked_up", "received_hub")
         else (shipment.receiver_city or shipment.receiver_country)
     )
+
+    # Deduplicate: skip if the same status was logged within the last 60 seconds.
+    _last_evt = (
+        db.query(TrackingEvent)
+        .filter(TrackingEvent.shipment_id == shipment_id)
+        .order_by(TrackingEvent.id.desc())
+        .first()
+    )
+    _is_dupe = (
+        _last_evt is not None
+        and _last_evt.status == status_str
+        and _last_evt.timestamp is not None
+        and (datetime.datetime.utcnow() - _last_evt.timestamp).total_seconds() < 60
+    )
+    if _is_dupe:
+        db.rollback()
+        return {"id": _last_evt.id, "status": status_str, "message": "Duplicate milestone skipped (same status within 60s)"}
+
+    # Mark cash-on-pickup shipments as cash_collected when delivered.
+    _cash_modes = {"cash_on_pickup", "pay_on_pickup"}
+    if status_str == "delivered" and (shipment.payment_mode or "").lower() in _cash_modes:
+        if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+            shipment.payment_status = "cash_collected"
 
     event = TrackingEvent(
         shipment_id=shipment_id,

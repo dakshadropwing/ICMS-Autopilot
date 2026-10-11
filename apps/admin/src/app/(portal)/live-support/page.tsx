@@ -40,6 +40,20 @@ const STATUS_STYLES: Record<string, { pill: string; dot: string; label: string }
   },
 };
 
+/** Convert simple markdown to plain text for bot messages. */
+function renderBotBody(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, i) => {
+    // Strip leading bullet characters
+    const stripped = line.replace(/^(\s*[-*•]\s*)/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/`(.+?)`/g, '$1');
+    return (
+      <span key={i} className="block">
+        {stripped}
+      </span>
+    );
+  });
+}
+
 const QUICK_REPLIES = [
   'Hello! We are currently checking with the operations dispatch hub.',
   'Could you please share your consignment AWB tracking number?',
@@ -143,6 +157,15 @@ export default function LiveSupportPage() {
     loadList();
   }, [loadList]);
 
+  // Auto-refresh conversation list every 30s so newly raised tickets appear
+  // without a manual page reload.
+  useEffect(() => {
+    const poll = setInterval(() => {
+      loadList();
+    }, 30000);
+    return () => clearInterval(poll);
+  }, [loadList]);
+
   // Clean up socket on unmount
   useEffect(() => () => closeSocket(), [closeSocket]);
 
@@ -158,6 +181,12 @@ export default function LiveSupportPage() {
     if (!text || activeId == null) return;
     setSending(true);
     setDraft('');
+    // Auto-reopen resolved/closed conversations when staff replies
+    const activeConv = conversations.find(c => c.id === activeId);
+    if (activeConv && (activeConv.status === 'resolved' || activeConv.status === 'closed')) {
+      try { await liveSupportApi.setStatus(activeId, 'open'); } catch { /* ignore */ }
+      setConversations(prev => prev.map(c => c.id === activeId ? { ...c, status: 'open' } : c));
+    }
     const ws = wsRef.current;
     try {
       if (ws && ws.readyState === WebSocket.OPEN) {
@@ -186,7 +215,7 @@ export default function LiveSupportPage() {
     } finally {
       setSending(false);
     }
-  }, [draft, activeId, user]);
+  }, [draft, activeId, user, conversations]);
 
   const changeStatus = useCallback(async (newStatus: 'open' | 'pending' | 'resolved' | 'closed') => {
     if (activeId == null) return;
@@ -582,7 +611,7 @@ export default function LiveSupportPage() {
                                 <Bot size={11} /> UniEx AI Assistant (Automated)
                               </div>
                             )}
-                            {m.body}
+                            {isBot ? renderBotBody(m.body) : m.body}
                           </div>
                         </div>
 
@@ -606,23 +635,24 @@ export default function LiveSupportPage() {
                 )}
               </div>
 
-              {/* Composer or Resolved Lock */}
-              {isResolvedOrClosed ? (
-                <div className="p-4 bg-[var(--bg-card)] border-t border-[var(--border-soft)] flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
-                  <div className="flex items-center gap-2">
-                    <Lock size={14} className="text-[var(--text-muted)]" />
-                    <span>This conversation is <strong>Resolved & Closed</strong>. Click Re-open to send new messages.</span>
+              {/* Composer — always visible for staff; resolved shows a banner above input */}
+              {isResolvedOrClosed && (
+                <div className="px-3.5 pt-2.5 bg-[var(--bg-card)] border-t border-amber-200 flex items-center justify-between gap-3 text-[11px] text-amber-700">
+                  <div className="flex items-center gap-1.5">
+                    <Lock size={12} />
+                    <span>Conversation is <strong>Resolved</strong> — replying will re-open it automatically.</span>
                   </div>
                   <Button
                     variant="outline"
                     onClick={() => changeStatus('open')}
                     disabled={updatingStatus}
-                    className="btn-compact h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+                    className="btn-compact h-7 px-2.5 text-[10px] font-semibold gap-1 cursor-pointer shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50"
                   >
-                    <RotateCcw size={13} /> Re-open Chat
+                    <RotateCcw size={11} /> Re-open
                   </Button>
                 </div>
-              ) : (
+              )}
+              {(
                 <div className="p-3.5 bg-[var(--bg-card)] border-t border-[var(--border-soft)] space-y-2">
                   {/* Quick Canned Replies */}
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
