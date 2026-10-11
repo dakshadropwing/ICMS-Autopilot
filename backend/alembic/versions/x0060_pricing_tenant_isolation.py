@@ -16,15 +16,16 @@ depends_on = None
 def upgrade():
     conn = op.get_bind()
     inspector = sa.inspect(conn)
+    dialect = conn.dialect.name  # 'sqlite' in dev, 'postgresql' in prod
 
     # --- pricing_configs ---------------------------------------------------
     cols = [c['name'] for c in inspector.get_columns('pricing_configs')]
     if 'tenant_id' not in cols:
         op.add_column('pricing_configs', sa.Column('tenant_id', sa.Integer(), nullable=True))
         op.create_index('ix_pricing_configs_tenant_id', 'pricing_configs', ['tenant_id'], unique=False)
-        # The existing row (if any) becomes the platform-wide default (tenant_id=NULL).
-        # The unique constraint enforces at most one row per tenant.
-        op.create_unique_constraint('uq_pricing_configs_tenant_id', 'pricing_configs', ['tenant_id'])
+        # SQLite doesn't support ALTER TABLE ADD CONSTRAINT; skip on SQLite.
+        if dialect != 'sqlite':
+            op.create_unique_constraint('uq_pricing_configs_tenant_id', 'pricing_configs', ['tenant_id'])
 
     # --- country_rate_overrides --------------------------------------------
     cols = [c['name'] for c in inspector.get_columns('country_rate_overrides')]
@@ -32,28 +33,28 @@ def upgrade():
         op.add_column('country_rate_overrides', sa.Column('tenant_id', sa.Integer(), nullable=True))
         op.create_index('ix_country_rate_overrides_tenant_id', 'country_rate_overrides', ['tenant_id'], unique=False)
 
-        existing_uqs = [uc['name'] for uc in inspector.get_unique_constraints('country_rate_overrides')]
-        for uc_name in existing_uqs:
-            if uc_name and 'country' in uc_name.lower():
-                try:
-                    op.drop_constraint(uc_name, 'country_rate_overrides', type_='unique')
-                except Exception:
-                    pass
+        if dialect != 'sqlite':
+            existing_uqs = [uc['name'] for uc in inspector.get_unique_constraints('country_rate_overrides')]
+            for uc_name in existing_uqs:
+                if uc_name and 'country' in uc_name.lower():
+                    try:
+                        op.drop_constraint(uc_name, 'country_rate_overrides', type_='unique')
+                    except Exception:
+                        pass
 
-        # Also drop old single-column unique index on country_name if present
-        for idx in inspector.get_indexes('country_rate_overrides'):
-            if idx.get('unique') and 'country_name' in idx.get('column_names', []) and len(idx.get('column_names', [])) == 1:
-                try:
-                    op.drop_index(idx['name'], 'country_rate_overrides')
-                    op.create_index(idx['name'], 'country_rate_overrides', ['country_name'], unique=False)
-                except Exception:
-                    pass
+            for idx in inspector.get_indexes('country_rate_overrides'):
+                if idx.get('unique') and 'country_name' in idx.get('column_names', []) and len(idx.get('column_names', [])) == 1:
+                    try:
+                        op.drop_index(idx['name'], 'country_rate_overrides')
+                        op.create_index(idx['name'], 'country_rate_overrides', ['country_name'], unique=False)
+                    except Exception:
+                        pass
 
-        op.create_unique_constraint(
-            'uq_country_rate_overrides_tenant_country',
-            'country_rate_overrides',
-            ['tenant_id', 'country_name'],
-        )
+            op.create_unique_constraint(
+                'uq_country_rate_overrides_tenant_country',
+                'country_rate_overrides',
+                ['tenant_id', 'country_name'],
+            )
 
     # --- customer_pricing_rules --------------------------------------------
     cols = [c['name'] for c in inspector.get_columns('customer_pricing_rules')]

@@ -1830,9 +1830,8 @@ export default function DashboardPage() {
       router.replace('/login');
       return;
     }
-    if (!loading && isLoggedIn && user?.role && ['superadmin', 'admin', 'operations', 'finance', 'crm'].includes(user.role)) {
-      router.replace('/admin');
-    }
+    // Admin-role users who land here are on the wrong portal — don't redirect
+    // to /admin (that path doesn't exist on the customer portal and causes 404).
   }, [loading, isLoggedIn, user, router]);
 
   const loadShipments = useCallback(() => {
@@ -1874,6 +1873,38 @@ export default function DashboardPage() {
   }
 
   if (!isLoggedIn) return null;
+
+  if (user?.role && ['superadmin', 'admin', 'operations', 'finance', 'crm'].includes(user.role)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface px-4">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-8 max-w-md w-full text-center">
+          <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+            <span className="text-2xl">🔒</span>
+          </div>
+          <h2 className="text-lg font-semibold text-slate-900 mb-2">Admin Account Detected</h2>
+          <p className="text-sm text-slate-500 mb-5">
+            You&apos;re signed in as <strong>{user.role}</strong>. This is the customer portal.
+            Please use the Admin Portal to manage shipments and operations.
+          </p>
+          <a
+            href="http://localhost:3001"
+            className="inline-block bg-brand text-white font-semibold text-sm px-6 py-2.5 rounded-xl hover:opacity-90 transition"
+          >
+            Go to Admin Portal
+          </a>
+          <p className="mt-4 text-xs text-slate-400">
+            Not the right account?{' '}
+            <button
+              onClick={() => { localStorage.clear(); window.location.href = '/login'; }}
+              className="text-brand underline cursor-pointer"
+            >
+              Sign out
+            </button>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const firstName = user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there';
   const activeShipments = shipments.filter(s => ACTIVE_STATUSES.includes(s.status));

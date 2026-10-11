@@ -1353,6 +1353,9 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                     </div>
                   </th>
 
+                  {/* Payment Status */}
+                  <th className="py-3 px-3 whitespace-nowrap">Payment</th>
+
                   {/* Actions */}
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
@@ -1435,6 +1438,9 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                         <option value="">All</option>
                         {SHIPMENT_STATUSES.map(s => <option key={s} value={s}>{formatStatusLabel(s)}</option>)}
                       </select>
+                    </th>
+                    <th className="p-1.5">
+                      <span className="text-[10px] text-[var(--text-muted)]">—</span>
                     </th>
                     <th className="p-1.5 text-center">
                       <button
@@ -1579,6 +1585,25 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                         <Tag tone={TONES[tone]}>
                           {formatStatusLabel(s.status)}
                         </Tag>
+                      </td>
+
+                      {/* Payment Status Badge */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {['cash_on_pickup', 'pay_on_pickup'].includes(s.payment_mode || '') ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                            CASH
+                          </span>
+                        ) : s.payment_status === 'paid' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            PAID
+                          </span>
+                        ) : s.payment_status === 'pending' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            PENDING
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[var(--text-muted)]">—</span>
+                        )}
                       </td>
 
                       {/* Actions */}

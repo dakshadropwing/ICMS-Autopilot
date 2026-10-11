@@ -1889,8 +1889,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
               </div>
               
-              {/* 3PL Carrier Operations Card */}
-              <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl p-4 space-y-3 shadow-xs">
+              {/* 3PL Carrier Operations Card — hidden for terminal states */}
+              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl p-4 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-700 dark:text-indigo-400">
@@ -1997,9 +1997,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     </button>
                   </div>
                 )}
-              </div>
+              </div>}
 
-              {eventMsg && (
+              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && eventMsg && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold ${
                   eventMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
                 }`}>
@@ -2008,7 +2008,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               )}
 
               {/* Add Tracking Form */}
-              {showAddEvent && (
+              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && showAddEvent && (
                 <form onSubmit={handleCreateEvent} className="bg-[var(--bg-card)] border-2 border-[var(--brand-primary)]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
                   <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">New Milestone Entry</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
