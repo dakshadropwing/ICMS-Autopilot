@@ -661,14 +661,7 @@ function LoginContent() {
               )}
 
               <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
-                {emailDevOtpHint && (
-                  <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900">
-                    <span>Test code</span>
-                    <span className="rounded-sm border border-emerald-300 bg-white px-2.5 py-0.5 font-mono text-sm tracking-widest font-semibold">
-                      {emailDevOtpHint}
-                    </span>
-                  </div>
-                )}
+                {/* dev OTP hint removed — customers receive the code by email only */}
 
                 <div>
                   <label htmlFor="login-email-otp" className={labelClass}>
@@ -924,14 +917,7 @@ function LoginContent() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
-                  {devOtpHint && (
-                    <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900">
-                      <span>Test code</span>
-                      <span className="rounded-sm border border-emerald-300 bg-white px-2.5 py-0.5 font-mono text-sm tracking-widest">
-                        {devOtpHint}
-                      </span>
-                    </div>
-                  )}
+                  {/* dev OTP hint removed — customers receive the code by SMS only */}
 
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-3">

@@ -262,6 +262,55 @@ def book_shipment(
     return shipment
 
 
+@router.post("/{shipment_id}/clone", response_model=ShipmentOut, status_code=201)
+def clone_shipment(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Clone a shipment, creating a new draft with the same sender/receiver/package details but a fresh status."""
+    if current_user.role not in ("admin", "superadmin", "operations", "hub_manager"):
+        raise HTTPException(status_code=403, detail="Not authorized to clone shipments")
+
+    original = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+
+    cloned_req = ShipmentCreate(
+        customer_id=original.customer_id,
+        sender_name=original.sender_name,
+        sender_phone=original.sender_phone,
+        sender_email=original.sender_email,
+        sender_address=original.sender_address,
+        sender_pincode=original.sender_pincode,
+        sender_city=original.sender_city,
+        sender_state=original.sender_state,
+        receiver_name=original.receiver_name,
+        receiver_phone=original.receiver_phone,
+        receiver_email=original.receiver_email,
+        receiver_address=original.receiver_address,
+        receiver_city=original.receiver_city,
+        receiver_state=original.receiver_state,
+        receiver_pincode=original.receiver_pincode,
+        receiver_country=original.receiver_country,
+        actual_weight=original.actual_weight,
+        length=original.length,
+        width=original.width,
+        height=original.height,
+        category=original.category,
+        description=original.description,
+        item_description=original.item_description,
+        declared_value=original.declared_value,
+        special_instructions=original.special_instructions,
+        insurance=bool(original.insurance),
+        insurance_value=original.insurance_value,
+        courier_name=original.courier_name,
+        service_name=original.service_name,
+        payment_mode=original.payment_mode or "prepaid_online",
+    )
+
+    return create_shipment(db, cloned_req, original.customer_id, tenant_id=tenant_id)
+
+
 @router.get("", response_model=List[ShipmentOut])
 def list_shipments(
     db: Session = Depends(get_db),

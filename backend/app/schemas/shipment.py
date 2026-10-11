@@ -135,6 +135,16 @@ class AWBUpdate(BaseModel):
     courier_name: Optional[str] = None
 
 
+_PLACEHOLDER_FRAGMENTS = [
+    "to be filled", "admin/ops", "ops entry", "pending ops", "address details pending",
+    "0000000000", "+0000", "consignee@example", "example.com",
+]
+
+def _is_placeholder(value: str) -> bool:
+    v = (value or "").lower().strip()
+    return any(frag in v for frag in _PLACEHOLDER_FRAGMENTS)
+
+
 class ReceiverAddressUpdate(BaseModel):
     receiver_name: str
     receiver_phone: Optional[str] = None
@@ -145,6 +155,21 @@ class ReceiverAddressUpdate(BaseModel):
     receiver_pincode: Optional[str] = None
     receiver_country: Optional[str] = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_placeholder_values(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            for field in ("receiver_name", "receiver_address", "receiver_city"):
+                val = data.get(field, "")
+                if _is_placeholder(str(val)):
+                    raise ValueError(
+                        f"'{field}' contains placeholder text. Please enter the actual recipient details."
+                    )
+            phone = data.get("receiver_phone", "") or ""
+            if phone and _is_placeholder(phone):
+                raise ValueError("Receiver phone number looks like a placeholder. Please enter the real phone number.")
+        return data
+
 
 class SenderAddressUpdate(BaseModel):
     sender_name: str
@@ -154,6 +179,18 @@ class SenderAddressUpdate(BaseModel):
     sender_city: str
     sender_state: Optional[str] = None
     sender_pincode: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_placeholder_values(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            for field in ("sender_name", "sender_address", "sender_city"):
+                val = data.get(field, "")
+                if _is_placeholder(str(val)):
+                    raise ValueError(
+                        f"'{field}' contains placeholder text. Please enter the actual sender details."
+                    )
+        return data
 
 
 class ShipmentCreate(BaseModel):

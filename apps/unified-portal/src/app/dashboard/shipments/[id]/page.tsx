@@ -467,7 +467,9 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                       <span>{shipment.receiver_country}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-ink-muted font-normal mt-0.5">
-                      to {shipment.receiver_name}
+                      {(shipment as any).receiver_address_pending || shipment.receiver_name === 'To Be Filled by Admin/Ops'
+                        ? 'Our team will fill in recipient details before pickup'
+                        : `to ${shipment.receiver_name}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 self-start sm:self-center">
@@ -557,16 +559,32 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             {/* ── Details grid ── */}
             <div className="grid sm:grid-cols-2 gap-4">
               <SectionCard title="Sender" icon={User}>
-                <InfoRow label="Name"    value={shipment.sender_name} />
-                <InfoRow label="Phone"   value={shipment.sender_phone} />
-                <InfoRow label="Email"   value={shipment.sender_email} />
-                <InfoRow label="Address" value={[shipment.sender_address, shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ') || null} />
+                {(shipment as any).sender_address_pending || shipment.sender_name === 'To Be Filled by Admin/Ops' ? (
+                  <div className="py-2 text-xs text-ink-muted italic">Our operations team will fill in sender details before pickup.</div>
+                ) : (
+                  <>
+                    <InfoRow label="Name"    value={shipment.sender_name} />
+                    <InfoRow label="Phone"   value={shipment.sender_phone} />
+                    <InfoRow label="Email"   value={shipment.sender_email} />
+                    <InfoRow label="Address" value={[shipment.sender_address, shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ') || null} />
+                  </>
+                )}
               </SectionCard>
 
               <SectionCard title="Receiver" icon={MapPin}>
-                <InfoRow label="Name"    value={shipment.receiver_name} />
-                <InfoRow label="Phone"   value={shipment.receiver_phone} />
-                <InfoRow label="Address" value={[shipment.receiver_address, shipment.receiver_city, shipment.receiver_country].filter(Boolean).join(', ') || null} />
+                {(shipment as any).receiver_address_pending || shipment.receiver_name === 'To Be Filled by Admin/Ops' ? (
+                  <div className="py-2 space-y-1.5">
+                    <div className="text-xs text-ink-muted italic">Recipient details will be filled by our team before dispatch.</div>
+                    <InfoRow label="Destination" value={[shipment.receiver_city, shipment.receiver_country].filter(Boolean).join(', ')} />
+                    {shipment.receiver_pincode && <InfoRow label="Postal Code" value={shipment.receiver_pincode} />}
+                  </div>
+                ) : (
+                  <>
+                    <InfoRow label="Name"    value={shipment.receiver_name} />
+                    <InfoRow label="Phone"   value={shipment.receiver_phone} />
+                    <InfoRow label="Address" value={[shipment.receiver_address, shipment.receiver_city, shipment.receiver_country].filter(Boolean).join(', ') || null} />
+                  </>
+                )}
               </SectionCard>
 
               <SectionCard title="Package details" icon={Package}>

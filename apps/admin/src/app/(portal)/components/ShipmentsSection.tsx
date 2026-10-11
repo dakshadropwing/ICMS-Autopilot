@@ -474,6 +474,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkCarrier, setBulkCarrier] = useState('dhl');
   const [bulkDispatching, setBulkDispatching] = useState(false);
+  const [bulkDownloadingAWB, setBulkDownloadingAWB] = useState(false);
   const [bulkMessage, setBulkMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Modals State
@@ -836,6 +837,34 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
     }
   };
 
+  // Bulk AWB/Label download — triggers individual downloads for each selected shipment that has a booking number
+  const handleBulkAWBDownload = async () => {
+    if (selectedIds.length === 0) return;
+    const selectedShipments = sortedShipments.filter(s => selectedIds.includes(s.id));
+    setBulkDownloadingAWB(true);
+    setBulkMessage(null);
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    let successCount = 0;
+    for (const s of selectedShipments) {
+      try {
+        const url = `${getApiBaseUrl()}/api/shipments/${s.id}/awb?booking_number=${encodeURIComponent(s.booking_number)}`;
+        const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = `AWB_${s.booking_number}.pdf`;
+        a.click();
+        URL.revokeObjectURL(objUrl);
+        successCount++;
+        await new Promise(r => setTimeout(r, 300));
+      } catch { /* skip failed */ }
+    }
+    setBulkDownloadingAWB(false);
+    setBulkMessage({ type: 'success', text: `Downloaded AWB for ${successCount} of ${selectedShipments.length} shipments.` });
+  };
+
   return (
     <div className="crm-smooth flex flex-col gap-6 pb-16">
       {/* ── Page Header (CRM Intro Pattern) ────────────────────────── */}
@@ -1152,6 +1181,16 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
             >
               {bulkDispatching ? <RefreshCw size={12} className="animate-spin" /> : <Truck size={12} />}
               {bulkDispatching ? 'Dispatching...' : 'Bulk Dispatch'}
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={handleBulkAWBDownload}
+              disabled={bulkDownloadingAWB}
+              className="text-xs py-1.5 gap-1"
+            >
+              {bulkDownloadingAWB ? <RefreshCw size={12} className="animate-spin" /> : <FileText size={12} />}
+              {bulkDownloadingAWB ? 'Downloading...' : `AWBs (${selectedIds.length})`}
             </Button>
 
             <Button

@@ -1701,7 +1701,7 @@ function BookContent() {
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setError('Please resolve all highlighted fields before continuing.');
+      setError('Some required information is missing. Please check the fields marked in red and fill them in, then tap Continue.');
       return;
     }
 
@@ -1758,7 +1758,7 @@ function BookContent() {
 
       if (Object.keys(addressErrors).length > 0) {
         setFieldErrors(addressErrors);
-        setError('One or more addresses could not be verified. Please review the highlighted fields.');
+        setError('We could not verify one or more addresses. Please re-check the address fields marked in red and try again.');
         return;
       }
     } catch {
@@ -1977,19 +1977,18 @@ function BookContent() {
                         {/* Combined Booking Mode Selector — one choice covers BOTH pickup (sender) and delivery (receiver) details */}
                         <div className="space-y-2 mb-2">
                           <label className={LABEL}>Choose Booking Option</label>
-                          <div className="flex bg-gray-100 p-1 rounded-lg">
+                          <div className="flex bg-gray-100 p-1 rounded-lg gap-1">
                             <button
                               type="button"
                               onClick={() => {
                                 setSenderAddressPending(false);
                                 setReceiverAddressPending(false);
-    setSenderAddressPending(false);
-    setWeightPending(false);
+                                setWeightPending(false);
                                 setFieldErrors({});
                               }}
                               className={`flex-1 text-xs font-medium py-2 px-3 rounded-lg transition-all ${!senderAddressPending ? 'bg-white text-ink shadow-sm' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
                             >
-                              Standard Booking
+                              I know all details
                             </button>
                             <button
                               type="button"
@@ -1998,17 +1997,22 @@ function BookContent() {
                                 setReceiverAddressPending(true);
                                 setFieldErrors({});
                               }}
-                              className={`flex-1 text-xs font-medium py-2 px-3 rounded-lg transition-all flex justify-center items-center gap-1.5 ${senderAddressPending ? 'bg-white text-amber-700 shadow-sm border border-amber-100' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
+                              className={`flex-1 text-xs font-medium py-2 px-2 rounded-lg transition-all flex justify-center items-center gap-1 ${senderAddressPending ? 'bg-amber-500 text-white shadow-sm' : 'text-gray-500 hover:text-ink cursor-pointer'}`}
                             >
-                              Quick Booking <span className={`text-[8px] px-1.5 py-0.5 rounded bg-amber-500 text-white`}>OPS Assisted</span>
+                              Our team will call me
                             </button>
                           </div>
                         </div>
 
                         {senderAddressPending && (
-                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-medium flex items-center gap-2 shadow-2xs">
-                            <AlertCircle size={15} className="text-amber-600 shrink-0" />
-                            <span>Pickup address is optional for Quick Booking — our operations team will call you to confirm it before dispatch.</span>
+                          <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 space-y-2 shadow-2xs">
+                            <p className="text-xs font-bold text-amber-900">👍 Easy! Here's what you need to fill:</p>
+                            <ul className="space-y-1 text-[11px] text-amber-800 leading-relaxed">
+                              <li>✅ <strong>Your area PIN code</strong> — so we know where to come for pickup</li>
+                              <li>✅ <strong>Preferred pickup date & time</strong> — when is convenient for you</li>
+                              <li>✅ <strong>Package details</strong> — weight and what's inside</li>
+                            </ul>
+                            <p className="text-[10px] text-amber-700 border-t border-amber-200 pt-2">Our team will call you to confirm the exact pickup address before we come. No need to fill sender or receiver address right now.</p>
                           </div>
                         )}
 
@@ -2361,14 +2365,14 @@ function BookContent() {
 
                       {/* Option 2 Active Notice */}
                       {receiverAddressPending && (
-                        <div className="bg-amber-50/80 border-2 border-amber-200/80 rounded-lg p-3 flex items-start gap-2.5 text-xs text-amber-950">
-                          <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
-                          <div className="space-y-1">
-                            <p className="font-semibold text-amber-900">
-                              Quick Booking Mode Active
+                        <div className="bg-emerald-50 border-2 border-emerald-200 rounded-xl p-3 flex items-start gap-2.5">
+                          <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-bold text-emerald-900">
+                              ✅ Destination is set — nothing more needed here
                             </p>
-                            <p className="text-[11px] text-amber-800 leading-relaxed">
-                              Your shipment is locked for destination <strong>{destinationCountry}</strong> (Postal code: <strong>{destinationPostal || receiver.postal_code || 'N/A'}</strong>). You can complete booking and payment right away. The detailed recipient address can be filled by UniEx Admin / Operations desk anytime before dispatch.
+                            <p className="text-[11px] text-emerald-800 leading-relaxed">
+                              Sending to <strong>{destinationCountry}</strong> {destinationPostal ? `(PIN: ${destinationPostal})` : ''}. Our operations staff will fill in the full receiver address before your package is dispatched.
                             </p>
                           </div>
                         </div>

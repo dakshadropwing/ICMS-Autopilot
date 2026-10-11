@@ -303,14 +303,7 @@ function RegisterContent() {
                   </p>
                 </div>
 
-                {devOtpHint && (
-                  <div className="flex items-center justify-between rounded-md bg-white/10 px-3.5 py-2.5 text-xs font-normal text-emerald-100">
-                    <span>Test code</span>
-                    <span className="rounded-sm border border-emerald-400 bg-black/40 px-2.5 py-0.5 font-mono text-sm tracking-widest font-semibold text-emerald-300">
-                      {devOtpHint}
-                    </span>
-                  </div>
-                )}
+{/* dev OTP hint removed — customers receive the code by email only */}
 
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
                   <div>

@@ -1228,3 +1228,75 @@ table:not(.print-sheet table) tbody tr:hover td {
   --brand-muted: #183a25;
   --bg-subtle: #131a16;
 }
+
+/* ── Day-End Report Print Styles ─────────────────────────────────────────── */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 6mm;
+  }
+
+  /* Hide everything except the report sheet */
+  body > * { display: none !important; }
+  #__next { display: block !important; }
+  #__next > * { display: none !important; }
+  #__next main { display: block !important; }
+  #__next main > * { display: none !important; }
+
+  /* Show the report container and the sheet */
+  #__next main .crm-smooth { display: block !important; }
+  .crm-smooth > *:not(#uniex-daily-report-sheet):not(:has(#uniex-daily-report-sheet)) { display: none !important; }
+
+  /* Scale the sheet to fit A4 landscape */
+  #uniex-daily-report-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: white !important;
+    color: black !important;
+    font-size: 9px !important;
+    overflow: visible !important;
+  }
+
+  /* Make all nested overflows visible for print */
+  #uniex-daily-report-sheet * {
+    overflow: visible !important;
+    min-width: 0 !important;
+  }
+
+  /* Fit tables to page width */
+  #uniex-daily-report-sheet table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 8px !important;
+  }
+
+  #uniex-daily-report-sheet th,
+  #uniex-daily-report-sheet td {
+    padding: 1.5px 2px !important;
+    font-size: 8px !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+
+  /* Keep header grid proportions */
+  #uniex-daily-report-sheet .grid {
+    min-width: 0 !important;
+  }
+
+  /* Avoid page breaks inside table rows */
+  #uniex-daily-report-sheet tr {
+    page-break-inside: avoid;
+  }
+
+  /* Summary section at bottom */
+  #uniex-daily-report-sheet .print\:flex-row {
+    display: flex !important;
+    flex-direction: row !important;
+  }
+}

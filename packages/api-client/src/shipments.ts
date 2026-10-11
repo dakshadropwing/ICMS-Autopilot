@@ -83,6 +83,10 @@ export const shipmentsApi = {
   getByBooking: (bookingNumber: string) =>
     request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
 
+  /** Clone a shipment — creates a new booking with the same sender/receiver/package details. */
+  clone: (shipmentId: number) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/clone`, { method: 'POST' }),
+
   /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
   generateAeroBill: async (shipmentId: number): Promise<AeroBillData> => {
     try {

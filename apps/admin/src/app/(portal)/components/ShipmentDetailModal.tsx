@@ -57,6 +57,7 @@ import {
   Coins,
   Save,
   Trash2,
+  Copy,
 } from 'lucide-react';
 
 interface ShipmentDetailModalProps {
@@ -238,6 +239,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [pendingCancelConfirm, setPendingCancelConfirm] = useState(false);
+  const [cloning, setCloning] = useState(false);
+  const [cloneMsg, setCloneMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Payment reminder
   const [sendingEmailReminder, setSendingEmailReminder] = useState(false);
@@ -848,6 +851,28 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       showToast('error', errText);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleCloneShipment = async () => {
+    if (!token || !shipment?.id) return;
+    setCloning(true);
+    setCloneMsg(null);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipment.id}/clone`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to clone shipment');
+      setCloneMsg({ type: 'success', text: `Cloned → ${data.booking_number}. Opening...` });
+      setTimeout(() => {
+        window.open(`/shipments?search=${data.booking_number}`, '_blank');
+      }, 800);
+    } catch (err: any) {
+      setCloneMsg({ type: 'error', text: err.message || 'Failed to clone shipment.' });
+    } finally {
+      setCloning(false);
     }
   };
 
@@ -1517,6 +1542,24 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <span className={`px-3.5 py-1 rounded-full text-xs font-black uppercase border ${getStatusBadgeColor(currentShipment?.status || shipment.status)}`}>
                       {(currentShipment?.status || shipment.status).replace(/_/g, ' ')}
                     </span>
+                  </div>
+
+                  {/* Clone / Rebook button — always visible */}
+                  <div className="flex items-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={handleCloneShipment}
+                      disabled={cloning}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Copy size={13} />
+                      {cloning ? 'Cloning…' : 'Clone / Rebook'}
+                    </button>
+                    {cloneMsg && (
+                      <span className={`text-xs font-semibold ${cloneMsg.type === 'success' ? 'text-emerald-600' : 'text-red-600'}`}>
+                        {cloneMsg.text}
+                      </span>
+                    )}
                   </div>
 
                   {/* If terminal state */}
