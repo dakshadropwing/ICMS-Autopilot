@@ -71,7 +71,12 @@ export default function ShipmentProformaInvoicePage() {
         airwayBill: inv.awb_number || inv.airwaybill_no || inv.booking_number || '',
         countryOfOrigin: (inv.country_of_origin || 'INDIA').toUpperCase(),
         finalDestination: (inv.destination_country || inv.final_destination || 'INTERNATIONAL').toUpperCase(),
-        sampleNotice: 'FREE SAMPLE FOR ORDER APPROVAL PURPOSE ONLY NOT\nFOR SALE',
+        sampleNotice: (() => {
+          const cat = (inv.shipment_category || '').toLowerCase();
+          const isSample = cat.includes('pharma') || cat.includes('sample') || cat.includes('med') ||
+            cat.includes('drug') || cat.includes('ayur') || cat.includes('health');
+          return isSample ? 'FREE SAMPLE FOR ORDER APPROVAL PURPOSE ONLY NOT\nFOR SALE' : '';
+        })(),
         noOfBoxes: `${inv.no_of_boxes || inv.total_packages || 1} BOX`,
         totalWeightKg: String(inv.total_weight || inv.actual_weight_kg || 1),
         boxDimensions: '10x10x10 CM', // Fallback, no field in invoice model for dimensions

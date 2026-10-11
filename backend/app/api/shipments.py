@@ -378,10 +378,33 @@ def get_shipment_proforma_data(
 ):
     """Customer endpoint to retrieve actual proforma invoice data."""
     from app.api.admin_invoices import _get_or_create_invoice, _to_detail_out
-    
+
     shipment = get_shipment_by_id(db, shipment_id, current_user)
     invoice = _get_or_create_invoice(shipment, db, current_user.tenant_id)
-    return _to_detail_out(invoice)
+    detail = _to_detail_out(invoice)
+    result = detail.model_dump()
+
+    # Suppress placeholder text that can appear in Quick Booking shipments
+    _PH = {"to be filled", "admin/ops", "ops entry", "pending ops", "0000000000", "+0000", "consignee@example"}
+    def _is_ph(v: str) -> bool:
+        vl = (v or "").lower()
+        return any(f in vl for f in _PH)
+
+    if _is_ph(result.get("shipper_name") or ""):
+        result["shipper_name"] = (current_user.full_name or "Shipper").upper()
+    if _is_ph(result.get("shipper_address") or ""):
+        result["shipper_address"] = ""
+    if _is_ph(result.get("shipper_phone") or ""):
+        result["shipper_phone"] = ""
+
+    if shipment.receiver_address_pending or _is_ph(result.get("consignee_name") or ""):
+        result["consignee_name"] = "DETAILS TO BE CONFIRMED"
+        result["consignee_address"] = ""
+        result["consignee_phone"] = ""
+
+    # Expose category so the frontend can decide whether to show the FREE SAMPLE notice
+    result["shipment_category"] = shipment.category or ""
+    return result
 
 
 @router.get("/receipt/{query}", response_model=ShipmentOut)
@@ -1038,6 +1061,40 @@ def generate_aero_bill(
             "verified_at": primary.updated_at.isoformat() if primary.updated_at else None
         }
 
+    # Resolve display values — suppress Quick Booking placeholders
+    from app.models.user import User as _UserModel
+    _PLACEHOLDER_FRAGS = {"to be filled", "admin/ops", "ops entry", "pending ops", "0000000000", "+0000", "consignee@example"}
+
+    def _is_placeholder_aero(v: str) -> bool:
+        vl = (v or "").lower()
+        return any(f in vl for f in _PLACEHOLDER_FRAGS)
+
+    # Sender: when address is pending, use customer account name
+    sender_display_name = shipment.sender_name
+    if shipment.sender_address_pending and shipment.customer_id:
+        _cu = db.query(_UserModel).filter(_UserModel.id == shipment.customer_id).first()
+        if _cu and _cu.full_name:
+            sender_display_name = _cu.full_name
+    elif _is_placeholder_aero(shipment.sender_name or ""):
+        if shipment.customer_id:
+            _cu = db.query(_UserModel).filter(_UserModel.id == shipment.customer_id).first()
+            if _cu and _cu.full_name:
+                sender_display_name = _cu.full_name
+    sender_phone_display = None if _is_placeholder_aero(shipment.sender_phone or "") else shipment.sender_phone
+    sender_addr_display = "" if _is_placeholder_aero(shipment.sender_address or "") else shipment.sender_address
+
+    # Receiver: when pending, show neutral label instead of placeholder text
+    if shipment.receiver_address_pending:
+        receiver_name_display = "Details to be confirmed before dispatch"
+        receiver_phone_display = None
+        receiver_addr_display = "To be provided by our operations team"
+        receiver_city_display = shipment.receiver_city if not _is_placeholder_aero(shipment.receiver_city or "") else ""
+    else:
+        receiver_name_display = shipment.receiver_name if not _is_placeholder_aero(shipment.receiver_name or "") else "Consignee"
+        receiver_phone_display = None if _is_placeholder_aero(shipment.receiver_phone or "") else shipment.receiver_phone
+        receiver_addr_display = shipment.receiver_address if not _is_placeholder_aero(shipment.receiver_address or "") else ""
+        receiver_city_display = shipment.receiver_city if not _is_placeholder_aero(shipment.receiver_city or "") else ""
+
     return {
         "id": shipment.id,
         "awb_number": shipment.awb_number,
@@ -1061,11 +1118,11 @@ def generate_aero_bill(
 
         # Sender
         "sender": {
-            "name": shipment.sender_name,
-            "phone": shipment.sender_phone,
-            "email": shipment.sender_email,
-            "address": shipment.sender_address,
-            "city": shipment.sender_city,
+            "name": sender_display_name,
+            "phone": sender_phone_display,
+            "email": shipment.sender_email if not _is_placeholder_aero(shipment.sender_email or "") else None,
+            "address": sender_addr_display,
+            "city": shipment.sender_city if not _is_placeholder_aero(shipment.sender_city or "") else "",
             "state": shipment.sender_state,
             "pincode": shipment.sender_pincode,
             "country": "India",
@@ -1073,11 +1130,11 @@ def generate_aero_bill(
 
         # Receiver
         "receiver": {
-            "name": shipment.receiver_name,
-            "phone": shipment.receiver_phone,
-            "email": shipment.receiver_email,
-            "address": shipment.receiver_address,
-            "city": shipment.receiver_city,
+            "name": receiver_name_display,
+            "phone": receiver_phone_display,
+            "email": shipment.receiver_email if not _is_placeholder_aero(shipment.receiver_email or "") else None,
+            "address": receiver_addr_display,
+            "city": receiver_city_display,
             "state": shipment.receiver_state,
             "pincode": shipment.receiver_pincode,
             "country": shipment.receiver_country,
