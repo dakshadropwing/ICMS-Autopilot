@@ -20,6 +20,11 @@ export const crmApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    importLeadsCsv: (file) => {
+        const form = new FormData();
+        form.append('file', file);
+        return request('/api/crm/leads/import-csv', { method: 'POST', body: form });
+    },
     getLead: (id) => request(`/api/crm/leads/${id}`),
     updateLead: (id, data) => request(`/api/crm/leads/${id}`, {
         method: 'PATCH',

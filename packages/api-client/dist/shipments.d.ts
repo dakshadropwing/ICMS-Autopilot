@@ -16,6 +16,8 @@ export declare const shipmentsApi: {
     }) => Promise<ShipmentOut[]>;
     get: (id: number) => Promise<ShipmentOut>;
     getByBooking: (bookingNumber: string) => Promise<ShipmentOut>;
+    /** Clone a shipment — creates a new booking with the same sender/receiver/package details. */
+    clone: (shipmentId: number) => Promise<ShipmentOut>;
     /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
     generateAeroBill: (shipmentId: number) => Promise<AeroBillData>;
 };
@@ -125,6 +127,21 @@ export declare const adminApi: {
         report: DayEndReport;
         message: string;
     }>;
+    getEodHistory: (limit?: number, skip?: number) => Promise<{
+        id: number;
+        date: string;
+        closed_at: string | null;
+        closed_by: string | null;
+        health_score: number | null;
+        flags: string[];
+        total_bookings: number | null;
+        total_revenue: number | null;
+        gross_profit: number | null;
+        cash_collected: number | null;
+        cash_unreconciled: number | null;
+        carrier_costs: number | null;
+        reason: string | null;
+    }[]>;
 };
 export declare const operationsApi: {
     getStats: () => Promise<AdminStats>;
