@@ -21,6 +21,14 @@ export declare const crmApi: {
         assigned_id?: number;
     }) => Promise<CRMLead[]>;
     createLead: (data: Partial<CRMLead>) => Promise<CRMLead>;
+    importLeadsCsv: (file: File) => Promise<{
+        imported: number;
+        errors: Array<{
+            row: number;
+            error: string;
+        }>;
+        message: string;
+    }>;
     getLead: (id: number) => Promise<CRMLead>;
     updateLead: (id: number, data: Partial<CRMLead>) => Promise<CRMLead>;
     deleteLead: (id: number) => Promise<{

@@ -36,6 +36,8 @@ export const shipmentsApi = {
     },
     get: (id) => request(`/api/shipments/${id}`),
     getByBooking: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+    /** Clone a shipment — creates a new booking with the same sender/receiver/package details. */
+    clone: (shipmentId) => request(`/api/shipments/${shipmentId}/clone`, { method: 'POST' }),
     /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
     generateAeroBill: async (shipmentId) => {
         try {
@@ -182,6 +184,7 @@ export const adminApi = {
     closeDayEndReport: (date, notes) => request(`/api/admin/reports/day-end/close?date=${encodeURIComponent(date)}${notes ? `&notes=${encodeURIComponent(notes)}` : ''}`, {
         method: 'POST',
     }),
+    getEodHistory: (limit = 30, skip = 0) => request(`/api/admin/reports/day-end/history?limit=${limit}&skip=${skip}`),
 };
 export const operationsApi = {
     // Alias for backward compatibility
