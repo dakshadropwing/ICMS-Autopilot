@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/media', '/coupons'];
+const DARK_READY_ROUTES = ['/', '/settings', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/media', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)

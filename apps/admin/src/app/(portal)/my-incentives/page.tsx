@@ -6,6 +6,7 @@ import {
   Award, CheckCircle2, Clock, TrendingUp, Loader2, RefreshCw,
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
 const STATUS_LABELS: Record<string, string> = {
   accrued: 'Accrued',
@@ -17,14 +18,14 @@ function getStatusBadge(status: string) {
   const s = (status || '').toLowerCase();
   if (s === 'paid') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
-        <CheckCircle2 size={11} /> PAID
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+        <CheckCircle2 size={11} /> Paid
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-      <Clock size={11} /> {(STATUS_LABELS[s] || status || '').toUpperCase()}
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
+      <Clock size={11} /> {STATUS_LABELS[s] || status || 'Pending'}
     </span>
   );
 }
@@ -77,48 +78,40 @@ export default function MyIncentivesPage() {
       </div>
 
       {error && (
-        <div className="premium-bezel p-4 bg-rose-50 text-rose-800 text-xs font-semibold">{error}</div>
+        <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-400 text-xs font-semibold">{error}</div>
       )}
 
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-          <div className="stat-card stat-card--indigo">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl"><TrendingUp size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Total Accrued</p>
-                <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{summary.total_accrued.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] font-medium">Earned, not yet settled</p>
-          </div>
-
-          <div className="stat-card stat-card--amber">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Clock size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Pending</p>
-                <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{summary.total_pending.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] font-medium">Awaiting finance approval</p>
-          </div>
-
-          <div className="stat-card stat-card--emerald">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Total Paid</p>
-                <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{summary.total_paid.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] font-medium">{summary.total_pickups} pickups · {summary.total_deliveries} deliveries</p>
-          </div>
+        <div className="@container">
+          <ul className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+            {[
+              { label: 'Total Accrued', value: `₹${summary.total_accrued.toLocaleString('en-IN')}`, note: 'Earned, not yet settled', icon: TrendingUp, tone: 'indigo' as Tone },
+              { label: 'Pending', value: `₹${summary.total_pending.toLocaleString('en-IN')}`, note: 'Awaiting finance approval', icon: Clock, tone: 'amber' as Tone },
+              { label: 'Total Paid', value: `₹${summary.total_paid.toLocaleString('en-IN')}`, note: `${summary.total_pickups} pickups · ${summary.total_deliveries} deliveries`, icon: CheckCircle2, tone: 'brand' as Tone },
+            ].map((kpi) => (
+              <li key={kpi.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {kpi.label}
+                    </span>
+                    <IconChip icon={kpi.icon} tone={kpi.tone} />
+                  </span>
+                  <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {kpi.value}
+                  </span>
+                  <span className="mt-1 text-xs text-[var(--text-muted)] font-medium">
+                    {kpi.note}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       <div className="premium-bezel overflow-hidden">
-        <div className="p-4 border-b border-slate-100">
+        <div className="p-4 border-b border-[var(--border-soft)]">
           <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">Incentive History</h4>
         </div>
 
@@ -147,7 +140,7 @@ export default function MyIncentivesPage() {
                   <th className="py-3 px-4">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[var(--text-secondary)] font-medium">
+              <tbody className="divide-y divide-[var(--border-soft)] text-[var(--text-secondary)] font-medium">
                 {items.map((item) => (
                   <tr key={item.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-[11px]">{item.booking_number || '—'}</td>

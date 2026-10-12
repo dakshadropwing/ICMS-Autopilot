@@ -97,7 +97,7 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
 function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fileName?: string | null; mimeType?: string | null }) {
   if (!fileUrl) {
     return (
-      <div className="crm-smooth text-xs text-gray-400 italic py-4 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+      <div className="crm-smooth text-xs text-[var(--text-muted)] italic py-4 text-center bg-[var(--bg-hover)] rounded-2xl border border-dashed border-[var(--border-default)]">
         No document file available
       </div>
     );
@@ -120,13 +120,13 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Preview</div>
-        <span className="text-[11px] font-semibold text-gray-500 truncate max-w-[200px]">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Preview</div>
+        <span className="text-[11px] font-semibold text-[var(--text-secondary)] truncate max-w-[200px]">
           {fileName || (isPdf ? 'PDF Document' : 'Document')}
         </span>
       </div>
 
-      <div className="bg-gray-50 rounded-2xl border border-gray-200 p-2 flex flex-col items-center justify-center min-h-[220px] max-h-[320px] overflow-hidden">
+      <div className="bg-[var(--bg-hover)] rounded-2xl border border-[var(--border-default)] p-2 flex flex-col items-center justify-center min-h-[220px] max-h-[320px] overflow-hidden">
         {isPdf ? (
           <div className="premium-bezel w-full h-72 flex flex-col overflow-hidden">
             <iframe
@@ -149,8 +149,8 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
         ) : (
           <div className="text-center p-6">
             <FileText size={40} className="mx-auto text-[var(--brand-hover)] mb-2" />
-            <p className="text-sm font-bold text-gray-800">{fileName || 'Attached Document'}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Click below to open and review the file</p>
+            <p className="text-sm font-bold text-[var(--text-primary)]">{fileName || 'Attached Document'}</p>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">Click below to open and review the file</p>
           </div>
         )}
       </div>
@@ -159,7 +159,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
         <button
           type="button"
           onClick={() => openDocInNewTab(fileUrl, fileName || 'KYC_Document')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 transition-colors cursor-pointer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20 transition-colors cursor-pointer"
         >
           <ExternalLink size={13} /> Open in New Tab
         </button>
@@ -168,7 +168,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
           download={fileName || 'kyc_document'}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
+          className="inline-flex items-center justify-center bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-slate-300 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
           title="Download Document"
         >
           Download
@@ -464,7 +464,7 @@ export default function KYCPage() {
 
       {/* Batch Auto-Validation Summary Banner */}
       {batchSummary && (
-        <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center justify-between">
+        <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 text-xs font-semibold flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle size={16} className="text-emerald-600" />
             <span>Automated scan finished: {batchSummary.total} documents examined, {batchSummary.auto} passed verified auto-approval criteria.</span>
@@ -859,18 +859,18 @@ export default function KYCPage() {
       {selectedDoc && (
         <PortalModal onClose={() => setSelectedDoc(null)}>
           <div className="premium-bezel relative w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-[var(--border-soft)]">
               <div>
-                <h3 className="text-base font-bold text-gray-900">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
                   KYC Review — <span className="text-[var(--brand-hover)] uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
                   Uploaded by {selectedDoc.user_name || selectedDoc.user_email || `User #${selectedDoc.user_id}`}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedDoc(null)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -879,33 +879,33 @@ export default function KYCPage() {
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Applicant</span>
-                  <span className="font-semibold text-gray-900">{selectedDoc.user_name || 'N/A'}</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Applicant</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{selectedDoc.user_name || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Role</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Role</span>
                   <div className="mt-0.5">
                     <RoleBadge role={selectedDoc.user_role} />
                   </div>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Email</span>
-                  <span className="text-gray-700 truncate block">{selectedDoc.user_email || '—'}</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Email</span>
+                  <span className="text-[var(--text-secondary)] truncate block">{selectedDoc.user_email || '—'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Document Type</span>
-                  <span className="font-semibold text-gray-900 uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Document Type</span>
+                  <span className="font-semibold text-[var(--text-primary)] uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Submitted</span>
-                  <span className="text-gray-700">
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Submitted</span>
+                  <span className="text-[var(--text-secondary)]">
                     {new Date(selectedDoc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
               </div>
 
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Status</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Status</div>
                 <StatusBadge status={selectedDoc.status} />
               </div>
 
@@ -916,7 +916,7 @@ export default function KYCPage() {
               />
 
               {selectedDoc.status === 'rejected' && selectedDoc.rejection_reason && (
-                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-4 py-3">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 mb-1">Rejection Reason</div>
                   <p className="text-sm text-red-800">{selectedDoc.rejection_reason}</p>
                 </div>
@@ -925,17 +925,17 @@ export default function KYCPage() {
               {selectedDoc.status === 'pending' && (
                 <>
                   {/* AI Compliance & Pattern Validation Card */}
-                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2.5">
+                  <div className="p-4 rounded-xl bg-[var(--bg-hover)] border border-[var(--border-default)] space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Sparkles size={15} className="text-[var(--brand-hover)]" />
-                        <span className="text-xs font-bold text-gray-900">Automated Compliance Validation</span>
+                        <span className="text-xs font-bold text-[var(--text-primary)]">Automated Compliance Validation</span>
                       </div>
                       {validationResult ? (
                         <span className={`px-2 py-0.5 rounded-md text-[11px] font-black ${
-                          validationResult.risk_level === 'LOW' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
-                          validationResult.risk_level === 'MEDIUM' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
-                          'bg-rose-100 text-rose-800 border border-rose-300'
+                          validationResult.risk_level === 'LOW' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30' :
+                          validationResult.risk_level === 'MEDIUM' ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30' :
+                          'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-400 border border-rose-300 dark:border-rose-500/30'
                         }`}>
                           Score: {validationResult.confidence_score}% · {validationResult.risk_level} RISK
                         </span>
@@ -953,10 +953,10 @@ export default function KYCPage() {
                     </div>
 
                     {validationResult && (
-                      <div className="space-y-2 pt-2 border-t border-gray-200/80">
+                      <div className="space-y-2 pt-2 border-t border-[var(--border-default)]">
                         <div className="space-y-1">
                           {validationResult.reasons.map((r, i) => (
-                            <div key={i} className="text-xs text-gray-600 flex items-center gap-1.5">
+                            <div key={i} className="text-xs text-[var(--text-secondary)] flex items-center gap-1.5">
                               <Check size={12} className="text-emerald-600 flex-shrink-0" />
                               <span>{r}</span>
                             </div>
@@ -978,8 +978,8 @@ export default function KYCPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1.5">
-                      Rejection Reason <span className="font-normal normal-case text-gray-400">(required only if rejecting)</span>
+                    <label className="block text-xs font-bold uppercase text-[var(--text-muted)] tracking-wider mb-1.5">
+                      Rejection Reason <span className="font-normal normal-case text-[var(--text-muted)]">(required only if rejecting)</span>
                     </label>
                     <textarea
                       value={rejectionReason}
@@ -989,7 +989,7 @@ export default function KYCPage() {
                       }}
                       rows={3}
                       placeholder="e.g. Image blurry, name mismatch with booking..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
                     />
                     {rejectionReason.trim().length > 0 && (
                       <p className="text-[11px] text-amber-600 font-medium mt-1">
@@ -999,7 +999,7 @@ export default function KYCPage() {
                   </div>
 
                   {actionError && (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
+                    <div className="flex items-center gap-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700 dark:text-red-400">
                       <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
                     </div>
                   )}
@@ -1030,7 +1030,7 @@ export default function KYCPage() {
               {selectedDoc.status !== 'pending' && (
                 <button
                   onClick={() => setSelectedDoc(null)}
-                  className="w-full border border-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                  className="w-full border border-[var(--border-default)] text-[var(--text-secondary)] py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Close
                 </button>
@@ -1044,21 +1044,21 @@ export default function KYCPage() {
       {selectedUpdateRequest && (
         <PortalModal onClose={() => setSelectedUpdateRequest(null)}>
           <div className="premium-bezel relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-[var(--border-soft)]">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-[var(--brand-hover)]" />
                 <div>
-                  <h3 className="text-base font-bold text-gray-900">
+                  <h3 className="text-base font-bold text-[var(--text-primary)]">
                     Review KYC Update Request — <span className="text-[var(--brand-hover)] uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
                   </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     Requested by {selectedUpdateRequest.user_name || selectedUpdateRequest.user_email || `User #${selectedUpdateRequest.user_id}`}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedUpdateRequest(null)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1067,26 +1067,26 @@ export default function KYCPage() {
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Applicant</span>
-                  <span className="font-semibold text-gray-900">{selectedUpdateRequest.user_name || 'N/A'}</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Applicant</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{selectedUpdateRequest.user_name || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Role</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Role</span>
                   <div className="mt-0.5">
                     <RoleBadge role={selectedUpdateRequest.user_role} />
                   </div>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Email</span>
-                  <span className="text-gray-700 truncate block">{selectedUpdateRequest.user_email || '—'}</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Email</span>
+                  <span className="text-[var(--text-secondary)] truncate block">{selectedUpdateRequest.user_email || '—'}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Document Type</span>
-                  <span className="font-semibold text-gray-900 uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Document Type</span>
+                  <span className="font-semibold text-[var(--text-primary)] uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Requested Date</span>
-                  <span className="text-gray-700">
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-muted)] text-[10px] block">Requested Date</span>
+                  <span className="text-[var(--text-secondary)]">
                     {new Date(selectedUpdateRequest.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
@@ -1103,17 +1103,17 @@ export default function KYCPage() {
               </div>
 
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Request Status</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Request Status</div>
                 <StatusBadge status={selectedUpdateRequest.status} />
               </div>
 
               {/* Side by side comparison: Old Doc vs New Replacement Doc */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Old Doc */}
-                <div className="border border-gray-200 rounded-2xl p-3.5 bg-gray-50/50">
-                  <div className="text-xs font-bold text-gray-600 mb-2 flex items-center justify-between">
+                <div className="border border-[var(--border-default)] rounded-2xl p-3.5 bg-[var(--bg-hover)]">
+                  <div className="text-xs font-bold text-[var(--text-secondary)] mb-2 flex items-center justify-between">
                     <span>1. Current Approved Document</span>
-                    <span className="text-[10px] uppercase font-bold bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">Current</span>
+                    <span className="text-[10px] uppercase font-bold bg-gray-200 dark:bg-white/10 text-gray-700 dark:text-slate-300 px-2 py-0.5 rounded-full">Current</span>
                   </div>
                   {selectedUpdateRequest.existing_doc_file_url ? (
                     <DocPreviewBlock
@@ -1122,17 +1122,17 @@ export default function KYCPage() {
                       mimeType={selectedUpdateRequest.existing_doc_mime_type}
                     />
                   ) : (
-                    <div className="premium-bezel h-40 flex items-center justify-center text-xs text-gray-400 border-gray-200">
+                    <div className="premium-bezel h-40 flex items-center justify-center text-xs text-[var(--text-muted)] border-[var(--border-default)]">
                       No previous document on file
                     </div>
                   )}
                 </div>
 
                 {/* New Replacement Doc */}
-                <div className="border border-emerald-200 rounded-2xl p-3.5 bg-emerald-50/30">
+                <div className="border border-emerald-200 dark:border-emerald-500/20 rounded-2xl p-3.5 bg-emerald-50/30 dark:bg-emerald-500/10">
                   <div className="text-xs font-bold text-emerald-800 mb-2 flex items-center justify-between">
                     <span>2. New Document (Replacement)</span>
-                    <span className="text-[10px] uppercase font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">New</span>
+                    <span className="text-[10px] uppercase font-bold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 px-2 py-0.5 rounded-full">New</span>
                   </div>
                   <DocPreviewBlock
                     fileUrl={selectedUpdateRequest.file_url}
@@ -1143,7 +1143,7 @@ export default function KYCPage() {
               </div>
 
               {selectedUpdateRequest.status === 'rejected' && selectedUpdateRequest.rejection_reason && (
-                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-4 py-3">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 mb-1">Rejection Reason</div>
                   <p className="text-sm text-red-800">{selectedUpdateRequest.rejection_reason}</p>
                 </div>
@@ -1152,8 +1152,8 @@ export default function KYCPage() {
               {selectedUpdateRequest.status === 'pending' && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1.5">
-                      Rejection Reason <span className="font-normal normal-case text-gray-400">(required only if rejecting)</span>
+                    <label className="block text-xs font-bold uppercase text-[var(--text-muted)] tracking-wider mb-1.5">
+                      Rejection Reason <span className="font-normal normal-case text-[var(--text-muted)]">(required only if rejecting)</span>
                     </label>
                     <textarea
                       value={rejectionReason}
@@ -1163,7 +1163,7 @@ export default function KYCPage() {
                       }}
                       rows={2}
                       placeholder="e.g. New document copy is incomplete or invalid..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)] resize-none"
                     />
                     {rejectionReason.trim().length > 0 && (
                       <p className="text-[11px] text-amber-600 font-medium mt-1">
@@ -1173,7 +1173,7 @@ export default function KYCPage() {
                   </div>
 
                   {actionError && (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
+                    <div className="flex items-center gap-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700 dark:text-red-400">
                       <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
                     </div>
                   )}
@@ -1204,7 +1204,7 @@ export default function KYCPage() {
               {selectedUpdateRequest.status !== 'pending' && (
                 <button
                   onClick={() => setSelectedUpdateRequest(null)}
-                  className="w-full border border-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                  className="w-full border border-[var(--border-default)] text-[var(--text-secondary)] py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Close
                 </button>

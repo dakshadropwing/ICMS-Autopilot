@@ -4,12 +4,15 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { walletApi, WalletSummary } from '@/lib/api';
 import { Wallet, Loader2, ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 function getTxnBadge(type: string) {
   const isCredit = ['credit', 'refund', 'bonus'].includes(type);
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-      isCredit ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:text-rose-400'
+      isCredit
+        ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-400'
+        : 'bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:bg-rose-500/15 dark:text-rose-400'
     }`}>
       {isCredit ? <ArrowDownCircle size={10} /> : <ArrowUpCircle size={10} />}
       {type.replace(/_/g, ' ')}
@@ -62,7 +65,7 @@ export default function MyWalletPage() {
       </div>
 
       {error && (
-        <div className="premium-bezel p-4 bg-rose-50 text-rose-800 text-xs font-semibold">{error}</div>
+        <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-400 text-xs font-semibold">{error}</div>
       )}
 
       {loading ? (
@@ -72,19 +75,21 @@ export default function MyWalletPage() {
         </div>
       ) : wallet ? (
         <div className="flex flex-col gap-5">
-          <div className="stat-card stat-card--emerald">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><Wallet size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Wallet Balance</p>
-                <h3 className="text-2xl font-black text-[var(--text-primary)]">{wallet.currency} {wallet.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h3>
-              </div>
+          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                Wallet Balance
+              </span>
+              <IconChip icon={Wallet} tone="brand" />
             </div>
-            <p className="text-xs text-[var(--text-muted)] font-medium">{wallet.is_active ? 'Active wallet' : 'Wallet disabled'}</p>
+            <div className="mt-2 text-[32px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+              {wallet.currency} {wallet.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </div>
+            <p className="mt-2 text-xs text-[var(--text-muted)] font-medium">{wallet.is_active ? 'Active wallet' : 'Wallet disabled'}</p>
           </div>
 
           <div className="premium-bezel overflow-hidden">
-            <div className="p-4 border-b border-slate-100">
+            <div className="p-4 border-b border-[var(--border-soft)]">
               <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">Recent Transactions</h4>
             </div>
             {wallet.transactions.length === 0 ? (
@@ -106,7 +111,7 @@ export default function MyWalletPage() {
                       <tr key={t.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                         <td className="py-3 px-4">{getTxnBadge(t.transaction_type)}</td>
                         <td className="py-3 px-4 text-[var(--text-secondary)]">{t.description || t.reference_id || '—'}</td>
-                        <td className={`py-3 px-4 text-right font-black ${t.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        <td className={`py-3 px-4 text-right font-black ${t.amount >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                           {t.amount >= 0 ? '+' : ''}₹{t.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-[11px]">₹{t.balance_after.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>

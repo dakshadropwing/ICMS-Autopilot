@@ -169,7 +169,7 @@ export default function HubReportsPage() {
       />
 
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-50 text-rose-700 text-sm border border-rose-200 font-semibold flex items-center justify-between">
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm border border-rose-200 dark:border-rose-500/30 font-semibold flex items-center justify-between">
           <span>{error}</span>
           <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
             <X size={15} />

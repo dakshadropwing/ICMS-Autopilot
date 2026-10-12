@@ -761,7 +761,7 @@ function ShipmentTrackingDetailModal({
             ) : events.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">No tracking logs recorded yet.</div>
             ) : (
-              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-white/10">
                 {events.map((ev, idx) => (
                   <div key={idx} className="relative group">
                     <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white dark:bg-[var(--bg-card)] border-2 border-[var(--brand-primary)] flex items-center justify-center shadow-xs">
@@ -1048,7 +1048,7 @@ function ExecutiveFullPageView({
             sub: 'All-time volume',
             color: 'stat-card--indigo',
             icon: Package,
-            iconBg: 'bg-indigo-100 text-indigo-700'
+            iconBg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
           },
           {
             key: 'active',
@@ -1057,7 +1057,7 @@ function ExecutiveFullPageView({
             sub: 'Moving & In Progress',
             color: 'stat-card--sky',
             icon: Truck,
-            iconBg: 'bg-sky-100 text-sky-700 dark:text-sky-300'
+            iconBg: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
           },
           {
             key: 'pending',
@@ -1066,7 +1066,7 @@ function ExecutiveFullPageView({
             sub: 'Awaiting Hub Collection',
             color: 'stat-card--amber',
             icon: Clock,
-            iconBg: 'bg-amber-100 text-amber-700 dark:text-amber-300'
+            iconBg: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
           },
           {
             key: 'delivered',
@@ -1075,7 +1075,7 @@ function ExecutiveFullPageView({
             sub: `${successRate}% Success Rate`,
             color: 'stat-card--emerald',
             icon: CheckCircle2,
-            iconBg: 'bg-emerald-100 text-emerald-700 dark:text-emerald-300'
+            iconBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
           },
           {
             key: 'cod',
@@ -1084,7 +1084,7 @@ function ExecutiveFullPageView({
             sub: `${codShipments.length} COD Shipments`,
             color: 'stat-card--rose',
             icon: Banknote,
-            iconBg: 'bg-rose-100 text-rose-700 dark:text-rose-300'
+            iconBg: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
           },
         ].map(card => {
           const isSelected = statusTab === card.key;
@@ -1115,7 +1115,7 @@ function ExecutiveFullPageView({
               </div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium flex items-center justify-between">
                 <span>{card.sub}</span>
-                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary)]' : 'text-slate-300'} />
+                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary)]' : 'text-slate-300 dark:text-slate-600'} />
               </div>
             </button>
           );
@@ -1246,7 +1246,7 @@ function ExecutiveFullPageView({
                         <td className="px-4 py-3.5">
                           <div className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                             <span>{s.sender_city || 'Origin'}</span>
-                            <span className="text-slate-300">→</span>
+                            <span className="text-slate-300 dark:text-slate-600">→</span>
                             <span className="text-[var(--brand-hover)]">{s.receiver_city || s.receiver_country}</span>
                           </div>
                         </td>
@@ -1292,7 +1292,7 @@ function ExecutiveFullPageView({
                   {filteredShipments.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-6 py-16 text-center text-slate-400 dark:text-slate-500">
-                        <Package size={36} className="mx-auto text-slate-200 mb-2" />
+                        <Package size={36} className="mx-auto text-slate-200 dark:text-slate-700 mb-2" />
                         <p className="font-medium">No shipments match the selected filter</p>
                         <button
                           type="button"
@@ -1936,7 +1936,7 @@ export default function PickupExecutivesPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="premium-bezel text-center py-16">
-          <Truck size={36} className="mx-auto text-gray-200 mb-3" />
+          <Truck size={36} className="mx-auto text-gray-200 dark:text-slate-700 mb-3" />
           <p className="text-gray-400 dark:text-slate-500 text-sm">No matching pickup executives found</p>
           <button onClick={clearAllFilters}
             className="mt-3 text-[var(--brand-hover)] text-xs font-bold hover:underline cursor-pointer">
@@ -2130,7 +2130,7 @@ export default function PickupExecutivesPage() {
                                 {pe.phone}
                               </a>
                             ) : (
-                              <span className="text-gray-300">—</span>
+                              <span className="text-gray-300 dark:text-slate-600">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3.5">
@@ -2144,7 +2144,7 @@ export default function PickupExecutivesPage() {
                                 {activeCount}
                               </span>
                             ) : (
-                              <span className="text-gray-300 text-xs">—</span>
+                              <span className="text-gray-300 dark:text-slate-600 text-xs">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3.5 text-center">
@@ -2153,7 +2153,7 @@ export default function PickupExecutivesPage() {
                                 {doneCount}
                               </span>
                             ) : (
-                              <span className="text-gray-300 text-xs">—</span>
+                              <span className="text-gray-300 dark:text-slate-600 text-xs">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3.5">

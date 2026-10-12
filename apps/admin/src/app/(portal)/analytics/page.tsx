@@ -23,6 +23,7 @@ import {
   Activity
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 const API = () => getApiBaseUrl();
 const authHeaders = () => {
@@ -145,7 +146,7 @@ export default function AnalyticsPage() {
       />
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold flex items-center gap-2.5">
+        <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-2xl text-rose-800 dark:text-rose-400 text-xs font-semibold flex items-center gap-2.5">
           <AlertCircle size={16} className="shrink-0 text-rose-600" />
           <span>{error}</span>
           <button 
@@ -171,9 +172,7 @@ export default function AnalyticsPage() {
               <div className="stat-card stat-card--emerald">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-[var(--text-muted)]">Gross Revenue</span>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                    <DollarSign size={16} />
-                  </div>
+                  <IconChip icon={DollarSign} tone="brand" />
                 </div>
                 <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
                   {fmtCurr(overview.total_revenue)}
@@ -187,9 +186,7 @@ export default function AnalyticsPage() {
               <div className="stat-card stat-card--sky">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-[var(--text-muted)]">Total Bookings</span>
-                  <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
-                    <Package size={16} />
-                  </div>
+                  <IconChip icon={Package} tone="sky" />
                 </div>
                 <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
                   {overview.total_shipments.toLocaleString('en-IN')}
@@ -202,9 +199,7 @@ export default function AnalyticsPage() {
               <div className="stat-card stat-card--indigo">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-[var(--text-muted)]">In Transit & Moving</span>
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                    <Truck size={16} />
-                  </div>
+                  <IconChip icon={Truck} tone="indigo" />
                 </div>
                 <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
                   {overview.in_transit_count.toLocaleString('en-IN')}
@@ -217,9 +212,7 @@ export default function AnalyticsPage() {
               <div className="stat-card stat-card--amber">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-[var(--text-muted)]">Delivery Success Rate</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-                    <CheckCircle2 size={16} />
-                  </div>
+                  <IconChip icon={CheckCircle2} tone="amber" />
                 </div>
                 <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
                   {deliverySuccessRate}%

@@ -251,19 +251,19 @@ const STATUS_COLORS: Record<string, string> = {
   assigned: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   picked_up: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   received_hub: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
-  weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
-  awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  weight_verified: 'bg-lime-100 dark:bg-lime-500/15 text-lime-700 dark:text-lime-400 border-lime-200 dark:border-lime-500/30',
+  awb_generated: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30',
   vendor_allocated: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   dispatched: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   in_transit: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   customs_cleared: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
   out_for_delivery: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
-  delivered: 'bg-green-100 text-green-700 border-green-200',
-  ndr: 'bg-rose-100 text-rose-700 border-rose-200',
-  returned: 'bg-red-100 text-red-700 border-red-200',
-  return_to_origin: 'bg-red-100 text-red-700 border-red-200',
+  delivered: 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400 border-green-200 dark:border-green-500/30',
+  ndr: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30',
+  returned: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30',
+  return_to_origin: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30',
   on_hold: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
-  cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
+  cancelled: 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
 };
 
 const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
@@ -290,17 +290,17 @@ const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  superadmin: 'bg-rose-50 text-rose-700 border-rose-200',
-  admin: 'bg-amber-50 text-amber-700 border-amber-200',
-  operations: 'bg-blue-50 text-blue-700 border-blue-200',
-  marketing: 'bg-purple-50 text-purple-700 border-purple-200',
-  crm: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  finance: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  hub_manager: 'bg-teal-50 text-teal-700 border-teal-200',
-  pickup_executive: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-  driver: 'bg-sky-50 text-sky-700 border-sky-200',
-  vendor: 'bg-orange-50 text-orange-700 border-orange-200',
-  customer: 'bg-gray-100 text-gray-600 border-gray-200',
+  superadmin: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30',
+  admin: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30',
+  operations: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30',
+  marketing: 'bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-500/30',
+  crm: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/30',
+  finance: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30',
+  hub_manager: 'bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-200 dark:border-teal-500/30',
+  pickup_executive: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-200 dark:border-cyan-500/30',
+  driver: 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-500/30',
+  vendor: 'bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-500/30',
+  customer: 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
 };
 
 const STAFF_ROLES = [
@@ -441,7 +441,7 @@ export function StatCard({
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const cls = STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-600 border-gray-200';
+  const cls = STATUS_COLORS[status] ?? 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10';
   return (
     <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
       {status.replace(/_/g, ' ')}
@@ -450,7 +450,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const cls = ROLE_COLORS[role] ?? 'bg-gray-100 text-gray-600 border-gray-200';
+  const cls = ROLE_COLORS[role] ?? 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10';
   return (
     <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
       {formatLabel(role)}
@@ -763,7 +763,7 @@ export function AssignPickupModal({
 
   return (
     <Modal title={`Assign Pickup Partner — ${shipment.booking_number}`} onClose={onClose}>
-      <div className="bg-emerald-50/70 border border-emerald-200/60 rounded-xl p-3.5 mb-4 text-xs text-emerald-950">
+      <div className="bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/30 rounded-xl p-3.5 mb-4 text-xs text-emerald-950 dark:text-emerald-300">
         <div className="flex items-center justify-between font-bold mb-1">
           <div className="flex items-center gap-1.5 text-emerald-900">
             <MapPin size={14} className="text-[var(--brand-primary)]" />
@@ -778,7 +778,7 @@ export function AssignPickupModal({
             <b>Pickup:</b> {shipment.sender_address || shipment.sender_city || 'Origin'} ➔ <b>Destination:</b> {shipment.receiver_country}
           </div>
           {shipment.sender_city && (
-            <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded">
+            <span className="bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 text-[10px] font-semibold px-2 py-0.5 rounded">
               Hub Location: {shipment.sender_city}
             </span>
           )}
@@ -879,7 +879,7 @@ export function AssignPickupModal({
         </div>
 
         {error && (
-          <p className="text-red-600 text-xs font-bold flex items-center gap-1 bg-red-50 p-2 rounded-lg border border-red-200">
+          <p className="text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-1 bg-red-50 dark:bg-red-500/10 p-2 rounded-lg border border-red-200 dark:border-red-500/30">
             <AlertCircle size={14} className="shrink-0" />
             <span>{error}</span>
           </p>
@@ -1028,7 +1028,7 @@ function CreateStaffModal({
     return (
       <Modal title="Staff Account Created Successfully" onClose={onClose}>
         <div className="space-y-4">
-          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div className="p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl">
             <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
               <CheckCircle size={16} className="text-emerald-600" />
               <span>Login Credentials Ready</span>
@@ -1096,7 +1096,7 @@ function CreateStaffModal({
             placeholder="employee@uniex.in"
             className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.email
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                 : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
             }`}
           />
@@ -1133,7 +1133,7 @@ function CreateStaffModal({
               placeholder="Enter strong password (min 8 characters)"
               className={`w-full border rounded-xl pl-3 pr-10 py-2 text-sm font-mono focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.password
-                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                   : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
@@ -1168,7 +1168,7 @@ function CreateStaffModal({
               placeholder="e.g. Ramesh Kumar"
               className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.full_name
-                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                   : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
@@ -1191,7 +1191,7 @@ function CreateStaffModal({
               placeholder="+91 98765 43210"
               className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.phone
-                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                   : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
@@ -1216,7 +1216,7 @@ function CreateStaffModal({
             }}
             className={`w-full border rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.role
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                 : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
             }`}
           >
@@ -1269,7 +1269,7 @@ function CreateStaffModal({
         </div>
 
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+          <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
             <AlertCircle size={14} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -1426,7 +1426,7 @@ function EditStaffModal({
     return (
       <Modal title="Credentials Updated Successfully" onClose={() => { onDone(); onClose(); }}>
         <div className="space-y-4">
-          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div className="p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl">
             <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
               <CheckCircle size={16} className="text-emerald-600" />
               <span>Password Changed Successfully</span>
@@ -1487,7 +1487,7 @@ function EditStaffModal({
             }}
             className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
               fieldErrors.email
-                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                 : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
             }`}
           />
@@ -1576,7 +1576,7 @@ function EditStaffModal({
               }}
               className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.full_name
-                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                   : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
@@ -1598,7 +1598,7 @@ function EditStaffModal({
               }}
               className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                 fieldErrors.phone
-                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  ? 'border-red-400 dark:border-red-500/50 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                   : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
               }`}
             />
@@ -1676,7 +1676,7 @@ function EditStaffModal({
         </div>
 
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs flex items-center gap-2">
+          <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
             <AlertCircle size={14} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -1773,7 +1773,7 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
         className={`flex items-center gap-1 p-2 rounded-lg text-sm font-bold border transition-colors cursor-pointer shadow-2xs ${
           open
             ? 'bg-emerald-700 text-white border-emerald-800'
-            : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300'
+            : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/15 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/30'
         }`}
       >
         <Download size={14} className={downloading ? 'animate-bounce' : ''} />
@@ -2032,7 +2032,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <span className="font-semibold text-[var(--text-primary)]">{shipment.receiver_country}</span>
             </div>
             {shipment.receiver_address_pending && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded w-fit mt-0.5 shadow-2xs">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 px-1.5 py-0.2 rounded w-fit mt-0.5 shadow-2xs">
                 ⚠️ Address Pending
               </span>
             )}
@@ -2104,13 +2104,13 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadThermalLabel}
-                    className="w-full text-left px-3 py-2 hover:bg-amber-50 text-amber-950 font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-amber-50 dark:hover:bg-amber-500/10 text-amber-950 dark:text-amber-300 font-semibold flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Tag size={13} className="text-amber-600" />
                       <span>Thermal Shipping Label (4x6)</span>
                     </div>
-                    <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">Sticker</span>
+                    <span className="text-[9px] bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-400 px-1.5 py-0.5 rounded font-bold">Sticker</span>
                   </button>
 
                   {/* 3. AWB / Aero-Bill */}
@@ -3450,7 +3450,7 @@ export function SupportSection() {
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[var(--text-muted)] font-bold uppercase">Customer: {activeTicket.user_name || 'Guest'}</span>
                   {activeTicket.source && (
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
                       {activeTicket.source.replace(/_/g, ' ')}
                     </span>
                   )}
@@ -3506,7 +3506,7 @@ export function SupportSection() {
             </div>
 
             {ticketActionError && (
-              <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs font-semibold text-red-700">
+              <div className="flex items-center gap-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-400">
                 <AlertCircle size={13} className="flex-shrink-0" /> {ticketActionError}
               </div>
             )}
@@ -3644,7 +3644,7 @@ export function PricingAdminSection() {
       />
 
       {msg && (
-        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-500/30' : 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/30'}`}>
           {msg.text}
         </div>
       )}
@@ -3935,7 +3935,7 @@ export function CouponsAdminSection() {
       </div>
 
       {msg && (
-        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-500/30' : 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/30'}`}>
           {msg.text}
         </div>
       )}
@@ -3965,7 +3965,7 @@ export function CouponsAdminSection() {
                   </span>
                   <button
                     onClick={() => handleToggleActive(c)}
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 text-green-700' : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'}`}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400' : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'}`}
                   >
                     {c.is_active ? 'Active' : 'Disabled'}
                   </button>

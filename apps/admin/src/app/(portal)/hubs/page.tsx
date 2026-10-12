@@ -333,7 +333,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     <PortalModal onClose={onClose} title="Register New Operations Hub" maxWidth="max-w-xl">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200 font-medium">
+          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm border border-rose-200 dark:border-rose-500/30 font-medium">
             <AlertCircle size={16} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -576,7 +576,7 @@ function EditHubModal({
     <PortalModal onClose={onClose} title={`Edit Hub: ${hub.name}`} maxWidth="max-w-xl">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200 font-medium">
+          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm border border-rose-200 dark:border-rose-500/30 font-medium">
             <AlertCircle size={16} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -745,7 +745,7 @@ function MergeHubModal({
     <PortalModal onClose={onClose} title="Merge Operations Hubs" maxWidth="max-w-md">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm border border-rose-200 dark:border-rose-500/30">
             <AlertCircle size={14} /> {error}
           </div>
         )}
@@ -982,7 +982,7 @@ export default function HubsPage() {
       />
 
       {error && (
-        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-rose-50 text-rose-700 text-sm border border-rose-200">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm border border-rose-200 dark:border-rose-500/30">
           <div className="flex items-center gap-2">
             <AlertCircle size={16} />
             <span className="font-semibold">{error}</span>

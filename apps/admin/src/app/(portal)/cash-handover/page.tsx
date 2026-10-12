@@ -6,6 +6,7 @@ import {
   Banknote, CheckCircle2, Clock, Loader2, RefreshCw, ShieldCheck, Send,
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
 export default function CashHandoverPage() {
   const [transactions, setTransactions] = useState<CashTransaction[]>([]);
@@ -115,42 +116,36 @@ export default function CashHandoverPage() {
       </div>
 
       {error && (
-        <div className="premium-bezel p-4 bg-rose-50 text-rose-800 text-xs font-semibold">{error}</div>
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold">
+          {error}
+        </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="stat-card stat-card--rose">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 rounded-xl"><Clock size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">In My Hand</p>
-              <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{stats.pendingAmount.toLocaleString('en-IN')}</h3>
-            </div>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] font-medium">{stats.pendingCount} not yet handed over</p>
-        </div>
-
-        <div className="stat-card stat-card--amber">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Send size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Handed Over, Unreconciled</p>
-              <h3 className="text-2xl font-black text-[var(--text-primary)]">₹{stats.handedOverAmount.toLocaleString('en-IN')}</h3>
-            </div>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] font-medium">{stats.handedOverCount} awaiting finance sign-off</p>
-        </div>
-
-        <div className="stat-card stat-card--emerald">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Reconciled</p>
-              <h3 className="text-2xl font-black text-[var(--text-primary)]">{stats.reconciledCount}</h3>
-            </div>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] font-medium">Confirmed by finance</p>
-        </div>
+      <div className="@container">
+        <ul className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {[
+            { label: 'In My Hand', value: `₹${stats.pendingAmount.toLocaleString('en-IN')}`, note: `${stats.pendingCount} not yet handed over`, icon: Clock, tone: 'rose' as Tone },
+            { label: 'Handed Over, Unreconciled', value: `₹${stats.handedOverAmount.toLocaleString('en-IN')}`, note: `${stats.handedOverCount} awaiting finance sign-off`, icon: Send, tone: 'amber' as Tone },
+            { label: 'Reconciled', value: `${stats.reconciledCount}`, note: 'Confirmed by finance', icon: CheckCircle2, tone: 'brand' as Tone },
+          ].map((kpi) => (
+            <li key={kpi.label} className="bg-[var(--bg-card)]">
+              <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                    {kpi.label}
+                  </span>
+                  <IconChip icon={kpi.icon} tone={kpi.tone} />
+                </span>
+                <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                  {kpi.value}
+                </span>
+                <span className="mt-1 text-xs text-[var(--text-muted)] font-medium">
+                  {kpi.note}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {handoverable.length > 0 && (
@@ -191,7 +186,7 @@ export default function CashHandoverPage() {
       )}
 
       <div className="premium-bezel overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100">
+        <div className="p-4 sm:p-5 border-b border-[var(--border-soft)]">
           <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">My Collected Cash</h4>
         </div>
 
@@ -229,7 +224,7 @@ export default function CashHandoverPage() {
                   <th className="py-3 px-4">Collected</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[var(--text-secondary)] font-medium">
+              <tbody className="divide-y divide-[var(--border-soft)] text-[var(--text-secondary)] font-medium">
                 {transactions.map((t) => (
                   <tr key={t.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                     <td className="py-3.5 px-4">
@@ -245,7 +240,7 @@ export default function CashHandoverPage() {
                     <td className="py-3.5 px-4 font-mono text-[11px] text-[var(--text-muted)]">{t.transaction_ref}</td>
                     <td className="py-3.5 px-4 text-right font-black text-[var(--text-primary)]">₹{t.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                     <td className="py-3.5 px-4 text-center">
-                      {t.is_otp_verified ? <CheckCircle2 size={14} className="text-emerald-600 mx-auto" /> : <span className="text-slate-300">—</span>}
+                      {t.is_otp_verified ? <CheckCircle2 size={14} className="text-emerald-600 mx-auto" /> : <span className="text-slate-300 dark:text-slate-600">—</span>}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_reconciled ? (
