@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Search, ShieldAlert, X, ZoomIn } from 'lucide-react';
 import { RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 interface BarcodeDetectorResult {
   rawValue: string;
@@ -56,6 +57,7 @@ function findJob(runSheet: RunSheet | null, rawCode: string): { leg: RunSheetLeg
 }
 
 export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpModalProps) {
+  const appTheme = useAppTheme();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -118,7 +120,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
 
   return (
     <FullScreenPortal>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+      <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
         <div className="bg-[var(--bg-card)] w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-2.5">

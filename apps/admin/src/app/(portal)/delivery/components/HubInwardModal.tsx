@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { documentsApi, fieldApi, RunSheetJob } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 interface HubInwardModalProps {
   job: RunSheetJob;
@@ -33,6 +34,7 @@ interface HubInwardModalProps {
 }
 
 export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalProps) {
+  const appTheme = useAppTheme();
   const bookedWeight = Number(job.chargeable_weight || job.actual_weight || 1.0);
   const [scaleWeight, setScaleWeight] = useState<string>(bookedWeight > 0 ? bookedWeight.toFixed(2) : '1.00');
   const [sealNumber, setSealNumber] = useState('');
@@ -119,8 +121,8 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
 
   return (
     <FullScreenPortal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-        <div className="bg-[#F8FAFC] relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="bg-[#F8FAFC] dark:bg-[var(--bg-card)] relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-white/10 bg-[var(--bg-card)] flex-shrink-0">

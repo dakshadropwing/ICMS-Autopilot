@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { documentsApi, fieldApi, RunSheetJob } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 interface PickupModalProps {
   job: RunSheetJob;
@@ -35,6 +36,7 @@ interface PickupModalProps {
 }
 
 export default function PickupModal({ job, onClose, onDone }: PickupModalProps) {
+  const appTheme = useAppTheme();
   // Step 2: Pickup OTP state
   const [pickupVerified, setPickupVerified] = useState(Boolean(job.is_pickup_otp_verified));
   const [pickupOtp, setPickupOtp] = useState('');
@@ -242,8 +244,8 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
 
   return (
     <FullScreenPortal>
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
-      <div className="bg-[#F8FAFC] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
+    <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+      <div className="bg-[#F8FAFC] dark:bg-[var(--bg-card)] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">

@@ -287,7 +287,7 @@ function JobCard({
       </div>
 
       {open && (
-        <div className="px-4 pb-4 pt-1 bg-[#FAFBFC] border-t border-gray-100 dark:border-white/10 space-y-2">
+        <div className="px-4 pb-4 pt-1 bg-[#FAFBFC] dark:bg-[var(--bg-card)] border-t border-gray-100 dark:border-white/10 space-y-2">
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] pt-3">
             <div>
               <div className="uppercase tracking-widest font-bold text-gray-400 dark:text-slate-500">

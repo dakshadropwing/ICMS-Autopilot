@@ -23,6 +23,7 @@ import {
 import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
 import PageIntro from '../components/PageIntro';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 import RunSheetSection from './components/RunSheetSection';
 import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
@@ -54,6 +55,7 @@ function Toast({
   tone: 'ok' | 'error';
   onClose: () => void;
 }) {
+  const appTheme = useAppTheme();
   useEffect(() => {
     const t = setTimeout(onClose, 5000);
     return () => clearTimeout(t);
@@ -61,7 +63,7 @@ function Toast({
 
   return (
     <FullScreenPortal>
-      <div className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
+      <div data-app-theme={appTheme} className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
         <div
           className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
             tone === 'ok'
