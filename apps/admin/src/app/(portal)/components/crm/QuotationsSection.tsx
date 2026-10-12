@@ -747,7 +747,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         <PortalModal onClose={() => setShowCreateModal(false)}>
           <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
-              <h3 className="text-xl font-bold text-[#171A17]">Generate Quotation</h3>
+              <h3 className="text-xl font-bold text-[var(--text-primary)]">Generate Quotation</h3>
               <button onClick={() => setShowCreateModal(false)} className="text-gray-400 hover:text-gray-600">
                 <X size={20} />
               </button>
@@ -869,7 +869,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
           <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <div>
-                <h3 className="text-xl font-bold text-[#171A17]">Confirm & Book Shipment</h3>
+                <h3 className="text-xl font-bold text-[var(--text-primary)]">Confirm & Book Shipment</h3>
                 <p className="text-xs text-gray-500 mt-0.5">Quote #{showAcceptModal.quote_number} · Total: ₹{showAcceptModal.final_total}</p>
               </div>
               <button onClick={() => setShowAcceptModal(null)} className="text-gray-400 hover:text-gray-600">
@@ -956,7 +956,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
           <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <div>
-                <h3 className="text-xl font-bold text-[#171A17]">Edit Quotation</h3>
+                <h3 className="text-xl font-bold text-[var(--text-primary)]">Edit Quotation</h3>
                 <p className="text-xs text-gray-500 mt-0.5">#{editingQuote.quote_number}</p>
               </div>
               <button onClick={() => setEditingQuote(null)} className="text-gray-400 hover:text-gray-600">

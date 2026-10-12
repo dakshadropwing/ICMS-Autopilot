@@ -125,7 +125,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
               <div className="w-9 h-9 rounded-xl bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center">
                 <ZoomIn size={18} />
               </div>
-              <h3 className="text-base font-black text-[#171A17]">Scan / Enter AWB</h3>
+              <h3 className="text-base font-black text-[var(--text-primary)]">Scan / Enter AWB</h3>
             </div>
             <button
               onClick={() => { stopScan(); onClose(); }}

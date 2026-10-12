@@ -75,6 +75,7 @@ import {
   ManifestItemDetail,
 } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 const CARRIER_OPTIONS = [
   { value: 'ALL', label: 'All Carriers / Co-Loaders' },
@@ -153,6 +154,7 @@ export default function ManifestSection() {
   const [downloadingHistoryId, setDownloadingHistoryId] = useState<number | null>(null);
   const [generatingBillId, setGeneratingBillId] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
+  const appTheme = useAppTheme();
 
   useEffect(() => {
     setMounted(true);
@@ -1249,6 +1251,7 @@ export default function ManifestSection() {
       {/* ══════════════════════════════════════════════════════════════ */}
       {mounted && selectedHistoryManifest && createPortal(
         <div
+          data-app-theme={appTheme}
           className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"

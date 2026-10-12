@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 import { 
   AdminShipment, 
   adminApi, 
@@ -129,6 +130,7 @@ function getAdminStepIndex(status: string): number {
 
 export default function ShipmentDetailModal({ shipment: initialShipment, onClose, onRefresh }: ShipmentDetailModalProps) {
   const [mounted, setMounted] = useState(false);
+  const appTheme = useAppTheme();
   const [currentShipment, setCurrentShipment] = useState<any>(initialShipment);
   const shipment = currentShipment || initialShipment || {};
   const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking' | 'proforma'>('overview');
@@ -980,14 +982,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'ndr':
         return 'bg-red-100 text-red-800 border-red-300';
       default:
-        return 'bg-gray-100 text-gray-800 border-gray-300';
+        return 'bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-slate-200 border-gray-300 dark:border-white/15';
     }
   };
 
   if (!mounted || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+    <div data-app-theme={appTheme} className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
       {/* Global toast — works with both light and dark themes */}
       {toast && (
         <div className={`fixed top-5 right-5 z-[200] flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-bold max-w-sm animate-in slide-in-from-top-3 duration-200 ${
@@ -1006,7 +1008,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         </div>
       )}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 z-10">
+      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 dark:border-white/10 z-10">
         
         {/* Top Header */}
         <div className="bg-[var(--brand-primary)] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
@@ -1124,7 +1126,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   >
                     <Download size={14} className={downloadingMerged ? 'animate-bounce' : ''} />
                     <span>Download All (merged PDF)</span>
-                    {downloadingMerged && <RefreshCw size={12} className="ml-auto animate-spin text-[#0a0d16]" />}
+                    {downloadingMerged && <RefreshCw size={12} className="ml-auto animate-spin text-[var(--text-primary)]" />}
                   </button>
                 </div>
               )}
@@ -1132,7 +1134,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-[var(--bg-card)]/10 hover:bg-[var(--bg-card)]/20 text-gray-300 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-[var(--bg-card)]/10 hover:bg-[var(--bg-card)]/20 text-gray-300 dark:text-slate-600 hover:text-white transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -1140,7 +1142,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center border-b border-gray-100 bg-[var(--brand-light)] px-6 shrink-0 overflow-x-auto">
+        <div className="flex items-center border-b border-gray-100 dark:border-white/10 bg-[var(--brand-light)] px-6 shrink-0 overflow-x-auto">
           {[
             { id: 'overview', label: 'Route & Parties', icon: MapPin },
             { id: 'package', label: 'Package & Weights', icon: Package },
@@ -1161,7 +1163,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 key={t.id}
                 onClick={() => setActiveTab(t.id as any)}
                 className={`flex items-center gap-2 px-5 py-4 text-sm font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
-                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-[var(--bg-card)] font-extrabold shadow-xs' : 'border-transparent text-gray-500 hover:text-gray-900'
+                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-[var(--bg-card)] font-extrabold shadow-xs' : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-900'
                 }`}
               >
                 <Icon size={16} />
@@ -1188,7 +1190,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div>
                   <span className="text-xs font-bold text-[var(--brand-hover)] uppercase tracking-widest block">Air Cargo Lane</span>
                   <div className="flex items-center gap-2.5 mt-1">
-                    <span className="text-xl sm:text-2xl font-black text-[#0a0d16]">{shipment.sender_city || 'Chennai'}, India</span>
+                    <span className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">{shipment.sender_city || 'Chennai'}, India</span>
                     <ChevronRight size={20} className="text-[var(--brand-primary)]" strokeWidth={3} />
                     <span className="text-xl sm:text-2xl font-black text-[var(--brand-hover)]">{shipment.receiver_city ? `${shipment.receiver_city}, ` : ''}{shipment.receiver_country}</span>
                   </div>
@@ -1202,7 +1204,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {shipment.estimated_days && (
                     <div className="text-right border-l border-[var(--brand-muted)] pl-5">
                       <span className="text-xs text-[var(--text-muted)] uppercase tracking-widest block font-bold">Transit Window</span>
-                      <span className="text-[#0a0d16] font-black text-base">{shipment.estimated_days}</span>
+                      <span className="text-[var(--text-primary)] font-black text-base">{shipment.estimated_days}</span>
                     </div>
                   )}
                 </div>
@@ -1213,8 +1215,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 
                 {/* Sender Card */}
                 <div className="premium-bezel p-6 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                    <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
                       <User size={18} className="text-[var(--brand-primary)]" /> Origin / Shipper Details
                     </h4>
                     <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">PICKUP</span>
@@ -1223,34 +1225,34 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <div className="space-y-3 text-sm">
                     <div>
                       <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Full Name</span>
-                      <span className="text-base font-bold text-[#0a0d16]">{shipment.sender_name}</span>
+                      <span className="text-base font-bold text-[var(--text-primary)]">{shipment.sender_name}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Phone</span>
-                        <span className="font-bold text-[#0a0d16] text-sm">{shipment.sender_phone || '—'}</span>
+                        <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.sender_phone || '—'}</span>
                       </div>
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Email</span>
-                        <span className="font-bold text-[#0a0d16] text-sm truncate block">{shipment.sender_email || '—'}</span>
+                        <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{shipment.sender_email || '—'}</span>
                       </div>
                     </div>
                     <div className="pt-1">
                       <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Street Address</span>
-                      <span className="font-bold text-[#0a0d16] text-sm leading-relaxed block">{shipment.sender_address || '—'}</span>
+                      <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{shipment.sender_address || '—'}</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
-                        <span className="font-bold text-[#0a0d16] text-sm">{shipment.sender_city || 'Chennai'}</span>
+                        <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.sender_city || 'Chennai'}</span>
                       </div>
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State</span>
-                        <span className="font-bold text-[#0a0d16] text-sm">{shipment.sender_state || 'Tamil Nadu'}</span>
+                        <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.sender_state || 'Tamil Nadu'}</span>
                       </div>
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">PIN Code</span>
-                        <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.sender_pincode || '—'}</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.sender_pincode || '—'}</span>
                       </div>
                     </div>
                   </div>
@@ -1261,7 +1263,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <span className="text-[var(--text-secondary)] font-semibold flex items-center gap-1.5">
                         <Calendar size={15} className="text-[var(--brand-primary)]" /> Pickup Date & Slot:
                       </span>
-                      <span className="font-bold text-[#0a0d16]">{shipment.pickup_date || 'Standard'} ({shipment.pickup_slot || 'Anytime'})</span>
+                      <span className="font-bold text-[var(--text-primary)]">{shipment.pickup_date || 'Standard'} ({shipment.pickup_slot || 'Anytime'})</span>
                     </div>
                     {shipment.assigned_rider_id && (
                       <div className="flex items-center justify-between pt-2 border-t border-[var(--border-soft)]">
@@ -1276,10 +1278,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
                   shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50/10' : 'border-[var(--border-soft)]'
                 }`}>
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <Globe size={18} className="text-[var(--brand-primary)]" />
-                      <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider">
+                      <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
                         Consignee / Receiver Details
                       </h4>
                       {shipment.receiver_address_pending && (
@@ -1357,7 +1359,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_name}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_name: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="Recipient full legal name"
                           />
                         </div>
@@ -1369,7 +1371,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_phone}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_phone: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="+1 555 123 4567"
                           />
                         </div>
@@ -1384,7 +1386,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="email"
                             value={receiverForm.receiver_email}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_email: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="consignee@example.com"
                           />
                         </div>
@@ -1397,7 +1399,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_country}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_country: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="e.g. United States"
                           />
                         </div>
@@ -1412,7 +1414,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           rows={2}
                           value={receiverForm.receiver_address}
                           onChange={e => setReceiverForm(prev => ({ ...prev, receiver_address: e.target.value }))}
-                          className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                          className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                           placeholder="Building / Suite / Apt, Street Name"
                         />
                       </div>
@@ -1427,7 +1429,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_city}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_city: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="City"
                           />
                         </div>
@@ -1439,7 +1441,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_state}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_state: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="State / Region"
                           />
                         </div>
@@ -1451,7 +1453,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_pincode}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_pincode: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[#0a0d16] bg-[var(--bg-card)] outline-none transition-all"
+                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
                             placeholder="ZIP / Postal Code"
                           />
                         </div>
@@ -1462,7 +1464,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           type="button"
                           onClick={() => setShowEditReceiver(false)}
                           disabled={updatingReceiver}
-                          className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 transition-all cursor-pointer"
+                          className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 transition-all cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -1487,34 +1489,34 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="space-y-3 text-sm">
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Legal Full Name</span>
-                        <span className="text-base font-bold text-[#0a0d16]">{shipment.receiver_name || '—'}</span>
+                        <span className="text-base font-bold text-[var(--text-primary)]">{shipment.receiver_name || '—'}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div>
                           <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Contact Phone</span>
-                          <span className="font-bold text-[#0a0d16] text-sm">{shipment.receiver_phone || '—'}</span>
+                          <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_phone || '—'}</span>
                         </div>
                         <div>
                           <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Consignee Email</span>
-                          <span className="font-bold text-[#0a0d16] text-sm truncate block">{shipment.receiver_email || '—'}</span>
+                          <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{shipment.receiver_email || '—'}</span>
                         </div>
                       </div>
                       <div className="pt-1">
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Delivery Street Address</span>
-                        <span className="font-bold text-[#0a0d16] text-sm leading-relaxed block">{shipment.receiver_address || '—'}</span>
+                        <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{shipment.receiver_address || '—'}</span>
                       </div>
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         <div>
                           <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
-                          <span className="font-bold text-[#0a0d16] text-sm">{shipment.receiver_city || '—'}</span>
+                          <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_city || '—'}</span>
                         </div>
                         <div>
                           <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State / Province</span>
-                          <span className="font-bold text-[#0a0d16] text-sm">{shipment.receiver_state || '—'}</span>
+                          <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_state || '—'}</span>
                         </div>
                         <div>
                           <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Postal / ZIP</span>
-                          <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.receiver_pincode || '—'}</span>
+                          <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_pincode || '—'}</span>
                         </div>
                       </div>
                       <div className="pt-1">
@@ -1564,12 +1566,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   {/* If terminal state */}
                   {['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) ? (
-                    <span className="text-xs font-bold text-gray-400 italic">
+                    <span className="text-xs font-bold text-gray-400 dark:text-slate-500 italic">
                       Completed terminal lifecycle state — no further transitions available.
                     </span>
                   ) : (
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Next Step:</span>
+                      <span className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">Next Step:</span>
                       <select
                         value={statusVal}
                         onChange={e => {
@@ -1616,7 +1618,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             ))}
                         </optgroup>
                       </select>
-                      {updatingStatus && <span className="text-xs font-bold text-gray-500 flex items-center gap-1.5"><RefreshCw size={13} className="animate-spin" /> Updating…</span>}
+                      {updatingStatus && <span className="text-xs font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1.5"><RefreshCw size={13} className="animate-spin" /> Updating…</span>}
                     </div>
                   )}
                 </div>
@@ -1648,7 +1650,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <button
                         type="button"
                         onClick={() => setPendingCancelConfirm(false)}
-                        className="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                        className="px-4 py-2 border border-gray-300 dark:border-white/15 bg-white hover:bg-gray-50 dark:bg-white/5 text-gray-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
                       >
                         Go Back
                       </button>
@@ -1695,11 +1697,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div className="premium-bezel p-5">
                   <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest block">Actual Weight</span>
-                  <p className="text-3xl font-black text-[#0a0d16] mt-1">{shipment.actual_weight} <span className="text-sm font-bold text-[var(--text-muted)]">KG</span></p>
+                  <p className="text-3xl font-black text-[var(--text-primary)] mt-1">{shipment.actual_weight} <span className="text-sm font-bold text-[var(--text-muted)]">KG</span></p>
                 </div>
                 <div className="premium-bezel p-5">
                   <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest block">Volumetric Weight</span>
-                  <p className="text-3xl font-black text-[#0a0d16] mt-1">{shipment.volumetric_weight != null ? shipment.volumetric_weight : '—'} <span className="text-sm font-bold text-[var(--text-muted)]">KG</span></p>
+                  <p className="text-3xl font-black text-[var(--text-primary)] mt-1">{shipment.volumetric_weight != null ? shipment.volumetric_weight : '—'} <span className="text-sm font-bold text-[var(--text-muted)]">KG</span></p>
                 </div>
                 <div className="bg-[var(--brand-light)] border-2 border-[var(--brand-muted)] rounded-2xl p-5 shadow-xs">
                   <span className="text-xs font-bold text-[var(--brand-hover)] uppercase tracking-widest block">Billed Chargeable Weight</span>
@@ -1713,22 +1715,22 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {/* Package Specifications */}
               <div className="premium-bezel p-6 shadow-xs space-y-4">
-                <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
+                <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
                   <Box size={18} className="text-[var(--brand-primary)]" /> Cargo Description & Dimensions
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
                   <div>
                     <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Category</span>
-                    <span className="font-bold text-[#0a0d16] text-sm sm:text-base">{shipment.category || 'General Cargo'}</span>
+                    <span className="font-bold text-[var(--text-primary)] text-sm sm:text-base">{shipment.category || 'General Cargo'}</span>
                   </div>
                   <div>
                     <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Declared Customs Value</span>
-                    <span className="font-bold text-[#0a0d16] text-sm sm:text-base">{shipment.declared_value ? `₹${shipment.declared_value.toLocaleString('en-IN')}` : 'Not Specified'}</span>
+                    <span className="font-bold text-[var(--text-primary)] text-sm sm:text-base">{shipment.declared_value ? `₹${shipment.declared_value.toLocaleString('en-IN')}` : 'Not Specified'}</span>
                   </div>
                   <div>
                     <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Dimensions (L × W × H)</span>
-                    <span className="font-bold text-[#0a0d16] text-sm sm:text-base">
+                    <span className="font-bold text-[var(--text-primary)] text-sm sm:text-base">
                       {shipment.length && shipment.width && shipment.height ? `${shipment.length} × ${shipment.width} × ${shipment.height} cm` : 'Standard Box'}
                     </span>
                   </div>
@@ -1736,7 +1738,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                 <div className="pt-2">
                   <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Item Description</span>
-                  <p className="text-sm font-semibold text-[#0a0d16] bg-[var(--brand-light)] p-4 rounded-xl border border-[var(--border-soft)] mt-1">
+                  <p className="text-sm font-semibold text-[var(--text-primary)] bg-[var(--brand-light)] p-4 rounded-xl border border-[var(--border-soft)] mt-1">
                     {shipment.item_description || 'General commercial/personal parcel goods.'}
                   </p>
                 </div>
@@ -1754,7 +1756,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               {/* Warehouse Verification Photos if available */}
               {(shipment.scale_photo_url || shipment.package_photo_url) && (
                 <div className="premium-bezel p-6 shadow-xs space-y-3">
-                  <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider">Warehouse Verification Photos</h4>
+                  <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">Warehouse Verification Photos</h4>
                   <div className="grid grid-cols-2 gap-4">
                     {shipment.scale_photo_url && (
                       <div>
@@ -1783,20 +1785,20 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 
                 {/* Price Breakdown */}
                 <div className="premium-bezel p-6 shadow-xs space-y-4">
-                  <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
+                  <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
                     <DollarSign size={18} className="text-[var(--brand-primary)]" /> Tariff & Surcharge Breakdown
                   </h4>
 
                   <div className="space-y-3.5 text-sm">
                     <div className="flex justify-between">
                       <span className="text-[var(--text-secondary)] font-medium">Base Freight Tariff</span>
-                      <span className="font-bold text-[#0a0d16]">₹{(shipment.base_price || ((shipment.total_price || 0) / 1.18)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <span className="font-bold text-[var(--text-primary)]">₹{(shipment.base_price || ((shipment.total_price || 0) / 1.18)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
 
                     {shipment.fuel_surcharge != null && shipment.fuel_surcharge > 0 && (
                       <div className="flex justify-between">
                         <span className="text-[var(--text-secondary)] font-medium">Fuel Surcharge</span>
-                        <span className="font-bold text-[#0a0d16]">+₹{shipment.fuel_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="font-bold text-[var(--text-primary)]">+₹{shipment.fuel_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
@@ -1824,7 +1826,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     {shipment.gst != null && (
                       <div className="flex justify-between">
                         <span className="text-[var(--text-secondary)] font-medium">GST (18% Mandatory)</span>
-                        <span className="font-bold text-[#0a0d16]">₹{shipment.gst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="font-bold text-[var(--text-primary)]">₹{shipment.gst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
@@ -1842,7 +1844,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       </div>
                     )}
 
-                    <div className="flex justify-between text-lg font-black border-t-2 border-[var(--border-soft)] pt-3 text-[#0a0d16]">
+                    <div className="flex justify-between text-lg font-black border-t-2 border-[var(--border-soft)] pt-3 text-[var(--text-primary)]">
                       <span>TOTAL INVOICED</span>
                       <span className="text-[var(--brand-hover)]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
@@ -1851,14 +1853,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                 {/* Payment & Audit Info */}
                 <div className="premium-bezel p-6 shadow-xs space-y-4">
-                  <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
+                  <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
                     <CreditCard size={18} className="text-[var(--brand-primary)]" /> Payment Gateway Records
                   </h4>
 
                   <div className="space-y-3.5 text-sm">
                     <div>
                       <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Payment Method</span>
-                      <span className="font-bold text-[#0a0d16] uppercase text-sm sm:text-base">{shipment.payment_mode ? shipment.payment_mode.replace(/_/g, ' ') : 'PREPAID ONLINE'}</span>
+                      <span className="font-bold text-[var(--text-primary)] uppercase text-sm sm:text-base">{shipment.payment_mode ? shipment.payment_mode.replace(/_/g, ' ') : 'PREPAID ONLINE'}</span>
                     </div>
                     <div>
                       <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Payment Status</span>
@@ -1871,13 +1873,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     {shipment.payment_id && (
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Gateway Payment ID</span>
-                        <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.payment_id}</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.payment_id}</span>
                       </div>
                     )}
                     {shipment.payment_reference && (
                       <div>
                         <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Transaction Reference</span>
-                        <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.payment_reference}</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.payment_reference}</span>
                       </div>
                     )}
                     {shipment.invoice_number && (
@@ -1900,7 +1902,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               
               {/* 7-Step Delivery Milestone Timeline Bar */}
               <div className="bg-[var(--brand-light)] border border-[var(--brand-muted)] rounded-2xl p-5 sm:p-6">
-                <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider mb-4 flex items-center justify-between">
+                <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider mb-4 flex items-center justify-between">
                   <span>Delivery Milestone Timeline</span>
                   <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light)] px-3 py-1 rounded-full border border-[var(--brand-muted)]">
                     Current: {shipment.status.replace(/_/g, ' ').toUpperCase()}
@@ -2057,14 +2059,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               {/* Add Tracking Form */}
               {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && showAddEvent && (
                 <form onSubmit={handleCreateEvent} className="bg-[var(--bg-card)] border-2 border-[var(--brand-primary)]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
-                  <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">New Milestone Entry</h4>
+                  <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">New Milestone Entry</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Checkpoint Status *</label>
+                      <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Checkpoint Status *</label>
                       <select
                         value={eventStatus}
                         onChange={e => setEventStatus(e.target.value)}
-                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       >
                         {[
                           'booked', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 
@@ -2076,31 +2078,31 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Checkpoint Location</label>
+                      <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Checkpoint Location</label>
                       <input
                         type="text"
                         value={eventLocation}
                         onChange={e => setEventLocation(e.target.value)}
                         placeholder="e.g. Dubai Hub / London Heathrow"
-                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Milestone Description / Remarks</label>
+                    <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Milestone Description / Remarks</label>
                     <input
                       type="text"
                       value={eventDesc}
                       onChange={e => setEventDesc(e.target.value)}
                       placeholder="e.g. Customs clearance completed successfully. Package handed to local driver."
-                      className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                      className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setShowAddEvent(false)}
-                      className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-bold hover:bg-gray-50 cursor-pointer"
+                      className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:bg-white/5 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -2117,7 +2119,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {/* Timeline Items */}
               {(!shipment.tracking_events || shipment.tracking_events.length === 0) ? (
-                <div className="p-10 text-center bg-gray-50 rounded-2xl border border-gray-200 text-xs text-gray-500 font-medium">
+                <div className="p-10 text-center bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-slate-400 font-medium">
                   No tracking milestones ingested yet. Click above to record the first event.
                 </div>
               ) : (
@@ -2132,7 +2134,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                               <select 
                                 value={editTrackForm.status} 
                                 onChange={e => setEditTrackForm({...editTrackForm, status: e.target.value})}
-                                className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                               >
                                 {['booked', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 'customs_cleared', 'out_for_delivery', 'delivered', 'ndr', 'on_hold'].map(st => (
                                   <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
@@ -2142,7 +2144,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                                 type="datetime-local" 
                                 value={editTrackForm.timestamp} 
                                 onChange={e => setEditTrackForm({...editTrackForm, timestamp: e.target.value})}
-                                className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                               />
                             </div>
                             <input 
@@ -2150,24 +2152,24 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                               placeholder="Location" 
                               value={editTrackForm.location} 
                               onChange={e => setEditTrackForm({...editTrackForm, location: e.target.value})}
-                              className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
                             />
                             <textarea 
                               placeholder="Description" 
                               value={editTrackForm.description} 
                               onChange={e => setEditTrackForm({...editTrackForm, description: e.target.value})}
-                              className="w-full border border-gray-200 rounded px-2 py-1 text-xs resize-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs resize-none"
                               rows={2}
                             />
                             <div className="flex gap-2 justify-end">
-                              <button type="button" onClick={() => setEditingTrackingId(null)} className="px-2 py-1 bg-gray-100 rounded text-xs">Cancel</button>
+                              <button type="button" onClick={() => setEditingTrackingId(null)} className="px-2 py-1 bg-gray-100 dark:bg-white/10 rounded text-xs">Cancel</button>
                               <button type="submit" className="px-2 py-1 bg-[var(--brand-primary)] text-white rounded text-xs font-bold">Save</button>
                             </div>
                           </form>
                         ) : (
                           <>
                             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                              <button onClick={() => startEditTracking(ev)} className="p-1.5 bg-gray-100 hover:bg-gray-200 rounded-md text-gray-600" title="Edit">
+                              <button onClick={() => startEditTracking(ev)} className="p-1.5 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 rounded-md text-gray-600 dark:text-slate-400" title="Edit">
                                 <Edit2 size={13} />
                               </button>
                               <button onClick={() => handleDeleteTracking(ev.id)} disabled={isDeletingTracking === ev.id} className="p-1.5 bg-red-50 hover:bg-red-100 rounded-md text-red-600 disabled:opacity-50" title="Delete">
@@ -2175,10 +2177,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                               </button>
                             </div>
                             <div className="flex items-center justify-between flex-wrap gap-2 mb-1 pr-16">
-                              <span className="font-extrabold text-xs text-gray-900 uppercase">
+                              <span className="font-extrabold text-xs text-gray-900 dark:text-white uppercase">
                                 {ev.status.replace(/_/g, ' ')}
                               </span>
-                              <span className="text-[11px] text-gray-400 font-medium">
+                              <span className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">
                                 {formatDateTime(ev.timestamp, 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                               </span>
                             </div>
@@ -2188,7 +2190,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                               </p>
                             )}
                             {ev.description && (
-                              <p className="text-xs text-gray-600 mt-1 font-medium leading-relaxed">
+                              <p className="text-xs text-gray-600 dark:text-slate-400 mt-1 font-medium leading-relaxed">
                                 {ev.description}
                               </p>
                             )}
@@ -2221,18 +2223,18 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     {invoiceToast.type === 'info' && <Clock size={16} className="text-blue-600" />}
                     <span>{invoiceToast.text}</span>
                   </div>
-                  <button onClick={() => setInvoiceToast(null)} className="text-gray-400 hover:text-gray-700"><X size={14} /></button>
+                  <button onClick={() => setInvoiceToast(null)} className="text-gray-400 hover:text-gray-700 dark:text-slate-300"><X size={14} /></button>
                 </div>
               )}
 
               {loadingInvoice && !invoice ? (
-                <div className="p-12 text-center text-gray-400 flex flex-col items-center gap-3">
+                <div className="p-12 text-center text-gray-400 dark:text-slate-500 flex flex-col items-center gap-3">
                   <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={28} />
                   <span className="text-xs font-semibold">Loading performa invoice details...</span>
                 </div>
               ) : !invoice ? (
-                <div className="p-8 bg-gray-50 border border-gray-200 rounded-2xl text-center space-y-3">
-                  <p className="text-xs text-gray-500 font-medium">Unable to load performa invoice record.</p>
+                <div className="p-8 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-center space-y-3">
+                  <p className="text-xs text-gray-500 dark:text-slate-400 font-medium">Unable to load performa invoice record.</p>
                   <button onClick={fetchInvoiceData} className="btn-primary text-xs">
                     <RefreshCw size={14} /> Retry
                   </button>
@@ -2243,7 +2245,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <div className="premium-bezel p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-base font-black text-gray-900">Performa Invoice</span>
+                        <span className="text-base font-black text-gray-900 dark:text-white">Performa Invoice</span>
                         <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">#{invoice.invoice_number}</span>
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           invoice.status === 'confirmed' 
@@ -2254,7 +2256,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           {invoice.status === 'confirmed' ? 'Confirmed & Locked' : 'Draft — Needs Review'}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-gray-500 dark:text-slate-400">
                         Customs Declaration & Itemized Valuation for Air Express Export
                       </p>
                     </div>
@@ -2262,10 +2264,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {/* Autosave Pill */}
                       {invoice.status === 'draft' && (
-                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium text-gray-600">
+                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
                           {invoiceSaveStatus === 'saved' && <><Check size={13} className="text-emerald-600" /> <span>Saved</span></>}
                           {invoiceSaveStatus === 'saving' && <><RefreshCw size={13} className="text-amber-600 animate-spin" /> <span className="text-amber-700">Saving...</span></>}
-                          {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600">Unsaved</span></>}
+                          {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600 dark:text-slate-400">Unsaved</span></>}
                           {invoiceSaveStatus === 'error' && <><AlertTriangle size={13} className="text-rose-600" /> <span className="text-rose-700">Save Error</span></>}
                         </div>
                       )}
@@ -2304,7 +2306,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
                           invoice.status === 'confirmed'
                             ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                            : 'bg-[var(--bg-card)] text-gray-700 border border-gray-300 hover:bg-gray-50 shadow-xs'
+                            : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-white/5 shadow-xs'
                         }`}
                         title={invoice.status === 'draft' ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
                       >
@@ -2317,7 +2319,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         href={`/invoices/${shipment.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-xl border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-50 text-xs flex items-center gap-1"
+                        className="p-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:text-gray-900 hover:bg-gray-50 dark:bg-white/5 text-xs flex items-center gap-1"
                         title="Open in dedicated fullpage editor"
                       >
                         <ExternalLink size={14} />
@@ -2343,110 +2345,110 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {/* Shipper Box */}
                     <div className="premium-bezel p-5 space-y-3 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-2">
                         <span className="text-xs font-extrabold text-[var(--brand-hover)] uppercase tracking-wider flex items-center gap-1.5">
                           <User size={14} /> Shipper / Exporter
                         </span>
-                        <span className="text-[10px] text-gray-400 font-bold">Origin (India)</span>
+                        <span className="text-[10px] text-gray-400 dark:text-slate-500 font-bold">Origin (India)</span>
                       </div>
 
                       <div className="space-y-2.5 text-xs">
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Shipper Name *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Shipper Name *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="font-bold text-gray-900">{invoice.shipper_name || '—'}</div>
+                            <div className="font-bold text-gray-900 dark:text-white">{invoice.shipper_name || '—'}</div>
                           ) : (
                             <input
                               type="text"
                               value={invoice.shipper_name || ''}
                               onChange={e => handleInvoiceFieldChange('shipper_name', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                             />
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Street Address *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Street Address *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="text-gray-700 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
+                            <div className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
                           ) : (
                             <textarea
                               rows={2}
                               value={invoice.shipper_address || ''}
                               onChange={e => handleInvoiceFieldChange('shipper_address', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
                             />
                           )}
                         </div>
 
                         <div className="grid grid-cols-3 gap-2">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">City</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700">{invoice.shipper_city || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300">{invoice.shipper_city || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_city || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_city', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">State</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">State</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700">{invoice.shipper_state || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300">{invoice.shipper_state || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_state || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_state', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Pincode</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Pincode</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700 font-mono">{invoice.shipper_pincode || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300 font-mono">{invoice.shipper_pincode || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_pincode || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_pincode', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                               />
                             )}
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
+                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-white/10">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">PAN / Aadhaar</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">PAN / Aadhaar</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="font-mono text-gray-800">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
+                              <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_pan || invoice.shipper_aadhaar || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_pan', e.target.value)}
                                 placeholder="PAN/Aadhaar"
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">GSTIN / IEC</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">GSTIN / IEC</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="font-mono text-gray-800">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
+                              <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_gstin || invoice.shipper_iec || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_gstin', e.target.value)}
                                 placeholder="GSTIN/IEC"
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
                               />
                             )}
                           </div>
@@ -2456,95 +2458,95 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                     {/* Consignee Box */}
                     <div className="premium-bezel p-5 space-y-3 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-2">
                         <span className="text-xs font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
                           <Building2 size={14} /> Consignee / Receiver
                         </span>
-                        <span className="text-[10px] text-gray-400 font-bold">Dest: {invoice.destination_country || 'International'}</span>
+                        <span className="text-[10px] text-gray-400 dark:text-slate-500 font-bold">Dest: {invoice.destination_country || 'International'}</span>
                       </div>
 
                       <div className="space-y-2.5 text-xs">
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Consignee Name *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Consignee Name *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="font-bold text-gray-900">{invoice.consignee_name || '—'}</div>
+                            <div className="font-bold text-gray-900 dark:text-white">{invoice.consignee_name || '—'}</div>
                           ) : (
                             <input
                               type="text"
                               value={invoice.consignee_name || ''}
                               onChange={e => handleInvoiceFieldChange('consignee_name', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
                             />
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Delivery Address *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Delivery Address *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="text-gray-700 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
+                            <div className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
                           ) : (
                             <textarea
                               rows={2}
                               value={invoice.consignee_address || ''}
                               onChange={e => handleInvoiceFieldChange('consignee_address', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
                             />
                           )}
                         </div>
 
                         <div className="grid grid-cols-3 gap-2">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">City</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700">{invoice.consignee_city || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300">{invoice.consignee_city || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.consignee_city || ''}
                                 onChange={e => handleInvoiceFieldChange('consignee_city', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Country</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Country</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-900 font-bold">{invoice.consignee_country || '—'}</div>
+                              <div className="text-gray-900 dark:text-white font-bold">{invoice.consignee_country || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.consignee_country || ''}
                                 onChange={e => handleInvoiceFieldChange('consignee_country', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-bold outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Postal Code</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Postal Code</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700 font-mono">{invoice.consignee_pincode || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300 font-mono">{invoice.consignee_pincode || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.consignee_pincode || ''}
                                 onChange={e => handleInvoiceFieldChange('consignee_pincode', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                               />
                             )}
                           </div>
                         </div>
 
-                        <div className="pt-1 border-t border-gray-100">
-                          <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Consignee Tax ID / VAT / Passport</label>
+                        <div className="pt-1 border-t border-gray-100 dark:border-white/10">
+                          <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Consignee Tax ID / VAT / Passport</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="font-mono text-gray-800">{invoice.consignee_tax_id || '—'}</div>
+                            <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.consignee_tax_id || '—'}</div>
                           ) : (
                             <input
                               type="text"
                               value={invoice.consignee_tax_id || ''}
                               onChange={e => handleInvoiceFieldChange('consignee_tax_id', e.target.value)}
                               placeholder="VAT/Tax ID"
-                              className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                             />
                           )}
                         </div>
@@ -2555,7 +2557,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {/* Goods Items Table */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <h4 className="text-xs font-extrabold text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                         <Coins size={14} className="text-amber-600" /> Itemized Goods & Valuation
                       </h4>
                       {invoice.status === 'draft' && (
@@ -2569,9 +2571,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       )}
                     </div>
 
-                    <div className="overflow-x-auto border border-gray-200 rounded-xl bg-[var(--bg-card)] shadow-xs">
+                    <div className="overflow-x-auto border border-gray-200 dark:border-white/10 rounded-xl bg-[var(--bg-card)] shadow-xs">
                       <table className="w-full text-xs text-left">
-                        <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200">
+                        <thead className="bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
                           <tr>
                             <th className="p-2.5 w-10 text-center">#</th>
                             <th className="p-2.5 min-w-[200px]">Description</th>
@@ -2583,66 +2585,66 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             {invoice.status === 'draft' && <th className="p-2.5 w-10 text-center"></th>}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                           {(invoice?.items_json || []).map((it, idx) => {
                             const itemQty = Number(it.quantity ?? (it as any).qty ?? 1);
                             const itemUnitVal = Number(it.unit_value ?? 0);
                             const lineTotal = itemQty * itemUnitVal;
                             return (
-                              <tr key={idx} className="hover:bg-gray-50/60">
-                                <td className="p-2.5 text-center text-gray-400 font-mono">{idx + 1}</td>
+                              <tr key={idx} className="hover:bg-gray-50/60 dark:bg-white/5">
+                                <td className="p-2.5 text-center text-gray-400 dark:text-slate-500 font-mono">{idx + 1}</td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-semibold text-gray-800">{it.description}</span>
+                                    <span className="font-semibold text-gray-800 dark:text-slate-200">{it.description}</span>
                                   ) : (
                                     <input
                                       type="text"
                                       value={it.description || ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'description', e.target.value)}
-                                      className="w-full border border-gray-200 rounded px-2 py-1 text-xs outline-none"
+                                      className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-mono text-gray-700">{it.hsn_code || '—'}</span>
+                                    <span className="font-mono text-gray-700 dark:text-slate-300">{it.hsn_code || '—'}</span>
                                   ) : (
                                     <input
                                       type="text"
                                       value={it.hsn_code || ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'hsn_code', e.target.value)}
-                                      className="w-full border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                                      className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 font-mono text-xs outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5 text-center">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-mono font-bold text-gray-800">{itemQty}</span>
+                                    <span className="font-mono font-bold text-gray-800 dark:text-slate-200">{itemQty}</span>
                                   ) : (
                                     <input
                                       type="number"
                                       min="1"
                                       value={it.quantity ?? (it as any).qty ?? ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'quantity', Number(e.target.value))}
-                                      className="w-full text-center border border-gray-200 rounded px-1 py-1 font-mono text-xs outline-none"
+                                      className="w-full text-center border border-gray-200 dark:border-white/10 rounded px-1 py-1 font-mono text-xs outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="text-gray-700 uppercase">{it.unit || 'NOS'}</span>
+                                    <span className="text-gray-700 dark:text-slate-300 uppercase">{it.unit || 'NOS'}</span>
                                   ) : (
                                     <input
                                       type="text"
                                       value={it.unit || 'NOS'}
                                       onChange={e => handleInvoiceItemChange(idx, 'unit', e.target.value)}
-                                      className="w-full border border-gray-200 rounded px-2 py-1 text-xs uppercase outline-none"
+                                      className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs uppercase outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5 text-right">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-mono text-gray-800">₹{itemUnitVal.toLocaleString()}</span>
+                                    <span className="font-mono text-gray-800 dark:text-slate-200">₹{itemUnitVal.toLocaleString()}</span>
                                   ) : (
                                     <input
                                       type="number"
@@ -2650,7 +2652,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                                       step="10"
                                       value={it.unit_value || ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'unit_value', Number(e.target.value))}
-                                      className="w-full text-right border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                                      className="w-full text-right border border-gray-200 dark:border-white/10 rounded px-2 py-1 font-mono text-xs outline-none"
                                     />
                                   )}
                                 </td>
@@ -2663,7 +2665,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                                       <button
                                         type="button"
                                         onClick={() => handleInvoiceRemoveItem(idx)}
-                                        className="text-gray-400 hover:text-rose-600 p-1"
+                                        className="text-gray-400 dark:text-slate-500 hover:text-rose-600 p-1"
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -2678,14 +2680,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     </div>
 
                     {/* Summary Bar */}
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 border border-gray-200 p-4 rounded-xl">
-                      <div className="text-xs text-gray-600">
-                        <span className="font-bold text-gray-700 block">Amount in Words:</span>
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 p-4 rounded-xl">
+                      <div className="text-xs text-gray-600 dark:text-slate-400">
+                        <span className="font-bold text-gray-700 dark:text-slate-300 block">Amount in Words:</span>
                         <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
                       </div>
                       <div className="text-xs text-right space-y-1 w-full sm:w-auto">
-                        <div className="text-gray-500">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
-                        <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
+                        <div className="text-gray-500 dark:text-slate-400">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
+                        <div className="text-sm font-extrabold text-gray-900 dark:text-white pt-1 border-t border-gray-200 dark:border-white/10">
                           Grand Total: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                         </div>
                       </div>
@@ -2693,16 +2695,16 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   </div>
 
                   {/* Declaration block */}
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-1.5">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block">Customs Declaration Statement</label>
+                  <div className="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-4 space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider block">Customs Declaration Statement</label>
                     {invoice.status === 'confirmed' ? (
-                      <p className="text-xs text-gray-600 leading-relaxed italic">{invoice.declaration_text}</p>
+                      <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed italic">{invoice.declaration_text}</p>
                     ) : (
                       <textarea
                         rows={2}
                         value={invoice.declaration_text || ''}
                         onChange={e => handleInvoiceFieldChange('declaration_text', e.target.value)}
-                        className="w-full border border-gray-200 rounded-lg p-2 text-xs text-gray-800 outline-none leading-relaxed resize-none"
+                        className="w-full border border-gray-200 dark:border-white/10 rounded-lg p-2 text-xs text-gray-800 dark:text-slate-200 outline-none leading-relaxed resize-none"
                       />
                     )}
                   </div>

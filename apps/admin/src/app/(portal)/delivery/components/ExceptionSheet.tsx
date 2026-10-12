@@ -408,7 +408,7 @@ export default function ExceptionSheet({
               <AlertTriangle size={18} className="text-[var(--brand-hover)] flex-shrink-0" />
             )}
             <div className="min-w-0">
-              <div className="font-bold text-[#171A17] leading-tight">
+              <div className="font-bold text-[var(--text-primary)] leading-tight">
                 {mode === 'cash' ? 'Collect Cash' : 'Log Exception (NDR)'}
               </div>
               <div className="text-xs text-gray-500 font-medium truncate">

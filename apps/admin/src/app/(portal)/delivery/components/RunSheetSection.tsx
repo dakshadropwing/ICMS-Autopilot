@@ -80,7 +80,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-[var(--bg-card)] text-[#171A17] border-gray-200 hover:border-gray-400 active:bg-gray-50'
+            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-gray-200 hover:border-gray-400 active:bg-gray-50'
             : 'bg-gray-50 text-gray-300 border-gray-100 pointer-events-none'
         }`}
       >
@@ -143,7 +143,7 @@ function JobCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-[#171A17] leading-tight truncate">
+              <span className="font-bold text-[var(--text-primary)] leading-tight truncate">
                 {job.contact_name}
               </span>
               <StatusPill status={job.status} />
@@ -293,7 +293,7 @@ function JobCard({
               <div className="uppercase tracking-widest font-bold text-gray-400">
                 {job.leg === 'delivery' ? 'Shipper' : 'Consignee'}
               </div>
-              <div className="font-semibold text-[#171A17] mt-0.5">
+              <div className="font-semibold text-[var(--text-primary)] mt-0.5">
                 {job.counterparty_name ?? '—'}
               </div>
             </div>
@@ -301,15 +301,15 @@ function JobCard({
               <div className="uppercase tracking-widest font-bold text-gray-400">
                 Destination
               </div>
-              <div className="font-semibold text-[#171A17] mt-0.5">{job.country ?? '—'}</div>
+              <div className="font-semibold text-[var(--text-primary)] mt-0.5">{job.country ?? '—'}</div>
             </div>
             <div>
               <div className="uppercase tracking-widest font-bold text-gray-400">Category</div>
-              <div className="font-semibold text-[#171A17] mt-0.5">{job.category ?? '—'}</div>
+              <div className="font-semibold text-[var(--text-primary)] mt-0.5">{job.category ?? '—'}</div>
             </div>
             <div>
               <div className="uppercase tracking-widest font-bold text-gray-400">Payment</div>
-              <div className="font-semibold text-[#171A17] mt-0.5">
+              <div className="font-semibold text-[var(--text-primary)] mt-0.5">
                 {job.payment_mode?.replace(/_/g, ' ') ?? '—'} · {job.payment_status ?? '—'}
               </div>
             </div>

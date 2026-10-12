@@ -270,7 +270,7 @@ export default function PodSheet({
         {/* Header */}
         <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 flex items-center justify-between sm:rounded-t-3xl rounded-t-3xl flex-shrink-0">
           <div className="min-w-0">
-            <div className="font-bold text-[#171A17] leading-tight">Proof of Delivery</div>
+            <div className="font-bold text-[var(--text-primary)] leading-tight">Proof of Delivery</div>
             <div className="text-xs text-gray-500 font-medium truncate">
               {job.booking_number}
               {job.awb_number ? ` · ${job.awb_number}` : ''}

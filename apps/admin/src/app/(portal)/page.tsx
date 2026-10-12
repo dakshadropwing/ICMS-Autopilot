@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useRouter } from 'next/navigation';
 import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi, operationsApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
@@ -432,7 +433,7 @@ export function StatCard({
         {icon}
       </div>
       <div className="min-w-0 pt-1">
-        <div className="text-3xl font-bold text-[#171A17] tracking-tight truncate">{value}</div>
+        <div className="text-3xl font-bold text-[var(--text-primary)] tracking-tight truncate">{value}</div>
         <div className="text-[11px] uppercase tracking-widest text-[var(--text-muted)] font-bold mt-1">{label}</div>
         {sub && <div className="text-xs text-[var(--brand-primary)] font-semibold mt-1">{sub}</div>}
       </div>
@@ -470,6 +471,7 @@ function Modal({
   wide?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
+  const appTheme = useAppTheme();
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -477,11 +479,11 @@ function Modal({
   if (!mounted || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className={`premium-bezel relative /95 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
-          <h3 className="text-xl font-bold text-[#171A17] tracking-tight">{title}</h3>
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100 dark:border-white/10">
+          <h3 className="text-xl font-bold text-[var(--text-primary)] dark:text-white tracking-tight">{title}</h3>
           <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors">
             <X size={20} />
           </button>
@@ -3491,7 +3493,7 @@ export function SupportSection() {
                   <div
                     key={r.id}
                     className={`p-3 rounded-xl text-xs ${r.is_staff_reply
-                      ? 'bg-[var(--brand-light)] text-[#171A17] ml-6 border border-[var(--brand-primary)]/20'
+                      ? 'bg-[var(--brand-light)] text-[var(--text-primary)] ml-6 border border-[var(--brand-primary)]/20'
                       : 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] mr-6'
                       }`}
                   >

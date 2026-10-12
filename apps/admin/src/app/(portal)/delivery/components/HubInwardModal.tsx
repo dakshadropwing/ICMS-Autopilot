@@ -129,7 +129,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                 <Warehouse size={20} />
               </div>
               <div>
-                <h3 className="text-base font-black text-[#171A17]">Hub Inward &amp; Parcel Handover</h3>
+                <h3 className="text-base font-black text-[var(--text-primary)]">Hub Inward &amp; Parcel Handover</h3>
                 <p className="text-xs text-gray-500 font-medium">AWB / Booking #{job.booking_number}</p>
               </div>
             </div>
