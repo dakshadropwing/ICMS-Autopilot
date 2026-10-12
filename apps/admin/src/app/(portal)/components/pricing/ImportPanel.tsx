@@ -320,7 +320,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                       t.table_index === activeTableIndex
                         ? 'bg-[var(--brand-primary)] text-white'
-                        : 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:bg-slate-200'
+                        : 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:bg-slate-200 dark:bg-white/10'
                     }`}
                   >
                     Table {t.table_index + 1} of {preview.tables.length}
@@ -375,7 +375,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
                     {dataRows.map((row, rIdx) => (
                       <tr key={rIdx} className="hover:bg-[var(--bg-surface)]">
                         {row.map((cell, cIdx) => (
-                          <td key={cIdx} className="px-2.5 py-1.5 border-b border-slate-100 text-[var(--text-secondary)] whitespace-nowrap">
+                          <td key={cIdx} className="px-2.5 py-1.5 border-b border-slate-100 dark:border-white/10 text-[var(--text-secondary)] whitespace-nowrap">
                             {cell || '—'}
                           </td>
                         ))}

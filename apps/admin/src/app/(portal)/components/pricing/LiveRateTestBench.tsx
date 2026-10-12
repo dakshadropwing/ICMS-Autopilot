@@ -312,7 +312,7 @@ export default function LiveRateTestBench({
                     <div>
                       <div className="font-extrabold text-[var(--text-primary)] text-sm sm:text-base flex items-center gap-1.5">
                         <span>{opt.courier_name}</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-200 text-[var(--text-primary)] font-mono text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-[var(--text-primary)] font-mono text-[11px] font-bold">
                           {opt.service_name || opt.courier_code}
                         </span>
                       </div>
@@ -347,7 +347,7 @@ export default function LiveRateTestBench({
                   <div className="pt-2 flex items-center justify-between text-xs border-t border-[var(--border-soft)]">
                     <span className="text-[var(--text-muted)] font-medium">Applied Margin:</span>
                     <span className={`px-2.5 py-0.5 rounded font-bold ${
-                      isMarginOverridden ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-[var(--text-primary)]'
+                      isMarginOverridden ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 dark:bg-white/10 text-[var(--text-primary)]'
                     }`}>
                       {isMarginOverridden ? `margin ${partnerMargin}% (override)` : `margin ${globalMargin}% (global)`}
                     </span>

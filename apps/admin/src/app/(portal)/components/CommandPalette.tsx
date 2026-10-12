@@ -147,22 +147,22 @@ export default function CommandPalette() {
         style={{ boxShadow: 'var(--shadow-elevated)' }}
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
-          {loading ? <Loader2 size={16} className="animate-spin text-gray-400" /> : <Search size={16} className="text-gray-400" />}
+        <div className="flex items-center gap-3 border-b border-gray-100 dark:border-white/10 px-4 py-3">
+          {loading ? <Loader2 size={16} className="animate-spin text-gray-400 dark:text-slate-500" /> : <Search size={16} className="text-gray-400 dark:text-slate-500" />}
           <input
             ref={inputRef}
             value={query}
             onChange={e => { setQuery(e.target.value); setActiveIdx(0); }}
             onKeyDown={onKeyDown}
             placeholder="Jump to a page, shipment, customer…"
-            className="flex-1 bg-transparent text-sm font-medium text-gray-900 focus:outline-none"
+            className="flex-1 bg-transparent text-sm font-medium text-gray-900 dark:text-white focus:outline-none"
           />
           <kbd className="kbd">Esc</kbd>
         </div>
 
         <div className="max-h-96 overflow-y-auto py-2">
           {items.length === 0 && (
-            <div className="px-4 py-8 text-center text-xs font-medium text-gray-400">No matches</div>
+            <div className="px-4 py-8 text-center text-xs font-medium text-gray-400 dark:text-slate-500">No matches</div>
           )}
           {items.map((item, i) => (
             <button
@@ -174,15 +174,15 @@ export default function CommandPalette() {
               }`}
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-gray-900">{item.label}</p>
-                {item.sublabel && <p className="truncate text-xs text-gray-500">{item.sublabel}</p>}
+                <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{item.label}</p>
+                {item.sublabel && <p className="truncate text-xs text-gray-500 dark:text-slate-400">{item.sublabel}</p>}
               </div>
-              <ArrowRight size={14} className={i === activeIdx ? 'text-[var(--brand-primary)]' : 'text-gray-300'} />
+              <ArrowRight size={14} className={i === activeIdx ? 'text-[var(--brand-primary)]' : 'text-gray-300 dark:text-slate-600'} />
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-4 border-t border-gray-100 px-4 py-2 text-[11px] font-medium text-gray-400">
+        <div className="flex items-center gap-4 border-t border-gray-100 dark:border-white/10 px-4 py-2 text-[11px] font-medium text-gray-400 dark:text-slate-500">
           <span className="flex items-center gap-1"><kbd className="kbd">↑</kbd><kbd className="kbd">↓</kbd> navigate</span>
           <span className="flex items-center gap-1"><kbd className="kbd">↵</kbd> open</span>
           <span className="ml-auto flex items-center gap-1"><Command size={11} /><kbd className="kbd">K</kbd> toggle anytime</span>

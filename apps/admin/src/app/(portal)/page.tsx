@@ -1071,7 +1071,7 @@ function CreateStaffModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 bg-[var(--bg-surface-hover)] hover:bg-gray-200 text-[var(--text-secondary)] rounded-xl text-xs font-semibold"
+              className="px-4 py-2.5 bg-[var(--bg-surface-hover)] hover:bg-gray-200 dark:bg-white/10 text-[var(--text-secondary)] rounded-xl text-xs font-semibold"
             >
               Done
             </button>
@@ -1463,7 +1463,7 @@ function EditStaffModal({
             <button
               type="button"
               onClick={() => { onDone(); onClose(); }}
-              className="px-4 py-2.5 bg-[var(--bg-surface-hover)] hover:bg-gray-200 text-[var(--text-secondary)] rounded-xl text-xs font-semibold"
+              className="px-4 py-2.5 bg-[var(--bg-surface-hover)] hover:bg-gray-200 dark:bg-white/10 text-[var(--text-secondary)] rounded-xl text-xs font-semibold"
             >
               Close
             </button>
@@ -1881,7 +1881,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
-        return 'bg-slate-200 text-[var(--text-primary)]';
+        return 'bg-slate-200 dark:bg-white/10 text-[var(--text-primary)]';
       case 'delivered':
         return 'bg-slate-800 text-white';
       default:
@@ -2085,7 +2085,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
 
               {showPrintMenu && (
                 <div className="premium-bezel absolute right-0 top-full mt-1.5 w-64 z-50 py-1.5 text-xs text-[var(--text-primary)] animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="px-3 py-1.5 border-b border-slate-100 dark:border-white/10 text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
                     Shipment Documents
                   </div>
                   
@@ -2093,7 +2093,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadAllDocuments}
-                    className="w-full text-left px-3 py-2 hover:bg-[var(--brand-light)] text-[var(--text-primary)] font-black flex items-center justify-between transition-colors border-b border-slate-100 cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--brand-light)] text-[var(--text-primary)] font-black flex items-center justify-between transition-colors border-b border-slate-100 dark:border-white/10 cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Layers size={13} className="text-[var(--brand-primary)]" />
@@ -2139,7 +2139,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadKYC}
-                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-surface)] flex items-center gap-2 transition-colors font-semibold border-t border-slate-100 text-indigo-900 cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--bg-surface)] flex items-center gap-2 transition-colors font-semibold border-t border-slate-100 dark:border-white/10 text-indigo-900 cursor-pointer"
                   >
                     <ShieldCheck size={13} className="text-indigo-600" />
                     <span>Customer KYC Document</span>
@@ -2241,7 +2241,7 @@ export function ReportsSection() {
                   className="text-xs font-semibold text-[var(--text-primary)] bg-transparent focus:outline-none cursor-pointer"
                 />
               </div>
-              <span className="text-slate-300 font-bold">→</span>
+              <span className="text-slate-300 dark:text-slate-600 font-bold">→</span>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">To</span>
                 <input
@@ -2456,7 +2456,7 @@ export function ReportsSection() {
           {/* ── Orders & Transactions in Selected Date Range ── */}
           {shipmentReport?.orders && shipmentReport.orders.length > 0 && (
             <div className="table-card">
-              <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100">
+              <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100 dark:border-white/10">
                 <div className="flex items-center gap-2">
                   <Package size={16} className="text-[var(--brand-hover)]" />
                   <h3 className="text-sm font-bold text-[var(--text-primary)]">
@@ -3447,7 +3447,7 @@ export function SupportSection() {
       {activeTicket && (
         <Modal wide title={`Support Desk — ${activeTicket.ticket_number}`} onClose={() => setActiveTicket(null)}>
           <div className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[var(--text-muted)] font-bold uppercase">Customer: {activeTicket.user_name || 'Guest'}</span>
@@ -3478,7 +3478,7 @@ export function SupportSection() {
               </div>
             </div>
 
-            <div className="bg-[var(--bg-surface)] p-4 rounded-2xl border border-gray-100">
+            <div className="bg-[var(--bg-surface)] p-4 rounded-2xl border border-gray-100 dark:border-white/10">
               <div className="text-[10px] font-bold uppercase text-[var(--text-muted)] mb-1">Customer Message / Query:</div>
               <p className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">{activeTicket.message}</p>
             </div>
@@ -3515,12 +3515,12 @@ export function SupportSection() {
 
             {/* Staff Reply Box */}
             {activeTicket.status === 'closed' ? (
-              <div className="pt-3 border-t border-gray-100 flex items-center justify-between p-3 bg-[var(--bg-surface)] rounded-xl text-xs text-[var(--text-muted)]">
+              <div className="pt-3 border-t border-gray-100 dark:border-white/10 flex items-center justify-between p-3 bg-[var(--bg-surface)] rounded-xl text-xs text-[var(--text-muted)]">
                 <span className="font-medium">This ticket is marked as <strong>Closed</strong>.</span>
                 <span className="text-[11px] text-[var(--text-muted)]">Change status to &quot;Open&quot; or &quot;In Progress&quot; above to send more replies.</span>
               </div>
             ) : (
-              <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
+              <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 dark:border-white/10 flex gap-2">
                 <input
                   type="text"
                   required
@@ -3656,7 +3656,7 @@ export function PricingAdminSection() {
       ) : (
         <div className="grid lg:grid-cols-2 gap-6">
           <div className="premium-bezel p-6 space-y-4">
-            <h3 className="font-bold text-[var(--text-primary)] text-base border-b border-gray-100 pb-3 flex items-center gap-2">
+            <h3 className="font-bold text-[var(--text-primary)] text-base border-b border-gray-100 dark:border-white/10 pb-3 flex items-center gap-2">
               <Percent size={18} className="text-[var(--brand-primary)]" /> Global Tax Defaults
             </h3>
 
@@ -3695,7 +3695,7 @@ export function PricingAdminSection() {
           </div>
 
           <div className="premium-bezel p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
               <h3 className="font-bold text-[var(--text-primary)] text-base flex items-center gap-2">
                 <Globe size={18} className="text-[var(--brand-primary)]" /> Country Rate Overrides
               </h3>
@@ -3734,7 +3734,7 @@ export function PricingAdminSection() {
               </button>
             </form>
 
-            <div className="divide-y divide-gray-100 max-h-80 overflow-y-auto pr-1">
+            <div className="divide-y divide-gray-100 dark:divide-white/10 max-h-80 overflow-y-auto pr-1">
               {filteredOverrides.length > 0 ? (
                 filteredOverrides.map(o => (
                   <div key={o.id} className="py-3 flex items-center justify-between group">
@@ -3981,7 +3981,7 @@ export function CouponsAdminSection() {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end gap-2">
+              <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/10 flex justify-end gap-2">
                 {deletingId === c.id ? (
                   <>
                     <button

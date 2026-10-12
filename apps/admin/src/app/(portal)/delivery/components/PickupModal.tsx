@@ -243,16 +243,16 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
   return (
     <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
-      <div className="bg-[#F8FAFC] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden">
+      <div className="bg-[#F8FAFC] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 shrink-0 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100">
               <PackageCheck size={20} />
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-bold text-gray-900 leading-tight">Pickup Verification Flow</h3>
-              <p className="text-xs text-gray-500 font-medium truncate">
+              <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">Pickup Verification Flow</h3>
+              <p className="text-xs text-gray-500 dark:text-slate-400 font-medium truncate">
                 {job.booking_number} · {job.contact_name}
               </p>
             </div>
@@ -260,7 +260,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
           <button
             onClick={onClose}
             aria-label="Close"
-            className="w-10 h-10 shrink-0 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors"
+            className="w-10 h-10 shrink-0 rounded-full bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-slate-400 hover:text-gray-800 flex items-center justify-center transition-colors"
           >
             <X size={16} />
           </button>
@@ -270,7 +270,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
         <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* STEP 1: Assignment Banner */}
           <div className="premium-bezel p-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-700 dark:text-slate-300">
               <span className="w-5 h-5 rounded-full bg-gray-900 text-white flex items-center justify-center text-[10px] font-bold">1</span>
               <span>Pickup Assigned & Reached Sender</span>
             </div>
@@ -283,14 +283,14 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
           <div className={`p-4.5 rounded-2xl border transition-all ${
             pickupVerified
               ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-              : 'bg-[var(--bg-card)] border-gray-200 shadow-sm'
+              : 'bg-[var(--bg-card)] border-gray-200 dark:border-white/10 shadow-sm'
           }`}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
                   pickupVerified ? 'bg-emerald-600 text-white' : 'bg-[var(--brand-primary)] text-white'
                 }`}>2</span>
-                <span className="text-sm font-bold text-gray-900">
+                <span className="text-sm font-bold text-gray-900 dark:text-white">
                   {pickupVerified ? 'Customer Handover Verified' : 'Customer Handover Verification'}
                 </span>
               </div>
@@ -303,7 +303,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
 
             {!pickupVerified ? (
               <div className="mt-3 space-y-3">
-                <p className="text-xs text-gray-600 leading-relaxed">
+                <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed">
                   Request the customer to share their 6-digit WhatsApp Pickup Authorization OTP to confirm parcel handover.
                 </p>
 
@@ -336,7 +336,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                       value={pickupOtp}
                       onChange={(e) => setPickupOtp(e.target.value.replace(/\D/g, ''))}
                       placeholder="Enter 6-digit OTP"
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-muted)] focus:border-[var(--brand-muted)] outline-none"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-sm font-bold tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-muted)] focus:border-[var(--brand-muted)] outline-none"
                     />
                     <button
                       type="button"
@@ -377,7 +377,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                   <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
                     cashCollected ? 'bg-emerald-600 text-white' : 'bg-[var(--brand-primary)] text-white'
                   }`}>3</span>
-                  <span className="text-sm font-bold text-gray-900">
+                  <span className="text-sm font-bold text-gray-900 dark:text-white">
                     {cashCollected ? 'Cash Verified & Collected' : 'Cash-on-Pickup Collection'}
                   </span>
                 </div>
@@ -429,7 +429,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                           value={cashOtp}
                           onChange={(e) => setCashOtp(e.target.value.replace(/\D/g, ''))}
                           placeholder="4-digit Cash OTP"
-                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-muted)] focus:border-[var(--brand-muted)] outline-none"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-sm font-bold tracking-widest text-center focus:ring-2 focus:ring-[var(--brand-muted)] focus:border-[var(--brand-muted)] outline-none"
                         />
                         <button
                           type="button"
@@ -447,7 +447,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                         value={receiptNumber}
                         onChange={(e) => setReceiptNumber(e.target.value)}
                         placeholder="Manual Receipt No. (Optional)"
-                        className="premium-bezel w-full px-3.5 py-2 text-xs font-medium outline-none focus:border-gray-400"
+                        className="premium-bezel w-full px-3.5 py-2 text-xs font-medium outline-none focus:border-gray-400 dark:focus:border-white/30"
                       />
                     </div>
                   )}
@@ -467,9 +467,9 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               )}
             </div>
           ) : (
-            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-200 flex items-center justify-between text-xs font-medium text-gray-500">
+            <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 flex items-center justify-between text-xs font-medium text-gray-500 dark:text-slate-400">
               <span>Step 3: Cash Collection</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 bg-gray-200/70 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500 bg-gray-200/70 px-2 py-0.5 rounded-md">
                 Not Applicable (Prepaid)
               </span>
             </div>
@@ -477,13 +477,13 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
 
           {/* STEP 3.5: Doorstep Parcel Condition Photo Capture */}
           <div className={`rounded-2xl border transition-all overflow-hidden ${
-            packagePhotoSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[var(--bg-card)] border-gray-200 shadow-sm'
+            packagePhotoSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[var(--bg-card)] border-gray-200 dark:border-white/10 shadow-sm'
           }`}>
             <div className="p-4.5 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Camera size={16} className={packagePhotoSaved ? 'text-emerald-700' : 'text-gray-600'} />
-                  <span className="text-sm font-bold text-gray-900">Parcel Condition Photo</span>
+                  <Camera size={16} className={packagePhotoSaved ? 'text-emerald-700' : 'text-gray-600 dark:text-slate-400'} />
+                  <span className="text-sm font-bold text-gray-900 dark:text-white">Parcel Condition Photo</span>
                 </div>
                 {packagePhotoSaved && (
                   <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
@@ -492,12 +492,12 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                 )}
               </div>
 
-              <p className="text-xs text-gray-600 leading-relaxed">
+              <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed">
                 Capture photo of the box / package at sender&apos;s doorstep before loading for transit.
               </p>
 
               {packagePhotoPreview ? (
-                <div className="relative rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 aspect-video flex items-center justify-center">
+                <div className="relative rounded-2xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 aspect-video flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={packagePhotoPreview} alt="Parcel condition" className="w-full h-full object-cover" />
                   <label className="absolute bottom-2 right-2 flex items-center gap-1.5 px-3 py-1.5 bg-black/70 hover:bg-black text-white text-[11px] font-bold rounded-xl cursor-pointer transition-colors">
@@ -506,16 +506,16 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                   </label>
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-200 hover:border-[var(--brand-hover)] rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 transition-colors">
-                  <Camera size={20} className="text-gray-500 mb-1.5" />
-                  <span className="text-xs font-bold text-gray-800">Take Photo of Parcel</span>
-                  <span className="text-[11px] text-gray-400 mt-0.5">Captures packaging condition at customer doorstep</span>
+                <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-200 dark:border-white/10 hover:border-[var(--brand-hover)] rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 dark:bg-white/5 transition-colors">
+                  <Camera size={20} className="text-gray-500 dark:text-slate-400 mb-1.5" />
+                  <span className="text-xs font-bold text-gray-800 dark:text-slate-200">Take Photo of Parcel</span>
+                  <span className="text-[11px] text-gray-400 dark:text-slate-500 mt-0.5">Captures packaging condition at customer doorstep</span>
                   <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePackagePhotoSelect} />
                 </label>
               )}
 
               {savingPackagePhoto && (
-                <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
+                <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400 font-medium">
                   <Loader2 size={13} className="animate-spin text-emerald-600" />
                   <span>Uploading doorstep parcel photo...</span>
                 </div>
@@ -532,7 +532,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
 
           {/* OPTIONAL: On-Site Parcel Weight Verification */}
           <div className={`rounded-2xl border transition-all overflow-hidden ${
-            weightSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[var(--bg-card)] border-gray-200 shadow-sm'
+            weightSaved ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[var(--bg-card)] border-gray-200 dark:border-white/10 shadow-sm'
           }`}>
             <button
               type="button"
@@ -540,11 +540,11 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
               className="w-full flex items-center justify-between gap-2 p-4.5"
             >
               <div className="flex items-center gap-2">
-                <Scale size={16} className={weightSaved ? 'text-emerald-700' : 'text-gray-500'} />
-                <span className="text-sm font-bold text-gray-900">
+                <Scale size={16} className={weightSaved ? 'text-emerald-700' : 'text-gray-500 dark:text-slate-400'} />
+                <span className="text-sm font-bold text-gray-900 dark:text-white">
                   {weightSaved ? 'Parcel Weight Verified' : 'Verify Parcel Weight'}
                 </span>
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-500">
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-slate-400">
                   Optional
                 </span>
               </div>
@@ -554,7 +554,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                     <CheckCircle2 size={13} /> Saved
                   </span>
                 )}
-                <ChevronDown size={16} className={`text-gray-400 transition-transform ${weightExpanded ? 'rotate-180' : ''}`} />
+                <ChevronDown size={16} className={`text-gray-400 dark:text-slate-500 transition-transform ${weightExpanded ? 'rotate-180' : ''}`} />
               </div>
             </button>
 
@@ -568,7 +568,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                   </div>
                 ) : (
                   <>
-                    <p className="text-xs text-gray-600 leading-relaxed">
+                    <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed">
                       Re-weigh the parcel on-site and photograph the scale. Booked weight: <strong>{bookedWeight.toFixed(2)} kg</strong>.
                     </p>
                     <div className="relative">
@@ -578,10 +578,10 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                         min="0.05"
                         value={scaleWeight}
                         onChange={(e) => setScaleWeight(e.target.value)}
-                        className="premium-bezel w-full px-4 py-3 text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
+                        className="premium-bezel w-full px-4 py-3 text-base font-black text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
                         placeholder="e.g. 2.50"
                       />
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">KG</span>
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-slate-500">KG</span>
                     </div>
 
                     {isWeightMismatch && (
@@ -594,7 +594,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                     )}
 
                     {scalePhotoPreview ? (
-                      <div className="relative rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 aspect-video flex items-center justify-center">
+                      <div className="relative rounded-2xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 aspect-video flex items-center justify-center">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={scalePhotoPreview} alt="Scale reading" className="w-full h-full object-cover" />
                         <button
@@ -607,9 +607,9 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                         </button>
                       </div>
                     ) : (
-                      <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-200 hover:border-[var(--brand-hover)] rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 transition-colors">
-                        <Camera size={18} className="text-gray-500 mb-1.5" />
-                        <span className="text-xs font-bold text-gray-700">Capture scale photo</span>
+                      <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-200 dark:border-white/10 hover:border-[var(--brand-hover)] rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 dark:bg-white/5 transition-colors">
+                        <Camera size={18} className="text-gray-500 dark:text-slate-400 mb-1.5" />
+                        <span className="text-xs font-bold text-gray-700 dark:text-slate-300">Capture scale photo</span>
                         <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleScalePhotoSelect} />
                       </label>
                     )}
@@ -645,12 +645,12 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
         </div>
 
         {/* STEP 4: Complete Pickup Action Bar */}
-        <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-100 dark:border-white/10 flex items-center gap-3 flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={completing}
-            className="px-4 py-3.5 rounded-2xl text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+            className="px-4 py-3.5 rounded-2xl text-xs font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 disabled:opacity-50 transition-colors"
           >
             Close
           </button>

@@ -632,7 +632,7 @@ export function CarrierPortfolioPanel({
                         onChange={(e) => onToggleActive(p, e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-[var(--border-strong)] after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                      <div className="w-8 h-4 bg-slate-200 dark:bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:border-white/10 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-[var(--border-strong)] after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
                     </label>
                   </div>
 
@@ -1378,7 +1378,7 @@ Generated via UNiEx Pricing Intelligence`;
                         </div>
 
                         {/* Proportional cost split bar */}
-                        <div className="w-24 mx-auto h-1.5 rounded-full bg-slate-200 overflow-hidden flex mt-1.5" title={`Base ${basePct}% · Fuel ${fuelPct}% · Margin ${marginPct}% · GST ${gstPct}%`}>
+                        <div className="w-24 mx-auto h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden flex mt-1.5" title={`Base ${basePct}% · Fuel ${fuelPct}% · Margin ${marginPct}% · GST ${gstPct}%`}>
                           <div style={{ width: `${basePct}%` }} className="bg-sky-500 h-full" />
                           <div style={{ width: `${fuelPct}%` }} className="bg-amber-500 h-full" />
                           <div style={{ width: `${marginPct}%` }} className="bg-emerald-500 h-full" />

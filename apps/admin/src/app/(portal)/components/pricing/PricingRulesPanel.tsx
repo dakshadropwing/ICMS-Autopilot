@@ -361,7 +361,7 @@ function GlobalDefaultsSubpanel({
     <div className="space-y-4">
       <div className="bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-xl p-3.5 text-xs flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-slate-200 text-[var(--text-primary)] mr-2">
+          <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-slate-200 dark:bg-white/10 text-[var(--text-primary)] mr-2">
             SYSTEM-WIDE
           </span>
           <span className="text-[var(--text-secondary)]">
@@ -935,11 +935,11 @@ function CountryLaneOverridesSubpanel({
                 />
               </label>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowAddRuleModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -997,11 +997,11 @@ function CountryLaneOverridesSubpanel({
                 />
               </label>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowAddCountryModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1525,7 +1525,7 @@ function LegacyLanesSubpanel() {
                   {expandedLane === lane.code ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                   <span className="font-mono font-bold text-[var(--brand-hover)]">{lane.code}</span>
                   <span className="font-semibold text-[var(--text-primary)]">{lane.name}</span>
-                  {lane.carrier && <span className="px-2 py-0.5 rounded bg-slate-200 text-[10px]">{lane.carrier}</span>}
+                  {lane.carrier && <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-[10px]">{lane.carrier}</span>}
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)]">
                   {lane.country_count} countries · {lane.slab_count} slabs

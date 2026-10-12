@@ -574,7 +574,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
             )}
 
             {loadingBreakdown ? (
-              <div className="py-12 text-center text-gray-400">
+              <div className="py-12 text-center text-gray-400 dark:text-slate-500">
                 <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[var(--brand-hover)]" />
                 <p className="text-xs font-semibold">Calculating vendor tariffs & margin protection...</p>
               </div>
@@ -582,36 +582,36 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               <div className="space-y-6">
 
                 {/* Vendor Base Cost Breakdown Box */}
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <div className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-5 space-y-3">
+                  <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-white/10">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <Truck size={14} className="text-[var(--brand-hover)]" /> Vendor Linehaul Cost ({breakdown.courier_name} {breakdown.service_name})
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-500">Live Rate Matrix</span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Live Rate Matrix</span>
                   </div>
 
 
 
-                  <div className="flex justify-between items-center pt-2 text-sm font-black text-slate-900 bg-slate-200/60 p-3 rounded-xl">
+                  <div className="flex justify-between items-center pt-2 text-sm font-black text-slate-900 dark:text-white bg-slate-200/60 p-3 rounded-xl">
                     <span>Total Accrued Vendor Cost:</span>
-                    <span className="text-base text-slate-900">₹{breakdown.total_vendor_cost?.toLocaleString()}</span>
+                    <span className="text-base text-slate-900 dark:text-white">₹{breakdown.total_vendor_cost?.toLocaleString()}</span>
                   </div>
                 </div>
 
                 {/* External Market Reference Rates */}
                 {breakdown.reference_rates && breakdown.reference_rates.length > 0 && (
                   <div className="premium-bezel p-5 space-y-3">
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-100">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                    <div className="flex justify-between items-center pb-2 border-b border-gray-100 dark:border-white/10">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-gray-700 dark:text-slate-300 flex items-center gap-1.5">
                         <Info size={14} className="text-[var(--brand-hover)]" /> Live Market Reference Rates
                       </span>
                     </div>
                     <div className="space-y-2 pt-1">
                       {breakdown.reference_rates.map((ref, idx) => (
-                        <div key={idx} className="flex justify-between items-center py-2 px-3 bg-gray-50 rounded-lg text-xs">
+                        <div key={idx} className="flex justify-between items-center py-2 px-3 bg-gray-50 dark:bg-white/5 rounded-lg text-xs">
                           <div className="flex flex-col">
-                            <span className="font-bold text-gray-800">{ref.provider}</span>
-                            <span className="text-gray-500 font-medium">{ref.estimated_days}</span>
+                            <span className="font-bold text-gray-800 dark:text-slate-200">{ref.provider}</span>
+                            <span className="text-gray-500 dark:text-slate-400 font-medium">{ref.estimated_days}</span>
                           </div>
                           <span className={`font-black text-sm ${ref.rate < (breakdown.total_vendor_cost || 0) ? 'text-red-600' : 'text-emerald-600'}`}>
                             ₹{ref.rate.toLocaleString()}
@@ -665,23 +665,23 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </div>
 
                 {/* Customer Price & Discount Adjustments */}
-                <div className="border-t border-gray-100 pt-4 space-y-4">
-                  <h4 className="text-xs font-bold uppercase text-gray-400 tracking-wider">Customer Final Pricing & Adjustments</h4>
+                <div className="border-t border-gray-100 dark:border-white/10 pt-4 space-y-4">
+                  <h4 className="text-xs font-bold uppercase text-gray-400 dark:text-slate-500 tracking-wider">Customer Final Pricing & Adjustments</h4>
                   
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Negotiated Discount (₹)</label>
+                      <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Negotiated Discount (₹)</label>
                       <input
                         type="number"
                         value={verifyDiscount}
                         onChange={(e) => setVerifyDiscount(Number(e.target.value))}
                         placeholder="0"
-                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                        className="w-full px-4 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm font-semibold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                       />
                     </div>
 
-                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 text-right flex flex-col justify-center">
-                      <span className="text-[11px] font-bold text-gray-500 uppercase">Calculated Customer Total</span>
+                    <div className="bg-gray-50 dark:bg-white/5 p-3 rounded-xl border border-gray-200 dark:border-white/10 text-right flex flex-col justify-center">
+                      <span className="text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase">Calculated Customer Total</span>
                       <span className="text-2xl font-black text-[var(--brand-hover)]">
                         ₹{Math.max(0, (breakdown.final_customer_price + (breakdown.discount_amount || 0)) - verifyDiscount).toLocaleString()}
                       </span>
@@ -689,19 +689,19 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Staff Verification Notes</label>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Staff Verification Notes</label>
                     <textarea
                       rows={2}
                       value={verifyNotes}
                       onChange={(e) => setVerifyNotes(e.target.value)}
                       placeholder="Add staff notes regarding margin approval, special rates, or customer negotiations..."
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                      className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                     />
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-100">
+                <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-100 dark:border-white/10">
                   <button
                     type="button"
                     disabled={updatingStatus}
@@ -745,10 +745,10 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Generate Quote Modal */}
       {showCreateModal && (
         <PortalModal onClose={() => setShowCreateModal(false)}>
-          <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6">
-            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-white/10">
               <h3 className="text-xl font-bold text-[var(--text-primary)]">Generate Quotation</h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setShowCreateModal(false)} className="text-gray-400 hover:text-gray-600 dark:text-slate-400">
                 <X size={20} />
               </button>
             </div>
@@ -762,11 +762,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
             <form onSubmit={handleCreateQuote} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Destination Country *</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Destination Country *</label>
                 <select
                   value={form.destination_country}
                   onChange={(e) => setForm({ ...form, destination_country: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 font-semibold text-gray-800"
+                  className="w-full px-4 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 font-semibold text-gray-800 dark:text-slate-200"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -776,22 +776,22 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Actual Weight (kg) *</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Actual Weight (kg) *</label>
                   <input
                     type="number"
                     step="0.5"
                     required
                     value={form.actual_weight}
                     onChange={(e) => setForm({ ...form, actual_weight: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Preferred Linehaul</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Preferred Linehaul</label>
                   <select
                     value={form.courier_name}
                     onChange={(e) => setForm({ ...form, courier_name: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="DHL">DHL Express</option>
                     <option value="FedEx">FedEx International</option>
@@ -803,42 +803,42 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Length (cm)</label>
+                  <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 mb-1">Length (cm)</label>
                   <input
                     type="number"
                     value={form.length}
                     onChange={(e) => setForm({ ...form, length: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Width (cm)</label>
+                  <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 mb-1">Width (cm)</label>
                   <input
                     type="number"
                     value={form.width}
                     onChange={(e) => setForm({ ...form, width: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Height (cm)</label>
+                  <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 mb-1">Height (cm)</label>
                   <input
                     type="number"
                     value={form.height}
                     onChange={(e) => setForm({ ...form, height: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Negotiated Discount (₹)</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Negotiated Discount (₹)</label>
                 <input
                   type="number"
                   value={form.discount_amount}
                   onChange={(e) => setForm({ ...form, discount_amount: Number(e.target.value) })}
                   placeholder="0"
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -846,7 +846,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                  className="flex-1 py-2.5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:bg-white/5"
                 >
                   Cancel
                 </button>
@@ -866,13 +866,13 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Accept Quote & Convert to Booking Modal */}
       {showAcceptModal && (
         <PortalModal onClose={() => setShowAcceptModal(null)}>
-          <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
                 <h3 className="text-xl font-bold text-[var(--text-primary)]">Confirm & Book Shipment</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Quote #{showAcceptModal.quote_number} · Total: ₹{showAcceptModal.final_total}</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Quote #{showAcceptModal.quote_number} · Total: ₹{showAcceptModal.final_total}</p>
               </div>
-              <button onClick={() => setShowAcceptModal(null)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setShowAcceptModal(null)} className="text-gray-400 hover:text-gray-600 dark:text-slate-400">
                 <X size={20} />
               </button>
             </div>
@@ -883,49 +883,49 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </div>
             )}
             <form onSubmit={handleAcceptAndBook} className="space-y-4">
-              <h4 className="text-xs font-bold uppercase text-gray-400 tracking-wider">Receiver Information</h4>
+              <h4 className="text-xs font-bold uppercase text-gray-400 dark:text-slate-500 tracking-wider">Receiver Information</h4>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Receiver Full Name *</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Receiver Full Name *</label>
                 <input
                   type="text"
                   required
                   value={bookForm.receiver_name}
                   onChange={(e) => setBookForm({ ...bookForm, receiver_name: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                  className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Receiver Phone *</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Receiver Phone *</label>
                   <input
                     type="text"
                     required
                     value={bookForm.receiver_phone}
                     onChange={(e) => setBookForm({ ...bookForm, receiver_phone: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Destination City *</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Destination City *</label>
                   <input
                     type="text"
                     required
                     value={bookForm.receiver_city}
                     onChange={(e) => setBookForm({ ...bookForm, receiver_city: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Receiver Full Address *</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Receiver Full Address *</label>
                 <textarea
                   rows={2}
                   required
                   value={bookForm.receiver_address}
                   onChange={(e) => setBookForm({ ...bookForm, receiver_address: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                  className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -933,7 +933,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <button
                   type="button"
                   onClick={() => setShowAcceptModal(null)}
-                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                  className="flex-1 py-2.5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:bg-white/5"
                 >
                   Cancel
                 </button>
@@ -953,13 +953,13 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Edit Quotation Modal */}
       {editingQuote && (
         <PortalModal onClose={() => setEditingQuote(null)}>
-          <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
                 <h3 className="text-xl font-bold text-[var(--text-primary)]">Edit Quotation</h3>
-                <p className="text-xs text-gray-500 mt-0.5">#{editingQuote.quote_number}</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">#{editingQuote.quote_number}</p>
               </div>
-              <button onClick={() => setEditingQuote(null)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setEditingQuote(null)} className="text-gray-400 hover:text-gray-600 dark:text-slate-400">
                 <X size={20} />
               </button>
             </div>
@@ -972,11 +972,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
             <form onSubmit={handleUpdateQuote} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Destination Country *</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Destination Country *</label>
                 <select
                   value={editQuoteForm.destination_country}
                   onChange={(e) => setEditQuoteForm({ ...editQuoteForm, destination_country: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                  className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -986,7 +986,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Actual Weight (kg) *</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Actual Weight (kg) *</label>
                   <input
                     type="number"
                     step="0.1"
@@ -994,15 +994,15 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     required
                     value={editQuoteForm.actual_weight}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, actual_weight: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Status</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Status</label>
                   <select
                     value={editQuoteForm.status}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, status: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="requested">Requested</option>
                     <option value="sent">Approved & Sent</option>
@@ -1014,47 +1014,47 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Length (cm)</label>
+                  <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">Length (cm)</label>
                   <input
                     type="number"
                     step="0.5"
                     min="1"
                     value={editQuoteForm.length}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, length: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Width (cm)</label>
+                  <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">Width (cm)</label>
                   <input
                     type="number"
                     step="0.5"
                     min="1"
                     value={editQuoteForm.width}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, width: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Height (cm)</label>
+                  <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">Height (cm)</label>
                   <input
                     type="number"
                     step="0.5"
                     min="1"
                     value={editQuoteForm.height}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, height: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Category</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Category</label>
                   <select
                     value={editQuoteForm.category}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, category: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="Document & Parcels">Document & Parcels</option>
                     <option value="Food Items & Medicine">Food Items & Medicine</option>
@@ -1064,11 +1064,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Courier Partner</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Courier Partner</label>
                   <select
                     value={editQuoteForm.courier_name}
                     onChange={(e) => setEditQuoteForm({ ...editQuoteForm, courier_name: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="DHL">DHL Express</option>
                     <option value="FedEx">FedEx International</option>
@@ -1080,24 +1080,24 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Discount Amount (₹)</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Discount Amount (₹)</label>
                 <input
                   type="number"
                   min="0"
                   step="50"
                   value={editQuoteForm.discount_amount}
                   onChange={(e) => setEditQuoteForm({ ...editQuoteForm, discount_amount: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                  className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Notes / Instructions</label>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">Notes / Instructions</label>
                 <textarea
                   rows={2}
                   value={editQuoteForm.notes}
                   onChange={(e) => setEditQuoteForm({ ...editQuoteForm, notes: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
+                  className="w-full px-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -1105,7 +1105,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 <button
                   type="button"
                   onClick={() => setEditingQuote(null)}
-                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                  className="flex-1 py-2.5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:bg-white/5"
                 >
                   Cancel
                 </button>
@@ -1125,21 +1125,21 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Delete Quotation Modal */}
       {deletingQuote && (
         <PortalModal onClose={() => setDeletingQuote(null)}>
-          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
             <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
               <Trash2 size={24} />
             </div>
             <div className="text-center">
-              <h3 className="text-lg font-bold text-gray-900">Delete Quotation</h3>
-              <p className="text-xs text-gray-500 mt-1">
-                Are you sure you want to delete quote <span className="font-semibold text-gray-800">#{deletingQuote.quote_number}</span> to <span className="font-semibold text-gray-800">{deletingQuote.destination_country}</span>? This action cannot be undone.
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Delete Quotation</h3>
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                Are you sure you want to delete quote <span className="font-semibold text-gray-800 dark:text-slate-200">#{deletingQuote.quote_number}</span> to <span className="font-semibold text-gray-800 dark:text-slate-200">{deletingQuote.destination_country}</span>? This action cannot be undone.
               </p>
             </div>
             <div className="flex space-x-3 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletingQuote(null)}
-                className="flex-1 py-2 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50"
+                className="flex-1 py-2 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 rounded-xl text-xs font-semibold hover:bg-gray-50 dark:bg-white/5"
               >
                 Cancel
               </button>

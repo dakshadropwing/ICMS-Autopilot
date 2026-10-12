@@ -104,24 +104,24 @@ export default function PackageCategoriesSection() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">Loading categories...</td>
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400 dark:text-slate-500">Loading categories...</td>
                 </tr>
               ) : categories.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">No categories found. Add one above.</td>
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400 dark:text-slate-500">No categories found. Add one above.</td>
                 </tr>
               ) : categories.map((cat) => (
                 <tr key={cat.id}>
                   <td className="px-6 py-4">
-                    <div className="font-semibold text-gray-900">{cat.label}</div>
-                    <div className="text-xs text-gray-500 font-mono mt-0.5">{cat.code}</div>
+                    <div className="font-semibold text-gray-900 dark:text-white">{cat.label}</div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 font-mono mt-0.5">{cat.code}</div>
                   </td>
-                  <td className="px-6 py-4 text-gray-600">{cat.description}</td>
+                  <td className="px-6 py-4 text-gray-600 dark:text-slate-400">{cat.description}</td>
                   <td className="px-6 py-4">
                     <div className="flex flex-wrap gap-2">
                       {cat.is_med && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">MEDICINE</span>}
                       {cat.is_elec && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">ELECTRONICS</span>}
-                      {!cat.is_med && !cat.is_elec && <span className="text-gray-400 text-xs">Standard</span>}
+                      {!cat.is_med && !cat.is_elec && <span className="text-gray-400 dark:text-slate-500 text-xs">Standard</span>}
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -130,13 +130,13 @@ export default function PackageCategoriesSection() {
                         <CheckCircle2 size={12} /> Active
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 bg-gray-50 px-2 py-1 rounded-full border border-gray-200">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-white/5 px-2 py-1 rounded-full border border-gray-200 dark:border-white/10">
                         <AlertCircle size={12} /> Inactive
                       </span>
                     )}
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button onClick={() => handleOpenModal(cat)} className="text-gray-400 hover:text-[var(--brand-primary)] p-1.5 rounded-md hover:bg-blue-50 transition-colors">
+                    <button onClick={() => handleOpenModal(cat)} className="text-gray-400 dark:text-slate-500 hover:text-[var(--brand-primary)] p-1.5 rounded-md hover:bg-blue-50 transition-colors">
                       <Edit2 size={16} />
                     </button>
                   </td>
@@ -151,37 +151,37 @@ export default function PackageCategoriesSection() {
         <PortalModal title={editingCat ? "Edit Category" : "Add Category"} onClose={() => setShowModal(false)}>
           <div className="space-y-4 text-sm">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Code (Backend ID) <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">Code (Backend ID) <span className="text-red-500">*</span></label>
               <input type="text" value={formData.code} onChange={e => setFormData({...formData, code: e.target.value})} className="input w-full" placeholder="e.g. Apparel & Textiles" />
-              <p className="text-[10px] text-gray-500 mt-1">Changing the code may affect existing shipments that used the old code.</p>
+              <p className="text-[10px] text-gray-500 dark:text-slate-400 mt-1">Changing the code may affect existing shipments that used the old code.</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Display Label <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">Display Label <span className="text-red-500">*</span></label>
               <input type="text" value={formData.label} onChange={e => setFormData({...formData, label: e.target.value})} className="input w-full" placeholder="e.g. Apparel & Garments" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Description</label>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">Description</label>
               <input type="text" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="input w-full" placeholder="e.g. Fabrics, clothing, fashion wear" />
             </div>
             <div className="flex items-center gap-6 pt-2">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formData.is_med} onChange={e => setFormData({...formData, is_med: e.target.checked})} className="rounded border-gray-300 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]" />
-                <span className="font-medium text-gray-700">Is Medicine?</span>
+                <input type="checkbox" checked={formData.is_med} onChange={e => setFormData({...formData, is_med: e.target.checked})} className="rounded border-gray-300 dark:border-white/15 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]" />
+                <span className="font-medium text-gray-700 dark:text-slate-300">Is Medicine?</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formData.is_elec} onChange={e => setFormData({...formData, is_elec: e.target.checked})} className="rounded border-gray-300 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]" />
-                <span className="font-medium text-gray-700">Is Electronics? (Surcharge)</span>
+                <input type="checkbox" checked={formData.is_elec} onChange={e => setFormData({...formData, is_elec: e.target.checked})} className="rounded border-gray-300 dark:border-white/15 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]" />
+                <span className="font-medium text-gray-700 dark:text-slate-300">Is Electronics? (Surcharge)</span>
               </label>
             </div>
-            <div className="pt-2 border-t border-gray-100">
+            <div className="pt-2 border-t border-gray-100 dark:border-white/10">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formData.is_active} onChange={e => setFormData({...formData, is_active: e.target.checked})} className="rounded border-gray-300 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]" />
-                <span className="font-medium text-gray-700">Active (Visible in dropdowns)</span>
+                <input type="checkbox" checked={formData.is_active} onChange={e => setFormData({...formData, is_active: e.target.checked})} className="rounded border-gray-300 dark:border-white/15 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]" />
+                <span className="font-medium text-gray-700 dark:text-slate-300">Active (Visible in dropdowns)</span>
               </label>
             </div>
           </div>
           <div className="mt-6 flex justify-end gap-3">
-            <button onClick={() => setShowModal(false)} className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-gray-900">Cancel</button>
+            <button onClick={() => setShowModal(false)} className="px-4 py-2 text-sm font-semibold text-gray-600 dark:text-slate-400 hover:text-gray-900">Cancel</button>
             <button onClick={handleSave} className="btn-primary py-2 px-6 text-sm">Save Category</button>
           </div>
         </PortalModal>

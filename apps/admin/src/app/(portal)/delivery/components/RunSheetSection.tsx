@@ -61,7 +61,7 @@ function StatusPill({ status }: { status: string }) {
       ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-muted)]'
       : status === 'picked_up'
       ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-muted)]'
-      : 'bg-gray-100 text-gray-600 border-gray-200';
+      : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-white/10';
   return (
     <span
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[9px] uppercase tracking-widest font-bold border ${tone}`}
@@ -80,8 +80,8 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-gray-200 hover:border-gray-400 active:bg-gray-50'
-            : 'bg-gray-50 text-gray-300 border-gray-100 pointer-events-none'
+            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-gray-200 dark:border-white/10 hover:border-gray-400 active:bg-gray-50 dark:bg-white/5'
+            : 'bg-gray-50 dark:bg-white/5 text-gray-300 dark:text-slate-600 border-gray-100 dark:border-white/10 pointer-events-none'
         }`}
       >
         <Phone size={13} /> Call
@@ -93,8 +93,8 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-[var(--bg-card)] text-[#25D366] border-gray-200 hover:border-[#25D366] active:bg-gray-50'
-            : 'bg-gray-50 text-gray-300 border-gray-100 pointer-events-none'
+            ? 'bg-[var(--bg-card)] text-[#25D366] border-gray-200 dark:border-white/10 hover:border-[#25D366] active:bg-gray-50 dark:bg-white/5'
+            : 'bg-gray-50 dark:bg-white/5 text-gray-300 dark:text-slate-600 border-gray-100 dark:border-white/10 pointer-events-none'
         }`}
       >
         <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden>
@@ -107,7 +107,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         href={mapsHref(job)}
         target="_blank"
         rel="noopener noreferrer"
-        className="premium-bezel flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-[var(--brand-hover)] hover:border-[var(--brand-muted)] active:bg-gray-50 transition-colors"
+        className="premium-bezel flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-[var(--brand-hover)] hover:border-[var(--brand-muted)] active:bg-gray-50 dark:bg-white/5 transition-colors"
       >
         <Navigation size={13} /> Maps
       </a>
@@ -153,7 +153,7 @@ function JobCard({
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-gray-500 font-medium mt-0.5 truncate">
+            <div className="text-[11px] text-gray-500 dark:text-slate-400 font-medium mt-0.5 truncate">
               {job.booking_number}
               {job.awb_number ? ` · ${job.awb_number}` : ''}
             </div>
@@ -175,8 +175,8 @@ function JobCard({
         </div>
 
         {/* Address */}
-        <div className="mt-3 flex items-start gap-2 text-xs text-gray-600 font-medium">
-          <MapPin size={13} className="mt-0.5 text-gray-400 flex-shrink-0" />
+        <div className="mt-3 flex items-start gap-2 text-xs text-gray-600 dark:text-slate-400 font-medium">
+          <MapPin size={13} className="mt-0.5 text-gray-400 dark:text-slate-500 flex-shrink-0" />
           <span className="leading-snug">
             {[job.address, job.city, job.pincode].filter(Boolean).join(', ') ||
               'No address on file'}
@@ -187,16 +187,16 @@ function JobCard({
         {/* Meta chips */}
         <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
           {slotLabel(job.pickup_slot) && (
-            <span className="px-2 py-0.5 bg-gray-100 rounded-md text-[10px] font-bold text-gray-600">
+            <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
               {slotLabel(job.pickup_slot)}
             </span>
           )}
           {job.pickup_date && (
-            <span className="px-2 py-0.5 bg-gray-100 rounded-md text-[10px] font-bold text-gray-600">
+            <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
               {job.pickup_date}
             </span>
           )}
-          <span className="px-2 py-0.5 bg-gray-100 rounded-md text-[10px] font-bold text-gray-600">
+          <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
             {(job.chargeable_weight ?? job.actual_weight ?? 0).toFixed(2)} kg
           </span>
           {job.ndr_attempts > 0 && (
@@ -276,7 +276,7 @@ function JobCard({
         {/* Details toggle */}
         <button
           onClick={() => setOpen((v) => !v)}
-          className="mt-2 w-full min-h-10 flex items-center justify-center gap-1 text-[11px] font-bold text-gray-400 hover:text-gray-700 py-1 transition-colors"
+          className="mt-2 w-full min-h-10 flex items-center justify-center gap-1 text-[11px] font-bold text-gray-400 hover:text-gray-700 dark:text-slate-300 py-1 transition-colors"
         >
           Parcel details
           <ChevronDown
@@ -287,10 +287,10 @@ function JobCard({
       </div>
 
       {open && (
-        <div className="px-4 pb-4 pt-1 bg-[#FAFBFC] border-t border-gray-100 space-y-2">
+        <div className="px-4 pb-4 pt-1 bg-[#FAFBFC] border-t border-gray-100 dark:border-white/10 space-y-2">
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] pt-3">
             <div>
-              <div className="uppercase tracking-widest font-bold text-gray-400">
+              <div className="uppercase tracking-widest font-bold text-gray-400 dark:text-slate-500">
                 {job.leg === 'delivery' ? 'Shipper' : 'Consignee'}
               </div>
               <div className="font-semibold text-[var(--text-primary)] mt-0.5">
@@ -298,17 +298,17 @@ function JobCard({
               </div>
             </div>
             <div>
-              <div className="uppercase tracking-widest font-bold text-gray-400">
+              <div className="uppercase tracking-widest font-bold text-gray-400 dark:text-slate-500">
                 Destination
               </div>
               <div className="font-semibold text-[var(--text-primary)] mt-0.5">{job.country ?? '—'}</div>
             </div>
             <div>
-              <div className="uppercase tracking-widest font-bold text-gray-400">Category</div>
+              <div className="uppercase tracking-widest font-bold text-gray-400 dark:text-slate-500">Category</div>
               <div className="font-semibold text-[var(--text-primary)] mt-0.5">{job.category ?? '—'}</div>
             </div>
             <div>
-              <div className="uppercase tracking-widest font-bold text-gray-400">Payment</div>
+              <div className="uppercase tracking-widest font-bold text-gray-400 dark:text-slate-500">Payment</div>
               <div className="font-semibold text-[var(--text-primary)] mt-0.5">
                 {job.payment_mode?.replace(/_/g, ' ') ?? '—'} · {job.payment_status ?? '—'}
               </div>
@@ -379,7 +379,7 @@ export default function RunSheetSection({
     <div className="space-y-3">
       <div className="relative">
         <Search
-          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500"
           size={15}
         />
         <input
@@ -392,17 +392,17 @@ export default function RunSheetSection({
 
       {filtered.length === 0 ? (
         <div className="premium-bezel py-14 px-6 text-center">
-          <div className="text-gray-300 flex justify-center mb-3">
+          <div className="text-gray-300 dark:text-slate-600 flex justify-center mb-3">
             {query ? <Search size={28} /> : LEG_EMPTY[leg].icon}
           </div>
-          <p className="text-sm font-semibold text-gray-500">
+          <p className="text-sm font-semibold text-gray-500 dark:text-slate-400">
             {query ? `Nothing matches "${query}".` : LEG_EMPTY[leg].text}
           </p>
         </div>
       ) : (
         <>
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <span className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               {filtered.length} job{filtered.length === 1 ? '' : 's'}
             </span>
             {query && (
@@ -429,7 +429,7 @@ export default function RunSheetSection({
               />
             ))}
           </div>
-          <div className="flex items-center justify-center gap-1.5 py-4 text-[11px] font-semibold text-gray-400">
+          <div className="flex items-center justify-center gap-1.5 py-4 text-[11px] font-semibold text-gray-400 dark:text-slate-500">
             <Box size={12} /> End of run sheet
           </div>
         </>

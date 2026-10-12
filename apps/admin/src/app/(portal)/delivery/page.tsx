@@ -209,7 +209,7 @@ export default function DeliveryPage() {
       </div>
 
       <div className="premium-bezel overflow-hidden">
-        <div className="flex items-center border-b border-slate-100 bg-[var(--bg-surface)]/60 px-4 overflow-x-auto">
+        <div className="flex items-center border-b border-slate-100 dark:border-white/10 bg-[var(--bg-surface)]/60 px-4 overflow-x-auto">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -225,7 +225,7 @@ export default function DeliveryPage() {
                 <span>{t.label}</span>
                 {counts[t.id] > 0 && (
                   <span className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold ${
-                    active ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-200 text-[var(--text-secondary)]'
+                    active ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)]'
                   }`}>
                     {counts[t.id]}
                   </span>
@@ -246,7 +246,7 @@ export default function DeliveryPage() {
           ) : fetching && !runSheet ? (
             <div className="space-y-3">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="bg-[var(--bg-surface)] rounded-2xl border border-slate-100 h-36 animate-pulse" />
+                <div key={i} className="bg-[var(--bg-surface)] rounded-2xl border border-slate-100 dark:border-white/10 h-36 animate-pulse" />
               ))}
             </div>
           ) : (

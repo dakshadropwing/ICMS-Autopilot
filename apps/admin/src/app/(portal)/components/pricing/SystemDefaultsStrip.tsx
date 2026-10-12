@@ -76,7 +76,7 @@ export default function SystemDefaultsStrip({
           <button
             type="button"
             onClick={() => onNavigateToChip?.('global')}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-hover)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 rounded-md transition-all cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-hover)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 rounded-md transition-all cursor-pointer shadow-2xs"
             title="Jump to Global Defaults"
           >
             <Pencil size={11} className="text-[var(--text-muted)]" />

@@ -258,7 +258,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         isCur
                           ? 'border-[var(--brand-hover)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
-                          ? 'border-emerald-200 bg-emerald-50 text-gray-800 dark:text-slate-200 font-semibold'
+                          ? 'border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-semibold'
                           : 'border-gray-200 dark:border-white/10 bg-[var(--bg-card)] text-gray-400 dark:text-slate-500 opacity-50'
                       }`}
                     >

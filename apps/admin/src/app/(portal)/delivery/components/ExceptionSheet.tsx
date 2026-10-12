@@ -112,7 +112,7 @@ function NdrForm({
         )}
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
             What went wrong?
           </label>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -123,7 +123,7 @@ function NdrForm({
                 className={`px-3 py-2.5 rounded-xl text-xs font-bold text-left border transition-colors ${
                   reason === r
                     ? 'bg-[#171A17] text-white border-[#171A17]'
-                    : 'bg-[var(--bg-card)] text-gray-600 border-gray-200 hover:border-gray-400'
+                    : 'bg-[var(--bg-card)] text-gray-600 dark:text-slate-400 border-gray-200 dark:border-white/10 hover:border-gray-400'
                 }`}
               >
                 {REASON_LABELS[r]}
@@ -133,7 +133,7 @@ function NdrForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
             Action taken
           </label>
           <select
@@ -156,7 +156,7 @@ function NdrForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="min-w-0">
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               Location
             </label>
             <input
@@ -168,7 +168,7 @@ function NdrForm({
           </div>
           {needsDate && (
             <div className="min-w-0">
-              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
                 Next attempt
               </label>
               <input
@@ -182,7 +182,7 @@ function NdrForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
             Rider remarks
           </label>
           <textarea
@@ -201,11 +201,11 @@ function NdrForm({
         )}
       </div>
 
-      <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 flex gap-3 flex-shrink-0">
+      <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 dark:border-white/10 flex gap-3 flex-shrink-0">
         <button
           onClick={onClose}
           disabled={saving}
-          className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+          className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 disabled:opacity-50 transition-colors"
         >
           Cancel
         </button>
@@ -275,13 +275,13 @@ function CashForm({
     <>
       <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 py-4 bg-[#171A17] rounded-2xl text-white">
-          <div className="text-[10px] uppercase tracking-widest font-bold text-gray-400">
+          <div className="text-[10px] uppercase tracking-widest font-bold text-gray-400 dark:text-slate-500">
             Amount to collect
           </div>
           <div className="text-3xl font-bold tracking-tight mt-1">
             ₹{(job.amount_due ?? 0).toLocaleString('en-IN')}
           </div>
-          <div className="text-[11px] text-gray-400 font-medium mt-1">
+          <div className="text-[11px] text-gray-400 dark:text-slate-500 font-medium mt-1">
             {job.booking_number} · {job.payment_mode?.replace(/_/g, ' ')}
           </div>
         </div>
@@ -295,7 +295,7 @@ function CashForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
             Customer confirmation code <span className="text-red-500">*</span>
           </label>
           <input
@@ -310,7 +310,7 @@ function CashForm({
 
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               Amount collected
             </label>
             <input
@@ -321,7 +321,7 @@ function CashForm({
             />
           </div>
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               Receipt no.
             </label>
             <input
@@ -334,7 +334,7 @@ function CashForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
             Branch
           </label>
           <input
@@ -346,7 +346,7 @@ function CashForm({
         </div>
 
         <div>
-          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+          <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
             Remarks
           </label>
           <textarea
@@ -364,11 +364,11 @@ function CashForm({
         )}
       </div>
 
-      <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 flex gap-3 flex-shrink-0">
+      <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 dark:border-white/10 flex gap-3 flex-shrink-0">
         <button
           onClick={onClose}
           disabled={saving}
-          className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+          className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 disabled:opacity-50 transition-colors"
         >
           Cancel
         </button>
@@ -400,7 +400,7 @@ export default function ExceptionSheet({
     <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="bg-[#F4F6F8] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
-        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 flex items-center justify-between rounded-t-3xl flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 dark:border-white/10 flex items-center justify-between rounded-t-3xl flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {mode === 'cash' ? (
               <BadgeIndianRupee size={18} className="text-[var(--brand-primary)] flex-shrink-0" />
@@ -411,14 +411,14 @@ export default function ExceptionSheet({
               <div className="font-bold text-[var(--text-primary)] leading-tight">
                 {mode === 'cash' ? 'Collect Cash' : 'Log Exception (NDR)'}
               </div>
-              <div className="text-xs text-gray-500 font-medium truncate">
+              <div className="text-xs text-gray-500 dark:text-slate-400 font-medium truncate">
                 {job.contact_name} · {job.booking_number}
               </div>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 -mr-2 text-gray-400 hover:text-gray-900 transition-colors"
+            className="p-2 -mr-2 text-gray-400 hover:text-gray-900 dark:text-white transition-colors"
             aria-label="Close"
           >
             <X size={20} />

@@ -144,7 +144,7 @@ export default function ReceiverMasterSection() {
   const uniqueUsersCount = useMemo(() => new Set(addresses.map(a => a.user_id)).size, [addresses]);
 
   const renderSortIcon = (key: SortKey) => {
-    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
+    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 dark:text-slate-500 opacity-60 group-hover:opacity-100" />;
     return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
@@ -276,60 +276,60 @@ export default function ReceiverMasterSection() {
       </div>
 
       <div className="premium-bezel overflow-hidden">
-        <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-4 border-b border-gray-200 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" size={16} />
             <input 
               type="text" 
               placeholder="Search by name, phone, city, country..." 
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]"
+              className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]"
             />
           </div>
         </div>
 
         {/* Active Filter Chips */}
         {activeFilterCount > 0 && (
-          <div className="px-5 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="px-5 py-2.5 bg-gray-50 dark:bg-white/5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-gray-500 flex items-center gap-1">
+              <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
                 <Filter size={12} /> Active Filters ({activeFilterCount}):
               </span>
               {globalSearch && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Search: "{globalSearch}"
-                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.name && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Name: "{colFilters.name}"
-                  <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.phone && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Phone: "{colFilters.phone}"
-                  <button onClick={() => setColFilters(f => ({ ...f, phone: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, phone: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.address && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Address: "{colFilters.address}"
-                  <button onClick={() => setColFilters(f => ({ ...f, address: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, address: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.location && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Location: "{colFilters.location}"
-                  <button onClick={() => setColFilters(f => ({ ...f, location: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, location: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.user && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   User ID: "{colFilters.user}"
-                  <button onClick={() => setColFilters(f => ({ ...f, user: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, user: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
             </div>
@@ -349,7 +349,7 @@ export default function ReceiverMasterSection() {
         )}
 
         {loading ? (
-          <div className="p-8 flex justify-center text-gray-400"><Loader2 className="animate-spin" /></div>
+          <div className="p-8 flex justify-center text-gray-400 dark:text-slate-500"><Loader2 className="animate-spin" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-[var(--text-secondary)]">
@@ -439,23 +439,23 @@ export default function ReceiverMasterSection() {
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
                 {sorted.map(a => (
-                  <tr key={a.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 font-bold text-gray-900 flex items-center gap-2">
-                      <UserCheck size={16} className="text-gray-400" /> {a.full_name}
+                  <tr key={a.id} className="hover:bg-gray-50 dark:bg-white/5">
+                    <td className="px-6 py-4 font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                      <UserCheck size={16} className="text-gray-400 dark:text-slate-500" /> {a.full_name}
                     </td>
                     <td className="px-6 py-4">{a.phone || '—'}</td>
                     <td className="px-6 py-4 truncate max-w-[200px]">{a.address_line1}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1">
-                        <MapPin size={14} className="text-gray-400" />
+                        <MapPin size={14} className="text-gray-400 dark:text-slate-500" />
                         {a.city}, {a.country}
                       </div>
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs text-gray-500">#{a.user_id}</td>
+                    <td className="px-6 py-4 font-mono text-xs text-gray-500 dark:text-slate-400">#{a.user_id}</td>
                     <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => handleDeleteAddress(a.id, a.full_name)}
-                        className="text-gray-400 hover:text-red-600 p-1 transition-colors"
+                        className="text-gray-400 dark:text-slate-500 hover:text-red-600 p-1 transition-colors"
                         title="Delete address"
                       >
                         <Trash2 size={16} />
@@ -465,7 +465,7 @@ export default function ReceiverMasterSection() {
                 ))}
                 {sorted.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500">No receiver addresses match criteria</td>
+                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500 dark:text-slate-400">No receiver addresses match criteria</td>
                   </tr>
                 )}
               </tbody>
@@ -474,7 +474,7 @@ export default function ReceiverMasterSection() {
         )}
 
         {!loading && sorted.length > 0 && (
-          <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-xs font-semibold text-gray-500">
+          <div className="px-6 py-3 bg-gray-50 dark:bg-white/5 border-t border-gray-100 dark:border-white/10 flex justify-between items-center text-xs font-semibold text-gray-500 dark:text-slate-400">
             <span>Showing {sorted.length} of {addresses.length} saved receivers</span>
           </div>
         )}
@@ -484,12 +484,12 @@ export default function ReceiverMasterSection() {
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
           <div className="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
+            <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Add New Receiver</h3>
-                <p className="text-xs text-gray-500">Add a global international consignee address profile.</p>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Add New Receiver</h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400">Add a global international consignee address profile.</p>
               </div>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 p-1">
+              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 dark:text-slate-400 p-1">
                 <X size={20} />
               </button>
             </div>
@@ -497,7 +497,7 @@ export default function ReceiverMasterSection() {
             <form onSubmit={handleAdd} noValidate className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Full Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -510,7 +510,7 @@ export default function ReceiverMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.full_name
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.full_name && (
@@ -522,7 +522,7 @@ export default function ReceiverMasterSection() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Phone Number <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -535,7 +535,7 @@ export default function ReceiverMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.phone
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.phone && (
@@ -548,7 +548,7 @@ export default function ReceiverMasterSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                   Address Line 1 <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -561,7 +561,7 @@ export default function ReceiverMasterSection() {
                   className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                     formErrors.address_line1
                       ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
                 {formErrors.address_line1 && (
@@ -596,7 +596,7 @@ export default function ReceiverMasterSection() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Postal / ZIP Code <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -609,7 +609,7 @@ export default function ReceiverMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.postal_code
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.postal_code && (
@@ -623,7 +623,7 @@ export default function ReceiverMasterSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     City <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -636,7 +636,7 @@ export default function ReceiverMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.city
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.city && (
@@ -648,7 +648,7 @@ export default function ReceiverMasterSection() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     State / Province <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -661,7 +661,7 @@ export default function ReceiverMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.state
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.state && (
@@ -677,7 +677,7 @@ export default function ReceiverMasterSection() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                  className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:bg-white/5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Cancel
                 </button>

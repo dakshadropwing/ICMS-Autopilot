@@ -749,11 +749,11 @@ export default function VendorPricingMasterSection({
               </div>
             </label>
 
-            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowSyncFuelModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -813,7 +813,7 @@ export default function VendorPricingMasterSection({
                     'px-2 py-0.5 rounded text-xs font-semibold cursor-pointer transition-all',
                     marginModalValue === pct
                       ? 'bg-[var(--brand-primary)] text-white'
-                      : 'bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)]'
+                      : 'bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)]'
                   )}
                 >
                   {pct}%
@@ -821,11 +821,11 @@ export default function VendorPricingMasterSection({
               ))}
             </div>
 
-            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowMarginModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -888,11 +888,11 @@ export default function VendorPricingMasterSection({
               </select>
             </label>
 
-            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowAddVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -955,11 +955,11 @@ export default function VendorPricingMasterSection({
               </label>
             )}
 
-            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowEditVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -989,11 +989,11 @@ export default function VendorPricingMasterSection({
             <p className="text-[var(--text-secondary)] leading-relaxed">
               Are you sure you want to delete <strong>{activePartner.name} ({activePartner.code})</strong>? This will permanently remove all associated zone mappings, rate slabs, and surcharge rules. This action cannot be undone.
             </p>
-            <div className="flex justify-end items-center gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowDeleteVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1086,11 +1086,11 @@ export default function VendorPricingMasterSection({
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+            <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowUploadModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] font-semibold cursor-pointer transition-colors"
               >
                 Close
               </button>

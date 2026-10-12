@@ -296,7 +296,7 @@ function EditHubModal({
           </div>
         )}
 
-        <div className="pt-2 border-t border-slate-100 space-y-3">
+        <div className="pt-2 border-t border-slate-100 dark:border-white/10 space-y-3">
           <div>
             <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide flex items-center gap-1">
               <Gauge size={12} /> Daily Capacity (Parcels)
@@ -331,7 +331,7 @@ function EditHubModal({
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
           <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>

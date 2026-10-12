@@ -1469,7 +1469,7 @@ export default function ManifestSection() {
       {manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet') && (
         <div
           id="uniex-dispatch-manifest-sheet"
-          className="bg-white text-black p-8 rounded-xl border border-gray-200 shadow-lg print:shadow-none print:border-none print:p-0 max-w-[1050px] mx-auto font-sans text-xs w-full"
+          className="bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 max-w-[1050px] mx-auto font-sans text-xs w-full"
         >
           {/* Header Grid */}
           <div className="flex items-start justify-between border-b-2 border-black pb-4 mb-4">
@@ -1477,10 +1477,10 @@ export default function ManifestSection() {
               <div className="text-2xl font-black tracking-tight text-blue-900 font-sans">
                 {companyName}
               </div>
-              <div className="text-[10px] text-gray-600 max-w-sm mt-1 leading-tight font-medium">
+              <div className="text-[10px] text-gray-600 dark:text-slate-400 max-w-sm mt-1 leading-tight font-medium">
                 {companyAddress}
               </div>
-              <div className="text-[10px] text-gray-700 mt-1 font-semibold">
+              <div className="text-[10px] text-gray-700 dark:text-slate-300 mt-1 font-semibold">
                 Tel: +91 98400 12345 / +91 44 2250 1234 • Email: ops@uniex.in
               </div>
             </div>
@@ -1492,8 +1492,8 @@ export default function ManifestSection() {
               <div className="mt-2 text-xs font-mono font-bold">
                 Manifest No: <span className="text-blue-900 font-extrabold">{manifestNo}</span>
               </div>
-              <div className="text-xs font-bold text-gray-700">Date: {manifestDate}</div>
-              <div className="text-xs font-bold text-gray-700">
+              <div className="text-xs font-bold text-gray-700 dark:text-slate-300">Date: {manifestDate}</div>
+              <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
                 Carrier: <span className="font-extrabold">{carrier === 'ALL' ? 'UNIVERSAL / CO-LOADER' : carrier}</span>
               </div>
             </div>
@@ -1502,7 +1502,7 @@ export default function ManifestSection() {
           {/* Consignments Sheet Table */}
           <table className="w-full border-collapse border border-black text-[10px] mb-4">
             <thead>
-              <tr className="bg-gray-100 text-black border-b border-black font-bold uppercase tracking-wider">
+              <tr className="bg-gray-100 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
                 <th className="border border-black p-1 text-center w-8">#</th>
                 <th className="border border-black p-1 text-left">Master AWB</th>
                 <th className="border border-black p-1 text-left">Consignee Name & Destination</th>
@@ -1518,23 +1518,23 @@ export default function ManifestSection() {
             <tbody>
               {selectedShipments.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="border border-black p-4 text-center text-gray-500 font-semibold">
+                  <td colSpan={10} className="border border-black p-4 text-center text-gray-500 dark:text-slate-400 font-semibold">
                     No shipments currently selected for this manifest batch. Toggle checkboxes in the grid above.
                   </td>
                 </tr>
               ) : (
                 selectedShipments.map((s, idx) => (
-                  <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50">
+                  <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50 dark:bg-white/5">
                     <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
                     <td className="border border-black p-1 font-mono font-bold text-blue-900">
                       <div>{s.awb}</div>
                       {s.carrier_awb && s.carrier_awb !== s.awb && (
-                        <div className="text-[9px] text-gray-600 font-mono">3PL: {s.carrier_awb}</div>
+                        <div className="text-[9px] text-gray-600 dark:text-slate-400 font-mono">3PL: {s.carrier_awb}</div>
                       )}
                     </td>
                     <td className="border border-black p-1">
                       <div className="font-bold">{s.consignee}</div>
-                      <div className="text-[9px] text-gray-600">{s.city} {s.postal_code}</div>
+                      <div className="text-[9px] text-gray-600 dark:text-slate-400">{s.city} {s.postal_code}</div>
                     </td>
                     <td className="border border-black p-1 text-center font-bold">{s.destination}</td>
                     <td className="border border-black p-1 font-medium">{s.service}</td>
@@ -1544,7 +1544,7 @@ export default function ManifestSection() {
                     <td className="border border-black p-1 text-right font-mono tabular-nums">
                       ₹{(s.amount || 0).toFixed(2)}
                     </td>
-                    <td className="border border-black p-1 text-center text-[9px] text-gray-400">
+                    <td className="border border-black p-1 text-center text-[9px] text-gray-400 dark:text-slate-500">
                       ____________
                     </td>
                   </tr>
@@ -1574,31 +1574,31 @@ export default function ManifestSection() {
           {/* Handover Declarations & Signatures */}
           <div className="mt-8 pt-4 border-t border-black grid grid-cols-2 gap-8 text-[11px]">
             <div>
-              <div className="font-bold text-gray-800 uppercase tracking-wider mb-1">
+              <div className="font-bold text-gray-800 dark:text-slate-200 uppercase tracking-wider mb-1">
                 Dispatching Logistics Hub Associate
               </div>
-              <p className="text-[10px] text-gray-600 mb-6">
+              <p className="text-[10px] text-gray-600 dark:text-slate-400 mb-6">
                 I hereby certify that the above mentioned consignments have been inspected, weighed, scale-verified, and handed over in secure condition.
               </p>
               <div className="border-t border-black w-48 pt-1 font-bold">
                 Authorized Signature
               </div>
-              <span className="text-[10px] text-gray-600">
+              <span className="text-[10px] text-gray-600 dark:text-slate-400">
                 UniEx Logistics Operations
               </span>
             </div>
 
             <div className="text-right">
-              <div className="font-bold text-gray-800 uppercase tracking-wider mb-1">
+              <div className="font-bold text-gray-800 dark:text-slate-200 uppercase tracking-wider mb-1">
                 Receiving Carrier / Co-Loader Agent
               </div>
-              <p className="text-[10px] text-gray-600 mb-6">
+              <p className="text-[10px] text-gray-600 dark:text-slate-400 mb-6">
                 Received the above mentioned {stats.count} shipment(s) totaling {stats.totalPcs} piece(s) and {stats.totalChargeableWeight.toFixed(2)} kg in intact, sound, and sealed condition.
               </p>
               <div className="border-t border-black w-48 ml-auto pt-1 font-bold">
                 Receiver Signature
               </div>
-              <span className="text-[10px] text-gray-600">
+              <span className="text-[10px] text-gray-600 dark:text-slate-400">
                 Carrier Sign / Stamp / Date
               </span>
             </div>

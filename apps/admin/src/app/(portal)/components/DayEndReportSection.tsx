@@ -545,7 +545,7 @@ export default function DayEndReportSection() {
                   </thead>
                   <tbody>
                     {expenses.map((exp, idx) => (
-                      <tr key={exp.id || idx} className="border-b border-gray-100">
+                      <tr key={exp.id || idx} className="border-b border-gray-100 dark:border-white/10">
                         <td className="p-2 text-center font-bold text-[var(--text-muted)]">{idx + 1}</td>
                         <td className="p-1">
                           <input
