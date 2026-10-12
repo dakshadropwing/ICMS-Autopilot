@@ -409,7 +409,7 @@ export default function InvoiceEditorPage() {
 
   if (loading) {
     return (
-      <div className="crm-smooth min-h-screen bg-gray-50 dark:bg-white/5 flex flex-col items-center justify-center text-gray-500 dark:text-slate-400 gap-4">
+      <div className="crm-smooth min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 flex flex-col items-center justify-center text-gray-500 dark:text-slate-400 gap-4">
         <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={32} />
         <p className="text-xs font-semibold tracking-wide text-gray-600 dark:text-slate-400">Loading Performa Invoice Editor...</p>
       </div>
@@ -418,7 +418,7 @@ export default function InvoiceEditorPage() {
 
   if (error || !invoice) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-white/5 p-8 flex flex-col items-center justify-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 p-8 flex flex-col items-center justify-center">
         <div className="bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-2xl p-8 max-w-lg w-full text-center space-y-4 shadow-sm">
           <AlertCircle className="mx-auto text-rose-500" size={44} />
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">Invoice Not Found</h2>
@@ -440,16 +440,16 @@ export default function InvoiceEditorPage() {
   const isDraft = !isConfirmed;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-white/5 text-gray-900 dark:text-white pb-20">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-900 dark:text-white pb-20">
       {/* Toast Notification */}
       {toastMessage && (
         <div 
           className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-lg border flex items-center gap-3 text-xs font-bold transition-all transform animate-in fade-in slide-in-from-bottom-5 ${
             toastMessage.type === 'success' 
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-300' 
+              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300' 
               : toastMessage.type === 'error'
-              ? 'bg-rose-50 text-rose-900 border-rose-300'
-              : 'bg-blue-50 text-blue-900 border-blue-300'
+              ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-900 border-rose-300'
+              : 'bg-blue-50 dark:bg-blue-500/15 text-blue-900 border-blue-300'
           }`}
         >
           {toastMessage.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />}
@@ -464,7 +464,7 @@ export default function InvoiceEditorPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/invoices"
-            className="p-2 rounded-xl border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-slate-400 hover:text-gray-900 transition-colors flex items-center gap-1.5 text-xs font-bold"
+            className="p-2 rounded-xl border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400 hover:text-gray-900 transition-colors flex items-center gap-1.5 text-xs font-bold"
           >
             <ArrowLeft size={15} />
             <span>Invoices</span>
@@ -477,8 +477,8 @@ export default function InvoiceEditorPage() {
               <span 
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   isConfirmed 
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                    ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-300' 
+                    : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 border border-amber-300'
                 }`}
               >
                 {isConfirmed ? <Lock size={12} /> : <Clock size={12} />}
@@ -495,7 +495,7 @@ export default function InvoiceEditorPage() {
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Autosave Pill */}
           {isDraft && (
-            <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
+            <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
               {saveStatus === 'saved' && (
                 <>
                   <Check size={13} className="text-emerald-600" />
@@ -529,7 +529,7 @@ export default function InvoiceEditorPage() {
               type="button"
               onClick={handleReopen}
               disabled={reopening}
-              className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {reopening ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
               Reopen for Edit
@@ -557,7 +557,7 @@ export default function InvoiceEditorPage() {
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
               isConfirmed
                 ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-white/5 shadow-xs'
+                : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 shadow-xs'
             }`}
             title={isDraft ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
           >
@@ -571,7 +571,7 @@ export default function InvoiceEditorPage() {
       <main className="max-w-6xl mx-auto mt-6 px-4 sm:px-6 space-y-6">
         {/* Dual Valuation Info Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-emerald-50/90 border border-emerald-300 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+          <div className="bg-emerald-50/90 dark:bg-emerald-500/20 border border-emerald-300 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 block">Customer Product Value</span>
               <p className="text-xs text-emerald-800 font-medium mt-0.5">Itemized goods valuation for customs performa declaration</p>
@@ -598,7 +598,7 @@ export default function InvoiceEditorPage() {
 
         {/* Validation errors banner */}
         {validationErrors.length > 0 && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+          <div className="p-4 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
             <div className="font-bold flex items-center gap-1.5 text-rose-900">
               <AlertTriangle size={15} /> Validation Required Before Confirmation:
             </div>
@@ -833,7 +833,7 @@ export default function InvoiceEditorPage() {
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus size={13} /> Add Item Row
               </button>
@@ -842,7 +842,7 @@ export default function InvoiceEditorPage() {
 
           <div className="overflow-x-auto border border-gray-200 dark:border-white/10 rounded-xl bg-[var(--bg-card)] shadow-xs">
             <table className="w-full text-xs text-left">
-              <thead className="bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
+              <thead className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
                 <tr>
                   <th className="p-2.5 w-10 text-center">#</th>
                   <th className="p-2.5 min-w-[220px]">Description</th>
@@ -860,7 +860,7 @@ export default function InvoiceEditorPage() {
                   const itemUnitVal = Number(it.unit_value ?? 0);
                   const lineTotal = itemQty * itemUnitVal;
                   return (
-                    <tr key={idx} className="hover:bg-gray-50/60 dark:bg-white/5">
+                    <tr key={idx} className="hover:bg-gray-50/60 dark:bg-gray-500/15 dark:bg-white/5">
                       <td className="p-2.5 text-center text-gray-400 dark:text-slate-500 font-mono">{idx + 1}</td>
                       <td className="p-2.5">
                         {isConfirmed ? (

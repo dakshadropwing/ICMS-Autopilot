@@ -66,7 +66,7 @@ const TONES = {
     tintBorder: 'border-sky-100 dark:border-sky-400/15',
   },
   indigo: {
-    badge: 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/30',
+    badge: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/30',
     solid: 'bg-indigo-500',
     text: 'text-indigo-700 dark:text-indigo-300',
     icon: 'bg-indigo-500 text-white',
@@ -74,7 +74,7 @@ const TONES = {
     tintBorder: 'border-indigo-100 dark:border-indigo-400/15',
   },
   amber: {
-    badge: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',
+    badge: 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',
     solid: 'bg-amber-500',
     text: 'text-amber-700 dark:text-amber-300',
     icon: 'bg-amber-500 text-white',
@@ -98,11 +98,11 @@ const TONES = {
     tintBorder: 'border-rose-100 dark:border-rose-400/15',
   },
   slate: {
-    badge: 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    badge: 'bg-slate-50 dark:bg-slate-500/15 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
     solid: 'bg-slate-400',
     text: 'text-slate-600 dark:text-slate-300',
     icon: 'bg-slate-500 text-white',
-    tint: 'bg-slate-50 dark:bg-white/5',
+    tint: 'bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5',
     tintBorder: 'border-slate-100 dark:border-white/10',
   },
 };
@@ -363,8 +363,8 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             <input
               className={cn(
                 'crm-input mt-1 w-full font-mono uppercase',
-                form.code && !isHubCodeComplete && 'border-amber-400 bg-amber-50/20',
-                isHubCodeComplete && 'border-emerald-500 bg-emerald-50/20 text-emerald-800 dark:text-emerald-300'
+                form.code && !isHubCodeComplete && 'border-amber-400 bg-amber-50/20 dark:bg-amber-500/10',
+                isHubCodeComplete && 'border-emerald-500 bg-emerald-50/20 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
               )}
               value={form.code ?? ''}
               onKeyDown={handleCodeKeyDown}
@@ -419,8 +419,8 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             <input
               className={cn(
                 'crm-input mt-1 w-full font-mono',
-                form.pincode && !isPincodeValid && 'border-amber-400 bg-amber-50/20',
-                isPincodeValid && 'border-emerald-500 bg-emerald-50/20 text-emerald-800 dark:text-emerald-300'
+                form.pincode && !isPincodeValid && 'border-amber-400 bg-amber-50/20 dark:bg-amber-500/10',
+                isPincodeValid && 'border-emerald-500 bg-emerald-50/20 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
               )}
               value={form.pincode ?? ''}
               maxLength={6}
@@ -1516,8 +1516,8 @@ export default function HubsPage() {
                         className={cn(
                           'p-1.5 rounded-lg border transition-colors',
                           hub.is_active
-                            ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-950/30'
-                            : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-900/40 dark:hover:bg-emerald-950/30'
+                            ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15 dark:border-rose-900/40 dark:hover:bg-rose-950/30'
+                            : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:bg-emerald-500/15 dark:border-emerald-900/40 dark:hover:bg-emerald-950/30'
                         )}
                         title={hub.is_active ? 'Deactivate Hub' : 'Activate Hub'}
                       >
@@ -1587,7 +1587,7 @@ export default function HubsPage() {
                     <tr
                       key={hub.id}
                       onClick={() => router.push(`/hubs/${hub.id}`)}
-                      className="hover:bg-slate-50 dark:hover:bg-white/[0.03] cursor-pointer transition-colors group"
+                      className="hover:bg-slate-50 dark:bg-slate-500/15 dark:hover:bg-white/[0.03] cursor-pointer transition-colors group"
                     >
                       <td className="py-3.5 px-4.5">
                         <div className="font-bold text-[14px] text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">

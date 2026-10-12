@@ -66,8 +66,8 @@ export default function ShiftToggle() {
       onClick={toggle}
       className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
         onShift
-          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-          : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-white/10 hover:bg-gray-200'
+          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-500/15'
+          : 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-white/10 hover:bg-gray-200'
       }`}
       title={onShift ? 'End your shift' : 'Start your shift'}
     >

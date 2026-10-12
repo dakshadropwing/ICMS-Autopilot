@@ -422,7 +422,7 @@ export default function PodSheet({
           </div>
 
           {error && (
-            <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+            <div className="px-4 py-3 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
               {error}
             </div>
           )}
@@ -433,7 +433,7 @@ export default function PodSheet({
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+            className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 hover:bg-gray-200 disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>

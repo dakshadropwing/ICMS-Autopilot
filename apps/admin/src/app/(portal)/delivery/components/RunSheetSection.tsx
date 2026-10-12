@@ -61,7 +61,7 @@ function StatusPill({ status }: { status: string }) {
       ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-muted)]'
       : status === 'picked_up'
       ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-muted)]'
-      : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-white/10';
+      : 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-white/10';
   return (
     <span
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[9px] uppercase tracking-widest font-bold border ${tone}`}
@@ -80,8 +80,8 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-gray-200 dark:border-white/10 hover:border-gray-400 active:bg-gray-50 dark:bg-white/5'
-            : 'bg-gray-50 dark:bg-white/5 text-gray-300 dark:text-slate-600 border-gray-100 dark:border-white/10 pointer-events-none'
+            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border-gray-200 dark:border-white/10 hover:border-gray-400 active:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5'
+            : 'bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-300 dark:text-slate-600 border-gray-100 dark:border-white/10 pointer-events-none'
         }`}
       >
         <Phone size={13} /> Call
@@ -93,8 +93,8 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         aria-disabled={!phone}
         className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition-colors ${
           phone
-            ? 'bg-[var(--bg-card)] text-[#25D366] border-gray-200 dark:border-white/10 hover:border-[#25D366] active:bg-gray-50 dark:bg-white/5'
-            : 'bg-gray-50 dark:bg-white/5 text-gray-300 dark:text-slate-600 border-gray-100 dark:border-white/10 pointer-events-none'
+            ? 'bg-[var(--bg-card)] text-[#25D366] border-gray-200 dark:border-white/10 hover:border-[#25D366] active:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5'
+            : 'bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-300 dark:text-slate-600 border-gray-100 dark:border-white/10 pointer-events-none'
         }`}
       >
         <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden>
@@ -107,7 +107,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         href={mapsHref(job)}
         target="_blank"
         rel="noopener noreferrer"
-        className="premium-bezel flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-[var(--brand-hover)] hover:border-[var(--brand-muted)] active:bg-gray-50 dark:bg-white/5 transition-colors"
+        className="premium-bezel flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-[var(--brand-hover)] hover:border-[var(--brand-muted)] active:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 transition-colors"
       >
         <Navigation size={13} /> Maps
       </a>
@@ -148,7 +148,7 @@ function JobCard({
               </span>
               <StatusPill status={job.status} />
               {job.is_pickup_otp_verified && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 border border-emerald-200">
                   <CheckCircle2 size={10} /> Handover OK
                 </span>
               )}
@@ -187,16 +187,16 @@ function JobCard({
         {/* Meta chips */}
         <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
           {slotLabel(job.pickup_slot) && (
-            <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
+            <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
               {slotLabel(job.pickup_slot)}
             </span>
           )}
           {job.pickup_date && (
-            <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
+            <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
               {job.pickup_date}
             </span>
           )}
-          <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
+          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 rounded-md text-[10px] font-bold text-gray-600 dark:text-slate-400">
             {(job.chargeable_weight ?? job.actual_weight ?? 0).toFixed(2)} kg
           </span>
           {job.ndr_attempts > 0 && (

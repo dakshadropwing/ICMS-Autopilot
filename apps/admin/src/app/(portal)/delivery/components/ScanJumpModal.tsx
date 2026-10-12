@@ -129,7 +129,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
             </div>
             <button
               onClick={() => { stopScan(); onClose(); }}
-              className="w-9 h-9 rounded-full bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-slate-400 hover:text-gray-800 flex items-center justify-center transition-colors"
+              className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-500 dark:text-slate-400 hover:text-gray-800 flex items-center justify-center transition-colors"
             >
               <X size={16} />
             </button>
@@ -183,7 +183,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
             </div>
 
             {error && (
-              <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+              <div className="p-2.5 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
                 <ShieldAlert size={14} className="mt-0.5 flex-shrink-0" />
                 <span>{error}</span>
               </div>

@@ -103,13 +103,13 @@ export default function DashboardSection() {
   );
 
   if (error) return (
-    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 max-w-2xl mx-auto mt-12 animate-in">
+    <div className="bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-2xl p-5 max-w-2xl mx-auto mt-12 animate-in">
       <div className="text-red-600 flex items-center space-x-2 font-bold">
         <AlertCircle size={20} /><span>{error}</span>
       </div>
       <button
         onClick={fetchDashboardData}
-        className="mt-4 btn-outline text-red-700 border-red-200 hover:bg-red-100"
+        className="mt-4 btn-outline text-red-700 border-red-200 hover:bg-red-100 dark:bg-red-500/15"
       >
         <RefreshCw size={14} /> Retry
       </button>

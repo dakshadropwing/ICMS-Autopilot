@@ -157,11 +157,11 @@ export default function SearchableCountrySelect({
         onKeyDown={handleKeyDown}
         className={`w-full px-3 py-2 bg-[var(--bg-card)] border rounded-xl text-left flex items-center justify-between transition-all duration-150 shadow-2xs cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] ${
           error
-            ? 'border-red-300 bg-red-50/30'
+            ? 'border-red-300 bg-red-50/30 dark:bg-red-500/10'
             : isOpen
             ? 'border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/20'
             : 'border-gray-200 dark:border-white/10 hover:border-gray-300'
-        } ${disabled ? 'opacity-50 cursor-not-allowed bg-gray-50 dark:bg-white/5' : ''}`}
+        } ${disabled ? 'opacity-50 cursor-not-allowed bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5' : ''}`}
       >
         <div className="flex items-center gap-2 truncate min-w-0 pr-2">
           {value ? (
@@ -171,7 +171,7 @@ export default function SearchableCountrySelect({
                 {canonical ? canonical.name : value}
               </span>
               {canonical && (
-                <span className="px-1.5 py-0.2 bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-slate-400 rounded text-[10px] font-mono font-bold flex-shrink-0">
+                <span className="px-1.5 py-0.2 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-slate-400 rounded text-[10px] font-mono font-bold flex-shrink-0">
                   {canonical.code}
                 </span>
               )}
@@ -193,7 +193,7 @@ export default function SearchableCountrySelect({
                 e.stopPropagation();
                 onChange('', null);
               }}
-              className="p-0.5 rounded hover:bg-gray-100 dark:bg-white/10 hover:text-gray-600 dark:text-slate-400 cursor-pointer"
+              className="p-0.5 rounded hover:bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 hover:text-gray-600 dark:text-slate-400 cursor-pointer"
               title="Clear selection"
             >
               <X size={13} />
@@ -210,7 +210,7 @@ export default function SearchableCountrySelect({
       {isOpen && (
         <div className="premium-bezel absolute left-0 right-0 top-full mt-1.5 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           {/* Search Box */}
-          <div className="p-2 border-b border-gray-100 dark:border-white/10 bg-gray-50/80 dark:bg-white/5">
+          <div className="p-2 border-b border-gray-100 dark:border-white/10 bg-gray-50/80 dark:bg-gray-500/20 dark:bg-white/5">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-2.5 text-gray-400 dark:text-slate-500" />
               <input
@@ -230,7 +230,7 @@ export default function SearchableCountrySelect({
 
           {/* Popular Shortcuts */}
           {showPopularShortcuts && !search && (
-            <div className="p-2 bg-emerald-50/40 border-b border-gray-100 dark:border-white/10">
+            <div className="p-2 bg-emerald-50/40 dark:bg-emerald-500/15 border-b border-gray-100 dark:border-white/10">
               <div className="text-[10px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
                 <span>Top Trade Lanes</span>
               </div>
@@ -245,7 +245,7 @@ export default function SearchableCountrySelect({
                       className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
                         isSelected
                           ? 'bg-[var(--brand-primary)] text-white shadow-2xs'
-                          : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:bg-white/10'
+                          : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10'
                       }`}
                     >
                       <span>{c.flag}</span>
@@ -274,10 +274,10 @@ export default function SearchableCountrySelect({
                     onMouseEnter={() => setHighlightIndex(idx)}
                     className={`w-full px-3.5 py-2 text-left flex items-center justify-between transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-emerald-50 text-emerald-900 font-bold'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 font-bold'
                         : isHighlighted
-                        ? 'bg-gray-50 dark:bg-white/5 text-gray-900 dark:text-white'
-                        : 'hover:bg-gray-50/80 dark:bg-white/5 text-gray-700 dark:text-slate-300'
+                        ? 'bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-900 dark:text-white'
+                        : 'hover:bg-gray-50/80 dark:bg-gray-500/20 dark:bg-white/5 text-gray-700 dark:text-slate-300'
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate pr-2">
@@ -287,7 +287,7 @@ export default function SearchableCountrySelect({
                         ({c.code})
                       </span>
                       {c.popular && (
-                        <span className="px-1 py-0.2 bg-emerald-100 text-emerald-800 rounded text-[9px] font-bold">
+                        <span className="px-1 py-0.2 bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 rounded text-[9px] font-bold">
                           Popular
                         </span>
                       )}

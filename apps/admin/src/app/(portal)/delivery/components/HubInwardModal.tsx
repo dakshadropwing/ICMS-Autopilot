@@ -125,7 +125,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-white/10 bg-[var(--bg-card)] flex-shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 flex items-center justify-center border border-emerald-100">
                 <Warehouse size={20} />
               </div>
               <div>
@@ -135,7 +135,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
             </div>
             <button
               onClick={onClose}
-              className="w-9 h-9 rounded-full hover:bg-gray-100 dark:bg-white/10 text-gray-400 hover:text-gray-700 dark:text-slate-300 flex items-center justify-center transition-colors"
+              className="w-9 h-9 rounded-full hover:bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-400 hover:text-gray-700 dark:text-slate-300 flex items-center justify-center transition-colors"
             >
               <X size={18} />
             </button>
@@ -144,7 +144,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
           {/* Content Form */}
           <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
             {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-start gap-2">
+              <div className="p-3 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-start gap-2">
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -176,11 +176,11 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   </h4>
                 </div>
                 {hasPickupPhotos ? (
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 px-2.5 py-0.5 rounded-full">
                     Photos Submitted
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-100 dark:bg-amber-500/15 text-amber-800 px-2.5 py-0.5 rounded-full">
                     No Pickup Photos
                   </span>
                 )}
@@ -200,7 +200,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                       {job.package_photo_url ? (
                         <div
                           onClick={() => setPreviewingPhoto({ url: job.package_photo_url!, title: 'Pickup Executive Parcel Photo' })}
-                          className="group relative rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 aspect-video cursor-pointer hover:border-emerald-500 transition-colors"
+                          className="group relative rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 aspect-video cursor-pointer hover:border-emerald-500 transition-colors"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -213,7 +213,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                           </div>
                         </div>
                       ) : (
-                        <div className="rounded-xl border border-dashed border-gray-200 dark:border-white/10 p-4 text-center text-[11px] text-gray-400 dark:text-slate-500 bg-gray-50 dark:bg-white/5">
+                        <div className="rounded-xl border border-dashed border-gray-200 dark:border-white/10 p-4 text-center text-[11px] text-gray-400 dark:text-slate-500 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                           No parcel photo recorded
                         </div>
                       )}
@@ -227,7 +227,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                       {job.scale_photo_url ? (
                         <div
                           onClick={() => setPreviewingPhoto({ url: job.scale_photo_url!, title: 'Pickup Executive Scale Reading' })}
-                          className="group relative rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 aspect-video cursor-pointer hover:border-emerald-500 transition-colors"
+                          className="group relative rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 aspect-video cursor-pointer hover:border-emerald-500 transition-colors"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -240,7 +240,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                           </div>
                         </div>
                       ) : (
-                        <div className="rounded-xl border border-dashed border-gray-200 dark:border-white/10 p-4 text-center text-[11px] text-gray-400 dark:text-slate-500 bg-gray-50 dark:bg-white/5">
+                        <div className="rounded-xl border border-dashed border-gray-200 dark:border-white/10 p-4 text-center text-[11px] text-gray-400 dark:text-slate-500 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                           No scale photo recorded
                         </div>
                       )}
@@ -255,7 +255,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   )}
 
                   {/* Verification Checkbox */}
-                  <label className="mt-3 flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200 cursor-pointer">
+                  <label className="mt-3 flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-500/15 border border-emerald-200 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={photosVerified}
@@ -268,7 +268,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   </label>
                 </div>
               ) : (
-                <div className="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200">
+                <div className="text-xs text-amber-800 bg-amber-50 dark:bg-amber-500/15 p-3 rounded-xl border border-amber-200">
                   The pickup executive did not submit doorstep evidence photos for this job. Inspect parcel carefully and capture the handover photo below.
                 </div>
               )}
@@ -284,7 +284,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   </h4>
                 </div>
                 {handoverPreview && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
                     <CheckCircle2 size={10} /> Attached
                   </span>
                 )}
@@ -295,7 +295,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
               </p>
 
               {handoverPreview ? (
-                <div className="relative rounded-2xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 aspect-video flex items-center justify-center">
+                <div className="relative rounded-2xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 aspect-video flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={handoverPreview} alt="Hub Handover Evidence" className="w-full h-full object-cover" />
                   <div className="absolute top-2 right-2 flex items-center gap-1.5">
@@ -313,7 +313,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                   </div>
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-200 dark:border-white/10 hover:border-emerald-600 rounded-2xl cursor-pointer bg-gray-50/70 hover:bg-gray-50 dark:bg-white/5 transition-colors">
+                <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-200 dark:border-white/10 hover:border-emerald-600 rounded-2xl cursor-pointer bg-gray-50/70 dark:bg-gray-500/20 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 transition-colors">
                   <div className="w-10 h-10 rounded-full bg-[var(--bg-card)] shadow-xs flex items-center justify-center text-gray-500 dark:text-slate-400 mb-2">
                     <Camera size={20} />
                   </div>
@@ -360,7 +360,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
 
               {/* Weight Discrepancy Alert */}
               {isDiscrepancy ? (
-                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
+                <div className="p-2.5 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 flex items-start gap-2 animate-in fade-in duration-150">
                   <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
                   <div>
                     <strong>Weight Discrepancy:</strong> Measured weight is +{diffKg} kg heavier than booked. Extra freight invoice will be generated.
@@ -408,7 +408,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-3 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 text-gray-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-colors"
+                className="flex-1 py-3 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 hover:bg-gray-200 text-gray-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-colors"
               >
                 Cancel
               </button>

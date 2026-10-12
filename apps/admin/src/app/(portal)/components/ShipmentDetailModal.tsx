@@ -962,7 +962,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const getStatusBadgeColor = (st: string) => {
     switch (st?.toLowerCase()) {
       case 'delivered':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        return 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border-emerald-300';
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
@@ -980,9 +980,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
-        return 'bg-red-100 text-red-800 border-red-300';
+        return 'bg-red-100 dark:bg-red-500/15 text-red-800 border-red-300';
       default:
-        return 'bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-slate-200 border-gray-300 dark:border-white/15';
+        return 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-800 dark:text-slate-200 border-gray-300 dark:border-white/15';
     }
   };
 
@@ -1153,7 +1153,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               label: 'Performa Invoice', 
               icon: FileSpreadsheet,
               badge: invoice ? (invoice.status === 'confirmed' ? 'Confirmed' : 'Draft') : undefined,
-              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800' : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800'
             },
           ].map(t => {
             const Icon = t.icon;
@@ -1276,7 +1276,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                 {/* Receiver Card */}
                 <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
-                  shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50/10' : 'border-[var(--border-soft)]'
+                  shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50/10 dark:bg-amber-500/10' : 'border-[var(--border-soft)]'
                 }`}>
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
@@ -1321,7 +1321,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   {/* Pending Address Alert Banner */}
                   {shipment.receiver_address_pending && !showEditReceiver && (
-                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                    <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
                       <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
                       <div className="space-y-0.5">
                         <p className="font-extrabold text-amber-900">
@@ -1338,8 +1338,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {receiverMsg && (
                     <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
                       receiverMsg.type === 'success'
-                        ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                        : 'bg-red-50 text-red-900 border-red-300'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300'
+                        : 'bg-red-50 dark:bg-red-500/15 text-red-900 border-red-300'
                     }`}>
                       {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
                       <span>{receiverMsg.text}</span>
@@ -1631,7 +1631,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                 {/* Cancel confirmation panel */}
                 {pendingCancelConfirm && (
-                  <div className="border border-red-300 bg-red-50 rounded-xl p-4 space-y-3 animate-in slide-in-from-top-2 duration-150">
+                  <div className="border border-red-300 bg-red-50 dark:bg-red-500/15 rounded-xl p-4 space-y-3 animate-in slide-in-from-top-2 duration-150">
                     <div className="flex items-start gap-2.5">
                       <AlertTriangle size={18} className="text-red-600 shrink-0 mt-0.5" />
                       <div>
@@ -1650,7 +1650,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <button
                         type="button"
                         onClick={() => setPendingCancelConfirm(false)}
-                        className="px-4 py-2 border border-gray-300 dark:border-white/15 bg-white hover:bg-gray-50 dark:bg-white/5 text-gray-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                        className="px-4 py-2 border border-gray-300 dark:border-white/15 bg-white hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
                       >
                         Go Back
                       </button>
@@ -1677,7 +1677,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     </button>
                     <a
                       href={`tel:${shipment.sender_phone || shipment.customer_phone || ''}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-400 text-amber-700 hover:bg-amber-50 text-xs font-bold transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-400 text-amber-700 hover:bg-amber-50 dark:bg-amber-500/15 text-xs font-bold transition-all cursor-pointer"
                     >
                       <Phone size={13} />
                       Remind via Phone
@@ -1865,7 +1865,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div>
                       <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Payment Status</span>
                       <span className={`inline-block mt-0.5 px-3 py-1 rounded-full font-black text-xs uppercase tracking-wider ${
-                        shipment.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-amber-100 text-amber-900 border border-amber-300'
+                        shipment.payment_status === 'paid' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-900 border border-emerald-300' : 'bg-amber-100 dark:bg-amber-500/15 text-amber-900 border border-amber-300'
                       }`}>
                         {shipment.payment_status || 'PENDING'}
                       </span>
@@ -1920,7 +1920,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           isCur
                             ? 'border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-2 ring-[var(--brand-primary)]/40 shadow-xs'
                             : isDone
-                            ? 'border-emerald-200 bg-emerald-50/70 text-[var(--text-primary)] font-semibold'
+                            ? 'border-emerald-200 bg-emerald-50/70 dark:bg-emerald-500/20 text-[var(--text-primary)] font-semibold'
                             : 'border-[var(--border-soft)] bg-[var(--bg-card)] text-[var(--text-muted)] font-normal opacity-60'
                         }`}
                       >
@@ -2050,7 +2050,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && eventMsg && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold ${
-                  eventMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+                  eventMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200' : 'bg-red-50 dark:bg-red-500/15 text-red-800 border border-red-200'
                 }`}>
                   {eventMsg.text}
                 </div>
@@ -2102,7 +2102,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <button
                       type="button"
                       onClick={() => setShowAddEvent(false)}
-                      className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:bg-white/5 cursor-pointer"
+                      className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -2119,7 +2119,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {/* Timeline Items */}
               {(!shipment.tracking_events || shipment.tracking_events.length === 0) ? (
-                <div className="p-10 text-center bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-slate-400 font-medium">
+                <div className="p-10 text-center bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-slate-400 font-medium">
                   No tracking milestones ingested yet. Click above to record the first event.
                 </div>
               ) : (
@@ -2162,17 +2162,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                               rows={2}
                             />
                             <div className="flex gap-2 justify-end">
-                              <button type="button" onClick={() => setEditingTrackingId(null)} className="px-2 py-1 bg-gray-100 dark:bg-white/10 rounded text-xs">Cancel</button>
+                              <button type="button" onClick={() => setEditingTrackingId(null)} className="px-2 py-1 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 rounded text-xs">Cancel</button>
                               <button type="submit" className="px-2 py-1 bg-[var(--brand-primary)] text-white rounded text-xs font-bold">Save</button>
                             </div>
                           </form>
                         ) : (
                           <>
                             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                              <button onClick={() => startEditTracking(ev)} className="p-1.5 bg-gray-100 dark:bg-white/10 hover:bg-gray-200 rounded-md text-gray-600 dark:text-slate-400" title="Edit">
+                              <button onClick={() => startEditTracking(ev)} className="p-1.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 hover:bg-gray-200 rounded-md text-gray-600 dark:text-slate-400" title="Edit">
                                 <Edit2 size={13} />
                               </button>
-                              <button onClick={() => handleDeleteTracking(ev.id)} disabled={isDeletingTracking === ev.id} className="p-1.5 bg-red-50 hover:bg-red-100 rounded-md text-red-600 disabled:opacity-50" title="Delete">
+                              <button onClick={() => handleDeleteTracking(ev.id)} disabled={isDeletingTracking === ev.id} className="p-1.5 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:bg-red-500/15 rounded-md text-red-600 disabled:opacity-50" title="Delete">
                                 <Trash2 size={13} />
                               </button>
                             </div>
@@ -2212,10 +2212,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               {invoiceToast && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center justify-between shadow-sm ${
                   invoiceToast.type === 'success' 
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200' 
                     : invoiceToast.type === 'error'
-                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                    : 'bg-blue-50 text-blue-800 border border-blue-200'
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border border-rose-200'
+                    : 'bg-blue-50 dark:bg-blue-500/15 text-blue-800 border border-blue-200'
                 }`}>
                   <div className="flex items-center gap-2">
                     {invoiceToast.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600" />}
@@ -2233,7 +2233,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <span className="text-xs font-semibold">Loading performa invoice details...</span>
                 </div>
               ) : !invoice ? (
-                <div className="p-8 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-center space-y-3">
+                <div className="p-8 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-center space-y-3">
                   <p className="text-xs text-gray-500 dark:text-slate-400 font-medium">Unable to load performa invoice record.</p>
                   <button onClick={fetchInvoiceData} className="btn-primary text-xs">
                     <RefreshCw size={14} /> Retry
@@ -2249,8 +2249,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">#{invoice.invoice_number}</span>
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           invoice.status === 'confirmed' 
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-300' 
+                            : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 border border-amber-300'
                         }`}>
                           {invoice.status === 'confirmed' ? <Lock size={12} /> : <Clock size={12} />}
                           {invoice.status === 'confirmed' ? 'Confirmed & Locked' : 'Draft — Needs Review'}
@@ -2264,7 +2264,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {/* Autosave Pill */}
                       {invoice.status === 'draft' && (
-                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
                           {invoiceSaveStatus === 'saved' && <><Check size={13} className="text-emerald-600" /> <span>Saved</span></>}
                           {invoiceSaveStatus === 'saving' && <><RefreshCw size={13} className="text-amber-600 animate-spin" /> <span className="text-amber-700">Saving...</span></>}
                           {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600 dark:text-slate-400">Unsaved</span></>}
@@ -2278,7 +2278,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           type="button"
                           onClick={handleReopenInvoice}
                           disabled={reopeningInvoice}
-                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           {reopeningInvoice ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
                           Reopen for Edit
@@ -2306,7 +2306,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
                           invoice.status === 'confirmed'
                             ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                            : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-white/5 shadow-xs'
+                            : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 shadow-xs'
                         }`}
                         title={invoice.status === 'draft' ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
                       >
@@ -2319,7 +2319,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         href={`/invoices/${shipment.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:text-gray-900 hover:bg-gray-50 dark:bg-white/5 text-xs flex items-center gap-1"
+                        className="p-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:text-gray-900 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-xs flex items-center gap-1"
                         title="Open in dedicated fullpage editor"
                       >
                         <ExternalLink size={14} />
@@ -2329,7 +2329,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   {/* Validation errors banner */}
                   {invoiceValidationErrors.length > 0 && (
-                    <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+                    <div className="p-4 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
                       <div className="font-bold flex items-center gap-1.5 text-rose-900">
                         <AlertTriangle size={15} /> Validation Required Before Confirmation:
                       </div>
@@ -2564,7 +2564,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <button
                           type="button"
                           onClick={handleInvoiceAddItem}
-                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <Plus size={13} /> Add Item Row
                         </button>
@@ -2573,7 +2573,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                     <div className="overflow-x-auto border border-gray-200 dark:border-white/10 rounded-xl bg-[var(--bg-card)] shadow-xs">
                       <table className="w-full text-xs text-left">
-                        <thead className="bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
+                        <thead className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
                           <tr>
                             <th className="p-2.5 w-10 text-center">#</th>
                             <th className="p-2.5 min-w-[200px]">Description</th>
@@ -2591,7 +2591,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             const itemUnitVal = Number(it.unit_value ?? 0);
                             const lineTotal = itemQty * itemUnitVal;
                             return (
-                              <tr key={idx} className="hover:bg-gray-50/60 dark:bg-white/5">
+                              <tr key={idx} className="hover:bg-gray-50/60 dark:bg-gray-500/15 dark:bg-white/5">
                                 <td className="p-2.5 text-center text-gray-400 dark:text-slate-500 font-mono">{idx + 1}</td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
@@ -2680,7 +2680,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     </div>
 
                     {/* Summary Bar */}
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 p-4 rounded-xl">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 p-4 rounded-xl">
                       <div className="text-xs text-gray-600 dark:text-slate-400">
                         <span className="font-bold text-gray-700 dark:text-slate-300 block">Amount in Words:</span>
                         <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
@@ -2695,7 +2695,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   </div>
 
                   {/* Declaration block */}
-                  <div className="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-4 space-y-1.5">
+                  <div className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-4 space-y-1.5">
                     <label className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider block">Customs Declaration Statement</label>
                     {invoice.status === 'confirmed' ? (
                       <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed italic">{invoice.declaration_text}</p>

@@ -1135,7 +1135,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
               <Button
                 variant="outline"
                 onClick={handleClearFilters}
-                className="text-xs py-1.5 gap-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                className="text-xs py-1.5 gap-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/30"
               >
                 Reset ({activeFilterCount})
               </Button>

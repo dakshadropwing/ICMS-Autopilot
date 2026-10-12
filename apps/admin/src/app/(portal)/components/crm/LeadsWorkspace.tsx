@@ -642,7 +642,7 @@ export function LeadsWorkspace(props: LeadsWorkspaceProps) {
                         <button
                           type="button"
                           aria-label={`Delete ${lead.full_name}`}
-                          className="rounded-md p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                          className="rounded-md p-1.5 text-red-600 hover:bg-red-50 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/10"
                           onClick={() => props.onDelete(lead)}
                         >
                           <Trash2 size={14} aria-hidden="true" />

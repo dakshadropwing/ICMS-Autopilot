@@ -646,7 +646,7 @@ export default function LiveSupportPage() {
                     variant="outline"
                     onClick={() => changeStatus('open')}
                     disabled={updatingStatus}
-                    className="btn-compact h-7 px-2.5 text-[10px] font-semibold gap-1 cursor-pointer shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50"
+                    className="btn-compact h-7 px-2.5 text-[10px] font-semibold gap-1 cursor-pointer shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50 dark:bg-amber-500/15"
                   >
                     <RotateCcw size={11} /> Re-open
                   </Button>

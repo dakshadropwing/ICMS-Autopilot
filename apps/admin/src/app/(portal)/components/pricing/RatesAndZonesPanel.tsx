@@ -1184,7 +1184,7 @@ export default function RatesAndZonesPanel({
                                 }}
                                 onBlur={handleZoneCommit}
                                 className={`px-2 py-1 text-xs font-mono font-bold rounded border ${
-                                  editingZoneRow.error ? 'border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white'
+                                  editingZoneRow.error ? 'border-rose-500 bg-rose-50 dark:bg-rose-500/15 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white'
                                 } outline-none shadow-xs`}
                               />
                               {editingZoneRow.error && (
@@ -1195,7 +1195,7 @@ export default function RatesAndZonesPanel({
                             <button
                               type="button"
                               onClick={() => setEditingZoneRow({ id: `zone-${z.id}`, type: 'zone', recordId: z.id, value: z.zone, error: null })}
-                              className="font-mono text-emerald-950 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/60 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700/50 font-black text-xs sm:text-[13px] text-left transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                              className="font-mono text-emerald-950 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/90 dark:bg-emerald-500/20 dark:hover:bg-emerald-900/60 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700/50 font-black text-xs sm:text-[13px] text-left transition-colors cursor-pointer inline-flex items-center gap-1.5"
                               title="Click to edit zone"
                             >
                               <span>{z.zone}</span>
@@ -1341,7 +1341,7 @@ export default function RatesAndZonesPanel({
                             </button>
                             <button
                               onClick={() => setDeletingZoneId(z.id)}
-                              className="p-1.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
+                              className="p-1.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
                               title="Delete Mapping"
                             >
                               <Trash2 size={13} />
@@ -1405,7 +1405,7 @@ export default function RatesAndZonesPanel({
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(s.id)}
-                                className="p-0.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-100/60 dark:hover:bg-[var(--bg-card)]/10 rounded transition-colors cursor-pointer"
+                                className="p-0.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-100/60 dark:bg-emerald-500/15 dark:hover:bg-[var(--bg-card)]/10 rounded transition-colors cursor-pointer"
                                 title={isExpanded ? 'Collapse slab details' : 'Expand slab details'}
                               >
                                 {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -1424,7 +1424,7 @@ export default function RatesAndZonesPanel({
                                     }}
                                     onBlur={handleZoneCommit}
                                     className={`px-2 py-0.5 text-xs font-mono font-bold rounded border ${
-                                      editingZoneRow.error ? 'border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white'
+                                      editingZoneRow.error ? 'border-rose-500 bg-rose-50 dark:bg-rose-500/15 text-rose-900 ring-1 ring-rose-400' : 'border-emerald-500 bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--text-primary)] dark:text-white'
                                     } outline-none shadow-xs`}
                                   />
                                   {editingZoneRow.error && (
@@ -1435,7 +1435,7 @@ export default function RatesAndZonesPanel({
                                 <button
                                   type="button"
                                   onClick={() => setEditingZoneRow({ id: `slab-${s.id}`, type: 'slab', recordId: s.id, value: s.zone, error: null })}
-                                  className="font-mono text-emerald-950 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/60 px-2.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-700/50 font-black text-xs sm:text-[13px] text-left transition-colors cursor-pointer"
+                                  className="font-mono text-emerald-950 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/90 dark:bg-emerald-500/20 dark:hover:bg-emerald-900/60 px-2.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-700/50 font-black text-xs sm:text-[13px] text-left transition-colors cursor-pointer"
                                   title="Click to edit zone"
                                 >
                                   {s.zone}
@@ -1493,10 +1493,10 @@ export default function RatesAndZonesPanel({
                                 onClick={() => setEditingBasisSlabId(s.id)}
                                 className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase transition-transform hover:scale-105 cursor-pointer border ${
                                   s.rate_basis === 'PER_KG'
-                                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/40 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/40 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-900/40'
                                     : s.rate_basis === 'FLAT'
-                                    ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/40 hover:bg-sky-100 dark:hover:bg-sky-900/40'
-                                    : 'bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800/40 hover:bg-purple-100 dark:hover:bg-purple-900/40'
+                                    ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/40 hover:bg-sky-100 dark:bg-sky-500/15 dark:hover:bg-sky-900/40'
+                                    : 'bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800/40 hover:bg-purple-100 dark:bg-purple-500/15 dark:hover:bg-purple-900/40'
                                 }`}
                                 title="Click to change rate basis"
                               >
@@ -1554,7 +1554,7 @@ export default function RatesAndZonesPanel({
                               </button>
                               <button
                                 onClick={() => setDeletingSlabId(s.id)}
-                                className="p-1.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
+                                className="p-1.5 text-[var(--text-muted)] dark:text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 rounded-lg cursor-pointer transition-all"
                                 title="Delete Slab"
                               >
                                 <Trash2 size={13} />
@@ -1785,7 +1785,7 @@ export default function RatesAndZonesPanel({
                                   <button
                                     type="button"
                                     onClick={() => openEditForSlab(s)}
-                                    className="self-stretch px-3.5 py-2 text-xs font-bold border border-emerald-600/30 text-emerald-800 bg-emerald-50/90 hover:bg-emerald-100 hover:border-emerald-600 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-2xs"
+                                    className="self-stretch px-3.5 py-2 text-xs font-bold border border-emerald-600/30 text-emerald-800 bg-emerald-50/90 dark:bg-emerald-500/20 hover:bg-emerald-100 dark:bg-emerald-500/15 hover:border-emerald-600 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-2xs"
                                     title="Edit and update full slab configuration"
                                   >
                                     <Pencil size={12} />

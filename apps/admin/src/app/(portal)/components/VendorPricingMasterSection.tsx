@@ -411,7 +411,7 @@ export default function VendorPricingMasterSection({
       </header>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
+        <div className="bg-rose-50 dark:bg-rose-500/15 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
           <AlertTriangle size={16} />
           <span>{error}</span>
           <button onClick={() => setError(null)} className="ml-auto text-current opacity-60 hover:opacity-100 font-bold">×</button>
@@ -539,7 +539,7 @@ export default function VendorPricingMasterSection({
 
                 <button
                   onClick={() => setShowDeleteVendorModal(true)}
-                  className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                  className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15 rounded-lg transition-all cursor-pointer flex items-center gap-1"
                 >
                   <Trash2 size={12} />
                   <span>Delete</span>
@@ -1038,7 +1038,7 @@ export default function VendorPricingMasterSection({
 
             <div
               onClick={() => document.getElementById('modal-rate-file-input')?.click()}
-              className="border-2 border-dashed border-[var(--border-strong)] hover:border-emerald-600 rounded-xl p-6 text-center cursor-pointer bg-[var(--bg-surface)] hover:bg-emerald-50/20 transition-all"
+              className="border-2 border-dashed border-[var(--border-strong)] hover:border-emerald-600 rounded-xl p-6 text-center cursor-pointer bg-[var(--bg-surface)] hover:bg-emerald-50/20 dark:bg-emerald-500/10 transition-all"
             >
               <input
                 id="modal-rate-file-input"
@@ -1068,14 +1068,14 @@ export default function VendorPricingMasterSection({
             </div>
 
             {uploadModalError && (
-              <div className="p-3 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl font-medium flex items-center gap-2">
+              <div className="p-3 bg-rose-50 dark:bg-rose-500/15 text-rose-800 border border-rose-200 rounded-xl font-medium flex items-center gap-2">
                 <AlertTriangle size={14} className="shrink-0 text-rose-600" />
                 <span>{uploadModalError}</span>
               </div>
             )}
 
             {uploadModalResult && (
-              <div className="p-3.5 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl space-y-1">
+              <div className="p-3.5 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border border-emerald-200 rounded-xl space-y-1">
                 <div className="font-bold flex items-center gap-1.5">
                   <CheckCircle2 size={15} className="text-emerald-700" />
                   <span>{uploadModalResult.dry_run ? 'Dry Run Successful (0 DB writes)' : 'Import Committed Successfully!'}</span>

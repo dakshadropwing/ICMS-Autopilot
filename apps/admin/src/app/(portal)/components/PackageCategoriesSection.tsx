@@ -119,24 +119,24 @@ export default function PackageCategoriesSection() {
                   <td className="px-6 py-4 text-gray-600 dark:text-slate-400">{cat.description}</td>
                   <td className="px-6 py-4">
                     <div className="flex flex-wrap gap-2">
-                      {cat.is_med && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">MEDICINE</span>}
-                      {cat.is_elec && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">ELECTRONICS</span>}
+                      {cat.is_med && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-500/15 text-rose-700">MEDICINE</span>}
+                      {cat.is_elec && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-500/15 text-amber-700">ELECTRONICS</span>}
                       {!cat.is_med && !cat.is_elec && <span className="text-gray-400 dark:text-slate-500 text-xs">Standard</span>}
                     </div>
                   </td>
                   <td className="px-6 py-4">
                     {cat.is_active ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200/60">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-500/15 px-2 py-1 rounded-full border border-emerald-200/60">
                         <CheckCircle2 size={12} /> Active
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-white/5 px-2 py-1 rounded-full border border-gray-200 dark:border-white/10">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 px-2 py-1 rounded-full border border-gray-200 dark:border-white/10">
                         <AlertCircle size={12} /> Inactive
                       </span>
                     )}
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button onClick={() => handleOpenModal(cat)} className="text-gray-400 dark:text-slate-500 hover:text-[var(--brand-primary)] p-1.5 rounded-md hover:bg-blue-50 transition-colors">
+                    <button onClick={() => handleOpenModal(cat)} className="text-gray-400 dark:text-slate-500 hover:text-[var(--brand-primary)] p-1.5 rounded-md hover:bg-blue-50 dark:bg-blue-500/15 transition-colors">
                       <Edit2 size={16} />
                     </button>
                   </td>

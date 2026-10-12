@@ -112,7 +112,7 @@ function FuelGstMarginSubpanel({
   return (
     <form onSubmit={handleSave} className="crm-smooth space-y-4">
       {/* Inline Explanatory Note */}
-      <div className="bg-emerald-50/60 border border-[var(--brand-hover)] text-[var(--brand-hover)] rounded-xl p-3.5 text-xs flex items-center justify-between gap-3">
+      <div className="bg-emerald-50/60 dark:bg-emerald-500/15 border border-[var(--brand-hover)] text-[var(--brand-hover)] rounded-xl p-3.5 text-xs flex items-center justify-between gap-3">
         <div>
           <span className="font-bold">Vendor Override Status:</span>{' '}
           {draft.margin_percentage != null && draft.margin_percentage > 0 ? (
@@ -141,7 +141,7 @@ function FuelGstMarginSubpanel({
 
       {msg && (
         <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
+          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
         }`}>
           {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
           <span>{msg.text}</span>
@@ -380,7 +380,7 @@ function GlobalDefaultsSubpanel({
 
       {msg && (
         <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
+          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
         }`}>
           {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
           <span>{msg.text}</span>
@@ -730,7 +730,7 @@ function CountryLaneOverridesSubpanel({
     <div className="space-y-6">
       {msg && (
         <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
+          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
         }`}>
           {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
           <span>{msg.text}</span>
@@ -849,7 +849,7 @@ function CountryLaneOverridesSubpanel({
                     <td className="px-3 py-2 font-mono border-2 border-[var(--border-strong)]">₹{co.documents_base_rate}</td>
                     <td className="px-3 py-2 text-[var(--text-muted)] border-2 border-[var(--border-strong)]">{co.estimated_days}</td>
                     <td className="px-3 py-2 border-2 border-[var(--border-strong)]">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${co.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${co.is_active ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800' : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'}`}>
                         {co.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
@@ -1261,7 +1261,7 @@ function CustomerRulesSubpanel({
                   <td className="px-4 py-3 text-right">
                     <button
                       onClick={() => handleDelete(r.customer_id, r.id)}
-                      className="p-1.5 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer transition-colors"
+                      className="p-1.5 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer transition-colors"
                       title="Delete Rule"
                     >
                       <Trash2 size={13} />
@@ -1498,7 +1498,7 @@ function LegacyLanesSubpanel() {
   return (
     <div className="space-y-4">
       {/* Amber Legacy Disclaimer */}
-      <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-xs">
+      <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-xs">
         <span className="font-bold">Legacy Lane Data</span> — not courier-vendor-scoped. Kept for fallback rate calculation and historical reference while remaining clients migrate.
       </div>
 
@@ -1552,7 +1552,7 @@ function LegacyLanesSubpanel() {
                     <div className="font-bold text-[11px] text-[var(--text-secondary)] mb-1">Weight Slabs:</div>
                     <div className="flex flex-wrap gap-2">
                       {(laneSlabs[lane.code] || []).map((s) => (
-                        <span key={s.id} className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-100 font-mono text-[11px]">
+                        <span key={s.id} className="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border border-emerald-100 font-mono text-[11px]">
                           Up to {s.upto_weight_kg}kg → ₹{s.rate_per_kg}/kg
                         </span>
                       ))}
@@ -1620,7 +1620,7 @@ export default function PricingRulesPanel({
                   isActive
                     ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
                     : chip.scope === 'system'
-                    ? 'bg-amber-100 text-amber-800'
+                    ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800'
                     : 'bg-slate-200/80 text-[var(--text-secondary)] dark:bg-[var(--bg-card)]/10'
                 }`}
               >

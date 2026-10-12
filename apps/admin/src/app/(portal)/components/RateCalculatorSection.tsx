@@ -230,7 +230,7 @@ export default function RateCalculatorSection() {
       <div className="premium-bezel overflow-hidden">
         
         {/* Popular Destination Shortcuts */}
-        <div className="p-4 bg-emerald-50/50 border-b border-gray-200 dark:border-white/10">
+        <div className="p-4 bg-emerald-50/50 dark:bg-emerald-500/15 border-b border-gray-200 dark:border-white/10">
           <div className="text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
             <Globe size={13} className="text-[var(--brand-primary)]" /> Popular Trade Lanes (Click to Switch)
           </div>
@@ -245,7 +245,7 @@ export default function RateCalculatorSection() {
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                     isActive
                       ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                      : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:bg-white/10'
+                      : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10'
                   }`}
                 >
                   <span>{c.flag}</span>
@@ -278,7 +278,7 @@ export default function RateCalculatorSection() {
                   <span className="text-lg">{getCountryFlag(destinationCountry)}</span>
                   <span className="truncate">{destinationCountry || 'Select country...'}</span>
                   {canonicalCountry && (
-                    <span className="px-1.5 py-0.5 bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-slate-400 rounded text-[10px] font-mono font-bold">
+                    <span className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-slate-400 rounded text-[10px] font-mono font-bold">
                       {canonicalCountry.code}
                     </span>
                   )}
@@ -288,7 +288,7 @@ export default function RateCalculatorSection() {
 
               {countryDropdownOpen && (
                 <div className="premium-bezel absolute left-0 right-0 top-full mt-1.5 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                  <div className="p-2 border-b border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-white/5">
+                  <div className="p-2 border-b border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                     <div className="relative">
                       <Search size={14} className="absolute left-3 top-2.5 text-gray-400 dark:text-slate-500" />
                       <input
@@ -317,7 +317,7 @@ export default function RateCalculatorSection() {
                             type="button"
                             onClick={() => handleCountrySelect(c.name)}
                             className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between transition-colors cursor-pointer ${
-                              isSelected ? 'bg-emerald-50 text-emerald-900 font-bold' : 'hover:bg-gray-50 dark:bg-white/5 text-gray-700 dark:text-slate-300'
+                              isSelected ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 font-bold' : 'hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-700 dark:text-slate-300'
                             }`}
                           >
                             <div className="flex items-center gap-2">
@@ -358,7 +358,7 @@ export default function RateCalculatorSection() {
                     'e.g. 90210, M5V 2T6, etc.'
                   }
                   className={`w-full pl-9 pr-3.5 py-2.5 border-2 rounded-xl text-sm font-semibold text-gray-900 dark:text-white bg-[var(--bg-card)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 ${
-                    postalError ? 'border-red-300 focus:border-red-500 bg-red-50/20' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)]'
+                    postalError ? 'border-red-300 focus:border-red-500 bg-red-50/20 dark:bg-red-500/10' : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-primary)]'
                   }`}
                 />
               </div>
@@ -403,7 +403,7 @@ export default function RateCalculatorSection() {
 
             {resolvedZone?.is_matched && (
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
+                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800">
                   {resolvedZone.match_type?.replace('_', ' ') || 'COUNTRY'}
                 </span>
                 <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-[var(--brand-primary)] text-white shadow-2xs">
@@ -462,7 +462,7 @@ export default function RateCalculatorSection() {
           </div>
 
           {/* Box Dimensions & Surcharge Toggles */}
-          <div className="bg-gray-50/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-gray-50/80 dark:bg-gray-500/20 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             
             {/* Box Dimensions */}
             <div>
@@ -566,7 +566,7 @@ export default function RateCalculatorSection() {
         <div className="p-6 border-t border-slate-100 dark:border-white/10 bg-[var(--bg-surface)]/50">
           
           {error && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-bold flex items-center gap-2 mb-4">
+            <div className="p-4 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-xl text-red-700 text-xs font-bold flex items-center gap-2 mb-4">
               <AlertCircle size={16} className="shrink-0 text-red-500" />
               <span>{error}</span>
             </div>
@@ -607,7 +607,7 @@ export default function RateCalculatorSection() {
                                 {opt.courier_name}
                               </span>
                               {opt.carrier_code && (
-                                <span className="px-2 py-0.5 bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-slate-300 rounded text-[10px] font-black uppercase">
+                                <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-700 dark:text-slate-300 rounded text-[10px] font-black uppercase">
                                   {opt.carrier_code}
                                 </span>
                               )}
@@ -618,10 +618,10 @@ export default function RateCalculatorSection() {
                           </div>
 
                           <div className="flex flex-col items-end gap-1">
-                            <span className="px-2.5 py-0.5 bg-emerald-50 text-[var(--brand-hover)] border border-emerald-200 font-black rounded-md text-xs shadow-2xs">
+                            <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-500/15 text-[var(--brand-hover)] border border-emerald-200 font-black rounded-md text-xs shadow-2xs">
                               Zone {displayZone}
                             </span>
-                            <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-white/5 px-2 py-0.5 rounded border border-gray-100 dark:border-white/10">
+                            <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 px-2 py-0.5 rounded border border-gray-100 dark:border-white/10">
                               {matchDesc}
                             </span>
                           </div>

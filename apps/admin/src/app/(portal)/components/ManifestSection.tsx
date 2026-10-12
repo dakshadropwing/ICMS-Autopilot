@@ -485,7 +485,7 @@ export default function ManifestSection() {
                     type="button"
                     onClick={handleDownloadPdf}
                     disabled={downloadingPdf || selectedShipments.length === 0}
-                    className="crm-btn-secondary !text-blue-700 dark:!text-blue-300 !border-blue-300 dark:!border-blue-700 hover:!bg-blue-50 dark:hover:!bg-blue-950/40"
+                    className="crm-btn-secondary !text-blue-700 dark:!text-blue-300 !border-blue-300 dark:!border-blue-700 hover:!bg-blue-50 dark:bg-blue-500/15 dark:hover:!bg-blue-950/40"
                   >
                     <Download size={14} className={downloadingPdf ? 'animate-bounce' : ''} />
                     <span>Download PDF</span>
@@ -867,7 +867,7 @@ export default function ManifestSection() {
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="px-2.5 py-1 text-xs font-bold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-bold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:bg-blue-500/15 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
                 >
                   Select All ({shipments.length})
                 </button>
@@ -1213,7 +1213,7 @@ export default function ManifestSection() {
                                 type="button"
                                 onClick={() => handleDownloadHistoryPdf(m.id, m.manifest_no)}
                                 disabled={downloadingHistoryId === m.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:bg-blue-500/15 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer disabled:opacity-50"
                                 title="Re-download generated PDF"
                               >
                                 <FileDown size={12} className={downloadingHistoryId === m.id ? 'animate-bounce' : ''} />
@@ -1223,7 +1223,7 @@ export default function ManifestSection() {
                                 type="button"
                                 onClick={() => handleGenerateVendorBill(m)}
                                 disabled={generatingBillId === m.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer disabled:opacity-50"
                                 title="Generate or link Vendor Bill from this Manifest"
                               >
                                 {generatingBillId === m.id ? (
@@ -1502,7 +1502,7 @@ export default function ManifestSection() {
           {/* Consignments Sheet Table */}
           <table className="w-full border-collapse border border-black text-[10px] mb-4">
             <thead>
-              <tr className="bg-gray-100 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
+              <tr className="bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
                 <th className="border border-black p-1 text-center w-8">#</th>
                 <th className="border border-black p-1 text-left">Master AWB</th>
                 <th className="border border-black p-1 text-left">Consignee Name & Destination</th>
@@ -1524,7 +1524,7 @@ export default function ManifestSection() {
                 </tr>
               ) : (
                 selectedShipments.map((s, idx) => (
-                  <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50 dark:bg-white/5">
+                  <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                     <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
                     <td className="border border-black p-1 font-mono font-bold text-blue-900">
                       <div>{s.awb}</div>

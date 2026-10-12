@@ -1006,7 +1006,7 @@ export default function SettingsSection() {
                   {sessions.length > 1 && (
                     <button
                       onClick={handleRevokeAllOtherSessions}
-                      className="px-3 py-1.5 border border-rose-200 dark:border-rose-800/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                      className="px-3 py-1.5 border border-rose-200 dark:border-rose-800/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                     >
                       <LogOut size={13} /> Log Out Other Devices
                     </button>
@@ -1051,7 +1051,7 @@ export default function SettingsSection() {
                         {!sess.isCurrent && (
                           <button
                             onClick={() => handleRevokeSession(sess.id)}
-                            className="px-2.5 py-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/40 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                           >
                             Revoke
                           </button>
@@ -1582,7 +1582,7 @@ export default function SettingsSection() {
                         type="button"
                         variant="outline"
                         onClick={() => setShowRotateKeyModal(true)}
-                        className="btn-compact text-xs font-semibold h-10 px-3.5 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/40 hover:bg-rose-50"
+                        className="btn-compact text-xs font-semibold h-10 px-3.5 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/40 hover:bg-rose-50 dark:bg-rose-500/15"
                       >
                         Rotate Key
                       </Button>

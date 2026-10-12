@@ -38,12 +38,12 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
         </span>
         <div className="flex items-center gap-2">
           {conflictCount > 0 && (
-            <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-black flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/15 text-rose-800 text-[10px] font-black flex items-center gap-1">
               <AlertTriangle size={11} /> {conflictCount} Conflict{conflictCount > 1 ? 's' : ''} Detected
             </span>
           )}
           {crossCountryCount > 0 && (
-            <span className="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[10px] font-bold">
+            <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-500/15 text-sky-800 text-[10px] font-bold">
               {crossCountryCount} Cross-Country Safe
             </span>
           )}
@@ -67,30 +67,30 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
                 key={idx}
                 className={
                   row.status === 'DUPLICATE_CONFLICT'
-                    ? 'bg-rose-50 text-rose-950 font-medium'
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-950 font-medium'
                     : row.status === 'CROSS_COUNTRY_SAFE'
-                    ? 'bg-sky-50 text-sky-950'
+                    ? 'bg-sky-50 dark:bg-sky-500/15 text-sky-950'
                     : 'hover:bg-[var(--bg-surface)] text-[var(--text-primary)]'
                 }
               >
                 <td className="p-2.5 border-2 border-[var(--border-strong)]">
                   {row.status === 'VALID' && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 font-bold text-[10px]">
                       Valid
                     </span>
                   )}
                   {row.status === 'CROSS_COUNTRY_SAFE' && (
-                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/15 text-sky-800 font-bold text-[10px]">
                       Cross-Country Safe
                     </span>
                   )}
                   {row.status === 'DUPLICATE_CONFLICT' && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px] flex items-center gap-1 w-fit">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-800 font-bold text-[10px] flex items-center gap-1 w-fit">
                       <AlertTriangle size={10} /> Conflict
                     </span>
                   )}
                   {row.status === 'INVALID_MISSING_COUNTRY' && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 font-bold text-[10px]">
                       Missing Country
                     </span>
                   )}
@@ -217,7 +217,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
               <FileSpreadsheet size={16} />
             </span>
             <h2 className="text-base font-bold text-[var(--text-primary)]">AI Universal Rate Sheet Importer</h2>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30">
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-500/15 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30">
               {partner.name}
             </span>
           </div>
@@ -235,7 +235,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
+        <div className="bg-rose-50 dark:bg-rose-500/15 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
           <AlertTriangle size={14} />
           <span>{error}</span>
           <button onClick={() => setError(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
@@ -243,7 +243,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
       )}
 
       {seedMsg && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
+        <div className="bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 text-emerald-800 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 size={14} />
           <span>{seedMsg}</span>
           <button onClick={() => setSeedMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
@@ -255,7 +255,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         {!preview && (
           <div
             onClick={() => !analyzing && document.getElementById('rate-card-file-input')?.click()}
-            className="border-2 border-dashed border-[var(--border-strong)] dark:border-white/20 hover:border-[var(--brand-primary)] rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all bg-[var(--bg-surface)]/50 dark:bg-[var(--bg-card)]/5 hover:bg-emerald-50/20 dark:hover:bg-emerald-500/5 group"
+            className="border-2 border-dashed border-[var(--border-strong)] dark:border-white/20 hover:border-[var(--brand-primary)] rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all bg-[var(--bg-surface)]/50 dark:bg-[var(--bg-card)]/5 hover:bg-emerald-50/20 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/5 group"
           >
             <input
               id="rate-card-file-input"
@@ -431,7 +431,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
                 {importResult.dry_run ? 'Dry Run Validation Results' : 'Import Complete'}
               </span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                importResult.dry_run ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
+                importResult.dry_run ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-900' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-900'
               }`}>
                 {importResult.dry_run ? 'Dry-Run (0 DB Writes)' : 'Committed to Database'}
               </span>

@@ -224,7 +224,7 @@ function HubHandoverModal({
     <PortalModal onClose={onClose} title={`Hub Handover & Inward — ${shipment.booking_number}`} maxWidth="max-w-2xl">
       <form onSubmit={submit} className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-semibold border border-red-200">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/15 text-red-700 text-xs font-semibold border border-red-200">
             <AlertCircle size={14} className="shrink-0" /> {error}
           </div>
         )}
@@ -605,7 +605,7 @@ function HubDispatchModal({
     <PortalModal onClose={onClose} title={`Dispatch Shipments from ${hubName}`} maxWidth="max-w-xl">
       <form onSubmit={submit} className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-semibold border border-red-200">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/15 text-red-700 text-xs font-semibold border border-red-200">
             <AlertCircle size={14} className="shrink-0" /> {error}
           </div>
         )}
@@ -982,7 +982,7 @@ function AssignStaffModal({
     <PortalModal onClose={onClose} title="Assign Staff to Hub" maxWidth="max-w-md">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/15 text-red-700 text-sm border border-red-200">
             <AlertCircle size={14} /> {error}
           </div>
         )}
@@ -1126,7 +1126,7 @@ function CreateStaffModal({
     <PortalModal onClose={onClose} title="Create New Staff / Rider" maxWidth="max-w-md">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/15 text-red-700 text-sm border border-red-200">
             <AlertCircle size={14} /> {error}
           </div>
         )}

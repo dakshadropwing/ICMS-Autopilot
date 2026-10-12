@@ -264,7 +264,7 @@ const STATUS_COLORS: Record<string, string> = {
   returned: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30',
   return_to_origin: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30',
   on_hold: 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-[var(--border-strong)]',
-  cancelled: 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
+  cancelled: 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
 };
 
 const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
@@ -301,7 +301,7 @@ const ROLE_COLORS: Record<string, string> = {
   pickup_executive: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-200 dark:border-cyan-500/30',
   driver: 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-500/30',
   vendor: 'bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-500/30',
-  customer: 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
+  customer: 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
 };
 
 const STAFF_ROLES = [
@@ -442,7 +442,7 @@ export function StatCard({
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const cls = STATUS_COLORS[status] ?? 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10';
+  const cls = STATUS_COLORS[status] ?? 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10';
   return (
     <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
       {status.replace(/_/g, ' ')}
@@ -451,7 +451,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const cls = ROLE_COLORS[role] ?? 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10';
+  const cls = ROLE_COLORS[role] ?? 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10';
   return (
     <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
       {formatLabel(role)}
@@ -2106,7 +2106,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadThermalLabel}
-                    className="w-full text-left px-3 py-2 hover:bg-amber-50 dark:hover:bg-amber-500/10 text-amber-950 dark:text-amber-300 font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-amber-50 dark:bg-amber-500/15 dark:hover:bg-amber-500/10 text-amber-950 dark:text-amber-300 font-semibold flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Tag size={13} className="text-amber-600" />
@@ -3190,8 +3190,8 @@ export function CustomersSection() {
                           disabled={togglingId === u.id}
                           className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer ${
                             u.is_active
-                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:hover:bg-rose-900/20'
-                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:hover:bg-emerald-900/20'
+                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15 dark:border-rose-900/40 dark:hover:bg-rose-900/20'
+                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:bg-emerald-500/15 dark:border-emerald-900/40 dark:hover:bg-emerald-900/20'
                           }`}
                         >
                           {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
@@ -3910,7 +3910,7 @@ export function CouponsAdminSection() {
             </div>
           </li>
           <li className="bg-[var(--bg-card)]">
-            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-slate-50 dark:bg-white/5">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5">
               <span className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Disabled</span>
                 <IconChip icon={XCircle} tone="slate" />

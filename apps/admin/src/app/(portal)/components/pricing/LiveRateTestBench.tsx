@@ -226,7 +226,7 @@ export default function LiveRateTestBench({
             </span>
           ) : testZoneInfo ? (
             <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded font-bold bg-emerald-100 text-emerald-900 font-mono text-xs">
+              <span className="px-2 py-0.5 rounded font-bold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-900 font-mono text-xs">
                 {testZoneInfo.zone}
               </span>
               <span className="text-xs text-[var(--text-muted)] font-medium">
@@ -286,7 +286,7 @@ export default function LiveRateTestBench({
       </form>
 
       {testError && (
-        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
+        <div className="p-3 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 text-rose-800 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
           <AlertTriangle size={15} className="shrink-0" />
           <span>{testError}</span>
         </div>
@@ -347,7 +347,7 @@ export default function LiveRateTestBench({
                   <div className="pt-2 flex items-center justify-between text-xs border-t border-[var(--border-soft)]">
                     <span className="text-[var(--text-muted)] font-medium">Applied Margin:</span>
                     <span className={`px-2.5 py-0.5 rounded font-bold ${
-                      isMarginOverridden ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 dark:bg-white/10 text-[var(--text-primary)]'
+                      isMarginOverridden ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-900' : 'bg-slate-200 dark:bg-white/10 text-[var(--text-primary)]'
                     }`}>
                       {isMarginOverridden ? `margin ${partnerMargin}% (override)` : `margin ${globalMargin}% (global)`}
                     </span>

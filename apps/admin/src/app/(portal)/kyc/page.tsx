@@ -159,7 +159,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
         <button
           type="button"
           onClick={() => openDocInNewTab(fileUrl, fileName || 'KYC_Document')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20 transition-colors cursor-pointer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/20 transition-colors cursor-pointer"
         >
           <ExternalLink size={13} /> Open in New Tab
         </button>
@@ -168,7 +168,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
           download={fileName || 'kyc_document'}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center justify-center bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-slate-300 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
+          className="inline-flex items-center justify-center bg-gray-100 dark:bg-gray-500/15 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-slate-300 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
           title="Download Document"
         >
           Download
@@ -870,7 +870,7 @@ export default function KYCPage() {
               </div>
               <button
                 onClick={() => setSelectedDoc(null)}
-                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-gray-100 dark:bg-gray-500/15 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1030,7 +1030,7 @@ export default function KYCPage() {
               {selectedDoc.status !== 'pending' && (
                 <button
                   onClick={() => setSelectedDoc(null)}
-                  className="w-full border border-[var(--border-default)] text-[var(--text-secondary)] py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  className="w-full border border-[var(--border-default)] text-[var(--text-secondary)] py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:bg-gray-500/15 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Close
                 </button>
@@ -1058,7 +1058,7 @@ export default function KYCPage() {
               </div>
               <button
                 onClick={() => setSelectedUpdateRequest(null)}
-                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-gray-100 dark:bg-gray-500/15 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1204,7 +1204,7 @@ export default function KYCPage() {
               {selectedUpdateRequest.status !== 'pending' && (
                 <button
                   onClick={() => setSelectedUpdateRequest(null)}
-                  className="w-full border border-[var(--border-default)] text-[var(--text-secondary)] py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  className="w-full border border-[var(--border-default)] text-[var(--text-secondary)] py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:bg-gray-500/15 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   Close
                 </button>

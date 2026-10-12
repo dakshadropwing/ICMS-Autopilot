@@ -188,7 +188,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
       {msg && (
         <div className={`p-4 rounded-xl text-xs font-bold ${
-          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200' : 'bg-red-50 dark:bg-red-500/15 text-red-800 border border-red-200'
         }`}>
           {msg.text}
         </div>
@@ -296,7 +296,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
                   <div className="flex items-center gap-2">
                     {aftershipData?.events && aftershipData.events.length > 0 && (
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 dark:bg-emerald-500/20 px-2 py-0.5 rounded-md">
                         {aftershipData.events_count} Checkpoints
                       </span>
                     )}
@@ -305,7 +305,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         type="button"
                         onClick={registerWithAfterShip}
                         disabled={aftershipRegistering}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] hover:bg-orange-50 border border-orange-200 text-[#FF5A00] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] hover:bg-orange-50 dark:bg-orange-500/15 border border-orange-200 text-[#FF5A00] text-xs font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
                         title="Register consignment with AfterShip global tracker"
                       >
                         {aftershipRegistering ? <RefreshCw size={12} className="animate-spin" /> : <Zap size={12} />}
@@ -325,7 +325,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                       href={`https://track.aftership.com/auto/${shipment.carrier_awb || shipment.awb_number || shipment.booking_number}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 text-xs font-bold rounded-lg transition-all"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-slate-300 text-xs font-bold rounded-lg transition-all"
                     >
                       <ExternalLink size={12} />
                       Public Track Page
@@ -349,7 +349,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                             <span className="text-xs font-bold text-gray-900 dark:text-white">
                               {evt.title || evt.raw_status}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase bg-orange-100 text-orange-800">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase bg-orange-100 dark:bg-orange-500/15 text-orange-800">
                               {evt.canonical_status}
                             </span>
                           </div>
@@ -391,7 +391,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                     const isLatest = index === events.length - 1;
                     return (
                       <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white dark:border-white/10 shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary)] text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-slate-400'}`}>
+                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white dark:border-white/10 shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary)] text-white' : 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-500 dark:text-slate-400'}`}>
                           {event.status === 'delivered' ? <CheckCircle size={16} /> :
                            event.status === 'exception' ? <AlertTriangle size={16} /> :
                            <MapPin size={16} />}
@@ -414,7 +414,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                             </div>
                           )}
                           {event.description && (
-                            <div className="text-xs text-gray-500 dark:text-slate-400 mt-1.5 bg-gray-50 dark:bg-white/5 p-2 rounded-lg">
+                            <div className="text-xs text-gray-500 dark:text-slate-400 mt-1.5 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 p-2 rounded-lg">
                               {event.description}
                             </div>
                           )}
@@ -488,7 +488,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:bg-white/5 cursor-pointer"
+                  className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>

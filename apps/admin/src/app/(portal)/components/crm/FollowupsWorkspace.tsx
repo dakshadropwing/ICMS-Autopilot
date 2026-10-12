@@ -477,7 +477,7 @@ export function FollowupsWorkspace({
                           <a
                             href={`tel:${item.lead_phone}`}
                             aria-label={`Call ${item.lead_name || item.title}`}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-sky-700! hover:bg-sky-50 dark:text-sky-300! dark:hover:bg-sky-500/10"
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-sky-700! hover:bg-sky-50 dark:bg-sky-500/15 dark:text-sky-300! dark:hover:bg-sky-500/10"
                           >
                             <Phone size={12} aria-hidden="true" />
                             Call
@@ -510,7 +510,7 @@ export function FollowupsWorkspace({
                           aria-label={`Cancel ${item.title}`}
                           disabled={busy}
                           onClick={() => onCancel(item)}
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-300 dark:hover:bg-amber-500/10"
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:bg-amber-500/15 disabled:opacity-50 dark:text-amber-300 dark:hover:bg-amber-500/10"
                         >
                           <Ban size={12} aria-hidden="true" />
                           Cancel
@@ -521,7 +521,7 @@ export function FollowupsWorkspace({
                         aria-label={`Delete ${item.title}`}
                         disabled={busy}
                         onClick={() => onDelete(item)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-500/10"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 dark:bg-red-500/15 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-500/10"
                       >
                         <Trash2 size={12} aria-hidden="true" />
                         Delete

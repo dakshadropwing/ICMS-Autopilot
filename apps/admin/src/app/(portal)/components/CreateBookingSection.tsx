@@ -917,7 +917,7 @@ function CreateBookingInner() {
     cn(
       'w-full rounded-lg border bg-[var(--bg-card)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all shadow-xs',
       hasError
-        ? 'border-rose-400 dark:border-rose-500 bg-rose-50/20 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+        ? 'border-rose-400 dark:border-rose-500 bg-rose-50/20 dark:bg-rose-500/10 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
         : 'border-[var(--border-default)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15',
       disabled && 'bg-[var(--bg-surface)] text-[var(--text-muted)] cursor-not-allowed border-dashed'
     );
@@ -2273,7 +2273,7 @@ function CreateBookingInner() {
                       <button
                         type="button"
                         onClick={() => handleRemovePiece(idx)}
-                        className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                        className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/30 transition-colors"
                         title="Delete piece"
                       >
                         <Trash2 size={14} />

@@ -933,7 +933,7 @@ export function AutomatedTariffHealthPanel({
                 'px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer',
                 activeFilter === 'critical'
                   ? 'bg-rose-600 text-white'
-                  : 'text-rose-700 hover:bg-rose-50'
+                  : 'text-rose-700 hover:bg-rose-50 dark:bg-rose-500/15'
               )}
             >
               Critical ({criticalCount})
@@ -947,7 +947,7 @@ export function AutomatedTariffHealthPanel({
                 'px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer',
                 activeFilter === 'warning'
                   ? 'bg-amber-600 text-white'
-                  : 'text-amber-700 hover:bg-amber-50'
+                  : 'text-amber-700 hover:bg-amber-50 dark:bg-amber-500/15'
               )}
             >
               Warnings ({warningCount})
@@ -1230,7 +1230,7 @@ Generated via UNiEx Pricing Intelligence`;
 
         {/* Calculation Status or Error */}
         {calcError && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
             <AlertTriangle size={14} />
             <span>{calcError}</span>
           </div>
@@ -1356,7 +1356,7 @@ Generated via UNiEx Pricing Intelligence`;
                       <td className="py-3 px-3">
                         <div className="flex items-center justify-center gap-2">
                           {isBestValue && (
-                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-300">
                               ★ Best
                             </span>
                           )}

@@ -388,7 +388,7 @@ export default function QuotationsWorkspace({
                               type="button"
                               onClick={() => onDelete(quote)}
                               aria-label={`Delete ${quote.quote_number}`}
-                              className="rounded-md p-1.5 text-[var(--text-subtle)] hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-500/10 dark:hover:text-red-300"
+                              className="rounded-md p-1.5 text-[var(--text-subtle)] hover:bg-red-50 dark:bg-red-500/15 hover:text-red-700 dark:hover:bg-red-500/10 dark:hover:text-red-300"
                             >
                               <Trash2 size={14} aria-hidden="true" />
                             </button>

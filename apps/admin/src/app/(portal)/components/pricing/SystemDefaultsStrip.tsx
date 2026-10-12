@@ -70,7 +70,7 @@ export default function SystemDefaultsStrip({
 
         <div className="flex items-center gap-2 text-xs">
           <span className="text-[var(--text-subtle)] font-medium">Baseline Margin:</span>
-          <span className="font-bold text-[var(--text-primary)] px-1.5 py-0.5 rounded bg-emerald-50 text-[var(--brand-hover)] font-mono">
+          <span className="font-bold text-[var(--text-primary)] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-[var(--brand-hover)] font-mono">
             {globalMargin != null ? `${globalMargin}%` : '22%'}
           </span>
           <button
@@ -88,7 +88,7 @@ export default function SystemDefaultsStrip({
       {/* Override or Inherit status */}
       <div className="ml-auto flex items-center">
         {overrideText ? (
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30 animate-fade-in">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-[var(--brand-hover)] border border-[var(--brand-hover)]/30 animate-fade-in">
             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
             <span>{overrideText}</span>
             {onNavigateToChip && (

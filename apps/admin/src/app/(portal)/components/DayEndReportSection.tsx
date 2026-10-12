@@ -350,7 +350,7 @@ export default function DayEndReportSection() {
                 disabled={closingEod || Boolean(report?.is_closed)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   report?.is_closed
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 border border-emerald-200 cursor-default'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
                 }`}
                 title="Run automated reconciliation audit and persist immutable EOD closure snapshot"
@@ -388,7 +388,7 @@ export default function DayEndReportSection() {
 
         {/* EOD Audit Closure Banner */}
         {closureSuccess && (
-          <div className="premium-bezel p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2">
+          <div className="premium-bezel p-4 bg-emerald-50/70 dark:bg-emerald-500/20 border border-emerald-200 rounded-xl space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-emerald-600" />
@@ -447,9 +447,9 @@ export default function DayEndReportSection() {
                         <td className="px-3 py-2 font-mono font-semibold text-[var(--text-primary)]">{row.date}</td>
                         <td className="px-3 py-2">
                           <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${
-                            (row.health_score ?? 0) >= 90 ? 'bg-emerald-100 text-emerald-800' :
-                            (row.health_score ?? 0) >= 70 ? 'bg-amber-100 text-amber-800' :
-                            'bg-red-100 text-red-800'
+                            (row.health_score ?? 0) >= 90 ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800' :
+                            (row.health_score ?? 0) >= 70 ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800' :
+                            'bg-red-100 dark:bg-red-500/15 text-red-800'
                           }`}>{row.health_score ?? '—'}%</span>
                         </td>
                         <td className="px-3 py-2 text-[var(--text-secondary)]">{row.total_bookings ?? '—'}</td>
@@ -600,7 +600,7 @@ export default function DayEndReportSection() {
                         <td className="p-1 text-center">
                           <button
                             onClick={() => handleDeleteExpense(idx)}
-                            className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
+                            className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 dark:bg-red-500/15 rounded"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -666,7 +666,7 @@ export default function DayEndReportSection() {
       </div>
 
       {error && (
-        <div className="print:hidden bg-red-50 border border-red-200 rounded-2xl p-4 text-red-700 text-xs font-bold">
+        <div className="print:hidden bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-2xl p-4 text-red-700 text-xs font-bold">
           {error}
         </div>
       )}
@@ -855,7 +855,7 @@ export default function DayEndReportSection() {
               {pickupRows.map((row) => (
                 <tr
                   key={`pickup-${row.s_no}`}
-                  className="h-[18px] hover:bg-blue-50/40 transition-colors"
+                  className="h-[18px] hover:bg-blue-50/40 dark:bg-blue-500/15 transition-colors"
                 >
                   <td className="border border-[#7eb0dc] text-center font-bold text-[var(--text-secondary)] px-0.5 py-0.5">
                     {row.s_no}
@@ -1067,7 +1067,7 @@ export default function DayEndReportSection() {
                 <td className="border border-[#b8aaf0] px-2 py-1 text-right text-[#0f5132] font-black bg-green-50/50">
                   {summaryCollected > 0 ? summaryCollected.toFixed(0) : '0'}
                 </td>
-                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-[#00479e] font-black bg-blue-50/50">
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-[#00479e] font-black bg-blue-50/50 dark:bg-blue-500/15">
                   {totalBusinessAmount > 0 ? totalBusinessAmount.toFixed(0) : '0'}
                 </td>
               </tr>

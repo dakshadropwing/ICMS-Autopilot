@@ -50,22 +50,22 @@ import PageIntro from '../components/PageIntro';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 
 const VENDOR_OPTIONS = [
-  { code: 'FEDEX', name: 'FedEx Express', color: 'bg-purple-50 text-purple-700 border-purple-200' },
-  { code: 'DHL', name: 'DHL Express', color: 'bg-amber-50 text-amber-800 border-amber-300' },
-  { code: 'ARAMEX', name: 'Aramex International', color: 'bg-red-50 text-red-700 border-red-200' },
-  { code: 'ATLANTIC', name: 'Atlantic Courier', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  { code: 'FEDEX', name: 'FedEx Express', color: 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 border-purple-200' },
+  { code: 'DHL', name: 'DHL Express', color: 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 border-amber-300' },
+  { code: 'ARAMEX', name: 'Aramex International', color: 'bg-red-50 dark:bg-red-500/15 text-red-700 border-red-200' },
+  { code: 'ATLANTIC', name: 'Atlantic Courier', color: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 border-blue-200' },
+  { code: 'SKYNET', name: 'SkyNet Worldwide', color: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 border-indigo-200' },
   { code: 'UPS', name: 'UPS Express', color: 'bg-amber-900/10 text-amber-900 border-amber-900/20' },
-  { code: 'CUSTOM', name: 'Other Dealer / Linehaul Vendor', color: 'bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-slate-200 border-gray-300 dark:border-white/15' },
+  { code: 'CUSTOM', name: 'Other Dealer / Linehaul Vendor', color: 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-800 dark:text-slate-200 border-gray-300 dark:border-white/15' },
 ];
 
 const CARRIER_SYNC_OPTIONS = [
-  { code: 'ATLANTIC', name: 'Atlantic Courier (Partner pan050)', badge: 'Cloud API', color: 'bg-blue-50 text-blue-700 border-blue-200', description: 'Auto-fetches partner consignments & carrier tracking AWBs via cloud.atlanticcourier.net integration' },
-  { code: 'DHL', name: 'DHL Express', badge: 'MyDHL+ XML', color: 'bg-amber-50 text-amber-800 border-amber-300', description: 'Aggregates dispatched international DHL Express shipments with carrier tracking numbers' },
-  { code: 'FEDEX', name: 'FedEx Web Services', badge: 'REST API', color: 'bg-purple-50 text-purple-700 border-purple-200', description: 'Aggregates dispatched FedEx consignments with master tracking numbers' },
+  { code: 'ATLANTIC', name: 'Atlantic Courier (Partner pan050)', badge: 'Cloud API', color: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 border-blue-200', description: 'Auto-fetches partner consignments & carrier tracking AWBs via cloud.atlanticcourier.net integration' },
+  { code: 'DHL', name: 'DHL Express', badge: 'MyDHL+ XML', color: 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 border-amber-300', description: 'Aggregates dispatched international DHL Express shipments with carrier tracking numbers' },
+  { code: 'FEDEX', name: 'FedEx Web Services', badge: 'REST API', color: 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 border-purple-200', description: 'Aggregates dispatched FedEx consignments with master tracking numbers' },
   { code: 'UPS', name: 'UPS Worldwide Express', badge: 'OAuth 2.0', color: 'bg-amber-900/10 text-amber-900 border-amber-900/20', description: 'Pulls UPS tracking numbers & freight charges for reconciliation' },
-  { code: 'SHIPROCKET', name: 'Shiprocket 3PL', badge: 'API Token', color: 'bg-indigo-50 text-indigo-700 border-indigo-200', description: 'Fetches completed Shiprocket consignments & 3PL AWB numbers' },
-  { code: 'ARAMEX', name: 'Aramex International', badge: 'REST API', color: 'bg-red-50 text-red-700 border-red-200', description: 'Aggregates Middle East / International linehaul shipments' },
+  { code: 'SHIPROCKET', name: 'Shiprocket 3PL', badge: 'API Token', color: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 border-indigo-200', description: 'Fetches completed Shiprocket consignments & 3PL AWB numbers' },
+  { code: 'ARAMEX', name: 'Aramex International', badge: 'REST API', color: 'bg-red-50 dark:bg-red-500/15 text-red-700 border-red-200', description: 'Aggregates Middle East / International linehaul shipments' },
 ];
 
 const PAYMENT_METHODS = [
@@ -619,7 +619,7 @@ export default function VendorBillsPage() {
             type="button"
             onClick={() => setShowSyncCarrierModal(true)}
             disabled={syncingCarrier}
-            className="border border-indigo-200 dark:border-indigo-800 rounded-lg shadow-sm bg-indigo-50 dark:bg-indigo-950/40 inline-flex items-center gap-2 px-4 py-2.5 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all cursor-pointer"
+            className="border border-indigo-200 dark:border-indigo-800 rounded-lg shadow-sm bg-indigo-50 dark:bg-indigo-950/40 inline-flex items-center gap-2 px-4 py-2.5 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-900/60 transition-all cursor-pointer"
             title="Fetch and consolidate vendor bills directly from 3PL Carrier APIs"
           >
             {syncingCarrier ? <Loader2 size={15} className="animate-spin" /> : <CloudDownload size={15} />}
@@ -652,35 +652,35 @@ export default function VendorBillsPage() {
             </div>
           </div>
 
-          <div className="premium-bezel bg-emerald-50/20 p-5 flex items-center justify-between">
+          <div className="premium-bezel bg-emerald-50/20 dark:bg-emerald-500/10 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Total Amount Paid</p>
               <h3 className="text-2xl font-black text-emerald-700 mt-1">₹{summary.total_paid_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
               <p className="text-[11px] text-emerald-600 mt-0.5 font-medium">{summary.paid_count} Invoices Fully Settled</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 flex items-center justify-center shrink-0">
               <CheckCircle2 size={24} />
             </div>
           </div>
 
-          <div className="premium-bezel bg-amber-50/20 p-5 flex items-center justify-between">
+          <div className="premium-bezel bg-amber-50/20 dark:bg-amber-500/10 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Outstanding Balance Due</p>
               <h3 className="text-2xl font-black text-amber-700 mt-1">₹{summary.total_outstanding_due.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
               <p className="text-[11px] text-amber-600 mt-0.5 font-medium">{summary.unpaid_count + summary.partially_paid_count} Pending / Partial Bills</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
               <Clock size={24} />
             </div>
           </div>
 
-          <div className="premium-bezel bg-red-50/20 p-5 flex items-center justify-between">
+          <div className="premium-bezel bg-red-50/20 dark:bg-red-500/10 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-red-800 uppercase tracking-wider">Overdue Payable</p>
               <h3 className="text-2xl font-black text-red-600 mt-1">₹{summary.total_overdue_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
               <p className="text-[11px] text-red-600 mt-0.5 font-medium">{summary.overdue_count} Invoices Past Due Date</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-500/15 text-red-600 flex items-center justify-center shrink-0">
               <AlertTriangle size={24} />
             </div>
           </div>
@@ -887,7 +887,7 @@ export default function VendorBillsPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenAwbModal(bill)}
-                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:bg-blue-500/15 dark:hover:bg-blue-900/60 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
                           title="Click to inspect constituent Master AWBs and 3PL Carrier tracking numbers"
                         >
                           <Package size={12} className="text-blue-500" />
@@ -967,7 +967,7 @@ export default function VendorBillsPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenAwbModal(bill)}
-                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-700 dark:text-blue-300 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 transition-all cursor-pointer"
                             title="Inspect Constituent AWBs"
                           >
                             <Package size={14} />
@@ -983,7 +983,7 @@ export default function VendorBillsPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteBill(bill.id)}
-                            className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:bg-red-500/15 text-red-600 transition-all cursor-pointer"
                             title="Delete Bill"
                           >
                             <Trash2 size={14} />
@@ -1032,7 +1032,7 @@ export default function VendorBillsPage() {
             
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 flex items-center justify-center shrink-0">
                   <Landmark size={20} />
                 </div>
                 <div>
@@ -1256,7 +1256,7 @@ export default function VendorBillsPage() {
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
                       onChange={e => handleFileUpload(e, false)}
-                      className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
+                      className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 dark:bg-emerald-500/15 file:text-emerald-800"
                     />
                     {uploadingFile && (
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
@@ -1317,7 +1317,7 @@ export default function VendorBillsPage() {
             
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 flex items-center justify-center shrink-0">
                   <CreditCard size={20} />
                 </div>
                 <div>
@@ -1423,7 +1423,7 @@ export default function VendorBillsPage() {
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     onChange={e => handleFileUpload(e, true)}
-                    className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 file:text-emerald-800"
+                    className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 dark:bg-emerald-500/15 file:text-emerald-800"
                   />
                   {uploadingFile && (
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
@@ -1563,7 +1563,7 @@ export default function VendorBillsPage() {
                       href={activeBill.attachment_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-1 transition-all"
+                      className="px-3 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-500/15 hover:bg-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-1 transition-all"
                     >
                       <Download size={12} /> Download
                     </a>
@@ -1657,7 +1657,7 @@ export default function VendorBillsPage() {
                               </td>
                               <td className="py-2 px-2.5 whitespace-nowrap">
                                 {it.carrier_awb ? (
-                                  <div className="inline-flex items-center gap-1 font-mono font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
+                                  <div className="inline-flex items-center gap-1 font-mono font-bold text-indigo-700 bg-indigo-50 dark:bg-indigo-500/15 px-1.5 py-0.5 rounded border border-indigo-200">
                                     <span>{it.carrier_awb}</span>
                                     <button
                                       type="button"
@@ -1675,7 +1675,7 @@ export default function VendorBillsPage() {
                                 {it.consignee_name || '—'}
                               </td>
                               <td className="py-2 px-2.5 text-center font-bold text-[10px]">
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300">{it.destination || '—'}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-500/15 dark:bg-white/10 text-slate-700 dark:text-slate-300">{it.destination || '—'}</span>
                               </td>
                               <td className="py-2 px-2.5 text-right font-mono font-bold tabular-nums">
                                 {Number(it.weight || 0).toFixed(2)}
@@ -1756,7 +1756,7 @@ export default function VendorBillsPage() {
               <button
                 type="button"
                 onClick={() => handleDeleteBill(activeBill.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-bold transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 dark:bg-red-500/15 text-xs font-bold transition-all cursor-pointer"
               >
                 <Trash2 size={14} /> Delete Bill
               </button>
@@ -1865,7 +1865,7 @@ export default function VendorBillsPage() {
                 </div>
               </div>
 
-              <div className="p-3 bg-blue-50/70 border border-blue-200/60 rounded-xl text-xs text-blue-800 space-y-1">
+              <div className="p-3 bg-blue-50/70 dark:bg-blue-500/20 border border-blue-200/60 rounded-xl text-xs text-blue-800 space-y-1">
                 <p className="font-bold flex items-center gap-1.5">
                   <CheckCircle2 size={13} className="text-blue-600 shrink-0" />
                   Automatic AWB Association

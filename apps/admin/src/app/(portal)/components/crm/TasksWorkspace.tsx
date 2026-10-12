@@ -289,7 +289,7 @@ function TaskRow({
               aria-label={`Delete ${task.title}`}
               disabled={busy}
               onClick={() => onDelete(task)}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-500/10"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 dark:bg-red-500/15 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-500/10"
             >
               <Trash2 size={12} aria-hidden="true" />
               Delete

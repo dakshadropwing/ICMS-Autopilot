@@ -222,7 +222,7 @@ export default function BlogAdminPage() {
       </div>
 
       {msg && (
-        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 dark:bg-red-500/15 text-red-700 border border-red-200'}`}>
           {msg.text}
         </div>
       )}
@@ -254,7 +254,7 @@ export default function BlogAdminPage() {
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
                 {posts.map((p) => (
-                  <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                  <tr key={p.id} className="hover:bg-gray-50 dark:bg-gray-500/15 dark:hover:bg-white/5 transition-colors">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[var(--text-primary)]">{p.title}</div>
                       <div className="text-[11px] text-[var(--text-muted)] font-mono">/{p.slug}</div>
@@ -265,7 +265,7 @@ export default function BlogAdminPage() {
                     <td className="px-4 py-3">
                       <button
                         onClick={() => handleTogglePublish(p)}
-                        className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${p.is_published ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-[var(--text-muted)]'}`}
+                        className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${p.is_published ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-500 dark:text-[var(--text-muted)]'}`}
                         title={p.is_published ? 'Click to unpublish' : 'Click to publish'}
                       >
                         {p.is_published ? <Eye size={11} /> : <EyeOff size={11} />}
@@ -274,7 +274,7 @@ export default function BlogAdminPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => openEdit(p)} className="p-1.5 text-[var(--text-muted)] hover:text-[var(--brand-primary)] rounded-lg hover:bg-gray-100 dark:hover:bg-white/10" title="Edit">
+                        <button onClick={() => openEdit(p)} className="p-1.5 text-[var(--text-muted)] hover:text-[var(--brand-primary)] rounded-lg hover:bg-gray-100 dark:bg-gray-500/15 dark:hover:bg-white/10" title="Edit">
                           <Pencil size={14} />
                         </button>
                         {deletingId === p.id ? (
@@ -283,7 +283,7 @@ export default function BlogAdminPage() {
                             <button onClick={() => handleDelete(p.id)} className="text-[11px] bg-red-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-red-700">Confirm</button>
                           </>
                         ) : (
-                          <button onClick={() => setDeletingId(p.id)} className="p-1.5 text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10" title="Delete">
+                          <button onClick={() => setDeletingId(p.id)} className="p-1.5 text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:bg-gray-500/15 dark:hover:bg-white/10" title="Delete">
                             <Trash2 size={14} />
                           </button>
                         )}

@@ -322,14 +322,14 @@ export default function SenderMasterSection() {
               placeholder="Search by name, phone, city..." 
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]"
+              className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]"
             />
           </div>
         </div>
 
         {/* Active Filter Chips */}
         {activeFilterCount > 0 && (
-          <div className="px-5 py-2.5 bg-gray-50 dark:bg-white/5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="px-5 py-2.5 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
                 <Filter size={12} /> Active Filters ({activeFilterCount}):
@@ -378,7 +378,7 @@ export default function SenderMasterSection() {
         )}
 
         {error && (
-          <div className="p-4 m-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
+          <div className="p-4 m-4 bg-red-50 dark:bg-red-500/15 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
             <span className="text-sm font-medium">{error}</span>
             <button onClick={fetchAddresses} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">
               Retry
@@ -477,7 +477,7 @@ export default function SenderMasterSection() {
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
                 {sorted.map(a => (
-                  <tr key={a.id} className="hover:bg-gray-50 dark:bg-white/5">
+                  <tr key={a.id} className="hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                     <td className="px-6 py-4 font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <Users size={16} className="text-gray-400 dark:text-slate-500" /> {a.full_name}
                     </td>
@@ -512,7 +512,7 @@ export default function SenderMasterSection() {
         )}
 
         {!loading && sorted.length > 0 && (
-          <div className="px-6 py-3 bg-gray-50 dark:bg-white/5 border-t border-gray-100 dark:border-white/10 flex justify-between items-center text-xs font-semibold text-gray-500 dark:text-slate-400">
+          <div className="px-6 py-3 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border-t border-gray-100 dark:border-white/10 flex justify-between items-center text-xs font-semibold text-gray-500 dark:text-slate-400">
             <span>Showing {sorted.length} of {addresses.length} saved senders</span>
           </div>
         )}
@@ -547,7 +547,7 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.full_name
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                         : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
@@ -572,7 +572,7 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.phone
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                         : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
@@ -598,7 +598,7 @@ export default function SenderMasterSection() {
                   }}
                   className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                     formErrors.address_line1
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                       : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
@@ -619,7 +619,7 @@ export default function SenderMasterSection() {
                     value="India"
                     disabled
                     title="UniEx pickup is always from India — this is fixed."
-                    className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-xl text-sm bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-slate-400 cursor-not-allowed"
+                    className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-xl text-sm bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-500 dark:text-slate-400 cursor-not-allowed"
                   />
                 </div>
 
@@ -634,7 +634,7 @@ export default function SenderMasterSection() {
                       onChange={e => handlePincodeChange(e.target.value)}
                       className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                         formErrors.postal_code
-                          ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                           : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                       }`}
                     />
@@ -672,7 +672,7 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.city
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                         : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
@@ -696,7 +696,7 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors bg-[var(--bg-card)] ${
                       formErrors.state
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
                         : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   >
@@ -718,7 +718,7 @@ export default function SenderMasterSection() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:bg-white/5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                  className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Cancel
                 </button>
