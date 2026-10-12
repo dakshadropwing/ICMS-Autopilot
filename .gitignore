@@ -21,6 +21,11 @@ venv/
 *.egg-info/
 
 # Environment & secrets — NEVER commit
+.env
+.env.*
+**/.env
+**/.env.*
+.env.local
 .env.*.local
 !.env.example
 !**/.env.example
@@ -44,6 +49,7 @@ build/
 
 # Editors / OS
 .idea/
+.vscode/
 *.swp
 .DS_Store
 Thumbs.db
@@ -73,5 +79,3 @@ archive.tar.gz
 # Database backups
 db-backups/
 config.bat
-
-.env

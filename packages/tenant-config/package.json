@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "dev": "node api.js && tsc --watch"
+    "dev": "tsc --watch"
   },
   "devDependencies": {
     "@types/node": "^20",
