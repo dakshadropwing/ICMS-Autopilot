@@ -135,6 +135,12 @@ class AWBUpdate(BaseModel):
     courier_name: Optional[str] = None
 
 
+class CarrierAssignmentIn(BaseModel):
+    carrier_code: str
+    courier_name: Optional[str] = None
+    service_name: Optional[str] = None
+
+
 _PLACEHOLDER_FRAGMENTS = [
     "to be filled", "admin/ops", "ops entry", "pending ops", "address details pending",
     "0000000000", "+0000", "consignee@example", "example.com",
@@ -249,6 +255,8 @@ class ShipmentCreate(BaseModel):
     # now computed server-side by pricing_service and are not accepted as input.
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
+    service_tier: Optional[str] = None
+    carrier_code: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
 
@@ -394,6 +402,11 @@ class ShipmentOut(BaseModel):
 
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
+    service_tier: Optional[str] = None
+    carrier_code: Optional[str] = None
+    recommended_carrier_code: Optional[str] = None
+    recommended_courier_name: Optional[str] = None
+    carrier_assignment_status: Optional[str] = None
     base_price: Optional[float] = None
     fuel_surcharge: Optional[float] = None
     remote_area_surcharge: Optional[float] = 0.0

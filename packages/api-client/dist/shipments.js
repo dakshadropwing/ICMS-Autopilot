@@ -15,6 +15,10 @@ export const shipmentsApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    assignCarrier: (shipmentId, data) => request(`/api/shipments/${shipmentId}/assign-carrier`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
     list: (params) => {
         if (!params)
             return request('/api/shipments');

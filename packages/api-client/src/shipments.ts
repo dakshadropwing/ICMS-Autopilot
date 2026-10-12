@@ -58,6 +58,12 @@ export const shipmentsApi = {
       body: JSON.stringify(data),
     }),
 
+  assignCarrier: (shipmentId: number, data: { carrier_code: string; courier_name?: string; service_name?: string }) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/assign-carrier`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   list: (params?: {
     status?: string;
     search?: string;

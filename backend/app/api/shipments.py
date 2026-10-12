@@ -24,6 +24,7 @@ from app.schemas.shipment import (
     ShipmentMeasurementIn,
     ReceiverAddressUpdate,
     SenderAddressUpdate,
+    CarrierAssignmentIn,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
@@ -501,6 +502,65 @@ def update_measurements(
     out_data = ShipmentOut.model_validate(updated)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
     return out_data
+
+
+@router.post("/{shipment_id}/assign-carrier", response_model=ShipmentOut)
+def assign_carrier_endpoint(
+    shipment_id: int,
+    body: CarrierAssignmentIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops: assign or approve 3PL carrier for a shipment.
+    Supports 1-click approval of recommended least-cost vendor or manual vendor override.
+    """
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    carrier_code_clean = body.carrier_code.strip().upper()
+
+    from app.models.delivery_partner import DeliveryPartner
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == carrier_code_clean).first()
+    courier_name = body.courier_name or (partner.name if partner else carrier_code_clean)
+
+    old_carrier = shipment.carrier_code
+    old_status = shipment.carrier_assignment_status
+
+    shipment.carrier_code = carrier_code_clean
+    shipment.courier_name = courier_name
+    if body.service_name:
+        shipment.service_name = body.service_name
+    shipment.carrier_assignment_status = "admin_assigned"
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    # Log tracking event
+    event = TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Carrier Assigned",
+        source="Operations",
+        location="Operations Hub",
+        description=f"Carrier assigned to {courier_name} ({carrier_code_clean}) by {current_user.full_name or current_user.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    )
+    db.add(event)
+
+    audit_service.record(
+        db,
+        action="CARRIER_ASSIGNMENT",
+        actor=current_user,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        new_value={
+            "carrier_code": carrier_code_clean,
+            "courier_name": courier_name,
+            "old_carrier": old_carrier,
+            "old_status": old_status,
+        },
+        commit=True,
+    )
+
+    db.refresh(shipment)
+    return shipment
 
 
 @router.patch("/{shipment_id}/status", response_model=ShipmentOut)

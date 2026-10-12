@@ -6,14 +6,13 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   typescript: { ignoreBuildErrors: true },
   experimental: {
-    turbo: {
-      resolveAlias: {
-        // Turbopack picks up the package scope (@uniex) from this app's package.json
-        // name and tries to resolve its own internal font module under @uniex instead
-        // of @vercel. Map it back so Google Font loading works in dev.
-        "@uniex/turbopack-next": "@vercel/turbopack-next",
+    ...({
+      turbo: {
+        resolveAlias: {
+          "@uniex/turbopack-next": "@vercel/turbopack-next",
+        },
       },
-    },
+    } as any),
   },
   // Tell Next.js to trace workspace packages from the monorepo root so the
   // standalone output correctly bundles @uniex/* packages.

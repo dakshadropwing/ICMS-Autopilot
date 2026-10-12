@@ -61,6 +61,12 @@ backend/scripts/generate_daily_report*.py
 daily_report*.py
 *daily_activity_report*
 *.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+
 
 # Local secrets & tooling
 rzp-key*.csv

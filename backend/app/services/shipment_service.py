@@ -207,11 +207,12 @@ def release_coupon_for_shipment(db: Session, shipment) -> None:
     db.delete(red)
 
 
-def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
+def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None, tenant_id: Optional[int] = None):
     """Compute the authoritative price for a booking, server-side.
 
     Enforces mandatory postal code validation and calculates volumetric/chargeable
-    weights and remote/medicine/electronics surcharges.
+    weights and remote/medicine/electronics surcharges. Also resolves 3PL carrier
+    routing and assignment status according to pricing config.
 
     IMPORTANT: We intentionally do NOT fall back to hardcoded postal codes when the
     customer didn't supply one. The live quote on the book page sends an empty
@@ -220,6 +221,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     different slabs — producing a price mismatch vs what the customer saw.
     """
     from app.services.postal_verification_service import verify_postal_code
+    from app.services.pricing_service import get_pricing_config
 
     pincode = (req.receiver_pincode or "").strip() or None
 
@@ -232,7 +234,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
             )
 
     pricing_req = build_pricing_request(req, customer_id=customer_id, pincode=pincode)
-    quote = calculate_pricing(pricing_req, db)
+    quote = calculate_pricing(pricing_req, db, tenant_id=tenant_id)
 
     if not quote.options:
         raise HTTPException(
@@ -244,33 +246,64 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
         )
 
     # Shared selector, so the quote endpoint and the booking pick the courier the
-    # same way. An unavailable courier still falls back to the cheapest option
-    # rather than failing the booking, but the substitution is now logged — it
-    # used to happen silently, so a customer could be booked onto a different
-    # carrier than the one they chose with no trace.
-    chosen, matched = select_courier_option(quote.options, req.courier_name, req.service_name)
-    if req.courier_name and not matched:
+    # same way. Supports explicit service_tier selection, service_tier_title, or legacy courier_name.
+    chosen, matched = select_courier_option(
+        quote.options,
+        courier_name=req.courier_name,
+        service_name=req.service_name,
+        service_tier=req.service_tier,
+    )
+    if (req.courier_name or req.service_tier) and not matched:
         logging.getLogger("icms.shipment").warning(
-            "COURIER_SUBSTITUTED requested=%r service=%r -> %r (not available for %s @ %skg)",
-            req.courier_name, req.service_name, chosen.courier_name,
+            "COURIER_SUBSTITUTED requested=%r tier=%r -> %r (not available for %s @ %skg)",
+            req.courier_name, req.service_tier, chosen.courier_name,
             req.receiver_country, req.actual_weight,
         )
 
-    return (
-        chosen.courier_name,
-        chosen.service_name,
-        chosen.base_rate,
-        chosen.fuel_surcharge,
-        chosen.remote_area_surcharge,
-        chosen.medicine_surcharge,
-        chosen.electronics_surcharge,
-        quote.is_remote,
-        chosen.gst,
-        chosen.total,
-        chosen.estimated_days,
-        quote.volumetric_weight,
-        quote.chargeable_weight,
-    )
+    # 3PL Carrier Assignment Policy
+    cfg = get_pricing_config(db, tenant_id=tenant_id)
+    assign_mode = (getattr(cfg, "carrier_assignment_mode", None) or "auto").strip().lower()
+
+    resolved_service_tier = chosen.service_tier or req.service_tier or "STANDARD"
+    recommended_carrier_code = chosen.carrier_code
+    recommended_courier_name = chosen.courier_name
+
+    if req.carrier_code:
+        # Explicit admin assignment
+        carrier_code = req.carrier_code
+        courier_name = chosen.courier_name
+        assignment_status = "admin_assigned"
+    elif assign_mode == "manual":
+        # Keep vendor assignment pending for admin review
+        carrier_code = None
+        courier_name = "Pending Admin Assignment"
+        assignment_status = "pending_admin_approval"
+    else:
+        # Auto-assign lowest cost vendor in chosen service tier
+        carrier_code = chosen.carrier_code
+        courier_name = chosen.courier_name
+        assignment_status = "auto_assigned"
+
+    return {
+        "courier_name": courier_name,
+        "service_name": chosen.service_name,
+        "service_tier": resolved_service_tier,
+        "carrier_code": carrier_code,
+        "recommended_carrier_code": recommended_carrier_code,
+        "recommended_courier_name": recommended_courier_name,
+        "carrier_assignment_status": assignment_status,
+        "base_price": chosen.base_rate,
+        "fuel_surcharge": chosen.fuel_surcharge,
+        "remote_surcharge": chosen.remote_area_surcharge,
+        "medicine_surcharge": chosen.medicine_surcharge,
+        "electronics_surcharge": chosen.electronics_surcharge,
+        "is_remote": quote.is_remote,
+        "gst": chosen.gst,
+        "total_price": chosen.total,
+        "estimated_days": chosen.estimated_days,
+        "vol_weight": quote.volumetric_weight,
+        "chargeable_weight": quote.chargeable_weight,
+    }
 
 
 import math
@@ -638,9 +671,25 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     # the client. `build_pricing_request` (used by _resolve_pricing) is the single
     # place the booking's pricing inputs are derived, so this re-price matches the
     # quote the customer was shown as long as the same inputs were quoted.
-    (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
-     medicine_surcharge, electronics_surcharge, is_remote, gst,
-     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
+    p_info = _resolve_pricing(req, db, customer_id=customer_id, tenant_id=tenant_id)
+    courier_name = p_info["courier_name"]
+    service_name = p_info["service_name"]
+    service_tier = p_info["service_tier"]
+    carrier_code = p_info["carrier_code"]
+    recommended_carrier_code = p_info["recommended_carrier_code"]
+    recommended_courier_name = p_info["recommended_courier_name"]
+    carrier_assignment_status = p_info["carrier_assignment_status"]
+    base_price = p_info["base_price"]
+    fuel_surcharge = p_info["fuel_surcharge"]
+    remote_surcharge = p_info["remote_surcharge"]
+    medicine_surcharge = p_info["medicine_surcharge"]
+    electronics_surcharge = p_info["electronics_surcharge"]
+    is_remote = p_info["is_remote"]
+    gst = p_info["gst"]
+    total_price = p_info["total_price"]
+    estimated_days = p_info["estimated_days"]
+    vol_weight = p_info["vol_weight"]
+    chargeable_weight = p_info["chargeable_weight"]
 
     coupon_code, discount_amount, _coupon_id = _redeem_coupon(db, req.coupon_code, total_price, tenant_id=tenant_id, customer_id=customer_id)
     if discount_amount:
@@ -704,6 +753,11 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         boxes_detail=boxes_json,
         courier_name=courier_name,
         service_name=service_name,
+        service_tier=service_tier,
+        carrier_code=carrier_code,
+        recommended_carrier_code=recommended_carrier_code,
+        recommended_courier_name=recommended_courier_name,
+        carrier_assignment_status=carrier_assignment_status,
         base_price=base_price,
         fuel_surcharge=fuel_surcharge,
         remote_area_surcharge=remote_surcharge,

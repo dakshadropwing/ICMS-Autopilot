@@ -549,6 +549,34 @@ function GlobalDefaultsSubpanel({
             </label>
           </div>
         </div>
+
+        {/* 3PL Carrier Routing & Assignment Policy */}
+        <div className="bg-[var(--bg-card)] dark:bg-slate-900/80 border border-[var(--border-soft)]/80 dark:border-white/10 rounded-2xl shadow-xs p-5 space-y-3.5">
+          <div className="flex items-center gap-2 font-bold text-xs text-[var(--text-primary)] dark:text-white pb-2.5 border-b border-slate-100 dark:border-white/10">
+            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+              <Truck size={14} />
+            </span>
+            <span>3PL Carrier Assignment Policy</span>
+          </div>
+          <div className="space-y-2 text-xs">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[var(--text-secondary)] dark:text-slate-300">Carrier Routing Mode</span>
+              <select
+                value={config.carrier_assignment_mode || 'auto'}
+                onChange={(e) => handleChange('carrier_assignment_mode', e.target.value)}
+                className="px-3 py-2 bg-[var(--bg-surface)]/80 dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs font-semibold text-[var(--text-primary)] dark:text-white focus:bg-[var(--bg-card)] dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none cursor-pointer transition-all"
+              >
+                <option value="auto">Auto-Assign (Auto bind least-cost vendor for chosen tier)</option>
+                <option value="manual">Manual Admin Review (Keep pending with recommendation)</option>
+              </select>
+            </label>
+            <p className="text-[11px] text-[var(--text-muted)] dark:text-slate-400 leading-relaxed">
+              {(config.carrier_assignment_mode || 'auto') === 'auto'
+                ? 'When a customer books a service tier, the system automatically assigns the lowest-cost 3PL vendor. Admins can still override.'
+                : 'When a customer books, carrier assignment is held in "Pending Admin Approval" with the lowest-cost vendor recommended for 1-click approval.'}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Protected Price Live Preview */}

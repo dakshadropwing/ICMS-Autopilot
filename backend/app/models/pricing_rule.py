@@ -83,6 +83,11 @@ class PricingConfig(Base):
     ups_multiplier = Column(Float, default=0.95)
     aramex_multiplier = Column(Float, default=0.88)
 
+    # --- 3PL Carrier Routing & Assignment Policy ---
+    # "auto" -> auto-assign lowest cost vendor for chosen service tier upon booking
+    # "manual" -> keep vendor assignment pending for admin review with recommended lowest-cost vendor
+    carrier_assignment_mode = Column(String, default="auto", nullable=True)
+
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
 

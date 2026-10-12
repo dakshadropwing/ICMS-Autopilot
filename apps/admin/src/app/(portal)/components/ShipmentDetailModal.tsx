@@ -10,6 +10,8 @@ import {
   documentsApi,
   adminInvoiceApi,
   carrierApi,
+  shipmentsApi,
+  deliveryPartnersApi,
   AdminInvoice,
   AdminInvoiceUpdatePayload,
   InvoiceItem,
@@ -281,6 +283,39 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [syncingTracking, setSyncingTracking] = useState(false);
   const [downloadingCarrierLabel, setDownloadingCarrierLabel] = useState(false);
   const [carrierActionMsg, setCarrierActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // 3PL Routing & Assignment Policy State
+  const [assigningCarrier, setAssigningCarrier] = useState(false);
+  const [carrierOverrideCode, setCarrierOverrideCode] = useState(shipment?.carrier_code || shipment?.recommended_carrier_code || 'DHL');
+  const [carrierPartners, setCarrierPartners] = useState<any[]>([]);
+  const [carrierAssignMsg, setCarrierAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    deliveryPartnersApi.list().then(setCarrierPartners).catch(() => {});
+  }, []);
+
+  const handleAssignCarrier = async (carrierCodeToAssign: string) => {
+    if (!carrierCodeToAssign || !shipment?.id) return;
+    setAssigningCarrier(true);
+    setCarrierAssignMsg(null);
+    try {
+      const updated = await shipmentsApi.assignCarrier(shipment.id, {
+        carrier_code: carrierCodeToAssign,
+      });
+      setCarrierAssignMsg({
+        type: 'success',
+        text: `Successfully assigned carrier to ${updated.courier_name || carrierCodeToAssign}.`,
+      });
+      onRefresh();
+    } catch (err: any) {
+      setCarrierAssignMsg({
+        type: 'error',
+        text: err?.message || 'Failed to assign carrier.',
+      });
+    } finally {
+      setAssigningCarrier(false);
+    }
+  };
 
   // Cash-on-pickup modes collect payment at the door — payment gate does not apply.
   const isCashMode = ['cash_on_pickup', 'pay_on_pickup'].includes(shipment?.payment_mode || '');
@@ -1207,6 +1242,126 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <span className="text-[var(--text-primary)] font-black text-base">{shipment.estimated_days}</span>
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* 3PL Carrier Routing & Least-Cost Assignment Banner */}
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl p-5 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-soft)]">
+                  <div className="flex items-center gap-3">
+                    <span className="p-2 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]">
+                      <Truck size={18} />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Service Tier &amp; Carrier Assignment</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                          shipment.carrier_assignment_status === 'pending_admin_approval'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-300 dark:border-amber-700'
+                            : shipment.carrier_assignment_status === 'auto_assigned'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
+                            : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-300 dark:border-blue-700'
+                        }`}>
+                          {shipment.carrier_assignment_status === 'pending_admin_approval'
+                            ? 'Pending Admin Approval'
+                            : shipment.carrier_assignment_status === 'auto_assigned'
+                            ? 'Auto-Assigned'
+                            : 'Admin-Assigned'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-sm font-black text-[var(--text-primary)]">
+                          {shipment.service_tier ? `${shipment.service_tier} Tier` : (shipment.service_name || 'Standard Tier')}
+                        </span>
+                        {shipment.carrier_code && (
+                          <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2 py-0.5 rounded-md">
+                            Active 3PL: {shipment.courier_name} ({shipment.carrier_code})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recommended Vendor Chip */}
+                  {shipment.recommended_carrier_code && (
+                    <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-3 py-2 text-xs flex items-center gap-2.5">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <div>
+                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">Recommended Least-Cost 3PL</span>
+                        <span className="font-extrabold text-emerald-900 dark:text-emerald-100">
+                          {shipment.recommended_courier_name || shipment.recommended_carrier_code} ({shipment.recommended_carrier_code})
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {carrierAssignMsg && (
+                  <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
+                    carrierAssignMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                  }`}>
+                    {carrierAssignMsg.type === 'success' ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
+                    <span>{carrierAssignMsg.text}</span>
+                    <button onClick={() => setCarrierAssignMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
+                  </div>
+                )}
+
+                {/* Actions Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    {shipment.carrier_assignment_status === 'pending_admin_approval'
+                      ? 'System calculated this vendor as the lowest cost for the customer SLA. Approve recommendation or override below:'
+                      : 'You can re-assign or override the 3PL linehaul vendor at any time before handover:'}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {/* 1-Click Approve Recommended Button */}
+                    {shipment.recommended_carrier_code && shipment.carrier_code !== shipment.recommended_carrier_code && (
+                      <button
+                        onClick={() => handleAssignCarrier(shipment.recommended_carrier_code)}
+                        disabled={assigningCarrier}
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                      >
+                        {assigningCarrier ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} strokeWidth={3} />}
+                        <span>Approve {shipment.recommended_carrier_code}</span>
+                      </button>
+                    )}
+
+                    {/* Manual Override Select */}
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={carrierOverrideCode}
+                        onChange={(e) => setCarrierOverrideCode(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
+                      >
+                        {carrierPartners.length > 0 ? (
+                          carrierPartners.map((p) => (
+                            <option key={p.code} value={p.code}>
+                              {p.name} ({p.code})
+                            </option>
+                          ))
+                        ) : (
+                          <>
+                            <option value="DHL">DHL Express (DHL)</option>
+                            <option value="FEDEX">FedEx (FEDEX)</option>
+                            <option value="ATLANTIC">Atlantic (ATLANTIC)</option>
+                            <option value="UPS">UPS (UPS)</option>
+                            <option value="ARAMEX">Aramex (ARAMEX)</option>
+                          </>
+                        )}
+                      </select>
+                      <button
+                        onClick={() => handleAssignCarrier(carrierOverrideCode)}
+                        disabled={assigningCarrier || carrierOverrideCode === shipment.carrier_code}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-surface-hover)] hover:bg-[var(--border-soft)] border border-[var(--border-soft)] disabled:opacity-40 cursor-pointer transition-all flex items-center gap-1"
+                      >
+                        {assigningCarrier ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                        <span>Assign</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 

@@ -45,6 +45,10 @@ class PricingConfigUpdate(BaseModel):
     pickup_payout_per_kg_inr: Optional[float] = None
     pickup_payout_pct: Optional[float] = None
 
+    # 3PL Carrier Assignment Policy ("auto" or "manual")
+    carrier_assignment_mode: Optional[str] = None
+
+
 
 class CountryRateCreate(BaseModel):
     country_name: str
@@ -155,6 +159,7 @@ def get_pricing_config_endpoint(
         "commercial_per_kg_inr", "commercial_cap_inr",
         "food_herbal_flat_inr", "insurance_percentage",
         "pickup_payout_min_inr", "pickup_payout_per_kg_inr", "pickup_payout_pct",
+        "carrier_assignment_mode",
     ]
     payload = {name: getattr(cfg, name) for name in fields}
     payload["tenant_id"] = cfg.tenant_id

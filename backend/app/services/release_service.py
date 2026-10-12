@@ -42,10 +42,16 @@ def _evaluate(db: Session, shipment: Shipment) -> Tuple[dict, List[str]]:
             shipment.receiver_country))
 
     # 4. Carrier — courier chosen and AWB allocated
-    carrier_ok = bool(shipment.courier_name) and bool(shipment.awb_number)
+    carrier_assignment_pending = (
+        shipment.courier_name == "Pending Admin Assignment"
+        or getattr(shipment, "carrier_assignment_status", None) == "pending_admin_approval"
+    )
+    carrier_ok = bool(shipment.courier_name) and bool(shipment.awb_number) and not carrier_assignment_pending
     if not carrier_ok:
         missing = []
-        if not shipment.courier_name:
+        if carrier_assignment_pending:
+            missing.append("carrier assignment approval")
+        elif not shipment.courier_name:
             missing.append("courier")
         if not shipment.awb_number:
             missing.append("AWB")

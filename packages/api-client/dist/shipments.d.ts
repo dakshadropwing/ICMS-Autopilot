@@ -6,6 +6,11 @@ export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
+    assignCarrier: (shipmentId: number, data: {
+        carrier_code: string;
+        courier_name?: string;
+        service_name?: string;
+    }) => Promise<ShipmentOut>;
     list: (params?: {
         status?: string;
         search?: string;

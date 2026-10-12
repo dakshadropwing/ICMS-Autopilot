@@ -183,6 +183,11 @@ export interface CourierOption {
     courier_code?: string;
     service_name: string;
     estimated_days: string;
+    service_tier?: string;
+    service_tier_title?: string;
+    recommended_vendor_code?: string;
+    recommended_vendor_name?: string;
+    vendor_options?: any[];
     zone?: string;
     zone_match_type?: string;
     zone_match_value?: string;
@@ -234,6 +239,7 @@ export interface PricingResponse {
     volumetric_weight: number;
     chargeable_weight: number;
     options: CourierOption[];
+    service_tiers?: CourierOption[];
 }
 export interface ReceiverAddressUpdate {
     receiver_name: string;
@@ -288,6 +294,8 @@ export interface ShipmentCreate {
     declared_value?: number;
     courier_name?: string;
     service_name?: string;
+    service_tier?: string;
+    carrier_code?: string;
     total_price?: number;
     estimated_days?: string;
     pickup_date?: string;
@@ -353,6 +361,11 @@ export interface ShipmentOut {
     boxes_detail?: string | null;
     courier_name: string | null;
     service_name: string | null;
+    service_tier?: string | null;
+    carrier_code?: string | null;
+    recommended_carrier_code?: string | null;
+    recommended_courier_name?: string | null;
+    carrier_assignment_status?: string | null;
     base_price?: number | null;
     fuel_surcharge?: number | null;
     remote_area_surcharge?: number | null;
