@@ -1981,7 +1981,7 @@ function BookContent() {
         {step === 1 ? (
           <div key="step1" className="space-y-3">
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3.5 xl:gap-4 items-stretch">
 
                     {/* Column 1: Sender & Pickup Details (India Origin) */}
                     <SectionCard
@@ -2631,7 +2631,7 @@ function BookContent() {
                       <div className="space-y-3.5">
 
                         {/* Route Selection & Mandatory ZIP Verification */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
                           <div>
                             <label className={LABEL}>Origin</label>
                             <div className="flex items-center gap-1.5 px-2.5 py-2 bg-white border-2 border-gray-200 rounded-lg text-xs font-semibold text-gray-800">
@@ -2728,7 +2728,7 @@ function BookContent() {
                         {/* Shipment Type Toggle */}
                         <div>
                           <label className={LABEL}>What are you shipping? *</label>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-2 gap-2.5">
                             {([
                               { type: 'parcel' as const, label: 'Goods / Parcel', icon: '📦', desc: 'Products, samples, gifts' },
                               { type: 'document' as const, label: 'Documents', icon: '📄', desc: 'Letters, contracts, certificates' },
@@ -2843,7 +2843,7 @@ function BookContent() {
                             </div>
                           ) : (
                             <>
-                              <div className="grid grid-cols-4 gap-2">
+                              <div className="grid grid-cols-4 gap-2.5">
                                 <div>
                                   <label className={LABEL}>Weight (KG) *</label>
                                   <div className="relative">
@@ -2974,7 +2974,7 @@ function BookContent() {
                                   : 'No carrier quotes currently available for this destination.'}
                             </div>
                           ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                               {carrierOptions.map((opt, idx) => {
                                 if (!opt) return null;
                                 const displayName = opt.service_tier_title || opt.courier_name || 'Courier';
@@ -3009,14 +3009,14 @@ function BookContent() {
                                         setDays(opt.estimated_days || '');
                                         setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
                                       }}
-                                      className={`p-2.5 sm:p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between gap-1.5 ${isSelected
+                                      className={`p-3 sm:p-3.5 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between gap-2 ${isSelected
                                           ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
                                           : 'border-gray-200 bg-white hover:border-gray-300'
                                         }`}
                                     >
                                       {/* Header: Radio + Complete Title (No truncation) */}
-                                      <div className="flex items-start gap-1.5 min-w-0">
-                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
                                           }`}>
                                           {isSelected && <Check size={9} strokeWidth={3} />}
                                         </div>
@@ -3026,7 +3026,7 @@ function BookContent() {
                                       </div>
 
                                       {/* Rate & SLA Line */}
-                                      <div className="flex items-baseline justify-between gap-1">
+                                      <div className="flex items-baseline justify-between gap-1.5 pt-0.5">
                                         <span className="text-xs sm:text-sm font-black text-brand tracking-tight shrink-0">
                                           ₹{(opt.total || 0).toLocaleString('en-IN')}
                                         </span>
@@ -3037,7 +3037,7 @@ function BookContent() {
 
                                       {/* Badge / Feature Tag */}
                                       {badge && (
-                                        <div className="flex items-center">
+                                        <div className="flex items-center pt-0.5">
                                           {badge}
                                         </div>
                                       )}
