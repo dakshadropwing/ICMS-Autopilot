@@ -733,7 +733,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             alt="Global Air Cargo Logistics Hub"
             fill
             sizes="100vw"
-            className="object-cover object-center opacity-30 scale-105"
+            className="object-cover object-center opacity-20 scale-105"
             priority
           />
           <video
@@ -743,7 +743,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             playsInline
             preload="auto"
             poster="/videos/hero-bg-poster.jpg"
-            className="absolute inset-0 h-full w-full object-cover object-center opacity-45 scale-105"
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-20 scale-105"
           >
             <source src={heroData?.video_url || "/videos/hero-bg.mp4"} type="video/mp4" />
           </video>
