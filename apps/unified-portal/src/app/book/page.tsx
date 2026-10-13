@@ -2858,7 +2858,7 @@ function BookContent() {
                                         setActualWeight(val);
                                         setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
                                       }}
-                                      className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
+                                      className={`${fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID} px-2 sm:px-2.5`}
                                       required
                                     />
                                   </div>
@@ -2872,7 +2872,7 @@ function BookContent() {
                                     placeholder="e.g. 10"
                                     value={lengthCm ?? ''}
                                     onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                    className={INPUT_VALID}
+                                    className={`${INPUT_VALID} px-2 sm:px-2.5`}
                                   />
                                 </div>
 
@@ -2884,7 +2884,7 @@ function BookContent() {
                                     placeholder="e.g. 10"
                                     value={widthCm ?? ''}
                                     onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                    className={INPUT_VALID}
+                                    className={`${INPUT_VALID} px-2 sm:px-2.5`}
                                   />
                                 </div>
 
@@ -2896,7 +2896,7 @@ function BookContent() {
                                     placeholder="e.g. 10"
                                     value={heightCm ?? ''}
                                     onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                    className={INPUT_VALID}
+                                    className={`${INPUT_VALID} px-2 sm:px-2.5`}
                                   />
                                 </div>
                               </div>
@@ -2984,57 +2984,57 @@ function BookContent() {
                                   ? selectedTier === opt.service_tier
                                   : (selectedCourier === courierName && selectedService === serviceName);
 
-                                const badge = opt.service_tier === 'EXPRESS' ? (
-                                  <span className="text-[9px] font-bold text-amber-800 bg-amber-100/90 border border-amber-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                                    <Zap size={9} /> Fastest SLA
-                                  </span>
-                                ) : opt.service_tier === 'STANDARD' ? (
-                                  <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                                    <Sparkles size={9} /> Recommended
-                                  </span>
-                                ) : opt.service_tier === 'ECONOMY' ? (
-                                  <span className="text-[9px] font-bold text-blue-800 bg-blue-100/90 border border-blue-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                                    <Tag size={9} /> Best Value
-                                  </span>
-                                ) : null;
+                                  const badge = opt.service_tier === 'EXPRESS' ? (
+                                    <span className="text-[9px] font-bold text-amber-800 bg-amber-100/90 border border-amber-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                                      <Zap size={9} /> Fastest SLA
+                                    </span>
+                                  ) : opt.service_tier === 'STANDARD' ? (
+                                    <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                                      <Sparkles size={9} /> Recommended
+                                    </span>
+                                  ) : opt.service_tier === 'ECONOMY' ? (
+                                    <span className="text-[9px] font-bold text-blue-800 bg-blue-100/90 border border-blue-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                                      <Tag size={9} /> Best Value
+                                    </span>
+                                  ) : null;
 
-                                return (
-                                  <div
-                                    key={`${courierName}-${opt.service_tier || serviceName || idx}`}
-                                    onClick={() => {
-                                      setSelectedTier(opt.service_tier || '');
-                                      setSelectedCourier(courierName);
-                                      setSelectedService(serviceName);
-                                      setTotalPrice(opt.total || 0);
-                                      setDays(opt.estimated_days || '');
-                                      setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
-                                    }}
-                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${isSelected
-                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
-                                        : 'border-gray-200 bg-white hover:border-gray-300'
-                                      }`}
-                                  >
-                                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
-                                          }`}>
-                                          {isSelected && <Check size={10} strokeWidth={3} />}
+                                  return (
+                                    <div
+                                      key={`${courierName}-${opt.service_tier || serviceName || idx}`}
+                                      onClick={() => {
+                                        setSelectedTier(opt.service_tier || '');
+                                        setSelectedCourier(courierName);
+                                        setSelectedService(serviceName);
+                                        setTotalPrice(opt.total || 0);
+                                        setDays(opt.estimated_days || '');
+                                        setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
+                                      }}
+                                      className={`p-2.5 sm:px-3 sm:py-2.5 rounded-lg border-2 cursor-pointer transition-all flex flex-col justify-between ${isSelected
+                                          ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
+                                          : 'border-gray-200 bg-white hover:border-gray-300'
+                                        }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-1.5 mb-1">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
+                                            }`}>
+                                            {isSelected && <Check size={8} strokeWidth={3} />}
+                                          </div>
+                                          <span className="font-semibold text-xs text-ink truncate" title={displayName}>{displayName}</span>
                                         </div>
-                                        <span className="font-semibold text-xs text-ink truncate">{displayName}</span>
+                                        <span className="text-xs font-bold text-brand shrink-0">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
                                       </div>
-                                      <span className="text-xs font-semibold text-brand shrink-0">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
-                                    </div>
 
-                                    <div className="flex items-center justify-between gap-2 pl-6">
-                                      {badge || (
-                                        <span className="text-[10px] text-gray-500 font-normal truncate">{serviceName}</span>
-                                      )}
-                                      <span className="text-[10px] text-emerald-800 font-medium bg-emerald-100/80 px-2 py-0.5 rounded shrink-0">
-                                        {opt.estimated_days || 'Standard'}
-                                      </span>
+                                      <div className="flex items-center justify-between gap-1 mt-0.5">
+                                        {badge || (
+                                          <span className="text-[10px] text-gray-500 font-normal truncate">{serviceName}</span>
+                                        )}
+                                        <span className="text-[9px] text-emerald-800 font-medium bg-emerald-100/80 px-1.5 py-0.5 rounded shrink-0">
+                                          {opt.estimated_days ? opt.estimated_days.replace(' Business Days', ' Days').replace(' Business', '') : 'Standard'}
+                                        </span>
+                                      </div>
                                     </div>
-                                  </div>
-                                );
+                                  );
                               })}
                             </div>
                           )}
