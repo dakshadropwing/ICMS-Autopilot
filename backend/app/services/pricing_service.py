@@ -859,9 +859,25 @@ def select_courier_option(
 
 def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
     """Public/customer quote: same final prices as `calculate_pricing`, every
-    vendor-cost/margin/formula signal stripped to zero so nothing about our
-    cost structure is inferable from the response."""
+    vendor-cost/margin/formula signal stripped to zero and 3PL vendor identities
+    hidden so customers only choose service levels (Express Priority, Economy Saver, etc.)."""
     response = calculate_pricing(req, db, tenant_id=tenant_id)
+
+    # For customer view, present clean Service Tiers instead of raw 3PL vendor cards
+    if response.service_tiers:
+        response.options = [st for st in response.service_tiers]
+    else:
+        for option in response.options:
+            option.courier_name = option.service_tier_title or (
+                "Express Priority" if option.service_tier == "EXPRESS" else
+                "Economy Saver" if option.service_tier == "ECONOMY" else
+                "Standard Air"
+            )
+            option.service_name = option.courier_name
+            option.carrier_code = None
+            option.recommended_vendor_code = None
+            option.recommended_vendor_name = None
+
     for option in response.options:
         option.gross_margin_amount = 0.0
         option.gross_margin_percentage = 0.0
@@ -884,6 +900,9 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
         option.taxable_amount = 0.0
         option.total_before_gst = 0.0
         option.vendor_options = None
+        option.carrier_code = None
+        option.recommended_vendor_code = None
+        option.recommended_vendor_name = None
 
     for st in response.service_tiers:
         st.gross_margin_amount = 0.0

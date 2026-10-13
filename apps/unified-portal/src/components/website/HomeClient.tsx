@@ -372,10 +372,11 @@ interface PricingOption {
   actual_weight: number; volumetric_weight: number; chargeable_weight: number;
   base_rate: number; fuel_surcharge: number; total_before_gst: number;
   gst: number; total: number; currency: string; integration_mode?: string;
+  service_tier?: string; service_tier_title?: string;
 }
 interface PricingResult {
   destination_country: string; actual_weight: number; volumetric_weight: number;
-  chargeable_weight: number; options?: PricingOption[];
+  chargeable_weight: number; options?: PricingOption[]; service_tiers?: PricingOption[];
 }
 
 // ── Tracking types ──────────────────────────────────────────────────────────
@@ -1300,71 +1301,86 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </div>
 
             <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
-              {(result.options || []).map((opt, i) => {
-                const badgeStyle = COURIER_BADGES[opt.courier_name] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-hairline' };
-                const isCheapest = i === 0;
+              {(() => {
+                const quoteItems = (result.service_tiers && result.service_tiers.length > 0)
+                  ? result.service_tiers
+                  : (result.options || []).filter((opt, idx, arr) =>
+                      arr.findIndex(o => (o.service_tier || o.courier_name) === (opt.service_tier || opt.courier_name)) === idx
+                    );
 
-                return (
-                  <motion.div
-                    key={i}
-                    variants={staggerItem}
-                    whileHover={{ y: -3 }}
-                    className={`card rounded-xl p-6 transition-all ${
-                      isCheapest ? 'ring-2 ring-brand' : ''
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-xs font-medium px-2.5 py-1 rounded-lg border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
-                            {opt.courier_name}
-                          </span>
-                          <span className="text-xs text-ink-soft font-medium">{opt.service_name}</span>
-                          
-                          {isCheapest && (
-                            <span className="bg-brand text-white text-[10px] font-medium px-2.5 py-0.5 rounded-full uppercase tracking-tightr">
-                              Best Value
+                return quoteItems.map((opt, i) => {
+                  const serviceTier = (opt.service_tier || '').toUpperCase();
+                  const displayTitle = opt.service_tier_title
+                    || (serviceTier === 'EXPRESS' ? 'Express Priority'
+                        : serviceTier === 'ECONOMY' ? 'Economy Saver'
+                        : serviceTier === 'STANDARD' ? 'Standard Air'
+                        : (opt.service_name && !opt.service_name.includes('PREMIUM_GROUND') ? opt.service_name : 'Universal Express'));
+
+                  const tierBadge = serviceTier === 'EXPRESS'
+                    ? { label: '⚡ Fastest SLA', bg: 'bg-amber-50 text-amber-900 border-amber-300' }
+                    : serviceTier === 'ECONOMY'
+                    ? { label: '🏷️ Best Value', bg: 'bg-blue-50 text-blue-900 border-blue-300' }
+                    : { label: '✈️ Recommended', bg: 'bg-emerald-50 text-emerald-900 border-emerald-300' };
+
+                  const isCheapest = i === 0;
+
+                  return (
+                    <motion.div
+                      key={i}
+                      variants={staggerItem}
+                      whileHover={{ y: -3 }}
+                      className={`card rounded-xl p-6 transition-all ${
+                        isCheapest ? 'ring-2 ring-brand' : ''
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border ${tierBadge.bg}`}>
+                              {displayTitle}
                             </span>
-                          )}
+                            <span className="text-xs text-ink-soft font-semibold">
+                              {tierBadge.label}
+                            </span>
+                            
+                            {isCheapest && (
+                              <span className="bg-brand text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-tight">
+                                Best Rate
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-ink-soft flex items-center gap-2 pt-1 font-normal">
+                            <Clock size={13} className="text-brand" /> Transit Time: <strong>{opt.estimated_days}</strong>
+                          </p>
                         </div>
-                        <p className="text-xs text-ink-soft flex items-center gap-2 pt-1 font-normal">
-                          <Clock size={13} className="text-brand" /> Transit Time: <strong>{opt.estimated_days}</strong>
-                        </p>
+
+                        <div className="text-right sm:text-right shrink-0">
+                          <div className="text-3xl font-medium text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
+                          <p className="text-[10px] text-gray-500 font-normal mt-0.5">All-Inclusive with 18% GST</p>
+                        </div>
+
                       </div>
 
-                      <div className="text-right sm:text-right shrink-0">
-                        <div className="text-3xl font-medium text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
-                        <p className="text-[10px] text-gray-500 font-normal mt-0.5">All-Inclusive with 18% GST</p>
+                      <div className="mt-4 pt-4 border-t border-hairline flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-3 text-xs text-ink-soft font-normal">
+                          <span>✓ Free Doorstep Pickup</span>
+                          <span>✓ Vacuum Packaging</span>
+                          <span>✓ Live WhatsApp Track</span>
+                        </div>
+
+                        <Link
+                          href={`/book?service_tier=${encodeURIComponent(opt.service_tier || '')}&courier=${encodeURIComponent(displayTitle)}&service=${encodeURIComponent(displayTitle)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&itemType=${encodeURIComponent(itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
+                          className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          Book {displayTitle} <ArrowRight size={14} className="shrink-0" />
+                        </Link>
                       </div>
 
-                    </div>
-
-                    {/* The base-tariff / fuel-surcharge / GST split that used to
-                        sit here is gone: customers are quoted one all-inclusive
-                        price, and the components are commercially sensitive
-                        (they expose the wholesale tariff we buy at). The
-                        "All-Inclusive with 18% GST" line above still tells the
-                        customer tax is covered, and the receipt remains an
-                        itemised GST invoice, which tax rules require. */}
-                    <div className="mt-4 pt-4 border-t border-hairline flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-3 text-xs text-ink-soft font-normal">
-                        <span>✓ Free Doorstep Pickup</span>
-                        <span>✓ Vacuum Packaging</span>
-                        <span>✓ Live WhatsApp Track</span>
-                      </div>
-
-                      <Link
-                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
-                        className="bg-brand hover:bg-brand-dark text-white text-xs font-medium px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
-                      >
-                        Book with {opt.courier_name} <ArrowRight size={14} className="shrink-0" />
-                      </Link>
-                    </div>
-
-                  </motion.div>
-                );
-              })}
+                    </motion.div>
+                  );
+                });
+              })()}
             </motion.div>
 
           </div>
