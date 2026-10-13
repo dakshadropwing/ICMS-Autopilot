@@ -41,6 +41,7 @@ class CustomerPricingRuleUpdate(BaseModel):
 from app.services import audit_service
 from app.services.shipment_service import validate_status_transition
 from app.services.document_service import check_shipment_has_kyc
+from app.services.status_guard import check_advancement_prerequisites
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -171,6 +172,33 @@ def list_pending_pickups(
     return results
 
 
+@router.get("/shipments/{shipment_id}", response_model=ShipmentAdminOut)
+def get_admin_shipment_detail(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve full admin detail for a shipment."""
+    q = db.query(Shipment).options(
+        selectinload(Shipment.tracking_events),
+        joinedload(Shipment.customer),
+        joinedload(Shipment.assigned_rider),
+    ).filter(Shipment.id == shipment_id)
+    if current_user.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    s = q.first()
+    if not s:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    data = ShipmentAdminOut.model_validate(s)
+    if s.customer:
+        data.user_email = s.customer.email
+    if s.assigned_rider:
+        data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
+    data.has_kyc = check_shipment_has_kyc(s, db=db)
+    return data
+
+
 class AssignPickupBody(object):
     pass
 
@@ -296,24 +324,8 @@ def assign_pickup(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
-    # ── Bug #13: Block assignment if sender address/pincode missing ──
-    if (
-        getattr(shipment, "sender_address_pending", False)
-        or not (shipment.sender_address and shipment.sender_address.strip())
-        or not (shipment.sender_pincode and shipment.sender_pincode.strip())
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot assign pickup executive until sender address and pincode are filled.",
-        )
-
-    # ── Bug #17: Block assignment if KYC is not approved ──
-    from app.services.kyc_helper import is_shipment_kyc_completed
-    if not is_shipment_kyc_completed(db, shipment):
-        raise HTTPException(
-            status_code=400,
-            detail="Customer KYC is pending or not approved. KYC must be verified before moving to pickup assignment.",
-        )
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "pickup_assigned")
 
     rider_user = None
     if body.rider_id:
@@ -408,6 +420,9 @@ def assign_delivery(
                 f"Expected one of: {', '.join(sorted(_ASSIGNABLE_FOR_DELIVERY))}."
             ),
         )
+
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "out_for_delivery")
 
     rider_user = None
     if body.rider_id:

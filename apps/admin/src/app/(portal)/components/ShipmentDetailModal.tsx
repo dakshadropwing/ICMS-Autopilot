@@ -317,17 +317,56 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
-  // Cash-on-pickup modes collect payment at the door — payment gate does not apply.
-  const isCashMode = ['cash_on_pickup', 'pay_on_pickup'].includes(shipment?.payment_mode || '');
+  // ── Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+  const activeShipment = currentShipment || shipment || {};
+  const isCashMode = ['cash_on_pickup', 'pay_on_pickup', 'cash'].includes((activeShipment?.payment_mode || '').toLowerCase());
 
-  // Returns a human-readable error string if a payment gate blocks the action, or null if clear.
-  const paymentGateError = (): string | null => {
-    if (isCashMode) return null;
-    const ps = (shipment?.payment_status || '').toLowerCase();
-    if (!ps || ps !== 'paid') {
-      return 'Payment is still pending. Collect payment before performing this operation.';
+  const isAddressPending = Boolean(
+    activeShipment?.sender_address_pending ||
+    activeShipment?.receiver_address_pending ||
+    activeShipment?.is_address_pending ||
+    (activeShipment?.sender_address || '').toLowerCase().includes('address details pending') ||
+    (activeShipment?.receiver_address || '').toLowerCase().includes('address details pending') ||
+    (activeShipment?.receiver_name || '').toLowerCase().includes('to be filled')
+  );
+
+  const isKycPending = !activeShipment?.is_kyc_completed && !activeShipment?.has_kyc;
+
+  const isPaymentPending = (() => {
+    const ps = (activeShipment?.payment_status || '').toLowerCase();
+    if (isCashMode) {
+      return !['paid', 'cash_collected'].includes(ps);
+    }
+    return ps !== 'paid';
+  })();
+
+  const getAdvancementError = (targetStatus?: string): string | null => {
+    if (targetStatus && ['cancelled', 'on_hold', 'ndr', 'return_to_origin'].includes(targetStatus)) {
+      return null;
+    }
+    const blockers: string[] = [];
+    if (isAddressPending) {
+      blockers.push('Address details pending completion (sender/receiver)');
+    }
+    if (isKycPending) {
+      blockers.push('Customer KYC verification pending');
+    }
+    const ps = (activeShipment?.payment_status || '').toLowerCase();
+    if (isCashMode) {
+      if (targetStatus && targetStatus !== 'pickup_assigned' && !['paid', 'cash_collected'].includes(ps)) {
+        blockers.push('Cash collection pending');
+      }
+    } else if (ps !== 'paid') {
+      blockers.push('Payment pending');
+    }
+    if (blockers.length > 0) {
+      return `Prerequisites incomplete: ${blockers.join('; ')}`;
     }
     return null;
+  };
+
+  const paymentGateError = (): string | null => {
+    return getAdvancementError();
   };
 
   const handleBook3plCarrier = async () => {
@@ -803,9 +842,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     e.preventDefault();
     setAddingEvent(true);
     setEventMsg(null);
-    const pgErr = paymentGateError();
-    if (pgErr && PAYMENT_GATED_STATUSES.has(eventStatus)) {
-      const msg = `Cannot add milestone "${eventStatus}": ${pgErr}`;
+    const advErr = getAdvancementError(eventStatus);
+    if (advErr) {
+      const msg = `Cannot add milestone "${eventStatus}": ${advErr}`;
       setEventMsg({ type: 'error', text: msg });
       showToast('error', msg);
       setAddingEvent(false);
@@ -855,9 +894,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     if (!newStatus || newStatus === shipment.status || newStatus === currentShipment?.status) return;
     setUpdatingStatus(true);
     setStatusMsg(null);
-    const pgErr = paymentGateError();
-    if (pgErr && PAYMENT_GATED_STATUSES.has(newStatus)) {
-      const msg = `Cannot transition to "${newStatus}": ${pgErr}`;
+    const advErr = getAdvancementError(newStatus);
+    if (advErr) {
+      const msg = `Cannot advance to "${newStatus}": ${advErr}`;
       setStatusMsg({ type: 'error', text: msg });
       showToast('error', msg);
       setUpdatingStatus(false);
@@ -1725,55 +1764,96 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       Completed terminal lifecycle state — no further transitions available.
                     </span>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">Next Step:</span>
-                      <select
-                        value={statusVal}
-                        onChange={e => {
-                          if (e.target.value === 'cancelled') {
-                            setPendingCancelConfirm(true);
-                            return;
-                          }
-                          handleUpdateStatus(e.target.value);
-                        }}
-                        disabled={updatingStatus}
-                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] disabled:opacity-50"
-                      >
-                        <option value={currentShipment?.status || shipment.status}>
-                          -- Select Next Transition --
-                        </option>
-                        <optgroup label="── Sequential Forward Lifecycle ──">
-                          {[
-                            'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 
-                            'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 
-                            'customs_cleared', 'out_for_delivery', 'delivered'
-                          ]
-                            .filter(st => {
-                              const cur = currentShipment?.status || shipment.status;
-                              const allowed = (VALID_TRANSITION_MAP[cur] || []);
-                              return allowed.includes(st);
-                            })
-                            .map(st => (
-                              <option key={st} value={st}>
-                                ➔ {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
-                              </option>
-                            ))}
-                        </optgroup>
-                        <optgroup label="── Exceptions & Holds ──">
-                          {['on_hold', 'ndr', 'return_to_origin', 'cancelled']
-                            .filter(st => {
-                              const cur = currentShipment?.status || shipment.status;
-                              const allowed = (VALID_TRANSITION_MAP[cur] || []);
-                              return allowed.includes(st) && st !== cur;
-                            })
-                            .map(st => (
-                              <option key={st} value={st}>
-                                {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
-                              </option>
-                            ))}
-                        </optgroup>
-                      </select>
-                      {updatingStatus && <span className="text-xs font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1.5"><RefreshCw size={13} className="animate-spin" /> Updating…</span>}
+                    <div className="w-full space-y-3">
+                      {/* Advancement Prerequisites Lock Banner */}
+                      {(isAddressPending || isKycPending || isPaymentPending) && (
+                        <div className="w-full rounded-xl border border-amber-300 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-950/30 p-3 space-y-2 animate-in fade-in">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+                              <span className="text-xs font-black text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                                Stage Advancement Gated
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                              Prerequisites must be resolved before advancing to next step:
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isAddressPending && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                                <MapPin size={12} /> Address Pending
+                              </span>
+                            )}
+                            {isKycPending && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                <ShieldCheck size={12} /> KYC Verification Pending
+                              </span>
+                            )}
+                            {isPaymentPending && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                <CreditCard size={12} /> Payment Pending (₹{((currentShipment || shipment)?.total_price || 0).toLocaleString('en-IN')})
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">Next Step:</span>
+                        <select
+                          value={statusVal}
+                          onChange={e => {
+                            if (e.target.value === 'cancelled') {
+                              setPendingCancelConfirm(true);
+                              return;
+                            }
+                            handleUpdateStatus(e.target.value);
+                          }}
+                          disabled={updatingStatus}
+                          className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] disabled:opacity-50"
+                        >
+                          <option value={currentShipment?.status || shipment.status}>
+                            -- Select Next Transition --
+                          </option>
+                          <optgroup label="── Sequential Forward Lifecycle ──">
+                            {[
+                              'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 
+                              'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 
+                              'customs_cleared', 'out_for_delivery', 'delivered'
+                            ]
+                              .filter(st => {
+                                const cur = currentShipment?.status || shipment.status;
+                                const allowed = (VALID_TRANSITION_MAP[cur] || []);
+                                return allowed.includes(st);
+                              })
+                              .map(st => {
+                                const blocker = getAdvancementError(st);
+                                return (
+                                  <option key={st} value={st} disabled={Boolean(blocker)} className={Boolean(blocker) ? 'text-gray-400 dark:text-slate-500' : ''}>
+                                    {Boolean(blocker) ? '🔒 ' : '➔ '}
+                                    {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
+                                    {Boolean(blocker) ? ' (Gated)' : ''}
+                                  </option>
+                                );
+                              })}
+                          </optgroup>
+                          <optgroup label="── Exceptions & Holds ──">
+                            {['on_hold', 'ndr', 'return_to_origin', 'cancelled']
+                              .filter(st => {
+                                const cur = currentShipment?.status || shipment.status;
+                                const allowed = (VALID_TRANSITION_MAP[cur] || []);
+                                return allowed.includes(st) && st !== cur;
+                              })
+                              .map(st => (
+                                <option key={st} value={st}>
+                                  {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
+                                </option>
+                              ))}
+                          </optgroup>
+                        </select>
+                        {updatingStatus && <span className="text-xs font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1.5"><RefreshCw size={13} className="animate-spin" /> Updating…</span>}
+                      </div>
                     </div>
                   )}
                 </div>

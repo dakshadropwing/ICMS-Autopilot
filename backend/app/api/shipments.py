@@ -44,6 +44,7 @@ from app.services.shipment_service import (
 from app.services.email_service import send_booking_confirmation, send_status_update
 from app.services import notification_service, wallet_service, audit_service
 from app.services.notification_service import send_branded_shipment_notification
+from app.services.status_guard import check_advancement_prerequisites
 
 # Stages at or beyond doorstep pickup — cancelling from here incurs the
 # configured cancellation fee; cancelling before pickup is free.
@@ -498,6 +499,7 @@ def update_measurements(
         return data
 
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    check_advancement_prerequisites(db, shipment, "weight_verified")
     updated = update_shipment_measurements(db, shipment, body, current_user)
     out_data = ShipmentOut.model_validate(updated)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
@@ -516,6 +518,7 @@ def assign_carrier_endpoint(
     Supports 1-click approval of recommended least-cost vendor or manual vendor override.
     """
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    check_advancement_prerequisites(db, shipment, "vendor_allocated")
     carrier_code_clean = body.carrier_code.strip().upper()
 
     from app.models.delivery_partner import DeliveryPartner
@@ -599,55 +602,8 @@ def update_shipment_status(
                 detail="Pickup Executives must verify the Customer Handover OTP before marking as picked up. Please use the Field Operations / Delivery workspace.",
             )
 
-    # "Add address later" bookings may move through pickup and hub intake, but
-    # must not be labelled/manifested/dispatched until the address is complete.
-    if status_str in ADDRESS_REQUIRED_STATUSES and (
-        getattr(shipment, "receiver_address_pending", False)
-        or getattr(shipment, "sender_address_pending", False)
-    ):
-        missing = "delivery" if getattr(shipment, "receiver_address_pending", False) else "pickup"
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Booking {shipment.booking_number} is still waiting on a {missing} address. "
-                f"Complete the address before moving it to '{status_str}'."
-            ),
-        )
-
-    # ── Bug #17: KYC Guard ──
-    KYC_REQUIRED_STATUSES = {
-        "pickup_assigned", "assigned", "driver_assigned", "picked_up", "received_hub",
-        "weight_verified", "docs_verified", "awb_generated", "vendor_allocated",
-        "manifested", "dispatched", "in_transit", "customs_cleared"
-    }
-    if status_str in KYC_REQUIRED_STATUSES:
-        from app.services.kyc_helper import is_shipment_kyc_completed
-        if not is_shipment_kyc_completed(db, shipment):
-            raise HTTPException(
-                status_code=409,
-                detail=f"Customer KYC is pending or not approved. Complete KYC before moving shipment to '{status_str}'.",
-            )
-
-    # ── Payment Guard ──
-    # Cash-on-pickup modes collect payment at the door; prepaid shipments must be
-    # paid before any operational status can be applied.
-    PAYMENT_GATED_STATUSES = {
-        "pickup_assigned", "picked_up", "hub_received", "weight_verified", "docs_verified",
-        "awb_assigned", "carrier_handed_over", "in_transit",
-        "customs_cleared", "out_for_delivery", "delivered",
-    }
-    CASH_MODES = {"cash_on_pickup", "pay_on_pickup"}
-    is_cash_mode = (shipment.payment_mode or "").lower() in CASH_MODES
-    if status_str in PAYMENT_GATED_STATUSES and not is_cash_mode:
-        ps = (shipment.payment_status or "").lower()
-        if ps != "paid":
-            raise HTTPException(
-                status_code=402,
-                detail=(
-                    f"Payment is pending for shipment {shipment.booking_number}. "
-                    f"Collect payment before transitioning to '{status_str}'."
-                ),
-            )
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, status_str)
 
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
@@ -789,25 +745,6 @@ def add_tracking_event(
 
     # Clean and normalize status string
     raw_status = (body.status or "").strip().lower().replace(" ", "_").replace("-", "_")
-
-    # ── Payment Guard for tracking events ──
-    _TRACKING_PAYMENT_GATED = {
-        "pickup_assigned", "picked_up", "hub_received", "weight_verified", "docs_verified",
-        "awb_assigned", "carrier_handed_over", "in_transit",
-        "customs_cleared", "out_for_delivery", "delivered",
-    }
-    _CASH_MODES = {"cash_on_pickup", "pay_on_pickup"}
-    _normalized_for_gate = raw_status.replace(" ", "_").replace("-", "_")
-    if _normalized_for_gate in _TRACKING_PAYMENT_GATED:
-        _is_cash = (shipment.payment_mode or "").lower() in _CASH_MODES
-        if not _is_cash and (shipment.payment_status or "").lower() != "paid":
-            raise HTTPException(
-                status_code=402,
-                detail=(
-                    f"Payment is pending for shipment {shipment.booking_number}. "
-                    f"Collect payment before adding a '{_normalized_for_gate}' milestone."
-                ),
-            )
     if raw_status == "assigned":
         status_str = "pickup_assigned"
     elif raw_status in ("returned", "rto"):
@@ -821,6 +758,9 @@ def add_tracking_event(
     # used to sidestep it (walk a shipment backward, skip to delivered without a
     # POD, or cancel without a refund).
     status_str = validate_status_transition(shipment.status, status_str)
+
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, status_str)
 
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()

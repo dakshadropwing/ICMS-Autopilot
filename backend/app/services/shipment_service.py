@@ -478,13 +478,22 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
     if shipment.assigned_rider_id and not force:
         return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
 
-    # ── Bug #13 Guard: Do NOT auto-assign rider until sender address & pincode are present ──
-    has_address = bool(shipment.sender_address and shipment.sender_address.strip())
-    has_pincode = bool(shipment.sender_pincode and shipment.sender_pincode.strip())
-    is_pending = getattr(shipment, "sender_address_pending", False)
+    # ── Universal Advancement Guard Check for Auto-Assignment ──
+    from app.services.status_guard import is_shipment_address_pending, is_shipment_payment_pending
+    from app.services.kyc_helper import is_shipment_kyc_completed
 
-    if is_pending or not has_address or not has_pincode:
-        shipment.assignment_pending_reason = "Sender address and pincode required before rider assignment"
+    addr_pending, addr_reason = is_shipment_address_pending(shipment)
+    if addr_pending:
+        shipment.assignment_pending_reason = addr_reason or "Address details required before rider assignment"
+        return None
+
+    if not is_shipment_kyc_completed(db, shipment):
+        shipment.assignment_pending_reason = "Customer KYC verification required before rider assignment"
+        return None
+
+    pay_pending, pay_reason = is_shipment_payment_pending(shipment, "pickup_assigned")
+    if pay_pending:
+        shipment.assignment_pending_reason = pay_reason or "Payment required before rider assignment"
         return None
 
     # Geocode sender if coordinates are not yet set

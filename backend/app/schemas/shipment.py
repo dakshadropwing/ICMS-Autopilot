@@ -462,6 +462,11 @@ class ShipmentOut(BaseModel):
     tracking_events: List[TrackingEventOut] = []
     has_kyc: bool = False
     assignment_pending_reason: Optional[str] = None
+    is_address_pending: bool = False
+    is_kyc_completed: bool = False
+    is_payment_pending: bool = False
+    can_advance_status: bool = True
+    advancement_block_reasons: List[str] = []
 
     @field_serializer("created_at", "updated_at", "pickup_verified_at", check_fields=False)
     def serialize_shipment_dt(self, dt: Optional[datetime.datetime], _info):

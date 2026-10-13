@@ -27,6 +27,7 @@ from app.models.user import User
 from app.services import audit_service, cash_service, notification_service, pickup_otp_service, incentive_service
 from app.services.shipment_service import _mask_name
 from app.services.release_service import evaluate_release_gate, override_release_gate
+from app.services.status_guard import check_advancement_prerequisites
 
 router = APIRouter(prefix="/shipments", tags=["fulfilment"])
 
@@ -678,13 +679,8 @@ def complete_pickup(
     shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
 
-    # ── Bug #17: Block pickup if KYC is missing ──
-    from app.services.kyc_helper import is_shipment_kyc_completed
-    if not is_shipment_kyc_completed(db, shipment):
-        raise HTTPException(
-            status_code=400,
-            detail="Customer KYC is pending or not approved. KYC must be verified before completing pickup.",
-        )
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "picked_up")
 
     # Idempotency: already picked_up → return success (safe to retry)
     if shipment.status == "picked_up":

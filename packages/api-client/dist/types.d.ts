@@ -403,6 +403,12 @@ export interface ShipmentOut {
     package_photo_url?: string | null;
     handover_photo_url?: string | null;
     pickup_notes?: string | null;
+    kyc_status?: string | null;
+    is_address_pending?: boolean;
+    is_kyc_completed?: boolean;
+    is_payment_pending?: boolean;
+    can_advance_status?: boolean;
+    advancement_block_reasons?: string[];
     created_at: string;
     updated_at: string;
     tracking_events: TrackingEvent[];

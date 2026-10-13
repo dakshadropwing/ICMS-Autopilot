@@ -168,13 +168,50 @@ class Shipment(Base):
 
     @property
     def is_address_pending(self) -> bool:
-        """True while either side's address is still outstanding.
+        """True while either side's address is still outstanding or incomplete."""
+        from app.services.status_guard import is_shipment_address_pending
+        pending, _ = is_shipment_address_pending(self)
+        return pending
 
-        Backed by the explicit `sender_address_pending` / `receiver_address_pending`
-        columns set at booking, so ops queues and the dispatch guard have one
-        source of truth.
-        """
-        return bool(self.sender_address_pending or self.receiver_address_pending)
+    @property
+    def is_kyc_completed(self) -> bool:
+        """True if customer KYC is approved or verified."""
+        from sqlalchemy.orm import object_session
+        from app.services.kyc_helper import is_shipment_kyc_completed
+        sess = object_session(self)
+        if not sess:
+            return False
+        return is_shipment_kyc_completed(sess, self)
+
+    @property
+    def is_payment_pending(self) -> bool:
+        """True if payment is outstanding for the shipment."""
+        from app.services.status_guard import is_shipment_payment_pending
+        pending, _ = is_shipment_payment_pending(self, "picked_up")
+        return pending
+
+    @property
+    def can_advance_status(self) -> bool:
+        """True if all three advancement prerequisites (Address, KYC, Payment) are met."""
+        return (not self.is_address_pending) and self.is_kyc_completed and (not self.is_payment_pending)
+
+    @property
+    def advancement_block_reasons(self) -> list:
+        """List of human-readable reasons blocking status advancement."""
+        reasons = []
+        from app.services.status_guard import is_shipment_address_pending, is_shipment_payment_pending
+        from sqlalchemy.orm import object_session
+        from app.services.kyc_helper import is_shipment_kyc_completed
+        addr_p, addr_r = is_shipment_address_pending(self)
+        if addr_p:
+            reasons.append(addr_r or "Address details are pending")
+        sess = object_session(self)
+        if sess and not is_shipment_kyc_completed(sess, self):
+            reasons.append("Customer KYC verification is pending or not approved")
+        pay_p, pay_r = is_shipment_payment_pending(self, "picked_up")
+        if pay_p:
+            reasons.append(pay_r or "Payment is pending")
+        return reasons
 
     customer = relationship("User", foreign_keys=[customer_id], back_populates="shipments")
     assigned_rider = relationship("User", foreign_keys=[assigned_rider_id])

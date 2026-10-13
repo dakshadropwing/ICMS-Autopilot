@@ -1591,8 +1591,8 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                             <span className="text-[var(--text-muted)]">→</span>
                             <span className="font-semibold text-[var(--text-primary)]">{s.receiver_country}</span>
                           </div>
-                          {s.receiver_address_pending && (
-                            <span className="inline-flex items-center text-[10px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1 py-0.2 rounded w-fit mt-0.5">
+                          {(s.receiver_address_pending || s.sender_address_pending || (s as any).is_address_pending) && (
+                            <span className="inline-flex items-center text-[10px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded w-fit mt-0.5">
                               ⚠️ Address Pending
                             </span>
                           )}
@@ -1623,17 +1623,62 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
 
                       {/* Status Tag */}
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        <Tag tone={TONES[tone]}>
-                          {formatStatusLabel(s.status)}
-                        </Tag>
+                        <div className="flex flex-col items-start gap-1">
+                          <Tag tone={TONES[tone]}>
+                            {formatStatusLabel(s.status)}
+                          </Tag>
+                          {(() => {
+                            const isTerminal = ['delivered', 'cancelled', 'return_to_origin', 'returned'].includes(s.status);
+                            if (isTerminal) return null;
+
+                            const anyS = s as any;
+                            const addrPending = Boolean(anyS.is_address_pending || s.sender_address_pending || s.receiver_address_pending);
+                            const kycPending = anyS.is_kyc_completed === false || (s.kyc_status && s.kyc_status !== 'verified' && s.kyc_status !== 'approved');
+                            const isCash = ['cash_on_pickup', 'pay_on_pickup'].includes(s.payment_mode || '');
+                            const payPending = typeof anyS.is_payment_pending === 'boolean'
+                              ? anyS.is_payment_pending
+                              : (isCash ? !['paid', 'cash_collected'].includes(s.payment_status || '') : s.payment_status !== 'paid');
+
+                            if (!addrPending && !kycPending && !payPending) return null;
+
+                            return (
+                              <div className="flex flex-col gap-0.5 mt-0.5">
+                                {addrPending && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block animate-pulse" />
+                                    Address Gated
+                                  </span>
+                                )}
+                                {kycPending && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
+                                    KYC Pending
+                                  </span>
+                                )}
+                                {payPending && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-600 dark:text-orange-400">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block" />
+                                    Payment Due
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </div>
                       </td>
 
                       {/* Payment Status Badge */}
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         {['cash_on_pickup', 'pay_on_pickup'].includes(s.payment_mode || '') ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                            CASH
-                          </span>
+                          ['paid', 'cash_collected'].includes(s.payment_status || '') ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              CASH PAID
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                              CASH DUE
+                            </span>
+                          )
                         ) : s.payment_status === 'paid' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                             PAID

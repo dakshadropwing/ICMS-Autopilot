@@ -122,6 +122,12 @@ interface AdminShipment {
   receiver_address?: string | null;
   receiver_city: string | null;
   receiver_state?: string | null;
+  sender_address_pending?: boolean | null;
+  is_address_pending?: boolean;
+  is_kyc_completed?: boolean;
+  is_payment_pending?: boolean;
+  kyc_status?: string | null;
+  can_advance_status?: boolean;
   receiver_pincode?: string | null;
   receiver_country: string;
   receiver_address_pending?: boolean | null;
@@ -2033,7 +2039,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <span className="text-[var(--text-muted)]">→</span>
               <span className="font-semibold text-[var(--text-primary)]">{shipment.receiver_country}</span>
             </div>
-            {shipment.receiver_address_pending && (
+            {(shipment.receiver_address_pending || shipment.sender_address_pending || (shipment as any).is_address_pending) && (
               <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 px-1.5 py-0.2 rounded w-fit mt-0.5 shadow-2xs">
                 ⚠️ Address Pending
               </span>
@@ -2047,9 +2053,48 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
           {(shipment.total_price ?? shipment.declared_value) != null ? `₹${(shipment.total_price ?? shipment.declared_value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
         </td>
         <td className="whitespace-nowrap">
-          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>
-            {formatLabel(shipment.status)}
-          </span>
+          <div className="flex flex-col items-start gap-1">
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>
+              {formatLabel(shipment.status)}
+            </span>
+            {(() => {
+              const isTerminal = ['delivered', 'cancelled', 'return_to_origin', 'returned'].includes(shipment.status);
+              if (isTerminal) return null;
+
+              const anyS = shipment as any;
+              const addrPending = Boolean(anyS.is_address_pending || shipment.sender_address_pending || shipment.receiver_address_pending);
+              const kycPending = anyS.is_kyc_completed === false || (shipment.kyc_status && shipment.kyc_status !== 'verified' && shipment.kyc_status !== 'approved');
+              const isCash = ['cash_on_pickup', 'pay_on_pickup'].includes(shipment.payment_mode || '');
+              const payPending = typeof anyS.is_payment_pending === 'boolean'
+                ? anyS.is_payment_pending
+                : (isCash ? !['paid', 'cash_collected'].includes(shipment.payment_status || '') : shipment.payment_status !== 'paid');
+
+              if (!addrPending && !kycPending && !payPending) return null;
+
+              return (
+                <div className="flex flex-col gap-0.5 mt-0.5">
+                  {addrPending && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block animate-pulse" />
+                      Address Gated
+                    </span>
+                  )}
+                  {kycPending && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
+                      KYC Pending
+                    </span>
+                  )}
+                  {payPending && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-600 dark:text-orange-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block" />
+                      Payment Due
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
         </td>
         <td>
           <div className="flex items-center justify-end gap-1.5">

@@ -12,7 +12,7 @@ PASSPORT_REGEX = re.compile(r"[A-Z]{1}[0-9]{7}")
 
 
 def is_shipment_kyc_completed(db: Session, shipment: Shipment) -> bool:
-    """Check if the customer who booked the shipment has an approved KYC document."""
+    """Check if the customer who booked the shipment has an approved KYC document or verified identity proof."""
     if not shipment.customer_id:
         return False
     approved = db.query(KYCDocument).filter(
@@ -20,7 +20,20 @@ def is_shipment_kyc_completed(db: Session, shipment: Shipment) -> bool:
         KYCDocument.status == "approved",
         KYCDocument.is_superseded.is_(False),
     ).first()
-    return approved is not None
+    if approved is not None:
+        return True
+
+    if shipment.id:
+        from app.models.shipment_document import ShipmentDocument
+        ship_doc = db.query(ShipmentDocument).filter(
+            ShipmentDocument.shipment_id == shipment.id,
+            ShipmentDocument.doc_type.in_(["passport", "aadhaar", "pan", "kyc", "identity", "gst_certificate", "gst_iec"]),
+            ShipmentDocument.status == "verified",
+        ).first()
+        if ship_doc is not None:
+            return True
+
+    return False
 
 
 def validate_kyc_document(doc: KYCDocument, db: Session) -> Dict[str, Any]:

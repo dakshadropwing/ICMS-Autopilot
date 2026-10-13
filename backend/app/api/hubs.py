@@ -35,6 +35,7 @@ from app.schemas.user import UserOut
 from app.schemas.shipment import ShipmentAdminOut
 from app.services import audit_service
 from app.services.document_service import check_shipment_has_kyc
+from app.services.status_guard import check_advancement_prerequisites
 from app.api.admin import VALID_ROLES
 
 router = APIRouter(prefix="/hubs", tags=["hubs"])
@@ -668,6 +669,8 @@ def record_hub_handover(
 
     from app.services.shipment_service import validate_status_transition
     validate_status_transition(shipment.status, "received_hub")
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "received_hub")
 
     now = datetime.datetime.utcnow()
     shipment.status = "received_hub"
@@ -746,6 +749,8 @@ def dispatch_hub_shipments(
 
     for s in shipments:
         target_status = "out_for_delivery" if body.dispatch_type == "last_mile" else "dispatched"
+        # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+        check_advancement_prerequisites(db, s, target_status)
         s.status = target_status
         s.updated_at = now
 
