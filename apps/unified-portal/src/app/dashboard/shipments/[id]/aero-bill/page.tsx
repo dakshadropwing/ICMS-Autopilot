@@ -138,11 +138,20 @@ export default function AeroBillPage() {
 
   const awb = bill.awb_number || bill.booking_number || 'PENDING';
 
-  // Service checkbox logic
+  // Service checkbox & display title logic
+  const tierRaw = ((bill as any).service_tier || '').toUpperCase();
   const svcRaw = (bill.service_name || '').toLowerCase();
-  const isExpress = svcRaw.includes('express') || (!svcRaw.includes('econom') && !svcRaw.includes('freight'));
-  const isEconomic = svcRaw.includes('econom') || svcRaw.includes('standard');
+  const isExpress = tierRaw === 'EXPRESS' || (!tierRaw && (svcRaw.includes('express') || (!svcRaw.includes('econom') && !svcRaw.includes('standard') && !svcRaw.includes('freight'))));
+  const isEconomic = tierRaw === 'ECONOMY' || (!tierRaw && (svcRaw.includes('econom') || svcRaw.includes('saver')));
+  const isStandard = tierRaw === 'STANDARD' || (!tierRaw && svcRaw.includes('standard'));
   const isFreight = svcRaw.includes('freight') || svcRaw.includes('cargo');
+
+  const serviceDisplayName = (bill as any).service_tier_title || (
+    tierRaw === 'EXPRESS' ? 'Express Priority'
+    : tierRaw === 'STANDARD' ? 'Standard Air'
+    : tierRaw === 'ECONOMY' ? 'Economy Saver'
+    : (svcRaw.includes('econom') ? 'Economy Saver' : svcRaw.includes('standard') ? 'Standard Air' : bill.service_name || 'Express Priority')
+  );
 
   // Payment checkbox logic
   const pmRaw = (pricing.payment_mode || '').toLowerCase();
@@ -316,10 +325,24 @@ export default function AeroBillPage() {
             <div className={headerCell}>DESTINATION</div>
             <div className="text-center text-[10px] font-medium py-0.5 border-b border-black">{destination}</div>
             <div className={headerCell}>SERVICE</div>
-            <div className="px-2 py-0.5 text-[10px] border-b border-black space-y-0">
-              <div>Express &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <Chk checked={isExpress} /></div>
-              <div>Economic &nbsp;&nbsp; <Chk checked={isEconomic} /></div>
-              <div>Freight &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <Chk checked={isFreight} /></div>
+            <div className="px-2 py-0.5 text-[9px] border-b border-black space-y-0.5">
+              <div className="flex items-center justify-between">
+                <span>Express</span> <Chk checked={isExpress} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Standard</span> <Chk checked={isStandard} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Economic</span> <Chk checked={isEconomic} />
+              </div>
+              {isFreight && (
+                <div className="flex items-center justify-between">
+                  <span>Freight</span> <Chk checked={isFreight} />
+                </div>
+              )}
+              <div className="pt-0.5 border-t border-dashed border-gray-400 font-semibold text-[8px] text-center text-slate-900 truncate" title={serviceDisplayName}>
+                {serviceDisplayName}
+              </div>
             </div>
             <div className={headerCell}>PAYMENT</div>
             <div className="px-2 py-0.5 text-[10px] border-b border-black space-y-0">

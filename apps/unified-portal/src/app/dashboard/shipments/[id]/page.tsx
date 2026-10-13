@@ -249,8 +249,19 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
           </tr>
         </thead>
         <tbody>
+          {shipment.service_tier && (
+            <tr className="border-b border-gray-100">
+              <td className="py-2 text-gray-700">Service Type</td>
+              <td className="py-2 text-right font-medium text-emerald-800">
+                {shipment.service_tier === 'EXPRESS' ? 'Express Priority'
+                  : shipment.service_tier === 'STANDARD' ? 'Standard Air'
+                  : shipment.service_tier === 'ECONOMY' ? 'Economy Saver'
+                  : shipment.service_tier}
+              </td>
+            </tr>
+          )}
           {shipment.courier_name && (
-            <tr className="border-b border-gray-100"><td className="py-2 text-gray-700">Courier</td><td className="py-2 text-right font-medium">{shipment.courier_name}{shipment.service_name ? ` – ${shipment.service_name}` : ''}</td></tr>
+            <tr className="border-b border-gray-100"><td className="py-2 text-gray-700">Carrier / Network</td><td className="py-2 text-right font-medium">{shipment.courier_name}{shipment.service_name ? ` – ${shipment.service_name}` : ''}</td></tr>
           )}
           <tr className="border-b border-gray-100"><td className="py-2 text-gray-700">Actual Weight</td><td className="py-2 text-right font-medium">{shipment.actual_weight} kg</td></tr>
           {shipment.chargeable_weight && (

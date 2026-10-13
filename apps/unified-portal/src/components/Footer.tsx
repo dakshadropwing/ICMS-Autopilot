@@ -40,7 +40,7 @@ export default function Footer() {
   const contactPhone = config?.phone ?? null;
 
   return (
-    <footer className="mt-auto border-t border-[#17451E] bg-[#0F2B13] text-emerald-100/70">
+    <footer className="mt-auto border-t border-[#17451E] bg-[#0F2B13] text-emerald-100/70 print:hidden">
       <div className="mx-auto max-w-7xl px-6 pb-8 pt-16 lg:px-8">
         <div className="mb-12 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">

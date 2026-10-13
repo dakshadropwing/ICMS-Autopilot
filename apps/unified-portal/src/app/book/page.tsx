@@ -1920,7 +1920,7 @@ function BookContent() {
 
       // If fully covered by Cash on Pickup or Wallet, proceed directly to confirmation
       if (paymentMethod === 'CASH' || walletPaid) {
-        router.push(`/confirmation?booking=${data.booking_number}`);
+        router.push(`/confirmation?booking=${data.booking_number}&shipment_id=${data.id}&courier=${encodeURIComponent(selectedCourier || '')}&country=${encodeURIComponent(destinationCountry)}&total=${finalAmount.toFixed(2)}`);
       } else {
         // Forward to secure payment gateway for online / UPI payment. Flag
         // it when the wallet debit the customer opted into didn't go

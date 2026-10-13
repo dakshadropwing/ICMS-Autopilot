@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, Loader2, AlertCircle, CreditCard } from 'lucide-react';
+import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, Loader2, AlertCircle, CreditCard, FileText, Printer } from 'lucide-react';
 import { getApiBaseUrl, shipmentsApi, documentsApi } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
 import { WhatsAppIcon } from '@/components/WhatsAppButton';
@@ -34,6 +34,8 @@ function ConfirmationContent() {
   const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState<string | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
+  const [serviceName, setServiceName] = useState<string | null>(null);
+  const [serviceTier, setServiceTier] = useState<string | null>(null);
   const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
 
   // If no shipment_id param, try to look it up by booking number
@@ -60,6 +62,8 @@ function ConfirmationContent() {
         if (data?.estimated_delivery_date) setEstimatedDeliveryDate(data.estimated_delivery_date);
         if (data?.payment_status) setPaymentStatus(data.payment_status);
         if (data?.payment_mode) setPaymentMode(data.payment_mode);
+        if (data?.service_name) setServiceName(data.service_name);
+        if (data?.service_tier) setServiceTier(data.service_tier);
       })
       .catch(() => {});
   }, [shipmentId, token]);
@@ -152,9 +156,22 @@ function ConfirmationContent() {
             </div>
           )}
 
-          {(courier || country || total || estimatedDays || estimatedDeliveryDate) && (
+          {(courier || country || total || estimatedDays || estimatedDeliveryDate || serviceTier || serviceName) && (
             <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 mb-6 text-left space-y-2">
-              {courier && <div className="flex justify-between text-sm"><span className="text-ink-soft">Courier</span><span className="font-medium text-ink">{courier}</span></div>}
+              {(serviceTier || serviceName || courier) && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-ink-soft">Service Selected</span>
+                  <span className="font-semibold text-emerald-800">
+                    {serviceTier === 'EXPRESS' ? 'Express Priority'
+                      : serviceTier === 'STANDARD' ? 'Standard Air'
+                      : serviceTier === 'ECONOMY' ? 'Economy Saver'
+                      : (serviceName || courier)}
+                  </span>
+                </div>
+              )}
+              {courier && (serviceTier || serviceName) && (
+                <div className="flex justify-between text-sm"><span className="text-ink-soft">Carrier / Network</span><span className="font-medium text-ink">{courier}</span></div>
+              )}
               {country && <div className="flex justify-between text-sm"><span className="text-ink-soft">Destination</span><span className="font-medium text-ink">{country}</span></div>}
               {total && <div className="flex justify-between text-sm"><span className="text-ink-soft">Amount Paid</span><span className="font-medium text-brand text-base">₹{total}</span></div>}
               {estimatedDays && <div className="flex justify-between text-sm"><span className="text-ink-soft">Est. Transit</span><span className="font-medium text-ink">{estimatedDays}</span></div>}
@@ -162,19 +179,35 @@ function ConfirmationContent() {
             </div>
           )}
 
-          {/* Document downloads */}
-          {shipmentId && token && (
-            <div className="flex gap-3 mb-6">
+          {/* Document & Bill Actions */}
+          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <Link
+              href={`/receipt?booking=${encodeURIComponent(booking)}`}
+              className="flex-1 btn-primary flex items-center justify-center gap-2 py-3"
+            >
+              <FileText size={16} />
+              <span>Print Shipment Bill</span>
+            </Link>
+            {shipmentId && (
+              <Link
+                href={`/dashboard/shipments/${shipmentId}/aero-bill`}
+                className="flex-1 btn-secondary flex items-center justify-center gap-2 py-3"
+              >
+                <span>Aero Bill</span>
+              </Link>
+            )}
+            {shipmentId && token && (
               <button
                 onClick={downloadAwb}
                 disabled={loadingDocs}
-                className="flex-1 btn-primary disabled:opacity-60"
+                className="px-4 btn-secondary flex items-center justify-center gap-2 py-3 disabled:opacity-60"
+                title="Download AWB PDF"
               >
                 {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download size={16} />}
-                Download AWB
+                <span>PDF</span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Next steps */}
           <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 mb-6 text-left">

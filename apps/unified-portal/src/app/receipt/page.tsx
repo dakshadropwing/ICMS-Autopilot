@@ -61,6 +61,8 @@ interface ShipmentData {
   height: number | null;
   courier_name: string | null;
   service_name: string | null;
+  service_tier?: string | null;
+  carrier_code?: string | null;
   awb_number: string | null;
   total_price: number | null;
   base_price: number | null;
@@ -353,6 +355,19 @@ function ReceiptContent() {
 
   const trackingUrl = typeof window !== 'undefined' ? `${window.location.origin}/track?num=${shipment.booking_number}` : `https://uniex.in/track?num=${shipment.booking_number}`;
 
+  const getServiceTierDisplay = () => {
+    const tier = (shipment.service_tier || '').toUpperCase();
+    if (tier === 'EXPRESS') return 'Express Priority';
+    if (tier === 'STANDARD') return 'Standard Air';
+    if (tier === 'ECONOMY') return 'Economy Saver';
+    const sName = (shipment.service_name || '').toLowerCase();
+    if (sName.includes('econom') || sName.includes('saver')) return 'Economy Saver';
+    if (sName.includes('standard')) return 'Standard Air';
+    if (sName.includes('express')) return 'Express Priority';
+    return shipment.service_name || 'Express Priority';
+  };
+  const serviceTierTitle = getServiceTierDisplay();
+
   return (
     <div className="min-h-screen bg-[#EEF2EE] py-6 sm:py-10 px-3 sm:px-6 print:bg-white print:p-0 print:m-0 text-slate-900 font-sans antialiased">
       
@@ -498,6 +513,9 @@ function ReceiptContent() {
           </div>
 
           <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-950 border border-emerald-300">
+              Service: <strong>{serviceTierTitle}</strong>
+            </span>
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-700 text-white shadow-2xs">
               <CheckCircle2 size={14} strokeWidth={2.5} /> {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
             </span>
@@ -526,7 +544,7 @@ function ReceiptContent() {
           </div>
 
           {/* ── Shipper & Consignee Two-Column Cards ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 print-avoid-break">
             
             {/* Shipper Card */}
             <div className="bg-[#F8FAF8] rounded-2xl p-5 border border-slate-200/90 shadow-2xs relative">
@@ -595,19 +613,27 @@ function ReceiptContent() {
           )}
 
           {/* ── Consignment & Logistics Specifications ── */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs print-avoid-break">
             <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
               <Truck size={15} className="text-brand" /> Consignment & Logistics Specifications
             </h3>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs bg-[#F9FBF9] p-4 rounded-xl border border-gray-100">
               <div>
-                <p className="text-[11px] text-gray-500 font-normal">Carrier / Partner</p>
+                <p className="text-[11px] text-gray-500 font-normal">Carrier / Logistics Network</p>
                 <p className="font-semibold text-slate-900 mt-0.5">{shipment.courier_name || 'UniEx Express Network'}</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500 font-normal">Service Priority</p>
-                <p className="font-semibold text-slate-900 mt-0.5">{shipment.service_name || 'Air Express Priority'}</p>
+                <p className="text-[11px] text-gray-500 font-normal">Service Type Booked</p>
+                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                  <span className="font-semibold text-slate-950">{serviceTierTitle}</span>
+                  <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    {shipment.service_tier || (serviceTierTitle.includes('Express') ? 'EXPRESS' : serviceTierTitle.includes('Standard') ? 'STANDARD' : 'ECONOMY')}
+                  </span>
+                </div>
+                {shipment.service_name && shipment.service_name !== serviceTierTitle && (
+                  <p className="text-[10px] text-slate-500 mt-0.5 truncate">{shipment.service_name}</p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] text-gray-500 font-normal">Package Classification</p>
@@ -649,7 +675,7 @@ function ReceiptContent() {
           </div>
 
           {/* ── Financial Charges Breakdown Table ── */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs print-avoid-break">
             <div className="bg-slate-100/90 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Hash size={14} className="text-brand" /> Itemized Commercial Tax Breakdown
@@ -733,7 +759,7 @@ function ReceiptContent() {
           </div>
 
           {/* ── Statutory Agreement & Security Verification ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs print-avoid-break">
             <div className="sm:col-span-2 space-y-1.5 text-slate-600 text-[10px] leading-relaxed border border-slate-200 p-4 rounded-2xl bg-[#F9FBF9]">
               <p className="font-medium text-slate-900 uppercase tracking-wider">Statutory Shipper Terms & Conditions</p>
               <p>1. <strong>Conditions of Carriage:</strong> Standard carriage terms and Warsaw/Montreal conventions apply. Standard liability is capped at ₹5,000 or as per carrier contract unless additional transit insurance is opted.</p>
@@ -756,13 +782,42 @@ function ReceiptContent() {
         </div>
 
         {/* ── Document Footer ── */}
-        <div className="bg-[#0A1D0D] text-slate-300 px-6 sm:px-10 py-5 text-center text-xs space-y-1.5 border-t border-slate-800 print:bg-[#0A1D0D] print:text-slate-300">
+        <div className="bg-[#0A1D0D] text-slate-300 px-6 sm:px-10 py-5 text-center text-xs space-y-1.5 border-t border-slate-800 print:bg-[#0A1D0D] print:text-slate-300 print-avoid-break">
           <p className="font-semibold text-white text-sm">Thank you for shipping with UniEx International Courier & Freight Services</p>
           <p className="text-[11px] text-slate-400 font-normal">Corporate Hub: UniEx Logistics Center, 100 Feet Road, Chennai, Tamil Nadu - 600032</p>
           <p className="text-[10px] text-emerald-400 font-normal pt-0.5">This is an authentic, computer-generated tax invoice receipt and does not require a physical signature.</p>
         </div>
 
       </motion.div>
+
+      {/* ── Print Styles ────────────────────────────────────────── */}
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 8mm 6mm;
+          }
+          *, *:before, *:after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body {
+            background: #ffffff !important;
+            color: #000000 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+          }
+          nav, header, aside, .print\\:hidden, #navbar, .navbar {
+            display: none !important;
+          }
+          .print-avoid-break {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

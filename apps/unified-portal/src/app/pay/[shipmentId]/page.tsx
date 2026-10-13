@@ -91,7 +91,7 @@ export default function PaymentPage() {
           });
           if (!mountedRef.current) return;
           setStatus('success');
-          setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+          setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}&shipment_id=${shipmentId}`), 1500);
         } catch {
           if (!mountedRef.current) return;
           // Match the real-payment path below: verify failures always show
@@ -124,7 +124,7 @@ export default function PaymentPage() {
             });
             if (!mountedRef.current) return;
             setStatus('success');
-            setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+            setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}&shipment_id=${shipmentId}`), 1500);
           } catch {
             if (!mountedRef.current) return;
             payingRef.current = false;

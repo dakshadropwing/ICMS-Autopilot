@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { shipmentsApi, pricingApi, adminApi, CourierOption, ShipmentCreate, UserOut } from '@/lib/api';
+import { shipmentsApi, pricingApi, adminApi, deliveryPartnersApi, CourierOption, ShipmentCreate, UserOut, DeliveryPartner } from '@/lib/api';
 import {
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail,
   Globe, AlertCircle, Check, RefreshCw, Copy, PlusCircle, ArrowRight,
@@ -223,10 +223,58 @@ function CreateBookingInner() {
     return () => { active = false; };
   }, []);
 
-  // Courier Rates
+  // Courier Rates & Vendor Selection
   const [options, setOptions] = useState<CourierOption[]>([]);
+  const [serviceTiers, setServiceTiers] = useState<CourierOption[]>([]);
+  const [deliveryPartners, setDeliveryPartners] = useState<DeliveryPartner[]>([]);
+  const [selectedServiceTier, setSelectedServiceTier] = useState<string>('ALL');
+  const [selectedVendorCode, setSelectedVendorCode] = useState<string>('AUTO');
   const [selectedOption, setSelectedOption] = useState<CourierOption | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState('');
+
+  // Fetch Delivery Partners
+  useEffect(() => {
+    let active = true;
+    deliveryPartnersApi.list()
+      .then(partners => {
+        if (active && Array.isArray(partners)) {
+          setDeliveryPartners(partners);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  // Derived available vendor list from active quotes & registered partners
+  const availableVendors = useMemo(() => {
+    const map = new Map<string, string>();
+    options.forEach(opt => {
+      const code = (opt.carrier_code || opt.courier_name || '').toUpperCase();
+      const name = opt.courier_name || code;
+      if (code && !map.has(code)) map.set(code, name);
+    });
+    deliveryPartners.forEach(dp => {
+      const code = ((dp as any).carrier_code || dp.code || '').toUpperCase();
+      const name = dp.name || code;
+      if (code && !map.has(code)) map.set(code, name);
+    });
+    return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
+  }, [options, deliveryPartners]);
+
+  // Filter options based on chosen service tier and chosen vendor
+  const filteredOptions = useMemo(() => {
+    return options.filter(opt => {
+      if (selectedServiceTier !== 'ALL') {
+        const tier = (opt.service_tier || '').toUpperCase();
+        if (tier !== selectedServiceTier) return false;
+      }
+      if (selectedVendorCode !== 'AUTO') {
+        const cCode = (opt.carrier_code || opt.courier_name || '').toUpperCase();
+        if (cCode !== selectedVendorCode.toUpperCase()) return false;
+      }
+      return true;
+    });
+  }, [options, selectedServiceTier, selectedVendorCode]);
 
   // Update Field Handler
   const updateField = (field: string, value: any) => {
@@ -422,6 +470,7 @@ function CreateBookingInner() {
         boxes: boxesPayload,
       });
       setOptions(res.options || []);
+      setServiceTiers(res.service_tiers || []);
       if (res.options && res.options.length > 0) {
         setSelectedOption(prev => {
           if (prev) {
@@ -792,6 +841,8 @@ function CreateBookingInner() {
         category: formData.category,
         courier_name: selectedOption.courier_name,
         service_name: selectedOption.service_name,
+        service_tier: selectedOption.service_tier || (selectedServiceTier !== 'ALL' ? selectedServiceTier : undefined),
+        carrier_code: selectedOption.carrier_code || (selectedVendorCode !== 'AUTO' ? selectedVendorCode : undefined),
         total_price: selectedOption.total,
         estimated_days: selectedOption.estimated_days,
         payment_mode: formData.payment_type.toLowerCase().includes('cash') ? 'cash_on_pickup' : 'prepaid_online',
@@ -974,6 +1025,19 @@ function CreateBookingInner() {
             <div className="p-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)]">
               <span className="block text-[11px] text-[var(--text-muted)]">Total Tariff</span>
               <span className="text-xs font-semibold text-emerald-600 block">₹{selectedOption?.total || '0'}</span>
+            </div>
+            <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 col-span-2 sm:col-span-4 flex items-center justify-between">
+              <div>
+                <span className="block text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">Assigned Courier Service &amp; 3PL Vendor</span>
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  {selectedOption?.service_tier_title || selectedOption?.service_name || 'Express Priority'} via <strong>{selectedOption?.courier_name}</strong>
+                  {selectedOption?.carrier_code && <span className="ml-1 text-[10px] text-slate-500 font-mono">[{selectedOption.carrier_code}]</span>}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="block text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">Estimated Transit</span>
+                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{selectedOption?.estimated_days || '3-5'} Business Days</span>
+              </div>
             </div>
           </div>
 
@@ -1867,12 +1931,13 @@ function CreateBookingInner() {
               </select>
             </div>
 
-            {/* Available Rates Selector */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="field-selectedOption" className="block text-xs font-medium text-[var(--text-secondary)]">
-                  Available Rates <span className="text-rose-500 font-bold">*</span>
-                </label>
+            {/* Courier Service & 3PL Vendor Selection */}
+            <div className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Truck size={14} className="text-[var(--brand-primary)]" />
+                  Courier Service &amp; Vendor Selection <span className="text-rose-500 font-bold">*</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => calculateRates(false)}
@@ -1880,11 +1945,79 @@ function CreateBookingInner() {
                   className="text-[11px] font-medium text-[var(--brand-hover)] dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <RefreshCw size={11} className={calculating ? 'animate-spin' : ''} />
-                  {calculating ? 'Fetching...' : 'Refresh'}
+                  {calculating ? 'Fetching...' : 'Refresh Rates'}
                 </button>
               </div>
 
-              <div className="flex gap-2">
+              {/* Courier Service Tier Selector */}
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  1. Courier Service Level / Tier
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
+                  {[
+                    { key: 'ALL', label: 'All Services', icon: '🌐' },
+                    { key: 'EXPRESS', label: 'Express Priority', icon: '⚡' },
+                    { key: 'STANDARD', label: 'Standard Air', icon: '✈️' },
+                    { key: 'ECONOMY', label: 'Economy Saver', icon: '🏷️' },
+                  ].map(t => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedServiceTier(t.key);
+                        const match = options.find(o => t.key === 'ALL' || (o.service_tier || '').toUpperCase() === t.key);
+                        if (match) setSelectedOption(match);
+                      }}
+                      className={cn(
+                        "px-2 py-1.5 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
+                        selectedServiceTier === t.key
+                          ? "border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-primary)] font-semibold shadow-2xs"
+                          : "border-[var(--border-default)] hover:border-slate-300 dark:hover:border-slate-600 bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                      )}
+                    >
+                      <span>{t.icon}</span>
+                      <span className="truncate">{t.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Vendor Choice Selector */}
+              <div>
+                <label htmlFor="field-vendor-choice" className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  2. 3PL Courier Vendor / Carrier Partner
+                </label>
+                <select
+                  id="field-vendor-choice"
+                  value={selectedVendorCode}
+                  onChange={e => {
+                    const code = e.target.value;
+                    setSelectedVendorCode(code);
+                    if (code === 'AUTO') {
+                      const match = (filteredOptions.length > 0 ? filteredOptions : options)[0];
+                      if (match) setSelectedOption(match);
+                    } else {
+                      const match = options.find(o => (o.carrier_code || o.courier_name || '').toUpperCase() === code.toUpperCase());
+                      if (match) setSelectedOption(match);
+                    }
+                  }}
+                  className={inputClass()}
+                >
+                  <option value="AUTO">✨ Auto-Assign Least Cost Vendor (Recommended)</option>
+                  {availableVendors.map(v => (
+                    <option key={v.code} value={v.code}>
+                      {v.name} ({v.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Rate Card Quote Option */}
+              <div>
+                <label htmlFor="field-selectedOption" className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                  3. Select Rate Card Tariff &amp; SLA
+                </label>
                 <select
                   id="field-selectedOption"
                   value={selectedOption ? `${selectedOption.courier_name}|${selectedOption.service_name}` : ''}
@@ -1893,6 +2026,8 @@ function CreateBookingInner() {
                     const opt = options.find(o => o.courier_name === c && o.service_name === s);
                     if (opt) {
                       setSelectedOption(opt);
+                      if (opt.service_tier) setSelectedServiceTier(opt.service_tier.toUpperCase());
+                      if (opt.carrier_code) setSelectedVendorCode(opt.carrier_code.toUpperCase());
                       if (fieldErrors.selectedOption) {
                         setFieldErrors(prev => {
                           const next = { ...prev };
@@ -1909,19 +2044,45 @@ function CreateBookingInner() {
                     <option value="">
                       {calculating ? 'Calculating courier rates...' : 'No rates found (verify country & weight)'}
                     </option>
-                  ) : (
-                    options.map((opt, i) => (
-                      <option key={i} value={`${opt.courier_name}|${opt.service_name}`}>
-                        {opt.courier_name} {opt.service_name} — ₹{opt.total.toLocaleString()}
-                      </option>
-                    ))
-                  )}
+                  ) : (filteredOptions.length === 0 ? options : filteredOptions).map((opt, i) => (
+                    <option key={i} value={`${opt.courier_name}|${opt.service_name}`}>
+                      [{opt.carrier_code || opt.courier_name}] {opt.service_tier_title || opt.service_name} — ₹{opt.total.toLocaleString()} ({opt.estimated_days} days)
+                    </option>
+                  ))}
                 </select>
+                {fieldErrors.selectedOption && (
+                  <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.selectedOption}
+                  </p>
+                )}
               </div>
-              {fieldErrors.selectedOption && (
-                <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
-                  <AlertCircle size={12} /> {fieldErrors.selectedOption}
-                </p>
+
+              {/* Selected Choice Summary Chip */}
+              {selectedOption && (
+                <div className="p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20 text-xs text-emerald-950 dark:text-emerald-100 flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {selectedOption.service_tier_title || selectedOption.service_name}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-200/80 dark:bg-emerald-800 text-emerald-900 dark:text-emerald-100">
+                        {selectedOption.service_tier || 'EXPRESS'}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        via <strong>{selectedOption.courier_name}</strong>
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      ETA: <strong>{selectedOption.estimated_days} Business Days</strong> · Base: ₹{selectedOption.base_rate} · Fuel: ₹{selectedOption.fuel_surcharge}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] uppercase text-emerald-800 dark:text-emerald-300 font-semibold block">Total Tariff</span>
+                    <span className="text-base font-bold font-mono text-emerald-700 dark:text-emerald-400">
+                      ₹{selectedOption.total.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
 

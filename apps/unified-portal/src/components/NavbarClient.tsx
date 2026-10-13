@@ -83,7 +83,7 @@ export default function NavbarClient() {
     }`;
 
   return (
-    <>
+    <header className="print:hidden">
       {config?.payment_mock_mode && (
         <div
           role="status"
@@ -316,6 +316,6 @@ export default function NavbarClient() {
           </div>
         )}
       </nav>
-    </>
+    </header>
   );
 }

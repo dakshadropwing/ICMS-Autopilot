@@ -186,6 +186,8 @@ export interface AeroBillData {
   pickup_slot?: string | null;
   carrier_name: string | null;
   service_name: string | null;
+  service_tier?: string | null;
+  service_tier_title?: string | null;
   carrier_awb: string | null;
   sender: {
     name: string;

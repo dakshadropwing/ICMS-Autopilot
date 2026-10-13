@@ -1203,6 +1203,13 @@ def generate_aero_bill(
         # Carrier info
         "carrier_name": shipment.courier_name,
         "service_name": shipment.service_name,
+        "service_tier": shipment.service_tier,
+        "service_tier_title": (
+            "Express Priority" if (shipment.service_tier or "").upper() == "EXPRESS"
+            else "Standard Air" if (shipment.service_tier or "").upper() == "STANDARD"
+            else "Economy Saver" if (shipment.service_tier or "").upper() == "ECONOMY"
+            else (shipment.service_name or "Express Priority")
+        ),
         "carrier_awb": shipment.carrier_awb,
 
         # Sender
