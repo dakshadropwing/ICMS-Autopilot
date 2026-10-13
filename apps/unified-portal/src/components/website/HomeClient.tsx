@@ -726,22 +726,31 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       {/* ── REDESIGNED HERO SECTION WITH REAL-WORLD IMAGE & FUNCTIONAL CALCULATOR ── */}
       <section id="rate-calculator" className="relative min-h-[640px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20 scroll-mt-20">
         
-        {/* Background Real-World Unsplash Logistics Imagery */}
-        <div className="absolute inset-0 z-0">
+        {/* Background Cinematic Logistics Video & Fallback */}
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
           <Image
-            src={heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}
+            src={heroData?.image_url || "/videos/hero-bg-poster.jpg"}
             alt="Global Air Cargo Logistics Hub"
             fill
             sizes="100vw"
             className="object-cover object-center opacity-30 scale-105"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/85 to-[#061408]/95" />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A1D0D]/60 to-[#0A1D0D]" />
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            poster="/videos/hero-bg-poster.jpg"
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-45 scale-105"
+          >
+            <source src={heroData?.video_url || "/videos/hero-bg.mp4"} type="video/mp4" />
+          </video>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/92 via-[#0C2510]/75 to-[#061408]/92" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0A1D0D]/40 via-transparent to-[#0A1D0D]" />
           {/* Warm wash behind the calculator panel, tying the hero to the gold
-              headline. Sits above the photo and its scrims but below content,
-              so it cannot be applied through .fx (whose layer is z-index:-1,
-              i.e. behind the photo). Decorative and inert. */}
+              headline. Sits above the video and its scrims but below content. */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
