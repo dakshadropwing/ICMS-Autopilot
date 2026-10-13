@@ -11,6 +11,7 @@ import {
   Building2, ShieldAlert
 } from 'lucide-react';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import { getApiBaseUrl } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
 
@@ -157,54 +158,47 @@ function SvgBarcode({ code }: { code: string }) {
   );
 }
 
-// Vector QR Code Component
+// Authentic Vector QR Code Component (Scannable via any phone camera)
 function SvgQrCode({ text }: { text: string }) {
-  // Deterministic 21x21 QR matrix styling
-  const hash = Array.from(text).reduce((acc, char) => (acc << 5) - acc + char.charCodeAt(0), 0);
-  const size = 21;
-  const cells: boolean[][] = Array(size).fill(false).map(() => Array(size).fill(false));
+  const [dataUrl, setDataUrl] = useState<string>('');
 
-  // Finder patterns (top-left, top-right, bottom-left)
-  const drawFinder = (r: number, c: number) => {
-    for (let i = 0; i < 7; i++) {
-      for (let j = 0; j < 7; j++) {
-        if (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4)) {
-          cells[r + i][c + j] = true;
-        }
-      }
-    }
-  };
-  drawFinder(0, 0);
-  drawFinder(0, 14);
-  drawFinder(14, 0);
-
-  // Timing patterns
-  for (let i = 8; i < 13; i++) {
-    cells[6][i] = i % 2 === 0;
-    cells[i][6] = i % 2 === 0;
-  }
-
-  // Pseudo-random deterministic payload based on string hash
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if ((r < 8 && (c < 8 || c >= 13)) || (r >= 13 && c < 8)) continue;
-      if (r === 6 || c === 6) continue;
-      const seed = (r * 31 + c * 17 + hash) & 0xFFFFF;
-      cells[r][c] = (seed % 3 === 0 || seed % 5 === 0);
-    }
-  }
+  useEffect(() => {
+    if (!text) return;
+    let active = true;
+    QRCode.toDataURL(text, {
+      margin: 1,
+      width: 160,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#0A1D0D',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setDataUrl(url);
+      })
+      .catch((err) => {
+        console.error('Failed to generate QR code', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [text]);
 
   return (
     <div className="flex flex-col items-center bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
-      <svg viewBox={`0 0 ${size} ${size}`} className="w-14 h-14" shapeRendering="crispEdges">
-        <rect width={size} height={size} fill="white" />
-        {cells.map((row, r) =>
-          row.map((active, c) =>
-            active ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0A1D0D" /> : null
-          )
-        )}
-      </svg>
-      <span className="text-[8px] font-semibold uppercase text-slate-500 tracking-wider mt-1">Scan to Verify</span>
+      {dataUrl ? (
+        <img
+          src={dataUrl}
+          alt="Consignment Verification QR Code"
+          className="w-14 h-14 object-contain rounded-md"
+        />
+      ) : (
+        <div className="w-14 h-14 bg-slate-100 rounded-md flex items-center justify-center animate-pulse">
+          <span className="text-[9px] font-mono text-slate-400">QR...</span>
+        </div>
+      )}
+      <span className="text-[8px] font-bold uppercase text-slate-600 tracking-wider mt-1">Scan to Verify</span>
     </div>
   );
 }
@@ -353,7 +347,9 @@ function ReceiptContent() {
   const chgWt = Number(shipment.chargeable_weight || shipment.actual_weight || 1.0);
   const volWt = Number(shipment.volumetric_weight || (shipment.length && shipment.width && shipment.height ? (shipment.length * shipment.width * shipment.height) / 5000 : 0));
 
-  const trackingUrl = typeof window !== 'undefined' ? `${window.location.origin}/track?num=${shipment.booking_number}` : `https://uniex.in/track?num=${shipment.booking_number}`;
+  const trackingUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/track?q=${encodeURIComponent(shipment.awb_number || shipment.booking_number)}`
+    : `https://uniex.santhoshv.xyz/track?q=${encodeURIComponent(shipment.awb_number || shipment.booking_number)}`;
 
   const getServiceTierDisplay = () => {
     const tier = (shipment.service_tier || '').toUpperCase();

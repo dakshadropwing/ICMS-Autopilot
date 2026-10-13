@@ -121,7 +121,7 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
 
 function TrackContent() {
   const params  = useSearchParams();
-  const initial = params.get('q') ?? params.get('id') ?? params.get('awb') ?? '';
+  const initial = params.get('q') ?? params.get('id') ?? params.get('awb') ?? params.get('num') ?? params.get('booking') ?? '';
   const { config } = useTenantConfig();
   const { isLoggedIn, user } = useAuth();
   const companyName = config?.branding?.white_label_portal_name || config?.company_name || '';
