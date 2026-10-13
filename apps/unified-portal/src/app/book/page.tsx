@@ -8,10 +8,23 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle, GraduationCap, Zap
+  Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle, GraduationCap, Zap,
+  ChevronDown, ChevronUp, ClipboardList, Banknote, Ban, MessageSquare, ArrowRight
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
+
+function IndiaFlagIcon({ className = "w-4 h-2.5 shrink-0 rounded-xs overflow-hidden shadow-2xs inline-block" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 16" className={className} aria-label="India Flag">
+      <rect width="24" height="5.33" fill="#FF9933" />
+      <rect y="5.33" width="24" height="5.33" fill="#FFFFFF" />
+      <rect y="10.67" width="24" height="5.33" fill="#138808" />
+      <circle cx="12" cy="8" r="2.1" fill="none" stroke="#000080" strokeWidth="0.6" />
+      <circle cx="12" cy="8" r="0.6" fill="#000080" />
+    </svg>
+  );
+}
 import SavedAddressModal, { SavedAddressInitial } from '@/components/SavedAddressModal';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -219,7 +232,7 @@ function OrderSummary({
       <div className="bg-[#F9FBF9] border border-gray-100 rounded-lg p-3 mb-3.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-ink min-w-0">
-            <span>🇮🇳 India</span>
+            <span className="flex items-center gap-1"><IndiaFlagIcon className="w-4 h-2.5 rounded-xs shadow-2xs shrink-0" /> India</span>
             <ChevronRight size={13} className="text-brand shrink-0" strokeWidth={3} />
             <span className="text-brand truncate">{country || 'Destination'}</span>
           </div>
@@ -2023,11 +2036,23 @@ function BookContent() {
 
                         {senderAddressPending && (
                           <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 space-y-2 shadow-2xs">
-                            <p className="text-xs font-bold text-amber-900">👍 Easy! Here's what you need to fill:</p>
-                            <ul className="space-y-1 text-[11px] text-amber-800 leading-relaxed">
-                              <li>✅ <strong>Your area PIN code</strong> — so we know where to come for pickup</li>
-                              <li>✅ <strong>Preferred pickup date & time</strong> — when is convenient for you</li>
-                              <li>✅ <strong>Package details</strong> — weight and what's inside</li>
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                              <Sparkles size={14} className="text-amber-600 shrink-0" />
+                              <span>Easy! Here's what you need to fill:</span>
+                            </div>
+                            <ul className="space-y-1.5 text-[11px] text-amber-800 leading-relaxed">
+                              <li className="flex items-start gap-1.5">
+                                <CheckCircle2 size={13} className="text-amber-600 shrink-0 mt-0.5" />
+                                <span><strong>Your area PIN code</strong> — so we know where to come for pickup</span>
+                              </li>
+                              <li className="flex items-start gap-1.5">
+                                <CheckCircle2 size={13} className="text-amber-600 shrink-0 mt-0.5" />
+                                <span><strong>Preferred pickup date & time</strong> — when is convenient for you</span>
+                              </li>
+                              <li className="flex items-start gap-1.5">
+                                <CheckCircle2 size={13} className="text-amber-600 shrink-0 mt-0.5" />
+                                <span><strong>Package details</strong> — weight and what's inside</span>
+                              </li>
                             </ul>
                             <p className="text-[10px] text-amber-700 border-t border-amber-200 pt-2">Our team will call you to confirm the exact pickup address before we come. No need to fill sender or receiver address right now.</p>
                           </div>
@@ -2166,7 +2191,7 @@ function BookContent() {
                             )}
                             {pincodeResolvedMsg && !pincodeLoading && (
                               <p className="text-[10px] text-brand font-medium mt-1 flex items-center gap-1 bg-brand-light px-2 py-0.5 rounded-md border border-brand/20 w-fit">
-                                <CheckCircle2 size={11} /> {pincodeResolvedMsg}
+                                <CheckCircle2 size={11} /> {pincodeResolvedMsg.replace(/^✓\s*/, '')}
                               </p>
                             )}
                           </div>
@@ -2386,7 +2411,7 @@ function BookContent() {
                           <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
                           <div className="space-y-0.5">
                             <p className="text-xs font-bold text-emerald-900">
-                              ✅ Destination is set — nothing more needed here
+                              Destination is set — nothing more needed here
                             </p>
                             <p className="text-[11px] text-emerald-800 leading-relaxed">
                               Sending to <strong>{destinationCountry}</strong> {destinationPostal ? `(PIN: ${destinationPostal})` : ''}. Our operations staff will fill in the full receiver address before your package is dispatched.
@@ -2584,7 +2609,8 @@ function BookContent() {
                                 ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
                                 : 'text-amber-700 bg-amber-50 border-amber-200'
                             }`}>
-                              <span>{destLocationMsg}</span>
+                              <CheckCircle2 size={11} className="shrink-0" />
+                              <span>{destLocationMsg.replace(/^✓\s*/, '')}</span>
                             </p>
                           )}
                           <p className="text-[10px] text-gray-400 mt-0.5">Set in Step 1 · City &amp; State auto-populated above</p>
@@ -2635,7 +2661,7 @@ function BookContent() {
                           <div>
                             <label className={LABEL}>Origin</label>
                             <div className="flex items-center gap-1.5 px-2.5 py-2 bg-white border-2 border-gray-200 rounded-lg text-xs font-semibold text-gray-800">
-                              <span className="text-sm shrink-0">🇮🇳</span> <span>India</span>
+                              <IndiaFlagIcon className="w-4 h-2.5 rounded-xs shadow-2xs shrink-0" /> <span>India</span>
                             </div>
                           </div>
                           <div>
@@ -2699,7 +2725,7 @@ function BookContent() {
                                 ) : (
                                   <AlertCircle size={11} className="text-amber-600 shrink-0" />
                                 )}
-                                <span>{destLocationMsg}</span>
+                                <span>{destLocationMsg.replace(/^✓\s*/, '')}</span>
                               </p>
                             )}
                           </div>
@@ -2730,27 +2756,35 @@ function BookContent() {
                           <label className={LABEL}>What are you shipping? *</label>
                           <div className="grid grid-cols-2 gap-2.5">
                             {([
-                              { type: 'parcel' as const, label: 'Goods / Parcel', icon: '📦', desc: 'Products, samples, gifts' },
-                              { type: 'document' as const, label: 'Documents', icon: '📄', desc: 'Letters, contracts, certificates' },
-                            ] as const).map(opt => (
-                              <button
-                                key={opt.type}
-                                type="button"
-                                onClick={() => {
-                                  setShipmentType(opt.type);
-                                  if (opt.type === 'document') setCategory('Document & Parcels');
-                                }}
-                                className={`flex flex-col items-center gap-1 px-3 py-2.5 rounded-lg border text-center transition-all ${
-                                  shipmentType === opt.type
-                                    ? 'border-brand bg-brand-light/40 shadow-sm'
-                                    : 'border-gray-200 bg-gray-50 hover:border-gray-300'
-                                }`}
-                              >
-                                <span className="text-lg leading-none">{opt.icon}</span>
-                                <span className={`text-xs font-semibold ${shipmentType === opt.type ? 'text-brand' : 'text-ink'}`}>{opt.label}</span>
-                                <span className="text-[10px] text-ink-soft">{opt.desc}</span>
-                              </button>
-                            ))}
+                              { type: 'parcel' as const, label: 'Goods / Parcel', icon: Package, desc: 'Products, samples, gifts' },
+                              { type: 'document' as const, label: 'Documents', icon: FileText, desc: 'Letters, contracts, certificates' },
+                            ] as const).map(opt => {
+                              const IconComponent = opt.icon;
+                              const isSelected = shipmentType === opt.type;
+                              return (
+                                <button
+                                  key={opt.type}
+                                  type="button"
+                                  onClick={() => {
+                                    setShipmentType(opt.type);
+                                    if (opt.type === 'document') setCategory('Document & Parcels');
+                                  }}
+                                  className={`flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl border-2 text-center transition-all ${
+                                    isSelected
+                                      ? 'border-brand bg-brand-light/60 shadow-2xs ring-1 ring-emerald-500/20'
+                                      : 'border-gray-200 bg-white hover:border-gray-300'
+                                  }`}
+                                >
+                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                                    isSelected ? 'bg-brand/10 text-brand' : 'bg-gray-100 text-gray-500'
+                                  }`}>
+                                    <IconComponent size={18} strokeWidth={2.2} />
+                                  </div>
+                                  <span className={`text-xs font-bold ${isSelected ? 'text-brand' : 'text-ink'}`}>{opt.label}</span>
+                                  <span className="text-[10px] text-ink-soft">{opt.desc}</span>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
 
@@ -2775,41 +2809,43 @@ function BookContent() {
 
                         {/* Customs guidance for international shipments */}
                         {destinationCountry && destinationCountry !== 'India' && (
-                          <div className="rounded-lg border border-blue-200 bg-blue-50/60 overflow-hidden">
+                          <div className="rounded-xl border border-blue-200 bg-blue-50/60 overflow-hidden">
                             <button
                               type="button"
                               onClick={() => setCustomsGuideOpen(v => !v)}
-                              className="w-full flex items-center justify-between px-3 py-2 text-left"
+                              className="w-full flex items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-blue-100/40"
                             >
                               <div className="flex items-center gap-2">
-                                <span className="text-sm">🌍</span>
+                                <Globe size={15} className="text-blue-600 shrink-0" />
                                 <span className="text-[11px] font-semibold text-blue-900">International Customs — What you need to know</span>
                               </div>
-                              <span className="text-blue-500 text-xs">{customsGuideOpen ? '▲' : '▼'}</span>
+                              <span className="text-blue-600 text-xs">
+                                {customsGuideOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                              </span>
                             </button>
                             {customsGuideOpen && (
-                              <div className="px-3 pb-3 space-y-2 text-[11px] text-blue-900">
+                              <div className="px-3 pb-3 space-y-2.5 text-[11px] text-blue-900">
                                 <div className="h-px bg-blue-200 mb-2" />
                                 <div className="flex items-start gap-2">
-                                  <span className="shrink-0">📋</span>
+                                  <ClipboardList size={14} className="text-blue-700 shrink-0 mt-0.5" />
                                   <div><span className="font-semibold">Customs declaration required.</span> All commercial shipments must declare the contents and value accurately. Mismatched declarations can cause delays or confiscation.</div>
                                 </div>
                                 {shipmentType === 'parcel' && (
                                   <div className="flex items-start gap-2">
-                                    <span className="shrink-0">💰</span>
+                                    <Banknote size={14} className="text-blue-700 shrink-0 mt-0.5" />
                                     <div><span className="font-semibold">Declare the true commercial value</span> of goods in INR. Undervaluing to avoid duties is illegal and may result in fines.</div>
                                   </div>
                                 )}
                                 <div className="flex items-start gap-2">
-                                  <span className="shrink-0">🚫</span>
+                                  <Ban size={14} className="text-red-600 shrink-0 mt-0.5" />
                                   <div><span className="font-semibold">Prohibited items</span> include: lithium batteries (standalone), narcotics, firearms, counterfeit goods, and perishable food without phytosanitary certificates. Check destination country regulations before shipping.</div>
                                 </div>
                                 <div className="flex items-start gap-2">
-                                  <span className="shrink-0">⏳</span>
+                                  <Clock size={14} className="text-blue-700 shrink-0 mt-0.5" />
                                   <div><span className="font-semibold">Customs clearance</span> typically adds 1–3 business days. Delays may occur during holidays or if additional duties are assessed at destination.</div>
                                 </div>
                                 <div className="flex items-start gap-2">
-                                  <span className="shrink-0">💬</span>
+                                  <MessageSquare size={14} className="text-blue-700 shrink-0 mt-0.5" />
                                   <div>Questions? <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer" className="underline font-medium">WhatsApp us</a> or call <span className="font-medium">+91 96008 79666</span> before booking.</div>
                                 </div>
                               </div>
@@ -3210,8 +3246,10 @@ function BookContent() {
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-100 pb-2">
                           <div className="min-w-0">
                             <span className="text-[9px] font-medium text-gray-400 st block">Shipment Lane</span>
-                            <span className="text-xs font-semibold text-ink break-words">
-                              {sender.city || 'India'}, India ➔ {receiverAddressPending ? (receiver.city ? `${receiver.city}, ` : '') + `${destinationCountry} (Address to be entered by Ops)` : `${receiver.city || 'Destination'}, ${destinationCountry}`} ({destinationPostal || receiver.postal_code})
+                            <span className="text-xs font-semibold text-ink break-words flex items-center flex-wrap gap-1">
+                              <span>{sender.city || 'India'}, India</span>
+                              <ArrowRight size={12} className="text-brand shrink-0" />
+                              <span>{receiverAddressPending ? (receiver.city ? `${receiver.city}, ` : '') + `${destinationCountry} (Address to be entered by Ops)` : `${receiver.city || 'Destination'}, ${destinationCountry}`} ({destinationPostal || receiver.postal_code})</span>
                             </span>
                           </div>
                           <div className="shrink-0 text-right">
