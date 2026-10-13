@@ -733,7 +733,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             alt="Global Air Cargo Logistics Hub"
             fill
             sizes="100vw"
-            className="object-cover object-center opacity-20 scale-105"
+            className="object-cover object-center opacity-85 scale-105"
             priority
           />
           <video
@@ -743,26 +743,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             playsInline
             preload="auto"
             poster="/videos/hero-bg-poster.jpg"
-            className="absolute inset-0 h-full w-full object-cover object-center opacity-20 scale-105"
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-85 scale-105"
           >
             <source src={heroData?.video_url || "/videos/hero-bg.mp4"} type="video/mp4" />
           </video>
-          <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/92 via-[#0C2510]/75 to-[#061408]/92" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0A1D0D]/40 via-transparent to-[#0A1D0D]" />
-          {/* Warm wash behind the calculator panel, tying the hero to the gold
-              headline. Sits above the video and its scrims but below content. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(50% 42% at 76% 16%, rgb(240 199 94 / 0.13), transparent 68%),' +
-                'radial-gradient(55% 50% at 14% 88%, rgb(44 110 53 / 0.16), transparent 66%)',
-            }}
-          />
-          {/* Grain, from the inline data URI in globals.css — no third-party
-              request for a texture. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 fx fx-grain" />
+          {/* Directional contrast scrim: dark on left for razor-sharp typography, clear on right for vivid parcel scanning footage */}
+          <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-black/10 lg:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-[#0A1D0D]" />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
