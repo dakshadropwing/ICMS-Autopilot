@@ -198,6 +198,30 @@ ACCOUNT_NOT_FOUND_DETAIL = (
 )
 
 
+def _find_user_by_phone(db: Session, normalized: str) -> Optional[User]:
+    """Find user by phone number across all common formats (bare, +91, spaced, etc.)."""
+    candidates = [
+        normalized,
+        f"+91{normalized}",
+        f"91{normalized}",
+        f"+91 {normalized}",
+    ]
+    if len(normalized) == 10:
+        candidates.extend([
+            f"+91 {normalized[:5]} {normalized[5:]}",
+            f"{normalized[:5]} {normalized[5:]}",
+        ])
+    for candidate in candidates:
+        u = db.query(User).filter(User.phone == candidate).first()
+        if u:
+            return u
+    from sqlalchemy import func
+    clean_digits = re.sub(r"\D", "", normalized)
+    return db.query(User).filter(
+        func.regexp_replace(User.phone, r"\D", "", "g").ilike(f"%{clean_digits}")
+    ).first()
+
+
 def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
     """Issue a 6-digit SMS OTP for customer phone-number LOGIN.
 
@@ -207,18 +231,6 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
     clean_p = _normalize_phone(phone)
     if len(clean_p) < 10:
         raise HTTPException(status_code=400, detail="Invalid mobile number format.")
-
-    # Sign-in must not create accounts. Reject unknown numbers up front so no OTP
-    # is wasted on a number that could never complete login.
-    # P1-K fix: staff accounts may have been created with various phone formats
-    # (+91XXXXXXXXXX, 91XXXXXXXXXX, or bare XXXXXXXXXX). Try all three so an
-    # existing staff user is never accidentally treated as "not found".
-    def _find_user_by_phone(db, normalized: str):
-        for candidate in (normalized, f"+91{normalized}", f"91{normalized}"):
-            u = db.query(User).filter(User.phone == candidate).first()
-            if u:
-                return u
-        return None
 
     user = _find_user_by_phone(db, clean_p)
     if user is None:
@@ -365,13 +377,7 @@ def verify_phone_otp_and_get_user(phone: str, otp: str, db: Session) -> User:
     # user here — an unknown phone is rejected so the client can route to the
     # registration flow. (In practice `send` already blocks unknown numbers, so
     # no OTP challenge exists for them; this is defence in depth.)
-    # P1-K fix: try all normalisation variants so staff accounts stored with
-    # a +91/91 prefix are matched correctly against a bare 10-digit input.
-    user = None
-    for candidate in (clean_p, f"+91{clean_p}", f"91{clean_p}"):
-        user = db.query(User).filter(User.phone == candidate).first()
-        if user:
-            break
+    user = _find_user_by_phone(db, clean_p)
     if not user:
         raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND_DETAIL)
 
