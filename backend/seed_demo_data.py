@@ -186,6 +186,10 @@ STAFF_USERS = [
 # ─── Customer Definitions ─────────────────────────────────────────────────────
 CUSTOMER_USERS = [
     {
+        "email": "silambamtamizhan@gmail.com", "full_name": "Ashwin Kumaran", "phone": "+91 8056314297",
+        "city": "Chennai", "state": "Tamil Nadu", "wallet_balance": 10000.0,
+    },
+    {
         "email": "jebakumar45@gmail.com", "full_name": "Jeba Kumar", "phone": "+91 98401 12345",
         "city": "Chennai", "state": "Tamil Nadu", "wallet_balance": 15000.0,
     },
@@ -426,6 +430,7 @@ def seed_database():
             else:
                 user.full_name = cu["full_name"]
                 user.phone = cu["phone"]
+                user.hashed_password = get_password_hash(DEFAULT_PASSWORD)
                 user.is_active = True
                 user.is_verified = True
 
@@ -494,13 +499,14 @@ def seed_database():
             # KYC Documents
             kyc_cnt = db.query(KYCDocument).filter(KYCDocument.user_id == user.id).count()
             if kyc_cnt == 0:
+                is_approved = cu["email"] in ["jebakumar45@gmail.com", "silambamtamizhan@gmail.com"]
                 kyc_doc = KYCDocument(
                     user_id=user.id,
                     doc_type="passport",
                     file_name="passport_scan.jpg",
                     file_url="https://res.cloudinary.com/demo/image/upload/sample.jpg",
-                    status="approved" if cu["email"] == "jebakumar45@gmail.com" else "pending",
-                    reviewed_at=datetime.datetime.utcnow() if cu["email"] == "jebakumar45@gmail.com" else None,
+                    status="approved" if is_approved else "pending",
+                    reviewed_at=datetime.datetime.utcnow() if is_approved else None,
                 )
                 db.add(kyc_doc)
 
@@ -871,6 +877,7 @@ def seed_database():
         print("Pickup Exec 1    | pickup1@uniex.in         | admin123456")
         print("Pickup Exec 2    | pickup2@uniex.in         | admin123456")
         print("Delivery Driver  | driver@uniex.in          | Driver@1234")
+        print("Customer (Email) | silambamtamizhan@gmail.com | admin123456")
         print("Customer (Email) | jebakumar45@gmail.com    | admin123456")
         print("Customer (OTP)   | +91 9944784251           | 123456 (Trial Simulator)")
         print("=" * 70)
