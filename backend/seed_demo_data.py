@@ -343,6 +343,28 @@ def seed_database():
         except Exception as e:
             print(f"   ! Lane rates warning: {e}")
 
+        # 2c. Seed Pricing Configs
+        print("\n[2c] Seeding Pricing Configs...")
+        try:
+            from app.models.pricing_rule import PricingConfig
+            for t_id in [None, 1]:
+                cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id == t_id).first()
+                if not cfg:
+                    cfg = PricingConfig(
+                        tenant_id=t_id,
+                        carrier_assignment_mode="auto",
+                        gst_mode="inclusive",
+                        volumetric_divisor=5000.0,
+                    )
+                    db.add(cfg)
+                else:
+                    cfg.carrier_assignment_mode = "auto"
+                    cfg.gst_mode = "inclusive"
+            db.commit()
+            print("   + Seeded PricingConfig (tenant 1 and global fallback).")
+        except Exception as e:
+            print(f"   ! Pricing config warning: {e}")
+
         # 3. Seed Staff & Pickup Executives
         print("\n[3] Seeding Staff & Pickup Executives...")
         staff_map = {}
@@ -562,6 +584,11 @@ def seed_database():
                     declared_value=5000.0 + (i * 1000),
                     courier_name=dest["courier"],
                     service_name="Universal Express Linehaul",
+                    service_tier="EXPRESS" if (i % 2 == 0) else "ECONOMY",
+                    carrier_code=dest["courier"].upper(),
+                    recommended_carrier_code=dest["courier"].upper(),
+                    recommended_courier_name=dest["courier"],
+                    carrier_assignment_status="admin_assigned" if (i % 2 == 0) else "auto_assigned",
                     base_price=1800.0 + (i * 200),
                     gst=324.0 + (i * 36),
                     total_price=2124.0 + (i * 236),
