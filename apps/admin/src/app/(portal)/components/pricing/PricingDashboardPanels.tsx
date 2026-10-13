@@ -41,6 +41,8 @@ import {
   Copy,
   ExternalLink,
   SlidersHorizontal,
+  Sparkles,
+  Tag as TagIcon,
 } from 'lucide-react';
 import { Button, cn } from '@uniex/shared-ui';
 import SearchableCountrySelect from '../SearchableCountrySelect';
@@ -1021,6 +1023,7 @@ export function EmbeddedRateSandboxPanel({
 
   const [calculating, setCalculating] = useState(false);
   const [results, setResults] = useState<CourierOption[] | null>(null);
+  const [serviceTiers, setServiceTiers] = useState<CourierOption[] | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -1049,13 +1052,17 @@ export function EmbeddedRateSandboxPanel({
       let opts = res.options || [];
       if (selectedCarrier !== 'ALL') {
         opts = opts.filter(
-          (o) => o.courier_code?.toUpperCase() === selectedCarrier.toUpperCase()
+          (o) =>
+            (o.carrier_code || o.courier_code || o.courier_name || '').toUpperCase() ===
+            selectedCarrier.toUpperCase()
         );
       }
       setResults(opts);
+      setServiceTiers(res.service_tiers || null);
     } catch (err: any) {
       setCalcError(err?.message || 'Rate calculation failed.');
       setResults([]);
+      setServiceTiers(null);
     } finally {
       setCalculating(false);
     }
@@ -1077,7 +1084,7 @@ export function EmbeddedRateSandboxPanel({
 
   // Copy Quotation to Clipboard
   const handleCopyQuote = (opt: CourierOption) => {
-    const code = opt.courier_code || opt.courier_name;
+    const code = opt.carrier_code || opt.courier_code || opt.courier_name;
     const text = `UNiEx Landed Rate Quotation
 Destination: ${destinationCountry}
 Chargeable Weight: ${actualWeight} kg (${category.toUpperCase()})
@@ -1236,6 +1243,63 @@ Generated via UNiEx Pricing Intelligence`;
           </div>
         )}
 
+        {/* Standardized Service Tiers (Customer & Booking Mapping) */}
+        {serviceTiers && serviceTiers.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-[var(--bg-surface)]/70 border border-[var(--border-soft)]/90 dark:bg-[var(--bg-card)]/5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] dark:text-white flex items-center gap-1.5">
+                <Layers size={13} className="text-emerald-600" />
+                <span>Standardized Service Tiers (Active Customer Routing)</span>
+              </span>
+              <span className="text-[11px] text-[var(--text-muted)] font-medium">Mapped from live carrier tariffs</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {serviceTiers.map((tier, idx) => {
+                const tierCode = (tier.service_tier || '').toUpperCase();
+                const isExpress = tierCode === 'EXPRESS';
+                const isEconomy = tierCode === 'ECONOMY';
+                const Icon = isExpress ? Zap : isEconomy ? TagIcon : Sparkles;
+                const badgeClass = isExpress
+                  ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 border-amber-300/80'
+                  : isEconomy
+                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300 border-emerald-300/80'
+                  : 'bg-blue-100 dark:bg-blue-500/20 text-blue-900 dark:text-blue-300 border-blue-300/80';
+
+                return (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-lg bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-soft)] dark:border-white/10 flex flex-col justify-between gap-2 shadow-2xs"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${badgeClass}`}>
+                          <Icon size={11} />
+                          {tier.service_tier_title || tier.service_name || tier.service_tier}
+                        </span>
+                        <span className="text-[11px] font-mono text-[var(--text-muted)] font-bold">
+                          {tier.carrier_code || tier.courier_code}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-[var(--text-primary)] dark:text-white mt-1 leading-snug">
+                        {tier.recommended_vendor_name || tier.courier_name}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)] dark:text-slate-400 mt-0.5">
+                        Transit: {tier.estimated_days || '3-5 business days'}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-[var(--border-soft)] dark:border-white/10 flex items-baseline justify-between">
+                      <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Landed Total:</span>
+                      <span className="text-sm font-black text-[var(--brand-hover)] dark:text-emerald-400">
+                        ₹{Math.round(tier.total).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Results Matrix Table */}
         <div className="overflow-x-auto rounded-xl border border-[var(--border-default)]">
           <table className="w-full text-left text-xs sm:text-sm">
@@ -1287,7 +1351,7 @@ Generated via UNiEx Pricing Intelligence`;
                   const fuelPct = Math.round((fuel / Math.max(total, 1)) * 100);
                   const marginPct = Math.round((marginEst / Math.max(total, 1)) * 100);
                   const gstPct = Math.max(0, 100 - (basePct + fuelPct + marginPct));
-                  const isCopied = copiedCode === (opt.courier_code || opt.courier_name);
+                  const isCopied = copiedCode === (opt.carrier_code || opt.courier_code || opt.courier_name);
 
                   return (
                     <tr
@@ -1301,7 +1365,7 @@ Generated via UNiEx Pricing Intelligence`;
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/10 text-[var(--text-primary)] dark:text-slate-200">
-                            {opt.courier_code || 'EXPRESS'}
+                            {opt.carrier_code || opt.courier_code || 'EXPRESS'}
                           </span>
                           <div>
                             <span className="font-bold text-[var(--text-primary)] dark:text-white block leading-tight">

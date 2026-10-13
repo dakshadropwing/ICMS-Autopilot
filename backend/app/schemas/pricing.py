@@ -65,6 +65,7 @@ class BoxBreakdown(BaseModel):
 class CourierOption(BaseModel):
     courier_name: str
     carrier_code: Optional[str] = None
+    courier_code: Optional[str] = None
     service_name: str
     estimated_days: str
 

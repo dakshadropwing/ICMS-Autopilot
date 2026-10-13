@@ -9,7 +9,7 @@ import {
   ZoneResolutionResult,
 } from '@/lib/api';
 import { validatePostalCode } from '@/lib/countries';
-import { Calculator, Loader2, Globe, Shield, Check, AlertTriangle, ArrowRight, X } from 'lucide-react';
+import { Calculator, Loader2, Globe, Shield, Check, AlertTriangle, ArrowRight, X, Zap, Sparkles, Tag, Layers } from 'lucide-react';
 import SearchableCountrySelect from '../SearchableCountrySelect';
 
 interface LiveRateTestBenchProps {
@@ -47,6 +47,7 @@ export default function LiveRateTestBench({
   const [resolvingZone, setResolvingZone] = useState(false);
 
   const [testResults, setTestResults] = useState<CourierOption[] | null>(null);
+  const [testServiceTiers, setTestServiceTiers] = useState<CourierOption[] | null>(null);
   const [testingRate, setTestingRate] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
 
@@ -94,6 +95,7 @@ export default function LiveRateTestBench({
     setTestingRate(true);
     setTestError(null);
     setTestResults(null);
+    setTestServiceTiers(null);
 
     try {
       const res = await pricingApi.calculate({
@@ -108,9 +110,14 @@ export default function LiveRateTestBench({
 
       let opts = res.options || [];
       if (testForm.target_vendor !== 'ALL') {
-        opts = opts.filter((o) => o.courier_code?.toUpperCase() === testForm.target_vendor.toUpperCase());
+        opts = opts.filter(
+          (o) =>
+            (o.carrier_code || o.courier_code || o.courier_name || '').toUpperCase() ===
+            testForm.target_vendor.toUpperCase()
+        );
       }
       setTestResults(opts);
+      setTestServiceTiers(res.service_tiers || null);
     } catch (err: any) {
       setTestError(err?.message || 'Failed to calculate rate.');
     } finally {
@@ -156,6 +163,7 @@ export default function LiveRateTestBench({
             onChange={(e) => {
               setTestForm({ ...testForm, target_vendor: e.target.value });
               setTestResults(null);
+              setTestServiceTiers(null);
             }}
             className="premium-bezel w-full px-3 py-2 bg-[var(--bg-surface)] text-sm font-bold text-[var(--text-primary)] focus: outline-none cursor-pointer"
           >
@@ -183,6 +191,7 @@ export default function LiveRateTestBench({
             onChange={(name) => {
               setTestForm((prev) => ({ ...prev, destination_country: name }));
               setTestResults(null);
+              setTestServiceTiers(null);
             }}
             placeholder="Search country..."
             showPopularShortcuts={false}
@@ -208,6 +217,7 @@ export default function LiveRateTestBench({
             onChange={(e) => {
               setTestForm({ ...testForm, destination_postal_code: e.target.value });
               setTestResults(null);
+              setTestServiceTiers(null);
             }}
             className="premium-bezel px-3 py-2 bg-[var(--bg-surface)] text-sm font-mono font-semibold text-[var(--text-primary)] focus: outline-none uppercase"
           />
@@ -251,6 +261,7 @@ export default function LiveRateTestBench({
               onChange={(e) => {
                 setTestForm({ ...testForm, actual_weight: parseFloat(e.target.value) || 0.5 });
                 setTestResults(null);
+                setTestServiceTiers(null);
               }}
               className="premium-bezel px-3 py-2 bg-[var(--bg-surface)] text-sm font-bold text-[var(--text-primary)] focus: outline-none"
             />
@@ -263,6 +274,7 @@ export default function LiveRateTestBench({
               onChange={(e) => {
                 setTestForm({ ...testForm, category: e.target.value });
                 setTestResults(null);
+                setTestServiceTiers(null);
               }}
               className="premium-bezel px-2.5 py-2 bg-[var(--bg-surface)] text-sm font-semibold text-[var(--text-primary)] focus: outline-none cursor-pointer capitalize"
             >
@@ -292,6 +304,64 @@ export default function LiveRateTestBench({
         </div>
       )}
 
+      {/* Standardized Service Tiers */}
+      {testServiceTiers && testServiceTiers.length > 0 && (
+        <div className="pt-3 border-t border-[var(--border-soft)] space-y-2">
+          <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+            <span className="flex items-center gap-1.5">
+              <Layers size={14} className="text-emerald-600" />
+              <span>Standardized Service Tiers</span>
+            </span>
+            <span className="text-[11px] text-[var(--text-muted)] font-medium">Customer Facing</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {testServiceTiers.map((tier, idx) => {
+              const tierCode = (tier.service_tier || '').toUpperCase();
+              const isExpress = tierCode === 'EXPRESS';
+              const isEconomy = tierCode === 'ECONOMY';
+              const Icon = isExpress ? Zap : isEconomy ? Tag : Sparkles;
+              const badgeClass = isExpress
+                ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 border-amber-300'
+                : isEconomy
+                ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300 border-emerald-300'
+                : 'bg-blue-100 dark:bg-blue-500/20 text-blue-900 dark:text-blue-300 border-blue-300';
+
+              return (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-soft)] flex flex-col justify-between gap-1.5"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${badgeClass}`}>
+                        <Icon size={10} />
+                        {tier.service_tier_title || tier.service_name || tier.service_tier}
+                      </span>
+                      <span className="text-[10px] font-mono text-[var(--text-muted)] font-bold">
+                        {tier.carrier_code || tier.courier_code}
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-[var(--text-primary)] leading-tight pt-0.5">
+                      {tier.recommended_vendor_name || tier.courier_name}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">
+                      {tier.estimated_days || '3-5 business days'}
+                    </div>
+                  </div>
+                  <div className="pt-1.5 border-t border-[var(--border-soft)] flex items-baseline justify-between">
+                    <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Rate:</span>
+                    <span className="text-sm font-black text-[var(--brand-hover)]">
+                      ₹{Math.round(tier.total).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Test Results Breakdown */}
       {testResults && (
         <div className="pt-3 border-t border-[var(--border-soft)] space-y-2.5">
@@ -313,7 +383,7 @@ export default function LiveRateTestBench({
                       <div className="font-extrabold text-[var(--text-primary)] text-sm sm:text-base flex items-center gap-1.5">
                         <span>{opt.courier_name}</span>
                         <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-[var(--text-primary)] font-mono text-[11px] font-bold">
-                          {opt.service_name || opt.courier_code}
+                          {opt.carrier_code || opt.courier_code || opt.service_name}
                         </span>
                       </div>
                       <div className="text-xs text-[var(--text-muted)] font-medium mt-0.5">

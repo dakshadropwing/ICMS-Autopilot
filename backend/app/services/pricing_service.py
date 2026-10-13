@@ -304,6 +304,7 @@ def calculate_courier_bill(
     return CourierOption(
         courier_name=courier_name,
         carrier_code=carrier_code,
+        courier_code=carrier_code,
         service_name=service_name,
         estimated_days=estimated_days,
         zone=zone,
@@ -375,18 +376,20 @@ SERVICE_TIERS = {
 def map_to_service_tier(service_name: Optional[str], partner_code: Optional[str] = None) -> str:
     """Map a vendor service or partner code to a standardized service tier."""
     s = (service_name or "").upper().strip()
-    if any(k in s for k in ("EXPRESS", "PRIORITY", "FAST", "OVERNIGHT", "NEXT_DAY", "PACKAGE")):
-        return "EXPRESS"
-    if any(k in s for k in ("ECONOMY", "SAVER", "SURFACE", "CARGO", "DEFERRED", "GROUND")):
+    p = (partner_code or "").upper().strip()
+
+    # 1. Explicit economy / saver indicators take precedence over generic express tags
+    if any(k in s for k in ("ECONOMY", "SAVER", "SURFACE", "CARGO", "DEFERRED", "GROUND")) or p in ("UPS", "FEDEX_ECONOMY"):
         return "ECONOMY"
-    if any(k in s for k in ("STANDARD", "SELF", "AIR")):
+
+    # 2. Standard air / regional network indicators
+    if any(k in s for k in ("STANDARD", "SELF", "AIR", "REGIONAL")) or p in ("ATLANTIC", "ARAMEX"):
         return "STANDARD"
 
-    p = (partner_code or "").upper().strip()
-    if p in ("DHL", "FEDEX"):
+    # 3. Express priority
+    if any(k in s for k in ("EXPRESS", "PRIORITY", "FAST", "OVERNIGHT", "NEXT_DAY", "PACKAGE")) or p in ("DHL", "FEDEX"):
         return "EXPRESS"
-    if p in ("ATLANTIC", "ARAMEX"):
-        return "STANDARD"
+
     return "STANDARD"
 
 
@@ -625,6 +628,7 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
             billed.service_tier = tier_key
             billed.service_tier_title = tier_meta["title"]
             billed.carrier_code = partner.code
+            billed.courier_code = partner.code
             options.append(billed)
 
     for partner in derived_partners:
@@ -645,6 +649,7 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
         billed.service_tier = tier_key
         billed.service_tier_title = tier_meta["title"]
         billed.carrier_code = partner.code
+        billed.courier_code = partner.code
         options.append(billed)
 
     if not options:
@@ -727,6 +732,7 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
         tier_opt = CourierOption(
             courier_name=meta["title"],
             carrier_code=best.carrier_code,
+            courier_code=best.carrier_code,
             service_name=meta["title"],
             estimated_days=best.estimated_days or meta["default_sla"],
             zone=best.zone,
