@@ -7,7 +7,8 @@ import {
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail,
   Globe, AlertCircle, Check, RefreshCw, Copy, PlusCircle, ArrowRight,
   Zap, CheckCircle2, Search, FileText, Receipt, DollarSign, Truck,
-  Trash2, Plus, ShieldCheck, Calendar, Info, Layers, ChevronDown, ChevronUp
+  Trash2, Plus, ShieldCheck, Calendar, Info, Layers, ChevronDown, ChevronUp,
+  Plane, Sparkles, Tag as TagIcon
 } from 'lucide-react';
 import { cn, Button } from '@uniex/shared-ui';
 import { TONES, IconChip, Tag, type Tone } from './crm/CrmDashboardPanels';
@@ -1951,35 +1952,39 @@ function CreateBookingInner() {
 
               {/* Courier Service Tier Selector */}
               <div>
-                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                  1. Courier Service Level / Tier
+                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1.5">
+                  1. Filter by Service Level / Tier
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
                   {[
-                    { key: 'ALL', label: 'All Services', icon: '🌐' },
-                    { key: 'EXPRESS', label: 'Express Priority', icon: '⚡' },
-                    { key: 'STANDARD', label: 'Standard Air', icon: '✈️' },
-                    { key: 'ECONOMY', label: 'Economy Saver', icon: '🏷️' },
-                  ].map(t => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      onClick={() => {
-                        setSelectedServiceTier(t.key);
-                        const match = options.find(o => t.key === 'ALL' || (o.service_tier || '').toUpperCase() === t.key);
-                        if (match) setSelectedOption(match);
-                      }}
-                      className={cn(
-                        "px-2 py-1.5 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
-                        selectedServiceTier === t.key
-                          ? "border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-primary)] font-semibold shadow-2xs"
-                          : "border-[var(--border-default)] hover:border-slate-300 dark:hover:border-slate-600 bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                      )}
-                    >
-                      <span>{t.icon}</span>
-                      <span className="truncate">{t.label}</span>
-                    </button>
-                  ))}
+                    { key: 'ALL', label: 'All Services', icon: Globe },
+                    { key: 'EXPRESS', label: 'Express Priority', icon: Zap },
+                    { key: 'STANDARD', label: 'Standard Air', icon: Plane },
+                    { key: 'ECONOMY', label: 'Economy Saver', icon: TagIcon },
+                  ].map(t => {
+                    const IconComp = t.icon;
+                    const isActive = selectedServiceTier === t.key;
+                    return (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedServiceTier(t.key);
+                          const match = options.find(o => t.key === 'ALL' || (o.service_tier || '').toUpperCase() === t.key);
+                          if (match) setSelectedOption(match);
+                        }}
+                        className={cn(
+                          "px-2.5 py-2 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
+                          isActive
+                            ? "border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-primary)] font-semibold shadow-2xs ring-1 ring-[var(--brand-primary)]/20"
+                            : "border-[var(--border-default)] hover:border-slate-300 dark:hover:border-slate-600 bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                        )}
+                      >
+                        <IconComp size={13} className={isActive ? "text-[var(--brand-primary)]" : "text-slate-400"} />
+                        <span className="truncate">{t.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -2004,7 +2009,7 @@ function CreateBookingInner() {
                   }}
                   className={inputClass()}
                 >
-                  <option value="AUTO">✨ Auto-Assign Least Cost Vendor (Recommended)</option>
+                  <option value="AUTO">Auto-Assign Least Cost Vendor (Recommended)</option>
                   {availableVendors.map(v => (
                     <option key={v.code} value={v.code}>
                       {v.name} ({v.code})
@@ -2013,11 +2018,135 @@ function CreateBookingInner() {
                 </select>
               </div>
 
-              {/* Rate Card Quote Option */}
+              {/* Available Service Tariff Cards */}
               <div>
-                <label htmlFor="field-selectedOption" className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                  3. Select Rate Card Tariff &amp; SLA
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                    3. Available Courier Services &amp; Tariffs
+                  </label>
+                  {options.length > 0 && (
+                    <span className="text-[10px] text-slate-500 font-medium">
+                      {(filteredOptions.length === 0 ? options : filteredOptions).length} option(s) available
+                    </span>
+                  )}
+                </div>
+
+                {calculating ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {[1, 2].map(n => (
+                      <div key={n} className="p-3.5 sm:p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] animate-pulse space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700" />
+                          <div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-2/3" />
+                        </div>
+                        <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/3" />
+                      </div>
+                    ))}
+                  </div>
+                ) : options.length === 0 ? (
+                  <div className="p-4 text-center rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)]">
+                    <Truck size={20} className="mx-auto mb-1.5 text-slate-400 opacity-60" />
+                    <p className="font-medium text-[var(--text-primary)]">No carrier rates calculated yet</p>
+                    <p className="text-[11px] mt-0.5">Please ensure destination country and package weight (&gt; 0) are filled above.</p>
+                    <button
+                      type="button"
+                      onClick={() => calculateRates(false)}
+                      className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white text-[11px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                    >
+                      <RefreshCw size={11} /> Calculate Rates Now
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
+                    {(filteredOptions.length === 0 ? options : filteredOptions).map((opt, i) => {
+                      const isSelected = selectedOption
+                        ? selectedOption.courier_name === opt.courier_name && selectedOption.service_name === opt.service_name
+                        : i === 0;
+
+                      const displayName = opt.service_tier_title || opt.service_name || opt.courier_name;
+
+                      const badge = opt.service_tier === 'EXPRESS' ? (
+                        <span className="text-[9px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/50 border border-amber-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                          <Zap size={9} /> Fastest SLA
+                        </span>
+                      ) : opt.service_tier === 'STANDARD' ? (
+                        <span className="text-[9px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100/90 dark:bg-emerald-950/50 border border-emerald-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                          <Sparkles size={9} /> Recommended
+                        </span>
+                      ) : opt.service_tier === 'ECONOMY' ? (
+                        <span className="text-[9px] font-bold text-blue-800 dark:text-blue-200 bg-blue-100/90 dark:bg-blue-950/50 border border-blue-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                          <TagIcon size={9} /> Best Value
+                        </span>
+                      ) : null;
+
+                      return (
+                        <div
+                          key={`${opt.courier_name}-${opt.service_name}-${i}`}
+                          onClick={() => {
+                            setSelectedOption(opt);
+                            if (opt.service_tier) setSelectedServiceTier(opt.service_tier.toUpperCase());
+                            if (opt.carrier_code) setSelectedVendorCode(opt.carrier_code.toUpperCase());
+                            if (fieldErrors.selectedOption) {
+                              setFieldErrors(prev => {
+                                const next = { ...prev };
+                                delete next.selectedOption;
+                                return next;
+                              });
+                            }
+                          }}
+                          className={cn(
+                            "p-3.5 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between gap-2.5",
+                            isSelected
+                              ? "border-[var(--brand-primary)] bg-[var(--brand-light)]/40 dark:bg-emerald-950/20 shadow-xs ring-1 ring-[var(--brand-primary)]/20"
+                              : "border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-slate-300 dark:hover:border-slate-600"
+                          )}
+                        >
+                          {/* Top: Radio selection + Complete Title */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div
+                                className={cn(
+                                  "w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5",
+                                  isSelected
+                                    ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                                    : "border-slate-300 dark:border-slate-600"
+                                )}
+                              >
+                                {isSelected && <Check size={9} strokeWidth={3} />}
+                              </div>
+                              <span className="font-bold text-xs text-[var(--text-primary)] leading-snug break-words">
+                                {displayName}
+                              </span>
+                            </div>
+                            {badge}
+                          </div>
+
+                          {/* Rate & SLA line */}
+                          <div className="flex items-baseline justify-between gap-1.5 pt-0.5">
+                            <span className="text-sm sm:text-base font-bold font-mono text-[var(--brand-primary)] dark:text-emerald-400 tracking-tight shrink-0">
+                              ₹{(opt.total || 0).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[10px] text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-100/90 dark:bg-emerald-900/40 px-2 py-0.5 rounded shrink-0">
+                              {opt.estimated_days ? opt.estimated_days.replace(' Business Days', ' Days').replace(' Business', '') : 'Standard'}
+                            </span>
+                          </div>
+
+                          {/* Carrier & Cost breakdown footer */}
+                          <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)] border-t border-[var(--border-default)] pt-1.5">
+                            <span className="font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              via <strong>{opt.courier_name}</strong>
+                            </span>
+                            <span className="text-slate-400 dark:text-slate-500">
+                              Base: ₹{opt.base_rate} · Fuel: ₹{opt.fuel_surcharge}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Hidden select preserving form automation / accessibility sync */}
                 <select
                   id="field-selectedOption"
                   value={selectedOption ? `${selectedOption.courier_name}|${selectedOption.service_name}` : ''}
@@ -2028,62 +2157,26 @@ function CreateBookingInner() {
                       setSelectedOption(opt);
                       if (opt.service_tier) setSelectedServiceTier(opt.service_tier.toUpperCase());
                       if (opt.carrier_code) setSelectedVendorCode(opt.carrier_code.toUpperCase());
-                      if (fieldErrors.selectedOption) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.selectedOption;
-                          return next;
-                        });
-                      }
                     }
                   }}
-                  disabled={options.length === 0}
-                  className={inputClass(!!fieldErrors.selectedOption)}
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden="true"
                 >
-                  {options.length === 0 ? (
-                    <option value="">
-                      {calculating ? 'Calculating courier rates...' : 'No rates found (verify country & weight)'}
-                    </option>
-                  ) : (filteredOptions.length === 0 ? options : filteredOptions).map((opt, i) => (
+                  <option value="">None</option>
+                  {options.map((opt, i) => (
                     <option key={i} value={`${opt.courier_name}|${opt.service_name}`}>
-                      [{opt.carrier_code || opt.courier_name}] {opt.service_tier_title || opt.service_name} — ₹{opt.total.toLocaleString()} ({opt.estimated_days} days)
+                      {opt.service_tier_title || opt.service_name}
                     </option>
                   ))}
                 </select>
+
                 {fieldErrors.selectedOption && (
                   <p className="mt-1 text-[11px] text-rose-600 font-medium flex items-center gap-1">
                     <AlertCircle size={12} /> {fieldErrors.selectedOption}
                   </p>
                 )}
               </div>
-
-              {/* Selected Choice Summary Chip */}
-              {selectedOption && (
-                <div className="p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20 text-xs text-emerald-950 dark:text-emerald-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-semibold text-slate-900 dark:text-white">
-                        {selectedOption.service_tier_title || selectedOption.service_name}
-                      </span>
-                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-200/80 dark:bg-emerald-800 text-emerald-900 dark:text-emerald-100">
-                        {selectedOption.service_tier || 'EXPRESS'}
-                      </span>
-                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                        via <strong>{selectedOption.courier_name}</strong>
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      ETA: <strong>{selectedOption.estimated_days} Business Days</strong> · Base: ₹{selectedOption.base_rate} · Fuel: ₹{selectedOption.fuel_surcharge}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase text-emerald-800 dark:text-emerald-300 font-semibold block">Total Tariff</span>
-                    <span className="text-base font-bold font-mono text-emerald-700 dark:text-emerald-400">
-                      ₹{selectedOption.total.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Estimated Delivery Time */}
