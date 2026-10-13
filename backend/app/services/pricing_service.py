@@ -907,6 +907,7 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
         option.total_before_gst = 0.0
         option.vendor_options = None
         option.carrier_code = None
+        option.courier_code = "UNIEX"
         option.recommended_vendor_code = None
         option.recommended_vendor_name = None
 
@@ -936,6 +937,7 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
         st.recommended_vendor_code = None
         st.recommended_vendor_name = None
         st.carrier_code = None
+        st.courier_code = "UNIEX"
 
     return response
 
