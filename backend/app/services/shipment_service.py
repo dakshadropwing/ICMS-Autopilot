@@ -1124,6 +1124,10 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
     """Update shipment weight and dimensions, recalculate chargeable weight, and flag weight mismatches."""
     from app.models.cash import Exception_
     from app.services.release_service import evaluate_release_gate
+    from app.services.pricing_service import get_pricing_config
+
+    config = get_pricing_config(db, tenant_id=shipment.tenant_id)
+    divisor = config.volumetric_divisor or 5000.0
 
     booked_weight = shipment.chargeable_weight or shipment.actual_weight or 0.0
 
@@ -1138,7 +1142,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         box_vol = 0.0
         boxes_list = []
         for box in data.boxes:
-            b_vol = (box.length * box.width * box.height) / 5000.0
+            b_vol = (box.length * box.width * box.height) / divisor
             box_vol += b_vol
             boxes_list.append({
                 "length": box.length,
@@ -1152,7 +1156,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         shipment.boxes_detail = json.dumps(boxes_list)
     elif computed_volumetric is None:
         if shipment.length and shipment.width and shipment.height:
-            computed_volumetric = round((shipment.length * shipment.width * shipment.height) / 5000.0, 2)
+            computed_volumetric = round((shipment.length * shipment.width * shipment.height) / divisor, 2)
         else:
             computed_volumetric = 0.0
 
@@ -1172,14 +1176,15 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
     shipment.measured_at = now
 
     # Mismatch detection (threshold: 10%)
-    if booked_weight > 0 and (chargeable > booked_weight * 1.10):
-        db.add(Exception_(
-            exception_type="weight_mismatch",
-            severity="medium",
-            shipment_id=shipment.id,
-            title=f"Weight Mismatch on {shipment.booking_number}",
-            detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
-        ))
+    if booked_weight > 0 and (chargeable > booked_weight * 1.10) or shipment.weight_pending:
+        if booked_weight > 0 and (chargeable > booked_weight * 1.10):
+            db.add(Exception_(
+                exception_type="weight_mismatch",
+                severity="medium",
+                shipment_id=shipment.id,
+                title=f"Weight Mismatch on {shipment.booking_number}",
+                detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
+            ))
 
         # P1-E: Server-side repricing — recalculate the total price based on the
         # actual/chargeable weight while strictly preserving customer add-ons and carrier choice.
@@ -1208,31 +1213,31 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             reprice_req = PricingRequest(
                 origin_pincode=shipment.sender_pincode or "600001",
                 destination_country=shipment.receiver_country or "India",
-                destination_postal_code=shipment.receiver_pincode or shipment.destination_pincode,
+                destination_postal_code=shipment.receiver_pincode,
                 boxes=boxes,
                 actual_weight=shipment.actual_weight,
                 length=shipment.length,
                 width=shipment.width,
                 height=shipment.height,
                 declared_value=float(shipment.declared_value or 0),
-                category=shipment.category or shipment.shipment_type,
+                category=shipment.category,
                 is_food_herbal=is_food,
                 is_medicine=is_med,
                 is_electronics=is_elec,
             )
-            reprice_resp = calculate_pricing(reprice_req, db)
+            reprice_resp = calculate_pricing(reprice_req, db, tenant_id=shipment.tenant_id)
             # PricingResponse exposes `.options` (List[CourierOption]) and each
             # option exposes `.total` / `.base_rate`. The previous code read
             # `.carriers` / `.total_price` / `.base_price`, which raised
             # AttributeError that the outer except swallowed — so repricing NEVER
             # ran and under-declared weights were silently never re-charged.
-            if reprice_resp.options:
-                # Strictly preserve the customer's booked courier service choice
-                matched = next(
-                    (c for c in reprice_resp.options if (shipment.courier_name or "").lower() in c.courier_name.lower() or c.courier_name.lower() in (shipment.courier_name or "").lower()),
-                    None
-                )
-                chosen = matched or reprice_resp.options[0]
+            from app.services.pricing_service import select_courier_option
+            chosen, _matched = select_courier_option(
+                reprice_resp.options,
+                courier_name=shipment.courier_name,
+                service_tier=shipment.service_tier,
+            )
+            if chosen:
                 new_total = chosen.total
                 # Preserve the customer's original coupon discount (stored in ₹)
                 # so repricing for weight doesn't quietly strip their discount.

@@ -296,8 +296,11 @@ def calculate_courier_bill(
     explanation = f"Base Cost + {margin_percent:.0f}% Margin + 18% GST"
 
     # Step E: 3% Margin Floor Check
-    margin_amount = round(customer_rate - subtotal_2, 2)
-    margin_pct = round((margin_amount / customer_rate) * 100.0, 2) if customer_rate > 0 else 0.0
+    # Margin is calculated on the pre-GST portion only — the GST collected
+    # is pass-through tax, not company profit margin.
+    customer_rate_pre_gst = round(customer_rate / (1.0 + gst_rate), 2) if gst_rate > 0 else customer_rate
+    margin_amount = round(customer_rate_pre_gst - subtotal_2, 2)
+    margin_pct = round((margin_amount / customer_rate_pre_gst) * 100.0, 2) if customer_rate_pre_gst > 0 else 0.0
     floor = _f(config.min_margin_floor_pct, 3.0)
     needs_approval = margin_pct < floor
 
@@ -458,7 +461,12 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
         ).first()
 
     if override:
-        base_rate = round(float(override.per_kg_rate) * chargeable, 2)
+        if is_doc and override.documents_base_rate is not None and override.documents_base_rate > 0:
+            base_rate = round(float(override.documents_base_rate), 2)
+            override_rate_per_kg = round(float(override.documents_base_rate) / max(chargeable, 0.5), 2)
+        else:
+            base_rate = round(float(override.per_kg_rate) * chargeable, 2)
+            override_rate_per_kg = float(override.per_kg_rate)
         opt_override = calculate_courier_bill(
             courier_name="UniEx Special",
             service_name=f"Custom Direct ({clean_country})",
@@ -473,7 +481,7 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
             remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
-            rate_per_kg=float(override.per_kg_rate),
+            rate_per_kg=override_rate_per_kg,
         )
         options.append(opt_override)
 
@@ -662,6 +670,12 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
                     LaneRate.is_active.is_(True),
                     LaneRate.upto_weight_kg >= chargeable
                 ).order_by(LaneRate.upto_weight_kg.asc()).first()
+                # Fallback: use the highest slab for weights above the top tier
+                if lane_rate is None:
+                    lane_rate = db.query(LaneRate).filter(
+                        LaneRate.lane_code == legacy_lane.code,
+                        LaneRate.is_active.is_(True),
+                    ).order_by(LaneRate.upto_weight_kg.desc()).first()
                 if lane_rate:
                     base_rate = round(float(lane_rate.rate_per_kg) * chargeable, 2)
                     opt_legacy = calculate_courier_bill(
@@ -674,7 +688,7 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
                         actual_weight=actual,
                         volumetric_weight=volumetric,
                         fuel_percent=_f(getattr(config, "fuel_surcharge_percentage", None), 0.0),
-                        covid_base=_f(getattr(config, "covid_surcharge_per_kg", None), 0.0) * chargeable,
+                        covid_base=0.0,
                         awb_charge=0.0,
                         remote_area_surcharge=remote_surcharge,
                         req=req,

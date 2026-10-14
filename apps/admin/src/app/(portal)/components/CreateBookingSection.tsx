@@ -504,7 +504,7 @@ function CreateBookingInner() {
   // Auto-calculate rates debounced
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (formData.receiver_country && Number(formData.actual_weight) > 0 && Number(formData.actual_weight) <= 30) {
+      if (formData.receiver_country && Number(formData.actual_weight) > 0) {
         calculateRates(true);
       }
     }, 600);

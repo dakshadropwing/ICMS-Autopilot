@@ -523,7 +523,7 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                       {step.label}
                     </span>
                     <span className="text-xs text-gray-500 block font-medium">
-                      {num === 1 ? 'Specs, Sender & Receiver' : 'Customs KYC & Checkout'}
+                      {num === 1 ? 'Specs, Sender & Receiver' : num === 2 ? 'Review Booking Summary' : 'Customs KYC & Checkout'}
                     </span>
                   </div>
                 </button>
@@ -1845,15 +1845,15 @@ function BookContent() {
       const payload: any = {
         // Sender info (Origin India)
         sender_address_pending: senderAddressPending,
-        sender_name: sender.full_name || (senderAddressPending ? 'To Be Filled by Admin/Ops' : ''),
-        sender_phone: sender.phone || (senderAddressPending ? '+910000000000' : ''),
-        sender_email: sender.email || undefined,
+        sender_name: sender.full_name || (senderAddressPending ? (user?.full_name || 'To Be Filled by Admin/Ops') : ''),
+        sender_phone: sender.phone || (senderAddressPending ? (user?.phone || '') : ''),
+        sender_email: sender.email || (senderAddressPending ? (user?.email || undefined) : undefined),
         sender_address: sender.address1
           ? sender.address1 + (sender.address2 ? `, ${sender.address2}` : '')
           : (senderAddressPending ? 'Address details pending - to be updated by operations' : ''),
-        sender_city: sender.city || (senderAddressPending ? 'Pending Ops Entry' : ''),
-        sender_state: sender.state || sender.city || (senderAddressPending ? 'Pending' : ''),
-        sender_pincode: sender.pincode || (senderAddressPending ? '000000' : ''),
+        sender_city: sender.city || (senderAddressPending ? '' : ''),
+        sender_state: sender.state || sender.city || (senderAddressPending ? '' : ''),
+        sender_pincode: sender.pincode || (senderAddressPending ? undefined : ''),
         sender_lat: sender.lat,
         sender_lng: sender.lng,
         pickup_date: sender.pickup_date,
@@ -1862,12 +1862,12 @@ function BookContent() {
         // Receiver info (Destination Country)
         receiver_address_pending: receiverAddressPending,
         receiver_name: receiver.full_name || (receiverAddressPending ? 'To Be Filled by Admin/Ops' : ''),
-        receiver_phone: receiver.phone || (receiverAddressPending ? '+0000000000' : ''),
+        receiver_phone: receiver.phone || (receiverAddressPending ? '' : ''),
         receiver_email: receiver.email || undefined,
         receiver_address: receiver.address || (receiverAddressPending ? 'Address details pending - to be updated by operations' : ''),
-        receiver_city: receiver.city || (receiverAddressPending ? 'Pending Ops Entry' : ''),
-        receiver_state: receiver.state || receiver.city || (receiverAddressPending ? 'Pending' : ''),
-        receiver_pincode: receiver.postal_code || destinationPostal || '00000',
+        receiver_city: receiver.city || (receiverAddressPending ? '' : ''),
+        receiver_state: receiver.state || receiver.city || (receiverAddressPending ? '' : ''),
+        receiver_pincode: receiver.postal_code || destinationPostal || (receiverAddressPending ? undefined : ''),
         receiver_country: destinationCountry,
         receiver_lat: receiver.lat,
         receiver_lng: receiver.lng,
