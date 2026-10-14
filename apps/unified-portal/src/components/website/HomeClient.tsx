@@ -1004,11 +1004,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       <Calculator size={19} />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-lg font-medium text-ink tracking-wide">Live Rate Calculator</h2>
-                      <p className="text-[11px] text-ink-soft font-normal">Instant quotes derived from official tariffs</p>
+                      <h2 className="text-lg sm:text-xl font-bold text-ink tracking-wide">Live Rate Calculator</h2>
+                      <p className="text-xs sm:text-sm text-ink-soft font-semibold">Instant quotes derived from official tariffs</p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10px] font-medium uppercase tracking-tightst text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
+                  <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
                     {new Date().toLocaleString('default', { month: 'long' })} {new Date().getFullYear()} Tariffs
                   </span>
                 </div>
@@ -1017,14 +1017,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                   {/* Origin Country */}
                   <div>
-                    <label className="block text-[11px] font-medium text-ink-soft uppercase tracking-[0.14em] mb-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-ink uppercase tracking-wider mb-1.5">
                       Origin Country *
                     </label>
                     <div className="relative">
                       <select
                         value={originCountry}
                         onChange={e => { setOriginCountry(e.target.value); setResult(null); setError(''); }}
-                        className="w-full border rounded-xl px-4 py-3 bg-white text-sm text-ink font-medium appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all border-hairline focus:ring-brand"
+                        className="w-full border-2 rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all border-hairline focus:ring-brand"
                       >
                         <optgroup label="★ Common origins">
                           <option value="India">India</option>
@@ -1038,16 +1038,16 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
                     </div>
                     {originCountry !== 'India' && (
-                      <p className="mt-1.5 text-[11px] text-amber-700 font-medium flex items-center gap-1 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      <p className="mt-1.5 text-xs sm:text-sm text-amber-800 font-bold flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                         <span>📦</span>
-                        <span>For shipments originating outside India, <a href="/contact" className="underline font-semibold">contact us</a> for a custom rate quote.</span>
+                        <span>For shipments originating outside India, <a href="/contact" className="underline font-bold">contact us</a> for a custom rate quote.</span>
                       </p>
                     )}
                   </div>
 
                   {/* Destination Country */}
                   <div>
-                    <label className="block text-[11px] font-medium text-ink-soft uppercase tracking-[0.14em] mb-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-ink uppercase tracking-wider mb-1.5">
                       Destination Country *
                     </label>
                     <div className="relative">
@@ -1059,7 +1059,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         aria-describedby={fieldErrors.country ? 'rate-country-error' : undefined}
                         onChange={e => { setCountry(e.target.value); revalidate({ country: e.target.value }); }}
                         onBlur={() => { setTouched(t => ({ ...t, country: true })); revalidate({}); }}
-                        className={`w-full border rounded-xl px-4 py-3 bg-white text-sm text-ink font-medium appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
+                        className={`w-full border-2 rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
                           fieldErrors.country
                             ? 'border-red-400 focus:ring-red-400'
                             : 'border-hairline focus:ring-brand'
@@ -1097,7 +1097,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           key={c}
                           type="button"
                           onClick={() => { setCountry(c); revalidate({ country: c }); }}
-                          className={`text-xs sm:text-[13px] px-3.5 py-1.5 rounded-xl border font-medium transition-all shadow-xs cursor-pointer ${
+                          className={`text-xs sm:text-sm px-3.5 py-2 rounded-xl border font-bold transition-all shadow-xs cursor-pointer ${
                             country === c
                               ? 'bg-brand text-white border-brand shadow-sm scale-[1.02]'
                               : 'bg-white text-ink border-gray-300 hover:border-brand hover:text-brand hover:bg-brand-50/50'
@@ -1114,10 +1114,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     
                     {/* Actual Weight */}
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-soft uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-ink uppercase tracking-wider mb-1.5">
                         Weight (kg) *
                       </label>
-                      <div className={`flex items-center border rounded-xl overflow-hidden bg-white transition-colors ${
+                      <div className={`flex items-center border-2 rounded-xl overflow-hidden bg-white transition-colors ${
                         fieldErrors.weight ? 'border-red-400' : 'border-hairline'
                       }`}>
                         <button
@@ -1128,7 +1128,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                             const v = String(next);
                             setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
                           }}
-                          className="px-3 py-2.5 text-ink-soft hover:bg-[var(--bg-alt)] text-lg font-medium transition-colors"
+                          className="px-3.5 py-2.5 text-ink hover:bg-[var(--bg-alt)] text-xl font-bold transition-colors cursor-pointer"
                         >−</button>
                         <input
                           id="rate-weight"
@@ -1139,7 +1139,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           aria-describedby={fieldErrors.weight ? 'rate-weight-error' : undefined}
                           onChange={e => { setWeight(e.target.value); revalidate({ weight: e.target.value }); }}
                           onBlur={() => { setTouched(t => ({ ...t, weight: true })); revalidate({}); }}
-                          className="w-full text-center text-sm font-medium text-ink focus:outline-none"
+                          className="w-full text-center text-base sm:text-lg font-bold text-ink focus:outline-none"
                         />
                         <button
                           type="button"
@@ -1149,7 +1149,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                             const v = String(next);
                             setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
                           }}
-                          className="px-3 py-2.5 text-ink-soft hover:bg-[var(--bg-alt)] text-lg font-medium transition-colors"
+                          className="px-3.5 py-2.5 text-ink hover:bg-[var(--bg-alt)] text-xl font-bold transition-colors cursor-pointer"
                         >+</button>
                       </div>
                       <AnimatePresence>
@@ -1157,9 +1157,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           <motion.p
                             id="rate-weight-error" role="alert"
                             variants={fieldError} initial="hidden" animate="show" exit="hidden"
-                            className="mt-1.5 text-[11px] font-medium text-red-600 flex items-center gap-1"
+                            className="mt-1.5 text-xs font-bold text-red-600 flex items-center gap-1"
                           >
-                            <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                            <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
                             {fieldErrors.weight}
                           </motion.p>
                         )}
@@ -1168,14 +1168,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                     {/* Category */}
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-soft uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-ink uppercase tracking-wider mb-1.5">
                         Shipment Type
                       </label>
                       <div className="relative">
                         <select
                           value={itemType}
                           onChange={e => setItemType(e.target.value)}
-                          className="w-full border border-hairline rounded-xl px-4 py-2.5 bg-white text-sm text-ink font-medium appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand"
+                          className="w-full border-2 border-hairline rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand"
                         >
                           {ITEM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
@@ -1187,10 +1187,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                   {/* Optional Dimensions */}
                   <div className="border-t border-hairline pt-3">
-                    <p className="text-[11px] font-medium text-ink-soft mb-2 uppercase tracking-tightr">
+                    <p className="text-xs font-bold text-ink mb-2 uppercase tracking-wider">
                       Dimensions (cm) <span className="font-normal text-ink-muted normal-case">(optional, for volumetric check)</span>
                     </p>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-2.5">
                       {([
                         { id: 'rate-length', key: 'length' as const, ph: 'L cm', val: length, set: setLength },
                         { id: 'rate-width',  key: 'width'  as const, ph: 'W cm', val: width,  set: setWidth  },
@@ -1206,7 +1206,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           value={f.val}
                           onChange={e => { f.set(e.target.value); revalidate({ [f.key]: e.target.value }); }}
                           onBlur={() => { setTouched(t => ({ ...t, [f.key]: true })); revalidate({}); }}
-                          className={`border rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 transition-colors ${
+                          className={`border-2 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-semibold bg-white focus:outline-none focus:ring-2 transition-colors ${
                             fieldErrors[f.key] || fieldErrors.dimensions
                               ? 'border-red-400 focus:ring-red-400'
                               : 'border-hairline focus:ring-brand'
@@ -1219,9 +1219,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         <motion.p
                           role="alert"
                           variants={fieldError} initial="hidden" animate="show" exit="hidden"
-                          className="mt-1.5 text-[11px] font-medium text-red-600 flex items-center gap-1"
+                          className="mt-1.5 text-xs font-bold text-red-600 flex items-center gap-1"
                         >
-                          <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                          <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
                           {fieldErrors.length || fieldErrors.width || fieldErrors.height || fieldErrors.dimensions}
                         </motion.p>
                       )}
@@ -1232,9 +1232,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   {originCountry !== 'India' ? (
                     <Link
                       href="/contact"
-                      className="w-full bg-amber-500 hover:bg-amber-600 text-white py-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                      className="w-full bg-amber-500 hover:bg-amber-600 text-white py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
                     >
-                      <MessageSquare size={16} /> Get Custom Quote
+                      <MessageSquare size={18} /> Get Custom Quote
                     </Link>
                   ) : (
                     <motion.button
@@ -1242,9 +1242,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       disabled={loading}
                       whileHover={{ scale: 1.01 }}
                       whileTap={{ scale: 0.98 }}
-                      className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                      className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide cursor-pointer"
                     >
-                      {loading ? <><Loader2 size={16} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={16} /> Calculate Live Rates</>}
+                      {loading ? <><Loader2 size={18} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={18} /> Calculate Live Rates</>}
                     </motion.button>
                   )}
 
@@ -1271,14 +1271,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             
             <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">
-              <div className="flex items-center gap-3 text-sm flex-wrap">
-                <span className="font-medium text-ink">Route: India → {result.destination_country}</span>
+              <div className="flex items-center gap-3 text-sm sm:text-base flex-wrap">
+                <span className="font-bold text-ink">Route: India → {result.destination_country}</span>
                 <span className="text-[#6B716B]">|</span>
-                <span className="text-ink-soft">Actual: <strong>{result.actual_weight} kg</strong></span>
+                <span className="text-ink-soft font-medium">Actual: <strong>{result.actual_weight} kg</strong></span>
                 <span className="text-[#6B716B]">|</span>
-                <span className="text-brand font-medium">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
+                <span className="text-brand font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
                 {result.volumetric_weight > result.actual_weight && (
-                  <span className="text-[var(--brand-dark)] text-xs font-medium bg-[var(--brand-light)] px-2.5 py-0.5 rounded border border-[var(--brand-tint-border)]">
+                  <span className="text-[var(--brand-dark)] text-xs sm:text-sm font-bold bg-[var(--brand-light)] px-2.5 py-0.5 rounded border border-[var(--brand-tint-border)]">
                     Volumetric Rule Applied ({result.volumetric_weight} kg)
                   </span>
                 )}
@@ -1290,9 +1290,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     document.getElementById('rate-calculator')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                   }, 50);
                 }}
-                className="text-xs font-medium text-brand hover:underline flex items-center gap-1"
+                className="text-xs sm:text-sm font-bold text-brand hover:underline flex items-center gap-1 cursor-pointer"
               >
-                <RefreshCw size={12} /> Modify Search
+                <RefreshCw size={13} /> Modify Search
               </button>
             </div>
 
@@ -1331,36 +1331,36 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     >
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border ${tierBadge.bg}`}>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <span className={`text-xs sm:text-sm font-bold px-3 py-1 rounded-lg border ${tierBadge.bg}`}>
                               {displayTitle}
                             </span>
-                            <span className="text-xs text-ink-soft font-semibold flex items-center gap-1">
-                              <tierBadge.icon size={11} className="shrink-0" />
+                            <span className="text-xs sm:text-sm text-ink-soft font-bold flex items-center gap-1">
+                              <tierBadge.icon size={13} className="shrink-0" />
                               {tierBadge.label}
                             </span>
                             
                             {isCheapest && (
-                              <span className="bg-brand text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-tight">
+                              <span className="bg-brand text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                                 Best Rate
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-ink-soft flex items-center gap-2 pt-1 font-normal">
-                            <Clock size={13} className="text-brand" /> Transit Time: <strong>{opt.estimated_days}</strong>
+                          <p className="text-xs sm:text-sm text-ink-soft flex items-center gap-2 pt-1 font-medium">
+                            <Clock size={15} className="text-brand" /> Transit Time: <strong className="text-ink">{opt.estimated_days}</strong>
                           </p>
                         </div>
 
                         <div className="text-right sm:text-right shrink-0">
-                          <div className="text-3xl font-medium text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
-                          <p className="text-[10px] text-gray-500 font-normal mt-0.5">All-Inclusive with 18% GST</p>
+                          <div className="text-3xl sm:text-4xl font-extrabold text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
+                          <p className="text-xs text-gray-500 font-semibold mt-0.5">All-Inclusive with 18% GST</p>
                         </div>
 
                       </div>
 
                       <div className="mt-4 pt-4 border-t border-hairline flex items-center justify-between flex-wrap gap-2">
-                        <div className="flex items-center gap-3 text-xs text-ink-soft font-normal">
+                        <div className="flex items-center gap-3 text-xs sm:text-sm text-ink-soft font-semibold">
                           <span>✓ Free Doorstep Pickup</span>
                           <span>✓ Vacuum Packaging</span>
                           <span>✓ Live WhatsApp Track</span>
@@ -1368,9 +1368,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                         <Link
                           href={`/book?service_tier=${encodeURIComponent(opt.service_tier || '')}&courier=${encodeURIComponent(displayTitle)}&service=${encodeURIComponent(displayTitle)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&itemType=${encodeURIComponent(itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
-                          className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="bg-brand hover:bg-brand-dark text-white text-xs sm:text-sm font-bold px-6 py-3 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
-                          Book {displayTitle} <ArrowRight size={14} className="shrink-0" />
+                          Book {displayTitle} <ArrowRight size={16} className="shrink-0" />
                         </Link>
                       </div>
 

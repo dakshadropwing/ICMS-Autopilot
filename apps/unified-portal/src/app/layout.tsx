@@ -10,6 +10,7 @@ import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -72,8 +73,8 @@ export default function RootLayout({
         <meta name="theme-color" content="#1F7A3D" />
       </head>
       <body
-        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased"
-        style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
+        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-medium text-[16.5px]"
+        style={{ fontFamily: "var(--font-outfit), 'Inter', system-ui, sans-serif" }}
       >
         <ThemeProvider>
           <TenantConfigProvider>

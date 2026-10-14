@@ -130,10 +130,10 @@ export default function NavbarClient() {
       )}
 
       {/* Top Utility Strip: Dark Emerald Luxury */}
-      <div className="border-b border-emerald-950/60 bg-[#0A1F0D] px-4 py-2 text-xs text-emerald-100/90 sm:px-6">
+      <div className="border-b border-emerald-950/60 bg-[#0A1F0D] px-4 py-2 text-xs text-emerald-100 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-200/90">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -142,22 +142,22 @@ export default function NavbarClient() {
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-x-4 text-[11px]">
+          <div className="flex shrink-0 items-center gap-x-4 text-xs font-semibold">
             {contactPhone && (
               <a
                 href={`tel:${contactPhone.replace(/\s+/g, '')}`}
-                className="flex items-center gap-1.5 text-emerald-200/90 hover:text-white transition-colors font-medium"
+                className="flex items-center gap-1.5 text-emerald-200 hover:text-white transition-colors"
               >
-                <Phone size={11} className="text-emerald-400" />
+                <Phone size={12} className="text-emerald-400" />
                 <span>{contactPhone}</span>
               </a>
             )}
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="hidden md:flex items-center gap-1.5 text-emerald-200/80 hover:text-white transition-colors font-normal"
+                className="hidden md:flex items-center gap-1.5 text-emerald-200 hover:text-white transition-colors font-medium"
               >
-                <Mail size={11} className="text-emerald-400" />
+                <Mail size={12} className="text-emerald-400" />
                 <span>{contactEmail}</span>
               </a>
             )}
@@ -186,7 +186,7 @@ export default function NavbarClient() {
             </Link>
 
             {/* Desktop Center Navigation Pill Strip */}
-            <div className="hidden lg:flex items-center gap-1 bg-gray-50/90 p-1 rounded-full border border-gray-200/60 shadow-2xs">
+            <div className="hidden lg:flex items-center gap-1 bg-gray-50/90 p-1.5 rounded-full border border-gray-200/60 shadow-2xs">
               {navLinks.map((link) => {
                 const active = isActive(link.href);
                 return (
@@ -194,15 +194,15 @@ export default function NavbarClient() {
                     key={link.href}
                     href={link.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 ${
+                    className={`relative px-4 py-1.5 rounded-full text-sm transition-all duration-200 ${
                       active
-                        ? 'bg-white text-brand font-bold shadow-2xs ring-1 ring-black/5'
-                        : 'text-ink-soft hover:text-ink hover:bg-white/60 font-medium'
+                        ? 'bg-white text-brand font-extrabold shadow-2xs ring-1 ring-black/5'
+                        : 'text-ink-soft hover:text-ink hover:bg-white/60 font-semibold'
                     }`}
                   >
                     {link.label === 'Track Shipment' ? (
-                      <span className="flex items-center gap-1">
-                        <Search size={11} className={active ? 'text-brand' : 'text-gray-400'} />
+                      <span className="flex items-center gap-1.5">
+                        <Search size={13} className={active ? 'text-brand' : 'text-gray-400'} />
                         {link.label}
                       </span>
                     ) : (
@@ -216,13 +216,13 @@ export default function NavbarClient() {
                 <Link
                   href="/dashboard"
                   aria-current={isActive('/dashboard') ? 'page' : undefined}
-                  className={`relative px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 flex items-center gap-1 ${
+                  className={`relative px-4 py-1.5 rounded-full text-sm transition-all duration-200 flex items-center gap-1.5 ${
                     isActive('/dashboard')
-                      ? 'bg-white text-brand font-bold shadow-2xs ring-1 ring-black/5'
-                      : 'text-ink-soft hover:text-ink hover:bg-white/60 font-medium'
+                      ? 'bg-white text-brand font-extrabold shadow-2xs ring-1 ring-black/5'
+                      : 'text-ink-soft hover:text-ink hover:bg-white/60 font-semibold'
                   }`}
                 >
-                  <LayoutDashboard size={11} className={isActive('/dashboard') ? 'text-brand' : 'text-gray-400'} />
+                  <LayoutDashboard size={13} className={isActive('/dashboard') ? 'text-brand' : 'text-gray-400'} />
                   <span>Dashboard</span>
                 </Link>
               )}
@@ -233,11 +233,11 @@ export default function NavbarClient() {
               {/* Primary Book Now CTA */}
               <Link
                 href="/book"
-                className="group relative hidden md:inline-flex items-center gap-2 overflow-hidden rounded-full bg-brand px-5 py-2 text-xs font-bold text-white shadow-xs transition-all duration-300 hover:bg-brand-dark hover:shadow-md hover:shadow-brand/20 active:scale-95"
+                className="group relative hidden md:inline-flex items-center gap-2 overflow-hidden rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-all duration-300 hover:bg-brand-dark hover:shadow-md hover:shadow-brand/20 active:scale-95"
               >
-                <Package size={13} className="text-emerald-200 transition-transform duration-300 group-hover:scale-110" />
+                <Package size={15} className="text-emerald-200 transition-transform duration-300 group-hover:scale-110" />
                 <span>Book Now</span>
-                <ArrowRight size={12} className="text-white/80 transition-transform duration-300 group-hover:translate-x-0.5" />
+                <ArrowRight size={13} className="text-white/80 transition-transform duration-300 group-hover:translate-x-0.5" />
               </Link>
 
               {/* User Profile or Login */}
@@ -246,7 +246,7 @@ export default function NavbarClient() {
                   <button
                     type="button"
                     onClick={() => setUserDropdownOpen((v) => !v)}
-                    className={`flex items-center gap-2 rounded-full border p-1 pl-1.5 pr-2.5 transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 rounded-full border p-1 pl-1.5 pr-3 transition-all cursor-pointer ${
                       userDropdownOpen
                         ? 'border-brand bg-brand-light/40 shadow-xs ring-2 ring-brand/10'
                         : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/80 shadow-2xs'
@@ -254,10 +254,10 @@ export default function NavbarClient() {
                     aria-expanded={userDropdownOpen}
                     aria-label="User account menu"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-extrabold text-white shadow-2xs">
                       {userInitials}
                     </span>
-                    <span className="max-w-[110px] truncate text-xs font-semibold text-ink">
+                    <span className="max-w-[120px] truncate text-sm font-bold text-ink">
                       {userDisplayName}
                     </span>
                     <ChevronDown

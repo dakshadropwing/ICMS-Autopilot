@@ -322,18 +322,18 @@ function TrackContent() {
               </div>
 
               {/* High-level route & carrier summary */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs [&>*]:min-w-0">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs sm:text-sm [&>*]:min-w-0">
                 <div>
-                  <p className="text-gray-400 font-normal mb-0.5">Carrier</p>
-                  <p className="font-medium text-[#171A17] break-words">{result.courier_name ?? 'Direct Express'}</p>
+                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Carrier</p>
+                  <p className="font-bold text-sm sm:text-base text-[#171A17] break-words">{result.courier_name ?? 'Direct Express'}</p>
                 </div>
                 <div>
-                  <p className="text-gray-400 font-normal mb-0.5">AWB Tracking Code</p>
-                  <p className="font-mono font-medium text-[#2C6E35] break-all">{result.awb_number || result.booking_number}</p>
+                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">AWB Tracking Code</p>
+                  <p className="font-mono font-bold text-sm sm:text-base text-[#2C6E35] break-all">{result.awb_number || result.booking_number}</p>
                 </div>
                 <div>
-                  <p className="text-gray-400 font-normal mb-0.5">Route</p>
-                  <p className="font-medium text-[#171A17] break-words">
+                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Route</p>
+                  <p className="font-bold text-sm sm:text-base text-[#171A17] break-words">
                     {(() => {
                       const PLACEHOLDER_FRAGS = ['pending ops', 'to be filled', 'ops entry', 'admin/ops'];
                       const city = result.origin_city || '';
@@ -343,8 +343,8 @@ function TrackContent() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-gray-400 font-normal mb-0.5">Recipient</p>
-                  <p className="font-normal text-[#171A17]">
+                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Recipient</p>
+                  <p className="font-bold text-sm sm:text-base text-[#171A17]">
                     {(() => {
                       const name = result.receiver_name_masked || '';
                       const PLACEHOLDER_FRAGS = ['to be', 'filled', 'admin', 'ops', 'confirmed'];
@@ -377,14 +377,14 @@ function TrackContent() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className="text-xs font-medium text-[#171A17]">
+                            <p className="text-xs sm:text-sm font-bold text-[#171A17]">
                               Verified Customer Account
                             </p>
-                            <span className="text-[10px] font-medium text-[#2C6E35] bg-white px-2 py-0.5 rounded-full border border-[#2C6E35]/20">
+                            <span className="text-[11px] font-bold text-[#2C6E35] bg-white px-2.5 py-0.5 rounded-full border border-[#2C6E35]/20">
                               {user?.email || (user as any)?.full_name || (user as any)?.name || 'Logged In'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#565C56]">
+                          <p className="text-xs text-[#565C56] font-medium">
                             Full tracking unlocked for this booking.
                           </p>
                         </div>
@@ -393,14 +393,14 @@ function TrackContent() {
                         {result.id ? (
                           <Link
                             href={`/dashboard/shipments/${result.id}`}
-                            className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
+                            className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors shadow-xs"
                           >
                             Manage in Dashboard <ArrowRight size={14} />
                           </Link>
                         ) : (
                           <Link
                             href="/dashboard"
-                            className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
+                            className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors shadow-xs"
                           >
                             View All Shipments <ArrowRight size={14} />
                           </Link>
@@ -411,9 +411,9 @@ function TrackContent() {
                     {/* Delivery Milestone Timeline */}
                     <div className="card rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
                       <div className="flex items-center justify-between mb-6">
-                        <p className="text-xs font-medium text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
-                        <span className="text-[11px] font-medium text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
-                          <ShieldCheck size={13} /> Full Access Unlocked
+                        <p className="text-xs sm:text-sm font-bold text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
+                        <span className="text-xs font-bold text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
+                          <ShieldCheck size={14} /> Full Access Unlocked
                         </span>
                       </div>
 
@@ -426,38 +426,38 @@ function TrackContent() {
                               key={st.label}
                               className={`p-3 rounded-xl border text-center transition-all ${
                                 isCurrent
-                                  ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-medium shadow-xs ring-1 ring-[#2C6E35]'
+                                  ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold shadow-xs ring-1 ring-[#2C6E35]'
                                   : isDone
-                                  ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-medium'
-                                  : 'border-gray-200 text-gray-400 font-normal opacity-60'
+                                  ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-bold'
+                                  : 'border-gray-200 text-gray-400 font-medium opacity-60'
                               }`}
                             >
                               <div className="flex justify-center mb-1.5">
                                 {isDone ? (
-                                  <CheckCircle2 size={16} className="text-[#2C6E35]" />
+                                  <CheckCircle2 size={18} className="text-[#2C6E35]" />
                                 ) : (
                                   <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
                                 )}
                               </div>
-                              <p className="text-[11px] leading-tight font-normal">{st.label}</p>
+                              <p className="text-xs leading-tight font-semibold">{st.label}</p>
                             </div>
                           );
                         })}
                       </div>
 
                       {/* Additional verified specs */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs sm:text-sm">
                         <div>
-                          <p className="text-gray-400 font-normal mb-0.5">Billed Chargeable Weight</p>
-                          <p className="font-medium text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
+                          <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Billed Chargeable Weight</p>
+                          <p className="font-bold text-sm sm:text-base text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
                         </div>
                         <div>
-                          <p className="text-gray-400 font-normal mb-0.5">Actual Scale Weight</p>
-                          <p className="font-medium text-[#171A17]">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
+                          <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Actual Scale Weight</p>
+                          <p className="font-bold text-sm sm:text-base text-[#171A17]">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
                         </div>
                         <div>
-                          <p className="text-gray-400 font-normal mb-0.5">Destination City / State</p>
-                          <p className="font-medium text-[#171A17]">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
+                          <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Destination City / State</p>
+                          <p className="font-bold text-sm sm:text-base text-[#171A17]">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
                         </div>
                       </div>
                     </div>
@@ -465,19 +465,19 @@ function TrackContent() {
                     {/* Detailed Tracking Events History Logs */}
                     {((result.events && result.events.length > 0) || (result.tracking_events && result.tracking_events.length > 0)) && (
                       <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
-                        <h3 className="text-base font-medium text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
-                          <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
+                        <h3 className="text-base sm:text-lg font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
+                          <Clock size={19} className="text-[#2C6E35]" /> Tracking Events History
                         </h3>
                         <div className="space-y-4">
                           {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
                             <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
-                              <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-medium text-xs">
+                              <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs sm:text-sm">
                                 {idx + 1}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                                  <p className="text-xs font-medium text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
-                                  {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
+                                  <p className="text-xs sm:text-sm font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
+                                  {evt.timestamp && <span className="text-xs text-gray-500 font-mono font-semibold">{fmtDate(evt.timestamp)}</span>}
                                 </div>
                                 {(() => {
                                   const loc = evt.location || '';
@@ -486,13 +486,13 @@ function TrackContent() {
                                   const show = loc && !SUPPRESS.some(s => loc.toLowerCase().trim() === s) &&
                                     !['pending', 'admin/ops'].some(s => loc.toLowerCase().includes(s));
                                   return show ? (
-                                    <p className="text-xs text-[#2C6E35] font-medium mb-0.5 break-words flex items-center gap-1.5">
-                                      <MapPin size={13} className="shrink-0 text-[#2C6E35]" />
+                                    <p className="text-xs sm:text-sm text-[#2C6E35] font-bold mb-0.5 break-words flex items-center gap-1.5">
+                                      <MapPin size={14} className="shrink-0 text-[#2C6E35]" />
                                       <span>{loc}</span>
                                     </p>
                                   ) : null;
                                 })()}
-                                {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
+                                {evt.description && <p className="text-xs sm:text-sm text-[#353B36] font-medium break-words">{evt.description}</p>}
                               </div>
                             </div>
                           ))}
