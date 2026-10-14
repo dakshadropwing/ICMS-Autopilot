@@ -103,3 +103,58 @@ def require_tenant_feature(feature_key: str):
             )
         return tenant
     return checker
+
+
+def check_tenant_shipment_quota(tenant: Tenant, db: Session, additional_count: int = 1) -> None:
+    """Enforce plan shipment quota for the current calendar month."""
+    if not tenant or not tenant.plan:
+        return
+    max_shipments = tenant.plan.max_shipments_per_month or 0
+    if max_shipments <= 0:
+        return
+
+    from app.models.shipment import Shipment
+    now = datetime.datetime.utcnow()
+    month_start = datetime.datetime(now.year, now.month, 1)
+    current_count = db.query(Shipment).filter(
+        Shipment.tenant_id == tenant.id,
+        Shipment.created_at >= month_start,
+    ).count()
+
+    if (current_count + max(1, additional_count)) > max_shipments if additional_count > 1 else current_count >= max_shipments:
+        excess_msg = (
+            f"Bulk booking of {additional_count} shipments would exceed your monthly plan quota "
+            f"({current_count}/{max_shipments} shipments already booked). "
+            if additional_count > 1 else
+            f"Monthly shipment quota reached ({current_count}/{max_shipments} shipments used). "
+        )
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=(
+                f"{excess_msg}Please upgrade your organization plan to continue booking."
+            ),
+        )
+
+
+def check_tenant_user_quota(tenant: Tenant, db: Session) -> None:
+    """Enforce plan staff user limit."""
+    if not tenant or not tenant.plan:
+        return
+    max_users = tenant.plan.max_users or 0
+    if max_users <= 0:
+        return
+
+    current_count = db.query(User).filter(
+        User.tenant_id == tenant.id,
+        User.role.in_(["admin", "manager", "staff", "driver", "operator"]),
+        User.is_active == True,
+    ).count()
+
+    if current_count >= max_users:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=(
+                f"Staff user account limit reached ({current_count}/{max_users} users active). "
+                "Please upgrade your organization plan to invite more staff members."
+            ),
+        )

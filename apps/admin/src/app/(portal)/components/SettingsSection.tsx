@@ -8,12 +8,14 @@ import {
   Settings, Lock, Smartphone, Laptop, Globe, Eye, EyeOff, RefreshCw,
   LogOut, Copy, Check, Download, ShieldCheck, ShieldAlert, Clock,
   Save, CheckSquare, UserCheck, HardDrive, User, Building2, SlidersHorizontal,
-  Send, Trash2, Plus, Zap, CheckCircle, HelpCircle, FileText, ArrowRight
+  Send, Trash2, Plus, Zap, CheckCircle, HelpCircle, FileText, ArrowRight, Mail, CreditCard
 } from 'lucide-react';
+import { tenantApi, type SmtpConfigOut, type RazorpayConfigOut } from '@uniex/api-client';
 import { Button } from '@uniex/shared-ui';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
 import { IconChip, Tone } from './crm/CrmDashboardPanels';
+import DeveloperSettingsPanel from './developer/DeveloperSettingsPanel';
 
 type Feedback = { tone: 'ok' | 'error' | 'info'; message: string } | null;
 
@@ -227,6 +229,36 @@ export default function SettingsSection() {
   const [subSecurityAlerts, setSubSecurityAlerts] = useState(true);
   const [notifBusy, setNotifBusy] = useState(false);
   const [notifMsg, setNotifMsg] = useState<Feedback>(null);
+
+  // Custom White-Label SMTP Gateway state
+  const [smtpConfig, setSmtpConfig] = useState<SmtpConfigOut | null>(null);
+  const [smtpLoading, setSmtpLoading] = useState(false);
+  const [smtpIsEnabled, setSmtpIsEnabled] = useState(false);
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPort, setSmtpPort] = useState<number>(587);
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPassword, setSmtpPassword] = useState('');
+  const [smtpFromEmail, setSmtpFromEmail] = useState('');
+  const [smtpFromName, setSmtpFromName] = useState('');
+  const [smtpShowPassword, setSmtpShowPassword] = useState(false);
+  const [smtpSaving, setSmtpSaving] = useState(false);
+  const [smtpSaveMsg, setSmtpSaveMsg] = useState<Feedback>(null);
+  const [smtpTestEmail, setSmtpTestEmail] = useState(user?.email || '');
+  const [smtpTesting, setSmtpTesting] = useState(false);
+  const [smtpTestMsg, setSmtpTestMsg] = useState<Feedback>(null);
+
+  // Custom Merchant Razorpay Payment Gateway state
+  const [rzpConfig, setRzpConfig] = useState<RazorpayConfigOut | null>(null);
+  const [rzpLoading, setRzpLoading] = useState(false);
+  const [rzpIsEnabled, setRzpIsEnabled] = useState(false);
+  const [rzpKeyId, setRzpKeyId] = useState('');
+  const [rzpKeySecret, setRzpKeySecret] = useState('');
+  const [rzpWebhookSecret, setRzpWebhookSecret] = useState('');
+  const [rzpShowSecret, setRzpShowSecret] = useState(false);
+  const [rzpSaving, setRzpSaving] = useState(false);
+  const [rzpSaveMsg, setRzpSaveMsg] = useState<Feedback>(null);
+  const [rzpTesting, setRzpTesting] = useState(false);
+  const [rzpTestMsg, setRzpTestMsg] = useState<Feedback>(null);
 
   // API & Webhooks state
   const [apiKeyEnv, setApiKeyEnv] = useState<'sandbox' | 'production'>('sandbox');
@@ -479,6 +511,153 @@ export default function SettingsSection() {
       });
     } finally {
       setNotifBusy(false);
+    }
+  };
+
+  // Custom SMTP Handlers
+  const fetchSmtpConfig = async () => {
+    setSmtpLoading(true);
+    try {
+      const data = await tenantApi.getSmtpConfig();
+      setSmtpConfig(data);
+      setSmtpIsEnabled(data.is_enabled ?? false);
+      setSmtpHost(data.host || '');
+      setSmtpPort(data.port || 587);
+      setSmtpUser(data.user || '');
+      setSmtpFromEmail(data.from_email || '');
+      setSmtpFromName(data.from_name || '');
+    } catch (err: unknown) {
+      console.warn('Could not load custom SMTP config:', err);
+    } finally {
+      setSmtpLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'notifications') {
+      fetchSmtpConfig();
+    }
+  }, [activeTab]);
+
+  const handleSaveSmtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSmtpSaving(true);
+    setSmtpSaveMsg(null);
+    try {
+      const updated = await tenantApi.updateSmtpConfig({
+        is_enabled: smtpIsEnabled,
+        host: smtpHost.trim(),
+        port: Number(smtpPort) || 587,
+        user: smtpUser.trim(),
+        password: smtpPassword ? smtpPassword.trim() : undefined,
+        from_email: smtpFromEmail.trim() || undefined,
+        from_name: smtpFromName.trim() || undefined,
+      });
+      setSmtpConfig(updated);
+      setSmtpPassword('');
+      setSmtpSaveMsg({ tone: 'ok', message: 'Custom SMTP gateway settings updated successfully.' });
+    } catch (err: unknown) {
+      setSmtpSaveMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to save SMTP configuration.',
+      });
+    } finally {
+      setSmtpSaving(false);
+    }
+  };
+
+  const handleTestSmtp = async () => {
+    if (!smtpTestEmail.trim()) {
+      setSmtpTestMsg({ tone: 'error', message: 'Please provide a valid destination email address for testing.' });
+      return;
+    }
+    setSmtpTesting(true);
+    setSmtpTestMsg(null);
+    try {
+      const res = await tenantApi.testSmtpConfig(smtpTestEmail.trim());
+      if (res.success) {
+        setSmtpTestMsg({ tone: 'ok', message: res.message || 'SMTP handshake & test email delivered successfully!' });
+      } else {
+        setSmtpTestMsg({
+          tone: 'error',
+          message: `${res.message}${res.detail ? ` (${res.detail})` : ''}`,
+        });
+      }
+      await fetchSmtpConfig();
+    } catch (err: unknown) {
+      setSmtpTestMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'SMTP handshake test failed.',
+      });
+    } finally {
+      setSmtpTesting(false);
+    }
+  };
+
+  // Custom Razorpay Merchant Gateway Handlers
+  const fetchRazorpayConfig = async () => {
+    setRzpLoading(true);
+    try {
+      const data = await tenantApi.getRazorpayConfig();
+      setRzpConfig(data);
+      setRzpIsEnabled(data.is_enabled ?? false);
+      setRzpKeyId(data.key_id || '');
+    } catch (err: unknown) {
+      console.warn('Could not load custom Razorpay config:', err);
+    } finally {
+      setRzpLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'operations') {
+      fetchRazorpayConfig();
+    }
+  }, [activeTab]);
+
+  const handleSaveRazorpay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRzpSaving(true);
+    setRzpSaveMsg(null);
+    try {
+      const updated = await tenantApi.updateRazorpayConfig({
+        is_enabled: rzpIsEnabled,
+        key_id: rzpKeyId.trim(),
+        key_secret: rzpKeySecret ? rzpKeySecret.trim() : undefined,
+        webhook_secret: rzpWebhookSecret ? rzpWebhookSecret.trim() : undefined,
+      });
+      setRzpConfig(updated);
+      setRzpKeySecret('');
+      setRzpWebhookSecret('');
+      setRzpSaveMsg({ tone: 'ok', message: 'Custom Razorpay merchant gateway settings saved successfully.' });
+    } catch (err: unknown) {
+      setRzpSaveMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to save Razorpay configuration.',
+      });
+    } finally {
+      setRzpSaving(false);
+    }
+  };
+
+  const handleTestRazorpay = async () => {
+    setRzpTesting(true);
+    setRzpTestMsg(null);
+    try {
+      const res = await tenantApi.testRazorpayConfig();
+      if (res.success) {
+        setRzpTestMsg({ tone: 'ok', message: res.message || 'Razorpay API credentials authenticated successfully!' });
+      } else {
+        setRzpTestMsg({ tone: 'error', message: res.message });
+      }
+      await fetchRazorpayConfig();
+    } catch (err: unknown) {
+      setRzpTestMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Razorpay handshake verification failed.',
+      });
+    } finally {
+      setRzpTesting(false);
     }
   };
 
@@ -1499,272 +1678,220 @@ export default function SettingsSection() {
                   </div>
                 </div>
               </form>
+
+              {/* ─── Per-Tenant Custom White-Label SMTP Gateway ─── */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Mail size={16} className="text-[var(--brand-primary)]" />
+                      White-Label SMTP Gateway
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Deliver booking confirmations, tracking alerts, OTPs, and invoices through your company&apos;s authenticated mail domain.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${
+                      smtpIsEnabled
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border border-zinc-500/20'
+                    }`}>
+                      {smtpIsEnabled ? 'Custom SMTP Active' : 'Shared Cloud Default'}
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={smtpIsEnabled}
+                        onChange={(e) => setSmtpIsEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-9 h-5 bg-zinc-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-zinc-600 peer-checked:bg-[var(--brand-primary)]"></div>
+                    </label>
+                  </div>
+                </div>
+
+                {smtpLoading ? (
+                  <div className="py-8 flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+                    <Loader2 size={16} className="animate-spin text-[var(--brand-primary)]" />
+                    Loading custom SMTP credentials…
+                  </div>
+                ) : (
+                  <>
+                    <Banner feedback={smtpSaveMsg} onDismiss={() => setSmtpSaveMsg(null)} />
+
+                    <form onSubmit={handleSaveSmtp} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Host / Server <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={smtpHost}
+                            onChange={(e) => setSmtpHost(e.target.value)}
+                            placeholder="smtp.mailgun.org or smtp.sendgrid.net"
+                            className={inputCls}
+                            required={smtpIsEnabled}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Port <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            value={smtpPort}
+                            onChange={(e) => setSmtpPort(Number(e.target.value))}
+                            placeholder="587"
+                            className={inputCls}
+                            required={smtpIsEnabled}
+                          />
+                          <p className="text-[10px] text-[var(--text-muted)] mt-1">Standard TLS: 587, SSL: 465, Plain: 25</p>
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Username <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={smtpUser}
+                            onChange={(e) => setSmtpUser(e.target.value)}
+                            placeholder="apikey or user@company.com"
+                            className={inputCls}
+                            required={smtpIsEnabled}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Password / Secret Key
+                            {smtpConfig?.password_set && (
+                              <span className="ml-1 text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
+                                (Secret currently stored securely)
+                              </span>
+                            )}
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={smtpShowPassword ? 'text' : 'password'}
+                              value={smtpPassword}
+                              onChange={(e) => setSmtpPassword(e.target.value)}
+                              placeholder={smtpConfig?.password_set ? '••••••••  (Leave blank to keep current)' : 'Enter SMTP password'}
+                              className={`${inputCls} pr-10`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setSmtpShowPassword(!smtpShowPassword)}
+                              className="absolute right-3 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              {smtpShowPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>From Email Address</label>
+                          <input
+                            type="email"
+                            value={smtpFromEmail}
+                            onChange={(e) => setSmtpFromEmail(e.target.value)}
+                            placeholder="notifications@yourdomain.com"
+                            className={inputCls}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>From Sender Name</label>
+                          <input
+                            type="text"
+                            value={smtpFromName}
+                            onChange={(e) => setSmtpFromName(e.target.value)}
+                            placeholder="Acme Express Dispatch"
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+
+                      {smtpConfig?.last_tested_at && (
+                        <div className="flex items-center gap-2 text-xs pt-1">
+                          <span className="text-[var(--text-muted)]">Last connection verification:</span>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {new Date(smtpConfig.last_tested_at).toLocaleString()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            smtpConfig.last_test_success
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {smtpConfig.last_test_success ? 'PASSED' : 'FAILED'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="pt-2">
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          disabled={smtpSaving}
+                          className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                        >
+                          {smtpSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                          <span>{smtpSaving ? 'Saving Gateway Settings…' : 'Save SMTP Gateway'}</span>
+                        </Button>
+                      </div>
+                    </form>
+
+                    {/* SMTP Test Verification Ping */}
+                    <div className="border-t border-[var(--border-soft)] pt-5 mt-5">
+                      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                              <Zap size={14} className="text-amber-500" />
+                              Test Connection & Send Verification Email
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                              Send an automated test dispatch to confirm socket handshake, STARTTLS negotiation, and auth credentials.
+                            </div>
+                          </div>
+                        </div>
+
+                        <Banner feedback={smtpTestMsg} onDismiss={() => setSmtpTestMsg(null)} />
+
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                          <input
+                            type="email"
+                            value={smtpTestEmail}
+                            onChange={(e) => setSmtpTestEmail(e.target.value)}
+                            placeholder="recipient@example.com"
+                            className={`${inputCls} flex-1`}
+                          />
+                          <Button
+                            type="button"
+                            onClick={handleTestSmtp}
+                            disabled={smtpTesting}
+                            variant="secondary"
+                            className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 shrink-0"
+                          >
+                            {smtpTesting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                            <span>{smtpTesting ? 'Verifying Handshake…' : 'Send Test Verification'}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           )}
 
           {/* ══════════════ TAB 4: API & WEBHOOKS ══════════════ */}
           {activeTab === 'api' && (
-            <div className="space-y-8 max-w-4xl">
-              
-              {/* API Credentials */}
-              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                      <Key size={16} className="text-[var(--brand-primary)]" />
-                      API Authentication & Gateway Keys
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      Bearer authentication keys for integrating UniEx tracking and booking into ERP or WMS systems.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setApiKeyEnv('sandbox')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        apiKeyEnv === 'sandbox'
-                          ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]'
-                      }`}
-                    >
-                      Sandbox
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setApiKeyEnv('production')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        apiKeyEnv === 'production'
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]'
-                      }`}
-                    >
-                      Live Production
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className={labelCls}>
-                      API Key ({apiKeyEnv === 'sandbox' ? 'Sandbox sk_test_...' : 'Production sk_live_...'})
-                    </label>
-                    <div className="flex gap-2">
-                      <div className="relative flex-1">
-                        <input
-                          type={showApiKey ? 'text' : 'password'}
-                          readOnly
-                          value={apiKeyEnv === 'sandbox' ? 'sk_test_51Nx98A92Kl8872bXvQ011' : 'sk_live_51Nx98A92Kl8872bXvQ099'}
-                          className={`${inputCls} font-mono`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowApiKey(!showApiKey)}
-                          className="absolute right-3 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
-                        >
-                          {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          navigator.clipboard.writeText(apiKeyEnv === 'sandbox' ? 'sk_test_51Nx98A92Kl8872bXvQ011' : 'sk_live_51Nx98A92Kl8872bXvQ099');
-                          setApiKeyCopied(true);
-                          setTimeout(() => setApiKeyCopied(false), 2000);
-                        }}
-                        className="btn-compact text-xs font-semibold h-10 px-3.5 gap-1.5"
-                      >
-                        {apiKeyCopied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-                        <span>{apiKeyCopied ? 'Copied!' : 'Copy'}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setShowRotateKeyModal(true)}
-                        className="btn-compact text-xs font-semibold h-10 px-3.5 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/40 hover:bg-rose-50 dark:bg-rose-500/15"
-                      >
-                        Rotate Key
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-soft)] text-xs space-y-1">
-                    <div className="font-semibold text-[var(--text-primary)]">Base Endpoint:</div>
-                    <code className="text-xs font-mono text-[var(--brand-primary)]">
-                      https://apiuniex.santhoshv.xyz/api/v1
-                    </code>
-                    <p className="text-[11px] text-[var(--text-muted)] pt-1">
-                      Header required: <code className="font-mono bg-[var(--bg-card)] px-1.5 py-0.5 rounded border border-[var(--border-soft)]">Authorization: Bearer sk_...</code>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Webhook Configuration */}
-              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
-                <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                      <Send size={16} className="text-[var(--brand-primary)]" />
-                      Outbound Webhook Pipeline
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      Receive real-time HTTP POST notifications when shipments update or KYC events occur.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className={labelCls}>Webhook Endpoint URL (HTTPS)</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="url"
-                        value={webhookUrl}
-                        onChange={(e) => setWebhookUrl(e.target.value)}
-                        placeholder="https://your-domain.com/webhooks/uniex"
-                        className={inputCls}
-                      />
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={pingBusy || !webhookUrl.trim()}
-                        onClick={handleTestWebhookPing}
-                        className="btn-compact h-10 px-4 text-xs font-bold gap-1.5 shrink-0"
-                      >
-                        {pingBusy ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-                        <span>{pingBusy ? 'Pinging…' : 'Test Ping'}</span>
-                      </Button>
-                    </div>
-                  </div>
-
-                  {pingResult && (
-                    <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
-                        <CheckCircle2 size={15} />
-                        <span>Webhook received ping successfully: HTTP {pingResult.status} OK</span>
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                        Latency: {pingResult.latency}ms · {pingResult.time}
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className={labelCls}>HMAC Signing Secret (SHA-256)</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value={webhookSecret}
-                        className={`${inputCls} font-mono`}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          navigator.clipboard.writeText(webhookSecret);
-                          setWebhookSecretCopied(true);
-                          setTimeout(() => setWebhookSecretCopied(false), 2000);
-                        }}
-                        className="btn-compact text-xs font-semibold h-10 px-3.5 gap-1.5"
-                      >
-                        {webhookSecretCopied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-                        <span>{webhookSecretCopied ? 'Copied!' : 'Copy'}</span>
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <label className={labelCls}>Subscribed Webhook Triggers</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                      <label className="p-3 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex items-center gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={whEventShipment}
-                          onChange={(e) => setWhEventShipment(e.target.checked)}
-                          className="w-4 h-4 rounded text-[var(--brand-primary)]"
-                        />
-                        <span className="text-xs font-semibold text-[var(--text-primary)]">shipment.status_updated</span>
-                      </label>
-
-                      <label className="p-3 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex items-center gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={whEventKyc}
-                          onChange={(e) => setWhEventKyc(e.target.checked)}
-                          className="w-4 h-4 rounded text-[var(--brand-primary)]"
-                        />
-                        <span className="text-xs font-semibold text-[var(--text-primary)]">kyc.document_verified</span>
-                      </label>
-
-                      <label className="p-3 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex items-center gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={whEventPayment}
-                          onChange={(e) => setWhEventPayment(e.target.checked)}
-                          className="w-4 h-4 rounded text-[var(--brand-primary)]"
-                        />
-                        <span className="text-xs font-semibold text-[var(--text-primary)]">payment.received</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Whitelisted IPs */}
-              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-4">
-                <div className="border-b border-[var(--border-soft)] pb-3">
-                  <h3 className="text-sm font-bold text-[var(--text-primary)]">
-                    Authorized IP Whitelist (CIDR / IPv4)
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Restricts API gateway requests to trusted servers or corporate VPN blocks.
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newIpInput}
-                    onChange={(e) => setNewIpInput(e.target.value)}
-                    placeholder="e.g. 103.145.74.0/24 or 192.168.1.100"
-                    className={inputCls}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleAddIp}
-                    className="btn-compact h-10 px-3.5 text-xs font-semibold gap-1.5"
-                  >
-                    <Plus size={14} /> Add IP
-                  </Button>
-                </div>
-
-                <div className="space-y-2 pt-2">
-                  {whitelistedIps.map((ip) => (
-                    <div
-                      key={ip}
-                      className="flex items-center justify-between p-2.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs"
-                    >
-                      <span className="font-mono font-semibold text-[var(--text-primary)]">{ip}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveIp(ip)}
-                        className="text-rose-600 dark:text-rose-400 hover:text-rose-800 p-1 cursor-pointer"
-                        title="Remove IP"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
+            <DeveloperSettingsPanel />
           )}
-
           {/* ══════════════ TAB 5: OPERATIONS & LOGISTICS ══════════════ */}
           {activeTab === 'operations' && (
             <div className="space-y-8 max-w-4xl">
@@ -1922,6 +2049,169 @@ export default function SettingsSection() {
                   </div>
                 </div>
               </form>
+
+              {/* Custom Merchant Payment Gateway (Razorpay) */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-soft)] pb-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <CreditCard size={16} className="text-[var(--brand-primary)]" />
+                      Custom Merchant Payment Gateway (Razorpay)
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Route customer checkout payments and refunds directly into your own Razorpay merchant account.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                      rzpIsEnabled
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                        : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20'
+                    }`}>
+                      {rzpIsEnabled ? 'Custom Gateway Active' : 'Shared Cloud Default'}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={rzpIsEnabled}
+                      onChange={(e) => setRzpIsEnabled(e.target.checked)}
+                      className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                    />
+                  </div>
+                </div>
+
+                {rzpLoading ? (
+                  <div className="flex items-center justify-center py-6 text-xs text-[var(--text-muted)] gap-2">
+                    <Loader2 size={16} className="animate-spin text-[var(--brand-primary)]" />
+                    <span>Loading payment gateway configurations…</span>
+                  </div>
+                ) : (
+                  <>
+                    <form onSubmit={handleSaveRazorpay} className="space-y-4">
+                      <Banner feedback={rzpSaveMsg} onDismiss={() => setRzpSaveMsg(null)} />
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className={labelCls}>Razorpay Key ID *</label>
+                          <input
+                            type="text"
+                            value={rzpKeyId}
+                            onChange={(e) => setRzpKeyId(e.target.value)}
+                            placeholder="rzp_live_xxxxxxxx or rzp_test_xxxxxxxx"
+                            className={inputCls}
+                            required={rzpIsEnabled}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            Razorpay Key Secret *
+                            {rzpConfig?.key_secret_set && (
+                              <span className="ml-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                (Secret Configured)
+                              </span>
+                            )}
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={rzpShowSecret ? 'text' : 'password'}
+                              value={rzpKeySecret}
+                              onChange={(e) => setRzpKeySecret(e.target.value)}
+                              placeholder={rzpConfig?.key_secret_set ? '••••••••  (Leave blank to keep current)' : 'Enter Razorpay Key Secret'}
+                              className={`${inputCls} pr-10`}
+                              required={rzpIsEnabled && !rzpConfig?.key_secret_set}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setRzpShowSecret(!rzpShowSecret)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              {rzpShowSecret ? <EyeOff size={14} /> : <Eye size={14} />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className={labelCls}>
+                            Webhook Secret (Optional)
+                            {rzpConfig?.webhook_secret_set && (
+                              <span className="ml-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                (Webhook Secret Set)
+                              </span>
+                            )}
+                          </label>
+                          <input
+                            type="password"
+                            value={rzpWebhookSecret}
+                            onChange={(e) => setRzpWebhookSecret(e.target.value)}
+                            placeholder="whsec_xxxxxxxx or leave blank"
+                            className={inputCls}
+                          />
+                          <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                            Used to cryptographically verify asynchronous payment capture webhooks from your Razorpay Dashboard.
+                          </p>
+                        </div>
+                      </div>
+
+                      {rzpConfig?.last_tested_at && (
+                        <div className="flex items-center gap-2 text-xs pt-1">
+                          <span className="text-[var(--text-muted)]">Last connection verification:</span>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {new Date(rzpConfig.last_tested_at).toLocaleString()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            rzpConfig.last_test_success
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {rzpConfig.last_test_success ? 'PASSED' : 'FAILED'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="pt-2">
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          disabled={rzpSaving}
+                          className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                        >
+                          {rzpSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                          <span>{rzpSaving ? 'Saving Payment Gateway…' : 'Save Razorpay Gateway'}</span>
+                        </Button>
+                      </div>
+                    </form>
+
+                    {/* Razorpay Test API Verification Ping */}
+                    <div className="border-t border-[var(--border-soft)] pt-5 mt-5">
+                      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                              <Zap size={14} className="text-amber-500" />
+                              Test Razorpay API Handshake
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                              Pings Razorpay authentication servers to verify key permissions and merchant account validity.
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            onClick={handleTestRazorpay}
+                            disabled={rzpTesting}
+                            variant="secondary"
+                            className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 shrink-0"
+                          >
+                            {rzpTesting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                            <span>{rzpTesting ? 'Verifying Handshake…' : 'Test API Handshake'}</span>
+                          </Button>
+                        </div>
+
+                        <Banner feedback={rzpTestMsg} onDismiss={() => setRzpTestMsg(null)} />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           )}
 

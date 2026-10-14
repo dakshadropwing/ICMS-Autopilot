@@ -36,12 +36,15 @@ import {
   Truck,
   CheckSquare,
   Square,
-  AlertCircle
+  AlertCircle,
+  Upload
 } from 'lucide-react';
 import { cn, Button } from '@uniex/shared-ui';
+import { shipmentsApi } from '@uniex/api-client';
 import { TONES, IconChip, Tag, type Tone } from './crm/CrmDashboardPanels';
 import PageIntro from './PageIntro';
 import ShipmentDetailModal from './ShipmentDetailModal';
+import BulkImportModal from './BulkImportModal';
 
 // ── Status Constants & Label Helpers ──────────────────────────────────────────
 
@@ -475,6 +478,8 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
   const [bulkCarrier, setBulkCarrier] = useState('dhl');
   const [bulkDispatching, setBulkDispatching] = useState(false);
   const [bulkDownloadingAWB, setBulkDownloadingAWB] = useState(false);
+  const [batchPrintingLabels, setBatchPrintingLabels] = useState(false);
+  const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkMessage, setBulkMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Modals State
@@ -867,6 +872,33 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
     setBulkMessage({ type: 'success', text: `Downloaded AWB for ${successCount} of ${selectedShipments.length} shipments.` });
   };
 
+  // Consolidated 4x6 thermal label roll generation & download
+  const handleBatchLabelsRoll = async () => {
+    if (selectedIds.length === 0) return;
+    setBatchPrintingLabels(true);
+    setBulkMessage(null);
+    try {
+      const blob = await shipmentsApi.batchLabels(selectedIds);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Batch_Labels_${selectedIds.length}_shipments_${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setBulkMessage({
+        type: 'success',
+        text: `Consolidated 4x6 thermal label roll generated and downloaded for ${selectedIds.length} shipments.`
+      });
+    } catch (err: unknown) {
+      setBulkMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to generate consolidated 4x6 labels roll.'
+      });
+    } finally {
+      setBatchPrintingLabels(false);
+    }
+  };
+
   return (
     <div className="crm-smooth flex flex-col gap-6 pb-16">
       {/* ── Page Header (CRM Intro Pattern) ────────────────────────── */}
@@ -891,6 +923,13 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
               className="gap-1.5 text-xs py-1.5"
             >
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setShowBulkModal(true)}
+              className="gap-1.5 text-xs py-1.5"
+            >
+              <Upload size={13} /> Bulk CSV Booking
             </Button>
             <Button
               variant="primary"
@@ -1183,6 +1222,16 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
             >
               {bulkDispatching ? <RefreshCw size={12} className="animate-spin" /> : <Truck size={12} />}
               {bulkDispatching ? 'Dispatching...' : 'Bulk Dispatch'}
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={handleBatchLabelsRoll}
+              disabled={batchPrintingLabels}
+              className="text-xs py-1.5 gap-1.5 border-emerald-600/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              {batchPrintingLabels ? <RefreshCw size={12} className="animate-spin" /> : <Printer size={12} />}
+              {batchPrintingLabels ? 'Generating Roll…' : `Print 4x6 Labels (${selectedIds.length})`}
             </Button>
 
             <Button
@@ -1799,6 +1848,13 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
           onDone={loadData}
         />
       )}
+
+      {/* ── Modals: Bulk CSV Shipment Ingestion ───────────────────────── */}
+      <BulkImportModal
+        isOpen={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        onSuccess={() => loadData()}
+      />
     </div>
   );
 }

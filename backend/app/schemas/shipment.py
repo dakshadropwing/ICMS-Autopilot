@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator, field_serializer, model_validator
-from typing import Optional, List, Any, Union
+from typing import Optional, List, Any, Union, Dict
 
 from app.schemas.pricing import BoxDim
 from app.schemas.common import reject_domestic_destination
@@ -535,4 +535,36 @@ class DeliveryOtpIssueOut(BaseModel):
 
 class DeliveryOtpVerifyIn(BaseModel):
     otp: str
+
+
+class BatchLabelsIn(BaseModel):
+    shipment_ids: List[int]
+
+
+class BulkImportItemOut(BaseModel):
+    row: int
+    id: Optional[int] = None
+    booking_number: Optional[str] = None
+    awb_number: Optional[str] = None
+    receiver_name: Optional[str] = None
+    receiver_country: Optional[str] = None
+    actual_weight: Optional[float] = None
+    total_price: Optional[float] = None
+    courier_name: Optional[str] = None
+    status: Optional[str] = None
+
+
+class BulkImportErrorOut(BaseModel):
+    row: int
+    error: str
+    data: Optional[Dict[str, Any]] = None
+
+
+class BulkImportSummaryOut(BaseModel):
+    total_rows: int
+    success_count: int
+    error_count: int
+    created_shipments: List[BulkImportItemOut]
+    errors: List[BulkImportErrorOut]
+
 

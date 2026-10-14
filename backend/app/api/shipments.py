@@ -1,9 +1,11 @@
+import csv
 import datetime
+import io
 import logging
 import uuid
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, get_tenant_id
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
@@ -26,6 +28,10 @@ from app.schemas.shipment import (
     SenderAddressUpdate,
     CarrierAssignmentIn,
     AddressLockUpdate,
+    BatchLabelsIn,
+    BulkImportSummaryOut,
+    BulkImportItemOut,
+    BulkImportErrorOut,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
@@ -213,6 +219,14 @@ def book_shipment(
     # book now and supply the address later.
     validate_customer_receiver_address(req)
     validate_customer_sender_address(req)
+
+    # ── Tenant Plan Quota Enforcement ──────────────────────────────────────────
+    if tenant_id:
+        from app.core.tenant import check_tenant_shipment_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_shipment_quota(t_obj, db)
     
     target_customer_id = current_user.id
     if getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "hub_manager"):
@@ -264,6 +278,257 @@ def book_shipment(
             pickup_date=shipment.pickup_date,
         )
     return shipment
+
+
+@router.get("/bulk-template")
+def download_bulk_template():
+    """Download a standardized CSV template for bulk shipment creation."""
+    headers = [
+        "sender_name", "sender_phone", "sender_email", "sender_address",
+        "sender_city", "sender_state", "sender_pincode",
+        "receiver_name", "receiver_phone", "receiver_email", "receiver_address",
+        "receiver_city", "receiver_state", "receiver_pincode", "receiver_country",
+        "actual_weight", "length", "width", "height", "category",
+        "item_description", "declared_value", "courier_name", "payment_mode"
+    ]
+    sample_rows = [
+        [
+            "Alpha Logistics Sender", "+91 9876543210", "sender@company.com", "42 Mount Road, Guindy",
+            "Chennai", "Tamil Nadu", "600032",
+            "John Smith", "+44 7911 123456", "john.smith@ukclient.co.uk", "10 Downing Street, Westminster",
+            "London", "Greater London", "SW1A 2AA", "United Kingdom",
+            "2.5", "30", "20", "15", "Commercial Cargo",
+            "Sample Garments & Fabric Swatches", "150.00", "DHL Express", "prepaid_online"
+        ],
+        [
+            "Alpha Logistics Sender", "+91 9876543210", "sender@company.com", "42 Mount Road, Guindy",
+            "Chennai", "Tamil Nadu", "600032",
+            "Fatima Al-Mansoor", "+971 50 123 4567", "fatima@gulfretail.ae", "Flat 402, Marina Promenade",
+            "Dubai", "Dubai", "00000", "United Arab Emirates",
+            "1.2", "20", "15", "10", "Document",
+            "Legal & Notarized Contracts", "50.00", "FedEx Priority", "prepaid_online"
+        ]
+    ]
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    for row in sample_rows:
+        writer.writerow(row)
+    csv_bytes = output.getvalue().encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="uniex_bulk_shipments_template.csv"'},
+    )
+
+
+@router.post("/bulk-import", response_model=BulkImportSummaryOut)
+async def bulk_import_shipments(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: Optional[int] = Depends(get_tenant_id),
+):
+    """Bulk import shipments via CSV file. Validates each row, creates shipments,
+    enforces tenant plan quotas, and returns comprehensive row-by-row results."""
+    contents = await file.read()
+    try:
+        text = contents.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = contents.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(text))
+    rows = list(reader)
+    if not rows:
+        raise HTTPException(status_code=400, detail="The uploaded CSV file is empty.")
+
+    if len(rows) > 500:
+        raise HTTPException(status_code=400, detail="Bulk import is limited to 500 shipments per batch.")
+
+    if tenant_id:
+        from app.core.tenant import check_tenant_shipment_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_shipment_quota(t_obj, db, additional_count=len(rows))
+
+    successes = []
+    errors = []
+
+    def _clean_val(d: dict, *keys) -> Optional[str]:
+        for k in keys:
+            for actual_k in d:
+                if actual_k and actual_k.strip().lower() == k.lower():
+                    v = d[actual_k]
+                    if v is not None and str(v).strip():
+                        return str(v).strip()
+        return None
+
+    for idx, raw_row in enumerate(rows, start=2):
+        try:
+            receiver_country = _clean_val(raw_row, "receiver_country", "destination_country", "country")
+            if not receiver_country:
+                raise ValueError("Missing mandatory column 'receiver_country'")
+
+            receiver_name = _clean_val(raw_row, "receiver_name", "consignee_name", "to_name") or "Consignee"
+            receiver_phone = _clean_val(raw_row, "receiver_phone", "to_phone", "phone") or ""
+            receiver_email = _clean_val(raw_row, "receiver_email", "to_email", "email") or ""
+            receiver_address = _clean_val(raw_row, "receiver_address", "to_address", "street_address") or "Street Address"
+            receiver_city = _clean_val(raw_row, "receiver_city", "to_city", "city") or "City"
+            receiver_state = _clean_val(raw_row, "receiver_state", "to_state", "state") or receiver_city
+            receiver_pincode = _clean_val(raw_row, "receiver_pincode", "to_pincode", "pincode", "postal_code") or ""
+
+            sender_name = _clean_val(raw_row, "sender_name", "shipper_name") or current_user.full_name or "Shipper"
+            sender_phone = _clean_val(raw_row, "sender_phone", "shipper_phone") or current_user.phone or "+919876543210"
+            sender_email = _clean_val(raw_row, "sender_email", "shipper_email") or current_user.email or ""
+            sender_address = _clean_val(raw_row, "sender_address", "shipper_address") or "Hub Origin Address"
+            sender_city = _clean_val(raw_row, "sender_city", "shipper_city") or "Chennai"
+            sender_state = _clean_val(raw_row, "sender_state", "shipper_state") or "Tamil Nadu"
+            sender_pincode = _clean_val(raw_row, "sender_pincode", "shipper_pincode") or "600001"
+
+            weight_str = _clean_val(raw_row, "actual_weight", "weight_kg", "weight") or "1.0"
+            try:
+                actual_weight = float(weight_str)
+                if actual_weight <= 0:
+                    actual_weight = 1.0
+            except ValueError:
+                actual_weight = 1.0
+
+            length_val = float(_clean_val(raw_row, "length") or 10.0)
+            width_val = float(_clean_val(raw_row, "width") or 10.0)
+            height_val = float(_clean_val(raw_row, "height") or 10.0)
+            category = _clean_val(raw_row, "category", "shipment_category") or "Commercial Cargo"
+            item_desc = _clean_val(raw_row, "item_description", "description", "contents") or "Merchandise Goods"
+            decl_val = float(_clean_val(raw_row, "declared_value", "value") or 100.0)
+            courier_name = _clean_val(raw_row, "courier_name", "carrier")
+            payment_mode = _clean_val(raw_row, "payment_mode") or "prepaid_online"
+
+            shipment_in = ShipmentCreate(
+                sender_name=sender_name,
+                sender_phone=sender_phone,
+                sender_email=sender_email,
+                sender_address=sender_address,
+                sender_city=sender_city,
+                sender_state=sender_state,
+                sender_pincode=sender_pincode,
+                receiver_name=receiver_name,
+                receiver_phone=receiver_phone,
+                receiver_email=receiver_email,
+                receiver_address=receiver_address,
+                receiver_city=receiver_city,
+                receiver_state=receiver_state,
+                receiver_pincode=receiver_pincode,
+                receiver_country=receiver_country,
+                actual_weight=actual_weight,
+                length=length_val,
+                width=width_val,
+                height=height_val,
+                category=category,
+                item_description=item_desc,
+                declared_value=decl_val,
+                courier_name=courier_name,
+                payment_mode=payment_mode,
+            )
+
+            target_customer_id = current_user.id
+            if getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "hub_manager"):
+                existing = None
+                if sender_phone:
+                    existing = db.query(User).filter(User.tenant_id == tenant_id, User.phone == sender_phone).first()
+                if not existing and sender_email:
+                    existing = db.query(User).filter(User.tenant_id == tenant_id, User.email == sender_email).first()
+                if existing:
+                    target_customer_id = existing.id
+
+            created = create_shipment(db, shipment_in, target_customer_id, tenant_id=tenant_id)
+            successes.append(BulkImportItemOut(
+                row=idx,
+                id=created.id,
+                booking_number=created.booking_number,
+                awb_number=created.awb_number or created.booking_number,
+                receiver_name=created.receiver_name,
+                receiver_country=created.receiver_country,
+                actual_weight=created.actual_weight,
+                total_price=created.total_price,
+                courier_name=created.courier_name,
+                status=created.status,
+            ))
+        except Exception as e:
+            errors.append(BulkImportErrorOut(
+                row=idx,
+                error=str(e),
+                data=raw_row,
+            ))
+
+    return BulkImportSummaryOut(
+        total_rows=len(rows),
+        success_count=len(successes),
+        error_count=len(errors),
+        created_shipments=successes,
+        errors=errors,
+    )
+
+
+@router.post("/batch-labels")
+def generate_batch_labels_pdf(
+    body: BatchLabelsIn,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    tenant_id: Optional[int] = Depends(get_tenant_id),
+):
+    """Generate and stream a merged 4\" x 6\" direct thermal shipping label roll PDF
+    for multiple selected shipments."""
+    if not body.shipment_ids:
+        raise HTTPException(status_code=400, detail="No shipment IDs provided")
+
+    q = db.query(Shipment).filter(Shipment.id.in_(body.shipment_ids))
+    if tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    if current_user and getattr(current_user, "role", "") == "customer":
+        q = q.filter(Shipment.customer_id == current_user.id)
+
+    shipments = q.all()
+    if not shipments:
+        raise HTTPException(status_code=404, detail="No valid shipments found for the provided IDs")
+
+    from app.models.tenant import TenantBranding
+    from app.services.shipment_service import allocate_awb
+    from app.services.document_service import generate_awb_label_pdf
+    from pypdf import PdfWriter, PdfReader
+
+    writer = PdfWriter()
+    count = 0
+
+    for s in shipments:
+        if not (s.awb_number or s.carrier_awb):
+            s.awb_number = allocate_awb(db)
+            db.commit()
+            db.refresh(s)
+
+        branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == s.tenant_id).first()
+        try:
+            pdf_bytes = generate_awb_label_pdf(s, branding=branding)
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            for page in reader.pages:
+                writer.add_page(page)
+            count += 1
+        except Exception as exc:
+            logging.getLogger(__name__).error(f"Error generating label for shipment {s.id}: {exc}", exc_info=True)
+            continue
+
+    if count == 0:
+        raise HTTPException(status_code=400, detail="Failed to generate any thermal labels for the selected shipments")
+
+    out_buf = io.BytesIO()
+    writer.write(out_buf)
+    pdf_output = out_buf.getvalue()
+
+    filename = f"Batch_Labels_{datetime.date.today().isoformat()}_{count}_shipments.pdf"
+    return Response(
+        content=pdf_output,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/{shipment_id}/clone", response_model=ShipmentOut, status_code=201)
@@ -726,6 +991,37 @@ def update_shipment_status(
                 )
             except Exception:
                 pass
+
+    # Outbound Webhook Dispatch
+    try:
+        from app.services.webhook_service import dispatch_webhook_event
+        dispatch_webhook_event(
+            tenant_id=tenant_id,
+            event_type="shipment.status_updated",
+            data={
+                "id": shipment.id,
+                "booking_number": shipment.booking_number,
+                "status": status_str,
+                "prev_status": prev_status,
+                "awb_number": shipment.awb_number,
+                "courier_name": shipment.courier_name,
+            },
+            db=db,
+        )
+        if status_str == "delivered":
+            dispatch_webhook_event(
+                tenant_id=tenant_id,
+                event_type="shipment.delivered",
+                data={
+                    "id": shipment.id,
+                    "booking_number": shipment.booking_number,
+                    "awb_number": shipment.awb_number,
+                    "delivered_at": datetime.datetime.utcnow().isoformat() + "Z",
+                },
+                db=db,
+            )
+    except Exception as e:
+        logger.warning("Failed to dispatch shipment webhook: %s", e)
 
     out_data = ShipmentOut.model_validate(shipment)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))

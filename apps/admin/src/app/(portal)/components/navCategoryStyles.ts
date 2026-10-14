@@ -83,6 +83,7 @@ const ROUTE_CATEGORY: [string, string][] = [
   ['/support', 'Content & System'],
   ['/live-support', 'Content & System'],
   ['/settings', 'Content & System'],
+  ['/subscription', 'Content & System'],
 ];
 
 export function getCategoryStyleForPath(pathname: string) {

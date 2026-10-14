@@ -5,14 +5,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { shipmentsApi, ShipmentOut, getApiBaseUrl } from '@/lib/api';
+import { shipmentsApi, claimsApi, ShipmentOut, ClaimItem, getApiBaseUrl } from '@/lib/api';
 import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download, Tag,
+  ChevronRight, FileText, Download, Tag, ShieldAlert, Wallet,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
+import ClaimModal from '@/app/dashboard/components/ClaimModal';
 
 // ─── Step config ──────────────────────────────────────────────────────────────
 
@@ -304,6 +305,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const router = useRouter();
 
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
+  const [claim, setClaim] = useState<ClaimItem | null>(null);
+  const [claimModalOpen, setClaimModalOpen] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [error, setError]       = useState('');
 
@@ -315,8 +318,15 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
     if (!isLoggedIn || !shipmentId) return;
     setFetching(true);
     setError('');
-    shipmentsApi.get(shipmentId)
-      .then(setShipment)
+    Promise.all([
+      shipmentsApi.get(shipmentId),
+      claimsApi.getMyClaims().catch(() => [] as ClaimItem[]),
+    ])
+      .then(([shipmentRes, myClaims]) => {
+        setShipment(shipmentRes);
+        const matched = myClaims.find((c) => c.shipment_id === shipmentId);
+        setClaim(matched || null);
+      })
       .catch((e: Error) => setError(e.message || 'Could not load this shipment.'))
       .finally(() => setFetching(false));
   }, [isLoggedIn, shipmentId]);
@@ -658,6 +668,90 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 </div>
               )}
             </div>
+
+            {/* ── Transit Disputes & Damage Claim ── */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-500 shrink-0">
+                    <ShieldAlert size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">Package Loss & Damage Guarantee</h3>
+                    <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+                      All parcels moving through UniEx are backed by carrier transit protection. If your parcel arrived damaged, delayed, or missing, file a claim for rapid investigation and wallet refund.
+                    </p>
+                  </div>
+                </div>
+
+                {!claim && (
+                  <button
+                    onClick={() => setClaimModalOpen(true)}
+                    className="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5"
+                  >
+                    File a Claim
+                    <ChevronRight size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* Active Claim Status Box */}
+              {claim && (
+                <div className="mt-4 p-4 rounded-xl border border-gray-100 bg-gray-50/60 text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-semibold text-ink">
+                      Claim {claim.claim_number}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                      claim.status === 'SETTLED' ? 'bg-purple-100 text-purple-700' :
+                      claim.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
+                      claim.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
+                      'bg-amber-100 text-amber-700'
+                    }`}>
+                      {claim.status.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-ink-soft text-[11px]">
+                    <span>Type: <strong>{claim.claim_type.replace('_', ' ')}</strong></span>
+                    <span>Claimed: <strong className="font-mono text-ink">₹{claim.amount_claimed.toFixed(2)}</strong></span>
+                  </div>
+
+                  {claim.amount_approved !== null && claim.amount_approved !== undefined && (
+                    <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 text-emerald-700 font-medium">
+                      <span>Approved Settlement:</span>
+                      <span className="font-mono font-bold">₹{claim.amount_approved.toFixed(2)}</span>
+                    </div>
+                  )}
+
+                  {claim.resolution_notes && (
+                    <p className="text-[11px] text-ink-muted italic pt-1 border-t border-gray-200/60">
+                      &quot;{claim.resolution_notes}&quot;
+                    </p>
+                  )}
+
+                  {claim.refund_wallet_tx_id && (
+                    <div className="flex items-center gap-1 text-[11px] text-purple-600 font-medium">
+                      <Wallet size={12} />
+                      <span>Credited directly to your UniEx Wallet</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Claim Modal */}
+            {claimModalOpen && (
+              <ClaimModal
+                shipmentId={shipmentId}
+                bookingNumber={shipment.booking_number}
+                onClose={() => setClaimModalOpen(false)}
+                onSuccess={(newClaim) => {
+                  setClaim(newClaim);
+                  setClaimModalOpen(false);
+                }}
+              />
+            )}
 
             {/* ── WhatsApp CTA ── */}
             <div className="bg-brand-light rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

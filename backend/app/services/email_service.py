@@ -18,6 +18,7 @@ import traceback
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from concurrent.futures import ThreadPoolExecutor
+from typing import Optional, Dict, Any, Tuple
 import logging
 from app.core.config import settings
 
@@ -32,34 +33,92 @@ def _run_in_background(fn, *args, **kwargs):
 
 # ── Low-level SMTP send ──────────────────────────────────────────────────────
 
-def _send_sync(to: str, subject: str, html: str, text: str) -> None:
-    """Low-level synchronous SMTP sender."""
+def _send_sync(to: str, subject: str, html: str, text: str, tenant_id: Optional[int] = None) -> None:
+    """Low-level synchronous SMTP sender with dynamic per-tenant override support."""
     if not getattr(settings, "EMAIL_ENABLED", False):
         logger.info(f"[EMAIL DISABLED] Would send email to {to}: {subject}")
         return
 
+    smtp_host = settings.EMAIL_HOST
+    smtp_port = settings.EMAIL_PORT
+    smtp_user = settings.EMAIL_USER
+    smtp_pass = settings.EMAIL_PASS
+    smtp_from = settings.EMAIL_FROM
+
+    # Check for tenant-specific SMTP override
+    if tenant_id:
+        try:
+            from app.core.deps import get_db
+            from app.models.tenant import TenantIntegrationOverride
+            import json as _json
+
+            db_gen = get_db()
+            db_session = next(db_gen)
+            override = db_session.query(TenantIntegrationOverride).filter(
+                TenantIntegrationOverride.tenant_id == tenant_id,
+                TenantIntegrationOverride.provider_code == "smtp",
+                TenantIntegrationOverride.is_enabled == True,
+            ).first()
+
+            if override and override.credentials_json:
+                creds = _json.loads(override.credentials_json)
+                if creds.get("host") and creds.get("user") and creds.get("pass"):
+                    smtp_host = creds["host"]
+                    smtp_port = int(creds.get("port", 587))
+                    smtp_user = creds["user"]
+                    smtp_pass = creds["pass"]
+                    from_name = creds.get("from_name") or "Shipping Notifications"
+                    from_email = creds.get("from_email") or creds["user"]
+                    smtp_from = f"{from_name} <{from_email}>"
+        except Exception as exc:
+            logger.warning("Could not load tenant SMTP override for tenant %s: %s", tenant_id, exc)
+
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"]    = settings.EMAIL_FROM
+    msg["From"]    = smtp_from
     msg["To"]      = to
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
 
     try:
-        with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=10) as smtp:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as smtp:
             smtp.ehlo()
             smtp.starttls()
             smtp.ehlo()
-            smtp.login(settings.EMAIL_USER, settings.EMAIL_PASS)
-            smtp.sendmail(settings.EMAIL_FROM, [to], msg.as_string())
-            logger.info(f"Email sent successfully to {to}: {subject}")
+            smtp.login(smtp_user, smtp_pass)
+            smtp.sendmail(smtp_from, [to], msg.as_string())
+            logger.info(f"Email sent successfully to {to}: {subject} (via {smtp_host})")
     except Exception as e:
         logger.warning(f"Failed to send email to {to}: {e}")
 
 
-def _send(to: str, subject: str, html: str, text: str) -> None:
+def _send(to: str, subject: str, html: str, text: str, tenant_id: Optional[int] = None) -> None:
     """Dispatches SMTP send asynchronously in background threadpool."""
-    _run_in_background(_send_sync, to, subject, html, text)
+    _run_in_background(_send_sync, to, subject, html, text, tenant_id)
+
+
+def test_smtp_connection(host: str, port: int, user: str, password: str, from_email: str, test_to: str) -> tuple[bool, str]:
+    """Test custom SMTP credentials by connecting, authenticating, and sending a probe email."""
+    probe_msg = MIMEText(
+        "This is an automated test message from your UniEx Logistics SaaS console.\n\n"
+        "If you received this email, your custom SMTP gateway configuration is working correctly.",
+        "plain",
+    )
+    probe_msg["Subject"] = "UniEx Custom SMTP Verification Test"
+    probe_msg["From"] = from_email
+    probe_msg["To"] = test_to
+
+    try:
+        with smtplib.SMTP(host, port, timeout=12) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(user, password)
+            smtp.sendmail(from_email, [test_to], probe_msg.as_string())
+        return True, "SMTP connection established and test email delivered successfully."
+    except Exception as exc:
+        logger.warning("SMTP test connection failed: %s", exc)
+        return False, str(exc)
 
 
 # ── Shared design system ─────────────────────────────────────────────────────

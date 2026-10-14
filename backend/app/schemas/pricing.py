@@ -35,6 +35,7 @@ class PricingRequest(BaseModel):
     declared_value: float = 0.0      # Customs value in INR, drives insurance
     discount_percentage: float = 0.0
     coupon_code: Optional[str] = None
+    preferred_currency: Optional[str] = "INR"
 
     @field_validator("destination_country")
     @classmethod
@@ -145,4 +146,5 @@ class PricingResponse(BaseModel):
     boxes: List[BoxBreakdown] = Field(default_factory=list)
     options: List[CourierOption] = Field(default_factory=list)
     service_tiers: List[CourierOption] = Field(default_factory=list)
+    currency_conversions: Optional[dict[str, dict]] = None
 

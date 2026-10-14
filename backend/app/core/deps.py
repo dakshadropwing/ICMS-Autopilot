@@ -21,6 +21,7 @@ def get_db():
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     token: Optional[str] = Query(default=None),
+    x_api_key: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ) -> User:
     raw_token = None
@@ -28,6 +29,24 @@ def get_current_user(
         raw_token = credentials.credentials
     elif token:
         raw_token = token
+
+    # Check for external developer API Key
+    api_key_str = x_api_key or (raw_token if raw_token and raw_token.startswith("unx_") else None)
+    if api_key_str:
+        from app.services.api_key_service import verify_api_key
+        api_key_obj = verify_api_key(api_key_str, db)
+        if not api_key_obj:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired API Key",
+            )
+        user = db.query(User).filter(User.id == api_key_obj.user_id).first()
+        if not user:
+            user = db.query(User).filter(User.tenant_id == api_key_obj.tenant_id, User.role == "admin").first()
+        if not user:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User associated with API key not found")
+        user.tenant_id = api_key_obj.tenant_id
+        return user
 
     if not raw_token:
         raise HTTPException(

@@ -2,7 +2,35 @@
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
 
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
+
+export interface BulkImportItem {
+  row: number;
+  id?: number | null;
+  booking_number?: string | null;
+  awb_number?: string | null;
+  receiver_name?: string | null;
+  receiver_country?: string | null;
+  actual_weight?: number | null;
+  total_price?: number | null;
+  courier_name?: string | null;
+  status?: string | null;
+}
+
+export interface BulkImportError {
+  row: number;
+  error: string;
+  data?: Record<string, any>;
+}
+
+export interface BulkImportSummary {
+  total_rows: number;
+  success_count: number;
+  error_count: number;
+  created_shipments: BulkImportItem[];
+  errors: BulkImportError[];
+}
+
 import type {
   ShipmentCreate,
   ShipmentOut,
@@ -476,4 +504,36 @@ export const fieldApi = {
 
   /** Hub managers in the current tenant, for the "hand over cash to" picker. */
   hubManagers: () => request<HubManagerOut[]>('/api/field/hub-managers'),
+
+  /** Bulk import shipments via CSV file. */
+  bulkImport: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<BulkImportSummary>('/api/shipments/bulk-import', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  /** URL to download the bulk import CSV template. */
+  getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-template`,
+
+  /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+  batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ shipment_ids: shipmentIds }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to generate batch labels' }));
+      throw new Error(err.detail || 'Failed to generate batch labels');
+    }
+    return res.blob();
+  },
 };
+

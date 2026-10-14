@@ -19,6 +19,7 @@ import {
   Truck,
   Warehouse,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
 import PageIntro from '../components/PageIntro';
@@ -31,11 +32,15 @@ import PickupModal from './components/PickupModal';
 import HubInwardModal from './components/HubInwardModal';
 import ScanJumpModal from './components/ScanJumpModal';
 import ShiftToggle from './components/ShiftToggle';
+import NdrQueueSection from './components/NdrQueueSection';
 
-const TABS: { id: RunSheetLeg; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+export type DeliveryTabId = RunSheetLeg | 'ndr';
+
+const TABS: { id: DeliveryTabId; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'pickup', label: 'Pickups', icon: Package },
   { id: 'handover', label: 'Handover', icon: Warehouse },
   { id: 'delivery', label: 'Deliveries', icon: Truck },
+  { id: 'ndr', label: 'NDR Exceptions', icon: AlertTriangle },
 ];
 
 type Sheet =
@@ -96,7 +101,7 @@ function Metric({ label, value, accent }: { label: string; value: string | numbe
 }
 
 export default function DeliveryPage() {
-  const [tab, setTab] = useState<RunSheetLeg>('pickup');
+  const [tab, setTab] = useState<DeliveryTabId>('pickup');
   const [sheet, setSheet] = useState<Sheet>({ kind: 'none' });
   const [runSheet, setRunSheet] = useState<RunSheet | null>(null);
   const [summary, setSummary] = useState<FieldSummary | null>(null);
@@ -149,17 +154,18 @@ export default function DeliveryPage() {
     }
   };
 
-  const jobsFor = (leg: RunSheetLeg): RunSheetJob[] => {
-    if (!runSheet) return [];
+  const jobsFor = (leg: DeliveryTabId): RunSheetJob[] => {
+    if (!runSheet || leg === 'ndr') return [];
     if (leg === 'pickup') return runSheet.pickups;
     if (leg === 'handover') return runSheet.handovers;
     return runSheet.deliveries;
   };
 
-  const counts: Record<RunSheetLeg, number> = {
+  const counts: Record<DeliveryTabId, number> = {
     pickup: runSheet?.pickups.length ?? 0,
     handover: runSheet?.handovers.length ?? 0,
     delivery: runSheet?.deliveries.length ?? 0,
+    ndr: 0,
   };
 
   const jumpToJob = (leg: RunSheetLeg, job: RunSheetJob) => {
@@ -238,7 +244,9 @@ export default function DeliveryPage() {
         </div>
 
         <div className="p-4">
-          {loadError ? (
+          {tab === 'ndr' ? (
+            <NdrQueueSection onNotify={(message, tone) => setToast({ message, tone })} />
+          ) : loadError ? (
             <div className="p-6 text-center">
               <p className="text-sm font-bold text-red-700">{loadError}</p>
               <button onClick={refresh} className="btn-primary mt-4">
@@ -253,7 +261,7 @@ export default function DeliveryPage() {
             </div>
           ) : (
             <RunSheetSection
-              leg={tab}
+              leg={tab as RunSheetLeg}
               jobs={jobsFor(tab)}
               busyId={busyId}
               onStatus={changeStatus}

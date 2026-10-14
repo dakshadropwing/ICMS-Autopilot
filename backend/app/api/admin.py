@@ -9,6 +9,7 @@ from typing import List, Optional
 
 
 from app.core.deps import get_db, require_role, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.core.rbac import require_permission, can_grant_role, can_manage_user
 from app.core.timeutils import ist_day_bounds
 from app.core.security import (
@@ -617,6 +618,13 @@ def create_staff_user(
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
+    if body.role != "customer" and tenant_id:
+        from app.core.tenant import check_tenant_user_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_user_quota(t_obj, db)
+
     hashed_password = get_password_hash(body.password)
 
     user = User(
@@ -880,7 +888,7 @@ def _period_cutoff(period: str) -> Optional[datetime.datetime]:
     return None  # "all"
 
 
-@router.get("/reports/overview")
+@router.get("/reports/overview", dependencies=[Depends(require_tenant_feature("reports"))])
 def reports_overview(
     period: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
@@ -1013,7 +1021,7 @@ def reports_overview(
     }
 
 
-@router.get("/reports/day-end")
+@router.get("/reports/day-end", dependencies=[Depends(require_tenant_feature("reports"))])
 def reports_day_end(
     date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
     db: Session = Depends(get_db),
@@ -1197,7 +1205,7 @@ def reports_day_end(
     }
 
 
-@router.post("/reports/day-end/close")
+@router.post("/reports/day-end/close", dependencies=[Depends(require_tenant_feature("reports"))])
 def close_day_end_report(
     date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
     notes: Optional[str] = Query(default=None),
@@ -1274,7 +1282,7 @@ def close_day_end_report(
 
 
 
-@router.get("/reports/day-end/history")
+@router.get("/reports/day-end/history", dependencies=[Depends(require_tenant_feature("reports"))])
 def get_eod_history(
     skip: int = Query(0, ge=0),
     limit: int = Query(30, ge=1, le=100),
@@ -1318,7 +1326,7 @@ def get_eod_history(
     return result
 
 
-@router.get("/reports/shipments")
+@router.get("/reports/shipments", dependencies=[Depends(require_tenant_feature("reports"))])
 def reports_shipments(
     period: Optional[str] = Query(default=None),
     from_date: Optional[str] = Query(default=None),

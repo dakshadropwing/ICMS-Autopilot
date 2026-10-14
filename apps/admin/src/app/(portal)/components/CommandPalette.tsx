@@ -56,6 +56,7 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
   { label: 'Support Helpdesk', href: '/support', group: 'Marketing & Content', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Live Support', href: '/live-support', group: 'Marketing & Content', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Settings', href: '/settings', group: 'Marketing & Content', roles: [] },
+  { label: 'Plan & Billing', href: '/subscription', group: 'Marketing & Content', roles: ['admin', 'superadmin'] },
   { label: 'CRM Dashboard', href: '/crm', group: 'CRM & Sales', roles: ['crm', 'marketing'] },
   { label: 'Leads & Prospects', href: '/crm/leads', group: 'CRM & Sales', roles: ['crm', 'marketing'] },
   { label: 'Pipeline', href: '/crm/pipeline', group: 'CRM & Sales', roles: ['crm', 'marketing'] },

@@ -28,6 +28,39 @@ logger = logging.getLogger("icms.pricing")
 
 
 # ---------------------------------------------------------------------------
+# Multi-Currency & Global Foreign Exchange (FX) Rates
+# ---------------------------------------------------------------------------
+# Standard baseline foreign exchange rates relative to 1 INR (Indian Rupee).
+# Provides real-time currency conversion estimates for international exporters.
+DEFAULT_EXCHANGE_RATES: Dict[str, dict] = {
+    "INR": {"currency": "INR", "symbol": "₹", "name": "Indian Rupee", "rate": 1.0, "format": "₹{:,.2f}"},
+    "USD": {"currency": "USD", "symbol": "$", "name": "US Dollar", "rate": 0.012, "format": "${:,.2f}"},
+    "EUR": {"currency": "EUR", "symbol": "€", "name": "Euro", "rate": 0.011, "format": "€{:,.2f}"},
+    "GBP": {"currency": "GBP", "symbol": "£", "name": "British Pound", "rate": 0.0095, "format": "£{:,.2f}"},
+    "AED": {"currency": "AED", "symbol": "AED", "name": "UAE Dirham", "rate": 0.044, "format": "AED {:,.2f}"},
+    "SGD": {"currency": "SGD", "symbol": "S$", "name": "Singapore Dollar", "rate": 0.016, "format": "S${:,.2f}"},
+    "CAD": {"currency": "CAD", "symbol": "CA$", "name": "Canadian Dollar", "rate": 0.016, "format": "CA${:,.2f}"},
+    "AUD": {"currency": "AUD", "symbol": "A$", "name": "Australian Dollar", "rate": 0.018, "format": "A${:,.2f}"},
+}
+
+
+def compute_currency_conversions(base_amount_inr: float) -> Dict[str, dict]:
+    """Compute estimated equivalent prices across major global trading currencies."""
+    conversions: Dict[str, dict] = {}
+    for code, info in DEFAULT_EXCHANGE_RATES.items():
+        converted_val = round(base_amount_inr * info["rate"], 2)
+        conversions[code] = {
+            "currency": code,
+            "symbol": info["symbol"],
+            "name": info["name"],
+            "rate": info["rate"],
+            "amount": converted_val,
+            "formatted": info["format"].format(converted_val),
+        }
+    return conversions
+
+
+# ---------------------------------------------------------------------------
 # Configuration Helper
 # ---------------------------------------------------------------------------
 
@@ -792,6 +825,8 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
         service_tier_options.append(tier_opt)
 
     response.service_tiers = service_tier_options
+    if response.options:
+        response.currency_conversions = compute_currency_conversions(response.options[0].total)
     return response
 
 

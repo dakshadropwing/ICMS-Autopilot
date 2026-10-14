@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user_optional
 from app.models.user import User
+from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
 from app.middleware import limiter
 from app.schemas.tracking import PublicTrackingOut
 from app.services.carrier_sync_service import (
@@ -18,6 +21,98 @@ from app.services.carrier_sync_service import (
 from app.services.shipment_service import get_public_tracking
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
+
+
+class PublicNdrActionIn(BaseModel):
+    action: str  # 'reschedule', 'update_address', 'rto'
+    rescheduled_date: Optional[datetime.date] = None
+    alternate_phone: Optional[str] = None
+    alternate_address: Optional[str] = None
+    remarks: Optional[str] = None
+
+
+@router.post("/{booking_number}/ndr-action")
+def public_ndr_action(
+    booking_number: str,
+    body: PublicNdrActionIn,
+    db: Session = Depends(get_db),
+):
+    """Public consignee action to reschedule a failed delivery attempt."""
+    clean_bn = booking_number.strip().upper()
+    shipment = db.query(Shipment).filter(
+        (Shipment.booking_number == clean_bn) | (Shipment.awb_number == clean_bn)
+    ).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    if shipment.status not in ("ndr", "undelivered_attempted", "held_customs", "out_for_delivery"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Shipment is currently in '{shipment.status}' status, NDR resolution not applicable."
+        )
+
+    now = datetime.datetime.utcnow()
+    action = body.action.strip().lower()
+
+    if action in ("reschedule", "reattempt"):
+        shipment.status = "out_for_delivery"
+        shipment.updated_at = now
+        date_str = body.rescheduled_date.isoformat() if body.rescheduled_date else "Next business day"
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="out_for_delivery",
+            title="Delivery Rescheduled by Consignee",
+            source="Tracking Portal (Consignee)",
+            location=shipment.receiver_city or "Destination",
+            description=f"Consignee requested delivery reattempt for {date_str}. Instructions: {body.remarks or 'None'}",
+            timestamp=now,
+        ))
+        db.add(Notification(
+            user_id=shipment.customer_id,
+            title="Consignee Rescheduled Delivery",
+            message=f"Consignee for #{shipment.booking_number} requested delivery on {date_str}.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        ))
+    elif action == "update_address":
+        if body.alternate_address:
+            shipment.receiver_address = body.alternate_address.strip()
+        if body.alternate_phone:
+            shipment.receiver_phone = body.alternate_phone.strip()
+        shipment.status = "out_for_delivery"
+        shipment.updated_at = now
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="out_for_delivery",
+            title="Consignee Updated Contact Details",
+            source="Tracking Portal (Consignee)",
+            location=shipment.receiver_city or "Destination",
+            description=f"Destination contact/address updated. Reattempt scheduled. {body.remarks or ''}".strip(),
+            timestamp=now,
+        ))
+    elif action in ("rto", "return"):
+        shipment.status = "return_to_origin"
+        shipment.updated_at = now
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="return_to_origin",
+            title="Return to Origin Confirmed by Consignee",
+            source="Tracking Portal (Consignee)",
+            location=shipment.receiver_city or "Destination Hub",
+            description=f"Consignee declined delivery. Return initiated: {body.remarks or 'Consignee request'}",
+            timestamp=now,
+        ))
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported action: '{body.action}'")
+
+    db.commit()
+    db.refresh(shipment)
+    return {
+        "success": True,
+        "booking_number": shipment.booking_number,
+        "status": shipment.status,
+        "message": "Your delivery preference has been recorded successfully.",
+    }
 
 
 @router.get("/{query}", response_model=PublicTrackingOut)

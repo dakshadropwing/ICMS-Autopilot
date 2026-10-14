@@ -169,6 +169,35 @@ class NdrOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class NdrResolveIn(BaseModel):
+    action: str  # 'reschedule', 'update_address', 'reattempt', 'return_to_origin'
+    rescheduled_date: Optional[datetime.date] = None
+    alternate_phone: Optional[str] = None
+    alternate_address: Optional[str] = None
+    remarks: Optional[str] = None
+
+
+class NdrQueueItemOut(BaseModel):
+    shipment_id: int
+    booking_number: str
+    awb_number: Optional[str] = None
+    receiver_name: str
+    receiver_phone: Optional[str] = None
+    receiver_address: str
+    receiver_city: str
+    receiver_country: str
+    courier_name: Optional[str] = None
+    status: str
+    total_attempts: int
+    latest_reason: str
+    latest_action: str
+    rider_remarks: Optional[str] = None
+    rescheduled_date: Optional[datetime.date] = None
+    last_attempt_at: datetime.datetime
+
+    model_config = {"from_attributes": True}
+
+
 class CashOtpVerifyIn(BaseModel):
     otp: str
     amount: Optional[float] = None
@@ -561,6 +590,145 @@ def list_ndr(
     if current_user.role == "customer" and shipment.customer_id != current_user.id:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return shipment.ndr_reports
+
+
+@router.get("/ndr-queue", response_model=List[NdrQueueItemOut])
+@router.get("/ndr/queue", response_model=List[NdrQueueItemOut])
+def get_ndr_queue(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve all consignments currently held in NDR exception status."""
+    q = db.query(Shipment).filter(
+        Shipment.status.in_(["ndr", "undelivered_attempted", "held_customs"]),
+    )
+    if tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == "customer":
+        q = q.filter(Shipment.customer_id == current_user.id)
+
+    shipments = q.order_by(Shipment.updated_at.desc()).all()
+    queue = []
+    for s in shipments:
+        latest_ndr = (
+            db.query(NonDeliveryReport)
+            .filter(NonDeliveryReport.shipment_id == s.id)
+            .order_by(NonDeliveryReport.attempt_number.desc())
+            .first()
+        )
+        total_attempts = (
+            db.query(NonDeliveryReport)
+            .filter(NonDeliveryReport.shipment_id == s.id)
+            .count()
+        )
+        queue.append(NdrQueueItemOut(
+            shipment_id=s.id,
+            booking_number=s.booking_number,
+            awb_number=s.awb_number,
+            receiver_name=s.receiver_name or "Consignee",
+            receiver_phone=s.receiver_phone,
+            receiver_address=s.receiver_address or "",
+            receiver_city=s.receiver_city or "",
+            receiver_country=s.receiver_country or "",
+            courier_name=s.courier_name,
+            status=s.status,
+            total_attempts=total_attempts or 1,
+            latest_reason=latest_ndr.reason if latest_ndr else "customer_unavailable",
+            latest_action=latest_ndr.action_taken if latest_ndr else "reschedule",
+            rider_remarks=latest_ndr.rider_remarks if latest_ndr else None,
+            rescheduled_date=latest_ndr.rescheduled_date if latest_ndr else None,
+            last_attempt_at=latest_ndr.logged_at if latest_ndr else s.updated_at,
+        ))
+    return queue
+
+
+@router.post("/{shipment_id}/ndr/resolve")
+def resolve_ndr(
+    shipment_id: int,
+    body: NdrResolveIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Resolve an NDR exception: reschedule delivery, update destination address,
+    or authorize return-to-origin."""
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    if current_user.role == "customer" and shipment.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    now = datetime.datetime.utcnow()
+    action = body.action.strip().lower()
+
+    if action in ("reschedule", "reattempt"):
+        shipment.status = "out_for_delivery"
+        shipment.updated_at = now
+        date_str = body.rescheduled_date.isoformat() if body.rescheduled_date else "Next business day"
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="out_for_delivery",
+            title="Delivery Rescheduled",
+            source="Operations Console" if current_user.role != "customer" else "Consignee Request",
+            location=shipment.receiver_city or "Destination",
+            description=f"Delivery reattempt authorized for {date_str}. {body.remarks or ''}".strip(),
+            timestamp=now,
+        ))
+        db.add(Notification(
+            user_id=shipment.customer_id,
+            title="Delivery Rescheduled",
+            message=f"Booking #{shipment.booking_number} has been rescheduled for {date_str}.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        ))
+    elif action == "update_address":
+        if body.alternate_address:
+            shipment.receiver_address = body.alternate_address.strip()
+        if body.alternate_phone:
+            shipment.receiver_phone = body.alternate_phone.strip()
+        shipment.status = "out_for_delivery"
+        shipment.updated_at = now
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="out_for_delivery",
+            title="Destination Address Updated",
+            source="Operations Console" if current_user.role != "customer" else "Consignee Request",
+            location=shipment.receiver_city or "Destination",
+            description=f"Destination contact updated. Reattempt scheduled. {body.remarks or ''}".strip(),
+            timestamp=now,
+        ))
+    elif action in ("return_to_origin", "rto"):
+        shipment.status = "return_to_origin"
+        shipment.updated_at = now
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="return_to_origin",
+            title="Return to Origin (RTO) Initiated",
+            source="Operations Console" if current_user.role != "customer" else "Consignee Request",
+            location=shipment.receiver_city or "Destination Hub",
+            description=f"Consignment marked for RTO. Reason: {body.remarks or 'Exceeded delivery attempts / Customer refused'}",
+            timestamp=now,
+        ))
+        db.add(Notification(
+            user_id=shipment.customer_id,
+            title="Return to Origin Initiated",
+            message=f"Consignment #{shipment.booking_number} is returning to origin.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        ))
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported NDR action: '{body.action}'")
+
+    db.commit()
+    db.refresh(shipment)
+    return {
+        "success": True,
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "status": shipment.status,
+        "action": action,
+        "message": f"NDR resolved successfully with action '{action}'.",
+    }
+
 
 
 # --------------------------------------------------------------------------
