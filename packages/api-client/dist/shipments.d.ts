@@ -1,11 +1,12 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, AddressLockUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
+    lockAddress: (shipmentId: number, data: AddressLockUpdate) => Promise<ShipmentOut>;
     assignCarrier: (shipmentId: number, data: {
         carrier_code: string;
         courier_name?: string;
@@ -113,6 +114,8 @@ export declare const adminApi: {
     deleteTracking: (shipmentId: number, eventId: number) => Promise<void>;
     setAWB: (id: number, data: AWBUpdate) => Promise<ShipmentOut>;
     updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
+    updateSenderAddress: (id: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
+    lockAddress: (id: number, data: AddressLockUpdate) => Promise<ShipmentOut>;
     getPackageCategories: (admin_only?: boolean) => Promise<any[]>;
     createPackageCategory: (data: any) => Promise<any>;
     updatePackageCategory: (id: number, data: any) => Promise<any>;

@@ -194,6 +194,13 @@ def make_user(client):
         })
         assert response.status_code == 201, response.text
         body = response.json()
+        if body.get("mfa_required"):
+            otp_res = client.post("/api/auth/login-otp/complete", json={
+                "mfa_token": body["mfa_token"],
+                "otp": body.get("dev_otp") or "123456",
+            })
+            assert otp_res.status_code == 200, otp_res.text
+            body = otp_res.json()
 
         # A unique dummy phone — booking now requires the account to have a
         # contact number on file (no OTP, just presence), so every test user

@@ -173,3 +173,124 @@ def test_sender_address_update_flow(db, client, make_user):
     updated_data = update_resp.json()
     assert updated_data["sender_city"] == "Chennai"
     assert updated_data["sender_pincode"] == "600040"
+
+
+def test_sender_and_receiver_address_lock_enforcement(client, make_user):
+    """Test locking and unlocking sender and receiver addresses."""
+    customer = make_user(role="customer")
+    admin = make_user(role="admin")
+
+    resp = client.post(
+        "/api/shipments",
+        headers=customer["headers"],
+        json={
+            "sender_name": "Original Sender",
+            "sender_phone": "+919876543210",
+            "sender_address": "MG Road",
+            "sender_city": "Bangalore",
+            "sender_pincode": "560001",
+            "receiver_name": "Original Receiver",
+            "receiver_phone": "+447123456789",
+            "receiver_address": "10 Downing Street",
+            "receiver_city": "London",
+            "receiver_country": "United Kingdom",
+            "receiver_pincode": "SW1A 2AA",
+            "actual_weight": 1.0,
+            "payment_mode": "pay_on_pickup",
+        }
+    )
+    assert resp.status_code == 201, resp.text
+    shipment_id = resp.json()["id"]
+
+    # 1. Lock Sender Address
+    lock_resp = client.patch(
+        f"/api/shipments/{shipment_id}/lock-address",
+        headers=admin["headers"],
+        json={"address_type": "sender", "locked": True}
+    )
+    assert lock_resp.status_code == 200
+    assert lock_resp.json()["sender_address_locked"] is True
+
+    # 2. Attempting to update sender address while locked must fail with 400
+    fail_sender = client.patch(
+        f"/api/shipments/{shipment_id}/sender-address",
+        headers=admin["headers"],
+        json={
+            "sender_name": "Hacked Name",
+            "sender_address": "New St",
+            "sender_city": "Bangalore",
+            "sender_pincode": "560001",
+        }
+    )
+    assert fail_sender.status_code == 400
+    assert "locked" in fail_sender.json()["detail"].lower()
+
+    # 3. Unlock Sender Address
+    unlock_resp = client.patch(
+        f"/api/shipments/{shipment_id}/lock-address",
+        headers=admin["headers"],
+        json={"address_type": "sender", "locked": False}
+    )
+    assert unlock_resp.status_code == 200
+    assert unlock_resp.json()["sender_address_locked"] is False
+
+    # 4. Updating sender address now succeeds
+    success_sender = client.patch(
+        f"/api/shipments/{shipment_id}/sender-address",
+        headers=admin["headers"],
+        json={
+            "sender_name": "Authorized New Name",
+            "sender_address": "New St",
+            "sender_city": "Bangalore",
+            "sender_pincode": "560001",
+        }
+    )
+    assert success_sender.status_code == 200
+    assert success_sender.json()["sender_name"] == "Authorized New Name"
+
+    # 5. Lock Receiver Address
+    lock_recv = client.patch(
+        f"/api/shipments/{shipment_id}/lock-address",
+        headers=admin["headers"],
+        json={"address_type": "receiver", "locked": True}
+    )
+    assert lock_recv.status_code == 200
+    assert lock_recv.json()["receiver_address_locked"] is True
+
+    # 6. Attempting to update receiver address while locked fails with 400
+    fail_recv = client.patch(
+        f"/api/shipments/{shipment_id}/receiver-address",
+        headers=admin["headers"],
+        json={
+            "receiver_name": "Hacked Recipient",
+            "receiver_address": "Blocked Address",
+            "receiver_city": "London",
+            "receiver_country": "United Kingdom",
+        }
+    )
+    assert fail_recv.status_code == 400
+    assert "locked" in fail_recv.json()["detail"].lower()
+
+    # 7. Unlock Receiver Address
+    unlock_recv = client.patch(
+        f"/api/shipments/{shipment_id}/lock-address",
+        headers=admin["headers"],
+        json={"address_type": "receiver", "locked": False}
+    )
+    assert unlock_recv.status_code == 200
+    assert unlock_recv.json()["receiver_address_locked"] is False
+
+    # 8. Updating receiver address now succeeds
+    success_recv = client.patch(
+        f"/api/shipments/{shipment_id}/receiver-address",
+        headers=admin["headers"],
+        json={
+            "receiver_name": "Authorized Recipient",
+            "receiver_address": "Authorized Address",
+            "receiver_city": "London",
+            "receiver_country": "United Kingdom",
+        }
+    )
+    assert success_recv.status_code == 200
+    assert success_recv.json()["receiver_name"] == "Authorized Recipient"
+

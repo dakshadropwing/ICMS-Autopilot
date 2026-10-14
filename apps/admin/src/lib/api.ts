@@ -158,6 +158,9 @@ export type {
   AdminInvoice,
   AdminInvoiceUpdatePayload,
   InvoiceItem,
+  ReceiverAddressUpdate,
+  SenderAddressUpdate,
+  AddressLockUpdate,
 } from '@uniex/api-client';
 
 export type {

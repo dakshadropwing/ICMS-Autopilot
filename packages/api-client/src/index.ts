@@ -103,6 +103,9 @@ export type {
 
   // Shipments & Tracking
   ShipmentCreate,
+  ReceiverAddressUpdate,
+  SenderAddressUpdate,
+  AddressLockUpdate,
   TrackingEvent,
   ShipmentOut,
   ShipmentAdminOut,

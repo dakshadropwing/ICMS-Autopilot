@@ -25,6 +25,7 @@ from app.schemas.shipment import (
     ReceiverAddressUpdate,
     SenderAddressUpdate,
     CarrierAssignmentIn,
+    AddressLockUpdate,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
@@ -40,6 +41,7 @@ from app.services.shipment_service import (
     release_coupon_for_shipment,
     update_receiver_address,
     update_sender_address,
+    set_address_lock,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 from app.services import notification_service, wallet_service, audit_service
@@ -1016,6 +1018,26 @@ def update_shipment_sender_address(
     """Admin / Ops endpoint: update or complete the pickup sender address."""
     updated = update_sender_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
+    )
+    return ShipmentOut.model_validate(updated)
+
+
+@router.patch("/{shipment_id}/lock-address", response_model=ShipmentOut)
+def lock_shipment_address(
+    shipment_id: int,
+    body: AddressLockUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops endpoint: lock or unlock sender/receiver addresses against modifications."""
+    updated = set_address_lock(
+        db,
+        shipment_id=shipment_id,
+        address_type=body.address_type,
+        locked=body.locked,
+        actor=current_user,
+        tenant_id=tenant_id,
     )
     return ShipmentOut.model_validate(updated)
 

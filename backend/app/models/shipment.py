@@ -27,6 +27,7 @@ class Shipment(Base):
     sender_lat = Column(Float, nullable=True)
     sender_lng = Column(Float, nullable=True)
     sender_address_pending = Column(Boolean, default=False, nullable=True, index=True)
+    sender_address_locked = Column(Boolean, default=False, nullable=True, index=True)
 
     # Receiver info
     receiver_name = Column(String, nullable=False)
@@ -40,6 +41,7 @@ class Shipment(Base):
     receiver_lat = Column(Float, nullable=True)
     receiver_lng = Column(Float, nullable=True)
     receiver_address_pending = Column(Boolean, default=False, nullable=True, index=True)
+    receiver_address_locked = Column(Boolean, default=False, nullable=True, index=True)
 
     # Package details
     actual_weight = Column(Float, nullable=False)

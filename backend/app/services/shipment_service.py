@@ -1403,6 +1403,15 @@ def update_receiver_address(
         "receiver_address_pending": shipment.receiver_address_pending,
     }
 
+    if shipment.receiver_address_locked and data.receiver_address_locked is not False:
+        raise HTTPException(
+            status_code=400,
+            detail="Consignee / Receiver address is locked. Unlock the address before making modifications."
+        )
+
+    if data.receiver_address_locked is not None:
+        shipment.receiver_address_locked = data.receiver_address_locked
+
     if data.receiver_name:
         shipment.receiver_name = data.receiver_name.strip()
     if data.receiver_phone is not None:
@@ -1502,6 +1511,15 @@ def update_sender_address(
         "sender_address_pending": shipment.sender_address_pending,
     }
 
+    if shipment.sender_address_locked and data.sender_address_locked is not False:
+        raise HTTPException(
+            status_code=400,
+            detail="Sender / Origin address is locked. Unlock the address before making modifications."
+        )
+
+    if data.sender_address_locked is not None:
+        shipment.sender_address_locked = data.sender_address_locked
+
     if data.sender_name:
         shipment.sender_name = data.sender_name.strip()
     if data.sender_phone is not None:
@@ -1555,6 +1573,7 @@ def update_sender_address(
             "sender_phone": shipment.sender_phone,
             "sender_email": shipment.sender_email,
             "sender_address_pending": False,
+            "sender_address_locked": shipment.sender_address_locked,
         },
         reason="Admin/Ops updated sender pickup address",
     )
@@ -1566,6 +1585,62 @@ def update_sender_address(
         source="Operations",
         location=shipment.sender_city or "Origin",
         description=f"Sender address confirmed & updated by {actor.full_name or actor.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
+
+def set_address_lock(
+    db: Session,
+    shipment_id: int,
+    address_type: str,
+    locked: bool,
+    actor: User,
+    tenant_id: Optional[int] = None,
+) -> Shipment:
+    """Admin / Ops: lock or unlock sender/receiver addresses against modifications."""
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None and actor.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    target = (address_type or "").lower().strip()
+    if target in ("sender", "both"):
+        shipment.sender_address_locked = locked
+    if target in ("receiver", "both"):
+        shipment.receiver_address_locked = locked
+
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    state_desc = "Locked" if locked else "Unlocked"
+    action_type = target.capitalize()
+
+    audit_service.record(
+        db,
+        action=f"shipment.address_{state_desc.lower()}",
+        actor=actor,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        old_value={},
+        new_value={
+            "sender_address_locked": shipment.sender_address_locked,
+            "receiver_address_locked": shipment.receiver_address_locked,
+        },
+        reason=f"{action_type} address {state_desc.lower()} by {actor.full_name or actor.email}",
+    )
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title=f"{action_type} Address {state_desc}",
+        source="Operations",
+        location="Operations Desk",
+        description=f"{action_type} address has been {state_desc.lower()} by {actor.full_name or actor.email}.",
         timestamp=datetime.datetime.utcnow(),
     ))
 

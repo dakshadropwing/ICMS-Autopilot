@@ -9,6 +9,7 @@ import type {
   ShipmentAdminOut,
   ReceiverAddressUpdate,
   SenderAddressUpdate,
+  AddressLockUpdate,
   TrackingEventCreate,
   StatusUpdate,
   AWBUpdate,
@@ -54,6 +55,12 @@ export const shipmentsApi = {
 
   updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) =>
     request<ShipmentOut>(`/api/shipments/${shipmentId}/sender-address`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  lockAddress: (shipmentId: number, data: AddressLockUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/lock-address`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
@@ -297,6 +304,18 @@ export const adminApi = {
 
   updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) =>
     request<ShipmentOut>(`/api/shipments/${id}/receiver-address`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  updateSenderAddress: (id: number, data: SenderAddressUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/sender-address`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  lockAddress: (id: number, data: AddressLockUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/lock-address`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),

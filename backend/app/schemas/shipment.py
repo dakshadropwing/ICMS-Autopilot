@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator, field_serializer, model_validator
+from pydantic import BaseModel, Field, field_validator, field_serializer, model_validator
 from typing import Optional, List, Any, Union
 
 from app.schemas.pricing import BoxDim
@@ -151,6 +151,11 @@ def _is_placeholder(value: str) -> bool:
     return any(frag in v for frag in _PLACEHOLDER_FRAGMENTS)
 
 
+class AddressLockUpdate(BaseModel):
+    address_type: str = Field(..., description="'sender', 'receiver', or 'both'")
+    locked: bool
+
+
 class ReceiverAddressUpdate(BaseModel):
     receiver_name: str
     receiver_phone: Optional[str] = None
@@ -160,6 +165,7 @@ class ReceiverAddressUpdate(BaseModel):
     receiver_state: Optional[str] = None
     receiver_pincode: Optional[str] = None
     receiver_country: Optional[str] = None
+    receiver_address_locked: Optional[bool] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -185,6 +191,7 @@ class SenderAddressUpdate(BaseModel):
     sender_city: str
     sender_state: Optional[str] = None
     sender_pincode: Optional[str] = None
+    sender_address_locked: Optional[bool] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -370,6 +377,7 @@ class ShipmentOut(BaseModel):
     sender_lat: Optional[float] = None
     sender_lng: Optional[float] = None
     sender_address_pending: Optional[bool] = False
+    sender_address_locked: Optional[bool] = False
 
     receiver_name: str
     receiver_phone: Optional[str] = None
@@ -382,6 +390,7 @@ class ShipmentOut(BaseModel):
     receiver_lat: Optional[float] = None
     receiver_lng: Optional[float] = None
     receiver_address_pending: Optional[bool] = False
+    receiver_address_locked: Optional[bool] = False
 
     actual_weight: float
     weight_pending: Optional[bool] = False

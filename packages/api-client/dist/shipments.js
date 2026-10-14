@@ -15,6 +15,10 @@ export const shipmentsApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    lockAddress: (shipmentId, data) => request(`/api/shipments/${shipmentId}/lock-address`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
     assignCarrier: (shipmentId, data) => request(`/api/shipments/${shipmentId}/assign-carrier`, {
         method: 'POST',
         body: JSON.stringify(data),
@@ -158,6 +162,14 @@ export const adminApi = {
         body: JSON.stringify(data),
     }),
     updateReceiverAddress: (id, data) => request(`/api/shipments/${id}/receiver-address`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    updateSenderAddress: (id, data) => request(`/api/shipments/${id}/sender-address`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    lockAddress: (id, data) => request(`/api/shipments/${id}/lock-address`, {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),

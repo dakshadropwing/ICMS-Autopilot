@@ -250,6 +250,7 @@ export interface ReceiverAddressUpdate {
     receiver_state?: string | null;
     receiver_pincode?: string | null;
     receiver_country?: string | null;
+    receiver_address_locked?: boolean | null;
 }
 export interface SenderAddressUpdate {
     sender_name: string;
@@ -259,6 +260,11 @@ export interface SenderAddressUpdate {
     sender_city: string;
     sender_state?: string | null;
     sender_pincode?: string | null;
+    sender_address_locked?: boolean | null;
+}
+export interface AddressLockUpdate {
+    address_type: 'sender' | 'receiver' | 'both';
+    locked: boolean;
 }
 export interface ShipmentCreate {
     customer_id?: number;
@@ -332,6 +338,7 @@ export interface ShipmentOut {
     sender_lat?: number | null;
     sender_lng?: number | null;
     sender_address_pending?: boolean | null;
+    sender_address_locked?: boolean | null;
     receiver_name: string;
     receiver_phone: string | null;
     receiver_email?: string | null;
@@ -343,6 +350,7 @@ export interface ShipmentOut {
     receiver_lat?: number | null;
     receiver_lng?: number | null;
     receiver_address_pending?: boolean | null;
+    receiver_address_locked?: boolean | null;
     actual_weight: number;
     weight_pending?: boolean | null;
     advance_amount?: number | null;

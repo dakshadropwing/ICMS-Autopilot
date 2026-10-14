@@ -152,6 +152,20 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     } catch {}
   };
 
+  // Sender address edit state
+  const [showEditSender, setShowEditSender] = useState(false);
+  const [senderForm, setSenderForm] = useState({
+    sender_name: initialShipment?.sender_name || '',
+    sender_phone: initialShipment?.sender_phone || '',
+    sender_email: initialShipment?.sender_email || '',
+    sender_address: initialShipment?.sender_address || '',
+    sender_city: initialShipment?.sender_city || '',
+    sender_state: initialShipment?.sender_state || '',
+    sender_pincode: initialShipment?.sender_pincode || '',
+  });
+  const [updatingSender, setUpdatingSender] = useState(false);
+  const [senderMsg, setSenderMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   // Receiver address edit state
   const [showEditReceiver, setShowEditReceiver] = useState(false);
   const [receiverForm, setReceiverForm] = useState({
@@ -166,6 +180,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   });
   const [updatingReceiver, setUpdatingReceiver] = useState(false);
   const [receiverMsg, setReceiverMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Address locking state
+  const [togglingLock, setTogglingLock] = useState<'sender' | 'receiver' | null>(null);
 
   // Tracking milestone creation state
   const [showAddEvent, setShowAddEvent] = useState(false);
@@ -471,6 +488,15 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         receiver_state: initialShipment.receiver_state || '',
         receiver_pincode: initialShipment.receiver_pincode || '',
         receiver_country: initialShipment.receiver_country || '',
+      });
+      setSenderForm({
+        sender_name: initialShipment.sender_name || '',
+        sender_phone: initialShipment.sender_phone || '',
+        sender_email: initialShipment.sender_email || '',
+        sender_address: initialShipment.sender_address || '',
+        sender_city: initialShipment.sender_city || '',
+        sender_state: initialShipment.sender_state || '',
+        sender_pincode: initialShipment.sender_pincode || '',
       });
     }
   }, [initialShipment]);
@@ -801,7 +827,41 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
-  const handleUpdateReceiverAddress = async (e: React.FormEvent) => {
+  const handleUpdateSenderAddress = async (e: React.FormEvent, lockAfterSave = false) => {
+    e.preventDefault();
+    setUpdatingSender(true);
+    setSenderMsg(null);
+    try {
+      const updated = await adminApi.updateSenderAddress(shipment.id, {
+        sender_name: senderForm.sender_name.trim(),
+        sender_phone: senderForm.sender_phone.trim() || undefined,
+        sender_email: senderForm.sender_email.trim() || undefined,
+        sender_address: senderForm.sender_address.trim(),
+        sender_city: senderForm.sender_city.trim(),
+        sender_state: senderForm.sender_state.trim() || undefined,
+        sender_pincode: senderForm.sender_pincode.trim() || undefined,
+        sender_address_locked: lockAfterSave ? true : undefined,
+      });
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        ...updated,
+        sender_address_pending: false,
+        sender_address_locked: lockAfterSave ? true : (prev?.sender_address_locked ?? false),
+      }));
+      setSenderMsg({
+        type: 'success',
+        text: lockAfterSave ? 'Origin / Shipper address updated & locked successfully!' : 'Origin / Shipper address updated & saved successfully!'
+      });
+      setShowEditSender(false);
+      onRefresh();
+    } catch (err: any) {
+      setSenderMsg({ type: 'error', text: err.message || 'Failed to update sender address.' });
+    } finally {
+      setUpdatingSender(false);
+    }
+  };
+
+  const handleUpdateReceiverAddress = async (e: React.FormEvent, lockAfterSave = false) => {
     e.preventDefault();
     setUpdatingReceiver(true);
     setReceiverMsg(null);
@@ -815,19 +875,61 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         receiver_state: receiverForm.receiver_state.trim() || undefined,
         receiver_pincode: receiverForm.receiver_pincode.trim() || undefined,
         receiver_country: receiverForm.receiver_country.trim() || undefined,
+        receiver_address_locked: lockAfterSave ? true : undefined,
       });
       setCurrentShipment((prev: any) => ({
         ...prev,
         ...updated,
         receiver_address_pending: false,
+        receiver_address_locked: lockAfterSave ? true : (prev?.receiver_address_locked ?? false),
       }));
-      setReceiverMsg({ type: 'success', text: 'Receiver address updated and saved successfully!' });
+      setReceiverMsg({
+        type: 'success',
+        text: lockAfterSave ? 'Consignee / Receiver address updated & locked successfully!' : 'Consignee / Receiver address updated & saved successfully!'
+      });
       setShowEditReceiver(false);
       onRefresh();
     } catch (err: any) {
       setReceiverMsg({ type: 'error', text: err.message || 'Failed to update receiver address.' });
     } finally {
       setUpdatingReceiver(false);
+    }
+  };
+
+  const handleToggleLock = async (target: 'sender' | 'receiver', lockState: boolean) => {
+    setTogglingLock(target);
+    const label = target === 'sender' ? 'Origin / Shipper' : 'Consignee / Receiver';
+    try {
+      const updated = await adminApi.lockAddress(shipment.id, {
+        address_type: target,
+        locked: lockState,
+      });
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        ...updated,
+        [target === 'sender' ? 'sender_address_locked' : 'receiver_address_locked']: lockState,
+      }));
+      const msg = {
+        type: 'success' as const,
+        text: `${label} address ${lockState ? 'locked' : 'unlocked'} successfully!`,
+      };
+      if (target === 'sender') {
+        setSenderMsg(msg);
+        if (lockState) setShowEditSender(false);
+      } else {
+        setReceiverMsg(msg);
+        if (lockState) setShowEditReceiver(false);
+      }
+      onRefresh();
+    } catch (err: any) {
+      const errMsg = {
+        type: 'error' as const,
+        text: err.message || `Failed to ${lockState ? 'lock' : 'unlock'} ${label} address.`,
+      };
+      if (target === 'sender') setSenderMsg(errMsg);
+      else setReceiverMsg(errMsg);
+    } finally {
+      setTogglingLock(null);
     }
   };
 
@@ -1408,325 +1510,657 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Sender Card */}
-                <div className="premium-bezel p-6 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                    <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
-                      <User size={18} className="text-[var(--brand-primary)]" /> Origin / Shipper Details
-                    </h4>
-                    <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">PICKUP</span>
-                  </div>
+                {(() => {
+                  const s = currentShipment || shipment || {};
+                  const isSenderLocked = Boolean(s.sender_address_locked);
 
-                  <div className="space-y-3 text-sm">
-                    <div>
-                      <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Full Name</span>
-                      <span className="text-base font-bold text-[var(--text-primary)]">{shipment.sender_name}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Phone</span>
-                        <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.sender_phone || '—'}</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Email</span>
-                        <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{shipment.sender_email || '—'}</span>
-                      </div>
-                    </div>
-                    <div className="pt-1">
-                      <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Street Address</span>
-                      <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{shipment.sender_address || '—'}</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 pt-1">
-                      <div>
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
-                        <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.sender_city || 'Chennai'}</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State</span>
-                        <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.sender_state || 'Tamil Nadu'}</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">PIN Code</span>
-                        <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.sender_pincode || '—'}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Pickup Schedule & Rider */}
-                  <div className="bg-[var(--brand-light)] border border-[var(--border-soft)] rounded-xl p-4 space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-secondary)] font-semibold flex items-center gap-1.5">
-                        <Calendar size={15} className="text-[var(--brand-primary)]" /> Pickup Date & Slot:
-                      </span>
-                      <span className="font-bold text-[var(--text-primary)]">{shipment.pickup_date || 'Standard'} ({shipment.pickup_slot || 'Anytime'})</span>
-                    </div>
-                    {shipment.assigned_rider_id && (
-                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-soft)]">
-                        <span className="text-[var(--text-secondary)] font-semibold">Assigned Executive:</span>
-                        <span className="font-bold text-[var(--brand-hover)]">Rider #{shipment.assigned_rider_id} {shipment.assigned_rider_name ? `(${shipment.assigned_rider_name})` : ''}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Receiver Card */}
-                <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
-                  shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50/10 dark:bg-amber-500/10' : 'border-[var(--border-soft)]'
-                }`}>
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <Globe size={18} className="text-[var(--brand-primary)]" />
-                      <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
-                        Consignee / Receiver Details
-                      </h4>
-                      {shipment.receiver_address_pending && (
-                        <span className="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                          Address Pending
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowEditReceiver(prev => !prev);
-                          setReceiverMsg(null);
-                        }}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                          showEditReceiver
-                            ? 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-strong)]'
-                            : shipment.receiver_address_pending
-                            ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
-                            : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
-                        }`}
-                      >
-                        {showEditReceiver ? (
-                          <>
-                            <X size={13} /> Cancel Edit
-                          </>
-                        ) : (
-                          <>
-                            <Pencil size={13} /> {shipment.receiver_address_pending ? 'Complete Address' : 'Edit Address'}
-                          </>
-                        )}
-                      </button>
-                      <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">DELIVERY</span>
-                    </div>
-                  </div>
-
-                  {/* Pending Address Alert Banner */}
-                  {shipment.receiver_address_pending && !showEditReceiver && (
-                    <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
-                      <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5">
-                        <p className="font-extrabold text-amber-900">
-                          Customer Quick Booking — Full Address Needed
-                        </p>
-                        <p className="text-[11px] text-amber-800">
-                          The sender provided country (<strong>{shipment.receiver_country}</strong>) and postal code (<strong>{shipment.receiver_pincode || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full consignee delivery details.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Feedback Message */}
-                  {receiverMsg && (
-                    <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                      receiverMsg.type === 'success'
-                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300'
-                        : 'bg-red-50 dark:bg-red-500/15 text-red-900 border-red-300'
+                  return (
+                    <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
+                      s.sender_address_pending
+                        ? 'border-amber-400 bg-amber-50/10 dark:bg-amber-500/10'
+                        : isSenderLocked
+                        ? 'border-emerald-500/40 bg-emerald-500/5'
+                        : 'border-[var(--border-soft)]'
                     }`}>
-                      {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
-                      <span>{receiverMsg.text}</span>
-                    </div>
-                  )}
+                      <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <User size={18} className="text-[var(--brand-primary)]" />
+                          <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
+                            Origin / Shipper Details
+                          </h4>
+                          {isSenderLocked ? (
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/50 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              <Lock size={11} /> Locked
+                            </span>
+                          ) : s.sender_address_pending ? (
+                            <span className="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                              Address Pending
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              Unlocked
+                            </span>
+                          )}
+                        </div>
 
-                  {/* View or Edit Form */}
-                  {showEditReceiver ? (
-                    <form onSubmit={handleUpdateReceiverAddress} className="space-y-3 pt-1">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            Legal Full Name *
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={receiverForm.receiver_name}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_name: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="Recipient full legal name"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            Contact Phone
-                          </label>
-                          <input
-                            type="text"
-                            value={receiverForm.receiver_phone}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_phone: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="+1 555 123 4567"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            Consignee Email
-                          </label>
-                          <input
-                            type="email"
-                            value={receiverForm.receiver_email}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_email: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="consignee@example.com"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            Destination Country *
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={receiverForm.receiver_country}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_country: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="e.g. United States"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                          Delivery Street Address *
-                        </label>
-                        <textarea
-                          required
-                          rows={2}
-                          value={receiverForm.receiver_address}
-                          onChange={e => setReceiverForm(prev => ({ ...prev, receiver_address: e.target.value }))}
-                          className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                          placeholder="Building / Suite / Apt, Street Name"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            City *
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={receiverForm.receiver_city}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_city: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="City"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            State / Province
-                          </label>
-                          <input
-                            type="text"
-                            value={receiverForm.receiver_state}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_state: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="State / Region"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
-                            Postal / ZIP Code
-                          </label>
-                          <input
-                            type="text"
-                            value={receiverForm.receiver_pincode}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_pincode: e.target.value }))}
-                            className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
-                            placeholder="ZIP / Postal Code"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2.5 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowEditReceiver(false)}
-                          disabled={updatingReceiver}
-                          className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 transition-all cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={updatingReceiver}
-                          className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
-                        >
-                          {updatingReceiver ? (
-                            <>
-                              <Loader2 size={13} className="animate-spin" /> Saving...
-                            </>
+                        <div className="flex items-center gap-2">
+                          {isSenderLocked ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLock('sender', false)}
+                              disabled={togglingLock === 'sender'}
+                              className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-400/50 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            >
+                              {togglingLock === 'sender' ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Unlock size={13} />
+                              )}
+                              Unlock Address
+                            </button>
                           ) : (
                             <>
-                              <Check size={13} strokeWidth={3} /> Save Receiver Address
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowEditSender(prev => !prev);
+                                  setSenderMsg(null);
+                                }}
+                                className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                                  showEditSender
+                                    ? 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-strong)]'
+                                    : s.sender_address_pending
+                                    ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                                    : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
+                                }`}
+                              >
+                                {showEditSender ? (
+                                  <>
+                                    <X size={13} /> Cancel Edit
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pencil size={13} /> {s.sender_address_pending ? 'Complete Address' : 'Edit Address'}
+                                  </>
+                                )}
+                              </button>
+                              {!showEditSender && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLock('sender', true)}
+                                  disabled={togglingLock === 'sender'}
+                                  title="Lock shipper address to prevent changes"
+                                  className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                                >
+                                  {togglingLock === 'sender' ? (
+                                    <Loader2 size={12} className="animate-spin" />
+                                  ) : (
+                                    <Lock size={12} />
+                                  )}
+                                  Lock
+                                </button>
+                              )}
                             </>
                           )}
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="space-y-3 text-sm">
-                      <div>
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Legal Full Name</span>
-                        <span className="text-base font-bold text-[var(--text-primary)]">{shipment.receiver_name || '—'}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 pt-1">
-                        <div>
-                          <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Contact Phone</span>
-                          <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_phone || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Consignee Email</span>
-                          <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{shipment.receiver_email || '—'}</span>
+                          <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">PICKUP</span>
                         </div>
                       </div>
-                      <div className="pt-1">
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Delivery Street Address</span>
-                        <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{shipment.receiver_address || '—'}</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 pt-1">
-                        <div>
-                          <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
-                          <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_city || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State / Province</span>
-                          <span className="font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_state || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Postal / ZIP</span>
-                          <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.receiver_pincode || '—'}</span>
-                        </div>
-                      </div>
-                      <div className="pt-1">
-                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Destination Country</span>
-                        <span className="font-black text-[var(--brand-hover)] text-base">{shipment.receiver_country}</span>
-                      </div>
-                    </div>
-                  )}
 
-                  {!showEditReceiver && (
-                    <div className="bg-[var(--brand-light)] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
-                      <ShieldCheck size={18} className="text-[var(--brand-primary)] shrink-0" />
-                      <span className="font-bold">Customs Manifest Ready for {shipment.receiver_country} clearance</span>
+                      {/* Pending Address Alert Banner */}
+                      {s.sender_address_pending && !showEditSender && (
+                        <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                          <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-amber-900">
+                              Customer Quick Booking — Pickup Address Needed
+                            </p>
+                            <p className="text-[11px] text-amber-800">
+                              The sender provided PIN code (<strong>{s.sender_pincode || 'N/A'}</strong>) and city (<strong>{s.sender_city || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full pickup shipper details.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Feedback Message */}
+                      {senderMsg && (
+                        <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                          senderMsg.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300'
+                            : 'bg-red-50 dark:bg-red-500/15 text-red-900 border-red-300'
+                        }`}>
+                          {senderMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
+                          <span>{senderMsg.text}</span>
+                        </div>
+                      )}
+
+                      {/* View or Edit Form */}
+                      {showEditSender ? (
+                        <form onSubmit={(e) => handleUpdateSenderAddress(e, false)} className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Legal Full Name / Business Name *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={senderForm.sender_name}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_name: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="Sender full legal name"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Contact Phone
+                              </label>
+                              <input
+                                type="text"
+                                value={senderForm.sender_phone}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_phone: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="+91 98765 43210"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Shipper Email
+                              </label>
+                              <input
+                                type="email"
+                                value={senderForm.sender_email}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_email: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="shipper@example.com"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                City *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={senderForm.sender_city}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_city: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="e.g. Chennai"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                              Pickup Street Address *
+                            </label>
+                            <textarea
+                              required
+                              rows={2}
+                              value={senderForm.sender_address}
+                              onChange={e => setSenderForm(prev => ({ ...prev, sender_address: e.target.value }))}
+                              className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                              placeholder="Door No, Building, Street, Area"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                State
+                              </label>
+                              <input
+                                type="text"
+                                value={senderForm.sender_state}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_state: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="Tamil Nadu"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                PIN Code *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={senderForm.sender_pincode}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_pincode: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="600001"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2.5 pt-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setShowEditSender(false)}
+                              disabled={updatingSender}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:hover:bg-white/10 transition-all cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={updatingSender}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingSender ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Saving...
+                                </>
+                              ) : (
+                                <>
+                                  <Check size={13} strokeWidth={3} /> Save Address
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleUpdateSenderAddress(e, true)}
+                              disabled={updatingSender}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingSender ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Locking...
+                                </>
+                              ) : (
+                                <>
+                                  <Lock size={13} /> Save & Lock Address
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="space-y-3 text-sm">
+                          <div>
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Full Name</span>
+                            <span className="text-base font-bold text-[var(--text-primary)]">{s.sender_name}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Phone</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.sender_phone || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Email</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{s.sender_email || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="pt-1">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Street Address</span>
+                            <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{s.sender_address || '—'}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.sender_city || 'Chennai'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.sender_state || 'Tamil Nadu'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">PIN Code</span>
+                              <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{s.sender_pincode || '—'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Pickup Schedule & Rider */}
+                      <div className="bg-[var(--brand-light)] border border-[var(--border-soft)] rounded-xl p-4 space-y-2 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[var(--text-secondary)] font-semibold flex items-center gap-1.5">
+                            <Calendar size={15} className="text-[var(--brand-primary)]" /> Pickup Date & Slot:
+                          </span>
+                          <span className="font-bold text-[var(--text-primary)]">{s.pickup_date || 'Standard'} ({s.pickup_slot || 'Anytime'})</span>
+                        </div>
+                        {s.assigned_rider_id && (
+                          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-soft)]">
+                            <span className="text-[var(--text-secondary)] font-semibold">Assigned Executive:</span>
+                            <span className="font-bold text-[var(--brand-hover)]">Rider #{s.assigned_rider_id} {s.assigned_rider_name ? `(${s.assigned_rider_name})` : ''}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
+
+                {/* Receiver Card */}
+                {(() => {
+                  const s = currentShipment || shipment || {};
+                  const isReceiverLocked = Boolean(s.receiver_address_locked);
+
+                  return (
+                    <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
+                      s.receiver_address_pending
+                        ? 'border-amber-400 bg-amber-50/10 dark:bg-amber-500/10'
+                        : isReceiverLocked
+                        ? 'border-emerald-500/40 bg-emerald-500/5'
+                        : 'border-[var(--border-soft)]'
+                    }`}>
+                      <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Globe size={18} className="text-[var(--brand-primary)]" />
+                          <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
+                            Consignee / Receiver Details
+                          </h4>
+                          {isReceiverLocked ? (
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/50 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              <Lock size={11} /> Locked
+                            </span>
+                          ) : s.receiver_address_pending ? (
+                            <span className="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                              Address Pending
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              Unlocked
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isReceiverLocked ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLock('receiver', false)}
+                              disabled={togglingLock === 'receiver'}
+                              className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-400/50 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            >
+                              {togglingLock === 'receiver' ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Unlock size={13} />
+                              )}
+                              Unlock Address
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowEditReceiver(prev => !prev);
+                                  setReceiverMsg(null);
+                                }}
+                                className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                                  showEditReceiver
+                                    ? 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-strong)]'
+                                    : s.receiver_address_pending
+                                    ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                                    : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
+                                }`}
+                              >
+                                {showEditReceiver ? (
+                                  <>
+                                    <X size={13} /> Cancel Edit
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pencil size={13} /> {s.receiver_address_pending ? 'Complete Address' : 'Edit Address'}
+                                  </>
+                                )}
+                              </button>
+                              {!showEditReceiver && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLock('receiver', true)}
+                                  disabled={togglingLock === 'receiver'}
+                                  title="Lock consignee address to prevent changes"
+                                  className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                                >
+                                  {togglingLock === 'receiver' ? (
+                                    <Loader2 size={12} className="animate-spin" />
+                                  ) : (
+                                    <Lock size={12} />
+                                  )}
+                                  Lock
+                                </button>
+                              )}
+                            </>
+                          )}
+                          <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">DELIVERY</span>
+                        </div>
+                      </div>
+
+                      {/* Pending Address Alert Banner */}
+                      {s.receiver_address_pending && !showEditReceiver && (
+                        <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                          <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-amber-900">
+                              Customer Quick Booking — Full Address Needed
+                            </p>
+                            <p className="text-[11px] text-amber-800">
+                              The sender provided country (<strong>{s.receiver_country}</strong>) and postal code (<strong>{s.receiver_pincode || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full consignee delivery details.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Feedback Message */}
+                      {receiverMsg && (
+                        <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                          receiverMsg.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300'
+                            : 'bg-red-50 dark:bg-red-500/15 text-red-900 border-red-300'
+                        }`}>
+                          {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
+                          <span>{receiverMsg.text}</span>
+                        </div>
+                      )}
+
+                      {/* View or Edit Form */}
+                      {showEditReceiver ? (
+                        <form onSubmit={(e) => handleUpdateReceiverAddress(e, false)} className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Legal Full Name *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={receiverForm.receiver_name}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_name: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="Recipient full legal name"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Contact Phone
+                              </label>
+                              <input
+                                type="text"
+                                value={receiverForm.receiver_phone}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_phone: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="+1 555 123 4567"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Consignee Email
+                              </label>
+                              <input
+                                type="email"
+                                value={receiverForm.receiver_email}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_email: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="consignee@example.com"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Destination Country *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={receiverForm.receiver_country}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_country: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="e.g. United States"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                              Delivery Street Address *
+                            </label>
+                            <textarea
+                              required
+                              rows={2}
+                              value={receiverForm.receiver_address}
+                              onChange={e => setReceiverForm(prev => ({ ...prev, receiver_address: e.target.value }))}
+                              className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                              placeholder="Building / Suite / Apt, Street Name"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                City *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={receiverForm.receiver_city}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_city: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="City"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                State / Province
+                              </label>
+                              <input
+                                type="text"
+                                value={receiverForm.receiver_state}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_state: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="State / Region"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Postal / ZIP Code
+                              </label>
+                              <input
+                                type="text"
+                                value={receiverForm.receiver_pincode}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_pincode: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="ZIP / Postal Code"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2.5 pt-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setShowEditReceiver(false)}
+                              disabled={updatingReceiver}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:hover:bg-white/10 transition-all cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={updatingReceiver}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingReceiver ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Saving...
+                                </>
+                              ) : (
+                                <>
+                                  <Check size={13} strokeWidth={3} /> Save Address
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleUpdateReceiverAddress(e, true)}
+                              disabled={updatingReceiver}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingReceiver ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Locking...
+                                </>
+                              ) : (
+                                <>
+                                  <Lock size={13} /> Save & Lock Address
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="space-y-3 text-sm">
+                          <div>
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Legal Full Name</span>
+                            <span className="text-base font-bold text-[var(--text-primary)]">{s.receiver_name || '—'}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Contact Phone</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.receiver_phone || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Consignee Email</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{s.receiver_email || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="pt-1">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Delivery Street Address</span>
+                            <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{s.receiver_address || '—'}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.receiver_city || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State / Province</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.receiver_state || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Postal / ZIP</span>
+                              <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{s.receiver_pincode || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="pt-1">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Destination Country</span>
+                            <span className="font-black text-[var(--brand-hover)] text-base">{s.receiver_country}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {!showEditReceiver && (
+                        <div className="bg-[var(--brand-light)] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
+                          <ShieldCheck size={18} className="text-[var(--brand-primary)] shrink-0" />
+                          <span className="font-bold">Customs Manifest Ready for {s.receiver_country} clearance</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
               </div>
 
