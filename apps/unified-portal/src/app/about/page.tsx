@@ -89,7 +89,7 @@ export default function AboutPage() {
               </motion.p>
 
               <motion.div variants={staggerItem} className="flex flex-wrap gap-3">
-                <Link href="/pricing" className="btn-primary shadow-lg">
+                <Link href="/#rate-calculator" className="btn-primary shadow-lg">
                   Get Instant Rate Quote <ArrowRight size={15} strokeWidth={2.5} />
                 </Link>
                 <Link
@@ -310,7 +310,7 @@ export default function AboutPage() {
               18 years of expertise. One goal: getting your shipment there on time, every time.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Link href="/pricing" className="btn-primary shadow-xl px-8 py-4 text-base">
+              <Link href="/#rate-calculator" className="btn-primary shadow-xl px-8 py-4 text-base">
                 Calculate My Rate <ArrowRight size={18} />
               </Link>
               <Link

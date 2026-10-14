@@ -124,13 +124,13 @@ export default function AeroBillPage() {
   /* ── Loading / Error states ────────────────────────────────────── */
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+      <div className="crm-smooth flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light)] flex items-center justify-center">
           <Loader2 size={24} className="animate-spin text-[var(--brand-hover)]" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-semibold text-slate-900">Generating Aero Bill…</p>
-          <p className="text-xs text-slate-500 mt-1">Allocating AWB number if not yet assigned</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">Generating Aero Bill…</p>
+          <p className="text-xs text-[var(--text-muted)] mt-1">Allocating AWB number if not yet assigned</p>
         </div>
       </div>
     );
@@ -139,14 +139,14 @@ export default function AeroBillPage() {
   if (error || !bill) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-rose-50 flex items-center justify-center">
-          <AlertTriangle size={24} className="text-rose-600" />
+        <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center">
+          <AlertTriangle size={24} className="text-rose-600 dark:text-rose-400" />
         </div>
         <div className="text-center max-w-sm">
-          <p className="text-sm font-semibold text-slate-900 mb-1">Failed to generate Aero Bill</p>
-          <p className="text-xs text-slate-500 leading-relaxed">{error}</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)] mb-1">Failed to generate Aero Bill</p>
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">{error}</p>
         </div>
-        <button onClick={handleBack} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer">
+        <button onClick={handleBack} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] rounded-xl hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer">
           <ArrowLeft size={14} /> Go back
         </button>
       </div>
@@ -232,24 +232,24 @@ export default function AeroBillPage() {
       <div className="print:hidden mb-6 flex items-center gap-3 flex-wrap">
         <button
           onClick={handleBack}
-          className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+          className="border border-[var(--border-soft)] rounded-lg shadow-sm bg-[var(--bg-card)] flex items-center gap-2 px-3 py-2 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
         >
           <ArrowLeft size={14} /> Back
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 truncate">Aero Bill — {bill.booking_number}</h1>
-          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-hover)]">{awb}</span></p>
+          <h1 className="text-lg font-bold text-[var(--text-primary)] truncate">Aero Bill — {bill.booking_number}</h1>
+          <p className="text-xs text-[var(--text-muted)]">AWB: <span className="font-mono font-bold text-[var(--brand-hover)]">{awb}</span></p>
         </div>
         <button
           onClick={handleDownloadLabel}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl hover:bg-amber-100 cursor-pointer transition-all shadow-sm"
+          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-900 bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl hover:bg-amber-100 dark:bg-amber-500/15 cursor-pointer transition-all shadow-sm"
           title="Download 4x6 Thermal Shipping Label / Sticker"
         >
           <Tag size={15} className="text-amber-700" /> Thermal Label (4x6)
         </button>
         <button
           onClick={handleDownloadPdf}
-          className="border border-slate-200 rounded-lg shadow-sm bg-white flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-all"
+          className="border border-[var(--border-soft)] rounded-lg shadow-sm bg-[var(--bg-card)] flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer transition-all"
         >
           <FileText size={15} /> Official PDF
         </button>
@@ -266,7 +266,7 @@ export default function AeroBillPage() {
       ══════════════════════════════════════════════════════════════ */}
       <div
         id="aero-bill-doc"
-        className="bg-white max-w-3xl mx-auto border-2 border-black font-sans print:shadow-none print:border-2 print:border-black print:max-w-none print:mx-0"
+        className="bg-[var(--bg-card)] max-w-3xl mx-auto border-2 border-black font-sans print:shadow-none print:border-2 print:border-black print:max-w-none print:mx-0"
         style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
       >
 
@@ -275,7 +275,7 @@ export default function AeroBillPage() {
           <div className={`${cellBorder} p-2 flex items-center justify-center`}>
             <div className="text-center">
               <div className="text-lg font-black tracking-tight text-[var(--brand-primary)] leading-none">Uniex Courier</div>
-              <div className="text-[8px] text-slate-600 tracking-wider uppercase mt-0.5">USA · UK · AUSTRALIA · CANADA · EUROPE</div>
+              <div className="text-[8px] text-[var(--text-secondary)] tracking-wider uppercase mt-0.5">USA · UK · AUSTRALIA · CANADA · EUROPE</div>
               <div className="text-[9px] font-bold text-[var(--brand-primary)] mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
             </div>
           </div>
@@ -377,7 +377,7 @@ export default function AeroBillPage() {
                 <tr className="border-b border-black"><td className="border-r border-black px-1 py-1 font-bold text-[11px]">TOTAL</td><td className="px-1 py-1 text-right font-bold text-[11px]">{fmtRs(totalVal)}</td></tr>
               </tbody>
             </table>
-            <div className="px-1 py-0.5 text-[7px] text-slate-600 leading-tight">Charge do not include taxes & duties which may paid at destination</div>
+            <div className="px-1 py-0.5 text-[7px] text-[var(--text-secondary)] leading-tight">Charge do not include taxes & duties which may paid at destination</div>
           </div>
         </div>
 

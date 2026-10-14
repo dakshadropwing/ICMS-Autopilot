@@ -140,7 +140,7 @@ export default function ProfilePage() {
     const pendingDocs = docs.filter(d => d.status === 'pending' && !d.is_superseded);
     const rejectedDocs = docs.filter(d => d.status === 'rejected' && !d.is_superseded);
 
-    if (kycStatus?.all_approved || (profile?.is_verified && rejectedDocs.length === 0 && pendingDocs.length === 0)) {
+    if ((kycStatus?.all_approved && docs.length > 0) || (profile?.is_verified && docs.length > 0 && rejectedDocs.length === 0 && pendingDocs.length === 0)) {
       return {
         label: 'Verified & Approved',
         badgeText: 'Active • Verified',
@@ -178,7 +178,7 @@ export default function ProfilePage() {
   const kycDisplay = getKycDisplay();
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[var(--bg-page)] py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
       <motion.div
         className="max-w-6xl mx-auto space-y-6"
         variants={staggerContainer}
@@ -255,7 +255,7 @@ export default function ProfilePage() {
           <motion.div variants={staggerItem} className="lg:col-span-7 space-y-6">
             
             {/* Personal Details Card */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs space-y-5">
+            <div className="bg-[var(--bg-card)] p-6 sm:p-7 border border-[var(--border-default)] shadow-[var(--shadow-card)] space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-emerald-100/60 text-emerald-700 flex items-center justify-center">
@@ -270,7 +270,7 @@ export default function ProfilePage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Full Name */}
-                <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
+                <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <User size={12} />
                     <span>Full Name</span>
@@ -281,7 +281,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Email Address */}
-                <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
+                <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <Mail size={12} />
                     <span>Email Address</span>
@@ -295,7 +295,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Phone Number */}
-                <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
+                <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <Phone size={12} />
                     <span>Phone Number</span>
@@ -309,7 +309,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* KYC Status */}
-                <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
+                <div className="bg-[var(--bg-alt)] border border-[var(--border-default)] p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 uppercase tracking-wider">
                     <ShieldCheck size={12} />
                     <span>KYC Status</span>
@@ -325,7 +325,7 @@ export default function ProfilePage() {
             </div>
 
             {/* Quick Access Shortcuts */}
-            <div className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs space-y-3">
+            <div className="bg-[var(--bg-card)] p-6 border border-[var(--border-default)] shadow-[var(--shadow-card)] space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400">Quick Shortcuts</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Link
@@ -366,8 +366,8 @@ export default function ProfilePage() {
 
           {/* Right Column (5 cols): Change Password Form Only */}
           <motion.div variants={staggerItem} className="lg:col-span-5">
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/80 shadow-xs space-y-5">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
+            <div className="bg-[var(--bg-card)] p-6 sm:p-7 border border-[var(--border-default)] shadow-[var(--shadow-card)] space-y-5">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-soft)]">
                 <div className="w-9 h-9 rounded-xl bg-emerald-100/60 text-emerald-700 flex items-center justify-center">
                   <Lock size={18} />
                 </div>
@@ -392,7 +392,7 @@ export default function ProfilePage() {
                       Forgot password?
                     </Link>
                   </div>
-                  <div className="flex items-center border border-gray-200 rounded-xl px-3.5 py-2.5 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-100 bg-[#F8FAF8] transition-all">
+                  <div className="flex items-center border border-[var(--border-default)] px-3.5 py-2.5 focus-within:border-[var(--brand-primary)] focus-within:ring-2 focus-within:ring-[var(--brand-light)] bg-[var(--bg-alt)] transition-all">
                     <Lock size={15} className="text-gray-400 mr-2.5 shrink-0" />
                     <input
                       id="profile-current-pw"
@@ -419,7 +419,7 @@ export default function ProfilePage() {
                   <label htmlFor="profile-new-pw" className="block text-xs font-medium text-gray-700 mb-1.5">
                     New Password *
                   </label>
-                  <div className="flex items-center border border-gray-200 rounded-xl px-3.5 py-2.5 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-100 bg-[#F8FAF8] transition-all">
+                  <div className="flex items-center border border-[var(--border-default)] px-3.5 py-2.5 focus-within:border-[var(--brand-primary)] focus-within:ring-2 focus-within:ring-[var(--brand-light)] bg-[var(--bg-alt)] transition-all">
                     <Lock size={15} className="text-gray-400 mr-2.5 shrink-0" />
                     <input
                       id="profile-new-pw"
@@ -446,10 +446,10 @@ export default function ProfilePage() {
                   <label htmlFor="profile-confirm-pw" className="block text-xs font-medium text-gray-700 mb-1.5">
                     Confirm New Password *
                   </label>
-                  <div className={`flex items-center border rounded-xl px-3.5 py-2.5 bg-[#F8FAF8] transition-all ${
+                  <div className={`flex items-center border px-3.5 py-2.5 bg-[var(--bg-alt)] transition-all ${
                     confirmPassword && confirmPassword !== newPassword
-                      ? 'border-red-300 bg-red-50/20'
-                      : 'border-gray-200 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-100'
+                      ? 'border-red-300 bg-red-50/30'
+                      : 'border-[var(--border-default)] focus-within:border-[var(--brand-primary)] focus-within:ring-2 focus-within:ring-[var(--brand-light)]'
                   }`}>
                     <Lock size={15} className="text-gray-400 mr-2.5 shrink-0" />
                     <input

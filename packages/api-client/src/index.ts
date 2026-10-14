@@ -24,12 +24,14 @@ export {
 export { paymentsApi } from './payments';
 export { documentsApi } from './documents';
 export { kycApi } from './kyc';
+export type { KYCValidationResult } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
 export { blogApi } from './blog';
+export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
+export { superadminApi, systemAnnouncementsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export type { TenantUsageRow, PublicBranding } from './superadmin';
 export type { RbacPermission, RbacRole, LoggableContainer } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
@@ -44,6 +46,8 @@ export { adminInvoiceApi } from './admin-invoices';
 export * from './admin-invoices';
 export { hubsApi } from './hubs';
 export { manifestApi } from './manifest';
+export { ndrApi, type NdrQueueItem, type NdrResolvePayload } from './field';
+export type { BulkImportItem, BulkImportError, BulkImportSummary } from './shipments';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';
@@ -75,6 +79,8 @@ export type {
   UserOut,
   // UserInfo is a stable alias for UserOut — kept for backward compatibility.
   UserOut as UserInfo,
+  GoogleStatusResponse,
+  GoogleVerifyPayload,
   StaffCreatePayload,
   StaffUpdatePayload,
 
@@ -89,6 +95,9 @@ export type {
   HubShipmentAssignPayload,
   HubBulkShipmentAssignPayload,
   HubMergePayload,
+  HubHandoverPayload,
+  HubDispatchPayload,
+  HubDispatchOut,
 
   // Pricing
   PricingRequest,
@@ -99,6 +108,9 @@ export type {
 
   // Shipments & Tracking
   ShipmentCreate,
+  ReceiverAddressUpdate,
+  SenderAddressUpdate,
+  AddressLockUpdate,
   TrackingEvent,
   ShipmentOut,
   ShipmentAdminOut,
@@ -119,6 +131,11 @@ export type {
   GenerateManifestPdfPayload,
   DispatchManifestPayload,
   DispatchManifestResponse,
+  ManifestHistoryItem,
+  ManifestHistoryResponse,
+  ManifestItemDetail,
+  ManifestDetailResponse,
+  GenerateManifestResponse,
 
   // Payments
   CreateOrderResponse,
@@ -183,6 +200,8 @@ export type {
 
   // SuperAdmin
   TenantInfo,
+  TenantProvisioningEvent,
+  TenantProvisioningOut,
   SaaSPlan,
   PlatformFeatureItem,
   GlobalIntegrationItem,
@@ -193,6 +212,7 @@ export type {
   SystemHealthData,
   TenantUserOut,
   TenantUserInvite,
+  TenantUserUpdate,
   TenantSubscription,
   AuditLogPage,
   KYCDocOut,
@@ -213,6 +233,9 @@ export type {
   CarrierHealthResponse,
   CarrierTrackingTelemetry,
   CarrierShipmentTrackingStatus,
+  AfterShipRegisterResponse,
+  AfterShipCheckpointEvent,
+  AfterShipTrackingResponse,
 
   // Wallet
   WalletTransaction,
@@ -230,7 +253,28 @@ export type {
   LiveConversation,
   LiveConversationDetail,
   LiveMessage,
+
+  // System Announcements & Tenant Takeout
+  AnnouncementSeverity,
+  SystemAnnouncement,
+  AnnouncementCreate,
+  AnnouncementPatch,
+  TenantExportBundle,
+  SessionRevocationResult,
 } from './types';
 
 // Constants
 export { NDR_REASONS, NDR_ACTIONS } from './field';
+
+// Tenant Management & SaaS Subscription
+export * from './tenant';
+
+// Claims & Transit Damage Disputes
+export * from './claims';
+
+// Developer Ecosystem & Webhooks
+export * from './developer';
+
+// System Announcements
+export * from './announcements';
+

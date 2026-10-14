@@ -1,4 +1,5 @@
 import datetime
+import json
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
@@ -8,6 +9,7 @@ from typing import List, Optional
 
 
 from app.core.deps import get_db, require_role, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.core.rbac import require_permission, can_grant_role, can_manage_user
 from app.core.timeutils import ist_day_bounds
 from app.core.security import (
@@ -16,6 +18,7 @@ from app.core.security import (
     PasswordStrengthError,
 )
 from app.models.address import Address
+from app.models.audit_log import AuditLog
 from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
@@ -39,6 +42,7 @@ class CustomerPricingRuleUpdate(BaseModel):
 from app.services import audit_service
 from app.services.shipment_service import validate_status_transition
 from app.services.document_service import check_shipment_has_kyc
+from app.services.status_guard import check_advancement_prerequisites
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -80,6 +84,8 @@ def list_all_shipments(
 ):
     """Return shipments for the current tenant (paginated) with optional status filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
     if needs_address:
         # Server-side on purpose: the admin list is a single capped fetch, so a
         # client-side filter would silently miss older pending shipments.
@@ -137,8 +143,12 @@ def list_pending_pickups(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
+    q = db.query(Shipment)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(Shipment.hub_id == current_user.hub_id)
+    
     shipments = (
-        db.query(Shipment)
+        q
         .options(
             selectinload(Shipment.tracking_events),
             joinedload(Shipment.customer),
@@ -161,6 +171,33 @@ def list_pending_pickups(
         data.has_kyc = check_shipment_has_kyc(s, db=db)
         results.append(data)
     return results
+
+
+@router.get("/shipments/{shipment_id}", response_model=ShipmentAdminOut)
+def get_admin_shipment_detail(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve full admin detail for a shipment."""
+    q = db.query(Shipment).options(
+        selectinload(Shipment.tracking_events),
+        joinedload(Shipment.customer),
+        joinedload(Shipment.assigned_rider),
+    ).filter(Shipment.id == shipment_id)
+    if current_user.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    s = q.first()
+    if not s:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    data = ShipmentAdminOut.model_validate(s)
+    if s.customer:
+        data.user_email = s.customer.email
+    if s.assigned_rider:
+        data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
+    data.has_kyc = check_shipment_has_kyc(s, db=db)
+    return data
 
 
 class AssignPickupBody(object):
@@ -195,17 +232,20 @@ def list_pickup_partners(
         User.is_active.is_(True),
     )
     if getattr(current_user, "tenant_id", None) is not None:
-        q = q.filter(
-            (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
-        )
-    if hub_id is not None:
+        q = q.filter(User.tenant_id == current_user.tenant_id)
+    if current_user.role == 'hub_manager' and current_user.hub_id:
+        q = q.filter(User.hub_id == current_user.hub_id)
+    elif hub_id is not None:
         q = q.filter(User.hub_id == hub_id)
 
     riders = q.all()
 
     target_hub_id = hub_id
     if shipment_id is not None:
-        shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        shipment_q = db.query(Shipment).filter(Shipment.id == shipment_id)
+        if getattr(current_user, "tenant_id", None) is not None:
+            shipment_q = shipment_q.filter(Shipment.tenant_id == current_user.tenant_id)
+        shipment = shipment_q.first()
         if shipment and shipment.hub_id:
             target_hub_id = shipment.hub_id
 
@@ -238,6 +278,8 @@ def suggest_pickup_partner(
     )
     if tenant_id is not None:
         execs = execs.filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        execs = execs.filter(User.hub_id == current_user.hub_id)
     execs = execs.order_by(User.full_name.asc(), User.id.asc()).all()
 
     if not execs:
@@ -285,6 +327,9 @@ def assign_pickup(
     ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
+
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "pickup_assigned")
 
     rider_user = None
     if body.rider_id:
@@ -380,6 +425,9 @@ def assign_delivery(
             ),
         )
 
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "out_for_delivery")
+
     rider_user = None
     if body.rider_id:
         rider_user = db.query(User).filter(
@@ -423,6 +471,43 @@ def assign_delivery(
     if shipment.assigned_rider:
         out.assigned_rider_name = shipment.assigned_rider.full_name or shipment.assigned_rider.email
     return out
+
+
+# ---------------------------------------------------------------------------
+# Payment reminder
+# ---------------------------------------------------------------------------
+
+@router.post("/shipments/{shipment_id}/payment-reminder")
+def send_payment_reminder_email(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Send a payment reminder email to the customer for a payment-pending shipment."""
+    from app.services.email_service import send_payment_reminder
+
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    if shipment.payment_status == "paid":
+        raise HTTPException(status_code=400, detail="Payment has already been completed for this shipment.")
+
+    customer = db.query(User).filter(User.id == shipment.customer_id).first()
+    if not customer or not customer.email:
+        raise HTTPException(status_code=400, detail="Customer email not found.")
+
+    send_payment_reminder(
+        to_email=customer.email,
+        customer_name=customer.full_name or customer.email,
+        booking_number=shipment.booking_number or f"AWB-{shipment.id}",
+        amount=float(shipment.total_price or 0),
+    )
+    return {"message": "Payment reminder sent successfully."}
 
 
 # ---------------------------------------------------------------------------
@@ -479,10 +564,12 @@ def list_all_users(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return all registered users for the current tenant (paginated)."""
+    q = db.query(User).filter(User.tenant_id == tenant_id)
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        # A Hub Manager only sees users assigned to their hub
+        q = q.filter(User.hub_id == current_user.hub_id)
     return (
-        db.query(User)
-        .filter(User.tenant_id == tenant_id)
-        .order_by(User.created_at.desc())
+        q.order_by(User.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -530,6 +617,13 @@ def create_staff_user(
             status_code=403,
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
+
+    if body.role != "customer" and tenant_id:
+        from app.core.tenant import check_tenant_user_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_user_quota(t_obj, db)
 
     hashed_password = get_password_hash(body.password)
 
@@ -686,6 +780,7 @@ def create_customer_pricing_rule(
         
     rule = CustomerPricingRule(
         customer_id=user_id,
+        tenant_id=tenant_id,
         partner_code=req.partner_code.upper() if req.partner_code else None,
         zone=req.zone,
         margin_override_percentage=req.margin_override_percentage,
@@ -793,8 +888,9 @@ def _period_cutoff(period: str) -> Optional[datetime.datetime]:
     return None  # "all"
 
 
-@router.get("/reports/overview")
+@router.get("/reports/overview", dependencies=[Depends(require_tenant_feature("reports"))])
 def reports_overview(
+    period: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
@@ -805,6 +901,11 @@ def reports_overview(
 
     # All shipment queries scoped to the current tenant
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    
+    if period and period != "all":
+        cutoff = _period_cutoff(period)
+        if cutoff:
+            base_q = base_q.filter(Shipment.created_at >= cutoff)
 
     total_revenue = base_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
     monthly_revenue = (
@@ -920,7 +1021,7 @@ def reports_overview(
     }
 
 
-@router.get("/reports/day-end")
+@router.get("/reports/day-end", dependencies=[Depends(require_tenant_feature("reports"))])
 def reports_day_end(
     date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
     db: Session = Depends(get_db),
@@ -1092,10 +1193,140 @@ def reports_day_end(
         "bank_collected": round(float(bank_collected), 2),
         "pending_amount": round(float(pending_amount), 2),
         "pickups": pickups_list,
+        "is_closed": bool(
+            db.query(AuditLog)
+            .filter(
+                AuditLog.tenant_id == tenant_id,
+                AuditLog.action == "EOD_DAY_END_CLOSED",
+                AuditLog.entity_id == date.isoformat(),
+            )
+            .first()
+        ),
     }
 
 
-@router.get("/reports/shipments")
+@router.post("/reports/day-end/close", dependencies=[Depends(require_tenant_feature("reports"))])
+def close_day_end_report(
+    date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
+    notes: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Staff-only: Automated EOD Operations & Finance Snapshot Closure.
+    
+    1. Computes live operational & financial reconciliation for the specified IST day.
+    2. Runs automated reconciliation audit checks (cash, unreconciled, NDRs, pending).
+    3. Calculates an operational health compliance score (0-100).
+    4. Persists an immutable EOD closure snapshot into the AuditLog ledger.
+    """
+    report = reports_day_end(date=date, db=db, current_user=current_user, tenant_id=tenant_id)
+
+    flags = []
+    if report["cash_unreconciled"] > 0:
+        flags.append(f"₹{report['cash_unreconciled']:,.2f} in collected cash remains unreconciled with accounts.")
+    if report["pending_amount"] > 0:
+        flags.append(f"₹{report['pending_amount']:,.2f} pending balance across daily shipments.")
+    if report["ndr"] > 0:
+        flags.append(f"{report['ndr']} shipment(s) currently in Non-Delivery Exception (NDR).")
+    if report["pending"] > 0:
+        flags.append(f"{report['pending']} shipment(s) pending pickup execution.")
+
+    score = 100
+    if report["cash_unreconciled"] > 0:
+        score -= 15
+    if report["pending_amount"] > 0:
+        score -= 10
+    if report["ndr"] > 0:
+        score -= 15
+    if report["pending"] > 0:
+        score -= 10
+    health_score = max(50, score)
+
+    now = datetime.datetime.utcnow()
+    audit_entry = AuditLog(
+        tenant_id=tenant_id,
+        actor_id=current_user.id,
+        actor_email=current_user.email,
+        actor_role=current_user.role,
+        action="EOD_DAY_END_CLOSED",
+        entity_type="DayEndReport",
+        entity_id=date.isoformat(),
+        new_value=json.dumps({
+            "health_score": health_score,
+            "flags": flags,
+            "total_bookings": report["total_bookings"],
+            "total_revenue": report["total_revenue"],
+            "gross_profit": report["gross_profit"],
+            "cash_collected": report["cash_collected"],
+            "cash_unreconciled": report["cash_unreconciled"],
+            "carrier_costs": report["carrier_costs"],
+        }),
+        reason=notes or f"Automated EOD Closure for {date.isoformat()} by {current_user.full_name or current_user.email}",
+        created_at=now,
+    )
+    db.add(audit_entry)
+    db.commit()
+
+    return {
+        "success": True,
+        "date": date.isoformat(),
+        "is_closed": True,
+        "health_score": health_score,
+        "flags": flags,
+        "closed_at": now.isoformat(),
+        "closed_by": current_user.full_name or current_user.email,
+        "report": report,
+        "message": f"EOD for {date.isoformat()} closed successfully with Health Score {health_score}%."
+    }
+
+
+
+@router.get("/reports/day-end/history", dependencies=[Depends(require_tenant_feature("reports"))])
+def get_eod_history(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*REPORTS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Return past EOD closure records from the audit log, most-recent first."""
+    entries = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.action == "EOD_DAY_END_CLOSED",
+            AuditLog.tenant_id == tenant_id,
+        )
+        .order_by(AuditLog.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    result = []
+    for e in entries:
+        try:
+            data = json.loads(e.new_value or "{}")
+        except Exception:
+            data = {}
+        result.append({
+            "id": e.id,
+            "date": e.entity_id,
+            "closed_at": e.created_at.isoformat() if e.created_at else None,
+            "closed_by": e.actor_email,
+            "health_score": data.get("health_score"),
+            "flags": data.get("flags", []),
+            "total_bookings": data.get("total_bookings"),
+            "total_revenue": data.get("total_revenue"),
+            "gross_profit": data.get("gross_profit"),
+            "cash_collected": data.get("cash_collected"),
+            "cash_unreconciled": data.get("cash_unreconciled"),
+            "carrier_costs": data.get("carrier_costs"),
+            "reason": e.reason,
+        })
+    return result
+
+
+@router.get("/reports/shipments", dependencies=[Depends(require_tenant_feature("reports"))])
 def reports_shipments(
     period: Optional[str] = Query(default=None),
     from_date: Optional[str] = Query(default=None),
@@ -1106,6 +1337,8 @@ def reports_shipments(
 ):
     """Return per-country, per-courier, per-status aggregates and orders for a time period or date range (tenant-scoped)."""
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
+        base_q = base_q.filter(Shipment.hub_id == current_user.hub_id)
 
     if from_date and to_date:
         try:

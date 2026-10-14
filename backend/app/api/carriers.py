@@ -27,6 +27,8 @@ class CarrierAllocateRequest(BaseModel):
 
 
 class CarrierCreateShipmentRequest(BaseModel):
+    carrier_code: Optional[str] = None
+    service_code: Optional[str] = None
     idempotency_key: Optional[str] = None
 
 
@@ -179,24 +181,20 @@ def create_carrier_shipment(
             "label_url": existing.label_url,
         }
 
-    # Resolve carrier code from shipment.carrier_code (canonical) or fall back
-    # to exact-match lookup against the registry by display name.
-    # Substring matching on courier_name was vulnerable to injection.
-    carrier_code = getattr(shipment, "carrier_code", None)
+    # Resolve carrier code from body.carrier_code, shipment.carrier_code, or shipment.courier_name
+    carrier_code = None
+    if body and body.carrier_code:
+        carrier_code = carrier_registry.resolve_carrier_code(body.carrier_code)
     if not carrier_code:
-        # Exact case-insensitive match against registry keys
-        courier_str = (shipment.courier_name or "").strip().lower()
-        for registered_code in carrier_registry.keys():
-            if registered_code.lower() == courier_str:
-                carrier_code = registered_code
-                break
-        # Final fallback: use Shiprocket (covers DHL, FedEx, Aramex, Blue Dart, etc.)
-        if not carrier_code:
-            carrier_code = "shiprocket"
+        carrier_code = getattr(shipment, "carrier_code", None)
+    if not carrier_code and shipment.courier_name:
+        carrier_code = carrier_registry.resolve_carrier_code(shipment.courier_name)
+    if not carrier_code:
+        carrier_code = "shiprocket"
 
     adapter = carrier_registry.get(carrier_code)
     if not adapter:
-        raise HTTPException(status_code=400, detail=f"No carrier adapter available for '{shipment.courier_name}'")
+        raise HTTPException(status_code=400, detail=f"No carrier adapter available for '{shipment.courier_name or carrier_code}'")
 
     caps = adapter.get_capabilities()
     if not caps.create_shipment:
@@ -228,12 +226,22 @@ def create_carrier_shipment(
             "note": "Carrier operates via authoritative rate card / manual linehaul allocation.",
         }
 
+    # Parse boxes if available in shipment.boxes_detail
+    boxes = []
+    if shipment.boxes_detail:
+        try:
+            raw_boxes = json.loads(shipment.boxes_detail) if isinstance(shipment.boxes_detail, str) else shipment.boxes_detail
+            if isinstance(raw_boxes, list):
+                boxes = raw_boxes
+        except Exception as exc:
+            logger.warning("Failed to parse boxes_detail for shipment %s: %s", shipment.id, exc)
+
     idemp_key = (body.idempotency_key if body else None) or f"SHP-{shipment.id}-{shipment.booking_number}"
     req = CarrierShipmentRequest(
         shipment_id=shipment.id,
         booking_number=shipment.booking_number,
         master_awb=shipment.awb_number or shipment.booking_number,
-        service_code=shipment.service_name,
+        service_code=(body.service_code if body and body.service_code else shipment.service_name),
         sender_name=shipment.sender_name or "UniEx Sender",
         sender_phone=shipment.sender_phone or "+919876543210",
         sender_address=shipment.sender_address or "Bangalore Hub",
@@ -248,8 +256,12 @@ def create_carrier_shipment(
         actual_weight=shipment.actual_weight or 1.0,
         chargeable_weight=shipment.chargeable_weight or shipment.actual_weight or 1.0,
         category=shipment.category or "parcel",
+        item_description=shipment.item_description or shipment.description or "General Goods",
+        declared_value=shipment.declared_value or shipment.customer_product_value or 500.0,
         currency=shipment.currency or "INR",
         idempotency_key=idemp_key,
+        boxes=boxes if boxes else None,
+        invoice_number=shipment.invoice_number,
     )
 
     # Direct carrier only — bookings no longer fall back to Shiprocket;
@@ -465,18 +477,26 @@ def get_carrier_tracking_telemetry_endpoint(
 
 @router.post("/{carrier_code}/webhook")
 @router.post("/{carrier_code}/tracking/webhook")
+@router.post("/webhook/{carrier_code}")
 async def carrier_webhook(
     carrier_code: str,
     request: Request,
     db: Session = Depends(get_db),
     x_carrier_signature: Optional[str] = Header(None, alias="X-Carrier-Signature"),
+    aftership_signature: Optional[str] = Header(None, alias="aftership-hmac-sha256"),
 ):
     """Secure endpoint for receiving inbound carrier webhook events with automatic normalization & state gating."""
     carrier_code = carrier_code.lower().strip()
     raw_body = await request.body()
 
     # Authenticate signature where secret is configured
-    if not verify_signature(carrier_code, raw_body, x_carrier_signature or ""):
+    if carrier_code == "aftership" or aftership_signature:
+        from app.carriers.aftership import verify_aftership_webhook_signature
+        sig = aftership_signature or x_carrier_signature
+        if not verify_aftership_webhook_signature(raw_body, sig):
+            logger.warning("AFTERSHIP_WEBHOOK_AUTH_FAILED")
+            raise HTTPException(status_code=401, detail="Invalid AfterShip webhook signature")
+    elif not verify_signature(carrier_code, raw_body, x_carrier_signature or ""):
         logger.warning(f"CARRIER_WEBHOOK_AUTH_FAILED carrier={carrier_code}")
         raise HTTPException(status_code=401, detail="Invalid carrier webhook signature")
 
@@ -484,6 +504,66 @@ async def carrier_webhook(
         data = json.loads(raw_body.decode("utf-8"))
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    from app.services.carrier_tracking_worker import ingest_carrier_tracking_milestone
+
+    # Handle AfterShip native webhook structure: {"event": "tracking_update", "msg": {...}}
+    if carrier_code == "aftership" or "msg" in data:
+        msg = data.get("msg", {})
+        awb = msg.get("tracking_number") or data.get("tracking_number")
+        if not awb:
+            raise HTTPException(status_code=400, detail="Missing tracking_number in AfterShip webhook")
+
+        raw_tag = msg.get("tag") or data.get("status") or "InTransit"
+        checkpoints = msg.get("checkpoints", [])
+        last_event = None
+        last_outcome = "accepted"
+
+        if checkpoints:
+            for cp in checkpoints:
+                time_str = cp.get("checkpoint_time") or cp.get("created_at")
+                loc_parts = [cp.get("city"), cp.get("state"), cp.get("country_name") or cp.get("location")]
+                loc = ", ".join([p for p in loc_parts if p]) or cp.get("location")
+                dt = None
+                if time_str:
+                    try:
+                        dt = datetime.datetime.fromisoformat(time_str.replace("Z", "+00:00"))
+                    except Exception:
+                        pass
+
+                outcome, ev = ingest_carrier_tracking_milestone(
+                    db=db,
+                    carrier_code="aftership",
+                    tracking_number=awb,
+                    raw_status=cp.get("tag") or raw_tag,
+                    event_code=cp.get("subtag"),
+                    location=loc,
+                    description=cp.get("message") or cp.get("subtag_message"),
+                    external_event_id=cp.get("checkpoint_id"),
+                    occurred_at=dt,
+                    source="AfterShip Webhook",
+                )
+                if ev:
+                    last_event = ev
+                    last_outcome = outcome
+        else:
+            outcome, last_event = ingest_carrier_tracking_milestone(
+                db=db,
+                carrier_code="aftership",
+                tracking_number=awb,
+                raw_status=raw_tag,
+                event_code=msg.get("subtag"),
+                description=msg.get("subtag_message") or f"AfterShip Status: {raw_tag}",
+                source="AfterShip Webhook",
+            )
+            last_outcome = outcome
+
+        return {
+            "status": "ok",
+            "carrier": "aftership",
+            "outcome": last_outcome,
+            "event_id": last_event.id if last_event else None,
+        }
 
     awb = data.get("awb") or data.get("tracking_number") or data.get("airway_bill") or data.get("trackingNumber")
     raw_status = data.get("status") or data.get("checkpoint_status") or data.get("event_description") or "in_transit"
@@ -495,7 +575,6 @@ async def carrier_webhook(
     if not awb:
         raise HTTPException(status_code=400, detail="Missing AWB or tracking number in webhook payload")
 
-    from app.services.carrier_tracking_worker import ingest_carrier_tracking_milestone
     outcome, event = ingest_carrier_tracking_milestone(
         db=db,
         carrier_code=carrier_code,
@@ -509,6 +588,100 @@ async def carrier_webhook(
     )
 
     return {"status": "ok", "outcome": outcome, "event_id": event.id if event else None}
+
+
+# ---------------------------------------------------------------------------
+# 8. Dedicated AfterShip Actions
+# ---------------------------------------------------------------------------
+
+@router.post("/aftership/register/{shipment_id}")
+def register_aftership_tracking(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Register a consignment with AfterShip to track carrier checkpoints automatically."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    adapter = carrier_registry.get("aftership")
+    if not adapter:
+        raise HTTPException(status_code=500, detail="AfterShip adapter not available")
+
+    from app.carriers.base import CarrierShipmentRequest
+    req = CarrierShipmentRequest(
+        shipment_id=shipment.id,
+        booking_number=shipment.booking_number,
+        master_awb=shipment.awb_number,
+        service_code=shipment.courier_name,
+        sender_name=shipment.sender_name or "Sender",
+        sender_phone=shipment.sender_phone or "",
+        sender_address=shipment.sender_address or "",
+        sender_city=shipment.sender_city or "",
+        sender_pincode=shipment.sender_pincode or "",
+        receiver_name=shipment.receiver_name or "Receiver",
+        receiver_phone=shipment.receiver_phone or "",
+        receiver_address=shipment.receiver_address or "",
+        receiver_city=shipment.receiver_city or "",
+        receiver_country=shipment.receiver_country,
+        actual_weight=shipment.actual_weight or 1.0,
+        chargeable_weight=shipment.chargeable_weight or shipment.actual_weight or 1.0,
+        idempotency_key=f"aftership_reg_{shipment.id}",
+    )
+
+    resp = adapter.create_shipment(req)
+    if resp.success:
+        # Check or create CarrierShipment record
+        cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment.id).first()
+        if not cs:
+            cs = CarrierShipment(
+                shipment_id=shipment.id,
+                carrier_code="aftership",
+                carrier_shipment_id=resp.carrier_shipment_id,
+                carrier_tracking_number=resp.carrier_awb,
+                carrier_service=resp.service_name,
+                idempotency_key=f"aftership_cs_{shipment.id}",
+                label_url=resp.label_url,
+                status="registered",
+            )
+            db.add(cs)
+        else:
+            cs.label_url = resp.label_url or cs.label_url
+            cs.carrier_shipment_id = resp.carrier_shipment_id or cs.carrier_shipment_id
+        db.commit()
+
+    return {
+        "success": resp.success,
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "tracking_number": resp.carrier_awb,
+        "carrier_code": "aftership",
+        "aftership_id": resp.carrier_shipment_id,
+        "tracking_url": resp.label_url,
+        "mode": resp.integration_mode,
+        "status": resp.status,
+    }
+
+
+@router.get("/aftership/track/{tracking_number}")
+def get_aftership_tracking(
+    tracking_number: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retrieve real-time checkpoints for an AWB via AfterShip."""
+    adapter = carrier_registry.get("aftership")
+    if not adapter:
+        raise HTTPException(status_code=500, detail="AfterShip adapter not available")
+
+    events = adapter.get_tracking(carrier_awb=tracking_number)
+    return {
+        "tracking_number": tracking_number,
+        "carrier": "aftership",
+        "events_count": len(events),
+        "events": [e.dict() for e in events],
+    }
 
 
 class BulkCreateCarrierShipmentRequest(BaseModel):
@@ -578,11 +751,14 @@ def bulk_create_carrier_shipment(
             )
             
             if resp.success:
-                cs = existing or CarrierShipment(shipment_id=shipment.id)
+                cs = existing or CarrierShipment(
+                    shipment_id=shipment.id,
+                    idempotency_key=f"bulk_dispatch_{shipment.id}_{datetime.datetime.utcnow().timestamp()}",
+                )
                 cs.carrier_code = resp.carrier_code
                 cs.carrier_shipment_id = resp.carrier_shipment_id
                 cs.carrier_tracking_number = resp.carrier_awb
-                cs.service_name = resp.service_name
+                cs.carrier_service = resp.service_name
                 cs.label_url = resp.label_url
                 if not existing:
                     db.add(cs)

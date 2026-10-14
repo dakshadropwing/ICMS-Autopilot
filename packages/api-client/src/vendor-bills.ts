@@ -1,4 +1,4 @@
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
 
 export interface VendorBillPayment {
   id: number;
@@ -22,11 +22,24 @@ export interface VendorBillPaymentCreate {
   notes?: string | null;
 }
 
+export interface VendorBillAwbItem {
+  shipment_id?: number | null;
+  awb_number: string;
+  carrier_awb?: string | null;
+  consignee_name?: string | null;
+  destination?: string | null;
+  weight?: number;
+  amount?: number;
+  service?: string | null;
+}
+
 export interface VendorBill {
   id: number;
   tenant_id: number;
+  hub_id?: number | null;
   vendor_code: string;
   vendor_name: string;
+  manifest_no?: string | null;
   bill_number: string;
   bill_date: string;
   due_date?: string | null;
@@ -47,6 +60,8 @@ export interface VendorBill {
   attachment_name?: string | null;
   notes?: string | null;
   awb_count: number;
+  awb_list?: string | null;
+  awbs?: VendorBillAwbItem[];
   created_by_user_id?: number | null;
   created_at: string;
   updated_at: string;
@@ -54,8 +69,10 @@ export interface VendorBill {
 }
 
 export interface VendorBillCreate {
+  hub_id?: number | null;
   vendor_code: string;
   vendor_name: string;
+  manifest_no?: string | null;
   bill_number: string;
   bill_date?: string;
   due_date?: string | null;
@@ -73,6 +90,8 @@ export interface VendorBillCreate {
   attachment_name?: string | null;
   notes?: string | null;
   awb_count?: number;
+  awb_list?: string | null;
+  awbs?: VendorBillAwbItem[];
 }
 
 export interface VendorBillUpdate {
@@ -216,9 +235,7 @@ export const vendorBillsApi = {
     formData.append('file', file);
 
     const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
-    const baseUrl = typeof window !== 'undefined' && (window as any).__API_BASE_URL__ 
-      ? (window as any).__API_BASE_URL__ 
-      : 'http://localhost:8000';
+    const baseUrl = getApiBaseUrl();
 
     const headers: Record<string, string> = {};
     if (token) {
@@ -237,5 +254,31 @@ export const vendorBillsApi = {
     }
 
     return res.json();
+  },
+
+  /**
+   * Sync vendor bill directly from carrier integration
+   */
+  syncFromCarrier: (carrier_code: string, days = 7): Promise<VendorBill> => {
+    return request<VendorBill>(`/api/vendor-bills/sync-from-carrier?carrier_code=${encodeURIComponent(carrier_code)}&days=${days}`, {
+      method: 'POST',
+    });
+  },
+
+  /**
+   * Generate vendor bill directly from a linehaul dispatch manifest
+   */
+  generateFromManifest: (payload: { manifest_id?: number; manifest_no?: string }): Promise<VendorBill> => {
+    return request<VendorBill>('/api/vendor-bills/generate-from-manifest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /**
+   * Get constituent AWBs for a vendor bill
+   */
+  getBillAwbs: (billId: number): Promise<VendorBillAwbItem[]> => {
+    return request<VendorBillAwbItem[]>(`/api/vendor-bills/${billId}/awbs`);
   },
 };

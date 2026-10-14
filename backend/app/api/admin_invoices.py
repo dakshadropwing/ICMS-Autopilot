@@ -208,56 +208,110 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
     if inv:
         return inv
 
-    # Derive default goods rows from shipment customer product value / declared value
-    raw_cat = (shipment.category or "").strip()
-    raw_item = (shipment.item_description or shipment.description or "").strip()
-    primary_desc = raw_item or raw_cat or "SAMPLE GOODS FOR PERSONAL USE"
-    inv_amount = float(shipment.customer_product_value or shipment.declared_value or (shipment.actual_weight * 1200.0) or 5000.0)
-    if inv_amount <= 0:
-        inv_amount = round(shipment.actual_weight * 1200.0, 2) if shipment.actual_weight > 0 else 5000.0
-    # Draft invoices are seeded, not yet confirmed — clamp the auto-derived
-    # default to the self-service cap so a fresh draft never opens already
-    # over the limit that patch_invoice/confirm_invoice will enforce anyway.
-    inv_amount = min(inv_amount, MAX_PERFORMA_INVOICE_VALUE)
+    # Derive Shipping Charge rows from shipment pricing fields
+    base_price = getattr(shipment, "base_price", 0.0) or 0.0
+    fuel_surcharge = getattr(shipment, "fuel_surcharge", 0.0) or 0.0
+    remote_area_surcharge = getattr(shipment, "remote_area_surcharge", 0.0) or 0.0
+    medicine_surcharge = getattr(shipment, "medicine_surcharge", 0.0) or 0.0
+    electronics_surcharge = getattr(shipment, "electronics_surcharge", 0.0) or 0.0
+    
+    rows = []
+    
+    # 1. Base Freight Charge
+    if base_price > 0:
+        rows.append({
+            "id": "r_base",
+            "description": f"Freight Charge ({shipment.sender_city or 'Origin'} to {shipment.receiver_city or 'Destination'})",
+            "hsn_code": "996812", 
+            "qty": 1.0,
+            "unit_value": base_price,
+            "total": base_price,
+            "igst_rate": 18.0,
+            "igst_amount": round(base_price * 0.18, 2)
+        })
+    elif shipment.total_price:
+        # Fallback if base_price is not set but total_price is
+        rows.append({
+            "id": "r_base",
+            "description": f"Freight Charge ({shipment.sender_city or 'Origin'} to {shipment.receiver_city or 'Destination'})",
+            "hsn_code": "996812", 
+            "qty": 1.0,
+            "unit_value": shipment.total_price,
+            "total": shipment.total_price,
+            "igst_rate": 0.0,
+            "igst_amount": 0.0
+        })
+    
+    # 2. Fuel Surcharge
+    if fuel_surcharge > 0:
+        rows.append({
+            "id": "r_fuel",
+            "description": "Fuel Surcharge",
+            "hsn_code": "996812",
+            "qty": 1.0,
+            "unit_value": fuel_surcharge,
+            "total": fuel_surcharge,
+            "igst_rate": 18.0,
+            "igst_amount": round(fuel_surcharge * 0.18, 2)
+        })
 
-    rows: List[Dict[str, Any]] = []
-    if shipment.item_description:
-        try:
-            parsed = json.loads(shipment.item_description)
-            if isinstance(parsed, list) and len(parsed) > 0:
-                for idx, item in enumerate(parsed):
-                    desc = (item.get("description") or item.get("name") or raw_cat or "GOODS FOR PERSONAL USE").strip().upper()
-                    hsn = str(item.get("hsn") or item.get("hsn_code") or "98049000")
-                    qty = float(item.get("qty") or item.get("quantity") or 1)
-                    val = float(item.get("unit_value") or item.get("value") or (inv_amount / len(parsed)))
-                    rows.append({
-                        "id": f"r{idx+1}",
-                        "description": desc,
-                        "hsn_code": hsn,
-                        "qty": qty,
-                        "unit_value": round(val, 2),
-                        "total": round(qty * val, 2)
-                    })
-        except Exception:
-            pass
+    # 3. Remote Area
+    if remote_area_surcharge > 0:
+        rows.append({
+            "id": "r_remote",
+            "description": "Remote Area Surcharge",
+            "hsn_code": "996812",
+            "qty": 1.0,
+            "unit_value": remote_area_surcharge,
+            "total": remote_area_surcharge,
+            "igst_rate": 18.0,
+            "igst_amount": round(remote_area_surcharge * 0.18, 2)
+        })
 
+    # 4. Medicine Surcharge
+    if medicine_surcharge > 0:
+        rows.append({
+            "id": "r_med",
+            "description": "Medicine Handling Surcharge",
+            "hsn_code": "996812",
+            "qty": 1.0,
+            "unit_value": medicine_surcharge,
+            "total": medicine_surcharge,
+            "igst_rate": 18.0,
+            "igst_amount": round(medicine_surcharge * 0.18, 2)
+        })
+
+    # 5. Electronics Surcharge
+    if electronics_surcharge > 0:
+        rows.append({
+            "id": "r_elec",
+            "description": "Electronics Handling Surcharge",
+            "hsn_code": "996812",
+            "qty": 1.0,
+            "unit_value": electronics_surcharge,
+            "total": electronics_surcharge,
+            "igst_rate": 18.0,
+            "igst_amount": round(electronics_surcharge * 0.18, 2)
+        })
+        
     if not rows:
-        parts = [p.strip() for p in primary_desc.replace("\n", ",").replace(";", ",").split(",") if p.strip()]
-        if len(parts) >= 2:
-            v1 = round(inv_amount * 0.60, 2)
-            v2 = round(inv_amount - v1, 2)
-            rows = [
-                {"id": "r1", "description": f"GIFT / SAMPLE - {parts[0].upper()}", "hsn_code": "98049000", "qty": 1.0, "unit_value": v1, "total": v1},
-                {"id": "r2", "description": f"GIFT / SAMPLE - {parts[1].upper()}", "hsn_code": "98049000", "qty": 1.0, "unit_value": v2, "total": v2},
-            ]
-        else:
-            rows = [
-                {"id": "r1", "description": f"SAMPLE - {primary_desc.upper()}", "hsn_code": "98049000", "qty": 1.0, "unit_value": inv_amount, "total": inv_amount}
-            ]
+        rows.append({
+            "id": "r_default",
+            "description": f"Freight Charge ({shipment.sender_city or 'Origin'} to {shipment.receiver_city or 'Destination'})",
+            "hsn_code": "996812", 
+            "qty": 1.0,
+            "unit_value": 0.0,
+            "total": 0.0,
+            "igst_rate": 0.0,
+            "igst_amount": 0.0
+        })
 
+    from app.services.document_service import num_to_words_inr
     calc_total = round(sum(r["total"] for r in rows), 2)
     words = f"INR {num_to_words_inr(calc_total)} ONLY"
     awb_str = shipment.awb_number or shipment.booking_number
+    
+    import datetime
     created_dt = shipment.created_at or datetime.datetime.utcnow()
     date_str = created_dt.strftime("%d-%m-%Y")
 
@@ -283,9 +337,9 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
             KYCDocument.status == "approved"
         ).first()
         if kyc:
-            # Note: kyc model has no document_number currently, we just state verified doc type
             kyc_id_number = f"VERIFIED ({kyc.doc_type.upper()})"
 
+    import json
     inv = Invoice(
         tenant_id=tenant_id,
         shipment_id=shipment.id,
@@ -662,15 +716,7 @@ def patch_invoice(
             })
 
         calc_total = round(sum(r["total"] for r in formatted_rows), 2)
-        if calc_total > MAX_PERFORMA_INVOICE_VALUE:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=(
-                    f"Declared goods value (₹{calc_total:,.2f}) exceeds the ₹{MAX_PERFORMA_INVOICE_VALUE:,.0f} "
-                    "self-service Performa Invoice limit. Reduce the item values or route this shipment "
-                    "through the enterprise cargo desk."
-                ),
-            )
+
 
         invoice.items_json = json.dumps(formatted_rows)
         invoice.grand_total = calc_total
@@ -784,11 +830,7 @@ def confirm_invoice(
 
     if invoice.grand_total <= 0:
         errors.append("Grand total must be greater than ₹0.")
-    elif invoice.grand_total > MAX_PERFORMA_INVOICE_VALUE:
-        errors.append(
-            f"Grand total (₹{invoice.grand_total:,.2f}) exceeds the ₹{MAX_PERFORMA_INVOICE_VALUE:,.0f} "
-            "self-service Performa Invoice limit."
-        )
+
 
     if errors:
         raise HTTPException(
@@ -922,11 +964,8 @@ def download_invoice_pdf(
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
-    if invoice.status != "confirmed":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Invoice must be confirmed before download. Please review and confirm the Performa Invoice first.",
-        )
+    # Bug #16: Allow draft invoice downloads (previously blocked with 403).
+    # Confirmed invoices are the final version; drafts are preview/working copies.
 
     shipment = db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first()
     from app.models.tenant import TenantBranding

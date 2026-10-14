@@ -7,8 +7,15 @@
  * - Admin & Superadmin have full platform control including staff credential management.
  */
 
-export function canSeeNavItem(item: { roles?: string[] }, role: string | undefined): boolean {
+export function canSeeNavItem(item: { roles?: string[], href?: string }, role: string | undefined): boolean {
   if (!role) return false;
+  
+  // Explicitly hide Field Operations and rider personal self-service pages from admins
+  const RIDER_ONLY_ROUTES = ['/delivery', '/my-incentives', '/my-wallet', '/cash-handover'];
+  if (item.href && RIDER_ONLY_ROUTES.includes(item.href) && (role === 'admin' || role === 'superadmin')) {
+    return false;
+  }
+  
   if (role === 'admin' || role === 'superadmin') return true;
   return !!item.roles && item.roles.includes(role);
 }
@@ -51,20 +58,24 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
     const allowedPrefixes = [
       '/',
       '/shipments',
+      '/package-categories',
       '/booking',
-      '/pickup-executives',
-      '/pickup-ops',
-      '/tracking',
       '/manifest',
       '/reports/day-end',
       '/delivery',
+      '/delivery-partners',
+      '/pricing',
       '/hubs',
+      '/hub-reports',
+      '/invoices',
+      '/vendor-bills',
       '/cash-reconciliation',
-      '/master',
+      '/reports',
       '/customers',
       '/kyc',
       '/support',
       '/live-support',
+      '/claims',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }
@@ -95,9 +106,12 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/wallet',
       '/cash-reconciliation',
       '/pricing',
+      '/delivery-partners',
       '/analytics',
       '/shipments',
+      '/package-categories',
       '/manifest',
+      '/claims',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }
@@ -105,8 +119,21 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
   if (role === 'hub_manager') {
     const allowedPrefixes = [
       '/hubs',
+      '/hub-reports',
+      '/shipments',
+      '/package-categories',
+      '/delivery-partners',
+      '/vendor-bills',
       '/cash-reconciliation',
+      '/reports',
       '/manifest',
+      '/finance',
+      '/invoices',
+      '/payments',
+      '/incentives',
+      '/wallet',
+      '/pricing',
+      '/claims',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }

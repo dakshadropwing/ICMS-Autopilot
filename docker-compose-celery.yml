@@ -11,6 +11,7 @@
       DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
       REDIS_URL: redis://redis:6379/0
       ENV: production
+      ALLOW_SQLITE_FALLBACK: "false"
     depends_on:
       redis:
         condition: service_healthy

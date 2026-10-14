@@ -28,6 +28,7 @@ class CarrierCapabilities(BaseModel):
     schedule_pickup: bool = False
     cancel_shipment: bool = False
     health_check: bool = False
+    billing_sync: bool = False
 
 
 class CarrierQuoteRequest(BaseModel):
@@ -87,6 +88,9 @@ class CarrierShipmentRequest(BaseModel):
     declared_value: Optional[float] = 0.0
     currency: str = "INR"
     idempotency_key: str
+    boxes: Optional[List[Any]] = None
+    items: Optional[List[Any]] = None
+    invoice_number: Optional[str] = None
 
 
 class CarrierShipmentResponse(BaseModel):
@@ -185,3 +189,11 @@ class CarrierAdapter(ABC):
     def health_check(self) -> CarrierHealthStatus:
         """Checks API connectivity and authentication status."""
         pass
+
+
+    def get_billing_summary(self, days: int = 7) -> dict:
+        """
+        Fetch aggregated billing/invoicing data from the carrier for the last N days.
+        Returns a dict: {"bill_number": str, "total_amount": float, "awb_count": int, "tax_amount": float}
+        """
+        raise NotImplementedError

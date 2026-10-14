@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef, Suspense } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
-type Step = 'login' | 'forgot' | 'reset';
+type Step = 'login' | 'otp' | 'forgot' | 'reset';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing'];
 const FIELD_ROLES = ['pickup_executive', 'driver'];
@@ -51,7 +51,7 @@ function GoogleSSOButton() {
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           width: '100%', padding: '0.625rem 1rem',
-          border: '1px solid #dadce0', borderRadius: 0,
+          border: '1px solid #dadce0', borderRadius: '1rem',
           background: '#fff', color: '#3c4043',
           fontSize: '0.875rem', fontWeight: 500,
           textDecoration: 'none', cursor: 'pointer',
@@ -71,15 +71,32 @@ function GoogleSSOButton() {
   );
 }
 
-export default function AdminLoginPage() {
-  const { login, user } = useAuth();
+function AdminLoginContent() {
+  const { login, applyToken, user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   // ── Login state ──────────────────────────────────────────────────────────
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+
+  useEffect(() => {
+    const err = searchParams?.get('error');
+    if (err) {
+      setError(decodeURIComponent(err));
+    }
+  }, [searchParams]);
+
+  // ── OTP step state ───────────────────────────────────────────────────────
+  const [mfaToken, setMfaToken] = useState('');
+  const [mfaEmail, setMfaEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpResendCooldown, setOtpResendCooldown] = useState(0);
+  const otpTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ── Forgot / reset state ─────────────────────────────────────────────────
   const [step, setStep] = useState<Step>('login');
@@ -98,12 +115,25 @@ export default function AdminLoginPage() {
     if (dest) router.push(dest);
   }, [user, router]);
 
+  const startOtpCooldown = useCallback(() => {
+    setOtpResendCooldown(60);
+    if (otpTimerRef.current) clearInterval(otpTimerRef.current);
+    otpTimerRef.current = setInterval(() => {
+      setOtpResendCooldown(c => {
+        if (c <= 1) { clearInterval(otpTimerRef.current!); return 0; }
+        return c - 1;
+      });
+    }, 1000);
+  }, []);
+
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       await login(form);
+      // login() only resolves without throwing when the user is fully authenticated
+      // (customers — not expected on this portal, but handle gracefully).
       const profile = await authApi.me();
       const dest = landingPathFor(profile.role);
       if (dest) {
@@ -112,11 +142,55 @@ export default function AdminLoginPage() {
         setError('This portal is restricted to authorised staff. Contact your administrator.');
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Invalid email or password.');
+      const e = err as { mfa_required?: boolean; mfa_token?: string; user_email?: string };
+      if (e?.mfa_required && e?.mfa_token) {
+        setMfaToken(e.mfa_token);
+        setMfaEmail(e.user_email ?? form.email);
+        setOtpCode('');
+        setOtpError('');
+        setStep('otp');
+        startOtpCooldown();
+      } else {
+        setError(err instanceof Error ? err.message : 'Invalid email or password.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [form, login, router]);
+  }, [form, login, router, startOtpCooldown]);
+
+  const handleOtpSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOtpError('');
+    setOtpLoading(true);
+    try {
+      const res = await authApi.loginOtpComplete(mfaToken, otpCode.trim());
+      if (res.access_token) {
+        await applyToken(res.access_token);
+        const profile = await authApi.me();
+        const dest = landingPathFor(profile.role);
+        if (dest) {
+          router.push(dest);
+        } else {
+          setOtpError('This portal is restricted to authorised staff. Contact your administrator.');
+        }
+      }
+    } catch (err: unknown) {
+      setOtpError(err instanceof Error ? err.message : 'Invalid OTP. Please try again.');
+    } finally {
+      setOtpLoading(false);
+    }
+  }, [mfaToken, otpCode, applyToken, router]);
+
+  const handleOtpResend = useCallback(async () => {
+    if (otpResendCooldown > 0) return;
+    try {
+      await authApi.loginOtpResend(mfaToken);
+      setOtpError('');
+      startOtpCooldown();
+    } catch (err: unknown) {
+      setOtpError(err instanceof Error ? err.message : 'Failed to resend OTP. Try again.');
+    }
+  }, [mfaToken, otpResendCooldown, startOtpCooldown]);
 
   // Step 1: send reset code
   const handleForgotSubmit = async (e: React.FormEvent) => {
@@ -215,7 +289,7 @@ export default function AdminLoginPage() {
       }} className="login-left-panel">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '3.5rem' }}>
-            <div style={{ width: 32, height: 32, background: 'var(--brand-hover)', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 32, height: 32, background: 'var(--brand-hover)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
@@ -237,7 +311,7 @@ export default function AdminLoginPage() {
         <div style={{ borderTop: '1px solid #1f2937', paddingTop: '1.5rem' }}>
           {['Shipment lifecycle management', 'Multi-carrier allocation', 'CRM & sales pipeline', 'Financial reconciliation'].map(f => (
             <div key={f} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <div style={{ width: 4, height: 4, background: 'var(--brand-hover)', borderRadius: '0px', flexShrink: 0 }} />
+              <div style={{ width: 5, height: 5, background: 'var(--brand-hover)', borderRadius: '50%', flexShrink: 0 }} />
               <span style={{ color: '#6b7280', fontSize: '0.8125rem' }}>{f}</span>
             </div>
           ))}
@@ -264,7 +338,7 @@ export default function AdminLoginPage() {
                   background: error.includes('successfully') ? '#f0fdf4' : '#fef2f2',
                   border: `1px solid ${error.includes('successfully') ? '#bbf7d0' : '#fecaca'}`,
                   borderLeft: `3px solid ${error.includes('successfully') ? '#16a34a' : '#dc2626'}`,
-                  borderRadius: '0px',
+                  borderRadius: '0.5rem',
                   padding: '0.625rem 0.875rem',
                   fontSize: '0.8125rem',
                   color: error.includes('successfully') ? '#15803d' : '#b91c1c',
@@ -338,12 +412,73 @@ export default function AdminLoginPage() {
 
               <GoogleSSOButton />
 
-              <div style={{ marginTop: '2rem', padding: '0.875rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '0px' }}>
+              <div style={{ marginTop: '2rem', padding: '0.875rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '0.75rem' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Demo credentials</div>
                 <div style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: 1.8 }}>
-                  Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '0px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '0px', fontSize: '0.75rem' }}>Admin@1234</code>
+                  Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>Admin@1234</code>
                 </div>
               </div>
+            </>
+          )}
+
+          {/* ── OTP VERIFICATION STEP ──────────────────────────────────── */}
+          {step === 'otp' && (
+            <>
+              <button onClick={() => { setStep('login'); setOtpCode(''); setOtpError(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: '0.8125rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.375rem', padding: 0 }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"/></svg>
+                Back to sign in
+              </button>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>
+                Verify your identity
+              </h2>
+              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.75rem' }}>
+                A 6-digit code was sent to <strong>{mfaEmail}</strong>. Enter it below to complete sign-in.
+              </p>
+
+              {otpError && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                  {otpError}
+                </div>
+              )}
+
+              <form onSubmit={handleOtpSubmit}>
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <label style={labelStyle}>Verification code</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    value={otpCode}
+                    onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="123456"
+                    style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.3em', fontSize: '1.25rem', textAlign: 'center' }}
+                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
+                    <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Valid for 10 minutes</span>
+                    <button
+                      type="button"
+                      onClick={handleOtpResend}
+                      disabled={otpResendCooldown > 0}
+                      style={{ background: 'none', border: 'none', cursor: otpResendCooldown > 0 ? 'default' : 'pointer', fontSize: '0.75rem', color: otpResendCooldown > 0 ? '#9ca3af' : 'var(--brand-hover)', fontWeight: 500 }}
+                    >
+                      {otpResendCooldown > 0 ? `Resend in ${otpResendCooldown}s` : 'Resend code'}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={otpLoading || otpCode.length < 6}
+                  style={{ width: '100%', background: (otpLoading || otpCode.length < 6) ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: (otpLoading || otpCode.length < 6) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
+                >
+                  {otpLoading ? 'Verifying…' : 'Verify & sign in'}
+                </button>
+              </form>
             </>
           )}
 
@@ -360,7 +495,7 @@ export default function AdminLoginPage() {
               </p>
 
               {fpError && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '3px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
                   {fpError}
                 </div>
               )}
@@ -408,12 +543,12 @@ export default function AdminLoginPage() {
               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>Set new password</h2>
 
               {fpMessage && (
-                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderLeft: '3px solid #16a34a', borderRadius: '0px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#15803d', marginBottom: '1.25rem', fontWeight: 500 }}>
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderLeft: '3px solid #16a34a', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#15803d', marginBottom: '1.25rem', fontWeight: 500 }}>
                   {fpMessage}
                 </div>
               )}
               {fpError && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '3px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
                   {fpError}
                 </div>
               )}
@@ -502,5 +637,20 @@ export default function AdminLoginPage() {
         @media (max-width: 768px) { .login-left-panel { display: none !important; } }
       `}</style>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
+          <div style={{ width: 32, height: 32, border: '3px solid var(--brand-hover)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      }
+    >
+      <AdminLoginContent />
+    </Suspense>
   );
 }

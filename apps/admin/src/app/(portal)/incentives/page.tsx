@@ -5,7 +5,8 @@ import { incentivesApi, StaffIncentiveItem, StaffIncentiveSummary } from '@/lib/
 import {
   Award, Search, RotateCcw, CheckCircle2, Clock, TrendingUp, Loader2, RefreshCw,
 } from 'lucide-react';
-import { Button } from '@uniex/shared-ui';
+import PageIntro from '../components/PageIntro';
+import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
 const STATUS_LABELS: Record<string, string> = {
   accrued: 'Accrued',
@@ -17,14 +18,14 @@ function getStatusBadge(status: string) {
   const s = (status || '').toLowerCase();
   if (s === 'paid') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
-        <CheckCircle2 size={11} /> PAID
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+        <CheckCircle2 size={11} /> Paid
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-      <Clock size={11} /> {(STATUS_LABELS[s] || status || '').toUpperCase()}
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
+      <Clock size={11} /> {STATUS_LABELS[s] || status || 'Pending'}
     </span>
   );
 }
@@ -88,108 +89,134 @@ export default function IncentivesPage() {
     });
   }, [summary, statusFilter, searchQuery]);
 
+  const kpis: { label: string; value: string; note: string; icon: any; tone: Tone }[] = [
+    {
+      label: 'Total Accrued',
+      value: `₹${(summary?.total_accrued ?? 0).toLocaleString('en-IN')}`,
+      note: 'Earned, not yet settled',
+      icon: TrendingUp,
+      tone: 'indigo',
+    },
+    {
+      label: 'Pending Approval',
+      value: `₹${(summary?.total_pending ?? 0).toLocaleString('en-IN')}`,
+      note: 'Awaiting manager sign-off',
+      icon: Clock,
+      tone: 'amber',
+    },
+    {
+      label: 'Total Paid Out',
+      value: `₹${(summary?.total_paid ?? 0).toLocaleString('en-IN')}`,
+      note: 'Settled to field staff',
+      icon: CheckCircle2,
+      tone: 'brand',
+    },
+    {
+      label: 'Incentive Records',
+      value: `${summary?.total_incentives_count ?? 0}`,
+      note: `${summary?.total_pickups ?? 0} pickups · ${summary?.total_deliveries ?? 0} deliveries`,
+      icon: Award,
+      tone: 'sky',
+    },
+  ];
+
   return (
-    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
-            Incentives
-          </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
-            Pickup, delivery, and performance bonuses accrued by field staff — review and settle payouts.
-            {summary && ` ${summary.total_incentives_count} records.`}
-          </p>
-        </div>
-        <Button variant="outline" className="btn-compact" onClick={() => loadData(true)} disabled={refreshing}>
-          <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'animate-spin' : ''} />
-          Refresh
-        </Button>
-      </header>
+    <div className="crm-smooth max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <PageIntro
+          icon={Award}
+          title="Staff Incentives"
+          description="Pickup, delivery, and performance bonuses accrued by field staff — review and settle payouts."
+          stat={summary ? `${summary.total_incentives_count} records` : undefined}
+          actions={
+            <button
+              type="button"
+              onClick={() => loadData(true)}
+              disabled={refreshing}
+              className="btn-outline"
+              title="Refresh"
+            >
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+          }
+        />
+      </div>
 
       {error && (
-        <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 text-xs font-semibold">{error}</div>
-      )}
-
-      {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="stat-card stat-card--indigo">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl"><TrendingUp size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Accrued</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_accrued.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Earned, not yet settled</p>
-          </div>
-
-          <div className="stat-card stat-card--amber">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Clock size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pending</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_pending.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Awaiting approval</p>
-          </div>
-
-          <div className="stat-card stat-card--emerald">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Paid</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_paid.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Settled to staff</p>
-          </div>
-
-          <div className="stat-card stat-card--sky">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-sky-100 text-sky-600 rounded-xl"><Award size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Records</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">{summary.total_incentives_count}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{summary.total_pickups} pickups · {summary.total_deliveries} deliveries</p>
-          </div>
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold">
+          {error}
         </div>
       )}
 
-      <div className="premium-bezel overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5">
+      {/* ── CRM Contiguous KPI Ribbon ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {kpis.map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <li key={kpi.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {kpi.label}
+                    </span>
+                    <IconChip icon={Icon} tone={kpi.tone} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading ? '—' : kpi.value}
+                    </span>
+                  </span>
+                  <span className="mt-1 text-xs text-[var(--text-muted)] font-medium">
+                    {kpi.note}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* ── Main Workspace Card ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Tabs">
             {([
-              { id: 'ALL', label: 'All' },
-              { id: 'unpaid', label: 'Unpaid' },
-              { id: 'paid', label: 'Paid' },
+              { id: 'ALL', label: 'All Incentives' },
+              { id: 'unpaid', label: 'Unpaid / Accrued' },
+              { id: 'paid', label: 'Paid / Settled' },
             ] as const).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  statusFilter === tab.id ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors ${
+                  statusFilter === tab.id
+                    ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
               </button>
             ))}
-          </div>
+          </nav>
 
-          <div className="relative min-w-[240px]">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+          <div className="relative w-full md:w-72 flex-shrink-0">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="text"
               placeholder="Search staff, booking #, event..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-600 bg-slate-50 dark:bg-white/5/50 dark:bg-white/5"
+              className="w-full pl-9 pr-8 py-1.5 border border-[var(--border-strong)] rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+              >
                 <RotateCcw size={12} />
               </button>
             )}
@@ -197,59 +224,59 @@ export default function IncentivesPage() {
         </div>
 
         {loading ? (
-          <div className="p-16 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 space-y-3">
-            <Loader2 size={32} className="animate-spin text-emerald-600" />
-            <p className="text-xs font-bold">Loading incentives...</p>
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+            <Loader2 size={28} className="animate-spin text-[var(--brand-primary)]" />
+            <p className="text-xs font-medium">Loading staff incentives...</p>
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="p-16 text-center space-y-3">
-            <div className="w-14 h-14 bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 rounded-2xl flex items-center justify-center mx-auto">
-              <Award size={28} />
+            <div className="w-12 h-12 bg-[var(--bg-surface)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto border border-[var(--border-soft)]">
+              <Award size={24} />
             </div>
-            <h4 className="text-sm font-black text-slate-800 dark:text-white">No Incentive Records Found</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Incentive Records Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
               {searchQuery || statusFilter !== 'ALL' ? 'No records match your active filters.' : 'No incentives have been accrued yet.'}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-4">Staff</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Booking #</th>
-                  <th className="py-3 px-4">Event</th>
-                  <th className="py-3 px-4 text-right">Amount</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+            <table className="w-full min-w-[36rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
+                <tr>
+                  <th className="py-3 px-4 font-medium">Staff</th>
+                  <th className="py-3 px-4 font-medium">Role</th>
+                  <th className="py-3 px-4 font-medium">Booking #</th>
+                  <th className="py-3 px-4 font-medium">Event</th>
+                  <th className="py-3 px-4 font-medium text-right">Amount</th>
+                  <th className="py-3 px-4 font-medium text-center">Status</th>
+                  <th className="py-3 px-4 font-medium">Date</th>
+                  <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {filteredItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">{item.staff_name}</td>
+                  <tr key={item.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                    <td className="py-3.5 px-4 font-medium text-[var(--text-primary)]">{item.staff_name}</td>
                     <td className="py-3.5 px-4">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]">
                         {(item.role || '').replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-[11px]">{item.booking_number || '—'}</td>
-                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{(item.event_type || '').replace(/_/g, ' ')}</td>
-                    <td className="py-3.5 px-4 text-right font-black text-slate-900 dark:text-white">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--text-muted)]">{item.booking_number || '—'}</td>
+                    <td className="py-3.5 px-4 text-xs text-[var(--text-secondary)] capitalize">{(item.event_type || '').replace(/_/g, ' ')}</td>
+                    <td className="py-3.5 px-4 text-right font-semibold tabular-nums text-[var(--text-primary)]">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                     <td className="py-3.5 px-4 text-center">{getStatusBadge(item.status)}</td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 text-[11px]">{item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : '—'}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)] text-xs tabular-nums">{item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : '—'}</td>
                     <td className="py-3.5 px-4 text-right">
                       {item.status !== 'paid' && (
                         <button
                           type="button"
                           onClick={() => handleSettle(item)}
                           disabled={settlingId === item.id}
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
                         >
                           {settlingId === item.id ? <Loader2 size={11} className="animate-spin" /> : null}
-                          Settle
+                          <span>Settle Payout</span>
                         </button>
                       )}
                     </td>
@@ -257,6 +284,16 @@ export default function IncentivesPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Footer */}
+        {!loading && filteredItems.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
+            <span>Showing {filteredItems.length} of {summary?.items.length ?? 0} records</span>
+            <span className="font-medium text-[var(--text-secondary)]">
+              Filtered Total: ₹{filteredItems.reduce((acc, it) => acc + it.amount, 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </span>
           </div>
         )}
       </div>

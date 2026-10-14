@@ -205,7 +205,110 @@ def sync_tenant_status(payload: Dict[str, Any]) -> Optional[dict]:
     return _request("POST", "/internal/tenant-sync", "syncing tenant status", json=payload)
 
 
+def sync_tenant_features(tenant_id: int, features: List[dict]) -> Optional[dict]:
+    """Push tenant feature flags to the monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/features",
+        "syncing tenant features",
+        json={"features": features},
+    )
+
+
+def sync_tenant_branding(tenant_id: int, branding: Dict[str, Any]) -> Optional[dict]:
+    """Push tenant branding customisations to the monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/branding",
+        "syncing tenant branding",
+        json=branding,
+    )
+
+
+def sync_tenant_domain(tenant_id: int, payload: Dict[str, Any]) -> Optional[dict]:
+    """Push custom domain mapping to the monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/domains",
+        "syncing tenant domain",
+        json=payload,
+    )
+
+
+def delete_tenant_domain_sync(tenant_id: int, domain: str) -> Optional[dict]:
+    """Remove custom domain mapping from the monolith."""
+    return _request(
+        "DELETE",
+        f"/internal/tenants/{tenant_id}/domains/{domain}",
+        f"deleting domain mapping {domain}",
+    )
+
+
+def sync_tenant_integration(tenant_id: int, provider_code: str, payload: Dict[str, Any]) -> Optional[dict]:
+    """Push tenant integration override (Razorpay, SMTP, FedEx, etc.) to monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/integrations/{provider_code}",
+        f"syncing integration override {provider_code}",
+        json=payload,
+    )
+
+
+def delete_tenant_integration_sync(tenant_id: int, provider_code: str) -> Optional[dict]:
+    """Remove tenant integration override from the monolith."""
+    return _request(
+        "DELETE",
+        f"/internal/tenants/{tenant_id}/integrations/{provider_code}",
+        f"deleting integration override {provider_code}",
+    )
+
+
+def check_monolith_health() -> dict:
+    """Probe the monolith's health endpoint to check service connectivity."""
+    try:
+        with _client() as client:
+            resp = client.get("/api/health")
+            if resp.status_code == 200:
+                return {"status": "Online", "reachable": True, "detail": resp.json() if resp.content else {}}
+            return {"status": f"HTTP {resp.status_code}", "reachable": False}
+    except Exception as exc:
+        return {"status": "Unreachable", "reachable": False, "error": str(exc)}
+
+
 def delete_tenant(tenant_id: int) -> Optional[dict]:
     """Ask the monolith to delete this tenant and its associated users/data."""
     return _request("DELETE", f"/internal/tenants/{tenant_id}", f"deleting tenant {tenant_id}")
+
+
+def sync_announcement(payload: Dict[str, Any]) -> Optional[dict]:
+    """Push a system announcement to the monolith."""
+    return _request("POST", "/internal/announcements/sync", "syncing announcement", json=payload)
+
+
+def delete_announcement_sync(announcement_id: int) -> Optional[dict]:
+    """Delete a system announcement from the monolith."""
+    return _request("DELETE", f"/internal/announcements/{announcement_id}", f"deleting announcement {announcement_id}")
+
+
+def revoke_tenant_sessions(tenant_id: int, actor_user_id: Optional[int] = None) -> dict:
+    """Ask monolith to terminate all active sessions/refresh tokens for a tenant."""
+    params = {}
+    if actor_user_id is not None:
+        params["actor_user_id"] = actor_user_id
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/revoke-sessions",
+        f"revoking sessions for tenant {tenant_id}",
+        params=params,
+    )
+
+
+def export_tenant_data(tenant_id: int) -> dict:
+    """Request complete GDPR / portability data takeout bundle from monolith."""
+    return _request(
+        "GET",
+        f"/internal/tenants/{tenant_id}/export",
+        f"exporting data for tenant {tenant_id}",
+    )
+
 

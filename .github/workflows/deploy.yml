@@ -29,6 +29,7 @@ jobs:
 
           # ── Auth ──────────────────────────────────────────────────────────
           JWT_SECRET=${{ secrets.JWT_SECRET }}
+          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET || secrets.JWT_SECRET }}
           JWT_ALGORITHM=HS256
           JWT_EXPIRE_MINUTES=480
           REFRESH_TOKEN_DAYS=30
@@ -87,6 +88,10 @@ jobs:
           UPS_CLIENT_SECRET=${{ secrets.UPS_CLIENT_SECRET }}
           SHIPROCKET_EMAIL=${{ secrets.SHIPROCKET_EMAIL }}
           SHIPROCKET_PASSWORD=${{ secrets.SHIPROCKET_PASSWORD }}
+          ATLANTIC_API_BASE_URL=${{ secrets.ATLANTIC_API_BASE_URL || 'https://cloud.atlanticcourier.net' }}
+          ATLANTIC_USERNAME=${{ secrets.ATLANTIC_USERNAME || 'pan050' }}
+          ATLANTIC_PASSWORD=${{ secrets.ATLANTIC_PASSWORD || 'TallGate19' }}
+          ATLANTIC_CUSTOMER_CODE=${{ secrets.ATLANTIC_CUSTOMER_CODE || 'CHE' }}
 
           # ── Carrier webhooks ──────────────────────────────────────────────
           CARRIER_WEBHOOK_SECRETS=${{ secrets.CARRIER_WEBHOOK_SECRETS }}
@@ -119,6 +124,41 @@ jobs:
           ENABLE_DOCS=false
           EOF
 
+          cat > superadmin-backend/.env << 'EOF'
+          ENV=production
+          DATABASE_URL=postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
+          DB_POOL_SIZE=10
+          DB_MAX_OVERFLOW=20
+          DB_POOL_RECYCLE=300
+          DB_POOL_PRE_PING=true
+          JWT_SECRET=${{ secrets.JWT_SECRET || 'b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e' }}
+          JWT_ALGORITHM=HS256
+          MONOLITH_INTERNAL_URL=http://backend:8000
+          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET || secrets.JWT_SECRET || 'bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb' }}
+          FRONTEND_URL=https://superadminuniex.santhoshv.xyz
+          ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
+          API_RATE_LIMIT=120/minute
+          MUTATION_RATE_LIMIT=30/minute
+          RATE_LIMITS_ENABLED=true
+          ENABLE_DOCS=false
+          DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375
+          EOF
+
+      # -----------------------------------------------------------------------
+      # Remove stale Alembic migration files from EC2 before copying so
+      # previously renamed or deleted revisions do not collide.
+      # -----------------------------------------------------------------------
+      - name: Clean stale migration files on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            mkdir -p ~/Client/Uniex/backend/alembic/versions ~/Client/Uniex/superadmin-backend/alembic/versions
+            rm -rf ~/Client/Uniex/backend/alembic/versions/*
+            rm -rf ~/Client/Uniex/superadmin-backend/alembic/versions/*
+
       # -----------------------------------------------------------------------
       # Copy source to EC2 (excludes .env — it's written above from secrets).
       # Uses tar so large node_modules aren't copied (they're in .dockerignore).
@@ -145,27 +185,75 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          timeout: 45m
+          command_timeout: 45m
           script: |
             set -euo pipefail
             cd ~/Client/Uniex
 
+            mkdir -p superadmin-backend
+            if [ ! -f superadmin-backend/.env ]; then
+              echo "superadmin-backend/.env missing on EC2, generating fallback..."
+              echo "ENV=production" > superadmin-backend/.env
+              echo "DATABASE_URL=postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin" >> superadmin-backend/.env
+              echo "DB_POOL_SIZE=10" >> superadmin-backend/.env
+              echo "DB_MAX_OVERFLOW=20" >> superadmin-backend/.env
+              echo "DB_POOL_RECYCLE=300" >> superadmin-backend/.env
+              echo "DB_POOL_PRE_PING=true" >> superadmin-backend/.env
+              echo "JWT_SECRET=b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e" >> superadmin-backend/.env
+              echo "JWT_ALGORITHM=HS256" >> superadmin-backend/.env
+              echo "MONOLITH_INTERNAL_URL=http://backend:8000" >> superadmin-backend/.env
+              echo "INTERNAL_SERVICE_SECRET=bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb" >> superadmin-backend/.env
+              echo "FRONTEND_URL=https://superadminuniex.santhoshv.xyz" >> superadmin-backend/.env
+              echo 'ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]' >> superadmin-backend/.env
+              echo "API_RATE_LIMIT=120/minute" >> superadmin-backend/.env
+              echo "MUTATION_RATE_LIMIT=30/minute" >> superadmin-backend/.env
+              echo "RATE_LIMITS_ENABLED=true" >> superadmin-backend/.env
+              echo "ENABLE_DOCS=false" >> superadmin-backend/.env
+              echo "DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375" >> superadmin-backend/.env
+            fi
+
             echo "=== Freeing disk space before build ==="
-            # Remove all stopped containers, dangling images, unused networks,
-            # and the entire build cache so the fresh build has room to work.
-            sudo docker system prune -af --volumes 2>/dev/null || true
+            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            sudo apt-get clean 2>/dev/null || true
+            sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
+            sudo docker system prune -af 2>/dev/null || true
             sudo docker builder prune -af 2>/dev/null || true
             df -h /
 
+            echo "=== Starting database services ==="
+            sudo docker compose up -d postgres redis postgres-superadmin
+
+            echo "=== Waiting for postgres to be ready ==="
+            for i in $(seq 1 30); do
+              if sudo docker compose exec -T postgres pg_isready -U uniex -d uniex 2>/dev/null; then
+                echo "  Postgres is ready!"
+                break
+              fi
+              echo "  Waiting for Postgres ($i/30)..."
+              sleep 2
+            done
+
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
-              sh -c "alembic upgrade head"
+              sh -c "alembic upgrade heads"
 
             echo "=== Seeding production tenant-domain mappings ==="
             sudo docker compose run --rm backend \
               sh -c "python seed_tenant_domains.py"
 
-            echo "=== Rebuilding and restarting containers ==="
-            sudo docker compose up -d --build --remove-orphans
+            echo "=== Building services sequentially (prevents RAM/CPU exhaustion) ==="
+            sudo docker compose build backend
+            sudo docker compose build superadmin-backend
+            sudo docker compose build admin
+            sudo docker compose build super-admin
+            sudo docker compose build portal
+
+            echo "=== Starting containers ==="
+            sudo docker compose up -d --remove-orphans
+
+            echo "=== Running superadmin migrations ==="
+            sudo docker compose exec -T superadmin-backend alembic upgrade head || true
 
             echo "=== Waiting for backend health check (up to 60s) ==="
             HEALTHY=false

@@ -3,6 +3,7 @@ Authoritative Universal Carrier Frontend & Backend Acceptance Test Suite.
 Validates all 20 Acceptance Criteria for Universal Carrier Layer.
 """
 import datetime
+import uuid
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -122,7 +123,7 @@ def test_criterion_7_8_9_tracking_timeline_sources_and_privacy(client: TestClien
         receiver_country="United States",
         actual_weight=2.0,
         status="in_transit",
-        awb_number="MTR-998877",
+        awb_number=f"MTR-998877-{int(datetime.datetime.utcnow().timestamp())}-{uuid.uuid4().hex[:6]}",
         carrier_awb="DHL-TRK-112233",
         is_pickup_otp_verified=True,
         payment_status="paid",
@@ -169,14 +170,14 @@ def test_criterion_10_11_12_13_14_pipeline_resilience(db: Session):
     s = Shipment(
         tenant_id=1,
         customer_id=1,
-        booking_number=f"BK-RESIL-{int(datetime.datetime.utcnow().timestamp())}",
+        booking_number=f"BK-RESIL-{int(datetime.datetime.utcnow().timestamp())}-{uuid.uuid4().hex[:6]}",
         sender_name="Test Resilience",
         receiver_name="Test Resilience",
         receiver_country="United Kingdom",
         actual_weight=1.5,
         status="out_for_delivery",
-        awb_number="MTR-RESIL-01",
-        carrier_awb="DHL-RESIL-01",
+        awb_number=f"MTR-RESIL-{int(datetime.datetime.utcnow().timestamp())}-{uuid.uuid4().hex[:6]}",
+        carrier_awb=f"DHL-RESIL-{int(datetime.datetime.utcnow().timestamp())}-{uuid.uuid4().hex[:6]}",
         is_pickup_otp_verified=True,
         payment_status="paid",
     )
@@ -198,6 +199,7 @@ def test_criterion_10_11_12_13_14_pipeline_resilience(db: Session):
     db.refresh(cs)
 
     # 1. Ingest Delivered
+    evt_id = f"EVT-{uuid.uuid4().hex[:8]}"
     action1, ev1 = ingest_carrier_tracking_milestone(
         db,
         carrier_code="dhl",
@@ -207,7 +209,7 @@ def test_criterion_10_11_12_13_14_pipeline_resilience(db: Session):
         location="London",
         occurred_at=datetime.datetime.utcnow(),
         source="Carrier Webhook",
-        external_event_id="EVT-001",
+        external_event_id=evt_id,
     )
     assert action1 == "accepted"
     db.refresh(s)
@@ -223,7 +225,7 @@ def test_criterion_10_11_12_13_14_pipeline_resilience(db: Session):
         location="London",
         occurred_at=datetime.datetime.utcnow(),
         source="Carrier Webhook",
-        external_event_id="EVT-001",
+        external_event_id=evt_id,
     )
     assert action2 == "duplicate"
 
@@ -237,7 +239,7 @@ def test_criterion_10_11_12_13_14_pipeline_resilience(db: Session):
         location="Heathrow Airport",
         occurred_at=datetime.datetime.utcnow() - datetime.timedelta(hours=5),
         source="Carrier Poll",
-        external_event_id="EVT-002",
+        external_event_id=f"EVT-002-{uuid.uuid4().hex[:8]}",
     )
     assert action3 == "accepted"
     db.refresh(s)

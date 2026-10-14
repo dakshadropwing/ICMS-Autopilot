@@ -33,13 +33,13 @@ def captured_otps(monkeypatch):
     orig_send_pickup = notification_service.send_pickup_otp_notification
     orig_send_cash = notification_service.send_cash_otp_notification
 
-    def spy_pickup(phone, otp_code, booking_number):
+    def spy_pickup(phone, otp_code, booking_number, *args, **kwargs):
         codes["pickup"].append(otp_code)
-        return orig_send_pickup(phone, otp_code, booking_number)
+        return orig_send_pickup(phone, otp_code, booking_number, *args, **kwargs)
 
-    def spy_cash(phone, otp_code, booking_number, amount):
+    def spy_cash(phone, otp_code, booking_number, amount, *args, **kwargs):
         codes["cash"].append(otp_code)
-        return orig_send_cash(phone, otp_code, booking_number, amount)
+        return orig_send_cash(phone, otp_code, booking_number, amount, *args, **kwargs)
 
     monkeypatch.setattr(notification_service, "send_pickup_otp_notification", spy_pickup)
     monkeypatch.setattr(notification_service, "send_cash_otp_notification", spy_cash)
@@ -65,9 +65,15 @@ def _create_test_shipment(client, customer, rider, payment_mode="prepaid_online"
             "sender_phone": "+919876543210",
             "sender_address": "123 Anna Salai",
             "sender_city": "Chennai",
+            "sender_state": "Tamil Nadu",
+            "sender_pincode": "600002",
             "receiver_name": "John Smith",
             "receiver_phone": "+447123456789",
             "receiver_country": "United Kingdom",
+            "receiver_address": "456 Oxford Street",
+            "receiver_city": "London",
+            "receiver_state": "Greater London",
+            "receiver_pincode": "W1C 1AP",
             "actual_weight": 2.5,
             "courier_name": "FedEx",
             "payment_mode": payment_mode,
@@ -79,11 +85,27 @@ def _create_test_shipment(client, customer, rider, payment_mode="prepaid_online"
 
     # Assign rider
     from app.database import SessionLocal
+    from app.models.kyc import KYCDocument
     with SessionLocal() as db:
         s = db.query(Shipment).filter(Shipment.id == shipment_id).first()
         s.assigned_rider_id = rider["user_id"]
         s.status = "pickup_assigned"
         s.total_price = total_price
+
+        existing_kyc = db.query(KYCDocument).filter(
+            KYCDocument.user_id == customer["user_id"],
+            KYCDocument.status == "approved",
+            KYCDocument.is_superseded.is_(False),
+        ).first()
+        if not existing_kyc:
+            db.add(KYCDocument(
+                user_id=customer["user_id"],
+                doc_type="aadhaar",
+                status="approved",
+                is_superseded=False,
+                file_url="/test.jpg",
+                file_name="test.jpg"
+            ))
         db.commit()
 
     return shipment_id, data["booking_number"]

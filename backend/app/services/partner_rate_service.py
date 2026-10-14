@@ -108,15 +108,23 @@ def resolve_zone(db: Session, partner_code: str, country: str,
         ranges = [r for r in all_ranges if (r.country or "").strip().lower() in country_candidates]
         if postal_clean.isdigit():
             num = int(postal_clean)
+            range_fallback = None
             for row in ranges:
                 try:
                     start_s, end_s = row.match_value.split("-")
                     if int(start_s) <= num <= int(end_s):
-                        if service and (row.service or "").strip().upper() == service.strip().upper():
+                        if service:
+                            if (row.service or "").strip().upper() == service.strip().upper():
+                                return row
+                            # Range matches but service doesn't — remember as fallback
+                            if range_fallback is None:
+                                range_fallback = row
+                        else:
                             return row
-                        return row
                 except (ValueError, AttributeError):
                     continue
+            if range_fallback is not None:
+                return range_fallback
 
     exact = db.query(PartnerZone).filter(
         PartnerZone.partner_code == partner_code,

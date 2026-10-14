@@ -116,6 +116,18 @@ def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional
                 detail="You have already used this coupon the maximum number of times.",
             )
 
+    # Student promo code verification check
+    eligible = (getattr(coupon, "eligible_for", None) or "").strip().lower()
+    if ("student" in eligible or "student" in (coupon.code or "").lower()) and customer_id is not None:
+        from app.models.user import User
+        from app.api.coupons import is_student_email
+        cust = db.query(User).filter(User.id == customer_id).first()
+        if cust and cust.email and not is_student_email(cust.email):
+            raise HTTPException(
+                status_code=422,
+                detail="This promo code is restricted to students with an official academic email (.edu, .ac.in, etc.)."
+            )
+
     if (coupon.discount_type or "percentage") == "percentage":
         discount = subtotal * (coupon.discount_value / 100.0)
     else:
@@ -195,11 +207,12 @@ def release_coupon_for_shipment(db: Session, shipment) -> None:
     db.delete(red)
 
 
-def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
+def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None, tenant_id: Optional[int] = None):
     """Compute the authoritative price for a booking, server-side.
 
     Enforces mandatory postal code validation and calculates volumetric/chargeable
-    weights and remote/medicine/electronics surcharges.
+    weights and remote/medicine/electronics surcharges. Also resolves 3PL carrier
+    routing and assignment status according to pricing config.
 
     IMPORTANT: We intentionally do NOT fall back to hardcoded postal codes when the
     customer didn't supply one. The live quote on the book page sends an empty
@@ -208,6 +221,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     different slabs — producing a price mismatch vs what the customer saw.
     """
     from app.services.postal_verification_service import verify_postal_code
+    from app.services.pricing_service import get_pricing_config
 
     pincode = (req.receiver_pincode or "").strip() or None
 
@@ -220,7 +234,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
             )
 
     pricing_req = build_pricing_request(req, customer_id=customer_id, pincode=pincode)
-    quote = calculate_pricing(pricing_req, db)
+    quote = calculate_pricing(pricing_req, db, tenant_id=tenant_id)
 
     if not quote.options:
         raise HTTPException(
@@ -232,33 +246,64 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
         )
 
     # Shared selector, so the quote endpoint and the booking pick the courier the
-    # same way. An unavailable courier still falls back to the cheapest option
-    # rather than failing the booking, but the substitution is now logged — it
-    # used to happen silently, so a customer could be booked onto a different
-    # carrier than the one they chose with no trace.
-    chosen, matched = select_courier_option(quote.options, req.courier_name, req.service_name)
-    if req.courier_name and not matched:
+    # same way. Supports explicit service_tier selection, service_tier_title, or legacy courier_name.
+    chosen, matched = select_courier_option(
+        quote.options,
+        courier_name=req.courier_name,
+        service_name=req.service_name,
+        service_tier=req.service_tier,
+    )
+    if (req.courier_name or req.service_tier) and not matched:
         logging.getLogger("icms.shipment").warning(
-            "COURIER_SUBSTITUTED requested=%r service=%r -> %r (not available for %s @ %skg)",
-            req.courier_name, req.service_name, chosen.courier_name,
+            "COURIER_SUBSTITUTED requested=%r tier=%r -> %r (not available for %s @ %skg)",
+            req.courier_name, req.service_tier, chosen.courier_name,
             req.receiver_country, req.actual_weight,
         )
 
-    return (
-        chosen.courier_name,
-        chosen.service_name,
-        chosen.base_rate,
-        chosen.fuel_surcharge,
-        chosen.remote_area_surcharge,
-        chosen.medicine_surcharge,
-        chosen.electronics_surcharge,
-        quote.is_remote,
-        chosen.gst,
-        chosen.total,
-        chosen.estimated_days,
-        quote.volumetric_weight,
-        quote.chargeable_weight,
-    )
+    # 3PL Carrier Assignment Policy
+    cfg = get_pricing_config(db, tenant_id=tenant_id)
+    assign_mode = (getattr(cfg, "carrier_assignment_mode", None) or "auto").strip().lower()
+
+    resolved_service_tier = chosen.service_tier or req.service_tier or "STANDARD"
+    recommended_carrier_code = chosen.carrier_code
+    recommended_courier_name = chosen.courier_name
+
+    if req.carrier_code:
+        # Explicit admin assignment
+        carrier_code = req.carrier_code
+        courier_name = chosen.courier_name
+        assignment_status = "admin_assigned"
+    elif assign_mode == "manual":
+        # Keep vendor assignment pending for admin review
+        carrier_code = None
+        courier_name = "Pending Admin Assignment"
+        assignment_status = "pending_admin_approval"
+    else:
+        # Auto-assign lowest cost vendor in chosen service tier
+        carrier_code = chosen.carrier_code
+        courier_name = chosen.courier_name
+        assignment_status = "auto_assigned"
+
+    return {
+        "courier_name": courier_name,
+        "service_name": chosen.service_name,
+        "service_tier": resolved_service_tier,
+        "carrier_code": carrier_code,
+        "recommended_carrier_code": recommended_carrier_code,
+        "recommended_courier_name": recommended_courier_name,
+        "carrier_assignment_status": assignment_status,
+        "base_price": chosen.base_rate,
+        "fuel_surcharge": chosen.fuel_surcharge,
+        "remote_surcharge": chosen.remote_area_surcharge,
+        "medicine_surcharge": chosen.medicine_surcharge,
+        "electronics_surcharge": chosen.electronics_surcharge,
+        "is_remote": quote.is_remote,
+        "gst": chosen.gst,
+        "total_price": chosen.total,
+        "estimated_days": chosen.estimated_days,
+        "vol_weight": quote.volumetric_weight,
+        "chargeable_weight": quote.chargeable_weight,
+    }
 
 
 import math
@@ -432,6 +477,24 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
     """
     if shipment.assigned_rider_id and not force:
         return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
+
+    # ── Universal Advancement Guard Check for Auto-Assignment ──
+    from app.services.status_guard import is_shipment_address_pending, is_shipment_payment_pending
+    from app.services.kyc_helper import is_shipment_kyc_completed
+
+    addr_pending, addr_reason = is_shipment_address_pending(shipment)
+    if addr_pending:
+        shipment.assignment_pending_reason = addr_reason or "Address details required before rider assignment"
+        return None
+
+    if not is_shipment_kyc_completed(db, shipment):
+        shipment.assignment_pending_reason = "Customer KYC verification required before rider assignment"
+        return None
+
+    pay_pending, pay_reason = is_shipment_payment_pending(shipment, "pickup_assigned")
+    if pay_pending:
+        shipment.assignment_pending_reason = pay_reason or "Payment required before rider assignment"
+        return None
 
     # Geocode sender if coordinates are not yet set
     if (shipment.sender_lat is None or shipment.sender_lng is None) and shipment.sender_address and shipment.sender_pincode:
@@ -617,9 +680,25 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     # the client. `build_pricing_request` (used by _resolve_pricing) is the single
     # place the booking's pricing inputs are derived, so this re-price matches the
     # quote the customer was shown as long as the same inputs were quoted.
-    (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
-     medicine_surcharge, electronics_surcharge, is_remote, gst,
-     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
+    p_info = _resolve_pricing(req, db, customer_id=customer_id, tenant_id=tenant_id)
+    courier_name = p_info["courier_name"]
+    service_name = p_info["service_name"]
+    service_tier = p_info["service_tier"]
+    carrier_code = p_info["carrier_code"]
+    recommended_carrier_code = p_info["recommended_carrier_code"]
+    recommended_courier_name = p_info["recommended_courier_name"]
+    carrier_assignment_status = p_info["carrier_assignment_status"]
+    base_price = p_info["base_price"]
+    fuel_surcharge = p_info["fuel_surcharge"]
+    remote_surcharge = p_info["remote_surcharge"]
+    medicine_surcharge = p_info["medicine_surcharge"]
+    electronics_surcharge = p_info["electronics_surcharge"]
+    is_remote = p_info["is_remote"]
+    gst = p_info["gst"]
+    total_price = p_info["total_price"]
+    estimated_days = p_info["estimated_days"]
+    vol_weight = p_info["vol_weight"]
+    chargeable_weight = p_info["chargeable_weight"]
 
     coupon_code, discount_amount, _coupon_id = _redeem_coupon(db, req.coupon_code, total_price, tenant_id=tenant_id, customer_id=customer_id)
     if discount_amount:
@@ -683,6 +762,11 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         boxes_detail=boxes_json,
         courier_name=courier_name,
         service_name=service_name,
+        service_tier=service_tier,
+        carrier_code=carrier_code,
+        recommended_carrier_code=recommended_carrier_code,
+        recommended_courier_name=recommended_courier_name,
+        carrier_assignment_status=carrier_assignment_status,
         base_price=base_price,
         fuel_surcharge=fuel_surcharge,
         remote_area_surcharge=remote_surcharge,
@@ -858,6 +942,8 @@ def get_shipment_by_id(db: Session, shipment_id: int, current_user_or_id) -> Shi
             q = q.filter(Shipment.customer_id == current_user_or_id.id)
         if current_user_or_id.role != "superadmin":
             q = q.filter(Shipment.tenant_id == current_user_or_id.tenant_id)
+        if current_user_or_id.role == "hub_manager" and getattr(current_user_or_id, "hub_id", None):
+            q = q.filter(Shipment.hub_id == current_user_or_id.hub_id)
     elif isinstance(current_user_or_id, int):
         q = q.filter(Shipment.customer_id == current_user_or_id)
     shipment = q.first()
@@ -1038,6 +1124,10 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
     """Update shipment weight and dimensions, recalculate chargeable weight, and flag weight mismatches."""
     from app.models.cash import Exception_
     from app.services.release_service import evaluate_release_gate
+    from app.services.pricing_service import get_pricing_config
+
+    config = get_pricing_config(db, tenant_id=shipment.tenant_id)
+    divisor = config.volumetric_divisor or 5000.0
 
     booked_weight = shipment.chargeable_weight or shipment.actual_weight or 0.0
 
@@ -1052,7 +1142,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         box_vol = 0.0
         boxes_list = []
         for box in data.boxes:
-            b_vol = (box.length * box.width * box.height) / 5000.0
+            b_vol = (box.length * box.width * box.height) / divisor
             box_vol += b_vol
             boxes_list.append({
                 "length": box.length,
@@ -1066,7 +1156,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         shipment.boxes_detail = json.dumps(boxes_list)
     elif computed_volumetric is None:
         if shipment.length and shipment.width and shipment.height:
-            computed_volumetric = round((shipment.length * shipment.width * shipment.height) / 5000.0, 2)
+            computed_volumetric = round((shipment.length * shipment.width * shipment.height) / divisor, 2)
         else:
             computed_volumetric = 0.0
 
@@ -1086,14 +1176,15 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
     shipment.measured_at = now
 
     # Mismatch detection (threshold: 10%)
-    if booked_weight > 0 and (chargeable > booked_weight * 1.10):
-        db.add(Exception_(
-            exception_type="weight_mismatch",
-            severity="medium",
-            shipment_id=shipment.id,
-            title=f"Weight Mismatch on {shipment.booking_number}",
-            detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
-        ))
+    if booked_weight > 0 and (chargeable > booked_weight * 1.10) or shipment.weight_pending:
+        if booked_weight > 0 and (chargeable > booked_weight * 1.10):
+            db.add(Exception_(
+                exception_type="weight_mismatch",
+                severity="medium",
+                shipment_id=shipment.id,
+                title=f"Weight Mismatch on {shipment.booking_number}",
+                detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
+            ))
 
         # P1-E: Server-side repricing — recalculate the total price based on the
         # actual/chargeable weight while strictly preserving customer add-ons and carrier choice.
@@ -1122,31 +1213,31 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             reprice_req = PricingRequest(
                 origin_pincode=shipment.sender_pincode or "600001",
                 destination_country=shipment.receiver_country or "India",
-                destination_postal_code=shipment.receiver_pincode or shipment.destination_pincode,
+                destination_postal_code=shipment.receiver_pincode,
                 boxes=boxes,
                 actual_weight=shipment.actual_weight,
                 length=shipment.length,
                 width=shipment.width,
                 height=shipment.height,
                 declared_value=float(shipment.declared_value or 0),
-                category=shipment.category or shipment.shipment_type,
+                category=shipment.category,
                 is_food_herbal=is_food,
                 is_medicine=is_med,
                 is_electronics=is_elec,
             )
-            reprice_resp = calculate_pricing(reprice_req, db)
+            reprice_resp = calculate_pricing(reprice_req, db, tenant_id=shipment.tenant_id)
             # PricingResponse exposes `.options` (List[CourierOption]) and each
             # option exposes `.total` / `.base_rate`. The previous code read
             # `.carriers` / `.total_price` / `.base_price`, which raised
             # AttributeError that the outer except swallowed — so repricing NEVER
             # ran and under-declared weights were silently never re-charged.
-            if reprice_resp.options:
-                # Strictly preserve the customer's booked courier service choice
-                matched = next(
-                    (c for c in reprice_resp.options if (shipment.courier_name or "").lower() in c.courier_name.lower() or c.courier_name.lower() in (shipment.courier_name or "").lower()),
-                    None
-                )
-                chosen = matched or reprice_resp.options[0]
+            from app.services.pricing_service import select_courier_option
+            chosen, _matched = select_courier_option(
+                reprice_resp.options,
+                courier_name=shipment.courier_name,
+                service_tier=shipment.service_tier,
+            )
+            if chosen:
                 new_total = chosen.total
                 # Preserve the customer's original coupon discount (stored in ₹)
                 # so repricing for weight doesn't quietly strip their discount.
@@ -1317,6 +1408,15 @@ def update_receiver_address(
         "receiver_address_pending": shipment.receiver_address_pending,
     }
 
+    if shipment.receiver_address_locked and data.receiver_address_locked is not False:
+        raise HTTPException(
+            status_code=400,
+            detail="Consignee / Receiver address is locked. Unlock the address before making modifications."
+        )
+
+    if data.receiver_address_locked is not None:
+        shipment.receiver_address_locked = data.receiver_address_locked
+
     if data.receiver_name:
         shipment.receiver_name = data.receiver_name.strip()
     if data.receiver_phone is not None:
@@ -1416,6 +1516,15 @@ def update_sender_address(
         "sender_address_pending": shipment.sender_address_pending,
     }
 
+    if shipment.sender_address_locked and data.sender_address_locked is not False:
+        raise HTTPException(
+            status_code=400,
+            detail="Sender / Origin address is locked. Unlock the address before making modifications."
+        )
+
+    if data.sender_address_locked is not None:
+        shipment.sender_address_locked = data.sender_address_locked
+
     if data.sender_name:
         shipment.sender_name = data.sender_name.strip()
     if data.sender_phone is not None:
@@ -1469,6 +1578,7 @@ def update_sender_address(
             "sender_phone": shipment.sender_phone,
             "sender_email": shipment.sender_email,
             "sender_address_pending": False,
+            "sender_address_locked": shipment.sender_address_locked,
         },
         reason="Admin/Ops updated sender pickup address",
     )
@@ -1480,6 +1590,62 @@ def update_sender_address(
         source="Operations",
         location=shipment.sender_city or "Origin",
         description=f"Sender address confirmed & updated by {actor.full_name or actor.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
+
+def set_address_lock(
+    db: Session,
+    shipment_id: int,
+    address_type: str,
+    locked: bool,
+    actor: User,
+    tenant_id: Optional[int] = None,
+) -> Shipment:
+    """Admin / Ops: lock or unlock sender/receiver addresses against modifications."""
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None and actor.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    target = (address_type or "").lower().strip()
+    if target in ("sender", "both"):
+        shipment.sender_address_locked = locked
+    if target in ("receiver", "both"):
+        shipment.receiver_address_locked = locked
+
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    state_desc = "Locked" if locked else "Unlocked"
+    action_type = target.capitalize()
+
+    audit_service.record(
+        db,
+        action=f"shipment.address_{state_desc.lower()}",
+        actor=actor,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        old_value={},
+        new_value={
+            "sender_address_locked": shipment.sender_address_locked,
+            "receiver_address_locked": shipment.receiver_address_locked,
+        },
+        reason=f"{action_type} address {state_desc.lower()} by {actor.full_name or actor.email}",
+    )
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title=f"{action_type} Address {state_desc}",
+        source="Operations",
+        location="Operations Desk",
+        description=f"{action_type} address has been {state_desc.lower()} by {actor.full_name or actor.email}.",
         timestamp=datetime.datetime.utcnow(),
     ))
 

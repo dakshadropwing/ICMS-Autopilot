@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api import admin, auth, pricing, shipments, tracking, users, operations
+from app.api import admin, auth, pricing, shipments, tracking, users, operations, package_categories
 from app.api import payments, documents, support, kyc, coupons, notifications, search
 from app.api import fulfilment
 from app.api import field
@@ -25,6 +25,8 @@ from app.api import vendor_bills
 from app.api import manifest
 from app.api import address_validation
 from app.api import admin_invoices
+from app.api import claims
+from app.api import developer
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -39,6 +41,7 @@ api_router.include_router(tracking.router)
 api_router.include_router(users.router)
 api_router.include_router(admin.router)
 api_router.include_router(operations.router)
+api_router.include_router(package_categories.router)
 api_router.include_router(payments.router)
 api_router.include_router(documents.router)   # /api/shipments/{id}/awb, /invoice, & /documents
 api_router.include_router(support.router)
@@ -85,4 +88,12 @@ api_router.include_router(manifest.router)
 api_router.include_router(address_validation.router)
 # Admin Invoices — Review, In-Place Edit, Confirm, and Gated PDF Downloads
 api_router.include_router(admin_invoices.router, prefix="/admin")
+# Claims & Transit Damage Disputes Module
+api_router.include_router(claims.router)
+api_router.include_router(claims.admin_claims_router)
+# Developer Ecosystem — Scoped API Keys & Outbound Webhooks
+api_router.include_router(developer.router)
+# System Announcements & Emergency Broadcasts
+from app.api import announcements
+api_router.include_router(announcements.router)
 

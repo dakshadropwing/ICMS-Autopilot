@@ -157,12 +157,12 @@ export const TONES: Record<Tone, ToneClasses> = {
     tintBorder: 'border-red-100 dark:border-red-400/15',
   },
   slate: {
-    badge: 'bg-slate-50 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    badge: 'bg-slate-50 dark:bg-slate-500/15 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
     solid: 'bg-slate-400',
     text: 'text-slate-600 dark:text-slate-300',
     avatar: 'bg-slate-600 text-white',
     icon: 'bg-slate-500 text-white',
-    tint: 'bg-slate-50 dark:bg-white/5',
+    tint: 'bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5',
     tintBorder: 'border-slate-100 dark:border-white/10',
   },
 };
@@ -569,6 +569,9 @@ export function KpiStrip({
       noteTone: 'sky',
       icon: Users,
       tone: 'sky',
+      delta: last && prev ? trendDelta(last.leads, prev.leads) : undefined,
+      spark: monthly?.map((m) => m.leads),
+      sparkTone: 'sky',
       title: 'View all shipments',
       onClick: () => onNavigate('shipments'),
     },
@@ -580,6 +583,8 @@ export function KpiStrip({
       noteTone: isBlueTone ? 'indigo' : 'violet',
       icon: Target,
       tone: isBlueTone ? 'indigo' : 'violet',
+      delta: last && prev ? trendDelta((last as any).inTransit ?? 0, (prev as any).inTransit ?? 0) : undefined,
+      spark: monthly?.map((m) => (m as any).inTransit ?? 0),
       title: 'Filter in-transit shipments',
       onClick: () => onNavigate('shipments'),
     },
@@ -591,6 +596,9 @@ export function KpiStrip({
       noteTone: 'brand',
       icon: BadgeCheck,
       tone: 'brand',
+      delta: last && prev ? trendDelta(last.converted, prev.converted) : undefined,
+      spark: monthly?.map((m) => m.converted),
+      sparkTone: 'brand',
       title: 'Filter delivered shipments',
       onClick: () => onNavigate('shipments'),
     },
@@ -602,6 +610,8 @@ export function KpiStrip({
       noteTone: 'amber',
       icon: Bell,
       tone: 'amber',
+      delta: last && prev ? trendDelta((last as any).pending ?? 0, (prev as any).pending ?? 0) : undefined,
+      spark: monthly?.map((m) => (m as any).pending ?? 0),
       title: 'View pending shipments',
       onClick: () => onNavigate('shipments'),
     },
@@ -619,7 +629,7 @@ export function KpiStrip({
   ];
 
   return (
-    <div className="@container">
+    <div className="crm-smooth @container">
       <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @5xl:grid-cols-5">
         {kpis.map((kpi, i) => {
           const Icon = kpi.icon;

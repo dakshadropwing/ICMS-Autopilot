@@ -35,24 +35,40 @@ def _evaluate(db: Session, shipment: Shipment) -> Tuple[dict, List[str]]:
     if not weight_ok:
         notes.append("Chargeable weight not verified.")
 
-    # 3. Destination — must resolve to a serviceable lane
+    # 3. Destination — must resolve to a serviceable lane and have complete address
     destination_ok = resolve_lane(db, shipment.receiver_country) is not None
     if not destination_ok:
         notes.append("Destination '{0}' is not a serviceable lane.".format(
             shipment.receiver_country))
+    from app.services.status_guard import is_shipment_address_pending
+    addr_pending, addr_reason = is_shipment_address_pending(shipment)
+    if addr_pending:
+        destination_ok = False
+        notes.append(f"Address incomplete: {addr_reason}.")
 
     # 4. Carrier — courier chosen and AWB allocated
-    carrier_ok = bool(shipment.courier_name) and bool(shipment.awb_number)
+    carrier_assignment_pending = (
+        shipment.courier_name == "Pending Admin Assignment"
+        or getattr(shipment, "carrier_assignment_status", None) == "pending_admin_approval"
+    )
+    carrier_ok = bool(shipment.courier_name) and bool(shipment.awb_number) and not carrier_assignment_pending
     if not carrier_ok:
         missing = []
-        if not shipment.courier_name:
+        if carrier_assignment_pending:
+            missing.append("carrier assignment approval")
+        elif not shipment.courier_name:
             missing.append("courier")
         if not shipment.awb_number:
             missing.append("AWB")
         notes.append("Carrier not assigned ({0} missing).".format(
             " and ".join(missing)))
 
-    # 5. Documents — every mandatory document verified, none rejected
+    # 5. Documents — customer KYC approved, every mandatory document verified, none rejected
+    from app.services.kyc_helper import is_shipment_kyc_completed
+    kyc_ok = is_shipment_kyc_completed(db, shipment)
+    if not kyc_ok:
+        notes.append("Customer KYC verification is pending or not approved.")
+
     docs = (
         db.query(ShipmentDocument)
         .filter(ShipmentDocument.shipment_id == shipment.id)
@@ -61,7 +77,7 @@ def _evaluate(db: Session, shipment: Shipment) -> Tuple[dict, List[str]]:
     pending_mandatory = [d for d in docs
                          if d.is_mandatory and d.status != "verified"]
     rejected = [d for d in docs if d.status == "rejected"]
-    documents_ok = not pending_mandatory and not rejected
+    documents_ok = kyc_ok and not pending_mandatory and not rejected
     if pending_mandatory:
         notes.append("{0} mandatory document(s) not verified.".format(
             len(pending_mandatory)))

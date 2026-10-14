@@ -41,6 +41,8 @@ interface Shipment {
   status: string;
   assigned_rider_id: number | null;
   pickup_date: string | null;
+  pickup_slot?: string | null;
+  assigned_at?: string | null;
   total_price: number | null;
   currency: string;
   payment_mode?: string | null;
@@ -76,12 +78,12 @@ const STATUS_COLORS: Record<string, string> = {
   in_transit: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
   out_for_delivery: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
   delivered: 'bg-green-100 text-green-700',
-  cancelled: 'bg-red-100 text-red-700',
-  ndr: 'bg-rose-100 text-rose-700',
+  cancelled: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-300',
+  ndr: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300',
 };
 
 function statusBadge(s: string) {
-  const cls = STATUS_COLORS[s] || 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-slate-400';
+  const cls = STATUS_COLORS[s] || 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400';
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${cls}`}>
       {s.replace(/_/g, ' ')}
@@ -219,14 +221,14 @@ function PEModal({
           <h3 className="font-bold text-gray-900 dark:text-white text-base">
             {pe ? 'Edit Pickup Executive' : 'Add Pickup Executive'}
           </h3>
-          <button onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:text-slate-400 dark:hover:text-slate-400 dark:hover:text-slate-300">
+          <button onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300">
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-600 text-sm flex items-center gap-2">
+            <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-3 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
               <AlertCircle size={14} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -246,7 +248,7 @@ function PEModal({
                 placeholder="e.g. Rajan Kumar"
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.full_name
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
                     : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                 }`}
               />
@@ -273,7 +275,7 @@ function PEModal({
                   placeholder="rider@company.com"
                   className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     fieldErrors.email
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
                       : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
@@ -299,7 +301,7 @@ function PEModal({
                 placeholder="+91 98765 43210"
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.phone
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
                     : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                 }`}
               />
@@ -323,7 +325,7 @@ function PEModal({
                 }}
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.role
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
                     : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                 }`}
               >
@@ -372,7 +374,7 @@ function PEModal({
                   placeholder="Min 8 chars, 1 uppercase, 1 digit"
                   className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     fieldErrors.password
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50 dark:bg-red-500/10'
                       : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
@@ -388,7 +390,7 @@ function PEModal({
             )}
 
             {pe && (
-              <div className="col-span-2 flex items-center justify-between bg-gray-50 dark:bg-white/5 rounded-xl px-4 py-3">
+              <div className="col-span-2 flex items-center justify-between bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 rounded-xl px-4 py-3">
                 <div>
                   <div className="text-sm font-semibold text-gray-700 dark:text-slate-300">Account Status</div>
                   <div className="text-xs text-gray-400 dark:text-slate-500">{form.is_active ? 'Active — can log in' : 'Deactivated — blocked'}</div>
@@ -406,7 +408,7 @@ function PEModal({
 
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose}
-              className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+              className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:hover:bg-white/5 py-2.5 rounded-xl text-sm font-semibold transition-colors">
               Cancel
             </button>
             <button type="submit" disabled={saving}
@@ -597,7 +599,7 @@ function ShipmentTrackingDetailModal({
         <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
           {updateMsg && (
             <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-              updateMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+              updateMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
             }`}>
               {updateMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
               <span>{updateMsg.text}</span>
@@ -606,7 +608,7 @@ function ShipmentTrackingDetailModal({
 
           {/* Quick Pickup Detail Cards */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
+            <div className="bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
               <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Scheduled Date</div>
               <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5 flex items-center gap-1">
                 <Clock size={12} className="text-[var(--brand-hover)]" />
@@ -615,13 +617,13 @@ function ShipmentTrackingDetailModal({
               <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{shipment.pickup_slot || 'Morning Slot'}</div>
             </div>
 
-            <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
+            <div className="bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
               <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Customer</div>
               <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5 truncate">{shipment.sender_name || 'Walk-in'}</div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{shipment.sender_city || '—'}</div>
             </div>
 
-            <div className="bg-slate-50 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
+            <div className="bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 p-3 rounded-xl border border-slate-100 dark:border-white/10">
               <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Amount & Mode</div>
               <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">₹{shipment.total_price ? shipment.total_price.toLocaleString('en-IN') : '0'}</div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 uppercase font-semibold">
@@ -736,7 +738,7 @@ function ShipmentTrackingDetailModal({
                 href={`/shipments/${shipment.id}/aero-bill`}
                 target="_blank"
                 rel="noreferrer"
-                className="premium-bezel py-2 px-3 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-all flex items-center gap-1.5"
+                className="premium-bezel py-2 px-3 hover:bg-slate-50 dark:bg-slate-500/15 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-all flex items-center gap-1.5"
               >
                 <span>Aero-Bill Doc</span>
                 <ExternalLink size={12} />
@@ -759,7 +761,7 @@ function ShipmentTrackingDetailModal({
             ) : events.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">No tracking logs recorded yet.</div>
             ) : (
-              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-white/10">
                 {events.map((ev, idx) => (
                   <div key={idx} className="relative group">
                     <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white dark:bg-[var(--bg-card)] border-2 border-[var(--brand-primary)] flex items-center justify-center shadow-xs">
@@ -790,11 +792,11 @@ function ShipmentTrackingDetailModal({
           </div>
         </div>
 
-        <div className="px-6 py-3 bg-slate-50 dark:bg-white/5 border-t border-slate-100 dark:border-white/10 flex justify-end">
+        <div className="px-6 py-3 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 border-t border-slate-100 dark:border-white/10 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm bg-white dark:bg-[var(--bg-card)] px-4 py-2 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+            className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm bg-white dark:bg-[var(--bg-card)] px-4 py-2 hover:bg-slate-100 dark:bg-slate-500/15 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 text-xs font-bold transition-colors cursor-pointer"
           >
             Close Timeline
           </button>
@@ -943,7 +945,7 @@ function ExecutiveFullPageView({
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-bold transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-500/15 dark:hover:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-bold transition-colors cursor-pointer"
           >
             <ChevronLeft size={16} />
             <span>Back to All Executives</span>
@@ -958,7 +960,7 @@ function ExecutiveFullPageView({
           {onRefresh && (
             <button
               onClick={onRefresh}
-              className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-500/15 dark:hover:bg-white/5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
             >
               <RefreshCw size={13} />
               <span>Refresh</span>
@@ -989,7 +991,7 @@ function ExecutiveFullPageView({
                   {pe.full_name || pe.email}
                 </h1>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                  pe.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                  pe.is_active ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
                 }`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${pe.is_active ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                   {pe.is_active ? 'Active Field Staff' : 'Deactivated'}
@@ -1000,14 +1002,14 @@ function ExecutiveFullPageView({
               </div>
 
               <div className="flex items-center gap-4 sm:gap-6 mt-3 text-xs text-slate-600 dark:text-slate-300 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-100 dark:border-white/10">
+                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-100 dark:border-white/10">
                   <Mail size={13} className="text-slate-400 dark:text-slate-500" />
                   <a href={`mailto:${pe.email}`} className="font-semibold text-slate-700 dark:text-slate-300 hover:text-[var(--brand-hover)]">
                     {pe.email}
                   </a>
                 </div>
                 {pe.phone && (
-                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-100 dark:border-white/10">
+                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 px-2.5 py-1 rounded-lg border border-slate-100 dark:border-white/10">
                     <Phone size={13} className="text-slate-400 dark:text-slate-500" />
                     <a href={`tel:${pe.phone}`} className="font-semibold text-slate-700 dark:text-slate-300 hover:text-[var(--brand-hover)]">
                       {pe.phone}
@@ -1026,7 +1028,7 @@ function ExecutiveFullPageView({
           </div>
 
           <div className="flex items-center gap-3 self-start lg:self-center">
-            <div className="text-left lg:text-right px-4 py-2 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
+            <div className="text-left lg:text-right px-4 py-2 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
               <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">Performance Rating</div>
               <div className="text-lg font-black text-[var(--brand-hover)] flex items-center gap-1 lg:justify-end">
                 <span>{successRate}% Completion</span>
@@ -1046,7 +1048,7 @@ function ExecutiveFullPageView({
             sub: 'All-time volume',
             color: 'stat-card--indigo',
             icon: Package,
-            iconBg: 'bg-indigo-100 text-indigo-700'
+            iconBg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
           },
           {
             key: 'active',
@@ -1055,7 +1057,7 @@ function ExecutiveFullPageView({
             sub: 'Moving & In Progress',
             color: 'stat-card--sky',
             icon: Truck,
-            iconBg: 'bg-sky-100 text-sky-700'
+            iconBg: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
           },
           {
             key: 'pending',
@@ -1064,7 +1066,7 @@ function ExecutiveFullPageView({
             sub: 'Awaiting Hub Collection',
             color: 'stat-card--amber',
             icon: Clock,
-            iconBg: 'bg-amber-100 text-amber-700'
+            iconBg: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
           },
           {
             key: 'delivered',
@@ -1073,7 +1075,7 @@ function ExecutiveFullPageView({
             sub: `${successRate}% Success Rate`,
             color: 'stat-card--emerald',
             icon: CheckCircle2,
-            iconBg: 'bg-emerald-100 text-emerald-700'
+            iconBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
           },
           {
             key: 'cod',
@@ -1082,7 +1084,7 @@ function ExecutiveFullPageView({
             sub: `${codShipments.length} COD Shipments`,
             color: 'stat-card--rose',
             icon: Banknote,
-            iconBg: 'bg-rose-100 text-rose-700'
+            iconBg: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
           },
         ].map(card => {
           const isSelected = statusTab === card.key;
@@ -1113,7 +1115,7 @@ function ExecutiveFullPageView({
               </div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium flex items-center justify-between">
                 <span>{card.sub}</span>
-                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary)]' : 'text-slate-300'} />
+                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary)]' : 'text-slate-300 dark:text-slate-600'} />
               </div>
             </button>
           );
@@ -1128,7 +1130,7 @@ function ExecutiveFullPageView({
           <div className="premium-bezel overflow-hidden">
             
             {/* Table Header & Status Filter Pills */}
-            <div className="p-5 border-b border-slate-200 dark:border-white/10/80 space-y-4 bg-slate-50 dark:bg-white/5/50 dark:bg-white/5">
+            <div className="p-5 border-b border-slate-200 dark:border-white/10 space-y-4 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1167,11 +1169,11 @@ function ExecutiveFullPageView({
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white dark:bg-[var(--bg-card)] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5' }`}
+                    className={`border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white dark:bg-[var(--bg-card)] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-500/15 dark:hover:bg-white/5' }`}
                   >
                     <span>{tab.label}</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                      statusTab === tab.key ? 'bg-white/20 dark:bg-white/10 text-white' : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400'
+                      statusTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-500/15 dark:bg-white/5 text-slate-500 dark:text-slate-400'
                     }`}>
                       {tab.count}
                     </span>
@@ -1231,7 +1233,7 @@ function ExecutiveFullPageView({
                   {filteredShipments.map(s => {
                     const isCod = ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase());
                     return (
-                      <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5/80 transition-colors">
+                      <tr key={s.id} className="hover:bg-slate-50 dark:bg-slate-500/15 dark:hover:bg-white/5 transition-colors">
                         <td className="px-4 py-3.5 font-mono font-bold text-[var(--brand-hover)] whitespace-nowrap">
                           {s.booking_number}
                         </td>
@@ -1244,7 +1246,7 @@ function ExecutiveFullPageView({
                         <td className="px-4 py-3.5">
                           <div className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                             <span>{s.sender_city || 'Origin'}</span>
-                            <span className="text-slate-300">→</span>
+                            <span className="text-slate-300 dark:text-slate-600">→</span>
                             <span className="text-[var(--brand-hover)]">{s.receiver_city || s.receiver_country}</span>
                           </div>
                         </td>
@@ -1265,7 +1267,7 @@ function ExecutiveFullPageView({
                           </div>
                           <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
                             {isCod ? (
-                              <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold">COD / Cash</span>
+                              <span className="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.5 rounded font-bold">COD / Cash</span>
                             ) : (
                               <span>Prepaid</span>
                             )}
@@ -1290,7 +1292,7 @@ function ExecutiveFullPageView({
                   {filteredShipments.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-6 py-16 text-center text-slate-400 dark:text-slate-500">
-                        <Package size={36} className="mx-auto text-slate-200 mb-2" />
+                        <Package size={36} className="mx-auto text-slate-200 dark:text-slate-700 mb-2" />
                         <p className="font-medium">No shipments match the selected filter</p>
                         <button
                           type="button"
@@ -1307,7 +1309,7 @@ function ExecutiveFullPageView({
             </div>
 
             {/* Table Footer */}
-            <div className="p-4 border-t border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5/50 dark:bg-white/5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-4 border-t border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>Showing {filteredShipments.length} of {myShipments.length} assigned shipments</span>
               <div className="text-slate-400 dark:text-slate-500">Total Value: <strong className="text-slate-700 dark:text-slate-300">₹{totalValue.toLocaleString('en-IN')}</strong></div>
             </div>
@@ -1331,7 +1333,7 @@ function ExecutiveFullPageView({
 
             {assignMsg && (
               <div className={`p-3 rounded-xl text-xs font-semibold mb-3 flex items-center gap-2 ${
-                assignMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                assignMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
               }`}>
                 {assignMsg.type === 'success' ? <CheckCircle2 size={14} className="shrink-0" /> : <AlertCircle size={14} className="shrink-0" />}
                 <span>{assignMsg.text}</span>
@@ -1339,7 +1341,7 @@ function ExecutiveFullPageView({
             )}
 
             {unassigned.length === 0 ? (
-              <div className="bg-slate-50 dark:bg-white/5 p-4 rounded-xl border border-slate-100 dark:border-white/10 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 p-4 rounded-xl border border-slate-100 dark:border-white/10 text-center text-xs text-slate-500 dark:text-slate-400">
                 <CheckCircle2 size={20} className="mx-auto text-emerald-500 mb-1" />
                 <p className="font-semibold text-slate-700 dark:text-slate-300">All shipments dispatched!</p>
                 <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">No unassigned pending shipments available at this time.</p>
@@ -1430,7 +1432,7 @@ function ExecutiveFullPageView({
                 {routeBreakdown.map(([route, count]) => {
                   const pct = myShipments.length > 0 ? Math.round((count / myShipments.length) * 100) : 0;
                   return (
-                    <div key={route} className="p-2.5 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
+                    <div key={route} className="p-2.5 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 rounded-xl border border-slate-100 dark:border-white/10">
                       <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-white mb-1">
                         <span>{route}</span>
                         <span className="text-slate-500 dark:text-slate-400">{count} ({pct}%)</span>
@@ -1462,7 +1464,7 @@ function ExecutiveFullPageView({
               </div>
               <div className="py-2 flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Account Status</span>
-                <span className={`font-bold ${pe.is_active ? 'text-emerald-600' : 'text-rose-600'}`}>
+                <span className={`font-bold ${pe.is_active ? 'text-emerald-600' : 'text-rose-600 dark:text-rose-400'}`}>
                   {pe.is_active ? 'Active (Can login)' : 'Deactivated'}
                 </span>
               </div>
@@ -1791,7 +1793,7 @@ export default function PickupExecutivesPage() {
       <div className="flex flex-col gap-6">
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2">
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-4 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
           <AlertCircle size={16} />{error}
         </div>
       )}
@@ -1805,7 +1807,7 @@ export default function PickupExecutivesPage() {
           },
           {
             label: 'Active', value: totalActive,
-            icon: <CheckCircle2 size={20} />, color: 'bg-green-50 dark:bg-green-500/15 text-green-600 dark:text-green-300', ring: 'border-green-100 dark:border-green-400/30',
+            icon: <CheckCircle2 size={20} />, color: 'bg-green-50/15 dark:bg-green-500 text-green-600 dark:text-green-300', ring: 'border-green-100/30 dark:border-green-400',
           },
           {
             label: 'Pending Pickups', value: pendingPickups,
@@ -1842,14 +1844,14 @@ export default function PickupExecutivesPage() {
         </select>
         {(['all', 'active', 'inactive'] as const).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-4 py-2 text-sm font-bold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white dark:bg-[var(--bg-card)] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5 dark:hover:bg-white dark:bg-[var(--bg-card)]/5' }`}>
+            className={`border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-4 py-2 text-sm font-bold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]' : 'bg-white dark:bg-[var(--bg-card)] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-500/15 dark:hover:bg-white/5' }`}>
             {s}
           </button>
         ))}
         {activeFilterCount > 0 && (
           <button
             onClick={clearAllFilters}
-            className="ml-auto text-xs font-bold text-red-600 hover:text-red-800 flex items-center gap-1 cursor-pointer px-2 py-1"
+            className="ml-auto text-xs font-bold text-red-600 dark:text-red-400 hover:text-red-800 flex items-center gap-1 cursor-pointer px-2 py-1"
           >
             <X size={13} /> Clear all filters ({activeFilterCount})
           </button>
@@ -1858,7 +1860,7 @@ export default function PickupExecutivesPage() {
 
       {/* ── Active Filter Chips ── */}
       {activeFilterCount > 0 && (
-        <div className="px-4 py-2.5 bg-gray-50/80 dark:bg-white/5 border border-gray-100 dark:border-white/10 rounded-xl mb-4 flex items-center justify-between flex-wrap gap-2 text-xs">
+        <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-100 dark:border-white/10 rounded-xl mb-4 flex items-center justify-between flex-wrap gap-2 text-xs">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
               <Filter size={12} /> Active Filters:
@@ -1934,7 +1936,7 @@ export default function PickupExecutivesPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="premium-bezel text-center py-16">
-          <Truck size={36} className="mx-auto text-gray-200 mb-3" />
+          <Truck size={36} className="mx-auto text-gray-200 dark:text-slate-700 mb-3" />
           <p className="text-gray-400 dark:text-slate-500 text-sm">No matching pickup executives found</p>
           <button onClick={clearAllFilters}
             className="mt-3 text-[var(--brand-hover)] text-xs font-bold hover:underline cursor-pointer">
@@ -1993,7 +1995,7 @@ export default function PickupExecutivesPage() {
                 </tr>
 
                 {/* Per-column filter inputs row */}
-                <tr className="bg-gray-50/90 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
+                <tr className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
                   <td className="px-3 py-2">
                     <input
                       type="text"
@@ -2073,7 +2075,7 @@ export default function PickupExecutivesPage() {
                     {activeFilterCount > 0 && (
                       <button
                         onClick={e => { e.stopPropagation(); clearAllFilters(); }}
-                        className="px-2 py-1 text-xs text-[var(--brand-hover)] hover:bg-gray-100 dark:hover:bg-white/5 rounded-lg font-bold transition-colors cursor-pointer"
+                        className="px-2 py-1 text-xs text-[var(--brand-hover)] hover:bg-gray-100 dark:bg-gray-500/15 dark:hover:bg-white/5 rounded-lg font-bold transition-colors cursor-pointer"
                         title="Clear all filters"
                       >
                         Reset
@@ -2086,7 +2088,7 @@ export default function PickupExecutivesPage() {
                 {groupedFiltered.map(([hubName, hubPes]) => (
                   <React.Fragment key={hubName}>
                     {/* Hub Group Header */}
-                    <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-t-2 border-slate-200 dark:border-white/10">
+                    <tr className="bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5 border-t-2 border-slate-200 dark:border-white/10">
                       <td colSpan={8} className="px-5 py-2.5">
                         <div className="flex items-center gap-2">
                           <MapPin size={15} className="text-slate-400 dark:text-slate-500" />
@@ -2128,11 +2130,11 @@ export default function PickupExecutivesPage() {
                                 {pe.phone}
                               </a>
                             ) : (
-                              <span className="text-gray-300">—</span>
+                              <span className="text-gray-300 dark:text-slate-600">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3.5">
-                            <span className="bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 px-2 py-1 rounded-md text-[11px] font-bold tracking-wide capitalize">
+                            <span className="bg-slate-100 dark:bg-slate-500/15 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 px-2 py-1 rounded-md text-[11px] font-bold tracking-wide capitalize">
                               {pe.role.replace(/_/g, ' ')}
                             </span>
                           </td>
@@ -2142,21 +2144,21 @@ export default function PickupExecutivesPage() {
                                 {activeCount}
                               </span>
                             ) : (
-                              <span className="text-gray-300 text-xs">—</span>
+                              <span className="text-gray-300 dark:text-slate-600 text-xs">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3.5 text-center">
                             {doneCount > 0 ? (
-                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-black">
+                              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-black">
                                 {doneCount}
                               </span>
                             ) : (
-                              <span className="text-gray-300 text-xs">—</span>
+                              <span className="text-gray-300 dark:text-slate-600 text-xs">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3.5">
                             {pe.is_active ? (
-                              <span className="flex items-center gap-1.5 text-emerald-700 font-semibold text-xs">
+                              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
                                 <CheckCircle2 size={14} /> Active
                               </span>
                             ) : (
@@ -2182,7 +2184,7 @@ export default function PickupExecutivesPage() {
                               <button
                                 onClick={() => { setEditPE(pe); }}
                                 title="Edit"
-                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 rounded-md transition-colors cursor-pointer"
+                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:bg-slate-500/15 dark:hover:bg-white/5 rounded-md transition-colors cursor-pointer"
                               >
                                 <Edit2 size={16} />
                               </button>
@@ -2201,8 +2203,8 @@ export default function PickupExecutivesPage() {
                                 title={pe.is_active ? 'Deactivate' : 'Activate'}
                                 className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                                   pe.is_active
-                                    ? 'text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-                                    : 'text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
+                                    ? 'text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15'
+                                    : 'text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:bg-emerald-500/15'
                                 }`}
                               >
                                 {pe.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}

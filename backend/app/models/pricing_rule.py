@@ -2,25 +2,32 @@
 Pricing configuration and country rate overrides models.
 Allows superadmin/finance to dynamically adjust fuel surcharges, GST %, courier multipliers,
 and per-country per-kg base rates without redeploying code.
+
+Multi-tenant: PricingConfig and CountryRateOverride are now tenant-scoped.
+tenant_id=NULL acts as the platform-wide default, which tenant rows override.
 """
 import datetime
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, UniqueConstraint
 from app.base_class import Base
 
 
 class PricingConfig(Base):
-    """Single-row table holding every tunable pricing input.
+    """Per-tenant pricing configuration. tenant_id=NULL is the platform default.
 
-    The spec requires "Protected Price must be configurable", and the
-    deliverables checklist lists the volumetric divisor and the mismatch
-    threshold as questions still open with the client. Everything here is
-    therefore a stored value rather than a Python constant, so the numbers can
-    change without a redeploy once the client confirms them.
+    Each tenant can have its own row. The pricing service fetches the tenant's
+    own row first; if absent it falls back to the NULL-tenant platform default.
+    This lets tenants customise their own GST %, fuel surcharge, margins etc.
+    without affecting any other tenant.
     """
 
     __tablename__ = "pricing_configs"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", name="uq_pricing_configs_tenant_id"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
+    # NULL = platform-wide default; an integer FK targets a tenant row.
+    tenant_id = Column(Integer, nullable=True, index=True, default=None)
 
     # --- Tax -------------------------------------------------------------
     gst_percentage = Column(Float, default=18.0)
@@ -76,14 +83,26 @@ class PricingConfig(Base):
     ups_multiplier = Column(Float, default=0.95)
     aramex_multiplier = Column(Float, default=0.88)
 
+    # --- 3PL Carrier Routing & Assignment Policy ---
+    # "auto" -> auto-assign lowest cost vendor for chosen service tier upon booking
+    # "manual" -> keep vendor assignment pending for admin review with recommended lowest-cost vendor
+    carrier_assignment_mode = Column(String, default="auto", nullable=True)
+
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
 
 class CountryRateOverride(Base):
+    """Per-tenant, per-country rate override. tenant_id=NULL = platform default."""
+
     __tablename__ = "country_rate_overrides"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "country_name", name="uq_country_rate_overrides_tenant_country"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    country_name = Column(String, unique=True, index=True, nullable=False)
+    # NULL = platform-wide override visible to all tenants that have no own row.
+    tenant_id = Column(Integer, nullable=True, index=True, default=None)
+    country_name = Column(String, index=True, nullable=False)
     per_kg_rate = Column(Float, nullable=False)
     documents_base_rate = Column(Float, default=850.0)
     estimated_days = Column(String, default="3-5 Business Days")
@@ -98,7 +117,10 @@ class CustomerPricingRule(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     customer_id = Column(Integer, index=True, nullable=False)
-    
+    # Tenant the customer belongs to — ensures a rule cannot be matched
+    # cross-tenant even if customer IDs overlap across tenants in future.
+    tenant_id = Column(Integer, nullable=True, index=True, default=None)
+
     # Optional boundaries for the rule
     partner_code = Column(String(50), nullable=True, index=True)
     zone = Column(String(30), nullable=True)

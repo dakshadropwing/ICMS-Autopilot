@@ -298,8 +298,6 @@ export default function InvoiceEditorPage() {
 
     if (Number(invoice.grand_total) <= 0) {
       errs.push('Invoice Grand Total must be greater than 0');
-    } else if (Number(invoice.grand_total) > MAX_PERFORMA_INVOICE_VALUE) {
-      errs.push(`Declared goods value (₹${Number(invoice.grand_total).toLocaleString('en-IN')}) exceeds the ₹${MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service Performa Invoice limit`);
     }
     return errs;
   };
@@ -411,20 +409,20 @@ export default function InvoiceEditorPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center text-gray-500 gap-4">
+      <div className="crm-smooth min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 flex flex-col items-center justify-center text-gray-500 dark:text-slate-400 gap-4">
         <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={32} />
-        <p className="text-xs font-semibold tracking-wide text-gray-600">Loading Performa Invoice Editor...</p>
+        <p className="text-xs font-semibold tracking-wide text-gray-600 dark:text-slate-400">Loading Performa Invoice Editor...</p>
       </div>
     );
   }
 
   if (error || !invoice) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8 flex flex-col items-center justify-center">
-        <div className="bg-white border border-gray-200 rounded-2xl p-8 max-w-lg w-full text-center space-y-4 shadow-sm">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 p-8 flex flex-col items-center justify-center">
+        <div className="bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-2xl p-8 max-w-lg w-full text-center space-y-4 shadow-sm">
           <AlertCircle className="mx-auto text-rose-500" size={44} />
-          <h2 className="text-lg font-bold text-gray-900">Invoice Not Found</h2>
-          <p className="text-xs text-gray-500">{error || 'Could not locate invoice for this ID.'}</p>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Invoice Not Found</h2>
+          <p className="text-xs text-gray-500 dark:text-slate-400">{error || 'Could not locate invoice for this ID.'}</p>
           <div className="pt-3 flex justify-center gap-3">
             <Link href="/invoices" className="btn-outline text-xs">
               <ArrowLeft size={14} /> Back to Invoices
@@ -442,16 +440,16 @@ export default function InvoiceEditorPage() {
   const isDraft = !isConfirmed;
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 pb-20">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-900 dark:text-white pb-20">
       {/* Toast Notification */}
       {toastMessage && (
         <div 
           className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-lg border flex items-center gap-3 text-xs font-bold transition-all transform animate-in fade-in slide-in-from-bottom-5 ${
             toastMessage.type === 'success' 
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-300' 
+              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300' 
               : toastMessage.type === 'error'
-              ? 'bg-rose-50 text-rose-900 border-rose-300'
-              : 'bg-blue-50 text-blue-900 border-blue-300'
+              ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-900 border-rose-300'
+              : 'bg-blue-50 dark:bg-blue-500/15 text-blue-900 border-blue-300'
           }`}
         >
           {toastMessage.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />}
@@ -462,11 +460,11 @@ export default function InvoiceEditorPage() {
       )}
 
       {/* Top Banner / Navigation Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+      <header className="sticky top-0 z-40 bg-[var(--bg-card)] border-b border-gray-200 dark:border-white/10 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <Link
             href="/invoices"
-            className="p-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-600 hover:text-gray-900 transition-colors flex items-center gap-1.5 text-xs font-bold"
+            className="p-2 rounded-xl border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400 hover:text-gray-900 transition-colors flex items-center gap-1.5 text-xs font-bold"
           >
             <ArrowLeft size={15} />
             <span>Invoices</span>
@@ -474,20 +472,20 @@ export default function InvoiceEditorPage() {
 
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="text-base font-black text-gray-900">Performa Invoice</span>
+              <span className="text-base font-black text-gray-900 dark:text-white">Performa Invoice</span>
               <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">#{invoice.invoice_number}</span>
               <span 
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   isConfirmed 
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                    ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-300' 
+                    : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 border border-amber-300'
                 }`}
               >
                 {isConfirmed ? <Lock size={12} /> : <Clock size={12} />}
                 {isConfirmed ? 'Confirmed & Locked' : 'Draft — Needs Review'}
               </span>
             </div>
-            <p className="text-xs text-gray-500 font-mono">
+            <p className="text-xs text-gray-500 dark:text-slate-400 font-mono">
               Booking Ref: {invoice.booking_number} {invoice.awb_number ? `• AWB: ${invoice.awb_number}` : ''}
             </p>
           </div>
@@ -497,7 +495,7 @@ export default function InvoiceEditorPage() {
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Autosave Pill */}
           {isDraft && (
-            <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium text-gray-600">
+            <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
               {saveStatus === 'saved' && (
                 <>
                   <Check size={13} className="text-emerald-600" />
@@ -531,7 +529,7 @@ export default function InvoiceEditorPage() {
               type="button"
               onClick={handleReopen}
               disabled={reopening}
-              className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {reopening ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
               Reopen for Edit
@@ -555,13 +553,13 @@ export default function InvoiceEditorPage() {
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={isDraft || downloadingPdf}
+            disabled={downloadingPdf}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
               isConfirmed
-                ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
-                : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed opacity-50'
+                ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 shadow-xs'
             }`}
-            title={isDraft ? 'Performa Invoice must be confirmed by admin to download PDF' : 'Download official Proforma Invoice PDF'}
+            title={isDraft ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
           >
             {downloadingPdf ? <RefreshCw size={13} className="animate-spin" /> : <Printer size={13} />}
             Download PDF
@@ -573,7 +571,7 @@ export default function InvoiceEditorPage() {
       <main className="max-w-6xl mx-auto mt-6 px-4 sm:px-6 space-y-6">
         {/* Dual Valuation Info Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-emerald-50/90 border border-emerald-300 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+          <div className="bg-emerald-50/90 dark:bg-emerald-500/20 border border-emerald-300 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 block">Customer Product Value</span>
               <p className="text-xs text-emerald-800 font-medium mt-0.5">Itemized goods valuation for customs performa declaration</p>
@@ -585,13 +583,13 @@ export default function InvoiceEditorPage() {
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 block">Courier Bill Amount</span>
-              <p className="text-xs text-slate-600 font-medium mt-0.5">Shipping charges & tariffs billed for express booking</p>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)] block">Courier Bill Amount</span>
+              <p className="text-xs text-[var(--text-secondary)] font-medium mt-0.5">Shipping charges & tariffs billed for express booking</p>
             </div>
             <div className="text-right">
-              <span className="font-mono text-xl font-black text-slate-900">
+              <span className="font-mono text-xl font-black text-[var(--text-primary)]">
                 {invoice.bill_amount != null || invoice.courier_total_price != null ? `₹${Number(invoice.bill_amount ?? invoice.courier_total_price).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
               </span>
             </div>
@@ -600,7 +598,7 @@ export default function InvoiceEditorPage() {
 
         {/* Validation errors banner */}
         {validationErrors.length > 0 && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+          <div className="p-4 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
             <div className="font-bold flex items-center gap-1.5 text-rose-900">
               <AlertTriangle size={15} /> Validation Required Before Confirmation:
             </div>
@@ -615,111 +613,111 @@ export default function InvoiceEditorPage() {
         {/* Shipper & Consignee Row */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Shipper Box */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+          <div className="bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-2xl p-5 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-2">
               <span className="text-xs font-extrabold text-[var(--brand-hover)] uppercase tracking-wider flex items-center gap-1.5">
                 <User size={14} /> Shipper / Exporter
               </span>
-              <span className="text-[10px] text-gray-400 font-bold">Origin (India)</span>
+              <span className="text-[10px] text-gray-400 dark:text-slate-500 font-bold">Origin (India)</span>
             </div>
 
             <div className="space-y-2.5 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Shipper Name *</label>
+                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Shipper Name *</label>
                 {isConfirmed ? (
-                  <div className="font-bold text-gray-900">{invoice.shipper_name || '—'}</div>
+                  <div className="font-bold text-gray-900 dark:text-white">{invoice.shipper_name || '—'}</div>
                 ) : (
                   <input
                     type="text"
                     value={invoice.shipper_name || ''}
                     onChange={e => handleFieldChange('shipper_name', e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
+                    className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                   />
                 )}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Street Address *</label>
+                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Street Address *</label>
                 {isConfirmed ? (
-                  <div className="text-gray-700 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
+                  <div className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
                 ) : (
                   <textarea
                     rows={2}
                     value={invoice.shipper_address || ''}
                     onChange={e => handleFieldChange('shipper_address', e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
+                    className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
                   />
                 )}
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">City</label>
                   {isConfirmed ? (
-                    <div className="text-gray-700">{invoice.shipper_city || '—'}</div>
+                    <div className="text-gray-700 dark:text-slate-300">{invoice.shipper_city || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.shipper_city || ''}
                       onChange={e => handleFieldChange('shipper_city', e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">State</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">State</label>
                   {isConfirmed ? (
-                    <div className="text-gray-700">{invoice.shipper_state || '—'}</div>
+                    <div className="text-gray-700 dark:text-slate-300">{invoice.shipper_state || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.shipper_state || ''}
                       onChange={e => handleFieldChange('shipper_state', e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Pincode</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Pincode</label>
                   {isConfirmed ? (
-                    <div className="text-gray-700 font-mono">{invoice.shipper_pincode || '—'}</div>
+                    <div className="text-gray-700 dark:text-slate-300 font-mono">{invoice.shipper_pincode || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.shipper_pincode || ''}
                       onChange={e => handleFieldChange('shipper_pincode', e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                     />
                   )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
+              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-white/10">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">PAN / Aadhaar</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">PAN / Aadhaar</label>
                   {isConfirmed ? (
-                    <div className="font-mono text-gray-800">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
+                    <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.shipper_pan || invoice.shipper_aadhaar || ''}
                       onChange={e => handleFieldChange('shipper_pan', e.target.value)}
                       placeholder="PAN/Aadhaar"
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">GSTIN / IEC</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">GSTIN / IEC</label>
                   {isConfirmed ? (
-                    <div className="font-mono text-gray-800">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
+                    <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.shipper_gstin || invoice.shipper_iec || ''}
                       onChange={e => handleFieldChange('shipper_gstin', e.target.value)}
                       placeholder="GSTIN/IEC"
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
                     />
                   )}
                 </div>
@@ -728,96 +726,96 @@ export default function InvoiceEditorPage() {
           </div>
 
           {/* Consignee Box */}
-          <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+          <div className="bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-2xl p-5 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-2">
               <span className="text-xs font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
                 <Building2 size={14} /> Consignee / Receiver
               </span>
-              <span className="text-[10px] text-gray-400 font-bold">Dest: {invoice.destination_country || 'International'}</span>
+              <span className="text-[10px] text-gray-400 dark:text-slate-500 font-bold">Dest: {invoice.destination_country || 'International'}</span>
             </div>
 
             <div className="space-y-2.5 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Consignee Name *</label>
+                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Consignee Name *</label>
                 {isConfirmed ? (
-                  <div className="font-bold text-gray-900">{invoice.consignee_name || '—'}</div>
+                  <div className="font-bold text-gray-900 dark:text-white">{invoice.consignee_name || '—'}</div>
                 ) : (
                   <input
                     type="text"
                     value={invoice.consignee_name || ''}
                     onChange={e => handleFieldChange('consignee_name', e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
                   />
                 )}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Delivery Address *</label>
+                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Delivery Address *</label>
                 {isConfirmed ? (
-                  <div className="text-gray-700 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
+                  <div className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
                 ) : (
                   <textarea
                     rows={2}
                     value={invoice.consignee_address || ''}
                     onChange={e => handleFieldChange('consignee_address', e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
+                    className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
                   />
                 )}
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">City</label>
                   {isConfirmed ? (
-                    <div className="text-gray-700">{invoice.consignee_city || '—'}</div>
+                    <div className="text-gray-700 dark:text-slate-300">{invoice.consignee_city || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.consignee_city || ''}
                       onChange={e => handleFieldChange('consignee_city', e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Country</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Country</label>
                   {isConfirmed ? (
-                    <div className="text-gray-900 font-bold">{invoice.consignee_country || '—'}</div>
+                    <div className="text-gray-900 dark:text-white font-bold">{invoice.consignee_country || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.consignee_country || ''}
                       onChange={e => handleFieldChange('consignee_country', e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-bold outline-none"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Postal Code</label>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Postal Code</label>
                   {isConfirmed ? (
-                    <div className="text-gray-700 font-mono">{invoice.consignee_pincode || '—'}</div>
+                    <div className="text-gray-700 dark:text-slate-300 font-mono">{invoice.consignee_pincode || '—'}</div>
                   ) : (
                     <input
                       type="text"
                       value={invoice.consignee_pincode || ''}
                       onChange={e => handleFieldChange('consignee_pincode', e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                      className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                     />
                   )}
                 </div>
               </div>
 
-              <div className="pt-1 border-t border-gray-100">
-                <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Consignee Tax ID / VAT / Passport</label>
+              <div className="pt-1 border-t border-gray-100 dark:border-white/10">
+                <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Consignee Tax ID / VAT / Passport</label>
                 {isConfirmed ? (
-                  <div className="font-mono text-gray-800">{invoice.consignee_tax_id || '—'}</div>
+                  <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.consignee_tax_id || '—'}</div>
                 ) : (
                   <input
                     type="text"
                     value={invoice.consignee_tax_id || ''}
                     onChange={e => handleFieldChange('consignee_tax_id', e.target.value)}
                     placeholder="VAT/Tax ID"
-                    className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                    className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                   />
                 )}
               </div>
@@ -828,23 +826,23 @@ export default function InvoiceEditorPage() {
         {/* Goods Items Table */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+            <h4 className="text-xs font-extrabold text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
               <Coins size={14} className="text-amber-600" /> Itemized Goods & Valuation
             </h4>
             {isDraft && (
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus size={13} /> Add Item Row
               </button>
             )}
           </div>
 
-          <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white shadow-xs">
+          <div className="overflow-x-auto border border-gray-200 dark:border-white/10 rounded-xl bg-[var(--bg-card)] shadow-xs">
             <table className="w-full text-xs text-left">
-              <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200">
+              <thead className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
                 <tr>
                   <th className="p-2.5 w-10 text-center">#</th>
                   <th className="p-2.5 min-w-[220px]">Description</th>
@@ -856,68 +854,68 @@ export default function InvoiceEditorPage() {
                   {isDraft && <th className="p-2.5 w-10 text-center"></th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                 {(invoice?.items_json || []).map((it, idx) => {
                   const itemQty = Number(it.quantity ?? (it as any).qty ?? 1);
                   const itemUnitVal = Number(it.unit_value ?? 0);
                   const lineTotal = itemQty * itemUnitVal;
                   return (
-                    <tr key={idx} className="hover:bg-gray-50/60">
-                      <td className="p-2.5 text-center text-gray-400 font-mono">{idx + 1}</td>
+                    <tr key={idx} className="hover:bg-gray-50/60 dark:bg-gray-500/15 dark:bg-white/5">
+                      <td className="p-2.5 text-center text-gray-400 dark:text-slate-500 font-mono">{idx + 1}</td>
                       <td className="p-2.5">
                         {isConfirmed ? (
-                          <span className="font-semibold text-gray-800">{it.description}</span>
+                          <span className="font-semibold text-gray-800 dark:text-slate-200">{it.description}</span>
                         ) : (
                           <input
                             type="text"
                             value={it.description || ''}
                             onChange={e => handleItemChange(idx, 'description', e.target.value)}
                             placeholder="Enter item description"
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs outline-none"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs outline-none"
                           />
                         )}
                       </td>
                       <td className="p-2.5">
                         {isConfirmed ? (
-                          <span className="font-mono text-gray-700">{it.hsn_code || '—'}</span>
+                          <span className="font-mono text-gray-700 dark:text-slate-300">{it.hsn_code || '—'}</span>
                         ) : (
                           <input
                             type="text"
                             value={it.hsn_code || ''}
                             onChange={e => handleItemChange(idx, 'hsn_code', e.target.value)}
                             placeholder="Optional"
-                            className="w-full border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 font-mono text-xs outline-none"
                           />
                         )}
                       </td>
                       <td className="p-2.5 text-center">
                         {isConfirmed ? (
-                          <span className="font-mono font-bold text-gray-800">{itemQty}</span>
+                          <span className="font-mono font-bold text-gray-800 dark:text-slate-200">{itemQty}</span>
                         ) : (
                           <input
                             type="number"
                             min="1"
                             value={it.quantity ?? (it as any).qty ?? ''}
                             onChange={e => handleItemChange(idx, 'quantity', Number(e.target.value))}
-                            className="w-full text-center border border-gray-200 rounded px-1 py-1 font-mono text-xs outline-none"
+                            className="w-full text-center border border-gray-200 dark:border-white/10 rounded px-1 py-1 font-mono text-xs outline-none"
                           />
                         )}
                       </td>
                       <td className="p-2.5">
                         {isConfirmed ? (
-                          <span className="text-gray-700 uppercase">{it.unit || 'NOS'}</span>
+                          <span className="text-gray-700 dark:text-slate-300 uppercase">{it.unit || 'NOS'}</span>
                         ) : (
                           <input
                             type="text"
                             value={it.unit || 'NOS'}
                             onChange={e => handleItemChange(idx, 'unit', e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs uppercase outline-none"
+                            className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs uppercase outline-none"
                           />
                         )}
                       </td>
                       <td className="p-2.5 text-right">
                         {isConfirmed ? (
-                          <span className="font-mono text-gray-800">₹{itemUnitVal.toLocaleString()}</span>
+                          <span className="font-mono text-gray-800 dark:text-slate-200">₹{itemUnitVal.toLocaleString()}</span>
                         ) : (
                           <input
                             type="number"
@@ -925,7 +923,7 @@ export default function InvoiceEditorPage() {
                             step="10"
                             value={it.unit_value || ''}
                             onChange={e => handleItemChange(idx, 'unit_value', Number(e.target.value))}
-                            className="w-full text-right border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                            className="w-full text-right border border-gray-200 dark:border-white/10 rounded px-2 py-1 font-mono text-xs outline-none"
                           />
                         )}
                       </td>
@@ -938,7 +936,7 @@ export default function InvoiceEditorPage() {
                             <button
                               type="button"
                               onClick={() => handleRemoveItem(idx)}
-                              className="text-gray-400 hover:text-rose-600 p-1"
+                              className="text-gray-400 dark:text-slate-500 hover:text-rose-600 p-1"
                               title="Delete row"
                             >
                               <Trash2 size={13} />
@@ -954,37 +952,31 @@ export default function InvoiceEditorPage() {
           </div>
 
           {/* Summary Bar */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white border border-gray-200 p-4 rounded-xl shadow-xs">
-            <div className="text-xs text-gray-600">
-              <span className="font-bold text-gray-700 block">Amount in Words:</span>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 p-4 rounded-xl shadow-xs">
+            <div className="text-xs text-gray-600 dark:text-slate-400">
+              <span className="font-bold text-gray-700 dark:text-slate-300 block">Amount in Words:</span>
               <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
             </div>
             <div className="text-xs text-right space-y-1 w-full sm:w-auto">
-              <div className="text-gray-500">Declared Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
-              <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-                Customer Product Value: <span className={`font-mono text-base ${Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE ? 'text-rose-700' : 'text-emerald-700'}`}>₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <div className="text-gray-500 dark:text-slate-400">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
+              <div className="text-sm font-extrabold text-gray-900 dark:text-white pt-1 border-t border-gray-200 dark:border-white/10">
+                Total Shipping Charges: <span className="font-mono text-base text-emerald-700">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
-              {Number(invoice.grand_total || 0) > MAX_PERFORMA_INVOICE_VALUE && (
-                <div className="text-[11px] font-bold text-rose-700 flex items-center justify-end gap-1">
-                  <AlertCircle size={12} />
-                  Exceeds ₹{MAX_PERFORMA_INVOICE_VALUE.toLocaleString('en-IN')} self-service limit
-                </div>
-              )}
             </div>
           </div>
         </div>
 
         {/* Customs Declaration Block */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-1.5 shadow-xs">
-          <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block">Customs Declaration Statement</label>
+        <div className="bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-xl p-4 space-y-1.5 shadow-xs">
+          <label className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider block">Customs Declaration Statement</label>
           {isConfirmed ? (
-            <p className="text-xs text-gray-600 leading-relaxed italic">{invoice.declaration_text}</p>
+            <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed italic">{invoice.declaration_text}</p>
           ) : (
             <textarea
               rows={2}
               value={invoice.declaration_text || ''}
               onChange={e => handleFieldChange('declaration_text', e.target.value)}
-              className="w-full border border-gray-200 rounded-lg p-2 text-xs text-gray-800 outline-none leading-relaxed resize-none"
+              className="w-full border border-gray-200 dark:border-white/10 rounded-lg p-2 text-xs text-gray-800 dark:text-slate-200 outline-none leading-relaxed resize-none"
             />
           )}
         </div>

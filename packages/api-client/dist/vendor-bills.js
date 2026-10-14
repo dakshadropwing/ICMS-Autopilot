@@ -1,4 +1,4 @@
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
 export const vendorBillsApi = {
     /**
      * List vendor bills with filters & pagination
@@ -76,9 +76,7 @@ export const vendorBillsApi = {
         const formData = new FormData();
         formData.append('file', file);
         const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
-        const baseUrl = typeof window !== 'undefined' && window.__API_BASE_URL__
-            ? window.__API_BASE_URL__
-            : 'http://localhost:8000';
+        const baseUrl = getApiBaseUrl();
         const headers = {};
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
@@ -93,6 +91,29 @@ export const vendorBillsApi = {
             throw new Error(err.detail || 'Failed to upload document');
         }
         return res.json();
+    },
+    /**
+     * Sync vendor bill directly from carrier integration
+     */
+    syncFromCarrier: (carrier_code, days = 7) => {
+        return request(`/api/vendor-bills/sync-from-carrier?carrier_code=${encodeURIComponent(carrier_code)}&days=${days}`, {
+            method: 'POST',
+        });
+    },
+    /**
+     * Generate vendor bill directly from a linehaul dispatch manifest
+     */
+    generateFromManifest: (payload) => {
+        return request('/api/vendor-bills/generate-from-manifest', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        });
+    },
+    /**
+     * Get constituent AWBs for a vendor bill
+     */
+    getBillAwbs: (billId) => {
+        return request(`/api/vendor-bills/${billId}/awbs`);
     },
 };
 //# sourceMappingURL=vendor-bills.js.map

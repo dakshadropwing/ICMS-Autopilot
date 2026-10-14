@@ -5,7 +5,8 @@ import { incentivesApi, StaffIncentiveSummary } from '@/lib/api';
 import {
   Award, CheckCircle2, Clock, TrendingUp, Loader2, RefreshCw,
 } from 'lucide-react';
-import { Button } from '@uniex/shared-ui';
+import PageIntro from '../components/PageIntro';
+import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
 const STATUS_LABELS: Record<string, string> = {
   accrued: 'Accrued',
@@ -17,14 +18,14 @@ function getStatusBadge(status: string) {
   const s = (status || '').toLowerCase();
   if (s === 'paid') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
-        <CheckCircle2 size={11} /> PAID
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+        <CheckCircle2 size={11} /> Paid
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-      <Clock size={11} /> {(STATUS_LABELS[s] || status || '').toUpperCase()}
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
+      <Clock size={11} /> {STATUS_LABELS[s] || status || 'Pending'}
     </span>
   );
 }
@@ -57,87 +58,81 @@ export default function MyIncentivesPage() {
   const items = summary?.items || [];
 
   return (
-    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
-            My Incentives
-          </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
-            Pickup, delivery, and performance bonuses you&apos;ve earned. Finance settles payouts on their own schedule.
-            {summary && ` ${summary.total_incentives_count} records.`}
-          </p>
-        </div>
-        <Button variant="outline" className="btn-compact" onClick={() => loadData(true)} disabled={refreshing}>
-          <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'animate-spin' : ''} />
-          Refresh
-        </Button>
-      </header>
+    <div className="crm-smooth max-w-[1200px] mx-auto flex flex-col gap-6 pb-16">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <PageIntro
+          icon={Award}
+          title="My Incentives"
+          description="Pickup, delivery, and performance bonuses you've earned. Finance settles payouts on their own schedule."
+          stat={summary ? `${summary.total_incentives_count} records` : undefined}
+        />
+        <button
+          type="button"
+          onClick={() => loadData(true)}
+          disabled={refreshing}
+          className="premium-bezel p-2.5 text-[var(--text-secondary)] hover:text-emerald-700 hover:bg-[var(--bg-surface)] transition-all cursor-pointer shrink-0"
+          title="Refresh"
+        >
+          <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+        </button>
+      </div>
 
       {error && (
-        <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 text-xs font-semibold">{error}</div>
+        <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-400 text-xs font-semibold">{error}</div>
       )}
 
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-          <div className="stat-card stat-card--indigo">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl"><TrendingUp size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Accrued</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_accrued.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Earned, not yet settled</p>
-          </div>
-
-          <div className="stat-card stat-card--amber">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Clock size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pending</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_pending.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Awaiting finance approval</p>
-          </div>
-
-          <div className="stat-card stat-card--emerald">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Paid</p>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{summary.total_paid.toLocaleString('en-IN')}</h3>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{summary.total_pickups} pickups · {summary.total_deliveries} deliveries</p>
-          </div>
+        <div className="@container">
+          <ul className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+            {[
+              { label: 'Total Accrued', value: `₹${summary.total_accrued.toLocaleString('en-IN')}`, note: 'Earned, not yet settled', icon: TrendingUp, tone: 'indigo' as Tone },
+              { label: 'Pending', value: `₹${summary.total_pending.toLocaleString('en-IN')}`, note: 'Awaiting finance approval', icon: Clock, tone: 'amber' as Tone },
+              { label: 'Total Paid', value: `₹${summary.total_paid.toLocaleString('en-IN')}`, note: `${summary.total_pickups} pickups · ${summary.total_deliveries} deliveries`, icon: CheckCircle2, tone: 'brand' as Tone },
+            ].map((kpi) => (
+              <li key={kpi.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {kpi.label}
+                    </span>
+                    <IconChip icon={kpi.icon} tone={kpi.tone} />
+                  </span>
+                  <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {kpi.value}
+                  </span>
+                  <span className="mt-1 text-xs text-[var(--text-muted)] font-medium">
+                    {kpi.note}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       <div className="premium-bezel overflow-hidden">
-        <div className="p-4 border-b border-slate-100 dark:border-white/10">
-          <h4 className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">Incentive History</h4>
+        <div className="p-4 border-b border-[var(--border-soft)]">
+          <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">Incentive History</h4>
         </div>
 
         {loading ? (
-          <div className="p-16 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 space-y-3">
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
             <Loader2 size={32} className="animate-spin text-emerald-600" />
             <p className="text-xs font-bold">Loading your incentives...</p>
           </div>
         ) : items.length === 0 ? (
           <div className="p-16 text-center space-y-3">
-            <div className="w-14 h-14 bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 rounded-2xl flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 bg-[var(--bg-surface-hover)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto">
               <Award size={28} />
             </div>
-            <h4 className="text-sm font-black text-slate-800 dark:text-white">No Incentives Yet</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">Complete pickups and deliveries to start earning incentives.</p>
+            <h4 className="text-sm font-black text-[var(--text-primary)]">No Incentives Yet</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">Complete pickups and deliveries to start earning incentives.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-[var(--bg-surface)] border-b-2 border-[var(--border-default)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-xs">
                   <th className="py-3 px-4">Booking #</th>
                   <th className="py-3 px-4">Event</th>
                   <th className="py-3 px-4 text-right">Amount</th>
@@ -145,14 +140,14 @@ export default function MyIncentivesPage() {
                   <th className="py-3 px-4">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
+              <tbody className="divide-y divide-[var(--border-soft)] text-[var(--text-secondary)] font-medium">
                 {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={item.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-[11px]">{item.booking_number || '—'}</td>
-                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{(item.event_type || '').replace(/_/g, ' ')}</td>
-                    <td className="py-3.5 px-4 text-right font-black text-slate-900 dark:text-white">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)]">{(item.event_type || '').replace(/_/g, ' ')}</td>
+                    <td className="py-3.5 px-4 text-right font-black text-[var(--text-primary)]">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                     <td className="py-3.5 px-4 text-center">{getStatusBadge(item.status)}</td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 text-[11px]">{item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : '—'}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-muted)] text-[11px]">{item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : '—'}</td>
                   </tr>
                 ))}
               </tbody>

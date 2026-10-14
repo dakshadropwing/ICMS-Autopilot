@@ -890,7 +890,7 @@ function KYCSection() {
               );
             }
 
-            if (statusInfo?.all_approved && activeRejectedDocs.length === 0) {
+            if (statusInfo?.all_approved && docs.length > 0 && activeRejectedDocs.length === 0) {
               return (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3 text-emerald-800">
                   <CheckCircle size={20} className="shrink-0 text-emerald-700" />
@@ -1830,9 +1830,8 @@ export default function DashboardPage() {
       router.replace('/login');
       return;
     }
-    if (!loading && isLoggedIn && user?.role && ['superadmin', 'admin', 'operations', 'finance', 'crm'].includes(user.role)) {
-      router.replace('/admin');
-    }
+    // Admin-role users who land here are on the wrong portal — don't redirect
+    // to /admin (that path doesn't exist on the customer portal and causes 404).
   }, [loading, isLoggedIn, user, router]);
 
   const loadShipments = useCallback(() => {
@@ -1874,6 +1873,38 @@ export default function DashboardPage() {
   }
 
   if (!isLoggedIn) return null;
+
+  if (user?.role && ['superadmin', 'admin', 'operations', 'finance', 'crm'].includes(user.role)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface px-4">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-8 max-w-md w-full text-center">
+          <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+            <span className="text-2xl">🔒</span>
+          </div>
+          <h2 className="text-lg font-semibold text-slate-900 mb-2">Admin Account Detected</h2>
+          <p className="text-sm text-slate-500 mb-5">
+            You&apos;re signed in as <strong>{user.role}</strong>. This is the customer portal.
+            Please use the Admin Portal to manage shipments and operations.
+          </p>
+          <a
+            href="http://localhost:3001"
+            className="inline-block bg-brand text-white font-semibold text-sm px-6 py-2.5 rounded-xl hover:opacity-90 transition"
+          >
+            Go to Admin Portal
+          </a>
+          <p className="mt-4 text-xs text-slate-400">
+            Not the right account?{' '}
+            <button
+              onClick={() => { localStorage.clear(); window.location.href = '/login'; }}
+              className="text-brand underline cursor-pointer"
+            >
+              Sign out
+            </button>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const firstName = user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there';
   const activeShipments = shipments.filter(s => ACTIVE_STATUSES.includes(s.status));
@@ -2061,16 +2092,16 @@ export default function DashboardPage() {
                 <motion.div variants={staggerItem}>
                   <Link
                     href="/book"
-                    className="group flex flex-col h-full bg-[var(--ink-deep)] hover:bg-brand text-white rounded-3xl p-6 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
+                    className="group flex flex-col h-full bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200"
                   >
-                    <div className="w-11 h-11 bg-white/10 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-white/15 transition-colors">
-                      <Send size={20} strokeWidth={2} />
+                    <div className="w-11 h-11 bg-brand-light rounded-2xl flex items-center justify-center mb-4 group-hover:bg-brand/10 transition-colors">
+                      <Send size={20} className="text-brand" strokeWidth={2} />
                     </div>
-                    <p className="font-medium text-xl mb-1 leading-tight">Send a package</p>
-                    <p className="text-white/70 text-sm font-normal leading-snug">
+                    <p className="font-medium text-xl text-ink mb-1 leading-tight">Send a package</p>
+                    <p className="text-ink-soft text-sm font-normal leading-snug">
                       Get an instant quote, book worldwide pickup, and download air waybill.
                     </p>
-                    <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-white/80 group-hover:text-white transition-colors">
+                    <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-brand group-hover:text-brand-dark transition-colors">
                       Get started <ArrowRight size={14} strokeWidth={2.5} />
                     </div>
                   </Link>
@@ -2390,14 +2421,14 @@ export default function DashboardPage() {
             </a>
 
             <Link
-              href="/help"
+              href="/faq"
               className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center cursor-pointer"
-              aria-label="Help centre"
+              aria-label="FAQ & Guides"
             >
               <div className="w-10 h-10 bg-[var(--brand-light)] rounded-xl flex items-center justify-center group-hover:bg-[var(--brand-primary)] transition-colors">
                 <HelpCircle size={18} className="text-[var(--brand-dark)] group-hover:text-white transition-colors" strokeWidth={2} />
               </div>
-              <span className="text-xs font-medium text-ink group-hover:text-brand transition-colors">Help centre</span>
+              <span className="text-xs font-medium text-ink group-hover:text-brand transition-colors">FAQ &amp; Guides</span>
             </Link>
           </div>
 

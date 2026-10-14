@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
+import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -10,10 +10,21 @@ export declare const superadminApi: {
         tenant_id: number;
         slug: string;
         subscription_ends_at?: string;
+        provisioning_status?: string;
+    }>;
+    getTenantProvisioning: (tenantId: number) => Promise<TenantProvisioningOut>;
+    retryTenantProvisioning: (tenantId: number) => Promise<{
+        success: boolean;
+        tenant_id: number;
+        provisioning_status: string;
+        provisioning_error?: string | null;
     }>;
     getTenant: (id: number) => Promise<TenantInfo>;
     updateTenant: (id: number, data: Partial<TenantInfo>) => Promise<{
         success: boolean;
+        tenant_id: number;
+        company_name: string;
+        status: string;
     }>;
     updateTenantStatus: (id: number, status: string) => Promise<{
         success: boolean;
@@ -22,6 +33,8 @@ export declare const superadminApi: {
         ok: boolean;
         message?: string;
     }>;
+    revokeTenantSessions: (id: number) => Promise<SessionRevocationResult>;
+    exportTenantData: (id: number) => Promise<TenantExportBundle>;
     listFeatures: (tenantId: number) => Promise<{
         id: number;
         feature_key: string;
@@ -143,7 +156,7 @@ export declare const superadminApi: {
         temp_password?: string;
         message: string;
     }>;
-    updateTenantUser: (tenantId: number, userId: number, data: Partial<TenantUserInvite>) => Promise<{
+    updateTenantUser: (tenantId: number, userId: number, data: TenantUserUpdate) => Promise<{
         success: boolean;
         user_id: number;
         email: string;
@@ -345,6 +358,15 @@ export interface TenantUsageRow {
 }
 export declare const usageApi: {
     listAll: (month_key?: string) => Promise<TenantUsageRow[]>;
+};
+export declare const systemAnnouncementsApi: {
+    list: () => Promise<SystemAnnouncement[]>;
+    create: (data: AnnouncementCreate) => Promise<SystemAnnouncement>;
+    update: (id: number, data: AnnouncementPatch) => Promise<SystemAnnouncement>;
+    delete: (id: number) => Promise<{
+        status: string;
+        id: number;
+    }>;
 };
 export interface PublicBranding {
     slug: string;

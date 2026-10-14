@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Query, Header, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
@@ -21,6 +21,7 @@ def get_db():
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     token: Optional[str] = Query(default=None),
+    x_api_key: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ) -> User:
     raw_token = None
@@ -28,6 +29,26 @@ def get_current_user(
         raw_token = credentials.credentials
     elif token:
         raw_token = token
+
+    # Check for external developer API Key
+    api_key_str = x_api_key if isinstance(x_api_key, str) else None
+    if not api_key_str and raw_token and isinstance(raw_token, str) and raw_token.startswith("unx_"):
+        api_key_str = raw_token
+    if api_key_str:
+        from app.services.api_key_service import verify_api_key
+        api_key_obj = verify_api_key(api_key_str, db)
+        if not api_key_obj:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired API Key",
+            )
+        user = db.query(User).filter(User.id == api_key_obj.user_id).first()
+        if not user:
+            user = db.query(User).filter(User.tenant_id == api_key_obj.tenant_id, User.role == "admin").first()
+        if not user:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User associated with API key not found")
+        user.tenant_id = api_key_obj.tenant_id
+        return user
 
     if not raw_token:
         raise HTTPException(
@@ -76,11 +97,12 @@ def get_current_user(
 def get_current_user_optional(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     token: Optional[str] = Query(default=None),
+    x_api_key: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Optional user dependency: returns User if valid Bearer token provided, else None."""
     try:
-        return get_current_user(credentials=credentials, token=token, db=db)
+        return get_current_user(credentials=credentials, token=token, x_api_key=x_api_key, db=db)
     except HTTPException:
         return None
 
@@ -97,46 +119,36 @@ def require_role(*roles: str):
 
 
 def get_tenant_id(
-    request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    x_tenant_id: Optional[str] = Header(default=None),
+    x_tenant_slug: Optional[str] = Header(default=None),
 ) -> int:
     """Resolve tenant_id for the authenticated user.
 
-    Superadmins can specify target tenant via X-Tenant-ID or X-Tenant-Slug header,
-    or fall back to their assigned tenant, or the default tenant (1).
-    For all other users, their account tenant_id or validated header tenant is used.
+    Only superadmins may override via X-Tenant-ID (for cross-tenant operations
+    and impersonation). All other roles are strictly scoped to their own
+    tenant_id and cannot supply a header override.
     """
-    if current_user.role == "superadmin":
-        x_tid = request.headers.get("x-tenant-id")
-        if x_tid:
-            try:
-                return int(x_tid)
-            except ValueError:
-                pass
-        x_slug = request.headers.get("x-tenant-slug")
-        if x_slug:
-            from app.models.tenant import Tenant
-            t = db.query(Tenant).filter(Tenant.slug == x_slug).first()
-            if t:
-                return t.id
-        if current_user.tenant_id:
-            return current_user.tenant_id
-        return settings.DEFAULT_TENANT_ID
+    if x_tenant_id and current_user.role == "superadmin":
+        try:
+            return int(x_tenant_id)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="X-Tenant-ID header must be a valid integer.",
+            )
 
-    if not current_user.tenant_id:
-        x_slug = request.headers.get("x-tenant-slug")
-        if x_slug:
-            from app.models.tenant import Tenant
-            t = db.query(Tenant).filter(Tenant.slug == x_slug).first()
-            if t:
-                return t.id
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User account is not associated with a tenant organisation. "
-                   "Contact your administrator.",
-        )
-    return current_user.tenant_id
+    if current_user.tenant_id:
+        return current_user.tenant_id
+
+    if current_user.role == "superadmin":
+        return 1
+
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="User account is not associated with a tenant organisation. "
+               "Contact your administrator.",
+    )
 
 
 def require_tenant_user(current_user: User = Depends(get_current_user)) -> User:

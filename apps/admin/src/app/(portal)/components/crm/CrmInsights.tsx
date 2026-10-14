@@ -23,7 +23,7 @@ import {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="min-w-0" title={hint}>
+    <div className="crm-smooth min-w-0" title={hint}>
       <div className="truncate text-[11px] font-medium text-[var(--text-subtle)]">{label}</div>
       <div className="mt-0.5 truncate text-base font-semibold tabular-nums text-[var(--text-primary)]">{value}</div>
     </div>

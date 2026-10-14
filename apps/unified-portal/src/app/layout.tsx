@@ -10,6 +10,7 @@ import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -61,30 +62,34 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+import { ThemeProvider } from "@/contexts/ThemeContext";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
       <head>
         <meta name="theme-color" content="#1F7A3D" />
       </head>
       <body
-        className="bg-white text-[#171A17] antialiased"
-        style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
+        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-medium text-[16.5px]"
+        style={{ fontFamily: "var(--font-outfit), 'Inter', system-ui, sans-serif" }}
       >
-        <TenantConfigProvider>
-          <FeatureFlagsProvider>
-            <AuthProvider>
-              <ParticleBackground />
-              <ScrollToTop />
-              <NavbarClient />
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
-                {children}
-              </Suspense>
-            </AuthProvider>
-          </FeatureFlagsProvider>
-        </TenantConfigProvider>
+        <ThemeProvider>
+          <TenantConfigProvider>
+            <FeatureFlagsProvider>
+              <AuthProvider>
+                <ParticleBackground />
+                <ScrollToTop />
+                <NavbarClient />
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+                  {children}
+                </Suspense>
+              </AuthProvider>
+            </FeatureFlagsProvider>
+          </TenantConfigProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

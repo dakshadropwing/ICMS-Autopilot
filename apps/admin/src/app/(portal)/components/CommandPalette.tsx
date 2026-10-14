@@ -30,33 +30,33 @@ interface PaletteItem {
 // the sidebar deliberately hides for the signed-in role.
 const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] }[] = [
   { label: 'Overview', href: '/', group: 'Operations', roles: ['operations'] },
-  { label: 'Shipments', href: '/shipments', group: 'Operations', roles: ['operations', 'finance'] },
+  { label: 'Shipments', href: '/shipments', group: 'Operations', roles: ['operations', 'finance', 'hub_manager'] },
+  { label: 'Package Categories', href: '/package-categories', group: 'Operations', roles: ['operations', 'finance', 'hub_manager'] },
   { label: 'New Booking', href: '/booking', group: 'Operations', roles: ['operations'] },
-  { label: 'Pickup Executives', href: '/pickup-executives', group: 'Operations', roles: ['operations'] },
-  { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations', roles: ['operations'] },
-  { label: 'Tracking', href: '/tracking', group: 'Operations', roles: ['operations'] },
+  { label: 'Manifest', href: '/manifest', group: 'Operations', roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
   { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations', roles: ['operations'] },
   { label: 'Field Operations', href: '/delivery', group: 'Operations', roles: ['operations', 'pickup_executive', 'driver'] },
   { label: 'Hubs', href: '/hubs', group: 'Hub Management', roles: ['operations', 'hub_manager'] },
-  { label: 'Pricing & Rates', href: '/pricing', group: 'Finance', roles: ['finance'] },
-  { label: 'Delivery Partners', href: '/delivery-partners', group: 'Operations', roles: ['operations'] },
-  { label: 'Invoices', href: '/invoices', group: 'Finance', roles: ['finance'] },
-  { label: 'Payments', href: '/payments', group: 'Finance', roles: ['finance'] },
-  { label: 'Vendor Bills', href: '/vendor-bills', group: 'Finance', roles: ['finance'] },
-  { label: 'Financial Reports', href: '/reports', group: 'Finance', roles: ['finance'] },
-  { label: 'Incentives', href: '/incentives', group: 'Finance', roles: ['finance'] },
-  { label: 'Wallet Lookup', href: '/wallet', group: 'Finance', roles: ['finance'] },
+  { label: 'Hub Reports', href: '/hub-reports', group: 'Hub Management', roles: ['operations', 'hub_manager'] },
+  { label: 'Pricing Console', href: '/pricing', group: 'Pricing', roles: ['finance', 'hub_manager', 'operations', 'admin', 'superadmin'] },
+  { label: 'Finance Overview', href: '/finance', group: 'Finance', roles: ['finance', 'hub_manager'] },
+  { label: 'Invoices', href: '/invoices', group: 'Finance', roles: ['finance', 'operations', 'hub_manager'] },
+  { label: 'Payments', href: '/payments', group: 'Finance', roles: ['finance', 'hub_manager'] },
+  { label: 'Vendor Bills', href: '/vendor-bills', group: 'Finance', roles: ['finance', 'hub_manager', 'operations'] },
+  { label: 'Incentives', href: '/incentives', group: 'Finance', roles: ['finance', 'hub_manager'] },
+  { label: 'Wallet Lookup', href: '/wallet', group: 'Finance', roles: ['finance', 'hub_manager'] },
   { label: 'Cash Reconciliation', href: '/cash-reconciliation', group: 'Finance', roles: ['operations', 'finance', 'hub_manager'] },
-  { label: 'Sender Addresses', href: '/master/senders', group: 'Master Data', roles: ['operations'] },
-  { label: 'Receiver Addresses', href: '/master/receivers', group: 'Master Data', roles: ['operations'] },
   { label: 'Customers', href: '/customers', group: 'People', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Staff Management', href: '/staff', group: 'People', roles: [] },
   { label: 'KYC Queue', href: '/kyc', group: 'People', roles: ['operations'] },
   { label: 'Blog Articles', href: '/blog', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
+  { label: 'Website CMS', href: '/cms', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
+  { label: 'Media Library', href: '/media', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
   { label: 'Promo Coupons', href: '/coupons', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
   { label: 'Support Helpdesk', href: '/support', group: 'Marketing & Content', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Live Support', href: '/live-support', group: 'Marketing & Content', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Settings', href: '/settings', group: 'Marketing & Content', roles: [] },
+  { label: 'Plan & Billing', href: '/subscription', group: 'Marketing & Content', roles: ['admin', 'superadmin'] },
   { label: 'CRM Dashboard', href: '/crm', group: 'CRM & Sales', roles: ['crm', 'marketing'] },
   { label: 'Leads & Prospects', href: '/crm/leads', group: 'CRM & Sales', roles: ['crm', 'marketing'] },
   { label: 'Pipeline', href: '/crm/pipeline', group: 'CRM & Sales', roles: ['crm', 'marketing'] },
@@ -144,26 +144,26 @@ export default function CommandPalette() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl bg-white"
+        className="w-full max-w-xl overflow-hidden rounded-xl bg-[var(--bg-card)]"
         style={{ boxShadow: 'var(--shadow-elevated)' }}
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
-          {loading ? <Loader2 size={16} className="animate-spin text-gray-400" /> : <Search size={16} className="text-gray-400" />}
+        <div className="flex items-center gap-3 border-b border-gray-100 dark:border-white/10 px-4 py-3">
+          {loading ? <Loader2 size={16} className="animate-spin text-gray-400 dark:text-slate-500" /> : <Search size={16} className="text-gray-400 dark:text-slate-500" />}
           <input
             ref={inputRef}
             value={query}
             onChange={e => { setQuery(e.target.value); setActiveIdx(0); }}
             onKeyDown={onKeyDown}
             placeholder="Jump to a page, shipment, customer…"
-            className="flex-1 bg-transparent text-sm font-medium text-gray-900 focus:outline-none"
+            className="flex-1 bg-transparent text-sm font-medium text-gray-900 dark:text-white focus:outline-none"
           />
           <kbd className="kbd">Esc</kbd>
         </div>
 
         <div className="max-h-96 overflow-y-auto py-2">
           {items.length === 0 && (
-            <div className="px-4 py-8 text-center text-xs font-medium text-gray-400">No matches</div>
+            <div className="px-4 py-8 text-center text-xs font-medium text-gray-400 dark:text-slate-500">No matches</div>
           )}
           {items.map((item, i) => (
             <button
@@ -175,15 +175,15 @@ export default function CommandPalette() {
               }`}
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-gray-900">{item.label}</p>
-                {item.sublabel && <p className="truncate text-xs text-gray-500">{item.sublabel}</p>}
+                <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{item.label}</p>
+                {item.sublabel && <p className="truncate text-xs text-gray-500 dark:text-slate-400">{item.sublabel}</p>}
               </div>
-              <ArrowRight size={14} className={i === activeIdx ? 'text-[var(--brand-primary)]' : 'text-gray-300'} />
+              <ArrowRight size={14} className={i === activeIdx ? 'text-[var(--brand-primary)]' : 'text-gray-300 dark:text-slate-600'} />
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-4 border-t border-gray-100 px-4 py-2 text-[11px] font-medium text-gray-400">
+        <div className="flex items-center gap-4 border-t border-gray-100 dark:border-white/10 px-4 py-2 text-[11px] font-medium text-gray-400 dark:text-slate-500">
           <span className="flex items-center gap-1"><kbd className="kbd">↑</kbd><kbd className="kbd">↓</kbd> navigate</span>
           <span className="flex items-center gap-1"><kbd className="kbd">↵</kbd> open</span>
           <span className="ml-auto flex items-center gap-1"><Command size={11} /><kbd className="kbd">K</kbd> toggle anytime</span>

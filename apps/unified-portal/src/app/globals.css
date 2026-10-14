@@ -18,17 +18,29 @@
    ========================================================================== */
 
 @theme {
-  /* Text scale, bumped one step. Carried over unchanged. */
-  --text-xs: 0.875rem;
-  --text-sm: 1rem;
-  --text-base: 1.125rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 1.875rem;
-  --text-3xl: 2.25rem;
-  --text-4xl: 3rem;
-  --text-5xl: 3.75rem;
-  --text-6xl: 4.5rem;
+  /* Text scale, increased font size for enhanced portal legibility */
+  --text-xs: 0.90rem;
+  --text-sm: 1.025rem;
+  --text-base: 1.15rem;
+  --text-lg: 1.28rem;
+  --text-xl: 1.55rem;
+  --text-2xl: 1.95rem;
+  --text-3xl: 2.35rem;
+  --text-4xl: 3.15rem;
+  --text-5xl: 3.9rem;
+  --text-6xl: 4.65rem;
+
+  /* Zero-radius scale across customer portal */
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --radius-full: 0px;
 }
 
 @theme inline {
@@ -47,14 +59,17 @@
   --color-surface: var(--bg-card);
   --color-canvas: var(--bg-page);
 
-  /* Binding the radius scale to Tailwind's rounded-* utilities, so a component
-     reaches for rounded-lg rather than inventing another arbitrary value.
-     Tailwind's defaults are deliberately overridden here. */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
+  /* Zero-radius scale across customer portal */
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --radius-full: 0px;
 }
 
 /* ── Design tokens ───────────────────────────────────────────────────────── */
@@ -86,9 +101,9 @@
   --bg-card:            #FFFFFF;
 
   /* Text */
-  --text-primary:       #171A17;
-  --text-secondary:     #565C56;
-  --text-muted:         #9CA39C;
+  --text-primary:       #0F1410;
+  --text-secondary:     #353B36;
+  --text-muted:         #636D64;
 
   /* Border.
      The old hairline (#CBD2CB) was dark enough to read as a drawn line and
@@ -136,13 +151,18 @@
     0 8px 16px -8px rgb(23 26 23 / 0.10),
     0 32px 64px -24px rgb(23 26 23 / 0.20);
 
-  /* Radius. One scale, no ad-hoc values.
-     sm inputs and chips, md buttons, lg cards, xl panels, 2xl feature blocks. */
-  --radius-sm:  6px;
-  --radius-md:  10px;
-  --radius-lg:  14px;
-  --radius-xl:  18px;
-  --radius-2xl: 24px;
+  /* Radius: sharp 0px across the entire portal */
+  --radius:      0px;
+  --radius-none: 0px;
+  --radius-xs:   0px;
+  --radius-sm:   0px;
+  --radius-md:   0px;
+  --radius-lg:   0px;
+  --radius-xl:   0px;
+  --radius-2xl:  0px;
+  --radius-3xl:  0px;
+  --radius-4xl:  0px;
+  --radius-full: 0px;
 
   --transition-fast:    150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base:    200ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -181,7 +201,23 @@
 }
 
 /* ── Base ────────────────────────────────────────────────────────────────── */
+/* Zero-radius enforcement: no element on any customer portal page should have rounded corners */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  border-start-start-radius: 0 !important;
+  border-start-end-radius: 0 !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
 html {
+  font-size: 16.5px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -197,19 +233,35 @@ body {
   min-height: 100dvh;
   background-color: var(--bg-page);
   color: var(--text-primary);
-  /* --font-body is what layout.tsx actually defines (Manrope). This used to
-     read var(--font-outfit), a variable nothing ever set, so the whole site
-     silently fell back to the OS system font. */
   font-family: var(--font-outfit), 'Inter', system-ui, sans-serif;
-  line-height: 1.65;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.6;
   letter-spacing: -0.005em;
-  /* Proportional figures read better in prose; tabular is opted into on the
-     rate tables below, where columns must line up. */
   font-variant-numeric: proportional-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
+}
+
+/* Enhanced default form controls typography across portal */
+input, select, textarea {
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  color: var(--text-primary);
+}
+
+input::placeholder, textarea::placeholder {
+  color: #636D64;
+  font-weight: 450;
+  opacity: 0.9;
+}
+
+label {
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 /*
@@ -247,24 +299,20 @@ body::after {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  /* Was var(--font-space) — undefined, so every heading on the site rendered
-     in the OS system font while Sora was downloaded and never used. */
   font-family: var(--font-outfit), 'Inter', system-ui, sans-serif;
-  /* -0.035em was tuned for Space Grotesk and crushed Sora, whose geometric
-     counters need air. Tracking now tightens with size (below) rather than
-     applying one aggressive value to every heading. */
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.2;
+  font-weight: 700;
   text-wrap: balance;
 }
 
 /* Optical sizing: large type needs negative tracking to avoid looking loose,
    small type needs near-zero to stay legible. One rule per step beats
    per-component overrides. */
-h1 { letter-spacing: -0.03em; }
-h2 { letter-spacing: -0.025em; }
-h3 { letter-spacing: -0.02em; }
-h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.3; }
+h1 { letter-spacing: -0.03em; font-weight: 750; }
+h2 { letter-spacing: -0.025em; font-weight: 700; }
+h3 { letter-spacing: -0.02em; font-weight: 650; }
+h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.3; font-weight: 650; }
 
 /* ── Glass surfaces ──────────────────────────────────────────────────────── */
 
@@ -357,7 +405,7 @@ h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.3; }
      panels, where there is a photo behind it to justify the effect. */
   background: var(--bg-card);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  border-radius: 0 !important;
   box-shadow: var(--shadow-card);
   transition: box-shadow var(--transition-base), border-color var(--transition-base), transform var(--transition-base);
 }
@@ -374,10 +422,10 @@ button.card:hover,
 .btn-primary {
   background-color: var(--brand-primary);
   color: #fff;
-  font-weight: 500;
-  border-radius: var(--radius-md);
+  font-weight: 650;
+  border-radius: 0 !important;
   padding: 0.75rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   min-height: 44px;
   transition: background-color var(--transition-base), transform var(--transition-fast);
   display: inline-flex;
@@ -392,6 +440,8 @@ button.card:hover,
 .book-now-btn {
   background-color: var(--brand-blue);
   color: var(--brand-blue-text);
+  font-weight: 650;
+  border-radius: 0 !important;
   transition: background-color var(--transition-base);
 }
 .book-now-btn:hover {
@@ -402,10 +452,10 @@ button.card:hover,
   background: var(--glass-bg);
   @apply backdrop-blur-[20px] backdrop-saturate-[180%];
   color: var(--brand-primary);
-  font-weight: 500;
-  border-radius: var(--radius-md);
+  font-weight: 650;
+  border-radius: 0 !important;
   padding: 0.75rem 1.25rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   min-height: 44px;
   border: 1px solid var(--glass-brand-border);
   transition: background-color var(--transition-base), transform var(--transition-fast);
@@ -416,6 +466,34 @@ button.card:hover,
 }
 .btn-outline:hover  { background: var(--glass-brand-bg); }
 .btn-outline:active { transform: scale(0.98); }
+
+/* Secondary / ghost button — bordered, neutral, no fill. Used for Cancel,
+   Refresh, and any non-primary action that sits beside a .btn-primary. */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-weight: 600;
+  border: 1px solid var(--border-default);
+  padding: 0.625rem 1rem;
+  font-size: 0.9375rem;
+  min-height: 36px;
+  border-radius: 0 !important;
+  transition:
+    background-color var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base);
+  cursor: pointer;
+}
+.btn-secondary:hover  { background: var(--bg-secondary); border-color: var(--border-strong); color: var(--text-primary); }
+.btn-secondary:active { transform: scale(0.98); }
+
+/* Hides the scrollbar track while keeping the element scrollable. */
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* Status badges. Each pairs a tinted surface with text dark enough to clear
    4.5:1 on it, so status never depends on colour alone when combined with the
@@ -536,7 +614,7 @@ button.card:hover,
 /* ── Scrollbar ───────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar          { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track    { background: transparent; }
-::-webkit-scrollbar-thumb    { background: #C5CCC5; border-radius: 99px; }
+::-webkit-scrollbar-thumb    { background: #C5CCC5; border-radius: 0 !important; }
 ::-webkit-scrollbar-thumb:hover { background: #9CA39C; }
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */
@@ -565,7 +643,7 @@ button.card:hover,
 .skeleton {
   background: linear-gradient(90deg, #F0F2F0 25%, #E8ECE8 50%, #F0F2F0 75%);
   background-size: 800px 100%;
-  border-radius: var(--radius-sm);
+  border-radius: 0 !important;
 }
 
 .animate-marquee {

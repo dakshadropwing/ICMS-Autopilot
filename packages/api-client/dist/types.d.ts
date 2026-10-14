@@ -11,6 +11,7 @@ export interface TokenResponse {
     role: string;
     mfa_required?: boolean;
     mfa_token?: string | null;
+    dev_otp?: string | null;
 }
 export interface RegisterPayload {
     email: string;
@@ -38,6 +39,15 @@ export interface UserOut {
     tracking_alerts?: boolean;
     hub_id?: number | null;
     created_at: string;
+}
+export interface GoogleStatusResponse {
+    enabled: boolean;
+    client_id?: string | null;
+}
+export interface GoogleVerifyPayload {
+    credential: string;
+    app?: 'portal' | 'admin' | 'superadmin';
+    tenant_id?: number;
 }
 export interface StaffCreatePayload {
     email: string;
@@ -135,6 +145,33 @@ export interface HubBulkShipmentAssignPayload {
 export interface HubMergePayload {
     target_hub_id: number;
 }
+export interface HubHandoverPayload {
+    shipment_id?: number;
+    booking_number?: string;
+    verified_scale_weight: number;
+    handover_photo_url?: string | null;
+    seal_number?: string | null;
+    hub_notes?: string | null;
+    verify_pickup_photos?: boolean;
+}
+export interface HubDispatchPayload {
+    shipment_ids: number[];
+    dispatch_type: '3pl_carrier' | 'inter_hub' | 'last_mile';
+    carrier_name?: string | null;
+    carrier_awb?: string | null;
+    destination_hub_id?: number | null;
+    driver_id?: number | null;
+    manifest_no?: string | null;
+    vehicle_no?: string | null;
+    dispatch_notes?: string | null;
+}
+export interface HubDispatchOut {
+    success: boolean;
+    dispatched_count: number;
+    message: string;
+    manifest_no?: string | null;
+    shipments: ShipmentAdminOut[];
+}
 export interface PricingRequest {
     destination_country: string;
     actual_weight: number;
@@ -155,6 +192,11 @@ export interface CourierOption {
     courier_code?: string;
     service_name: string;
     estimated_days: string;
+    service_tier?: string;
+    service_tier_title?: string;
+    recommended_vendor_code?: string;
+    recommended_vendor_name?: string;
+    vendor_options?: any[];
     zone?: string;
     zone_match_type?: string;
     zone_match_value?: string;
@@ -206,6 +248,7 @@ export interface PricingResponse {
     volumetric_weight: number;
     chargeable_weight: number;
     options: CourierOption[];
+    service_tiers?: CourierOption[];
 }
 export interface ReceiverAddressUpdate {
     receiver_name: string;
@@ -216,6 +259,7 @@ export interface ReceiverAddressUpdate {
     receiver_state?: string | null;
     receiver_pincode?: string | null;
     receiver_country?: string | null;
+    receiver_address_locked?: boolean | null;
 }
 export interface SenderAddressUpdate {
     sender_name: string;
@@ -225,6 +269,11 @@ export interface SenderAddressUpdate {
     sender_city: string;
     sender_state?: string | null;
     sender_pincode?: string | null;
+    sender_address_locked?: boolean | null;
+}
+export interface AddressLockUpdate {
+    address_type: 'sender' | 'receiver' | 'both';
+    locked: boolean;
 }
 export interface ShipmentCreate {
     customer_id?: number;
@@ -260,12 +309,22 @@ export interface ShipmentCreate {
     declared_value?: number;
     courier_name?: string;
     service_name?: string;
+    service_tier?: string;
+    carrier_code?: string;
     total_price?: number;
     estimated_days?: string;
     pickup_date?: string;
     pickup_slot?: string;
     coupon_code?: string;
     payment_mode?: string;
+    special_instructions?: string;
+    boxes_detail?: string;
+    boxes?: Array<{
+        actual_weight?: number;
+        length?: number;
+        width?: number;
+        height?: number;
+    }>;
 }
 export interface TrackingEvent {
     id: number;
@@ -288,6 +347,7 @@ export interface ShipmentOut {
     sender_lat?: number | null;
     sender_lng?: number | null;
     sender_address_pending?: boolean | null;
+    sender_address_locked?: boolean | null;
     receiver_name: string;
     receiver_phone: string | null;
     receiver_email?: string | null;
@@ -299,6 +359,7 @@ export interface ShipmentOut {
     receiver_lat?: number | null;
     receiver_lng?: number | null;
     receiver_address_pending?: boolean | null;
+    receiver_address_locked?: boolean | null;
     actual_weight: number;
     weight_pending?: boolean | null;
     advance_amount?: number | null;
@@ -317,6 +378,11 @@ export interface ShipmentOut {
     boxes_detail?: string | null;
     courier_name: string | null;
     service_name: string | null;
+    service_tier?: string | null;
+    carrier_code?: string | null;
+    recommended_carrier_code?: string | null;
+    recommended_courier_name?: string | null;
+    carrier_assignment_status?: string | null;
     base_price?: number | null;
     fuel_surcharge?: number | null;
     remote_area_surcharge?: number | null;
@@ -352,6 +418,14 @@ export interface ShipmentOut {
     weight_mismatch_pct?: number | null;
     scale_photo_url?: string | null;
     package_photo_url?: string | null;
+    handover_photo_url?: string | null;
+    pickup_notes?: string | null;
+    kyc_status?: string | null;
+    is_address_pending?: boolean;
+    is_kyc_completed?: boolean;
+    is_payment_pending?: boolean;
+    can_advance_status?: boolean;
+    advancement_block_reasons?: string[];
     created_at: string;
     updated_at: string;
     tracking_events: TrackingEvent[];
@@ -437,6 +511,7 @@ export interface DayEndReport {
     bank_collected?: number;
     pending_amount?: number;
     pickups?: DayPickupItem[];
+    is_closed?: boolean;
 }
 export interface ManifestShipmentItem {
     id: number;
@@ -488,10 +563,61 @@ export interface DispatchManifestPayload {
 }
 export interface DispatchManifestResponse {
     success: boolean;
+    manifest_id?: number;
     dispatched_count: number;
     manifest_no: string;
     carrier_code?: string;
     message: string;
+}
+export interface ManifestHistoryItem {
+    id: number;
+    manifest_no: string;
+    carrier_code: string;
+    hub_id?: number | null;
+    hub_name?: string | null;
+    dispatch_date?: string | null;
+    total_shipments: number;
+    total_pcs: number;
+    total_weight: number;
+    total_amount: number;
+    status: string;
+    pdf_url?: string | null;
+    remarks?: string | null;
+    created_by?: string | null;
+    created_at?: string | null;
+}
+export interface ManifestHistoryResponse {
+    manifests: ManifestHistoryItem[];
+    total_count: number;
+    page: number;
+    limit: number;
+}
+export interface ManifestItemDetail {
+    id: number;
+    shipment_id: number;
+    awb_number: string;
+    carrier_awb?: string | null;
+    consignee_name?: string | null;
+    destination_country?: string | null;
+    service?: string | null;
+    chargeable_weight: number;
+    actual_weight: number;
+    amount: number;
+}
+export interface ManifestDetailResponse extends ManifestHistoryItem {
+    items: ManifestItemDetail[];
+}
+export interface GenerateManifestResponse {
+    success: boolean;
+    manifest_id: number;
+    manifest_no: string;
+    carrier_code: string;
+    total_shipments: number;
+    total_weight: number;
+    total_amount: number;
+    status: string;
+    pdf_url?: string | null;
+    created_at?: string | null;
 }
 export interface SavedAddress {
     id: number;
@@ -539,6 +665,7 @@ export interface KYCDoc {
     user_id: number;
     user_email?: string | null;
     user_name?: string | null;
+    user_role?: string | null;
     doc_type: string;
     file_url: string;
     file_name: string | null;
@@ -552,9 +679,11 @@ export interface KYCUpdateRequest {
     user_id: number;
     user_email?: string | null;
     user_name?: string | null;
+    user_role?: string | null;
     existing_doc_id?: number | null;
     existing_doc_file_url?: string | null;
     existing_doc_file_name?: string | null;
+    existing_doc_mime_type?: string | null;
     doc_type: string;
     reason: string;
     file_url: string;
@@ -594,6 +723,12 @@ export interface SupportTicket {
 export interface CouponValidateRequest {
     code: string;
     order_amount: number;
+    /** Customer-declared eligibility category (e.g. "student"). */
+    customer_category?: string;
+    /** Email address for eligibility checks (e.g. academic email for student promos). */
+    email?: string;
+    /** Student OTP verification code if already prompted. */
+    student_otp?: string;
 }
 export interface CouponValidateResponse {
     valid: boolean;
@@ -603,6 +738,32 @@ export interface CouponValidateResponse {
     discount_amount: number;
     final_amount: number;
     message: string;
+    /** Non-null when the coupon is restricted to certain customer categories. */
+    eligible_for?: string | null;
+    is_student_code?: boolean;
+    requires_student_email?: boolean;
+    requires_student_verification?: boolean;
+    student_email?: string | null;
+    is_student_email_valid?: boolean | null;
+}
+export interface StudentOtpSendRequest {
+    code: string;
+    email: string;
+}
+export interface StudentOtpSendResponse {
+    message: string;
+    email: string;
+    dev_otp?: string;
+}
+export interface StudentOtpVerifyRequest {
+    code: string;
+    email: string;
+    otp: string;
+}
+export interface StudentOtpVerifyResponse {
+    verified: boolean;
+    message: string;
+    email: string;
 }
 export interface Coupon {
     id: number;
@@ -615,6 +776,7 @@ export interface Coupon {
     is_active: boolean;
     usage_count: number;
     max_uses?: number | null;
+    eligible_for?: string | null;
     valid_until?: string | null;
     created_at: string;
 }
@@ -675,6 +837,10 @@ export interface RunSheetJob {
     ndr_attempts: number;
     last_ndr_reason: string | null;
     rescheduled_date: string | null;
+    package_photo_url?: string | null;
+    scale_photo_url?: string | null;
+    handover_photo_url?: string | null;
+    pickup_notes?: string | null;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -801,10 +967,12 @@ export interface RetryNotificationOut {
 }
 export interface HubInwardPayload {
     booking_number: string;
+    hub_id?: number | null;
     actual_weight?: number | null;
     hub_notes?: string | null;
     seal_number?: string | null;
     photo_data?: string | null;
+    handover_photo_url?: string | null;
 }
 export interface HubInwardOut {
     success: boolean;
@@ -1046,6 +1214,8 @@ export interface TenantInfo {
     gst_number?: string | null;
     status: string;
     is_active: boolean;
+    provisioning_status?: string;
+    provisioning_error?: string | null;
     plan_id?: number | null;
     plan_name?: string;
     created_at: string;
@@ -1057,12 +1227,26 @@ export interface TenantInfo {
     users_count: number;
     shipments_count: number;
     customers_count: number;
+    rate_limit_rpm?: number;
+    webhook_url?: string | null;
     features?: {
         id?: number;
         key: string;
         enabled: boolean;
         config?: string;
     }[];
+}
+export interface TenantProvisioningEvent {
+    step: string;
+    outcome: string;
+    message?: string | null;
+    created_at: string;
+}
+export interface TenantProvisioningOut {
+    tenant_id: number;
+    provisioning_status: string;
+    provisioning_error?: string | null;
+    events: TenantProvisioningEvent[];
 }
 export interface SaaSPlan {
     id: number;
@@ -1169,12 +1353,18 @@ export interface SystemHealthData {
     database: {
         status: string;
         type: string;
-        pool: string;
+        pool?: string;
     };
     api_server: {
         status: string;
         framework: string;
         version: string;
+    };
+    monolith_service?: {
+        status: string;
+        reachable: boolean;
+        detail?: any;
+        error?: string;
     };
     integrations: {
         provider: string;
@@ -1199,6 +1389,13 @@ export interface TenantUserInvite {
     email: string;
     full_name: string;
     role?: string;
+    phone?: string;
+    password?: string;
+}
+export interface TenantUserUpdate {
+    role?: string;
+    is_active?: boolean;
+    full_name?: string;
     phone?: string;
     password?: string;
 }
@@ -1354,6 +1551,7 @@ export interface CarrierTrackingSyncResponse {
     checkpoints_synced: number;
     new_events_added: number;
     current_status: string;
+    message?: string;
 }
 export interface CarrierHealthResponse {
     carrier_code: string;
@@ -1399,6 +1597,35 @@ export interface CarrierShipmentTrackingStatus {
         source: string;
         raw_status?: string | null;
     } | null;
+}
+export interface AfterShipRegisterResponse {
+    success: boolean;
+    shipment_id: number;
+    booking_number: string;
+    tracking_number: string;
+    carrier_code: string;
+    aftership_id?: string | null;
+    tracking_url?: string | null;
+    mode?: string;
+    status: string;
+    message?: string;
+}
+export interface AfterShipCheckpointEvent {
+    carrier_code: string;
+    carrier_awb: string;
+    raw_status: string;
+    canonical_status: string;
+    title: string;
+    description: string;
+    location?: string | null;
+    timestamp: string;
+    event_hash: string;
+}
+export interface AfterShipTrackingResponse {
+    tracking_number: string;
+    carrier: string;
+    events_count: number;
+    events: AfterShipCheckpointEvent[];
 }
 export interface TenantIntegrationOverride {
     id: number | null;
@@ -1538,5 +1765,78 @@ export interface BlogPostUpdate {
     category?: string;
     tags?: string;
     is_published?: boolean;
+}
+export type AnnouncementSeverity = 'info' | 'warning' | 'critical' | 'maintenance';
+export interface SystemAnnouncement {
+    id: number;
+    title: string;
+    message: string;
+    severity: AnnouncementSeverity;
+    target_tenant_id?: number | null;
+    target_role?: string | null;
+    is_active: boolean;
+    is_dismissible: boolean;
+    link_url?: string | null;
+    link_label?: string | null;
+    starts_at?: string | null;
+    expires_at?: string | null;
+    created_by?: string | null;
+    created_at: string;
+    updated_at: string;
+}
+export interface AnnouncementCreate {
+    title: string;
+    message: string;
+    severity?: AnnouncementSeverity;
+    target_tenant_id?: number | null;
+    target_role?: string | null;
+    is_active?: boolean;
+    is_dismissible?: boolean;
+    link_url?: string | null;
+    link_label?: string | null;
+    starts_at?: string | null;
+    expires_at?: string | null;
+}
+export interface AnnouncementPatch {
+    title?: string;
+    message?: string;
+    severity?: AnnouncementSeverity;
+    target_tenant_id?: number | null;
+    target_role?: string | null;
+    is_active?: boolean;
+    is_dismissible?: boolean;
+    link_url?: string | null;
+    link_label?: string | null;
+    starts_at?: string | null;
+    expires_at?: string | null;
+}
+export interface TenantExportBundle {
+    metadata: {
+        export_timestamp: string;
+        tenant_id: number;
+        tenant_slug: string;
+        company_name: string;
+        counts: {
+            users: number;
+            addresses: number;
+            shipments: number;
+            invoices: number;
+            claims: number;
+            audit_records: number;
+        };
+    };
+    tenant: Record<string, any>;
+    users: Record<string, any>[];
+    addresses: Record<string, any>[];
+    shipments: Record<string, any>[];
+    invoices: Record<string, any>[];
+    claims: Record<string, any>[];
+    audit_trail: Record<string, any>[];
+}
+export interface SessionRevocationResult {
+    status: string;
+    tenant_id: number;
+    revoked_refresh_tokens: number;
+    timestamp: string;
 }
 //# sourceMappingURL=types.d.ts.map

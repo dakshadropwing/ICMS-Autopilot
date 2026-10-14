@@ -58,7 +58,13 @@ export default function OperationsDashboardSection({
     : null;
 
   const monthly = useMemo(
-    () => (shipments ? buildMonthlyShipments(shipments, 6) : null),
+    () => (shipments ? buildMonthlyShipments(shipments, 6).map(m => ({
+      key: m.month,
+      label: m.month,
+      leads: m.count,
+      converted: m.delivered,
+      value: 0, inTransit: m.inTransit, pending: m.pending
+    })) : null),
     [shipments]
   );
 
@@ -100,7 +106,7 @@ export default function OperationsDashboardSection({
           </Button>
         </div>
       ) : stats ? (
-        <KpiStrip stats={stats} monthly={null} onNavigate={onNavigate} isBlueTone />
+        <KpiStrip stats={stats} monthly={monthly} onNavigate={onNavigate} isBlueTone />
       ) : null}
     </div>
   );

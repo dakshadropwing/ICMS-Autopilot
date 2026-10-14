@@ -48,6 +48,7 @@ import type {
   SystemHealthData,
   TenantUserOut,
   TenantUserInvite,
+  TenantUserUpdate,
   TenantSubscription,
   AuditLogPage,
   KYCDocOut,
@@ -58,6 +59,12 @@ import type {
   OperatorOut,
   BillingSummaryOut,
   TenantIntegrationOverride,
+  TenantProvisioningOut,
+  SystemAnnouncement,
+  AnnouncementCreate,
+  AnnouncementPatch,
+  TenantExportBundle,
+  SessionRevocationResult,
 } from './types';
 
 export const superadminApi = {
@@ -75,16 +82,30 @@ export const superadminApi = {
       tenant_id: number;
       slug: string;
       subscription_ends_at?: string;
+      provisioning_status?: string;
     }>('/api/superadmin/tenants', {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+
+  getTenantProvisioning: (tenantId: number) =>
+    request<TenantProvisioningOut>(`/api/superadmin/tenants/${tenantId}/provisioning`),
+
+  retryTenantProvisioning: (tenantId: number) =>
+    request<{
+      success: boolean;
+      tenant_id: number;
+      provisioning_status: string;
+      provisioning_error?: string | null;
+    }>(`/api/superadmin/tenants/${tenantId}/provisioning/retry`, {
+      method: 'POST',
     }),
 
   getTenant: (id: number) =>
     request<TenantInfo>(`/api/superadmin/tenants/${id}`),
 
   updateTenant: (id: number, data: Partial<TenantInfo>) =>
-    request<{ success: boolean }>(`/api/superadmin/tenants/${id}`, {
+    request<{ success: boolean; tenant_id: number; company_name: string; status: string }>(`/api/superadmin/tenants/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
@@ -99,6 +120,14 @@ export const superadminApi = {
     request<{ ok: boolean; message?: string }>(`/api/superadmin/tenants/${id}`, {
       method: 'DELETE',
     }),
+
+  revokeTenantSessions: (id: number) =>
+    request<SessionRevocationResult>(`/api/superadmin/tenants/${id}/revoke-sessions`, {
+      method: 'POST',
+    }),
+
+  exportTenantData: (id: number) =>
+    request<TenantExportBundle>(`/api/superadmin/tenants/${id}/export`),
 
   listFeatures: (tenantId: number) =>
     request<{
@@ -336,7 +365,7 @@ export const superadminApi = {
       body: JSON.stringify(data),
     }),
 
-  updateTenantUser: (tenantId: number, userId: number, data: Partial<TenantUserInvite>) =>
+  updateTenantUser: (tenantId: number, userId: number, data: TenantUserUpdate) =>
     request<{ success: boolean; user_id: number; email: string; role: string; is_active: boolean }>(
       `/api/superadmin/tenants/${tenantId}/users/${userId}`,
       { method: 'PATCH', body: JSON.stringify(data) }
@@ -616,6 +645,28 @@ export interface TenantUsageRow {
 export const usageApi = {
   listAll: (month_key?: string) =>
     request<TenantUsageRow[]>(`/api/superadmin/usage${month_key ? `?month_key=${month_key}` : ''}`),
+};
+
+export const systemAnnouncementsApi = {
+  list: () =>
+    request<SystemAnnouncement[]>('/api/superadmin/announcements'),
+
+  create: (data: AnnouncementCreate) =>
+    request<SystemAnnouncement>('/api/superadmin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: number, data: AnnouncementPatch) =>
+    request<SystemAnnouncement>(`/api/superadmin/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  delete: (id: number) =>
+    request<{ status: string; id: number }>(`/api/superadmin/announcements/${id}`, {
+      method: 'DELETE',
+    }),
 };
 
 // ── Public branding (no auth) ─────────────────────────────────────────────────

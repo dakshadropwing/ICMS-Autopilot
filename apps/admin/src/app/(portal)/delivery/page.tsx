@@ -19,11 +19,12 @@ import {
   Truck,
   Warehouse,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
-import OperationsPageHeader from '../components/OperationsPageHeader';
-import { Button } from '@uniex/shared-ui';
+import PageIntro from '../components/PageIntro';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 import RunSheetSection from './components/RunSheetSection';
 import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
@@ -31,11 +32,15 @@ import PickupModal from './components/PickupModal';
 import HubInwardModal from './components/HubInwardModal';
 import ScanJumpModal from './components/ScanJumpModal';
 import ShiftToggle from './components/ShiftToggle';
+import NdrQueueSection from './components/NdrQueueSection';
 
-const TABS: { id: RunSheetLeg; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+export type DeliveryTabId = RunSheetLeg | 'ndr';
+
+const TABS: { id: DeliveryTabId; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'pickup', label: 'Pickups', icon: Package },
   { id: 'handover', label: 'Handover', icon: Warehouse },
   { id: 'delivery', label: 'Deliveries', icon: Truck },
+  { id: 'ndr', label: 'NDR Exceptions', icon: AlertTriangle },
 ];
 
 type Sheet =
@@ -55,6 +60,7 @@ function Toast({
   tone: 'ok' | 'error';
   onClose: () => void;
 }) {
+  const appTheme = useAppTheme();
   useEffect(() => {
     const t = setTimeout(onClose, 5000);
     return () => clearTimeout(t);
@@ -62,7 +68,7 @@ function Toast({
 
   return (
     <FullScreenPortal>
-      <div className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
+      <div data-app-theme={appTheme} className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
         <div
           className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
             tone === 'ok'
@@ -83,11 +89,11 @@ function Toast({
 
 function Metric({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
-    <div className="premium-bezel p-4 min-w-0">
-      <div className={`text-xl font-extrabold tracking-tight truncate ${accent ?? 'text-slate-900 dark:text-white'}`}>
+    <div className="crm-smooth premium-bezel p-4 min-w-0">
+      <div className={`text-xl font-extrabold tracking-tight truncate ${accent ?? 'text-[var(--text-primary)]'}`}>
         {value}
       </div>
-      <div className="text-[10px] uppercase tracking-widest font-bold text-slate-400 dark:text-slate-500 mt-1 truncate">
+      <div className="text-[10px] uppercase tracking-widest font-bold text-[var(--text-muted)] mt-1 truncate">
         {label}
       </div>
     </div>
@@ -95,7 +101,7 @@ function Metric({ label, value, accent }: { label: string; value: string | numbe
 }
 
 export default function DeliveryPage() {
-  const [tab, setTab] = useState<RunSheetLeg>('pickup');
+  const [tab, setTab] = useState<DeliveryTabId>('pickup');
   const [sheet, setSheet] = useState<Sheet>({ kind: 'none' });
   const [runSheet, setRunSheet] = useState<RunSheet | null>(null);
   const [summary, setSummary] = useState<FieldSummary | null>(null);
@@ -148,17 +154,18 @@ export default function DeliveryPage() {
     }
   };
 
-  const jobsFor = (leg: RunSheetLeg): RunSheetJob[] => {
-    if (!runSheet) return [];
+  const jobsFor = (leg: DeliveryTabId): RunSheetJob[] => {
+    if (!runSheet || leg === 'ndr') return [];
     if (leg === 'pickup') return runSheet.pickups;
     if (leg === 'handover') return runSheet.handovers;
     return runSheet.deliveries;
   };
 
-  const counts: Record<RunSheetLeg, number> = {
+  const counts: Record<DeliveryTabId, number> = {
     pickup: runSheet?.pickups.length ?? 0,
     handover: runSheet?.handovers.length ?? 0,
     delivery: runSheet?.deliveries.length ?? 0,
+    ndr: 0,
   };
 
   const jumpToJob = (leg: RunSheetLeg, job: RunSheetJob) => {
@@ -170,31 +177,30 @@ export default function DeliveryPage() {
   };
 
   return (
-    <OperationsPageHeader
-      title="Field Operations"
-      description="Your run sheet — pickups, hub handover, and deliveries assigned to you."
-      actions={
-        <div className="flex items-center gap-2 flex-wrap">
-          <ShiftToggle />
-          <Button
-            variant="outline"
-            className="btn-compact"
-            onClick={() => setScanOpen(true)}
-          >
-            <ScanLine size={14} aria-hidden="true" />
-            Scan AWB
-          </Button>
-          <Button variant="outline" className="btn-compact" onClick={refresh} disabled={fetching}>
-            <RefreshCw size={14} aria-hidden="true" className={fetching ? 'animate-spin' : ''} />
-            Refresh
-          </Button>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {toast && (
         <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
       )}
+
+      <PageIntro
+        icon={Truck}
+        title="Field Operations"
+        description="Your run sheet — pickups, hub handover, and deliveries assigned to you."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <ShiftToggle />
+            <button
+              onClick={() => setScanOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--brand-muted)] bg-[var(--brand-light)] text-[var(--brand-hover)] hover:bg-[var(--brand-muted)] transition-colors"
+            >
+              <ScanLine size={14} /> Scan / Enter AWB
+            </button>
+            <button onClick={refresh} disabled={fetching} className="btn-outline">
+              <RefreshCw size={14} className={fetching ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-3 gap-3 mb-4">
         <Metric label="Delivered Today" value={summary?.delivered_today ?? 0} />
@@ -211,7 +217,7 @@ export default function DeliveryPage() {
       </div>
 
       <div className="premium-bezel overflow-hidden">
-        <div className="flex items-center border-b border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/5/60 dark:bg-white/5 px-4 overflow-x-auto">
+        <div className="flex items-center border-b border-slate-100 dark:border-white/10 bg-[var(--bg-surface)]/60 px-4 overflow-x-auto">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -220,14 +226,14 @@ export default function DeliveryPage() {
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 className={`relative flex items-center gap-2 px-4 py-3.5 text-sm font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
-                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)]' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-[var(--bg-card)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon size={16} />
                 <span>{t.label}</span>
                 {counts[t.id] > 0 && (
                   <span className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold ${
-                    active ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                    active ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)]'
                   }`}>
                     {counts[t.id]}
                   </span>
@@ -238,7 +244,9 @@ export default function DeliveryPage() {
         </div>
 
         <div className="p-4">
-          {loadError ? (
+          {tab === 'ndr' ? (
+            <NdrQueueSection onNotify={(message, tone) => setToast({ message, tone })} />
+          ) : loadError ? (
             <div className="p-6 text-center">
               <p className="text-sm font-bold text-red-700">{loadError}</p>
               <button onClick={refresh} className="btn-primary mt-4">
@@ -248,12 +256,12 @@ export default function DeliveryPage() {
           ) : fetching && !runSheet ? (
             <div className="space-y-3">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="bg-slate-50 dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/10 h-36 animate-pulse" />
+                <div key={i} className="bg-[var(--bg-surface)] rounded-2xl border border-slate-100 dark:border-white/10 h-36 animate-pulse" />
               ))}
             </div>
           ) : (
             <RunSheetSection
-              leg={tab}
+              leg={tab as RunSheetLeg}
               jobs={jobsFor(tab)}
               busyId={busyId}
               onStatus={changeStatus}
@@ -284,7 +292,6 @@ export default function DeliveryPage() {
       {(sheet.kind === 'ndr' || sheet.kind === 'cash') && (
         <ExceptionSheet job={sheet.job} mode={sheet.kind} onClose={() => setSheet({ kind: 'none' })} onDone={done} />
       )}
-      </div>
-    </OperationsPageHeader>
+    </div>
   );
 }

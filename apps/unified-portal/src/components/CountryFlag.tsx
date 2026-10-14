@@ -470,14 +470,7 @@ export default function CountryFlag({
 }: CountryFlagProps) {
   const sizeConfig = SIZE_MAP[size] || SIZE_MAP.md;
 
-  const shapeClass =
-    shape === 'circle'
-      ? 'rounded-full overflow-hidden'
-      : shape === 'square'
-      ? 'rounded-md overflow-hidden'
-      : shape === 'flat'
-      ? 'overflow-hidden'
-      : 'rounded-lg overflow-hidden';
+  const shapeClass = 'overflow-hidden';
 
   return (
     <span

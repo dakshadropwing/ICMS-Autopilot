@@ -29,6 +29,7 @@ from app.models.kyc import KYCDocument, KYCUpdateRequest
 from app.models.user import User
 from app.services import audit_service
 from app.services.document_service import generate_kyc_pdf
+from app.services.kyc_helper import validate_kyc_document
 
 router = APIRouter(prefix="/kyc", tags=["kyc"])
 
@@ -40,6 +41,7 @@ class KYCOut(BaseModel):
     user_id: int
     user_email: Optional[str] = None
     user_name: Optional[str] = None
+    user_role: Optional[str] = None
     doc_type: str
     file_url: str
     file_name: Optional[str] = None
@@ -57,6 +59,7 @@ class KYCUpdateRequestOut(BaseModel):
     user_id: int
     user_email: Optional[str] = None
     user_name: Optional[str] = None
+    user_role: Optional[str] = None
     existing_doc_id: Optional[int] = None
     existing_doc_file_url: Optional[str] = None
     existing_doc_file_name: Optional[str] = None
@@ -92,6 +95,7 @@ def _format_kyc(doc: KYCDocument) -> KYCOut:
     if doc.user:
         out.user_email = doc.user.email
         out.user_name = doc.user.full_name
+        out.user_role = doc.user.role
     return out
 
 
@@ -100,6 +104,7 @@ def _format_update_request(req: KYCUpdateRequest) -> KYCUpdateRequestOut:
     if req.user:
         out.user_email = req.user.email
         out.user_name = req.user.full_name
+        out.user_role = req.user.role
     if req.existing_doc:
         out.existing_doc_file_url = req.existing_doc.file_url
         out.existing_doc_file_name = req.existing_doc.file_name
@@ -229,7 +234,12 @@ def kyc_status(
                 continue
             approved_doc_types.add(d.doc_type.lower())
 
-    all_approved = required_types.issubset(approved_doc_types)
+    if current_user.is_verified:
+        all_approved = True
+    elif current_user.role == "customer":
+        all_approved = len(approved_doc_types) > 0 or required_types.issubset(approved_doc_types)
+    else:
+        all_approved = required_types.issubset(approved_doc_types)
     return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d) for d in docs])
 
 
@@ -402,6 +412,99 @@ def review_kyc(
     db.commit()
     db.refresh(doc)
     return _format_kyc(doc)
+
+
+@router.post("/admin/{doc_id}/auto-validate")
+def auto_validate_kyc_doc(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin: Run automated heuristic & pattern validation on a KYC document."""
+    doc = (
+        db.query(KYCDocument)
+        .join(User, KYCDocument.user_id == User.id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return validate_kyc_document(doc, db)
+
+
+@router.post("/admin/{doc_id}/auto-approve")
+def auto_approve_kyc_doc(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin: Validate and automatically approve low-risk, verified KYC document."""
+    doc = (
+        db.query(KYCDocument)
+        .join(User, KYCDocument.user_id == User.id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    validation = validate_kyc_document(doc, db)
+    if not validation["is_auto_approvable"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Document cannot be auto-approved (Confidence: {validation['confidence_score']}%, Risk: {validation['risk_level']}). Manual compliance review required.",
+        )
+
+    doc.status = "approved"
+    doc.reviewed_by_id = current_user.id
+    doc.reviewed_at = datetime.datetime.utcnow()
+    doc.updated_at = doc.reviewed_at
+    doc.rejection_reason = None
+
+    audit_service.record(
+        db,
+        action="kyc_document.auto_approve",
+        actor=current_user,
+        entity_type="kyc_document",
+        entity_id=doc.id,
+        new_value={
+            "status": doc.status,
+            "confidence_score": validation["confidence_score"],
+            "risk_level": validation["risk_level"],
+        },
+        reason="Automated KYC rule validation approved.",
+    )
+    db.commit()
+    db.refresh(doc)
+    return {
+        "success": True,
+        "document": _format_kyc(doc),
+        "validation": validation,
+    }
+
+
+@router.post("/admin/batch-auto-validate")
+def batch_auto_validate_kyc(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin: Batch validate all pending KYC documents for tenant."""
+    pending_docs = (
+        db.query(KYCDocument)
+        .join(User, KYCDocument.user_id == User.id)
+        .filter(KYCDocument.status == "pending", User.tenant_id == tenant_id)
+        .all()
+    )
+    results = [validate_kyc_document(d, db) for d in pending_docs]
+    auto_approvable_count = sum(1 for r in results if r["is_auto_approvable"])
+    return {
+        "total_scanned": len(results),
+        "auto_approvable_count": auto_approvable_count,
+        "results": results,
+    }
 
 
 @router.get("/admin/update-requests", response_model=List[KYCUpdateRequestOut])

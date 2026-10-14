@@ -1,5 +1,5 @@
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, require_role
@@ -62,6 +62,74 @@ def list_leads(
         out.assigned_user_name = l.assigned_user.full_name if l.assigned_user else None
         res.append(out)
     return res
+
+
+@router.post("/leads/import-csv")
+async def import_leads_csv(
+    file: UploadFile = File(...),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Import leads from a CSV file.
+
+    Expected CSV columns (case-insensitive, extras ignored):
+      name / full_name, email, phone / mobile, company / company_name,
+      source, notes / remarks, lead_score, city, country
+    """
+    import csv, io
+    content = await file.read()
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(text))
+    # Normalize header keys to lowercase-stripped
+    created_count = 0
+    errors: List[Dict] = []
+
+    for i, raw_row in enumerate(reader):
+        row = {k.strip().lower(): (v or "").strip() for k, v in raw_row.items()}
+        try:
+            full_name = row.get("name") or row.get("full_name") or ""
+            if not full_name:
+                errors.append({"row": i + 2, "error": "Name is required"})
+                continue
+
+            phone = row.get("phone") or row.get("mobile") or ""
+            if not phone:
+                errors.append({"row": i + 2, "error": "Phone is required"})
+                continue
+
+            score_raw = row.get("lead_score", "")
+            lead_score = int(score_raw) if score_raw.isdigit() else 10
+
+            from app.models.crm import CRMLead as _CRMLead
+            lead = _CRMLead(
+                tenant_id=tenant_id,
+                full_name=full_name,
+                phone=phone,
+                email=row.get("email") or None,
+                company_name=row.get("company") or row.get("company_name") or None,
+                source=row.get("source") or "CSV Import",
+                notes=row.get("notes") or row.get("remarks") or None,
+                lead_score=min(100, max(0, lead_score)),
+                pipeline_stage="New",
+                created_by_id=current_user.id,
+            )
+            db.add(lead)
+            db.flush()
+            created_count += 1
+        except Exception as exc:
+            errors.append({"row": i + 2, "error": str(exc)})
+
+    db.commit()
+    return {
+        "imported": created_count,
+        "errors": errors,
+        "message": f"Imported {created_count} lead(s). {len(errors)} row(s) skipped.",
+    }
 
 
 @router.post("/leads", response_model=LeadOut, status_code=status.HTTP_201_CREATED)
@@ -345,6 +413,22 @@ def request_customer_quote(
     Staff receives notification in CRM to review vendor cost and margin before approving/sending.
     """
     return crm_service.create_customer_quote_request(tenant_id=tenant_id, req_in=req_in, db=db)
+
+
+@router.post("/quotes/auto-drip")
+def trigger_quote_auto_drip(
+    threshold_hours: int = Query(default=24, ge=1, le=720),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Staff-only: Scan active quotes, expire past-validity quotes, and schedule automated drip follow-ups."""
+    return crm_service.trigger_quote_auto_followups(
+        tenant_id=tenant_id,
+        user_id=current_user.id,
+        db=db,
+        threshold_hours=threshold_hours,
+    )
 
 
 @router.post("/quotes", response_model=QuotationOut, status_code=status.HTTP_201_CREATED)

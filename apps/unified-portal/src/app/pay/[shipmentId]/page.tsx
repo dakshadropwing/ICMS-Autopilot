@@ -91,7 +91,7 @@ export default function PaymentPage() {
           });
           if (!mountedRef.current) return;
           setStatus('success');
-          setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+          setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}&shipment_id=${shipmentId}`), 1500);
         } catch {
           if (!mountedRef.current) return;
           // Match the real-payment path below: verify failures always show
@@ -124,7 +124,7 @@ export default function PaymentPage() {
             });
             if (!mountedRef.current) return;
             setStatus('success');
-            setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+            setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}&shipment_id=${shipmentId}`), 1500);
           } catch {
             if (!mountedRef.current) return;
             payingRef.current = false;
@@ -213,6 +213,17 @@ export default function PaymentPage() {
         >
           Try Again
         </button>
+        <div className="mt-5 pt-5 border-t border-slate-100">
+          <p className="text-xs text-ink-soft mb-3">Need a different payment option?</p>
+          <div className="flex flex-wrap gap-4 justify-center">
+            <a href="/dashboard" className="text-sm font-medium text-[var(--brand-primary)] hover:underline">
+              ← Back to Dashboard
+            </a>
+            <a href="/support" className="text-sm font-medium text-slate-400 hover:text-slate-600 hover:underline">
+              Contact Support
+            </a>
+          </div>
+        </div>
       </motion.div>
     </div>
   );
@@ -275,9 +286,26 @@ export default function PaymentPage() {
 
             {/* Error */}
             {errorMsg && (
-              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-5 text-sm">
-                {errorMsg}
-              </div>
+              <>
+                <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-3 text-sm">
+                  {errorMsg}
+                </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 text-sm text-amber-800">
+                  <p className="font-medium text-amber-900 mb-1">Having trouble with this payment method?</p>
+                  <p className="text-xs text-amber-700 mb-3">
+                    If this payment method is unavailable, you can go back to your dashboard and contact our support team to arrange an alternative payment option.
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <a href="/dashboard" className="text-xs font-semibold text-[var(--brand-primary)] hover:underline">
+                      ← Back to Dashboard
+                    </a>
+                    <span className="text-amber-400">|</span>
+                    <a href="/support" className="text-xs font-semibold text-amber-700 hover:underline">
+                      Contact Support
+                    </a>
+                  </div>
+                </div>
+              </>
             )}
 
             {/* Pay button */}

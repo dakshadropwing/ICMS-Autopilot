@@ -39,7 +39,7 @@ def _run_in_background(fn, *args, **kwargs):
     try:
         from app.tasks import task_send_whatsapp, task_send_sms, task_send_email
         if fn.__name__ == "_send_branded_notification":
-            task_send_whatsapp.delay(*args) # Just sending to whatsapp task for simplicity, ideally abstract properly
+            task_send_whatsapp.delay(*args)
         elif fn.__name__ == "send_sms":
             task_send_sms.delay(*args, **kwargs)
         elif fn.__name__ == "send_email":
@@ -48,6 +48,9 @@ def _run_in_background(fn, *args, **kwargs):
             # Fallback for complex functions
             fn(*args, **kwargs)
     except ImportError:
+        fn(*args, **kwargs)
+    except Exception as exc:  # Celery/Redis broker unavailable — fall back to synchronous
+        logger.warning("Celery broker unavailable, running notification synchronously: %s", exc)
         fn(*args, **kwargs)
 
 

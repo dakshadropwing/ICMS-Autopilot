@@ -1,7 +1,7 @@
 'use client';
 
-import { useAuth } from '@/contexts/AuthContext';
 import ShipmentsSection from '../components/ShipmentsSection';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function Page() {
   const { user } = useAuth();

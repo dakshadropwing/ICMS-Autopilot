@@ -177,8 +177,8 @@ def test_worked_example_4_volumetric_weight(db_session):
     Example 4: Volumetric Weight Scenario
     Package: 40 x 30 x 20 cm, 2 kg actual
     Volumetric = (40 * 30 * 20) / 5000 = 4.8 kg
-    Chargeable = 2.0 kg (billed on actual weight)
-    Rate slab lookup = 2.0 kg slab
+    Chargeable = 4.8 kg (max(actual, volumetric))
+    Rate slab lookup = 5.0 kg slab
     """
     req = PricingRequest(
         destination_country="United States",
@@ -190,10 +190,10 @@ def test_worked_example_4_volumetric_weight(db_session):
     )
     res = calculate_pricing(req, db_session)
     assert res.volumetric_weight == 4.8
-    assert res.chargeable_weight == 2.0
+    assert res.chargeable_weight == 4.8
 
     dhl_opt = next(o for o in res.options if o.courier_name.startswith("DHL"))
-    # Base rate for 2.0 kg USA Zone 12
+    # Base rate for 4.8 kg USA Zone 12 (resolved against 5.0 kg slab)
     assert dhl_opt.base_rate > 0
 
 
@@ -307,3 +307,88 @@ def test_tamper_proof_booking_recalculation(db_session):
     # Server must ignore client's 100 INR and calculate authoritative ~4513 INR (0% discount)
     assert created.total_price > 4000.0
     assert round(created.base_price) == 3153
+
+
+# ---------------------------------------------------------------------------
+# Section 7: Service Tiers & Multi-Vendor Least-Cost Routing
+# ---------------------------------------------------------------------------
+
+def test_service_tiers_least_cost_routing(db_session):
+    """
+    PricingResponse presents grouped service_tiers (EXPRESS, STANDARD, ECONOMY)
+    with the least-cost third-party vendor recommended for each tier.
+    """
+    req = PricingRequest(destination_country="United States", actual_weight=5.0)
+    res = calculate_pricing(req, db_session)
+
+    assert len(res.service_tiers) > 0
+    tier_codes = [st.service_tier for st in res.service_tiers]
+    assert "EXPRESS" in tier_codes or "STANDARD" in tier_codes
+
+    for st in res.service_tiers:
+        assert st.recommended_vendor_code is not None
+        assert st.recommended_vendor_name is not None
+        assert st.vendor_options is not None
+        assert len(st.vendor_options) > 0
+        # The recommended vendor must be the cheapest option in this tier
+        tier_totals = [v["total"] for v in st.vendor_options]
+        assert st.total == min(tier_totals)
+
+
+def test_carrier_assignment_auto_vs_manual(db_session):
+    """
+    Verifies carrier assignment mode:
+    - 'auto': automatically assigns the least-cost vendor for the chosen service tier
+    - 'manual': keeps carrier pending admin approval with recommendation
+    """
+    user = User(
+        email="routing_test@uniex.in",
+        hashed_password="pw",
+        full_name="Routing Customer",
+        role="customer",
+        is_active=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+
+    # 1. AUTO mode test
+    cfg = db_session.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+    cfg.carrier_assignment_mode = "auto"
+    db_session.commit()
+
+    req_auto = ShipmentCreate(
+        sender_name="Sender Auto",
+        sender_phone="+919876543210",
+        receiver_name="Receiver Auto",
+        receiver_phone="+12025550123",
+        receiver_country="United Kingdom",
+        actual_weight=1.0,
+        category="document",
+        service_tier="EXPRESS",
+    )
+    shipment_auto = create_shipment(db_session, req_auto, user.id, tenant_id=1)
+    assert shipment_auto.service_tier == "EXPRESS"
+    assert shipment_auto.carrier_assignment_status == "auto_assigned"
+    assert shipment_auto.carrier_code is not None
+    assert shipment_auto.carrier_code == shipment_auto.recommended_carrier_code
+
+    # 2. MANUAL mode test
+    cfg.carrier_assignment_mode = "manual"
+    db_session.commit()
+
+    req_manual = ShipmentCreate(
+        sender_name="Sender Manual",
+        sender_phone="+919876543210",
+        receiver_name="Receiver Manual",
+        receiver_phone="+12025550123",
+        receiver_country="United Kingdom",
+        actual_weight=1.0,
+        category="document",
+        service_tier="EXPRESS",
+    )
+    shipment_manual = create_shipment(db_session, req_manual, user.id, tenant_id=1)
+    assert shipment_manual.service_tier == "EXPRESS"
+    assert shipment_manual.carrier_assignment_status == "pending_admin_approval"
+    assert shipment_manual.carrier_code is None
+    assert shipment_manual.courier_name == "Pending Admin Assignment"
+    assert shipment_manual.recommended_carrier_code is not None

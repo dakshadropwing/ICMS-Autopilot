@@ -39,6 +39,11 @@ from app.models.vendor_bill import VendorBill, VendorBillPayment
 from app.models.shipment_balance_payment import ShipmentBalancePayment
 from app.models.hub import Hub
 from app.models.invoice import Invoice
+from app.models.manifest import Manifest, ManifestItem
+from app.models.claim import Claim
+from app.models.api_key import ApiKey
+from app.models.webhook import WebhookSubscription, WebhookDeliveryLog
+from app.models.announcement import SystemAnnouncement
 
 __all__ = [
     "Tenant",
@@ -111,4 +116,11 @@ __all__ = [
     "ShipmentBalancePayment",
     "Hub",
     "Invoice",
+    "Manifest",
+    "ManifestItem",
+    "Claim",
+    "ApiKey",
+    "WebhookSubscription",
+    "WebhookDeliveryLog",
 ]
+from app.models.package_category import PackageCategory

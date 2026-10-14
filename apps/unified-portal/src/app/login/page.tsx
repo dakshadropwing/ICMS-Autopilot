@@ -49,14 +49,14 @@ const PROOF = [
 const INPUT_CLASS =
   'w-full rounded-md border border-hairline bg-[#F9FBF9] py-3 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/35 focus:border-brand';
 
-type View = 'login' | 'forgot' | 'reset';
+type View = 'login' | 'forgot' | 'reset' | 'email_otp';
 
 /**
  * Hidden until the backend reports Google OAuth2 is actually configured
  * (GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI set) — so the button never shows up
  * dead on a deployment that hasn't set up a Google Cloud OAuth client yet.
  */
-function GoogleSSOButton() {
+function GoogleSSOButton({ text = 'Sign in with Google' }: { text?: string }) {
   const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
@@ -69,26 +69,17 @@ function GoogleSSOButton() {
   if (!googleEnabled) return null;
 
   return (
-    <div style={{ margin: '1.25rem 0' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '0.875rem' }}>
-        <div style={{ flex: 1, height: 1, background: 'var(--color-hairline, #e5e7eb)' }} />
-        <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+    <div className="my-5">
+      <div className="flex items-center gap-3 mb-3.5">
+        <div className="flex-1 h-px bg-hairline" />
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
           or continue with
         </span>
-        <div style={{ flex: 1, height: 1, background: 'var(--color-hairline, #e5e7eb)' }} />
+        <div className="flex-1 h-px bg-hairline" />
       </div>
       <a
         href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1&app=portal`}
-        style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-          width: '100%', padding: '0.65rem 1rem',
-          border: '1px solid #dadce0', borderRadius: 6,
-          background: '#fff', color: '#3c4043',
-          fontSize: '0.875rem', fontWeight: 500,
-          textDecoration: 'none', cursor: 'pointer',
-          fontFamily: "'Google Sans', Roboto, Arial, sans-serif",
-          boxSizing: 'border-box',
-        }}
+        className="flex w-full items-center justify-center gap-3 rounded-md border border-[#dadce0] bg-white py-3 px-4 text-sm font-medium text-[#3c4043] transition-colors hover:bg-[#f8f9fa] hover:border-[#c6c8cc] focus:outline-none focus:ring-2 focus:ring-brand/35 shadow-sm"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -96,14 +87,14 @@ function GoogleSSOButton() {
           <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
         </svg>
-        <span>Sign in with Google</span>
+        <span>{text}</span>
       </a>
     </div>
   );
 }
 
 function LoginContent() {
-  const { login, loginWithPhoneOtp, user } = useAuth();
+  const { login, loginWithPhoneOtp, completeEmailOtp, resendEmailOtp, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect');
@@ -115,6 +106,13 @@ function LoginContent() {
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
+
+  // ── Email OTP MFA state
+  const [emailMfaToken, setEmailMfaToken] = useState('');
+  const [emailMfaTarget, setEmailMfaTarget] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailDevOtpHint, setEmailDevOtpHint] = useState('');
+  const [emailResendCountdown, setEmailResendCountdown] = useState(0);
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -142,21 +140,26 @@ function LoginContent() {
     return () => clearTimeout(timer);
   }, [resendCountdown]);
 
+  useEffect(() => {
+    if (emailResendCountdown <= 0) return;
+    const timer = setTimeout(() => setEmailResendCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [emailResendCountdown]);
+
+  useEffect(() => {
+    const err = searchParams.get('error');
+    if (err) {
+      setError(decodeURIComponent(err));
+    }
+  }, [searchParams]);
+
   const routeByRole = useCallback(
-    (role: string) => {
+    (_role?: string) => {
       if (redirectUrl && redirectUrl.startsWith('/')) {
         router.push(redirectUrl);
         return;
       }
-      if (role === 'superadmin') {
-        window.location.href = '/super-admin';
-      } else if (role === 'admin' || role === 'operations' || role === 'finance') {
-        window.location.href = '/admin';
-      } else if (role === 'pickup_executive' || role === 'driver') {
-        router.push('/delivery');
-      } else {
-        router.push('/dashboard');
-      }
+      router.push('/dashboard');
     },
     [router, redirectUrl]
   );
@@ -168,9 +171,18 @@ function LoginContent() {
       setSuccessMsg('');
       setLoading(true);
       try {
-        await login(form);
-        const profile = await authApi.me();
-        routeByRole(profile.role);
+        const res = await login(form);
+        if (res.mfa_required && res.mfa_token) {
+          setEmailMfaToken(res.mfa_token);
+          setEmailMfaTarget(res.email || form.email);
+          if (res.dev_otp) setEmailDevOtpHint(res.dev_otp);
+          setEmailResendCountdown(60);
+          setView('email_otp');
+          setSuccessMsg('A 6-digit verification code has been sent to your email.');
+        } else {
+          const profile = await authApi.me();
+          routeByRole(profile.role);
+        }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Login failed');
       } finally {
@@ -179,6 +191,46 @@ function LoginContent() {
     },
     [form, login, routeByRole]
   );
+
+  const handleVerifyEmailOtp = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!emailOtp || emailOtp.trim().length < 6) {
+        setError('Please enter the 6-digit code sent to your email.');
+        return;
+      }
+      setError('');
+      setSuccessMsg('');
+      setLoading(true);
+      try {
+        const tokenRes = await completeEmailOtp(emailMfaToken, emailOtp.trim());
+        setSuccessMsg('Email verified. Taking you through now.');
+        routeByRole(tokenRes.role);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'That code is invalid or has expired.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [emailMfaToken, emailOtp, completeEmailOtp, routeByRole]
+  );
+
+  const handleResendEmailOtp = useCallback(async () => {
+    if (!emailMfaToken) return;
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const res = await resendEmailOtp(emailMfaToken);
+      setEmailResendCountdown(60);
+      if (res.dev_otp) setEmailDevOtpHint(res.dev_otp);
+      setSuccessMsg(res.message || 'A new verification code has been sent to your email.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not resend verification code.');
+    } finally {
+      setLoading(false);
+    }
+  }, [emailMfaToken, resendEmailOtp]);
 
   const handleSendPhoneOtp = useCallback(
     async (e?: React.SyntheticEvent) => {
@@ -569,6 +621,96 @@ function LoginContent() {
             </>
           )}
 
+          {/* ── EMAIL OTP VERIFICATION ─────────────────────────── */}
+          {view === 'email_otp' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setView('login');
+                  setError('');
+                  setSuccessMsg('');
+                }}
+                className="mb-5 flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back to sign in
+              </button>
+              <div className="mb-7">
+                <p className="eyebrow mb-2">Two-step verification</p>
+                <h1 className="text-3xl font-medium tracking-tight text-ink">Verify your email</h1>
+                <p className="mt-1.5 text-sm font-normal text-ink-soft">
+                  We sent a 6-digit verification code to <span className="font-semibold text-ink">{emailMfaTarget}</span>. Enter it below to sign in.
+                </p>
+              </div>
+
+              {error && (
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-normal text-red-800">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {successMsg && (
+                <div role="status" className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-normal text-emerald-900">
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
+                {/* dev OTP hint removed — customers receive the code by email only */}
+
+                <div>
+                  <label htmlFor="login-email-otp" className={labelClass}>
+                    6-digit verification code
+                  </label>
+                  <div className="relative">
+                    <KeyRound size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="login-email-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      required
+                      maxLength={6}
+                      autoFocus
+                      value={emailOtp}
+                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                      className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
+                      placeholder="000000"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-xs">
+                  {emailResendCountdown > 0 ? (
+                    <span className="text-ink-muted">
+                      Resend code available in{' '}
+                      <span className="tabular-nums font-semibold text-ink">{emailResendCountdown}</span>s
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendEmailOtp}
+                      className="font-medium text-brand hover:underline"
+                    >
+                      Resend code
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || emailOtp.length < 6}
+                  className={`${primaryButtonClass} mt-2`}
+                >
+                  {submitLabel('Verifying', 'Verify and sign in', CheckCircle2)}
+                </button>
+              </form>
+            </>
+          )}
+
           {/* ── LOGIN ───────────────────────────────────────────── */}
           {view === 'login' && (
           <>
@@ -727,8 +869,6 @@ function LoginContent() {
             </form>
           )}
 
-          <GoogleSSOButton />
-
           {loginMethod === 'phone_otp' && (
             <div className="space-y-4">
               {!otpSent ? (
@@ -773,14 +913,7 @@ function LoginContent() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
-                  {devOtpHint && (
-                    <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900">
-                      <span>Test code</span>
-                      <span className="rounded-sm border border-emerald-300 bg-white px-2.5 py-0.5 font-mono text-sm tracking-widest">
-                        {devOtpHint}
-                      </span>
-                    </div>
-                  )}
+                  {/* dev OTP hint removed — customers receive the code by SMS only */}
 
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-3">
@@ -848,6 +981,8 @@ function LoginContent() {
               )}
             </div>
           )}
+
+          <GoogleSSOButton text="Sign in with Google" />
 
               <p className="mt-7 border-t border-hairline pt-5 text-center text-xs text-ink-soft">
                 Don&apos;t have an account?{' '}

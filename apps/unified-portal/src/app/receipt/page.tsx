@@ -11,6 +11,7 @@ import {
   Building2, ShieldAlert
 } from 'lucide-react';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import { getApiBaseUrl } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
 
@@ -61,6 +62,8 @@ interface ShipmentData {
   height: number | null;
   courier_name: string | null;
   service_name: string | null;
+  service_tier?: string | null;
+  carrier_code?: string | null;
   awb_number: string | null;
   total_price: number | null;
   base_price: number | null;
@@ -155,54 +158,47 @@ function SvgBarcode({ code }: { code: string }) {
   );
 }
 
-// Vector QR Code Component
+// Authentic Vector QR Code Component (Scannable via any phone camera)
 function SvgQrCode({ text }: { text: string }) {
-  // Deterministic 21x21 QR matrix styling
-  const hash = Array.from(text).reduce((acc, char) => (acc << 5) - acc + char.charCodeAt(0), 0);
-  const size = 21;
-  const cells: boolean[][] = Array(size).fill(false).map(() => Array(size).fill(false));
+  const [dataUrl, setDataUrl] = useState<string>('');
 
-  // Finder patterns (top-left, top-right, bottom-left)
-  const drawFinder = (r: number, c: number) => {
-    for (let i = 0; i < 7; i++) {
-      for (let j = 0; j < 7; j++) {
-        if (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4)) {
-          cells[r + i][c + j] = true;
-        }
-      }
-    }
-  };
-  drawFinder(0, 0);
-  drawFinder(0, 14);
-  drawFinder(14, 0);
-
-  // Timing patterns
-  for (let i = 8; i < 13; i++) {
-    cells[6][i] = i % 2 === 0;
-    cells[i][6] = i % 2 === 0;
-  }
-
-  // Pseudo-random deterministic payload based on string hash
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if ((r < 8 && (c < 8 || c >= 13)) || (r >= 13 && c < 8)) continue;
-      if (r === 6 || c === 6) continue;
-      const seed = (r * 31 + c * 17 + hash) & 0xFFFFF;
-      cells[r][c] = (seed % 3 === 0 || seed % 5 === 0);
-    }
-  }
+  useEffect(() => {
+    if (!text) return;
+    let active = true;
+    QRCode.toDataURL(text, {
+      margin: 1,
+      width: 160,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#0A1D0D',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url: string) => {
+        if (active) setDataUrl(url);
+      })
+      .catch((err: unknown) => {
+        console.error('Failed to generate QR code', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [text]);
 
   return (
     <div className="flex flex-col items-center bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
-      <svg viewBox={`0 0 ${size} ${size}`} className="w-14 h-14" shapeRendering="crispEdges">
-        <rect width={size} height={size} fill="white" />
-        {cells.map((row, r) =>
-          row.map((active, c) =>
-            active ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0A1D0D" /> : null
-          )
-        )}
-      </svg>
-      <span className="text-[8px] font-semibold uppercase text-slate-500 tracking-wider mt-1">Scan to Verify</span>
+      {dataUrl ? (
+        <img
+          src={dataUrl}
+          alt="Consignment Verification QR Code"
+          className="w-14 h-14 object-contain rounded-md"
+        />
+      ) : (
+        <div className="w-14 h-14 bg-slate-100 rounded-md flex items-center justify-center animate-pulse">
+          <span className="text-[9px] font-mono text-slate-400">QR...</span>
+        </div>
+      )}
+      <span className="text-[8px] font-bold uppercase text-slate-600 tracking-wider mt-1">Scan to Verify</span>
     </div>
   );
 }
@@ -216,7 +212,7 @@ function ReceiptContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const [downloadingDoc, setDownloadingDoc] = useState<'awb' | 'invoice' | null>(null);
+  const [downloadingDoc, setDownloadingDoc] = useState<'awb' | 'invoice' | 'proforma' | null>(null);
 
   useEffect(() => {
     if (!bookingNumber) { setError('No booking number provided'); setLoading(false); return; }
@@ -351,7 +347,22 @@ function ReceiptContent() {
   const chgWt = Number(shipment.chargeable_weight || shipment.actual_weight || 1.0);
   const volWt = Number(shipment.volumetric_weight || (shipment.length && shipment.width && shipment.height ? (shipment.length * shipment.width * shipment.height) / 5000 : 0));
 
-  const trackingUrl = typeof window !== 'undefined' ? `${window.location.origin}/track?num=${shipment.booking_number}` : `https://uniex.in/track?num=${shipment.booking_number}`;
+  const trackingUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/track?q=${encodeURIComponent(shipment.awb_number || shipment.booking_number)}`
+    : `https://uniex.santhoshv.xyz/track?q=${encodeURIComponent(shipment.awb_number || shipment.booking_number)}`;
+
+  const getServiceTierDisplay = () => {
+    const tier = (shipment.service_tier || '').toUpperCase();
+    if (tier === 'EXPRESS') return 'Express Priority';
+    if (tier === 'STANDARD') return 'Standard Air';
+    if (tier === 'ECONOMY') return 'Economy Saver';
+    const sName = (shipment.service_name || '').toLowerCase();
+    if (sName.includes('econom') || sName.includes('saver')) return 'Economy Saver';
+    if (sName.includes('standard')) return 'Standard Air';
+    if (sName.includes('express')) return 'Express Priority';
+    return shipment.service_name || 'Express Priority';
+  };
+  const serviceTierTitle = getServiceTierDisplay();
 
   return (
     <div className="min-h-screen bg-[#EEF2EE] py-6 sm:py-10 px-3 sm:px-6 print:bg-white print:p-0 print:m-0 text-slate-900 font-sans antialiased">
@@ -377,7 +388,7 @@ function ReceiptContent() {
                 <span>Aerobill</span>
               </Link>
               <Link
-                href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
+                href={`/dashboard/shipments/${shipment.id}/proforma-invoice`}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
                 title="View and print official Performa Invoice matching 91318522 customs format"
               >
@@ -387,7 +398,7 @@ function ReceiptContent() {
             </>
           ) : (
             <Link
-              href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
+              href={`/dashboard/shipments/${shipment.id}/proforma-invoice`}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
               title="View and print official Performa Invoice"
             >
@@ -498,6 +509,9 @@ function ReceiptContent() {
           </div>
 
           <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-950 border border-emerald-300">
+              Service: <strong>{serviceTierTitle}</strong>
+            </span>
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-700 text-white shadow-2xs">
               <CheckCircle2 size={14} strokeWidth={2.5} /> {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
             </span>
@@ -526,7 +540,7 @@ function ReceiptContent() {
           </div>
 
           {/* ── Shipper & Consignee Two-Column Cards ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 print-avoid-break">
             
             {/* Shipper Card */}
             <div className="bg-[#F8FAF8] rounded-2xl p-5 border border-slate-200/90 shadow-2xs relative">
@@ -595,19 +609,27 @@ function ReceiptContent() {
           )}
 
           {/* ── Consignment & Logistics Specifications ── */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs print-avoid-break">
             <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
               <Truck size={15} className="text-brand" /> Consignment & Logistics Specifications
             </h3>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs bg-[#F9FBF9] p-4 rounded-xl border border-gray-100">
               <div>
-                <p className="text-[11px] text-gray-500 font-normal">Carrier / Partner</p>
+                <p className="text-[11px] text-gray-500 font-normal">Carrier / Logistics Network</p>
                 <p className="font-semibold text-slate-900 mt-0.5">{shipment.courier_name || 'UniEx Express Network'}</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500 font-normal">Service Priority</p>
-                <p className="font-semibold text-slate-900 mt-0.5">{shipment.service_name || 'Air Express Priority'}</p>
+                <p className="text-[11px] text-gray-500 font-normal">Service Type Booked</p>
+                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                  <span className="font-semibold text-slate-950">{serviceTierTitle}</span>
+                  <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    {shipment.service_tier || (serviceTierTitle.includes('Express') ? 'EXPRESS' : serviceTierTitle.includes('Standard') ? 'STANDARD' : 'ECONOMY')}
+                  </span>
+                </div>
+                {shipment.service_name && shipment.service_name !== serviceTierTitle && (
+                  <p className="text-[10px] text-slate-500 mt-0.5 truncate">{shipment.service_name}</p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] text-gray-500 font-normal">Package Classification</p>
@@ -649,7 +671,7 @@ function ReceiptContent() {
           </div>
 
           {/* ── Financial Charges Breakdown Table ── */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs print-avoid-break">
             <div className="bg-slate-100/90 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Hash size={14} className="text-brand" /> Itemized Commercial Tax Breakdown
@@ -733,7 +755,7 @@ function ReceiptContent() {
           </div>
 
           {/* ── Statutory Agreement & Security Verification ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs print-avoid-break">
             <div className="sm:col-span-2 space-y-1.5 text-slate-600 text-[10px] leading-relaxed border border-slate-200 p-4 rounded-2xl bg-[#F9FBF9]">
               <p className="font-medium text-slate-900 uppercase tracking-wider">Statutory Shipper Terms & Conditions</p>
               <p>1. <strong>Conditions of Carriage:</strong> Standard carriage terms and Warsaw/Montreal conventions apply. Standard liability is capped at ₹5,000 or as per carrier contract unless additional transit insurance is opted.</p>
@@ -756,13 +778,42 @@ function ReceiptContent() {
         </div>
 
         {/* ── Document Footer ── */}
-        <div className="bg-[#0A1D0D] text-slate-300 px-6 sm:px-10 py-5 text-center text-xs space-y-1.5 border-t border-slate-800 print:bg-[#0A1D0D] print:text-slate-300">
+        <div className="bg-[#0A1D0D] text-slate-300 px-6 sm:px-10 py-5 text-center text-xs space-y-1.5 border-t border-slate-800 print:bg-[#0A1D0D] print:text-slate-300 print-avoid-break">
           <p className="font-semibold text-white text-sm">Thank you for shipping with UniEx International Courier & Freight Services</p>
           <p className="text-[11px] text-slate-400 font-normal">Corporate Hub: UniEx Logistics Center, 100 Feet Road, Chennai, Tamil Nadu - 600032</p>
           <p className="text-[10px] text-emerald-400 font-normal pt-0.5">This is an authentic, computer-generated tax invoice receipt and does not require a physical signature.</p>
         </div>
 
       </motion.div>
+
+      {/* ── Print Styles ────────────────────────────────────────── */}
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 8mm 6mm;
+          }
+          *, *:before, *:after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body {
+            background: #ffffff !important;
+            color: #000000 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+          }
+          nav, header, aside, .print\\:hidden, #navbar, .navbar {
+            display: none !important;
+          }
+          .print-avoid-break {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

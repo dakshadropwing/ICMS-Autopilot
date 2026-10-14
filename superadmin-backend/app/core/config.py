@@ -157,8 +157,8 @@ class Settings(BaseSettings):
     MUTATION_RATE_LIMIT: str = "30/minute"
     RATE_LIMITS_ENABLED: bool = True
 
-    # Expose /docs and /redoc. Off in production by default.
-    ENABLE_DOCS: bool = True
+    # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
+    ENABLE_DOCS: bool = False
 
     @property
     def is_production(self) -> bool:

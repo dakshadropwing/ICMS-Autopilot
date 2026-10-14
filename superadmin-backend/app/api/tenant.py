@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_db, get_current_superadmin_claims
 from app.models.tenant import Tenant, TenantBranding, TenantDomain
 from app.models.audit_log import AuditLog
+from app.services import monolith_client
 
 router = APIRouter(prefix="/tenant", tags=["Tenant Config (Superadmin)"])
 
@@ -30,6 +31,9 @@ class BrandingOut(BaseModel):
     secondary_color: Optional[str] = None
     theme_css: Optional[str] = None
     white_label_portal_name: Optional[str] = None
+    company_name: Optional[str] = None
+    support_email: Optional[str] = None
+    support_phone: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -42,6 +46,9 @@ class BrandingPatch(BaseModel):
     secondary_color: Optional[str] = None
     theme_css: Optional[str] = None
     white_label_portal_name: Optional[str] = None
+    company_name: Optional[str] = None
+    support_email: Optional[str] = None
+    support_phone: Optional[str] = None
 
 
 class DomainOut(BaseModel):
@@ -107,11 +114,33 @@ def get_tenant_branding(
     claims: dict = Depends(get_current_superadmin_claims),
     db: Session = Depends(get_db),
 ):
-    _get_tenant_or_404(x_tenant_id, db)
+    tenant = _get_tenant_or_404(x_tenant_id, db)
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == x_tenant_id).first()
     if not branding:
-        raise HTTPException(status_code=404, detail="No branding configured for this tenant")
-    return branding
+        return BrandingOut(
+            id=0,
+            tenant_id=x_tenant_id,
+            company_name=tenant.company_name,
+            logo_url=tenant.logo_url,
+            primary_color="#111827",
+            secondary_color="#ffffff",
+            white_label_portal_name=tenant.company_name,
+            support_email=tenant.email,
+            support_phone=tenant.phone,
+        )
+    return BrandingOut(
+        id=branding.id,
+        tenant_id=branding.tenant_id,
+        logo_url=branding.logo_url or tenant.logo_url,
+        favicon_url=branding.favicon_url,
+        primary_color=branding.primary_color or "#111827",
+        secondary_color=branding.secondary_color or "#ffffff",
+        theme_css=branding.theme_css,
+        white_label_portal_name=branding.white_label_portal_name or tenant.company_name,
+        company_name=branding.white_label_portal_name or tenant.company_name,
+        support_email=tenant.email,
+        support_phone=tenant.phone,
+    )
 
 
 @router.patch("/branding", response_model=BrandingOut)
@@ -121,7 +150,7 @@ def upsert_tenant_branding(
     claims: dict = Depends(get_current_superadmin_claims),
     db: Session = Depends(get_db),
 ):
-    _get_tenant_or_404(x_tenant_id, db)
+    tenant = _get_tenant_or_404(x_tenant_id, db)
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == x_tenant_id).first()
 
     old_snapshot = None
@@ -138,18 +167,69 @@ def upsert_tenant_branding(
         db.add(branding)
 
     patch_data = patch.model_dump(exclude_none=True)
+
+    if "company_name" in patch_data:
+        comp_name = patch_data.pop("company_name")
+        branding.white_label_portal_name = comp_name
+    if "support_email" in patch_data:
+        tenant.email = patch_data.pop("support_email")
+    if "support_phone" in patch_data:
+        tenant.phone = patch_data.pop("support_phone")
+    if "logo_url" in patch_data and patch_data["logo_url"]:
+        tenant.logo_url = patch_data["logo_url"]
+
     for field, value in patch_data.items():
-        setattr(branding, field, value)
+        if hasattr(branding, field):
+            setattr(branding, field, value)
 
     db.flush()
     _write_audit(
         db, claims, "tenant_branding_updated", x_tenant_id,
         "tenant_branding", branding.id,
-        old_snapshot, json.dumps(patch_data),
+        old_snapshot, json.dumps(patch.model_dump(exclude_none=True)),
     )
     db.commit()
     db.refresh(branding)
-    return branding
+    db.refresh(tenant)
+
+    # Sync branding and tenant status to monolith so customer/admin portals update instantly
+    try:
+        monolith_client.sync_tenant_branding(x_tenant_id, {
+            "logo_url": branding.logo_url,
+            "favicon_url": branding.favicon_url,
+            "primary_color": branding.primary_color,
+            "secondary_color": branding.secondary_color,
+            "theme_css": branding.theme_css,
+            "white_label_portal_name": branding.white_label_portal_name,
+        })
+        monolith_client.sync_tenant_status({
+            "tenant_id": tenant.id,
+            "company_name": tenant.company_name,
+            "slug": tenant.slug,
+            "email": tenant.email,
+            "phone": tenant.phone,
+            "status": tenant.status,
+            "is_active": tenant.is_active,
+            "subscription_ends_at": tenant.subscription_ends_at.isoformat() if tenant.subscription_ends_at else None,
+            "grace_period_days": tenant.grace_period_days,
+            "plan_id": tenant.plan_id,
+        })
+    except Exception as exc:
+        pass
+
+    return BrandingOut(
+        id=branding.id,
+        tenant_id=branding.tenant_id,
+        logo_url=branding.logo_url or tenant.logo_url,
+        favicon_url=branding.favicon_url,
+        primary_color=branding.primary_color or "#111827",
+        secondary_color=branding.secondary_color or "#ffffff",
+        theme_css=branding.theme_css,
+        white_label_portal_name=branding.white_label_portal_name or tenant.company_name,
+        company_name=branding.white_label_portal_name or tenant.company_name,
+        support_email=tenant.email,
+        support_phone=tenant.phone,
+    )
 
 
 # ── Domain endpoints ──────────────────────────────────────────────────────────
@@ -198,6 +278,17 @@ def add_tenant_domain(
     )
     db.commit()
     db.refresh(new_domain)
+
+    # Sync domain to monolith
+    try:
+        monolith_client.sync_tenant_domain(x_tenant_id, {
+            "domain": body.domain,
+            "is_primary": body.is_primary,
+            "is_verified": False,
+        })
+    except Exception:
+        pass
+
     return new_domain
 
 
@@ -216,6 +307,7 @@ def delete_tenant_domain(
     if domain.tenant_id != x_tenant_id:
         raise HTTPException(status_code=403, detail="Domain does not belong to this tenant")
 
+    domain_name = domain.domain
     _write_audit(
         db, claims, "tenant_domain_deleted", x_tenant_id,
         "tenant_domain", domain_id,
@@ -223,4 +315,11 @@ def delete_tenant_domain(
     )
     db.delete(domain)
     db.commit()
+
+    # Sync deletion to monolith
+    try:
+        monolith_client.delete_tenant_domain_sync(x_tenant_id, domain_name)
+    except Exception:
+        pass
+
     return {"success": True, "deleted_domain_id": domain_id}

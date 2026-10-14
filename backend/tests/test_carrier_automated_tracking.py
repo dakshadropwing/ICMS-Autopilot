@@ -56,6 +56,7 @@ def test_automated_polling_worker_updates_active_shipments(db: Session):
     """Test that the polling worker ingests carrier milestones, advances status, and sets telemetry."""
     now_str = datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")
     shipment = Shipment(
+        tenant_id=1,
         booking_number=f"BK-TRACK-{now_str}",
         customer_id=1,
         sender_name="Auto Sender",
@@ -117,6 +118,7 @@ def test_polling_worker_skips_terminal_shipments(db: Session):
     """Test that delivered/terminal shipments are safely skipped by the worker."""
     now_str = datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")
     shipment = Shipment(
+        tenant_id=1,
         booking_number=f"BK-TERM-{now_str}",
         customer_id=1,
         sender_name="Term Sender",
@@ -159,6 +161,7 @@ def test_out_of_order_event_protection_never_regresses_status(db: Session):
     """Test that an older carrier milestone does not walk shipment.status backwards."""
     now_str = datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")
     shipment = Shipment(
+        tenant_id=1,
         booking_number=f"BK-OOO-{now_str}",
         customer_id=1,
         sender_name="OOO Sender",
@@ -218,6 +221,7 @@ def test_event_deduplication_via_hash_and_external_id(db: Session):
     """Test that redundant webhooks and polls are deduplicated and return 'duplicate'."""
     now_str = datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")
     shipment = Shipment(
+        tenant_id=1,
         booking_number=f"BK-DEDUP-{now_str}",
         customer_id=1,
         sender_name="Dedup Sender",
@@ -269,6 +273,7 @@ def test_webhook_inbound_automated_tracking(client: TestClient, db: Session):
     """Test end-to-end webhook ingestion endpoint /api/carriers/dhl/tracking/webhook."""
     now_str = datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")
     shipment = Shipment(
+        tenant_id=1,
         booking_number=f"BK-WH-{now_str}",
         customer_id=1,
         sender_name="Webhook Sender",

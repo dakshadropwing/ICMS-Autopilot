@@ -18,6 +18,7 @@ import traceback
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from concurrent.futures import ThreadPoolExecutor
+from typing import Optional, Dict, Any, Tuple
 import logging
 from app.core.config import settings
 
@@ -32,34 +33,92 @@ def _run_in_background(fn, *args, **kwargs):
 
 # ── Low-level SMTP send ──────────────────────────────────────────────────────
 
-def _send_sync(to: str, subject: str, html: str, text: str) -> None:
-    """Low-level synchronous SMTP sender."""
+def _send_sync(to: str, subject: str, html: str, text: str, tenant_id: Optional[int] = None) -> None:
+    """Low-level synchronous SMTP sender with dynamic per-tenant override support."""
     if not getattr(settings, "EMAIL_ENABLED", False):
         logger.info(f"[EMAIL DISABLED] Would send email to {to}: {subject}")
         return
 
+    smtp_host = settings.EMAIL_HOST
+    smtp_port = settings.EMAIL_PORT
+    smtp_user = settings.EMAIL_USER
+    smtp_pass = settings.EMAIL_PASS
+    smtp_from = settings.EMAIL_FROM
+
+    # Check for tenant-specific SMTP override
+    if tenant_id:
+        try:
+            from app.core.deps import get_db
+            from app.models.tenant import TenantIntegrationOverride
+            import json as _json
+
+            db_gen = get_db()
+            db_session = next(db_gen)
+            override = db_session.query(TenantIntegrationOverride).filter(
+                TenantIntegrationOverride.tenant_id == tenant_id,
+                TenantIntegrationOverride.provider_code == "smtp",
+                TenantIntegrationOverride.is_enabled == True,
+            ).first()
+
+            if override and override.credentials_json:
+                creds = _json.loads(override.credentials_json)
+                if creds.get("host") and creds.get("user") and creds.get("pass"):
+                    smtp_host = creds["host"]
+                    smtp_port = int(creds.get("port", 587))
+                    smtp_user = creds["user"]
+                    smtp_pass = creds["pass"]
+                    from_name = creds.get("from_name") or "Shipping Notifications"
+                    from_email = creds.get("from_email") or creds["user"]
+                    smtp_from = f"{from_name} <{from_email}>"
+        except Exception as exc:
+            logger.warning("Could not load tenant SMTP override for tenant %s: %s", tenant_id, exc)
+
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"]    = settings.EMAIL_FROM
+    msg["From"]    = smtp_from
     msg["To"]      = to
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
 
     try:
-        with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=10) as smtp:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as smtp:
             smtp.ehlo()
             smtp.starttls()
             smtp.ehlo()
-            smtp.login(settings.EMAIL_USER, settings.EMAIL_PASS)
-            smtp.sendmail(settings.EMAIL_FROM, [to], msg.as_string())
-            logger.info(f"Email sent successfully to {to}: {subject}")
+            smtp.login(smtp_user, smtp_pass)
+            smtp.sendmail(smtp_from, [to], msg.as_string())
+            logger.info(f"Email sent successfully to {to}: {subject} (via {smtp_host})")
     except Exception as e:
         logger.warning(f"Failed to send email to {to}: {e}")
 
 
-def _send(to: str, subject: str, html: str, text: str) -> None:
+def _send(to: str, subject: str, html: str, text: str, tenant_id: Optional[int] = None) -> None:
     """Dispatches SMTP send asynchronously in background threadpool."""
-    _run_in_background(_send_sync, to, subject, html, text)
+    _run_in_background(_send_sync, to, subject, html, text, tenant_id)
+
+
+def test_smtp_connection(host: str, port: int, user: str, password: str, from_email: str, test_to: str) -> tuple[bool, str]:
+    """Test custom SMTP credentials by connecting, authenticating, and sending a probe email."""
+    probe_msg = MIMEText(
+        "This is an automated test message from your UniEx Logistics SaaS console.\n\n"
+        "If you received this email, your custom SMTP gateway configuration is working correctly.",
+        "plain",
+    )
+    probe_msg["Subject"] = "UniEx Custom SMTP Verification Test"
+    probe_msg["From"] = from_email
+    probe_msg["To"] = test_to
+
+    try:
+        with smtplib.SMTP(host, port, timeout=12) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(user, password)
+            smtp.sendmail(from_email, [test_to], probe_msg.as_string())
+        return True, "SMTP connection established and test email delivered successfully."
+    except Exception as exc:
+        logger.warning("SMTP test connection failed: %s", exc)
+        return False, str(exc)
 
 
 # ── Shared design system ─────────────────────────────────────────────────────
@@ -194,6 +253,16 @@ def send_status_update(
     badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "out_for_delivery") else ""
     subject = f"Shipment Update: {human} — {booking_number}"
 
+    support_section = ""
+    if new_status == "cancelled":
+        support_url = f"{PORTAL_URL}/dashboard/support"
+        support_section = f"""
+    <div style="margin-top:20px;padding:16px;background:#fef9ec;border:1px solid #fcd34d;border-radius:8px;">
+      <p style="font-size:13px;color:#92400e;margin:0 0 8px 0;font-weight:700;">Need help with your shipment?</p>
+      <p style="font-size:12px;color:#78350f;margin:0 0 12px 0;">Our support team is ready to assist you. Start a live chat and we'll get back to you right away.</p>
+      <a href="{support_url}" style="display:inline-block;padding:10px 20px;background:#1e40af;color:#fff;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">💬 Get Support</a>
+    </div>"""
+
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
 <div class="wrap">
   <div class="top-bar"></div>
@@ -207,6 +276,7 @@ def send_status_update(
       <tr><td class="lbl">Current Status</td><td class="val"><span class="badge {badge_cls}">{human}</span></td></tr>
     </table>
     <a class="cta" href="{PORTAL_URL}/dashboard">View Shipment</a>
+    {support_section}
   </div>
   {_FOOTER}
 </div></body></html>"""
@@ -407,30 +477,45 @@ def send_support_reply_notification(
     if not settings.EMAIL_ENABLED:
         return
 
-    preview = reply_preview[:200] + ("..." if len(reply_preview) > 200 else "")
-    subject = f"New reply on your ticket {ticket_number}"
+    preview = reply_preview[:300] + ("…" if len(reply_preview) > 300 else "")
+    ticket_url = f"{PORTAL_URL}/dashboard/support?ticket={ticket_number}"
+    subject = f"We've replied to your support request — {ticket_number}"
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
 <div class="wrap">
   <div class="top-bar"></div>
   <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
   <div class="body">
     <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
-    <p style="font-size:13px;color:#475569;margin-bottom:12px;">
-      Our support team has replied to your ticket <strong>{ticket_number}</strong>.
+    <p style="font-size:13px;color:#475569;margin-bottom:20px;line-height:1.6;">
+      Good news — our support team has responded to your request. Here's what they said:
     </p>
-    <div style="background:#f8fafc;border-left:3px solid #1d4ed8;padding:12px 16px;border-radius:2px;font-size:13px;color:#374151;line-height:1.6;">
-      {preview}
+
+    <div style="border:1px solid #e2e8f0;border-radius:3px;overflow:hidden;margin-bottom:24px;">
+      <div style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;align-items:center;gap:10px;">
+        <span style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;">Support Reply</span>
+        <span style="margin-left:auto;" class="badge">{ticket_number}</span>
+      </div>
+      <div style="padding:16px;font-size:13px;color:#374151;line-height:1.7;white-space:pre-wrap;">{preview}</div>
     </div>
-    <a class="cta" href="{PORTAL_URL}/dashboard/support?ticket={ticket_number}">View Full Reply</a>
+
+    <a class="cta" href="{ticket_url}">View Full Conversation</a>
+
+    <p class="note">
+      You can reply directly in the support portal. Our team is here to help.<br>
+      If you believe this was resolved, no action is needed.
+    </p>
   </div>
   {_FOOTER}
 </div></body></html>"""
 
     text = (
-        f"New reply on ticket {ticket_number}\n\n"
-        f"Hi {customer_name},\n"
+        f"Support reply on ticket {ticket_number}\n"
+        f"{'=' * 48}\n\n"
+        f"Hi {customer_name},\n\n"
+        f"Our support team has responded to your request:\n\n"
         f"{preview}\n\n"
-        f"View at: {PORTAL_URL}/dashboard/support?ticket={ticket_number}\n"
+        f"{'─' * 48}\n"
+        f"View the full conversation: {ticket_url}\n"
     )
     try:
         _send(to_email, subject, html, text)
@@ -510,6 +595,51 @@ def send_admin_contact_notification(
         # Ensure uniex@gmail.com explicitly gets it as requested
         if admin_to.lower() != "uniex@gmail.com":
             _send("uniex@gmail.com", email_subject, html, text)
+    except Exception:
+        traceback.print_exc()
+
+
+# ── 9. Payment reminder ──────────────────────────────────────────────────────
+
+def send_payment_reminder(
+    to_email: str,
+    customer_name: str,
+    booking_number: str,
+    amount: float,
+    payment_url: str = "",
+) -> None:
+    if not settings.EMAIL_ENABLED:
+        return
+
+    amount_str = f"₹{amount:,.2f}"
+    pay_link = payment_url or f"{PORTAL_URL}/dashboard"
+    subject = f"Action Required: Payment Pending — {booking_number}"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar" style="background:#d97706;"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
+  <div class="body">
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your shipment booking is awaiting payment. Please complete the payment to confirm your shipment and schedule pickup.</p>
+    <table class="info-table">
+      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
+      <tr><td class="lbl">Amount Due</td><td class="val"><strong style="color:#92400e;">{amount_str}</strong></td></tr>
+      <tr><td class="lbl">Payment Status</td><td class="val"><span class="badge amber">Payment Pending</span></td></tr>
+    </table>
+    <a class="cta" href="{pay_link}" style="background:#d97706;">Complete Payment Now</a>
+    <p class="note">If you have already completed the payment, please ignore this reminder. For assistance, contact our support team.</p>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+
+    text = (
+        f"Payment Reminder — {booking_number}\n\n"
+        f"Hi {customer_name},\n"
+        f"Your payment of {amount_str} is pending for booking {booking_number}.\n\n"
+        f"Complete payment at: {pay_link}\n"
+    )
+    try:
+        _send(to_email, subject, html, text)
     except Exception:
         traceback.print_exc()
 

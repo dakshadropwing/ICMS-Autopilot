@@ -33,5 +33,26 @@ export declare const kycApi: {
         status: string;
         rejection_reason?: string;
     }) => Promise<import("./types").KYCUpdateRequest>;
+    autoValidate: (docId: number) => Promise<KYCValidationResult>;
+    autoApprove: (docId: number) => Promise<{
+        success: boolean;
+        document: KYCDoc;
+        validation: KYCValidationResult;
+    }>;
+    batchAutoValidate: () => Promise<{
+        total_scanned: number;
+        auto_approvable_count: number;
+        results: KYCValidationResult[];
+    }>;
 };
+export interface KYCValidationResult {
+    doc_id: number;
+    doc_type: string;
+    user_id: number;
+    confidence_score: number;
+    risk_level: 'LOW' | 'MEDIUM' | 'HIGH';
+    recommendation: 'AUTO_APPROVE' | 'MANUAL_INSPECTION_REQUIRED' | 'REJECT';
+    reasons: string[];
+    is_auto_approvable: boolean;
+}
 //# sourceMappingURL=kyc.d.ts.map

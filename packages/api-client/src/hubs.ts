@@ -14,6 +14,9 @@ import type {
   HubShipmentAssignPayload,
   HubBulkShipmentAssignPayload,
   HubMergePayload,
+  HubHandoverPayload,
+  HubDispatchPayload,
+  HubDispatchOut,
   UserOut,
 } from './types';
 
@@ -95,5 +98,17 @@ export const hubsApi = {
   unassignShipment: (hubId: number, shipmentId: number) =>
     request<any>(`/api/hubs/${hubId}/shipments/${shipmentId}`, {
       method: 'DELETE',
+    }),
+
+  inwardHandover: (hubId: number, data: HubHandoverPayload) =>
+    request<any>(`/api/hubs/${hubId}/handover`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  dispatchShipments: (hubId: number, data: HubDispatchPayload) =>
+    request<HubDispatchOut>(`/api/hubs/${hubId}/dispatch`, {
+      method: 'POST',
+      body: JSON.stringify(data),
     }),
 };

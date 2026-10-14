@@ -35,7 +35,7 @@ export default function WhatsAppButton({ message }: { message?: string }) {
       rel="noopener noreferrer"
       // On mobile: bottom-left so it doesn't overlap the primary CTA buttons
       // On desktop: bottom-right (conventional position)
-      className="fixed bottom-6 left-4 sm:left-auto sm:right-6 z-50 w-14 h-14 bg-[#25D366] hover:bg-[#1ebe58] rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-110 hover:shadow-xl"
+      className="fixed bottom-6 left-4 sm:left-auto sm:right-6 z-50 w-14 h-14 bg-[#25D366] hover:bg-[#1ebe58] rounded-none shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-110 hover:shadow-xl"
       title="Chat on WhatsApp"
       aria-label="Chat on WhatsApp"
     >

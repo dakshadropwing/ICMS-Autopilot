@@ -40,10 +40,7 @@ export default function SSOCallbackPage() {
 
   useEffect(() => {
     if (user) {
-      const role = user.role;
-      if (role === 'pickup_executive' || role === 'driver') router.replace('/delivery');
-      else if (role === 'admin' || role === 'operations' || role === 'finance' || role === 'crm') router.replace('/admin');
-      else router.replace('/customer');
+      router.replace('/dashboard');
     }
   }, [user, router]);
 

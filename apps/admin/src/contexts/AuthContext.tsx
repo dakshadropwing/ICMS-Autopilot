@@ -49,6 +49,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res: TokenResponse = await authApi.login(data);
     if (res.access_token) {
       await applyToken(res.access_token);
+    } else if (res.mfa_required && res.mfa_token) {
+      // Staff email-OTP 2FA: surface the challenge so the login page can show the OTP step.
+      const err = Object.assign(new Error('mfa_required'), {
+        mfa_required: true,
+        mfa_token: res.mfa_token,
+        mfa_method: (res as unknown as { mfa_method?: string }).mfa_method ?? 'email_otp',
+        user_email: res.email,
+      });
+      throw err;
     }
   };
 

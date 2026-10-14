@@ -10,10 +10,12 @@ interface AuthState {
 }
 
 interface AuthContextValue extends AuthState {
-  login: (data: LoginPayload) => Promise<void>;
+  login: (data: LoginPayload) => Promise<TokenResponse>;
   loginWithPhoneOtp: (phone: string, otp: string) => Promise<TokenResponse>;
+  completeEmailOtp: (mfaToken: string, otp: string) => Promise<TokenResponse>;
+  resendEmailOtp: (mfaToken: string) => Promise<{ message: string; dev_otp?: string }>;
   applyToken: (token: string) => Promise<void>;
-  register: (data: RegisterPayload) => Promise<void>;
+  register: (data: RegisterPayload) => Promise<TokenResponse>;
   logout: () => void;
   /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
   refreshUser: () => Promise<void>;
@@ -45,14 +47,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [applyToken]);
 
-  const login = async (data: LoginPayload) => {
+  const login = async (data: LoginPayload): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.login(data);
     if (res.access_token) {
       await applyToken(res.access_token);
     }
+    return res;
   };
 
-  const loginWithPhoneOtp = async (phone: string, otp: string) => {
+  const loginWithPhoneOtp = async (phone: string, otp: string): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
     if (res.access_token) {
       await applyToken(res.access_token);
@@ -60,11 +63,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res;
   };
 
-  const register = async (data: RegisterPayload) => {
+  const completeEmailOtp = async (mfaToken: string, otp: string): Promise<TokenResponse> => {
+    const res: TokenResponse = await authApi.loginOtpComplete(mfaToken, otp);
+    if (res.access_token) {
+      await applyToken(res.access_token);
+    }
+    return res;
+  };
+
+  const resendEmailOtp = async (mfaToken: string): Promise<{ message: string; dev_otp?: string }> => {
+    return await authApi.loginOtpResend(mfaToken);
+  };
+
+  const register = async (data: RegisterPayload): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.register(data);
     if (res.access_token) {
       await applyToken(res.access_token);
     }
+    return res;
   };
 
   const refreshUser = useCallback(async () => {
@@ -84,7 +100,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, loginWithPhoneOtp, applyToken, register, logout, refreshUser, isLoggedIn: !!state.user }}>
+    <AuthContext.Provider
+      value={{
+        ...state,
+        login,
+        loginWithPhoneOtp,
+        completeEmailOtp,
+        resendEmailOtp,
+        applyToken,
+        register,
+        logout,
+        refreshUser,
+        isLoggedIn: !!state.user,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

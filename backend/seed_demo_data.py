@@ -26,14 +26,19 @@ from app.core.security import get_password_hash
 from app.core.rbac import ensure_rbac_seeded
 import app.models
 
-from app.models.tenant import Tenant
+from app.models.tenant import Tenant, TenantDomain
 from app.models.hub import Hub
 from app.models.user import User
 from app.models.address import Address
 from app.models.kyc import KYCDocument
 from app.models.shipment import Shipment
+from app.models.carrier import CarrierShipment
 from app.models.tracking import TrackingEvent
+from seed_tenant_domains import PRODUCTION_DOMAINS
+from seed_delivery_partners import seed_dhl, seed_atlantic, seed_derived_partners
+from import_rate_cards import run_from_seed
 from app.models.cash import CashTransaction
+from app.models.manifest import Manifest, ManifestItem
 from app.models.delivery import ProofOfDelivery, NonDeliveryReport
 from app.models.wallet import WalletAccount, WalletTransaction
 from app.models.crm import CRMLead, CRMActivity
@@ -116,7 +121,9 @@ HUBS_DATA = [
 STAFF_USERS = [
     # Core Demo Roles
     {"email": "superadmin@uniex.in", "full_name": "Santhosh V (Super Admin)", "role": "superadmin", "phone": "+91 98765 00001", "password": "SuperAdmin@2026", "hub_id": None},
+    {"email": "superadmin@uniex.com", "full_name": "Super Admin (.com)", "role": "superadmin", "phone": "+91 98765 00099", "password": "SuperAdmin@2026", "hub_id": None},
     {"email": "admin@uniex.in", "full_name": "Arun Prakash (Admin)", "role": "admin", "phone": "+91 98765 00002", "password": "Admin@1234", "hub_id": 1},
+    {"email": "admin@uniex.com", "full_name": "UniEx Admin (.com)", "role": "admin", "phone": "+91 98765 00098", "password": "Admin@1234", "hub_id": 1},
     {"email": "ops@uniex.in", "full_name": "Rajesh Kannan (Operations Staff)", "role": "operations", "phone": "+91 98765 00003", "password": "Ops@1234", "hub_id": 1},
     {"email": "finance@uniex.in", "full_name": "Ramesh Gupta (Finance Manager)", "role": "finance", "phone": "+91 98765 00004", "password": "Finance@1234", "hub_id": 1},
     {"email": "crm@uniex.in", "full_name": "Priya Sharma (CRM Executive)", "role": "crm", "phone": "+91 98765 00005", "password": "Crm@1234", "hub_id": 1},
@@ -179,6 +186,10 @@ STAFF_USERS = [
 # ─── Customer Definitions ─────────────────────────────────────────────────────
 CUSTOMER_USERS = [
     {
+        "email": "silambamtamizhan@gmail.com", "full_name": "Ashwin Kumaran", "phone": "+91 8056314297",
+        "city": "Chennai", "state": "Tamil Nadu", "wallet_balance": 10000.0,
+    },
+    {
         "email": "jebakumar45@gmail.com", "full_name": "Jeba Kumar", "phone": "+91 98401 12345",
         "city": "Chennai", "state": "Tamil Nadu", "wallet_balance": 15000.0,
     },
@@ -235,10 +246,26 @@ def seed_database():
     db: Session = SessionLocal()
 
     try:
+        if "--wipe" in sys.argv:
+            print("\n[WIPE] Truncating all tables for clean re-seed...")
+            bind = db.get_bind()
+            if bind.dialect.name == "postgresql":
+                from sqlalchemy import text
+                rows = db.execute(text("""
+                    SELECT tablename FROM pg_tables
+                    WHERE schemaname = 'public' AND tablename <> 'alembic_version'
+                """)).fetchall()
+                names = [r[0] for r in rows]
+                if names:
+                    joined = ", ".join(f'public."{n}"' for n in names)
+                    db.execute(text(f"TRUNCATE {joined} RESTART IDENTITY CASCADE"))
+                    db.commit()
+                    print(f"   + Wiped {len(names)} tables cleanly.")
+
         ensure_rbac_seeded(db)
 
-        # 1. Ensure Tenant 1
-        print("\n[1] Seeding Organization Tenant...")
+        # 1. Ensure Tenant 1 & Production Host Domains
+        print("\n[1] Seeding Organization Tenant & Domains...")
         tenant = db.query(Tenant).filter(Tenant.id == 1).first()
         if not tenant:
             tenant = Tenant(
@@ -254,6 +281,18 @@ def seed_database():
             db.add(tenant)
             db.commit()
             print("   + Created Tenant: UniEx International (ID: 1)")
+
+        for dom in PRODUCTION_DOMAINS + ["dropwing.local", "localhost", "127.0.0.1"]:
+            if not db.query(TenantDomain).filter(TenantDomain.domain == dom).first():
+                db.add(TenantDomain(
+                    tenant_id=1,
+                    domain=dom,
+                    is_primary=(dom == "uniex.santhoshv.xyz"),
+                    is_verified=True,
+                    ssl_status="active",
+                ))
+        db.commit()
+        print(f"   + Seeded Tenant Domains for production & local hosts.")
 
         # 2. Seed Hubs
         print("\n[2] Seeding Multi-City Logistics Hubs...")
@@ -291,6 +330,44 @@ def seed_database():
                 hub.is_active = hd["is_active"]
         db.commit()
         print("   + 4 Hubs synchronized (Chennai, Bengaluru, Mumbai, Hyderabad).")
+
+        # 2b. Seed Delivery Partners & Lane Rates
+        print("\n[2b] Seeding Delivery Partners & Rate Cards...")
+        try:
+            seed_dhl(db)
+            seed_atlantic(db)
+            seed_derived_partners(db)
+            print("   + Seeded Delivery Partners (DHL, Atlantic, UPS, Aramex).")
+        except Exception as e:
+            print(f"   ! Delivery partners warning: {e}")
+
+        try:
+            run_from_seed()
+            print("   + Seeded Destination Lanes and Lane Rates from JSON.")
+        except Exception as e:
+            print(f"   ! Lane rates warning: {e}")
+
+        # 2c. Seed Pricing Configs
+        print("\n[2c] Seeding Pricing Configs...")
+        try:
+            from app.models.pricing_rule import PricingConfig
+            for t_id in [None, 1]:
+                cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id == t_id).first()
+                if not cfg:
+                    cfg = PricingConfig(
+                        tenant_id=t_id,
+                        carrier_assignment_mode="auto",
+                        gst_mode="inclusive",
+                        volumetric_divisor=5000.0,
+                    )
+                    db.add(cfg)
+                else:
+                    cfg.carrier_assignment_mode = "auto"
+                    cfg.gst_mode = "inclusive"
+            db.commit()
+            print("   + Seeded PricingConfig (tenant 1 and global fallback).")
+        except Exception as e:
+            print(f"   ! Pricing config warning: {e}")
 
         # 3. Seed Staff & Pickup Executives
         print("\n[3] Seeding Staff & Pickup Executives...")
@@ -353,6 +430,7 @@ def seed_database():
             else:
                 user.full_name = cu["full_name"]
                 user.phone = cu["phone"]
+                user.hashed_password = get_password_hash(DEFAULT_PASSWORD)
                 user.is_active = True
                 user.is_verified = True
 
@@ -421,13 +499,14 @@ def seed_database():
             # KYC Documents
             kyc_cnt = db.query(KYCDocument).filter(KYCDocument.user_id == user.id).count()
             if kyc_cnt == 0:
+                is_approved = cu["email"] in ["jebakumar45@gmail.com", "silambamtamizhan@gmail.com"]
                 kyc_doc = KYCDocument(
                     user_id=user.id,
                     doc_type="passport",
                     file_name="passport_scan.jpg",
                     file_url="https://res.cloudinary.com/demo/image/upload/sample.jpg",
-                    status="approved" if cu["email"] == "jebakumar45@gmail.com" else "pending",
-                    reviewed_at=datetime.datetime.utcnow() if cu["email"] == "jebakumar45@gmail.com" else None,
+                    status="approved" if is_approved else "pending",
+                    reviewed_at=datetime.datetime.utcnow() if is_approved else None,
                 )
                 db.add(kyc_doc)
 
@@ -467,12 +546,21 @@ def seed_database():
                 assigned_rider_id = chennai_rider2.id if i % 2 == 0 else chennai_rider.id
                 assigned_at = datetime.datetime.utcnow() - datetime.timedelta(days=random.randint(1, 10))
 
+            # Carrier 3PL AWB for vendor allocated and subsequent lifecycle stages
+            carrier_awb = None
+            if target_status in ["vendor_allocated", "dispatched", "in_transit", "customs_cleared", "out_for_delivery", "delivered"]:
+                if dest["courier"] == "Atlantic":
+                    carrier_awb = f"9221380{220 + i}"
+                else:
+                    carrier_awb = f"{dest['courier'][:3].upper()}{8800000 + i*111}"
+
             shipment = db.query(Shipment).filter(Shipment.booking_number == awb).first()
             if not shipment:
                 shipment = Shipment(
                     tenant_id=1,
                     booking_number=awb,
                     awb_number=awb,
+                    carrier_awb=carrier_awb,
                     customer_id=primary_cust.id,
                     sender_name="Jeba Kumar",
                     sender_phone=primary_cust.phone,
@@ -496,11 +584,17 @@ def seed_database():
                     actual_weight=weight,
                     chargeable_weight=weight,
                     volumetric_weight=weight * 0.8,
+                    boxes_detail=json.dumps([{"length": 25.0, "width": 20.0, "height": 15.0, "actual_weight": weight}]),
                     category="Documents & Commercial Samples",
                     item_description="Export grade samples and paperwork",
                     declared_value=5000.0 + (i * 1000),
                     courier_name=dest["courier"],
                     service_name="Universal Express Linehaul",
+                    service_tier="EXPRESS" if (i % 2 == 0) else "ECONOMY",
+                    carrier_code=dest["courier"].upper(),
+                    recommended_carrier_code=dest["courier"].upper(),
+                    recommended_courier_name=dest["courier"],
+                    carrier_assignment_status="admin_assigned" if (i % 2 == 0) else "auto_assigned",
                     base_price=1800.0 + (i * 200),
                     gst=324.0 + (i * 36),
                     total_price=2124.0 + (i * 236),
@@ -519,6 +613,23 @@ def seed_database():
                 db.add(shipment)
                 db.flush()
                 created_shipments += 1
+
+                if carrier_awb:
+                    carrier_code_map = {"Atlantic": "atlantic", "DHL": "dhl", "UPS": "ups", "FedEx": "fedex", "Aramex": "aramex", "DPD": "dpd"}
+                    c_code = carrier_code_map.get(dest["courier"], "atlantic")
+                    cs = CarrierShipment(
+                        shipment_id=shipment.id,
+                        carrier_code=c_code,
+                        carrier_service=f"{dest['courier']} International Express",
+                        carrier_shipment_id=f"CARRIER-SHP-{carrier_awb}",
+                        carrier_tracking_number=carrier_awb,
+                        idempotency_key=f"SEED-{shipment.id}-{carrier_awb}",
+                        status="allocated",
+                        label_format="pdf",
+                        label_url=f"/api/carriers/shipments/{shipment.id}/label",
+                        raw_response=json.dumps({"provider": dest["courier"], "awb": carrier_awb}),
+                    )
+                    db.add(cs)
 
                 # Tracking Events Timeline
                 if target_status == "cancelled":
@@ -589,6 +700,88 @@ def seed_database():
 
         db.commit()
         print(f"   + {created_shipments} Shipments seeded across all lifecycle stages.")
+
+        # 5b. Seed Historical Manifests
+        print("\n[5b] Seeding Historical Dispatched Manifests...")
+        if db.query(Manifest).count() == 0:
+            dispatched_shipments = db.query(Shipment).filter(Shipment.status.in_(["dispatched", "in_transit", "customs_cleared", "out_for_delivery", "delivered"])).all()
+            admin_user = db.query(User).filter(User.role == "admin").first()
+            admin_id = admin_user.id if admin_user else 1
+
+            if dispatched_shipments:
+                m1_shipments = dispatched_shipments[:3]
+                m2_shipments = dispatched_shipments[3:6] if len(dispatched_shipments) > 3 else dispatched_shipments
+
+                m1_no = "UNX-MAN-261009/1"
+                m1_w = sum(float(s.chargeable_weight or 1.0) for s in m1_shipments)
+                m1_amt = sum(float(s.total_price or 2000.0) for s in m1_shipments)
+                m1 = Manifest(
+                    tenant_id=1,
+                    manifest_no=m1_no,
+                    carrier_code="Atlantic Courier",
+                    hub_id=1,
+                    dispatch_date=datetime.datetime.utcnow() - datetime.timedelta(days=1),
+                    total_shipments=len(m1_shipments),
+                    total_pcs=len(m1_shipments),
+                    total_weight=round(m1_w, 3),
+                    total_amount=round(m1_amt, 2),
+                    status="dispatched",
+                    remarks="Bulk linehaul dispatch to Atlantic Courier Gateway Chennai",
+                    created_by_id=admin_id,
+                    created_at=datetime.datetime.utcnow() - datetime.timedelta(days=1),
+                )
+                db.add(m1)
+                db.flush()
+                for s in m1_shipments:
+                    db.add(ManifestItem(
+                        manifest_id=m1.id,
+                        shipment_id=s.id,
+                        awb_number=s.awb_number or s.booking_number,
+                        carrier_awb=s.carrier_awb,
+                        consignee_name=s.receiver_name,
+                        destination_country=s.receiver_country,
+                        service=s.service_name or s.courier_name,
+                        chargeable_weight=float(s.chargeable_weight or 1.0),
+                        actual_weight=float(s.actual_weight or 1.0),
+                        amount=float(s.total_price or 2000.0),
+                    ))
+
+                if m2_shipments:
+                    m2_no = "UNX-MAN-261008/1"
+                    m2_w = sum(float(s.chargeable_weight or 1.0) for s in m2_shipments)
+                    m2_amt = sum(float(s.total_price or 2000.0) for s in m2_shipments)
+                    m2 = Manifest(
+                        tenant_id=1,
+                        manifest_no=m2_no,
+                        carrier_code="DHL Express",
+                        hub_id=1,
+                        dispatch_date=datetime.datetime.utcnow() - datetime.timedelta(days=2),
+                        total_shipments=len(m2_shipments),
+                        total_pcs=len(m2_shipments),
+                        total_weight=round(m2_w, 3),
+                        total_amount=round(m2_amt, 2),
+                        status="dispatched",
+                        remarks="Air Express handover to DHL Express Hub",
+                        created_by_id=admin_id,
+                        created_at=datetime.datetime.utcnow() - datetime.timedelta(days=2),
+                    )
+                    db.add(m2)
+                    db.flush()
+                    for s in m2_shipments:
+                        db.add(ManifestItem(
+                            manifest_id=m2.id,
+                            shipment_id=s.id,
+                            awb_number=s.awb_number or s.booking_number,
+                            carrier_awb=s.carrier_awb,
+                            consignee_name=s.receiver_name,
+                            destination_country=s.receiver_country,
+                            service=s.service_name or s.courier_name,
+                            chargeable_weight=float(s.chargeable_weight or 1.0),
+                            actual_weight=float(s.actual_weight or 1.0),
+                            amount=float(s.total_price or 2000.0),
+                        ))
+                db.commit()
+                print("   + Historical manifests seeded.")
 
         # 6. Seed CMS, Blog, Support Tickets & CRM Leads
         print("\n[6] Seeding CMS Content, Blog Posts, CRM Leads & Support...")
@@ -684,6 +877,7 @@ def seed_database():
         print("Pickup Exec 1    | pickup1@uniex.in         | admin123456")
         print("Pickup Exec 2    | pickup2@uniex.in         | admin123456")
         print("Delivery Driver  | driver@uniex.in          | Driver@1234")
+        print("Customer (Email) | silambamtamizhan@gmail.com | admin123456")
         print("Customer (Email) | jebakumar45@gmail.com    | admin123456")
         print("Customer (OTP)   | +91 9944784251           | 123456 (Trial Simulator)")
         print("=" * 70)

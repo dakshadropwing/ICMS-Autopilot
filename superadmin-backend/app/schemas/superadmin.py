@@ -382,6 +382,7 @@ class SystemHealthResponse(BaseModel):
     overall_status: str  # Healthy, Warning, Degraded, Down
     database: Dict[str, Any]
     api_server: Dict[str, Any]
+    monolith_service: Optional[Dict[str, Any]] = None
     integrations: List[Dict[str, Any]]
     memory_usage_mb: float
     timestamp: datetime
@@ -444,6 +445,7 @@ class TenantUserUpdate(BaseModel):
     is_active: Optional[bool] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
+    password: Optional[str] = None
 
 
 # ─── Subscription lifecycle ──────────────────────────────────────────────────

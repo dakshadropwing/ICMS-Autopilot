@@ -32,7 +32,7 @@ export const CATEGORY_STYLES: Record<string, CategoryStyle> = {
   'Finance':           { gradient: 'linear-gradient(135deg, #92400e, #b45309, #fbbf24)', iconBg: 'bg-amber-100',   iconText: 'text-amber-700',   iconBgDark: 'bg-amber-500/15',   iconTextDark: 'text-amber-300', dot: 'bg-amber-500', active: 'from-amber-800 to-amber-700 shadow-amber-800/30' },
   'Analytics':         { gradient: 'linear-gradient(135deg, #3730a3, #4338ca, #818cf8)', iconBg: 'bg-indigo-100',  iconText: 'text-indigo-700',  iconBgDark: 'bg-indigo-500/15',  iconTextDark: 'text-indigo-300', dot: 'bg-indigo-500', active: 'from-indigo-700 to-indigo-600 shadow-indigo-700/30' },
   'Pricing':           { gradient: 'linear-gradient(135deg, #9a3412, #c2410c, #fb923c)', iconBg: 'bg-orange-100',  iconText: 'text-orange-700',  iconBgDark: 'bg-orange-500/15',  iconTextDark: 'text-orange-300', dot: 'bg-orange-500', active: 'from-orange-800 to-orange-700 shadow-orange-800/30' },
-  'Master Data':       { gradient: 'linear-gradient(135deg, #334155, #475569, #94a3b8)', iconBg: 'bg-slate-100',   iconText: 'text-slate-700',   iconBgDark: 'bg-slate-500/15',   iconTextDark: 'text-slate-300', dot: 'bg-slate-500', active: 'from-slate-700 to-slate-600 shadow-slate-700/30' },
+  'Master Data':       { gradient: 'linear-gradient(135deg, #334155, #475569, #94a3b8)', iconBg: 'bg-[var(--bg-surface-hover)]',   iconText: 'text-[var(--text-secondary)]',   iconBgDark: 'bg-slate-500/15',   iconTextDark: 'text-slate-300', dot: 'bg-slate-500', active: 'from-slate-700 to-slate-600 shadow-slate-700/30' },
   'People':            { gradient: 'linear-gradient(135deg, #9f1239, #be185d, #fb7185)', iconBg: 'bg-rose-100',    iconText: 'text-rose-700',    iconBgDark: 'bg-rose-500/15',    iconTextDark: 'text-rose-300', dot: 'bg-rose-500', active: 'from-rose-700 to-rose-600 shadow-rose-700/30' },
   'Content & System':  { gradient: 'linear-gradient(135deg, #86198f, #a21caf, #e879f9)', iconBg: 'bg-fuchsia-100', iconText: 'text-fuchsia-700', iconBgDark: 'bg-fuchsia-500/15', iconTextDark: 'text-fuchsia-300', dot: 'bg-fuchsia-500', active: 'from-fuchsia-800 to-fuchsia-700 shadow-fuchsia-800/30' },
 };
@@ -40,10 +40,11 @@ export const CATEGORY_STYLES: Record<string, CategoryStyle> = {
 // The sidebar group is named "Marketing & Content" in layout.tsx; "Content & System" is the name
 // PageIntro's route table still uses. Both share one style so neither falls back to the default.
 CATEGORY_STYLES['Marketing & Content'] = CATEGORY_STYLES['Content & System'];
+CATEGORY_STYLES['Hub Management & Operations'] = CATEGORY_STYLES['Hub Management'];
 
 export const DEFAULT_CATEGORY_STYLE: CategoryStyle = {
-  gradient: 'var(--brand-gradient)', iconBg: 'bg-slate-100', iconText: 'text-slate-600',
-  iconBgDark: 'bg-white/10', iconTextDark: 'text-slate-300', dot: 'bg-slate-400',
+  gradient: 'var(--brand-gradient)', iconBg: 'bg-[var(--bg-surface-hover)]', iconText: 'text-[var(--text-secondary)]',
+  iconBgDark: 'bg-[var(--bg-card)]/10', iconTextDark: 'text-slate-300', dot: 'bg-slate-400',
   active: 'from-[#1d5a28] to-[#2a7c39] shadow-[#1d5a28]/30',
 };
 
@@ -54,38 +55,35 @@ export const DEFAULT_CATEGORY_STYLE: CategoryStyle = {
 const ROUTE_CATEGORY: [string, string][] = [
   ['/', 'Operations'],
   ['/shipments', 'Operations'],
+  ['/package-categories', 'Operations'],
   ['/booking', 'Operations'],
-  ['/pickup-executives', 'Operations'],
-  ['/pickup-ops', 'Operations'],
-  ['/tracking', 'Operations'],
   ['/manifest', 'Operations'],
   ['/reports/day-end', 'Operations'],
+  ['/delivery-partners', 'Operations'],
   ['/delivery', 'Operations'],
   ['/crm', 'CRM & Sales'],
   ['/hubs', 'Hub Management'],
+  ['/hub-reports', 'Hub Management'],
   ['/finance', 'Finance'],
   ['/invoices', 'Finance'],
   ['/payments', 'Finance'],
   ['/vendor-bills', 'Finance'],
-  ['/reports', 'Finance'],
+  ['/cash-reconciliation', 'Finance'],
   ['/incentives', 'Finance'],
   ['/wallet', 'Finance'],
-  ['/cash-reconciliation', 'Finance'],
-  ['/my-incentives', 'Finance'],
-  ['/my-wallet', 'Finance'],
-  ['/cash-handover', 'Finance'],
   ['/analytics', 'Analytics'],
   ['/pricing', 'Pricing'],
-  ['/master/senders', 'Master Data'],
-  ['/master/receivers', 'Master Data'],
   ['/customers', 'People'],
   ['/staff', 'People'],
   ['/kyc', 'People'],
   ['/blog', 'Content & System'],
+  ['/cms', 'Content & System'],
+  ['/media', 'Content & System'],
   ['/coupons', 'Content & System'],
   ['/support', 'Content & System'],
   ['/live-support', 'Content & System'],
   ['/settings', 'Content & System'],
+  ['/subscription', 'Content & System'],
 ];
 
 export function getCategoryStyleForPath(pathname: string) {

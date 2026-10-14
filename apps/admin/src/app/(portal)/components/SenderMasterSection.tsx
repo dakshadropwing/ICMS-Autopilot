@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
-import { Search, Loader2, MapPin, Users, Plus, X, AlertCircle, CheckCircle2, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Filter } from 'lucide-react';
+import { Search, Loader2, MapPin, Users, UserCheck, Plus, X, AlertCircle, CheckCircle2, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Filter } from 'lucide-react';
 import { validateFullName, validatePhone, validateRequiredText, validatePostalCode } from '@/lib/validation';
 import { lookupPincode, INDIAN_STATES } from '@/lib/pincode';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
+import { IconChip } from './crm/CrmDashboardPanels';
 
 type SortKey = 'full_name' | 'phone' | 'address_line1' | 'city' | 'user_id';
 
@@ -176,8 +177,11 @@ export default function SenderMasterSection() {
     setColFilters({ name: '', phone: '', address: '', location: '', user: '' });
   };
 
+  const uniqueCitiesCount = useMemo(() => new Set(addresses.map(a => a.city)).size, [addresses]);
+  const uniqueUsersCount = useMemo(() => new Set(addresses.map(a => a.user_id)).size, [addresses]);
+
   const renderSortIcon = (key: SortKey) => {
-    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
+    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 dark:text-slate-500 opacity-60 group-hover:opacity-100" />;
     return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
@@ -250,7 +254,7 @@ export default function SenderMasterSection() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={Users}
         title="Sender Master"
@@ -266,61 +270,104 @@ export default function SenderMasterSection() {
         }
       />
 
+      <div className="@container">
+        <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-3">
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-slate-800 to-slate-700">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Senders</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
+                  <Users size={16} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
+                {addresses.length}
+              </span>
+              <span className="mt-2 text-xs font-medium text-white/80">Saved pickup profiles</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Unique Cities</span>
+                <IconChip icon={MapPin} tone="sky" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {uniqueCitiesCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Pickup locations covered</span>
+            </div>
+          </li>
+          <li className="bg-[var(--bg-card)]">
+            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-violet-50 dark:bg-violet-500/10">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Unique Customers</span>
+                <IconChip icon={UserCheck} tone="violet" />
+              </span>
+              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                {uniqueUsersCount}
+              </span>
+              <span className="mt-2 text-xs font-medium text-violet-700 dark:text-violet-300">Accounts with saved senders</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
       <div className="premium-bezel overflow-hidden">
-        <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-4 border-b border-gray-200 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" size={16} />
             <input 
               type="text" 
               placeholder="Search by name, phone, city..." 
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]"
+              className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]"
             />
           </div>
         </div>
 
         {/* Active Filter Chips */}
         {activeFilterCount > 0 && (
-          <div className="px-5 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="px-5 py-2.5 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-gray-500 flex items-center gap-1">
+              <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
                 <Filter size={12} /> Active Filters ({activeFilterCount}):
               </span>
               {globalSearch && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Search: "{globalSearch}"
-                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.name && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Name: "{colFilters.name}"
-                  <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.phone && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Phone: "{colFilters.phone}"
-                  <button onClick={() => setColFilters(f => ({ ...f, phone: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, phone: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.address && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Address: "{colFilters.address}"
-                  <button onClick={() => setColFilters(f => ({ ...f, address: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, address: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.location && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   Location: "{colFilters.location}"
-                  <button onClick={() => setColFilters(f => ({ ...f, location: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, location: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
               {colFilters.user && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
                   User ID: "{colFilters.user}"
-                  <button onClick={() => setColFilters(f => ({ ...f, user: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, user: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
                 </span>
               )}
             </div>
@@ -331,7 +378,7 @@ export default function SenderMasterSection() {
         )}
 
         {error && (
-          <div className="p-4 m-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
+          <div className="p-4 m-4 bg-red-50 dark:bg-red-500/15 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
             <span className="text-sm font-medium">{error}</span>
             <button onClick={fetchAddresses} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">
               Retry
@@ -340,11 +387,11 @@ export default function SenderMasterSection() {
         )}
 
         {loading ? (
-          <div className="p-8 flex justify-center text-gray-400"><Loader2 className="animate-spin" /></div>
+          <div className="p-8 flex justify-center text-gray-400 dark:text-slate-500"><Loader2 className="animate-spin" /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="text-xs font-bold text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
+            <table className="w-full text-left text-sm text-[var(--text-secondary)]">
+              <thead className="text-xs font-bold text-[var(--text-secondary)] uppercase bg-[var(--bg-surface)] border-b-2 border-[var(--border-default)]">
                 <tr>
                   <th onClick={() => handleSort('full_name')} className="px-6 py-4 cursor-pointer group select-none">
                     <div className="flex items-center gap-1.5">
@@ -379,14 +426,14 @@ export default function SenderMasterSection() {
                   <th className="px-6 py-4 text-right">Action</th>
                 </tr>
                 {/* Per column search row */}
-                <tr className="bg-gray-50/70 border-t border-b border-gray-200">
+                <tr className="bg-[var(--bg-surface)]/70 border-t border-b border-[var(--border-default)]">
                   <td className="px-4 py-1.5">
                     <input 
                       type="text" 
                       placeholder="Filter name..." 
                       value={colFilters.name}
                       onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -395,7 +442,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter phone..." 
                       value={colFilters.phone}
                       onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -404,7 +451,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter address..." 
                       value={colFilters.address}
                       onChange={e => setColFilters(f => ({ ...f, address: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -413,7 +460,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter location..." 
                       value={colFilters.location}
                       onChange={e => setColFilters(f => ({ ...f, location: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -422,31 +469,31 @@ export default function SenderMasterSection() {
                       placeholder="Filter user..." 
                       value={colFilters.user}
                       onChange={e => setColFilters(f => ({ ...f, user: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5"></td>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {sorted.map(a => (
-                  <tr key={a.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 font-bold text-gray-900 flex items-center gap-2">
-                      <Users size={16} className="text-gray-400" /> {a.full_name}
+                  <tr key={a.id} className="hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
+                    <td className="px-6 py-4 font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                      <Users size={16} className="text-gray-400 dark:text-slate-500" /> {a.full_name}
                     </td>
                     <td className="px-6 py-4">{a.phone || '—'}</td>
                     <td className="px-6 py-4 truncate max-w-[200px]">{a.address_line1}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1">
-                        <MapPin size={14} className="text-gray-400" />
+                        <MapPin size={14} className="text-gray-400 dark:text-slate-500" />
                         {a.city}, {a.country}
                       </div>
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs text-gray-500">#{a.user_id}</td>
+                    <td className="px-6 py-4 font-mono text-xs text-gray-500 dark:text-slate-400">#{a.user_id}</td>
                     <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => handleDeleteAddress(a.id, a.full_name)}
-                        className="text-gray-400 hover:text-red-600 p-1 transition-colors"
+                        className="text-gray-400 dark:text-slate-500 hover:text-red-600 p-1 transition-colors"
                         title="Delete address"
                       >
                         <Trash2 size={16} />
@@ -456,7 +503,7 @@ export default function SenderMasterSection() {
                 ))}
                 {sorted.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500">No sender addresses match criteria</td>
+                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500 dark:text-slate-400">No sender addresses match criteria</td>
                   </tr>
                 )}
               </tbody>
@@ -465,7 +512,7 @@ export default function SenderMasterSection() {
         )}
 
         {!loading && sorted.length > 0 && (
-          <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-xs font-semibold text-gray-500">
+          <div className="px-6 py-3 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border-t border-gray-100 dark:border-white/10 flex justify-between items-center text-xs font-semibold text-gray-500 dark:text-slate-400">
             <span>Showing {sorted.length} of {addresses.length} saved senders</span>
           </div>
         )}
@@ -474,13 +521,13 @@ export default function SenderMasterSection() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
+          <div className="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Add New Sender</h3>
-                <p className="text-xs text-gray-500">Add a global pickup / sender profile for fast bookings.</p>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Add New Sender</h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400">Add a global pickup / sender profile for fast bookings.</p>
               </div>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 p-1">
+              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 dark:text-slate-400 p-1">
                 <X size={20} />
               </button>
             </div>
@@ -488,7 +535,7 @@ export default function SenderMasterSection() {
             <form onSubmit={handleAdd} noValidate className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Full Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -500,8 +547,8 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.full_name
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.full_name && (
@@ -513,7 +560,7 @@ export default function SenderMasterSection() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Phone Number <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -525,8 +572,8 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.phone
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.phone && (
@@ -539,7 +586,7 @@ export default function SenderMasterSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                   Address Line 1 <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -551,8 +598,8 @@ export default function SenderMasterSection() {
                   }}
                   className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                     formErrors.address_line1
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                   }`}
                 />
                 {formErrors.address_line1 && (
@@ -565,19 +612,19 @@ export default function SenderMasterSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Country
                   </label>
                   <input
                     value="India"
                     disabled
                     title="UniEx pickup is always from India — this is fixed."
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-gray-50 text-gray-500 cursor-not-allowed"
+                    className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-xl text-sm bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-500 dark:text-slate-400 cursor-not-allowed"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     Postal / PIN Code <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
@@ -587,8 +634,8 @@ export default function SenderMasterSection() {
                       onChange={e => handlePincodeChange(e.target.value)}
                       className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                         formErrors.postal_code
-                          ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                          : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
+                          : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                       }`}
                     />
                     {pincodeLoading && (
@@ -613,7 +660,7 @@ export default function SenderMasterSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     City <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -625,8 +672,8 @@ export default function SenderMasterSection() {
                     }}
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.city
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   />
                   {formErrors.city && (
@@ -638,7 +685,7 @@ export default function SenderMasterSection() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
                     State <span className="text-red-500">*</span>
                   </label>
                   <select
@@ -647,10 +694,10 @@ export default function SenderMasterSection() {
                       setFormData(f => ({ ...f, state: e.target.value }));
                       clearFieldError('state');
                     }}
-                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors bg-white ${
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors bg-[var(--bg-card)] ${
                       formErrors.state
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20 dark:bg-red-500/10'
+                        : 'border-gray-200 dark:border-white/10 focus:border-[var(--brand-hover)] focus:ring-[var(--brand-hover)]/20'
                     }`}
                   >
                     <option value="">Select State</option>
@@ -671,7 +718,7 @@ export default function SenderMasterSection() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                  className="flex-1 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Cancel
                 </button>

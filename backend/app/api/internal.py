@@ -19,7 +19,7 @@ import datetime
 import hmac
 import json
 import secrets as _secrets
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Header, status
 from pydantic import BaseModel, EmailStr
@@ -77,9 +77,17 @@ def _load_actor(db: Session, actor_user_id: Optional[int]) -> Optional[User]:
 
 class TenantSyncIn(BaseModel):
     tenant_id: int
-    company_name: str
-    slug: str
+    company_name: Optional[str] = None
+    slug: Optional[str] = None
+    legal_name: Optional[str] = None
     email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    gst_number: Optional[str] = None
+    rate_limit_rpm: Optional[int] = None
     status: str
     is_active: bool = True
     subscription_ends_at: Optional[datetime.datetime] = None
@@ -88,17 +96,42 @@ class TenantSyncIn(BaseModel):
     plan_name: Optional[str] = None
     plan_code: Optional[str] = None
     plan_price_monthly: Optional[float] = None
+    branding: Optional[Dict[str, Any]] = None
+    domains: Optional[List[str]] = None
 
 
 @router.post("/tenant-sync", dependencies=[Depends(require_internal_secret)])
 def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
+    from app.models.tenant import Tenant, Plan, TenantBranding, TenantDomain
     tenant = db.query(Tenant).filter(Tenant.id == body.tenant_id).first()
+    company = body.company_name or (tenant.company_name if tenant else f"Tenant {body.tenant_id}")
+    slug = body.slug or (tenant.slug if tenant else f"tenant-{body.tenant_id}")
     if tenant is None:
-        tenant = Tenant(id=body.tenant_id, company_name=body.company_name, slug=body.slug)
+        tenant = Tenant(id=body.tenant_id, company_name=company, slug=slug)
         db.add(tenant)
-    tenant.company_name = body.company_name
-    tenant.slug = body.slug
-    tenant.email = body.email
+    else:
+        tenant.company_name = company
+        tenant.slug = slug
+
+    if body.legal_name is not None:
+        tenant.legal_name = body.legal_name
+    if body.email is not None:
+        tenant.email = body.email
+    if body.phone is not None:
+        tenant.phone = body.phone
+    if body.address is not None:
+        tenant.address = body.address
+    if body.city is not None:
+        tenant.city = body.city
+    if body.state is not None:
+        tenant.state = body.state
+    if body.country is not None:
+        tenant.country = body.country
+    if body.gst_number is not None:
+        tenant.gst_number = body.gst_number
+    if body.rate_limit_rpm is not None:
+        tenant.rate_limit_rpm = body.rate_limit_rpm
+
     tenant.status = body.status
     tenant.is_active = body.is_active
     tenant.subscription_ends_at = body.subscription_ends_at
@@ -112,6 +145,7 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
             plan = Plan(id=body.plan_id, name=body.plan_name, code=code,
                         price_monthly=body.plan_price_monthly or 0)
             db.add(plan)
+            db.flush()
         elif plan is not None and body.plan_name:
             plan.name = body.plan_name
             if body.plan_code:
@@ -119,8 +153,195 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
             if body.plan_price_monthly is not None:
                 plan.price_monthly = body.plan_price_monthly
 
+        # Keep latest TenantSubscription mirror in sync as well
+        sub = db.query(TenantSubscription).filter(TenantSubscription.tenant_id == body.tenant_id).order_by(TenantSubscription.start_date.desc()).first()
+        if sub is None:
+            sub = TenantSubscription(
+                tenant_id=body.tenant_id,
+                plan_id=body.plan_id,
+                status=body.status,
+                renewal_date=body.subscription_ends_at,
+                amount=body.plan_price_monthly or 0.0,
+            )
+            db.add(sub)
+        else:
+            sub.plan_id = body.plan_id
+            sub.status = body.status
+            if body.subscription_ends_at is not None:
+                sub.renewal_date = body.subscription_ends_at
+            if body.plan_price_monthly is not None:
+                sub.amount = body.plan_price_monthly
+
+    if body.branding:
+        tb = db.query(TenantBranding).filter(TenantBranding.tenant_id == body.tenant_id).first()
+        if not tb:
+            tb = TenantBranding(tenant_id=body.tenant_id)
+            db.add(tb)
+        for k, v in body.branding.items():
+            if hasattr(tb, k) and v is not None:
+                setattr(tb, k, v)
+
+    if body.domains:
+        for d in body.domains:
+            if not db.query(TenantDomain).filter(TenantDomain.domain == d).first():
+                db.add(TenantDomain(tenant_id=body.tenant_id, domain=d, is_verified=True, is_primary=False))
+
     db.commit()
     return {"ok": True}
+
+
+class FeatureSyncItem(BaseModel):
+    feature_key: str
+    is_enabled: bool
+    config: Optional[str] = "{}"
+
+
+class FeatureBatchSyncIn(BaseModel):
+    features: List[FeatureSyncItem]
+
+
+@router.post("/tenants/{tenant_id}/features", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_features(tenant_id: int, body: FeatureBatchSyncIn, db: Session = Depends(get_db)):
+    """Sync feature flag states from superadmin-backend to monolith's local database."""
+    from app.models.tenant import Tenant, TenantFeature
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found in core database")
+
+    for f in body.features:
+        tf = db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == tenant_id,
+            TenantFeature.feature_key == f.feature_key
+        ).first()
+        if not tf:
+            tf = TenantFeature(
+                tenant_id=tenant_id,
+                feature_key=f.feature_key,
+                is_enabled=f.is_enabled,
+                config=f.config or "{}",
+            )
+            db.add(tf)
+        else:
+            tf.is_enabled = f.is_enabled
+            if f.config is not None:
+                tf.config = f.config
+    db.commit()
+    return {"success": True, "count": len(body.features)}
+
+
+class BrandingSyncIn(BaseModel):
+    logo_url: Optional[str] = None
+    favicon_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    secondary_color: Optional[str] = None
+    theme_css: Optional[str] = None
+    white_label_portal_name: Optional[str] = None
+
+
+@router.post("/tenants/{tenant_id}/branding", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_branding(tenant_id: int, body: BrandingSyncIn, db: Session = Depends(get_db)):
+    """Sync branding changes from superadmin-backend to monolith."""
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not branding:
+        branding = TenantBranding(tenant_id=tenant_id)
+        db.add(branding)
+    for k, v in body.model_dump(exclude_unset=True).items():
+        if v is not None:
+            setattr(branding, k, v)
+    db.commit()
+    return {"success": True, "tenant_id": tenant_id}
+
+
+class DomainSyncIn(BaseModel):
+    domain: str
+    is_primary: bool = False
+    is_verified: bool = True
+
+
+@router.post("/tenants/{tenant_id}/domains", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_domain(tenant_id: int, body: DomainSyncIn, db: Session = Depends(get_db)):
+    """Sync custom domain from superadmin-backend to monolith."""
+    from app.models.tenant import TenantDomain
+    if body.is_primary:
+        db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id).update({"is_primary": False})
+    td = db.query(TenantDomain).filter(TenantDomain.domain == body.domain).first()
+    if not td:
+        td = TenantDomain(
+            tenant_id=tenant_id,
+            domain=body.domain,
+            is_primary=body.is_primary,
+            is_verified=body.is_verified,
+            ssl_status="active",
+        )
+        db.add(td)
+    else:
+        td.tenant_id = tenant_id
+        td.is_primary = body.is_primary
+        td.is_verified = body.is_verified
+    db.commit()
+    return {"success": True, "domain": body.domain}
+
+
+@router.delete("/tenants/{tenant_id}/domains/{domain:path}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_tenant_domain(tenant_id: int, domain: str, db: Session = Depends(get_db)):
+    """Remove custom domain mapping in monolith."""
+    from app.models.tenant import TenantDomain
+    td = db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id, TenantDomain.domain == domain).first()
+    if td:
+        db.delete(td)
+        db.commit()
+    return {"success": True, "domain": domain}
+
+
+class IntegrationSyncIn(BaseModel):
+    is_enabled: bool = True
+    environment: str = "sandbox"
+    credentials_json: Optional[str] = None
+    config_json: Optional[str] = None
+    last_tested_at: Optional[datetime.datetime] = None
+    last_test_success: Optional[bool] = None
+
+
+@router.post("/tenants/{tenant_id}/integrations/{provider_code}", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_integration(tenant_id: int, provider_code: str, body: IntegrationSyncIn, db: Session = Depends(get_db)):
+    """Sync tenant integration override (Razorpay, SMTP, FedEx, etc.) from superadmin-backend."""
+    from app.models.tenant import TenantIntegrationOverride
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id,
+        TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+    if not override:
+        override = TenantIntegrationOverride(tenant_id=tenant_id, provider_code=provider_code)
+        db.add(override)
+
+    override.is_enabled = body.is_enabled
+    override.environment = body.environment
+    if body.credentials_json is not None:
+        override.credentials_json = body.credentials_json
+    if body.config_json is not None:
+        override.config_json = body.config_json
+    if body.last_tested_at is not None:
+        override.last_tested_at = body.last_tested_at
+    if body.last_test_success is not None:
+        override.last_test_success = body.last_test_success
+
+    db.commit()
+    return {"success": True, "tenant_id": tenant_id, "provider_code": provider_code}
+
+
+@router.delete("/tenants/{tenant_id}/integrations/{provider_code}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_tenant_integration(tenant_id: int, provider_code: str, db: Session = Depends(get_db)):
+    """Remove tenant integration override from monolith."""
+    from app.models.tenant import TenantIntegrationOverride
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id,
+        TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+    if override:
+        db.delete(override)
+        db.commit()
+    return {"success": True, "tenant_id": tenant_id, "provider_code": provider_code}
 
 
 @router.delete("/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])
@@ -237,6 +458,7 @@ class TenantUserUpdateIn(BaseModel):
     is_active: Optional[bool] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
+    password: Optional[str] = None
     actor_user_id: Optional[int] = None
 
 
@@ -262,6 +484,12 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
         raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
     if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
+
+    if body.role != "customer":
+        from app.core.tenant import check_tenant_user_quota
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_user_quota(t_obj, db)
 
     raw_password = body.password or _secrets.token_urlsafe(12)
     new_user = User(
@@ -306,6 +534,8 @@ def internal_update_tenant_user(tenant_id: int, user_id: int, body: TenantUserUp
         user.full_name = body.full_name
     if body.phone is not None:
         user.phone = body.phone
+    if body.password:
+        user.hashed_password = get_password_hash(body.password)
 
     _log_audit(db, action="tenant_user_updated", actor=_load_actor(db, body.actor_user_id),
                tenant_id=tenant_id, entity_type="user", entity_id=user.id,
@@ -611,3 +841,314 @@ def internal_review_kyc(doc_id: int, body: KYCReviewIn, db: Session = Depends(ge
                new_val=json.dumps({"status": body.status, "reason": body.rejection_reason}))
     db.commit()
     return {"success": True, "doc_id": doc_id, "status": doc.status}
+
+
+# ── Tenant Security: Mass Session Revocation ──────────────────────────────────
+
+@router.post("/tenants/{tenant_id}/revoke-sessions", dependencies=[Depends(require_internal_secret)])
+def internal_revoke_tenant_sessions(tenant_id: int, actor_user_id: Optional[int] = None, db: Session = Depends(get_db)):
+    """Force-terminate all active sessions and refresh tokens for all users in a tenant."""
+    from app.models.user import User
+    from app.models.refresh_token import RefreshToken
+    from app.models.impersonation import ImpersonationCode
+
+    users = db.query(User).filter(User.tenant_id == tenant_id).all()
+    user_ids = [u.id for u in users]
+
+    now = datetime.datetime.utcnow()
+    revoked_count = 0
+    if user_ids:
+        revoked_count = db.query(RefreshToken).filter(
+            RefreshToken.user_id.in_(user_ids),
+            RefreshToken.revoked_at.is_(None),
+        ).update({"revoked_at": now}, synchronize_session=False)
+
+    # Also invalidate any pending impersonation codes
+    db.query(ImpersonationCode).filter(ImpersonationCode.tenant_id == tenant_id).delete(synchronize_session=False)
+
+    actor = _load_actor(db, actor_user_id)
+    _log_audit(
+        db,
+        action="tenant_sessions_force_revoked",
+        actor=actor,
+        tenant_id=tenant_id,
+        entity_type="tenant",
+        entity_id=str(tenant_id),
+        new_val=f"revoked_{revoked_count}_tokens",
+    )
+    db.commit()
+
+    return {
+        "status": "success",
+        "success": True,
+        "tenant_id": tenant_id,
+        "users_affected": len(user_ids),
+        "tokens_revoked": revoked_count,
+        "revoked_refresh_tokens": revoked_count,
+        "timestamp": datetime.datetime.utcnow().isoformat(),
+        "message": f"Successfully revoked {revoked_count} active session(s) across {len(user_ids)} tenant user(s).",
+    }
+
+
+# ── Tenant Compliance: GDPR & Portability Data Takeout ───────────────────────
+
+@router.get("/tenants/{tenant_id}/export", dependencies=[Depends(require_internal_secret)])
+def internal_export_tenant_data(tenant_id: int, db: Session = Depends(get_db)):
+    """Assemble a comprehensive compliance and portability data takeout for a tenant (GDPR/Takeout)."""
+    from app.models.tenant import Tenant, TenantSubscription, TenantBranding, TenantDomain, TenantIntegrationOverride
+    from app.models.user import User
+    from app.models.address import Address
+    from app.models.shipment import Shipment
+    from app.models.invoice import Invoice
+    from app.models.audit_log import AuditLog
+    from app.models.claim import Claim
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    users = db.query(User).filter(User.tenant_id == tenant_id).all()
+    user_ids = [u.id for u in users]
+    addresses = db.query(Address).filter(Address.user_id.in_(user_ids)).all() if user_ids else []
+    shipments = db.query(Shipment).filter(Shipment.tenant_id == tenant_id).order_by(Shipment.created_at.desc()).limit(1000).all()
+    invoices = db.query(Invoice).filter(Invoice.tenant_id == tenant_id).order_by(Invoice.created_at.desc()).limit(500).all()
+    claims = db.query(Claim).filter(Claim.tenant_id == tenant_id).order_by(Claim.created_at.desc()).all()
+    audit_logs = db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id).order_by(AuditLog.created_at.desc()).limit(500).all()
+
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    domains = db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id).all()
+    subscriptions = db.query(TenantSubscription).filter(TenantSubscription.tenant_id == tenant_id).all()
+    integrations = db.query(TenantIntegrationOverride).filter(TenantIntegrationOverride.tenant_id == tenant_id).all()
+
+    export_bundle = {
+        "metadata": {
+            "platform": "UniEx SaaS Platform",
+            "version": "1.0.0",
+            "export_timestamp": datetime.datetime.utcnow().isoformat(),
+            "format": "GDPR-Compliant B2B Data Portability Takeout",
+            "tenant_id": tenant.id,
+            "tenant_slug": tenant.slug,
+            "company_name": tenant.company_name,
+            "counts": {
+                "users": len(users),
+                "addresses": len(addresses),
+                "shipments": len(shipments),
+                "invoices": len(invoices),
+                "claims": len(claims),
+                "audit_records": len(audit_logs),
+            },
+        },
+        "tenant": {
+            "id": tenant.id,
+            "company_name": tenant.company_name,
+            "slug": tenant.slug,
+            "legal_name": tenant.legal_name,
+            "email": tenant.email,
+            "phone": tenant.phone,
+            "address": tenant.address,
+            "city": tenant.city,
+            "state": tenant.state,
+            "country": tenant.country,
+            "gst_number": tenant.gst_number,
+            "status": tenant.status,
+            "is_active": tenant.is_active,
+            "created_at": tenant.created_at.isoformat() if tenant.created_at else None,
+            "subscription_ends_at": tenant.subscription_ends_at.isoformat() if tenant.subscription_ends_at else None,
+            "rate_limit_rpm": tenant.rate_limit_rpm,
+        },
+        "branding": {
+            "logo_url": branding.logo_url if branding else None,
+            "favicon_url": branding.favicon_url if branding else None,
+            "primary_color": branding.primary_color if branding else None,
+            "secondary_color": branding.secondary_color if branding else None,
+            "white_label_portal_name": branding.white_label_portal_name if branding else None,
+        } if branding else None,
+        "domains": [{"domain": d.domain, "is_verified": d.is_verified, "is_primary": d.is_primary} for d in domains],
+        "subscriptions": [
+            {
+                "id": s.id,
+                "plan_id": s.plan_id,
+                "status": s.status,
+                "billing_cycle": s.billing_cycle,
+                "amount": s.amount,
+                "start_date": s.start_date.isoformat() if s.start_date else None,
+                "renewal_date": s.renewal_date.isoformat() if s.renewal_date else None,
+            }
+            for s in subscriptions
+        ],
+        "users": [
+            {
+                "id": u.id,
+                "email": u.email,
+                "full_name": u.full_name,
+                "phone": u.phone,
+                "role": u.role,
+                "is_active": u.is_active,
+                "is_verified": u.is_verified,
+                "created_at": u.created_at.isoformat() if u.created_at else None,
+            }
+            for u in users
+        ],
+        "addresses": [
+            {
+                "id": a.id,
+                "user_id": a.user_id,
+                "label": a.label,
+                "full_name": a.full_name,
+                "phone": a.phone,
+                "address_line1": a.address_line1,
+                "city": a.city,
+                "state": a.state,
+                "pincode": a.pincode,
+                "country": a.country,
+                "is_default": a.is_default,
+                "address_type": a.address_type,
+            }
+            for a in addresses
+        ],
+        "shipments": [
+            {
+                "id": sh.id,
+                "booking_number": sh.booking_number,
+                "tracking_number": sh.tracking_number,
+                "status": sh.status,
+                "service_type": sh.service_type,
+                "sender_name": sh.sender_name,
+                "sender_city": sh.sender_city,
+                "receiver_name": sh.receiver_name,
+                "receiver_city": sh.receiver_city,
+                "receiver_country": sh.receiver_country,
+                "chargeable_weight": sh.chargeable_weight,
+                "total_amount": sh.total_amount,
+                "currency": sh.currency,
+                "created_at": sh.created_at.isoformat() if sh.created_at else None,
+            }
+            for sh in shipments
+        ],
+        "invoices": [
+            {
+                "id": inv.id,
+                "invoice_number": inv.invoice_number,
+                "total_amount": inv.total_amount,
+                "currency": inv.currency,
+                "status": inv.status,
+                "created_at": inv.created_at.isoformat() if inv.created_at else None,
+            }
+            for inv in invoices
+        ],
+        "claims": [
+            {
+                "id": cl.id,
+                "claim_number": cl.claim_number,
+                "claim_type": cl.claim_type,
+                "status": cl.status,
+                "claim_amount": cl.claim_amount,
+                "approved_amount": cl.approved_amount,
+                "created_at": cl.created_at.isoformat() if cl.created_at else None,
+            }
+            for cl in claims
+        ],
+        "integrations_summary": [
+            {
+                "provider_code": ig.provider_code,
+                "is_enabled": ig.is_enabled,
+                "environment": ig.environment,
+            }
+            for ig in integrations
+        ],
+        "audit_trail": [
+            {
+                "id": lg.id,
+                "action": lg.action,
+                "actor_email": lg.actor_email,
+                "entity_type": lg.entity_type,
+                "entity_id": lg.entity_id,
+                "created_at": lg.created_at.isoformat() if lg.created_at else None,
+            }
+            for lg in audit_logs
+        ],
+        "audit_logs": [
+            {
+                "id": lg.id,
+                "action": lg.action,
+                "actor_email": lg.actor_email,
+                "entity_type": lg.entity_type,
+                "entity_id": lg.entity_id,
+                "created_at": lg.created_at.isoformat() if lg.created_at else None,
+            }
+            for lg in audit_logs
+        ],
+    }
+    return export_bundle
+
+
+# ── System Announcements Sync ────────────────────────────────────────────────
+
+class AnnouncementSyncIn(BaseModel):
+    id: int
+    title: str
+    message: str
+    severity: str = "info"
+    target_tenant_id: Optional[int] = None
+    target_role: Optional[str] = None
+    is_active: bool = True
+    is_dismissible: bool = True
+    link_url: Optional[str] = None
+    link_label: Optional[str] = None
+    starts_at: Optional[datetime.datetime] = None
+    expires_at: Optional[datetime.datetime] = None
+    created_by: Optional[str] = None
+
+
+@router.post("/announcements/sync", dependencies=[Depends(require_internal_secret)])
+def internal_sync_announcement(body: AnnouncementSyncIn, db: Session = Depends(get_db)):
+    """Sync a system announcement created in superadmin-backend to monolith."""
+    from app.models.announcement import SystemAnnouncement
+
+    ann = db.query(SystemAnnouncement).filter(SystemAnnouncement.id == body.id).first()
+    if not ann:
+        ann = SystemAnnouncement(
+            id=body.id,
+            title=body.title,
+            message=body.message,
+            severity=body.severity,
+            target_tenant_id=body.target_tenant_id,
+            target_role=body.target_role,
+            is_active=body.is_active,
+            is_dismissible=body.is_dismissible,
+            link_url=body.link_url,
+            link_label=body.link_label,
+            starts_at=body.starts_at or datetime.datetime.utcnow(),
+            expires_at=body.expires_at,
+            created_by=body.created_by,
+        )
+        db.add(ann)
+    else:
+        ann.title = body.title
+        ann.message = body.message
+        ann.severity = body.severity
+        ann.target_tenant_id = body.target_tenant_id
+        ann.target_role = body.target_role
+        ann.is_active = body.is_active
+        ann.is_dismissible = body.is_dismissible
+        ann.link_url = body.link_url
+        ann.link_label = body.link_label
+        if body.starts_at:
+            ann.starts_at = body.starts_at
+        ann.expires_at = body.expires_at
+        ann.created_by = body.created_by
+
+    db.commit()
+    return {"success": True, "id": body.id}
+
+
+@router.delete("/announcements/{announcement_id}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_announcement(announcement_id: int, db: Session = Depends(get_db)):
+    """Delete an announcement synced from superadmin."""
+    from app.models.announcement import SystemAnnouncement
+    ann = db.query(SystemAnnouncement).filter(SystemAnnouncement.id == announcement_id).first()
+    if ann:
+        db.delete(ann)
+        db.commit()
+    return {"success": True, "id": announcement_id}
+

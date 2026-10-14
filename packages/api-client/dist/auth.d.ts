@@ -1,7 +1,7 @@
 /**
  * Authentication and user APIs
  */
-import type { TokenResponse, RegisterPayload, LoginPayload, ProfileUpdate, UserOut } from './types';
+import type { TokenResponse, RegisterPayload, LoginPayload, ProfileUpdate, UserOut, GoogleStatusResponse, GoogleVerifyPayload } from './types';
 export declare const authApi: {
     register: (data: RegisterPayload) => Promise<TokenResponse>;
     login: (data: LoginPayload) => Promise<TokenResponse>;
@@ -23,7 +23,14 @@ export declare const authApi: {
     }>;
     mfaEnable: (totp_code: string) => Promise<void>;
     mfaDisable: (totp_code: string) => Promise<void>;
-    mfaCompleteLogin: (mfa_token: string, totp_code: string) => Promise<TokenResponse>;
+    mfaCompleteLogin: (mfa_token: string, totp_code: string, backup_code?: string) => Promise<TokenResponse>;
+    /** Second factor for staff email/password login — submit the 6-digit OTP sent to the user's inbox. */
+    loginOtpComplete: (mfa_token: string, otp: string) => Promise<TokenResponse>;
+    /** Resend the login email OTP. Requires the mfa_token returned by /auth/login. */
+    loginOtpResend: (mfa_token: string) => Promise<{
+        message: string;
+        dev_otp?: string;
+    }>;
     forgotPassword: (email: string) => Promise<{
         message: string;
     }>;
@@ -32,6 +39,8 @@ export declare const authApi: {
         token: string;
         new_password: string;
     }) => Promise<void>;
+    googleStatus: () => Promise<GoogleStatusResponse>;
+    googleVerify: (data: GoogleVerifyPayload) => Promise<TokenResponse>;
 };
 export declare const usersApi: {
     me: () => Promise<UserOut>;

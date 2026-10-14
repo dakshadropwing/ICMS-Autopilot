@@ -91,7 +91,14 @@ def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_n
         return shipment
 
     if user:
-        if user.role != "customer" or shipment.customer_id == user.id:
+        if user.role == "superadmin":
+            return shipment
+        if user.role == "customer":
+            if shipment.customer_id == user.id:
+                return shipment
+            raise HTTPException(status_code=403, detail="Not authorised")
+        # Staff roles: must belong to the same tenant as the shipment
+        if user.tenant_id is not None and shipment.tenant_id == user.tenant_id:
             return shipment
         raise HTTPException(status_code=403, detail="Not authorised")
 
@@ -173,11 +180,8 @@ def download_proforma_invoice(
     
     from app.models.invoice import Invoice
     inv_rec = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
-    if not inv_rec or inv_rec.status != "confirmed":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Invoice must be confirmed before download. Please review and confirm the Performa Invoice first.",
-        )
+    # Bug #34: If inv_rec is None, generate_proforma_invoice_pdf will safely fallback to shipment data.
+    # We no longer block this with a 404 or 403.
 
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
@@ -419,7 +423,87 @@ def upload_package_photo(
     }
 
 
+@router.post("/{shipment_id}/photos/handover")
+def upload_handover_photo(
+    shipment_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations", "pickup_executive", "driver", "admin", "hub_manager", "hub_staff")),
+):
+    """Upload parcel handover / inward condition photo captured during hub receipt."""
+    shipment = _get_shipment(shipment_id, current_user, db)
+    stored = get_storage().save(file, f"shipments/{shipment.id}/photos")
+    shipment.handover_photo_url = stored.url
+    db.commit()
+    db.refresh(shipment)
+    return {
+        "success": True,
+        "shipment_id": shipment.id,
+        "handover_photo_url": stored.url,
+    }
+
+
 # --- Document OCR Verification Endpoint ---
+
+def _run_textract_ocr(file_bytes: bytes) -> Optional[dict]:
+    """Run AWS Textract text detection and extract key identity/invoice fields."""
+    if not (settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY and settings.AWS_REGION):
+        return None
+    try:
+        import boto3
+        import re
+
+        client = boto3.client(
+            "textract",
+            region_name=settings.AWS_REGION,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        )
+        resp = client.detect_document_text(Document={"Bytes": file_bytes})
+        blocks = resp.get("Blocks", [])
+        lines = [b.get("Text", "").strip() for b in blocks if b.get("BlockType") == "LINE"]
+        full_text = " \n ".join(lines)
+
+        # Detect Document Number (PAN, Passport, Aadhaar, GSTIN, Invoice)
+        doc_number = None
+        pan_match = re.search(r"\b([A-Z]{5}[0-9]{4}[A-Z])\b", full_text)
+        if pan_match:
+            doc_number = pan_match.group(1)
+        else:
+            aadhaar_match = re.search(r"\b(\d{4}\s?\d{4}\s?\d{4})\b", full_text)
+            if aadhaar_match:
+                doc_number = aadhaar_match.group(1)
+            else:
+                inv_match = re.search(r"(?:invoice|bill|inv|doc|licence|license)\s*(?:no|number|#)?\s*[:#-]\s*([A-Za-z0-9\-_/]+)", full_text, re.IGNORECASE)
+                if inv_match:
+                    doc_number = inv_match.group(1)
+
+        # Detect Amount / Declared Value
+        declared_value = None
+        amt_match = re.search(r"(?:total|amount|value|subtotal|declared value|rs\.?|inr|\$)\s*[:\s-]*([0-9,]+(?:\.[0-9]{2})?)", full_text, re.IGNORECASE)
+        if amt_match:
+            try:
+                declared_value = float(amt_match.group(1).replace(",", ""))
+            except ValueError:
+                pass
+
+        # Detect Address (look for lines containing 6-digit pincode)
+        address = None
+        for line in lines:
+            if re.search(r"\b[1-9][0-9]{5}\b", line):
+                address = line
+                break
+
+        return {
+            "document_number": doc_number,
+            "declared_value": declared_value,
+            "address": address,
+            "raw_lines": lines[:15],
+        }
+    except Exception as exc:
+        logger.warning("AWS Textract document OCR warning: %s", exc)
+        return None
+
 
 @router.post("/ocr/process")
 def process_document_ocr(
@@ -428,18 +512,44 @@ def process_document_ocr(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Process OCR on uploaded KYC / Invoice / Customs document.
+    Process OCR on uploaded KYC / Invoice / Customs document using AWS Textract.
     """
+    try:
+        file_bytes = file.file.read()
+        file.file.seek(0)
+    except Exception:
+        file_bytes = b""
+
     stored = get_storage().save(file, "ocr_temp")
-    
+    ocr_result = _run_textract_ocr(file_bytes) if file_bytes else None
+
+    if ocr_result:
+        return {
+            "status": "SUCCESS",
+            "is_live": True,
+            "badge": "GREEN_VERIFIED",
+            "file_url": stored.url,
+            "file_name": stored.file_name,
+            "mime_type": stored.content_type,
+            "message": "AWS Textract OCR: Document processed and fields extracted.",
+            "extracted_fields": {
+                "document_type": doc_type,
+                "document_number": ocr_result.get("document_number"),
+                "name": current_user.full_name or "",
+                "address": ocr_result.get("address"),
+                "declared_value": ocr_result.get("declared_value"),
+                "raw_lines": ocr_result.get("raw_lines", []),
+            },
+        }
+
     return {
-        "status": "OCR_EXTERNAL_CREDENTIAL_REQUIRED",
+        "status": "OCR_EXTERNAL_CREDENTIAL_REQUIRED" if not settings.AWS_ACCESS_KEY_ID else "OCR_PARSE_FAILED",
         "is_live": False,
         "badge": "YELLOW_CREDENTIAL_REQUIRED",
         "file_url": stored.url,
         "file_name": stored.file_name,
         "mime_type": stored.content_type,
-        "message": "OCR Engine: External Vision API credentials required. Showing template fields for manual confirmation.",
+        "message": "OCR Engine: Showing template fields for manual confirmation.",
         "extracted_fields": {
             "document_type": doc_type,
             "document_number": None,

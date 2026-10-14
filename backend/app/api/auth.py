@@ -81,7 +81,9 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate with email + password."""
     _forwarded = request.headers.get("x-forwarded-for", "")
     if _forwarded:
-        client_ip = _forwarded.split(",")[-1].strip()
+        # X-Forwarded-For: <client>, <proxy1>, <proxy2>
+        # The original client IP is always the FIRST element.
+        client_ip = _forwarded.split(",")[0].strip()
     else:
         client_ip = request.client.host if request.client else "unknown"
     request_tenant_id = resolve_tenant_from_request(request, db)
@@ -307,7 +309,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
     if not user:
         return generic
 
-    token = secrets.token_hex(16).upper()  # 32-char hex, 128 bits of entropy
+    token = secrets.token_hex(6).upper()  # 12-char hex, 48 bits — matches the UI's maxLength=12
     code_hash = _hash_token(token)
     expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
 
@@ -372,6 +374,104 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: Session = D
     revoke_all_for_user(db, user.id)
 
     return None
+
+
+# ---------------------------------------------------------------------------
+# Email OTP login 2FA — staff (non-superadmin, non-customer)
+# ---------------------------------------------------------------------------
+
+class LoginOtpCompleteRequest(BaseModel):
+    mfa_token: str
+    otp: str
+
+
+class LoginOtpResendRequest(BaseModel):
+    mfa_token: str
+
+
+@router.post("/login-otp/complete", response_model=TokenResponse)
+@limiter.limit(settings.AUTH_RATE_LIMIT)
+def login_otp_complete(
+    request: Request,
+    body: LoginOtpCompleteRequest,
+    db: Session = Depends(get_db),
+):
+    """Second step for staff login: verify the email OTP and receive tokens.
+
+    The ``mfa_token`` (issued by /auth/login) is a short-lived JWT with
+    ``mfa_pending=True`` and ``mfa_method='email_otp'``.  A valid 6-digit code
+    that matches the stored hash completes the login and issues a full token
+    pair.
+    """
+    from app.core.security import decode_access_token
+    from app.services.otp_service import verify_login_otp
+
+    payload = decode_access_token(body.mfa_token)
+    if (
+        not payload
+        or not payload.get("mfa_pending")
+        or payload.get("mfa_method") != "email_otp"
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired verification token.")
+
+    user_id = int(payload.get("sub", 0))
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=400, detail="Invalid token.")
+
+    verify_login_otp(user.email, body.otp, db)
+    user.is_verified = True
+    db.commit()
+
+    _forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = _forwarded.split(",")[-1].strip() if _forwarded else (
+        request.client.host if request.client else "unknown"
+    )
+    token = create_access_token(
+        {"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}
+    )
+    return TokenResponse(
+        access_token=token,
+        refresh_token=refresh_service.issue(
+            db, user,
+            user_agent=request.headers.get("user-agent"),
+            ip_address=client_ip,
+        ),
+        token_type="bearer",
+        user_id=user.id,
+        email=user.email,
+        phone=user.phone,
+        full_name=user.full_name,
+        role=user.role,
+    )
+
+
+@router.post("/login-otp/resend", status_code=200)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def login_otp_resend(
+    request: Request,
+    body: LoginOtpResendRequest,
+    db: Session = Depends(get_db),
+):
+    """Resend the login email OTP using the challenge token from /auth/login."""
+    from app.core.security import decode_access_token
+    from app.services.otp_service import generate_login_otp
+
+    payload = decode_access_token(body.mfa_token)
+    if (
+        not payload
+        or not payload.get("mfa_pending")
+        or payload.get("mfa_method") != "email_otp"
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired verification token.")
+
+    user_id = int(payload.get("sub", 0))
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=400, detail="Invalid token.")
+
+    dev_code = generate_login_otp(user.email, db)
+    return {"message": "A new OTP has been sent to your email address.", "dev_otp": dev_code}
 
 
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---

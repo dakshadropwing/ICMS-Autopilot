@@ -89,14 +89,63 @@ def get_public_page_by_slug(slug: str, request: Request, preview: bool = False, 
 
 _CMS_ADMIN_ROLES = ("admin", "superadmin", "crm", "marketing")
 
+
+def _seed_default_pages(db: Session, tenant_id: int) -> None:
+    """Create any missing default pages (and sections) for the tenant."""
+    existing_slugs = {
+        row[0] for row in db.query(CmsPage.slug).filter(CmsPage.tenant_id == tenant_id).all()
+    }
+    seeded = False
+    for slug, (title, meta_description) in DEFAULT_CMS_PAGES.items():
+        if slug in existing_slugs:
+            continue
+        page = CmsPage(
+            tenant_id=tenant_id,
+            slug=slug,
+            title=title,
+            meta_description=meta_description,
+            is_published=False,
+        )
+        db.add(page)
+        db.flush()
+        if slug in DEFAULT_CMS_SECTIONS:
+            for s_data in DEFAULT_CMS_SECTIONS[slug]:
+                db.add(CmsSection(
+                    page_id=page.id,
+                    tenant_id=tenant_id,
+                    section_type=s_data["section_type"],
+                    sort_order=s_data["sort_order"],
+                    content_json=s_data["content_json"],
+                ))
+        seeded = True
+    if seeded:
+        db.commit()
+
+
 @router.get("/pages", response_model=List[CmsPageOut])
 def get_pages(
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
 ):
-    """Admin: List all pages for the tenant."""
+    """Admin: List all pages for the tenant. Auto-seeds defaults on first visit."""
+    _seed_default_pages(db, tenant_id)
     return db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id).all()
+
+
+@router.get("/pages/by-slug/{slug}", response_model=CmsPageOut)
+def get_page_by_slug_admin(
+    slug: str,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*_CMS_ADMIN_ROLES))
+):
+    """Admin: Get a single page by slug (draft or live). Seeds defaults if the page is missing."""
+    _seed_default_pages(db, tenant_id)
+    page = db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.slug == slug).first()
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return page
 
 
 @router.post("/pages", response_model=CmsPageOut, status_code=status.HTTP_201_CREATED)

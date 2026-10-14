@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { fieldApi, RunSheetJob } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 const RELATIONSHIPS = ['Self', 'Family', 'Neighbour', 'Security', 'Colleague', 'Other'];
 
@@ -151,13 +152,13 @@ function SignaturePad({
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 flex items-center gap-1.5">
+        <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1.5">
           <PenLine size={13} /> Receiver signature
         </label>
         <button
           type="button"
           onClick={clear}
-          className="min-h-10 -my-2 px-2 text-[11px] font-bold text-gray-500 hover:text-red-600 flex items-center gap-1 transition-colors"
+          className="min-h-10 -my-2 px-2 text-[11px] font-bold text-gray-500 dark:text-slate-400 hover:text-red-600 flex items-center gap-1 transition-colors"
         >
           <Eraser size={12} /> Clear
         </button>
@@ -169,9 +170,9 @@ function SignaturePad({
         onPointerUp={end}
         onPointerLeave={end}
         onPointerCancel={end}
-        className="w-full h-40 bg-white border-2 border-dashed border-gray-300 rounded-2xl touch-none cursor-crosshair"
+        className="w-full h-40 bg-[var(--bg-card)] border-2 border-dashed border-gray-300 dark:border-white/15 rounded-2xl touch-none cursor-crosshair"
       />
-      <p className="text-[11px] text-gray-400 mt-1.5">
+      <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1.5">
         Ask the receiver to sign above with a finger or stylus.
       </p>
     </div>
@@ -187,6 +188,7 @@ export default function PodSheet({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
+  const appTheme = useAppTheme();
   const [receiverName, setReceiverName] = useState(job.contact_name ?? '');
   const [receiverPhone, setReceiverPhone] = useState(job.contact_phone ?? '');
   const [relationship, setRelationship] = useState('Self');
@@ -265,20 +267,20 @@ export default function PodSheet({
 
   return (
     <FullScreenPortal>
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-[#F4F6F8] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
+    <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
+      <div className="bg-[#F4F6F8] dark:bg-[var(--bg-card)] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between sm:rounded-t-3xl rounded-t-3xl flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 dark:border-white/10 flex items-center justify-between sm:rounded-t-3xl rounded-t-3xl flex-shrink-0">
           <div className="min-w-0">
-            <div className="font-bold text-[#171A17] leading-tight">Proof of Delivery</div>
-            <div className="text-xs text-gray-500 font-medium truncate">
+            <div className="font-bold text-[var(--text-primary)] leading-tight">Proof of Delivery</div>
+            <div className="text-xs text-gray-500 dark:text-slate-400 font-medium truncate">
               {job.booking_number}
               {job.awb_number ? ` · ${job.awb_number}` : ''}
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 -mr-2 text-gray-400 hover:text-gray-900 transition-colors"
+            className="p-2 -mr-2 text-gray-400 hover:text-gray-900 dark:text-white transition-colors"
             aria-label="Close"
           >
             <X size={20} />
@@ -328,7 +330,7 @@ export default function PodSheet({
           </div>
 
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               Receiver name <span className="text-red-500">*</span>
             </label>
             <input
@@ -341,7 +343,7 @@ export default function PodSheet({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
                 Receiver phone
               </label>
               <input
@@ -353,7 +355,7 @@ export default function PodSheet({
               />
             </div>
             <div>
-              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+              <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
                 Relationship
               </label>
               <select
@@ -374,7 +376,7 @@ export default function PodSheet({
 
           {/* Photo */}
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               Parcel / doorstep photo
             </label>
             {photo ? (
@@ -383,7 +385,7 @@ export default function PodSheet({
                 <img
                   src={photo}
                   alt="Delivery photo"
-                  className="w-full h-44 object-cover rounded-2xl border border-gray-200"
+                  className="w-full h-44 object-cover rounded-2xl border border-gray-200 dark:border-white/10"
                 />
                 <button
                   onClick={() => setPhoto(null)}
@@ -394,7 +396,7 @@ export default function PodSheet({
                 </button>
               </div>
             ) : (
-              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-white border-2 border-dashed border-gray-300 rounded-2xl text-sm font-bold text-gray-500 cursor-pointer hover:border-[var(--brand-muted)] hover:text-[var(--brand-hover)] transition-colors">
+              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-[var(--bg-card)] border-2 border-dashed border-gray-300 dark:border-white/15 rounded-2xl text-sm font-bold text-gray-500 dark:text-slate-400 cursor-pointer hover:border-[var(--brand-muted)] hover:text-[var(--brand-hover)] transition-colors">
                 <Camera size={16} />
                 Take / attach photo
                 <input
@@ -409,7 +411,7 @@ export default function PodSheet({
           </div>
 
           <div>
-            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
+            <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500 dark:text-slate-400">
               Remarks
             </label>
             <textarea
@@ -422,18 +424,18 @@ export default function PodSheet({
           </div>
 
           {error && (
-            <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+            <div className="px-4 py-3 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
               {error}
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 bg-white border-t border-gray-200 flex gap-3 flex-shrink-0">
+        <div className="px-5 py-4 bg-[var(--bg-card)] border-t border-gray-200 dark:border-white/10 flex gap-3 flex-shrink-0">
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+            className="px-5 py-3.5 rounded-2xl text-sm font-bold text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 hover:bg-gray-200 disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>

@@ -2,13 +2,42 @@
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
 
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
+
+export interface BulkImportItem {
+  row: number;
+  id?: number | null;
+  booking_number?: string | null;
+  awb_number?: string | null;
+  receiver_name?: string | null;
+  receiver_country?: string | null;
+  actual_weight?: number | null;
+  total_price?: number | null;
+  courier_name?: string | null;
+  status?: string | null;
+}
+
+export interface BulkImportError {
+  row: number;
+  error: string;
+  data?: Record<string, any>;
+}
+
+export interface BulkImportSummary {
+  total_rows: number;
+  success_count: number;
+  error_count: number;
+  created_shipments: BulkImportItem[];
+  errors: BulkImportError[];
+}
+
 import type {
   ShipmentCreate,
   ShipmentOut,
   ShipmentAdminOut,
   ReceiverAddressUpdate,
   SenderAddressUpdate,
+  AddressLockUpdate,
   TrackingEventCreate,
   StatusUpdate,
   AWBUpdate,
@@ -58,6 +87,18 @@ export const shipmentsApi = {
       body: JSON.stringify(data),
     }),
 
+  lockAddress: (shipmentId: number, data: AddressLockUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/lock-address`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  assignCarrier: (shipmentId: number, data: { carrier_code: string; courier_name?: string; service_name?: string }) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/assign-carrier`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   list: (params?: {
     status?: string;
     search?: string;
@@ -82,6 +123,10 @@ export const shipmentsApi = {
 
   getByBooking: (bookingNumber: string) =>
     request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+
+  /** Clone a shipment — creates a new booking with the same sender/receiver/package details. */
+  clone: (shipmentId: number) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/clone`, { method: 'POST' }),
 
   /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
   generateAeroBill: async (shipmentId: number): Promise<AeroBillData> => {
@@ -176,6 +221,8 @@ export interface AeroBillData {
   pickup_slot?: string | null;
   carrier_name: string | null;
   service_name: string | null;
+  service_tier?: string | null;
+  service_tier_title?: string | null;
   carrier_awb: string | null;
   sender: {
     name: string;
@@ -266,6 +313,17 @@ export const adminApi = {
       }
     ),
 
+  updateTracking: (shipmentId: number, eventId: number, data: Partial<TrackingEventCreate> & { timestamp?: string }) =>
+    request<any>(`/api/shipments/${shipmentId}/tracking/${eventId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteTracking: (shipmentId: number, eventId: number) =>
+    request<void>(`/api/shipments/${shipmentId}/tracking/${eventId}`, {
+      method: 'DELETE',
+    }),
+
   setAWB: (id: number, data: AWBUpdate) =>
     request<ShipmentOut>(`/api/shipments/${id}/awb`, {
       method: 'PATCH',
@@ -276,6 +334,39 @@ export const adminApi = {
     request<ShipmentOut>(`/api/shipments/${id}/receiver-address`, {
       method: 'PATCH',
       body: JSON.stringify(data),
+    }),
+
+  updateSenderAddress: (id: number, data: SenderAddressUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/sender-address`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  lockAddress: (id: number, data: AddressLockUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/lock-address`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+
+  getPackageCategories: (admin_only = false) =>
+    request<any[]>(`/api/package-categories${admin_only ? '?all=true' : ''}`),
+
+  createPackageCategory: (data: any) =>
+    request<any>(`/api/package-categories`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updatePackageCategory: (id: number, data: any) =>
+    request<any>(`/api/package-categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deletePackageCategory: (id: number) =>
+    request<void>(`/api/package-categories/${id}`, {
+      method: 'DELETE',
     }),
 
   getUsers: (skip = 0, limit = 50, kyc_status?: string) =>
@@ -305,6 +396,38 @@ export const adminApi = {
     request<DayEndReport>(
       `/api/admin/reports/day-end?date=${encodeURIComponent(date)}`
     ),
+
+  closeDayEndReport: (date: string, notes?: string) =>
+    request<{
+      success: boolean;
+      date: string;
+      is_closed: boolean;
+      health_score: number;
+      flags: string[];
+      closed_at: string;
+      closed_by: string;
+      report: DayEndReport;
+      message: string;
+    }>(`/api/admin/reports/day-end/close?date=${encodeURIComponent(date)}${notes ? `&notes=${encodeURIComponent(notes)}` : ''}`, {
+      method: 'POST',
+    }),
+
+  getEodHistory: (limit = 30, skip = 0) =>
+    request<Array<{
+      id: number;
+      date: string;
+      closed_at: string | null;
+      closed_by: string | null;
+      health_score: number | null;
+      flags: string[];
+      total_bookings: number | null;
+      total_revenue: number | null;
+      gross_profit: number | null;
+      cash_collected: number | null;
+      cash_unreconciled: number | null;
+      carrier_costs: number | null;
+      reason: string | null;
+    }>>(`/api/admin/reports/day-end/history?limit=${limit}&skip=${skip}`),
 };
 
 export const operationsApi = {
@@ -381,4 +504,36 @@ export const fieldApi = {
 
   /** Hub managers in the current tenant, for the "hand over cash to" picker. */
   hubManagers: () => request<HubManagerOut[]>('/api/field/hub-managers'),
+
+  /** Bulk import shipments via CSV file. */
+  bulkImport: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<BulkImportSummary>('/api/shipments/bulk-import', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  /** URL to download the bulk import CSV template. */
+  getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-template`,
+
+  /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+  batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ shipment_ids: shipmentIds }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to generate batch labels' }));
+      throw new Error(err.detail || 'Failed to generate batch labels');
+    }
+    return res.blob();
+  },
 };
+

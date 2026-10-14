@@ -124,7 +124,7 @@ export default function ContactPage() {
             <motion.div variants={slideRight} initial="hidden" animate="show" className="hidden lg:col-span-5 lg:block">
               <div className="relative h-[380px] overflow-hidden rounded-3xl border-2 border-white/20 shadow-2xl">
                 <Image
-                  src="/images/contact_support_team.jpg"
+                  src="https://images.unsplash.com/photo-1596524430615-b46475ddff6e?auto=format&fit=crop&q=80&w=1200"
                   alt="UniEx Support Team"
                   fill
                   sizes="(max-width: 1024px) 100vw, 40vw"
@@ -141,7 +141,7 @@ export default function ContactPage() {
       {/* ── CONTACT INFO + FORM ──────────────────────────────────── */}
       <section className="relative z-20 -mt-10 border-b border-[#E1E6E1] bg-[#F9FBF9] px-4 pb-20 pt-4 sm:-mt-14 fx fx-mesh fx-glow-top">
         <div className="mx-auto max-w-6xl">
-          <div className="grid grid-cols-1 gap-8 rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.15)] sm:p-10 lg:grid-cols-2 lg:gap-12">
+          <div className="grid grid-cols-1 gap-8 rounded-none border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.15)] sm:p-10 lg:grid-cols-2 lg:gap-12">
 
             {/* Left — info */}
             <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }}>

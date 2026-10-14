@@ -79,7 +79,7 @@ export default function MediaLibraryPage() {
   const filteredAssets = assets.filter(a => a.original_name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={ImageIcon}
         title="Media Library"
@@ -88,13 +88,13 @@ export default function MediaLibraryPage() {
         actions={
           <>
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search assets..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-[var(--text-muted)]"
               />
             </div>
             <div>
@@ -118,52 +118,52 @@ export default function MediaLibraryPage() {
       />
 
       {error && (
-        <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
+        <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg text-xs font-semibold text-red-700 dark:text-red-400">
           <span>{error}</span>
-          <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-2">✕</button>
+          <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 dark:hover:text-red-300 ml-2">✕</button>
         </div>
       )}
 
       <div className="premium-bezel p-6 min-h-[500px]">
         <div className="flex items-center gap-4 mb-6">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input 
-              type="text" 
-              placeholder="Search files..." 
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" size={16} />
+            <input
+              type="text"
+              placeholder="Search files..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-[var(--bg-hover)] border-none rounded-xl text-sm text-[var(--text-primary)] focus:ring-2 focus:ring-[var(--brand-hover)]/20 focus:bg-[var(--bg-card)] transition-all"
             />
           </div>
-          <div className="text-xs text-gray-500 font-medium">
+          <div className="text-xs text-[var(--text-muted)] font-medium">
             {filteredAssets.length} item{filteredAssets.length !== 1 && 's'}
           </div>
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[var(--brand-hover)]"></div>
+          <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)] gap-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-[var(--border-default)] border-t-[var(--brand-hover)]"></div>
             <p className="text-sm">Loading media...</p>
           </div>
         ) : filteredAssets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <ImageIcon size={48} className="text-gray-200" />
+          <div className="flex flex-col items-center justify-center py-20 text-[var(--text-muted)] gap-3">
+            <ImageIcon size={48} className="text-[var(--border-default)]" />
             <p className="text-sm font-medium">No media files found</p>
             <p className="text-xs">Upload images to use them in your CMS pages.</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {filteredAssets.map(asset => (
-              <div key={asset.id} className="group border border-gray-100 rounded-lg overflow-hidden bg-gray-50 hover:shadow-md transition-all relative">
-                
-                <div className="aspect-square bg-gray-100 flex items-center justify-center relative overflow-hidden">
+              <div key={asset.id} className="group border border-[var(--border-soft)] rounded-lg overflow-hidden bg-[var(--bg-hover)] hover:shadow-md transition-all relative">
+
+                <div className="aspect-square bg-[var(--bg-card)] flex items-center justify-center relative overflow-hidden">
                   {asset.content_type.startsWith('image/') ? (
                     <img src={asset.url} alt={asset.original_name} className="object-cover w-full h-full" />
                   ) : (
-                    <FileText size={32} className="text-gray-300" />
+                    <FileText size={32} className="text-[var(--border-default)]" />
                   )}
-                  
+
                   {/* Hover Overlay */}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
                     <button onClick={() => copyToClipboard(asset.url)} className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all">
@@ -174,24 +174,24 @@ export default function MediaLibraryPage() {
                     </a>
                   </div>
                 </div>
-                
+
                 <div className="p-3">
-                  <p className="text-xs font-bold text-gray-900 truncate" title={asset.original_name}>{asset.original_name}</p>
+                  <p className="text-xs font-bold text-[var(--text-primary)] truncate" title={asset.original_name}>{asset.original_name}</p>
                   <div className="flex items-center justify-between mt-1">
-                    <p className="text-[10px] text-gray-500 uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
+                    <p className="text-[10px] text-[var(--text-muted)] uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
                     {deletingId === asset.id ? (
                       <span className="flex items-center gap-1">
-                        <button onClick={() => handleDelete(asset.id)} className="text-[10px] font-bold text-red-600 hover:text-red-800">Delete</button>
-                        <button onClick={() => setDeletingId(null)} className="text-[10px] text-gray-400 hover:text-gray-600">Cancel</button>
+                        <button onClick={() => handleDelete(asset.id)} className="text-[10px] font-bold text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300">Delete</button>
+                        <button onClick={() => setDeletingId(null)} className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-secondary)]">Cancel</button>
                       </span>
                     ) : (
-                      <button onClick={() => handleDelete(asset.id)} className="text-gray-400 hover:text-red-500 transition-colors" title="Delete">
+                      <button onClick={() => handleDelete(asset.id)} className="text-[var(--text-muted)] hover:text-red-500 transition-colors" title="Delete">
                         <Trash2 size={12} />
                       </button>
                     )}
                   </div>
                 </div>
-                
+
               </div>
             ))}
           </div>

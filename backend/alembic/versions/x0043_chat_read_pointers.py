@@ -19,16 +19,22 @@ depends_on = None
 
 
 def upgrade() -> None:
-    try:
-        op.add_column('support_conversations', sa.Column('customer_last_read_at', sa.DateTime(), nullable=True))
-        op.add_column('support_conversations', sa.Column('staff_last_read_at', sa.DateTime(), nullable=True))
-    except Exception:
-        pass
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if insp.has_table('support_conversations'):
+        cols = {c['name'] for c in insp.get_columns('support_conversations')}
+        if 'customer_last_read_at' not in cols:
+            op.add_column('support_conversations', sa.Column('customer_last_read_at', sa.DateTime(), nullable=True))
+        if 'staff_last_read_at' not in cols:
+            op.add_column('support_conversations', sa.Column('staff_last_read_at', sa.DateTime(), nullable=True))
 
 
 def downgrade() -> None:
-    try:
-        op.drop_column('support_conversations', 'staff_last_read_at')
-        op.drop_column('support_conversations', 'customer_last_read_at')
-    except Exception:
-        pass
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if insp.has_table('support_conversations'):
+        cols = {c['name'] for c in insp.get_columns('support_conversations')}
+        if 'staff_last_read_at' in cols:
+            op.drop_column('support_conversations', 'staff_last_read_at')
+        if 'customer_last_read_at' in cols:
+            op.drop_column('support_conversations', 'customer_last_read_at')

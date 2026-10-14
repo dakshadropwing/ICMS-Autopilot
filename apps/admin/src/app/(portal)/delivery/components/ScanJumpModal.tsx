@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Search, ShieldAlert, X, ZoomIn } from 'lucide-react';
 import { RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 
 interface BarcodeDetectorResult {
   rawValue: string;
@@ -56,6 +57,7 @@ function findJob(runSheet: RunSheet | null, rawCode: string): { leg: RunSheetLeg
 }
 
 export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpModalProps) {
+  const appTheme = useAppTheme();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -118,18 +120,18 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
 
   return (
     <FullScreenPortal>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
-        <div className="bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl shadow-2xl border border-gray-100 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+      <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+        <div className="bg-[var(--bg-card)] w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center">
                 <ZoomIn size={18} />
               </div>
-              <h3 className="text-base font-black text-[#171A17]">Scan / Enter AWB</h3>
+              <h3 className="text-base font-black text-[var(--text-primary)]">Scan / Enter AWB</h3>
             </div>
             <button
               onClick={() => { stopScan(); onClose(); }}
-              className="w-9 h-9 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors"
+              className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-500 dark:text-slate-400 hover:text-gray-800 flex items-center justify-center transition-colors"
             >
               <X size={16} />
             </button>
@@ -168,7 +170,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
                 onChange={(e) => { setCode(e.target.value); setError(null); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') submit(code); }}
                 placeholder="Enter AWB or booking number"
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold tracking-wide focus:ring-2 focus:ring-[var(--brand-muted)] focus:border-[var(--brand-muted)] outline-none"
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-sm font-bold tracking-wide focus:ring-2 focus:ring-[var(--brand-muted)] focus:border-[var(--brand-muted)] outline-none"
                 autoFocus
               />
               <button
@@ -183,7 +185,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
             </div>
 
             {error && (
-              <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+              <div className="p-2.5 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
                 <ShieldAlert size={14} className="mt-0.5 flex-shrink-0" />
                 <span>{error}</span>
               </div>

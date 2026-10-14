@@ -8,7 +8,7 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { AppThemeContext } from '@/contexts/AppThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { getApiBaseUrl } from '@/lib/api';
+import { getApiBaseUrl, announcementsApi, SystemAnnouncement } from '@/lib/api';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
 import PageTransition from './components/PageTransition';
@@ -16,11 +16,11 @@ import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategor
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
-  MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
+  MapPin, Users, UserCheck, ShieldCheck, ShieldAlert, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
-  PanelLeftClose, PanelLeftOpen, ChevronDown,
+  PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -57,12 +57,12 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/crm', '/crm/leads', '/crm/pipeline', '/crm/followups', '/crm/tasks', '/crm/quotes', '/', '/shipments', '/booking', '/pickup-executives', '/pickup-ops', '/tracking', '/manifest', '/reports/day-end', '/delivery', '/hubs', '/finance', '/invoices', '/payments', '/vendor-bills', '/reports', '/incentives', '/wallet', '/cash-reconciliation', '/my-incentives', '/my-wallet', '/cash-handover', '/zz-quotes-qa'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/media', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
 // - Marketing & CRM: online marketing (Coupons, Blog, Content), CRM (Leads, Pipeline, Followups, Tasks, Quotes), Customers, Support, Analytics
-// - Finance: finance (Invoices, Payments, Vendor Bills, Financial Reports, Incentives, Wallet, Cash Recon, Pricing, Analytics)
+// - Finance: finance (Invoices, Payments, Vendor Bills, Cash Recon, Incentives, Wallet, Pricing, Analytics)
 // - Admin / Superadmin: unrestricted full access including staff credential management.
 const NAV_CATEGORIES = [
   {
@@ -81,37 +81,33 @@ const NAV_CATEGORIES = [
     name: 'Operations',
     items: [
       { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
-      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
+      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/package-categories', label: 'Package Categories', icon: Package,      roles: ['operations', 'finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
-      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog,       roles: ['operations'] },
-      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
-      { href: '/tracking',       label: 'Tracking',            icon: Radar,           roles: ['operations'] },
       { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
+      { href: '/claims',         label: 'Claims & Disputes',   icon: ShieldAlert,     roles: ['operations', 'finance', 'admin', 'superadmin', 'hub_manager'] },
     ],
   },
   {
     name: 'Hub Management',
     items: [
-      { href: '/hubs', label: 'Hubs', icon: Building2, roles: ['operations', 'hub_manager'] },
+      { href: '/hubs', label: 'Hub Workspaces', icon: Building2, roles: ['operations', 'hub_manager'] },
+      { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, roles: ['operations', 'hub_manager'] },
     ],
   },
   {
     name: 'Finance',
     feature: 'invoices' as const,
     items: [
-      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance'] },
+      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance'] },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance'] },
-      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance'] },
-      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance'] },
-      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance'] },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
       { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
-      { href: '/my-incentives',             label: 'My Incentives',           icon: Award,           roles: ['pickup_executive', 'driver'] },
-      { href: '/my-wallet',                 label: 'My Wallet',               icon: Wallet,          roles: ['pickup_executive', 'driver'] },
-      { href: '/cash-handover',             label: 'Cash Handover',           icon: Banknote,        roles: ['pickup_executive', 'driver'] },
+      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
@@ -124,16 +120,10 @@ const NAV_CATEGORIES = [
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance'] },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
     ],
   },
-  {
-    name: 'Master Data',
-    items: [
-      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin, roles: ['operations'] },
-      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin, roles: ['operations'] },
-    ],
-  },
+  
   {
     name: 'People',
     items: [
@@ -146,10 +136,13 @@ const NAV_CATEGORIES = [
     name: 'Marketing & Content',
     items: [
       { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     roles: ['crm', 'marketing'] },
+      { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    roles: ['crm', 'marketing'] },
+      { href: '/media',        label: 'Media Library',     icon: ImageIcon,     roles: ['crm', 'marketing'] },
       { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           roles: ['crm', 'marketing'] },
       { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      roles: ['operations', 'crm', 'marketing'] },
       { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, roles: ['operations', 'crm', 'marketing'] },
       { href: '/settings',     label: 'Settings',          icon: Settings,      roles: [] },
+      { href: '/subscription', label: 'Plan & Billing',    icon: CreditCard,    roles: ['admin', 'superadmin'] },
     ],
   },
 ];
@@ -179,13 +172,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, []);
   // The sidebar always follows the toggle; the page area only re-themes on routes that have been
   // migrated to the dark palette. Other pages use hard-coded light surfaces and stay light.
-  // A route also matches as a prefix (e.g. '/hubs' covers '/hubs/42') for dynamic [id] pages.
-  const normalizedPath = (pathname ?? '').replace(/\/+$/, '') || '/';
-  const appTheme = DARK_READY_ROUTES.some(
-    (route) => normalizedPath === route || (route !== '/' && normalizedPath.startsWith(route + '/')),
-  )
-    ? sidebarTheme
-    : 'light';
+  const isDarkReady = DARK_READY_ROUTES.some((r) => {
+    const clean = (pathname ?? '').replace(/\/+$/, '') || '/';
+    return clean === r || clean.startsWith(r + '/');
+  });
+  const appTheme = isDarkReady ? sidebarTheme : 'light';
   const toggleSidebarTheme = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const next = sidebarTheme === 'dark' ? 'light' : 'dark';
     const apply = () => {
@@ -316,7 +307,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setImpersonatingTenant(result.tenant_name);
         return applyToken(result.access_token);
       })
-      .catch(() => router.replace(process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'))
+      .catch(() => {
+        const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
+        window.location.href = `${saUrl}/impersonation`;
+      })
       .finally(() => setImpersonationPending(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [impersonationPending]);
@@ -350,6 +344,42 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const interval = setInterval(fetchNotifications, 60_000); // poll every 60s
     return () => clearInterval(interval);
   }, [isLoggedIn, loading, fetchNotifications]);
+
+  // ── System Announcements ────────────────────────────────────────────────
+  const [announcements, setAnnouncements] = useState<SystemAnnouncement[]>([]);
+  const [dismissedAnnouncements, setDismissedAnnouncements] = useState<number[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('uniex_dismissed_announcements');
+      if (raw) setDismissedAnnouncements(JSON.parse(raw));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const fetchAnnouncements = async () => {
+      try {
+        const tenantId = config?.tenant_id || (user as any)?.tenant_id;
+        const data = await announcementsApi.getActive(tenantId, user?.role);
+        setAnnouncements(data || []);
+      } catch {}
+    };
+    fetchAnnouncements();
+    const interval = setInterval(fetchAnnouncements, 120_000);
+    return () => clearInterval(interval);
+  }, [config?.tenant_id, (user as any)?.tenant_id, user?.role]);
+
+  const handleDismissAnnouncement = (id: number) => {
+    const next = [...dismissedAnnouncements, id];
+    setDismissedAnnouncements(next);
+    try {
+      localStorage.setItem('uniex_dismissed_announcements', JSON.stringify(next));
+    } catch {}
+  };
+
+  const visibleAnnouncements = announcements.filter(
+    a => !a.is_dismissible || !dismissedAnnouncements.includes(a.id)
+  );
 
   // Close popups on outside click
   useEffect(() => {
@@ -421,7 +451,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
-    window.location.href = process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin';
+    const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
+    window.location.href = `${saUrl}/impersonation`;
   };
 
   if (loading || impersonationPending || !isLoggedIn) return null;
@@ -439,9 +470,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }[user?.role ?? ''] ?? 'Staff';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
+  const seenNavHrefs = new Set<string>();
   const navCategories = NAV_CATEGORIES
     .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
-    .map(cat => ({ ...cat, items: cat.items.filter(item => canSeeNavItem(item, user?.role)) }))
+    .map(cat => ({
+      ...cat,
+      items: cat.items.filter(item => {
+        if (!canSeeNavItem(item, user?.role)) return false;
+        if (seenNavHrefs.has(item.href)) return false;
+        seenNavHrefs.add(item.href);
+        return true;
+      }),
+    }))
     .filter(cat => cat.items.length > 0);
 
   // A raw `pathname.startsWith(item.href)` check highlights every ancestor
@@ -463,19 +503,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-slate-900 antialiased">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-[var(--text-primary)] antialiased">
       <CommandPalette />
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
         <div className="bg-[var(--accent-primary)] text-white px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 shadow-sm">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-[var(--bg-card)] animate-ping" />
             <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
           </div>
           <button
             onClick={handleExitImpersonation}
-            className="bg-white/15 hover:bg-white/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            className="bg-[var(--bg-card)]/15 hover:bg-[var(--bg-card)]/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
           >
             Exit impersonation
           </button>
@@ -526,15 +566,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
-          <div className={`flex items-center gap-1 flex-shrink-0 ${railText(collapsed)}`}>
+          <div className="flex items-center gap-1 flex-shrink-0">
             <button
               onClick={toggleSidebarTheme}
               className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
-              aria-label={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={sidebarTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-label={sidebarTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={sidebarTheme === 'dark' ? 'Light mode' : 'Dark mode'}
             >
               <span key={sidebarTheme} className="theme-icon-in flex">
-                {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
+                {sidebarTheme === 'dark' ? <Sun size={16} strokeWidth={2.3} /> : <Moon size={16} strokeWidth={2.3} />}
               </span>
             </button>
             <button
@@ -624,7 +664,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <span
                           className={`flex-shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors ${
                             isActive
-                              ? 'bg-white/15'
+                              ? 'bg-[var(--bg-card)]/15'
                               : sidebarTheme === 'dark'
                               ? `${style.iconBgDark} ${style.iconTextDark} group-hover:brightness-110`
                               : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
@@ -706,7 +746,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content wrapper */}
-      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
 
         {/* Sticky topbar */}
         <header className="h-16 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
@@ -734,16 +774,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-11 pr-14 py-2 text-sm rounded-full bg-white border border-[var(--border-default)] shadow-sm focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  className="w-full pl-11 pr-14 py-2 text-sm rounded-full bg-[var(--bg-card)] border border-[var(--border-default)] shadow-sm focus:bg-[var(--bg-card)] focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                 />
                 {searchLoading ? (
-                  <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
+                  <span className="absolute right-3 text-[var(--text-muted)] text-[10px] font-semibold animate-pulse">...</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
                     title="Open command palette (⌘K)"
-                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-[var(--brand-hover)] hover:border-[var(--brand-muted)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
+                    className="absolute right-2 px-1.5 py-0.5 rounded border border-[var(--border-soft)] bg-[var(--bg-card)] text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--brand-hover)] hover:border-[var(--brand-muted)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
                   >
                     ⌘K
                   </button>
@@ -758,7 +798,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       key={i}
                       href={r.url}
                       onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]); }}
-                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-slate-50 transition-colors text-left"
+                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-[var(--bg-surface)] transition-colors text-left"
                     >
                       <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
                         r.type === 'customer'
@@ -768,15 +808,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         {r.type}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-slate-900 truncate">{r.title}</div>
-                        <div className="text-[11px] text-slate-500 truncate">{r.subtitle}</div>
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{r.title}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">{r.subtitle}</div>
                       </div>
                     </Link>
                   ))}
                 </div>
               )}
               {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
-                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 p-4 text-xs text-slate-500 text-center z-50">
+                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 p-4 text-xs text-[var(--text-muted)] text-center z-50">
                   No results found for &ldquo;{searchQuery}&rdquo;
                 </div>
               )}
@@ -784,12 +824,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           {/* Right section: Notifications & User Role badge */}
-          <div className="flex items-center gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
             {/* Notification Bell */}
             <div ref={notifRef} className="relative">
               <button
                 onClick={() => { setNotifOpen(v => !v); if (!notifOpen) fetchNotifications(); }}
-                className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors relative flex items-center justify-center cursor-pointer"
+                className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors relative flex items-center justify-center cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell size={18} strokeWidth={2} />
@@ -803,9 +843,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {/* Notification Popover Panel */}
               {notifOpen && (
                 <div className="premium-bezel fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-96 mt-2 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
-                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
+                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-[var(--bg-surface)]/50">
+                    <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                      Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
                     </span>
                     {unreadCount > 0 && (
                       <button
@@ -818,26 +858,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </div>
                   <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
                     {notifications.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-slate-400">
+                      <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                         No notifications to show
                       </div>
                     ) : notifications.map(n => (
                       <div
                         key={n.id}
-                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-[var(--brand-light)]/50'}`}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-[var(--bg-card)]' : 'bg-[var(--brand-light)]/50'}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {!n.is_read && (
                             <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] flex-shrink-0 mt-1.5" />
                           )}
                           <div className="flex-1 min-w-0">
-                            <div className={`text-xs ${n.is_read ? 'font-medium text-slate-800' : 'font-bold text-slate-900'}`}>
+                            <div className={`text-xs ${n.is_read ? 'font-medium text-[var(--text-primary)]' : 'font-bold text-[var(--text-primary)]'}`}>
                               {n.title}
                             </div>
-                            <div className="text-[11px] text-slate-600 mt-0.5 leading-normal">
+                            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-normal">
                               {n.message}
                             </div>
-                            <div className="text-[10px] text-slate-400 mt-1">
+                            <div className="text-[10px] text-[var(--text-muted)] mt-1">
                               {new Date(n.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </div>
                           </div>
@@ -849,7 +889,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               )}
             </div>
 
-            <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+            <div className="h-6 w-px bg-slate-200 dark:bg-[var(--bg-card)]/10 hidden sm:block" />
 
             {/* Role Badge — full pill on larger screens; on mobile just the
                 avatar, since the role text is redundant with the sidebar's
@@ -870,6 +910,60 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </span>
           </div>
         </header>
+
+        {/* Top Announcements Banner */}
+        {visibleAnnouncements.length > 0 && (
+          <div className="w-full flex flex-col gap-2 px-4 sm:px-6 pt-4 max-w-[1600px] mx-auto">
+            {visibleAnnouncements.map(a => {
+              const isCrit = a.severity === 'critical';
+              const isWarn = a.severity === 'warning';
+              const isMaint = a.severity === 'maintenance';
+              const bg = isCrit
+                ? 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200'
+                : isWarn
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200'
+                : isMaint
+                ? 'bg-orange-500/10 border-orange-500/30 text-orange-800 dark:text-orange-200'
+                : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-800 dark:text-indigo-200';
+
+              const Icon = isCrit ? AlertCircle : isWarn || isMaint ? AlertTriangle : Info;
+
+              return (
+                <div
+                  key={a.id}
+                  className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs shadow-2xs ${bg}`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon size={16} className="flex-shrink-0" />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold tracking-tight">{a.title}</span>
+                      <span className="opacity-90">{a.message}</span>
+                      {a.link_url && (
+                        <a
+                          href={a.link_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold underline inline-flex items-center gap-1 opacity-90 hover:opacity-100"
+                        >
+                          {a.link_label || 'Details'} <ExternalLink size={11} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                  {a.is_dismissible && (
+                    <button
+                      onClick={() => handleDismissAnnouncement(a.id)}
+                      className="p-1 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors flex-shrink-0"
+                      title="Dismiss notification"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Middle Main Content */}
         <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">

@@ -5,14 +5,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { shipmentsApi, ShipmentOut, getApiBaseUrl } from '@/lib/api';
+import { shipmentsApi, claimsApi, ShipmentOut, ClaimItem, getApiBaseUrl } from '@/lib/api';
 import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download, Tag,
+  ChevronRight, FileText, Download, Tag, ShieldAlert, Wallet,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
+import ClaimModal from '@/app/dashboard/components/ClaimModal';
 
 // ─── Step config ──────────────────────────────────────────────────────────────
 
@@ -180,7 +181,7 @@ function ShipmentProgress({ status }: { status: string }) {
 
 function SectionCard({ title, icon: Icon, children }: {
   title: string;
-  icon: React.ElementType;
+  icon: React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
   children: React.ReactNode;
 }) {
   return (
@@ -249,8 +250,19 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
           </tr>
         </thead>
         <tbody>
+          {shipment.service_tier && (
+            <tr className="border-b border-gray-100">
+              <td className="py-2 text-gray-700">Service Type</td>
+              <td className="py-2 text-right font-medium text-emerald-800">
+                {shipment.service_tier === 'EXPRESS' ? 'Express Priority'
+                  : shipment.service_tier === 'STANDARD' ? 'Standard Air'
+                  : shipment.service_tier === 'ECONOMY' ? 'Economy Saver'
+                  : shipment.service_tier}
+              </td>
+            </tr>
+          )}
           {shipment.courier_name && (
-            <tr className="border-b border-gray-100"><td className="py-2 text-gray-700">Courier</td><td className="py-2 text-right font-medium">{shipment.courier_name}{shipment.service_name ? ` – ${shipment.service_name}` : ''}</td></tr>
+            <tr className="border-b border-gray-100"><td className="py-2 text-gray-700">Carrier / Network</td><td className="py-2 text-right font-medium">{shipment.courier_name}{shipment.service_name ? ` – ${shipment.service_name}` : ''}</td></tr>
           )}
           <tr className="border-b border-gray-100"><td className="py-2 text-gray-700">Actual Weight</td><td className="py-2 text-right font-medium">{shipment.actual_weight} kg</td></tr>
           {shipment.chargeable_weight && (
@@ -293,6 +305,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const router = useRouter();
 
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
+  const [claim, setClaim] = useState<ClaimItem | null>(null);
+  const [claimModalOpen, setClaimModalOpen] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [error, setError]       = useState('');
 
@@ -304,8 +318,15 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
     if (!isLoggedIn || !shipmentId) return;
     setFetching(true);
     setError('');
-    shipmentsApi.get(shipmentId)
-      .then(setShipment)
+    Promise.all([
+      shipmentsApi.get(shipmentId),
+      claimsApi.getMyClaims().catch(() => [] as ClaimItem[]),
+    ])
+      .then(([shipmentRes, myClaims]) => {
+        setShipment(shipmentRes);
+        const matched = myClaims.find((c) => c.shipment_id === shipmentId);
+        setClaim(matched || null);
+      })
       .catch((e: Error) => setError(e.message || 'Could not load this shipment.'))
       .finally(() => setFetching(false));
   }, [isLoggedIn, shipmentId]);
@@ -382,7 +403,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
           transition={{ duration: 0.35 }}
         >
           <Link
-            href="/dashboard/shipments"
+            href="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-brand transition-colors"
           >
             <ArrowLeft size={14} strokeWidth={2.5} /> Back to all shipments
@@ -467,7 +488,9 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                       <span>{shipment.receiver_country}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-ink-muted font-normal mt-0.5">
-                      to {shipment.receiver_name}
+                      {(shipment as any).receiver_address_pending || shipment.receiver_name === 'To Be Filled by Admin/Ops'
+                        ? 'Our team will fill in recipient details before pickup'
+                        : `to ${shipment.receiver_name}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 self-start sm:self-center">
@@ -557,16 +580,32 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             {/* ── Details grid ── */}
             <div className="grid sm:grid-cols-2 gap-4">
               <SectionCard title="Sender" icon={User}>
-                <InfoRow label="Name"    value={shipment.sender_name} />
-                <InfoRow label="Phone"   value={shipment.sender_phone} />
-                <InfoRow label="Email"   value={shipment.sender_email} />
-                <InfoRow label="Address" value={[shipment.sender_address, shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ') || null} />
+                {(shipment as any).sender_address_pending || shipment.sender_name === 'To Be Filled by Admin/Ops' ? (
+                  <div className="py-2 text-xs text-ink-muted italic">Our operations team will fill in sender details before pickup.</div>
+                ) : (
+                  <>
+                    <InfoRow label="Name"    value={shipment.sender_name} />
+                    <InfoRow label="Phone"   value={shipment.sender_phone} />
+                    <InfoRow label="Email"   value={shipment.sender_email} />
+                    <InfoRow label="Address" value={[shipment.sender_address, shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ') || null} />
+                  </>
+                )}
               </SectionCard>
 
               <SectionCard title="Receiver" icon={MapPin}>
-                <InfoRow label="Name"    value={shipment.receiver_name} />
-                <InfoRow label="Phone"   value={shipment.receiver_phone} />
-                <InfoRow label="Address" value={[shipment.receiver_address, shipment.receiver_city, shipment.receiver_country].filter(Boolean).join(', ') || null} />
+                {(shipment as any).receiver_address_pending || shipment.receiver_name === 'To Be Filled by Admin/Ops' ? (
+                  <div className="py-2 space-y-1.5">
+                    <div className="text-xs text-ink-muted italic">Recipient details will be filled by our team before dispatch.</div>
+                    <InfoRow label="Destination" value={[shipment.receiver_city, shipment.receiver_country].filter(Boolean).join(', ')} />
+                    {shipment.receiver_pincode && <InfoRow label="Postal Code" value={shipment.receiver_pincode} />}
+                  </div>
+                ) : (
+                  <>
+                    <InfoRow label="Name"    value={shipment.receiver_name} />
+                    <InfoRow label="Phone"   value={shipment.receiver_phone} />
+                    <InfoRow label="Address" value={[shipment.receiver_address, shipment.receiver_city, shipment.receiver_country].filter(Boolean).join(', ') || null} />
+                  </>
+                )}
               </SectionCard>
 
               <SectionCard title="Package details" icon={Package}>
@@ -629,6 +668,90 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 </div>
               )}
             </div>
+
+            {/* ── Transit Disputes & Damage Claim ── */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-500 shrink-0">
+                    <ShieldAlert size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">Package Loss & Damage Guarantee</h3>
+                    <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+                      All parcels moving through UniEx are backed by carrier transit protection. If your parcel arrived damaged, delayed, or missing, file a claim for rapid investigation and wallet refund.
+                    </p>
+                  </div>
+                </div>
+
+                {!claim && (
+                  <button
+                    onClick={() => setClaimModalOpen(true)}
+                    className="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5"
+                  >
+                    File a Claim
+                    <ChevronRight size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* Active Claim Status Box */}
+              {claim && (
+                <div className="mt-4 p-4 rounded-xl border border-gray-100 bg-gray-50/60 text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-semibold text-ink">
+                      Claim {claim.claim_number}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                      claim.status === 'SETTLED' ? 'bg-purple-100 text-purple-700' :
+                      claim.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
+                      claim.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
+                      'bg-amber-100 text-amber-700'
+                    }`}>
+                      {claim.status.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-ink-soft text-[11px]">
+                    <span>Type: <strong>{claim.claim_type.replace('_', ' ')}</strong></span>
+                    <span>Claimed: <strong className="font-mono text-ink">₹{claim.amount_claimed.toFixed(2)}</strong></span>
+                  </div>
+
+                  {claim.amount_approved !== null && claim.amount_approved !== undefined && (
+                    <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 text-emerald-700 font-medium">
+                      <span>Approved Settlement:</span>
+                      <span className="font-mono font-bold">₹{claim.amount_approved.toFixed(2)}</span>
+                    </div>
+                  )}
+
+                  {claim.resolution_notes && (
+                    <p className="text-[11px] text-ink-muted italic pt-1 border-t border-gray-200/60">
+                      &quot;{claim.resolution_notes}&quot;
+                    </p>
+                  )}
+
+                  {claim.refund_wallet_tx_id && (
+                    <div className="flex items-center gap-1 text-[11px] text-purple-600 font-medium">
+                      <Wallet size={12} />
+                      <span>Credited directly to your UniEx Wallet</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Claim Modal */}
+            {claimModalOpen && (
+              <ClaimModal
+                shipmentId={shipmentId}
+                bookingNumber={shipment.booking_number}
+                onClose={() => setClaimModalOpen(false)}
+                onSuccess={(newClaim) => {
+                  setClaim(newClaim);
+                  setClaimModalOpen(false);
+                }}
+              />
+            )}
 
             {/* ── WhatsApp CTA ── */}
             <div className="bg-brand-light rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

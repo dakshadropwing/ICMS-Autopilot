@@ -9,6 +9,8 @@ import type {
   LoginPayload,
   ProfileUpdate,
   UserOut,
+  GoogleStatusResponse,
+  GoogleVerifyPayload,
 } from './types';
 
 export const authApi = {
@@ -64,10 +66,24 @@ export const authApi = {
       body: JSON.stringify({ totp_code }),
     }),
 
-  mfaCompleteLogin: (mfa_token: string, totp_code: string) =>
+  mfaCompleteLogin: (mfa_token: string, totp_code: string, backup_code?: string) =>
     request<TokenResponse>('/api/auth/mfa/complete-login', {
       method: 'POST',
-      body: JSON.stringify({ mfa_token, totp_code }),
+      body: JSON.stringify({ mfa_token, totp_code, backup_code }),
+    }),
+
+  /** Second factor for staff email/password login — submit the 6-digit OTP sent to the user's inbox. */
+  loginOtpComplete: (mfa_token: string, otp: string) =>
+    request<TokenResponse>('/api/auth/login-otp/complete', {
+      method: 'POST',
+      body: JSON.stringify({ mfa_token, otp }),
+    }),
+
+  /** Resend the login email OTP. Requires the mfa_token returned by /auth/login. */
+  loginOtpResend: (mfa_token: string) =>
+    request<{ message: string; dev_otp?: string }>('/api/auth/login-otp/resend', {
+      method: 'POST',
+      body: JSON.stringify({ mfa_token }),
     }),
 
   forgotPassword: (email: string) =>
@@ -78,6 +94,14 @@ export const authApi = {
 
   resetPassword: (data: { email: string; token: string; new_password: string }) =>
     request<void>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  googleStatus: () => request<GoogleStatusResponse>('/api/auth/google/status'),
+
+  googleVerify: (data: GoogleVerifyPayload) =>
+    request<TokenResponse>('/api/auth/google/verify', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

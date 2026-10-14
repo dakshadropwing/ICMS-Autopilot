@@ -100,7 +100,14 @@ export default function SystemHealthPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             {[
               { label: 'Database', icon: Database, status: health.database.status, detail: health.database.type, extra: health.database.pool ? `Pool: ${health.database.pool}` : '' },
-              { label: 'API Server', icon: Server, status: health.api_server.status, detail: health.api_server.framework, extra: health.api_server.version ? `v${health.api_server.version}` : '' },
+              { label: 'Control Plane API', icon: Server, status: health.api_server.status, detail: health.api_server.framework, extra: health.api_server.version ? `v${health.api_server.version}` : '' },
+              {
+                label: 'Core Monolith Backend',
+                icon: Activity,
+                status: health.monolith_service ? (health.monolith_service.reachable ? health.monolith_service.status || 'healthy' : 'down') : 'unknown',
+                detail: health.monolith_service?.reachable ? `Sync Connected (${health.monolith_service.status || 'healthy'})` : (health.monolith_service?.error || 'Unreachable'),
+                extra: health.monolith_service?.reachable ? 'Internal Secret Authenticated' : 'Check API Port :8000',
+              },
               { label: 'Memory', icon: Cpu, status: health.memory_usage_mb > 512 ? 'degraded' : 'healthy', detail: `${health.memory_usage_mb} MB RSS`, extra: health.memory_usage_mb > 512 ? 'High usage' : 'Normal' },
             ].map(({ label, icon: Icon, status, detail, extra }) => (
               <div key={label} className="panel p-4 space-y-3">

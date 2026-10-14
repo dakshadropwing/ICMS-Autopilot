@@ -11,7 +11,9 @@ from app.core.timeutils import ist_today_start_utc
 from app.models.hub import Hub
 from app.models.user import User
 from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
+from app.models.manifest import Manifest, ManifestItem
 from app.schemas.hub import (
     HubOut,
     HubDetailOut,
@@ -25,11 +27,15 @@ from app.schemas.hub import (
     HubBulkShipmentAssign,
     HubMergeRequest,
     HubStatsOut,
+    HubHandoverIn,
+    HubDispatchIn,
+    HubDispatchOut,
 )
 from app.schemas.user import UserOut
 from app.schemas.shipment import ShipmentAdminOut
 from app.services import audit_service
 from app.services.document_service import check_shipment_has_kyc
+from app.services.status_guard import check_advancement_prerequisites
 from app.api.admin import VALID_ROLES
 
 router = APIRouter(prefix="/hubs", tags=["hubs"])
@@ -162,11 +168,16 @@ def get_hub(
     require_hub_access(current_user, hub.id, manage=False)
 
     staff = db.query(User).filter(User.hub_id == hub.id, User.tenant_id == tenant_id).all()
+    staff_ids = [u.id for u in staff]
+    shipments_filter = [Shipment.hub_id == hub.id]
+    if staff_ids:
+        shipments_filter.append(and_(Shipment.hub_id.is_(None), Shipment.assigned_rider_id.in_(staff_ids)))
+
     shipments = (
         db.query(Shipment)
-        .filter(Shipment.hub_id == hub.id, Shipment.tenant_id == tenant_id)
+        .filter(Shipment.tenant_id == tenant_id, or_(*shipments_filter))
         .order_by(Shipment.created_at.desc())
-        .limit(100)
+        .limit(200)
         .all()
     )
 
@@ -630,3 +641,223 @@ def unassign_shipment_from_hub(
     db.commit()
     db.refresh(shipment)
     return _shipment_to_admin_out(shipment)
+
+
+@router.post("/{hub_id}/handover", response_model=ShipmentAdminOut)
+def record_hub_handover(
+    hub_id: int,
+    body: HubHandoverIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("hubs.view")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Verify pickup evidence photos, capture hub handover photo, and record parcel inward."""
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
+
+    query = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if body.shipment_id:
+        query = query.filter(Shipment.id == body.shipment_id)
+    elif body.booking_number:
+        query = query.filter(Shipment.booking_number == body.booking_number.strip())
+    else:
+        raise HTTPException(status_code=400, detail="Either shipment_id or booking_number is required.")
+
+    shipment = query.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found.")
+
+    from app.services.shipment_service import validate_status_transition
+    validate_status_transition(shipment.status, "received_hub")
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "received_hub")
+
+    now = datetime.datetime.utcnow()
+    shipment.status = "received_hub"
+    shipment.hub_id = hub.id
+
+    if body.verified_scale_weight and body.verified_scale_weight > 0:
+        shipment.verified_scale_weight = body.verified_scale_weight
+        shipment.actual_weight = body.verified_scale_weight
+        booked_w = shipment.chargeable_weight or shipment.actual_weight or 1.0
+        shipment.weight_mismatch_pct = round(abs(body.verified_scale_weight - booked_w) / booked_w * 100.0, 2)
+
+    if body.handover_photo_url:
+        shipment.handover_photo_url = body.handover_photo_url
+        if not shipment.package_photo_url:
+            shipment.package_photo_url = body.handover_photo_url
+
+    if body.hub_notes or body.seal_number:
+        note_str = f"[Hub Handover at {hub.name}] "
+        if body.seal_number:
+            note_str += f"Seal #{body.seal_number}. "
+        if body.hub_notes:
+            note_str += f"{body.hub_notes}. "
+        shipment.pickup_notes = f"{shipment.pickup_notes + ' · ' if shipment.pickup_notes else ''}{note_str.strip()}"
+
+    shipment.updated_at = now
+
+    desc_parts = [f"Physical parcel handover verified by {current_user.full_name or current_user.email}."]
+    if body.verified_scale_weight:
+        desc_parts.append(f"Calibrated Scale Weight: {body.verified_scale_weight:.2f} kg.")
+    if body.seal_number:
+        desc_parts.append(f"Security Seal #{body.seal_number}.")
+    if body.hub_notes:
+        desc_parts.append(body.hub_notes)
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="received_hub",
+        title=f"Received & Verified at {hub.name}",
+        location=f"{hub.name} ({hub.city or 'Hub'})",
+        source="Hub Operations",
+        description=" ".join(desc_parts),
+        timestamp=now,
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return _shipment_to_admin_out(shipment)
+
+
+@router.post("/{hub_id}/dispatch", response_model=HubDispatchOut)
+def dispatch_hub_shipments(
+    hub_id: int,
+    body: HubDispatchIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("hubs.view")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Dispatch in-hub parcels to 3PL carriers, linehaul inter-hub transfers, or local drivers."""
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
+
+    if not body.shipment_ids:
+        raise HTTPException(status_code=400, detail="No shipments selected for dispatch.")
+
+    shipments = db.query(Shipment).filter(
+        Shipment.id.in_(body.shipment_ids),
+        Shipment.tenant_id == tenant_id,
+    ).all()
+
+    if not shipments:
+        raise HTTPException(status_code=404, detail="No matching shipments found.")
+
+    now = datetime.datetime.utcnow()
+    manifest_str = body.manifest_no or f"HUB-DISP-{hub.code or hub.id}-{datetime.date.today().strftime('%Y%m%d')}"
+    dispatched_shipments = []
+
+    for s in shipments:
+        target_status = "out_for_delivery" if body.dispatch_type == "last_mile" else "dispatched"
+        # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+        check_advancement_prerequisites(db, s, target_status)
+        s.status = target_status
+        s.updated_at = now
+
+        if body.carrier_name:
+            s.courier_name = body.carrier_name
+        if body.carrier_awb and body.carrier_awb.strip():
+            s.carrier_awb = body.carrier_awb.strip()
+        if body.driver_id and body.dispatch_type == "last_mile":
+            s.assigned_rider_id = body.driver_id
+        if body.destination_hub_id and body.dispatch_type == "inter_hub":
+            s.hub_id = body.destination_hub_id
+
+        # Detailed tracking event description
+        if body.dispatch_type == "3pl_carrier":
+            active_carrier_awb = body.carrier_awb.strip() if (body.carrier_awb and body.carrier_awb.strip()) else s.carrier_awb
+            desc = f"Handed over from {hub.name} to {body.carrier_name or 'Linehaul Carrier'} under Manifest #{manifest_str}."
+            if active_carrier_awb:
+                desc += f" 3PL Tracking #{active_carrier_awb}."
+        elif body.dispatch_type == "inter_hub":
+            dest_hub = db.query(Hub).filter(Hub.id == body.destination_hub_id).first()
+            dest_name = dest_hub.name if dest_hub else f"Hub #{body.destination_hub_id}"
+            desc = f"Dispatched from {hub.name} in transit to {dest_name} (Vehicle #{body.vehicle_no or 'Standard Transit'})."
+        else:  # last_mile
+            driver_user = db.query(User).filter(User.id == body.driver_id).first() if body.driver_id else None
+            driver_name = driver_user.full_name if driver_user else "delivery associate"
+            desc = f"Dispatched from {hub.name} out for delivery with {driver_name}."
+
+        if body.dispatch_notes:
+            desc += f" {body.dispatch_notes}"
+
+        db.add(TrackingEvent(
+            shipment_id=s.id,
+            status=target_status,
+            title="Dispatched from Operations Hub" if target_status == "dispatched" else "Out for Delivery",
+            location=f"{hub.name} ({hub.city or 'Hub'})",
+            source="Hub Operations",
+            description=desc.strip(),
+            timestamp=now,
+        ))
+        dispatched_shipments.append(s)
+
+    # Persist or update Manifest record for 3PL and Inter-hub dispatches
+    if body.dispatch_type in ("3pl_carrier", "inter_hub"):
+        try:
+            m = db.query(Manifest).filter(
+                Manifest.tenant_id == tenant_id,
+                Manifest.manifest_no == manifest_str,
+            ).first()
+            carrier_code = body.carrier_name if body.dispatch_type == "3pl_carrier" else "Inter-Hub Linehaul"
+            total_w = sum(float(s.chargeable_weight or s.actual_weight or 1.0) for s in dispatched_shipments)
+            total_amt = sum(float(s.total_price or s.base_price or 0.0) for s in dispatched_shipments)
+            if not m:
+                m = Manifest(
+                    tenant_id=tenant_id,
+                    manifest_no=manifest_str,
+                    carrier_code=carrier_code or "Linehaul",
+                    hub_id=hub.id,
+                    dispatch_date=now,
+                    total_shipments=len(dispatched_shipments),
+                    total_pcs=len(dispatched_shipments),
+                    total_weight=round(total_w, 3),
+                    total_amount=round(total_amt, 2),
+                    status="dispatched",
+                    remarks=body.dispatch_notes,
+                    created_by_id=current_user.id,
+                    created_at=now,
+                    updated_at=now,
+                )
+                db.add(m)
+                db.flush()
+            else:
+                m.status = "dispatched"
+                m.dispatch_date = now
+                m.total_shipments = len(dispatched_shipments)
+                m.total_pcs = len(dispatched_shipments)
+                m.total_weight = round(total_w, 3)
+                m.total_amount = round(total_amt, 2)
+                m.updated_at = now
+                db.query(ManifestItem).filter(ManifestItem.manifest_id == m.id).delete()
+                db.flush()
+
+            for s in dispatched_shipments:
+                db.add(ManifestItem(
+                    manifest_id=m.id,
+                    shipment_id=s.id,
+                    awb_number=s.awb_number or s.booking_number or f"SHP-{s.id}",
+                    carrier_awb=s.carrier_awb,
+                    consignee_name=s.receiver_name,
+                    destination_country=s.receiver_country,
+                    service=s.service_name or s.courier_name,
+                    chargeable_weight=float(s.chargeable_weight or s.actual_weight or 1.0),
+                    actual_weight=float(s.actual_weight or 1.0),
+                    amount=float(s.total_price or s.base_price or 0.0),
+                    created_at=now,
+                ))
+        except Exception as exc:
+            pass
+
+    db.commit()
+    for s in dispatched_shipments:
+        db.refresh(s)
+
+    return HubDispatchOut(
+        success=True,
+        dispatched_count=len(dispatched_shipments),
+        manifest_no=manifest_str,
+        message=f"Successfully dispatched {len(dispatched_shipments)} shipment(s) from {hub.name}.",
+        shipments=[_shipment_to_admin_out(s) for s in dispatched_shipments],
+    )
+

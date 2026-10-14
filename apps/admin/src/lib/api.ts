@@ -7,7 +7,10 @@ export {
   getApiBaseUrl,
   BASE_URL,
   isDevelopmentEnvironment,
+  announcementsApi,
 } from '@uniex/api-client';
+
+export type { SystemAnnouncement } from '@uniex/api-client';
 
 // Re-export all types for backward compatibility
 export type {
@@ -141,12 +144,26 @@ export type {
   CashTransaction,
   CashHandoverPayload,
   ReconcilePayload,
+  ManifestShipmentItem,
+  ManifestShipmentsResponse,
+  GenerateManifestPdfPayload,
+  DispatchManifestPayload,
+  DispatchManifestResponse,
+  ManifestHistoryItem,
+  ManifestHistoryResponse,
+  ManifestItemDetail,
+  ManifestDetailResponse,
+  GenerateManifestResponse,
+  KYCValidationResult,
 } from '@uniex/api-client';
 
 export type {
   AdminInvoice,
   AdminInvoiceUpdatePayload,
   InvoiceItem,
+  ReceiverAddressUpdate,
+  SenderAddressUpdate,
+  AddressLockUpdate,
 } from '@uniex/api-client';
 
 export type {
@@ -160,6 +177,9 @@ export type {
   HubShipmentAssignPayload,
   HubBulkShipmentAssignPayload,
   HubMergePayload,
+  HubHandoverPayload,
+  HubDispatchPayload,
+  HubDispatchOut,
 } from '@uniex/api-client';
 
 export type {
@@ -179,7 +199,11 @@ export type {
   LaneRateRow,
   AeroBillData,
   FinanceDashboard,
+  InvoiceWidget,
+  PaymentWidget,
+  PartnerAlert,
   VendorBill,
+  VendorBillAwbItem,
   VendorBillCreate,
   VendorBillUpdate,
   VendorBillPayment,
@@ -188,4 +212,7 @@ export type {
   VendorSummaryItem,
   VendorBillListResponse,
   VendorBillListParams,
+  AfterShipRegisterResponse,
+  AfterShipTrackingResponse,
+  AfterShipCheckpointEvent,
 } from '@uniex/api-client';

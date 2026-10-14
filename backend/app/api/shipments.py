@@ -1,8 +1,11 @@
+import csv
 import datetime
+import io
 import logging
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
+import uuid
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, get_tenant_id
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
@@ -16,12 +19,19 @@ from app.schemas.shipment import (
     ShipmentOut,
     StatusUpdate,
     TrackingEventCreate,
+    TrackingEventUpdate,
     TrackingEventOut,
     AWBUpdate,
     ShipmentStatus,
     ShipmentMeasurementIn,
     ReceiverAddressUpdate,
     SenderAddressUpdate,
+    CarrierAssignmentIn,
+    AddressLockUpdate,
+    BatchLabelsIn,
+    BulkImportSummaryOut,
+    BulkImportItemOut,
+    BulkImportErrorOut,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
@@ -37,10 +47,12 @@ from app.services.shipment_service import (
     release_coupon_for_shipment,
     update_receiver_address,
     update_sender_address,
+    set_address_lock,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 from app.services import notification_service, wallet_service, audit_service
 from app.services.notification_service import send_branded_shipment_notification
+from app.services.status_guard import check_advancement_prerequisites
 
 # Stages at or beyond doorstep pickup — cancelling from here incurs the
 # configured cancellation fee; cancelling before pickup is free.
@@ -207,6 +219,14 @@ def book_shipment(
     # book now and supply the address later.
     validate_customer_receiver_address(req)
     validate_customer_sender_address(req)
+
+    # ── Tenant Plan Quota Enforcement ──────────────────────────────────────────
+    if tenant_id:
+        from app.core.tenant import check_tenant_shipment_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_shipment_quota(t_obj, db)
     
     target_customer_id = current_user.id
     if getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "hub_manager"):
@@ -258,6 +278,306 @@ def book_shipment(
             pickup_date=shipment.pickup_date,
         )
     return shipment
+
+
+@router.get("/bulk-template")
+def download_bulk_template():
+    """Download a standardized CSV template for bulk shipment creation."""
+    headers = [
+        "sender_name", "sender_phone", "sender_email", "sender_address",
+        "sender_city", "sender_state", "sender_pincode",
+        "receiver_name", "receiver_phone", "receiver_email", "receiver_address",
+        "receiver_city", "receiver_state", "receiver_pincode", "receiver_country",
+        "actual_weight", "length", "width", "height", "category",
+        "item_description", "declared_value", "courier_name", "payment_mode"
+    ]
+    sample_rows = [
+        [
+            "Alpha Logistics Sender", "+91 9876543210", "sender@company.com", "42 Mount Road, Guindy",
+            "Chennai", "Tamil Nadu", "600032",
+            "John Smith", "+44 7911 123456", "john.smith@ukclient.co.uk", "10 Downing Street, Westminster",
+            "London", "Greater London", "SW1A 2AA", "United Kingdom",
+            "2.5", "30", "20", "15", "Commercial Cargo",
+            "Sample Garments & Fabric Swatches", "150.00", "DHL Express", "prepaid_online"
+        ],
+        [
+            "Alpha Logistics Sender", "+91 9876543210", "sender@company.com", "42 Mount Road, Guindy",
+            "Chennai", "Tamil Nadu", "600032",
+            "Fatima Al-Mansoor", "+971 50 123 4567", "fatima@gulfretail.ae", "Flat 402, Marina Promenade",
+            "Dubai", "Dubai", "00000", "United Arab Emirates",
+            "1.2", "20", "15", "10", "Document",
+            "Legal & Notarized Contracts", "50.00", "FedEx Priority", "prepaid_online"
+        ]
+    ]
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    for row in sample_rows:
+        writer.writerow(row)
+    csv_bytes = output.getvalue().encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="uniex_bulk_shipments_template.csv"'},
+    )
+
+
+@router.post("/bulk-import", response_model=BulkImportSummaryOut)
+async def bulk_import_shipments(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: Optional[int] = Depends(get_tenant_id),
+):
+    """Bulk import shipments via CSV file. Validates each row, creates shipments,
+    enforces tenant plan quotas, and returns comprehensive row-by-row results."""
+    contents = await file.read()
+    try:
+        text = contents.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = contents.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(text))
+    rows = list(reader)
+    if not rows:
+        raise HTTPException(status_code=400, detail="The uploaded CSV file is empty.")
+
+    if len(rows) > 500:
+        raise HTTPException(status_code=400, detail="Bulk import is limited to 500 shipments per batch.")
+
+    if tenant_id:
+        from app.core.tenant import check_tenant_shipment_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_shipment_quota(t_obj, db, additional_count=len(rows))
+
+    successes = []
+    errors = []
+
+    def _clean_val(d: dict, *keys) -> Optional[str]:
+        for k in keys:
+            for actual_k in d:
+                if actual_k and actual_k.strip().lower() == k.lower():
+                    v = d[actual_k]
+                    if v is not None and str(v).strip():
+                        return str(v).strip()
+        return None
+
+    for idx, raw_row in enumerate(rows, start=2):
+        try:
+            receiver_country = _clean_val(raw_row, "receiver_country", "destination_country", "country")
+            if not receiver_country:
+                raise ValueError("Missing mandatory column 'receiver_country'")
+
+            receiver_name = _clean_val(raw_row, "receiver_name", "consignee_name", "to_name") or "Consignee"
+            receiver_phone = _clean_val(raw_row, "receiver_phone", "to_phone", "phone") or ""
+            receiver_email = _clean_val(raw_row, "receiver_email", "to_email", "email") or ""
+            receiver_address = _clean_val(raw_row, "receiver_address", "to_address", "street_address") or "Street Address"
+            receiver_city = _clean_val(raw_row, "receiver_city", "to_city", "city") or "City"
+            receiver_state = _clean_val(raw_row, "receiver_state", "to_state", "state") or receiver_city
+            receiver_pincode = _clean_val(raw_row, "receiver_pincode", "to_pincode", "pincode", "postal_code") or ""
+
+            sender_name = _clean_val(raw_row, "sender_name", "shipper_name") or current_user.full_name or "Shipper"
+            sender_phone = _clean_val(raw_row, "sender_phone", "shipper_phone") or current_user.phone or "+919876543210"
+            sender_email = _clean_val(raw_row, "sender_email", "shipper_email") or current_user.email or ""
+            sender_address = _clean_val(raw_row, "sender_address", "shipper_address") or "Hub Origin Address"
+            sender_city = _clean_val(raw_row, "sender_city", "shipper_city") or "Chennai"
+            sender_state = _clean_val(raw_row, "sender_state", "shipper_state") or "Tamil Nadu"
+            sender_pincode = _clean_val(raw_row, "sender_pincode", "shipper_pincode") or "600001"
+
+            weight_str = _clean_val(raw_row, "actual_weight", "weight_kg", "weight") or "1.0"
+            try:
+                actual_weight = float(weight_str)
+                if actual_weight <= 0:
+                    actual_weight = 1.0
+            except ValueError:
+                actual_weight = 1.0
+
+            length_val = float(_clean_val(raw_row, "length") or 10.0)
+            width_val = float(_clean_val(raw_row, "width") or 10.0)
+            height_val = float(_clean_val(raw_row, "height") or 10.0)
+            category = _clean_val(raw_row, "category", "shipment_category") or "Commercial Cargo"
+            item_desc = _clean_val(raw_row, "item_description", "description", "contents") or "Merchandise Goods"
+            decl_val = float(_clean_val(raw_row, "declared_value", "value") or 100.0)
+            courier_name = _clean_val(raw_row, "courier_name", "carrier")
+            payment_mode = _clean_val(raw_row, "payment_mode") or "prepaid_online"
+
+            shipment_in = ShipmentCreate(
+                sender_name=sender_name,
+                sender_phone=sender_phone,
+                sender_email=sender_email,
+                sender_address=sender_address,
+                sender_city=sender_city,
+                sender_state=sender_state,
+                sender_pincode=sender_pincode,
+                receiver_name=receiver_name,
+                receiver_phone=receiver_phone,
+                receiver_email=receiver_email,
+                receiver_address=receiver_address,
+                receiver_city=receiver_city,
+                receiver_state=receiver_state,
+                receiver_pincode=receiver_pincode,
+                receiver_country=receiver_country,
+                actual_weight=actual_weight,
+                length=length_val,
+                width=width_val,
+                height=height_val,
+                category=category,
+                item_description=item_desc,
+                declared_value=decl_val,
+                courier_name=courier_name,
+                payment_mode=payment_mode,
+            )
+
+            target_customer_id = current_user.id
+            if getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "hub_manager"):
+                existing = None
+                if sender_phone:
+                    existing = db.query(User).filter(User.tenant_id == tenant_id, User.phone == sender_phone).first()
+                if not existing and sender_email:
+                    existing = db.query(User).filter(User.tenant_id == tenant_id, User.email == sender_email).first()
+                if existing:
+                    target_customer_id = existing.id
+
+            created = create_shipment(db, shipment_in, target_customer_id, tenant_id=tenant_id)
+            successes.append(BulkImportItemOut(
+                row=idx,
+                id=created.id,
+                booking_number=created.booking_number,
+                awb_number=created.awb_number or created.booking_number,
+                receiver_name=created.receiver_name,
+                receiver_country=created.receiver_country,
+                actual_weight=created.actual_weight,
+                total_price=created.total_price,
+                courier_name=created.courier_name,
+                status=created.status,
+            ))
+        except Exception as e:
+            errors.append(BulkImportErrorOut(
+                row=idx,
+                error=str(e),
+                data=raw_row,
+            ))
+
+    return BulkImportSummaryOut(
+        total_rows=len(rows),
+        success_count=len(successes),
+        error_count=len(errors),
+        created_shipments=successes,
+        errors=errors,
+    )
+
+
+@router.post("/batch-labels")
+def generate_batch_labels_pdf(
+    body: BatchLabelsIn,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    tenant_id: Optional[int] = Depends(get_tenant_id),
+):
+    """Generate and stream a merged 4\" x 6\" direct thermal shipping label roll PDF
+    for multiple selected shipments."""
+    if not body.shipment_ids:
+        raise HTTPException(status_code=400, detail="No shipment IDs provided")
+
+    q = db.query(Shipment).filter(Shipment.id.in_(body.shipment_ids))
+    if tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    if current_user and getattr(current_user, "role", "") == "customer":
+        q = q.filter(Shipment.customer_id == current_user.id)
+
+    shipments = q.all()
+    if not shipments:
+        raise HTTPException(status_code=404, detail="No valid shipments found for the provided IDs")
+
+    from app.models.tenant import TenantBranding
+    from app.services.shipment_service import allocate_awb
+    from app.services.document_service import generate_awb_label_pdf
+    from pypdf import PdfWriter, PdfReader
+
+    writer = PdfWriter()
+    count = 0
+
+    for s in shipments:
+        if not (s.awb_number or s.carrier_awb):
+            s.awb_number = allocate_awb(db)
+            db.commit()
+            db.refresh(s)
+
+        branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == s.tenant_id).first()
+        try:
+            pdf_bytes = generate_awb_label_pdf(s, branding=branding)
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            for page in reader.pages:
+                writer.add_page(page)
+            count += 1
+        except Exception as exc:
+            logging.getLogger(__name__).error(f"Error generating label for shipment {s.id}: {exc}", exc_info=True)
+            continue
+
+    if count == 0:
+        raise HTTPException(status_code=400, detail="Failed to generate any thermal labels for the selected shipments")
+
+    out_buf = io.BytesIO()
+    writer.write(out_buf)
+    pdf_output = out_buf.getvalue()
+
+    filename = f"Batch_Labels_{datetime.date.today().isoformat()}_{count}_shipments.pdf"
+    return Response(
+        content=pdf_output,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/{shipment_id}/clone", response_model=ShipmentOut, status_code=201)
+def clone_shipment(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Clone a shipment, creating a new draft with the same sender/receiver/package details but a fresh status."""
+    if current_user.role not in ("admin", "superadmin", "operations", "hub_manager"):
+        raise HTTPException(status_code=403, detail="Not authorized to clone shipments")
+
+    original = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+
+    cloned_req = ShipmentCreate(
+        customer_id=original.customer_id,
+        sender_name=original.sender_name,
+        sender_phone=original.sender_phone,
+        sender_email=original.sender_email,
+        sender_address=original.sender_address,
+        sender_pincode=original.sender_pincode,
+        sender_city=original.sender_city,
+        sender_state=original.sender_state,
+        receiver_name=original.receiver_name,
+        receiver_phone=original.receiver_phone,
+        receiver_email=original.receiver_email,
+        receiver_address=original.receiver_address,
+        receiver_city=original.receiver_city,
+        receiver_state=original.receiver_state,
+        receiver_pincode=original.receiver_pincode,
+        receiver_country=original.receiver_country,
+        actual_weight=original.actual_weight,
+        length=original.length,
+        width=original.width,
+        height=original.height,
+        category=original.category,
+        description=original.description,
+        item_description=original.item_description,
+        declared_value=original.declared_value,
+        special_instructions=original.special_instructions,
+        insurance=bool(original.insurance),
+        insurance_value=original.insurance_value,
+        courier_name=original.courier_name,
+        service_name=original.service_name,
+        payment_mode=original.payment_mode or "prepaid_online",
+    )
+
+    return create_shipment(db, cloned_req, original.customer_id, tenant_id=tenant_id)
 
 
 @router.get("", response_model=List[ShipmentOut])
@@ -316,7 +636,9 @@ def track_by_booking_number(
     db: Session = Depends(get_db),
 ):
     """Public endpoint: status and route for a booking number."""
-    return get_public_tracking(db, booking_number)
+    from app.core.deps import resolve_tenant_from_request
+    tenant_id = resolve_tenant_from_request(request, db)
+    return get_public_tracking(db, booking_number, tenant_id=tenant_id)
 
 
 @router.get("/{shipment_id}/proforma-data")
@@ -327,10 +649,33 @@ def get_shipment_proforma_data(
 ):
     """Customer endpoint to retrieve actual proforma invoice data."""
     from app.api.admin_invoices import _get_or_create_invoice, _to_detail_out
-    
+
     shipment = get_shipment_by_id(db, shipment_id, current_user)
     invoice = _get_or_create_invoice(shipment, db, current_user.tenant_id)
-    return _to_detail_out(invoice)
+    detail = _to_detail_out(invoice)
+    result = detail.model_dump()
+
+    # Suppress placeholder text that can appear in Quick Booking shipments
+    _PH = {"to be filled", "admin/ops", "ops entry", "pending ops", "0000000000", "+0000", "consignee@example"}
+    def _is_ph(v: str) -> bool:
+        vl = (v or "").lower()
+        return any(f in vl for f in _PH)
+
+    if _is_ph(result.get("shipper_name") or ""):
+        result["shipper_name"] = (current_user.full_name or "Shipper").upper()
+    if _is_ph(result.get("shipper_address") or ""):
+        result["shipper_address"] = ""
+    if _is_ph(result.get("shipper_phone") or ""):
+        result["shipper_phone"] = ""
+
+    if shipment.receiver_address_pending or _is_ph(result.get("consignee_name") or ""):
+        result["consignee_name"] = "DETAILS TO BE CONFIRMED"
+        result["consignee_address"] = ""
+        result["consignee_phone"] = ""
+
+    # Expose category so the frontend can decide whether to show the FREE SAMPLE notice
+    result["shipment_category"] = shipment.category or ""
+    return result
 
 
 @router.get("/receipt/{query}", response_model=ShipmentOut)
@@ -370,10 +715,15 @@ def get_shipment_receipt(
             raise HTTPException(status_code=401, detail="Authentication required")
         _authorize_shipment_access(shipment, current_user)
     elif current_user:
-        try:
-            _authorize_shipment_access(shipment, current_user)
-        except HTTPException:
-            pass
+        # Staff users must NEVER view receipts belonging to another tenant
+        if current_user.role not in ("customer", "superadmin"):
+            if current_user.tenant_id is not None and shipment.tenant_id != current_user.tenant_id:
+                raise HTTPException(status_code=404, detail="Shipment receipt not found")
+        else:
+            try:
+                _authorize_shipment_access(shipment, current_user)
+            except HTTPException:
+                pass
 
     # Auto-allocate AWB if not yet present
     if not shipment.awb_number:
@@ -423,10 +773,71 @@ def update_measurements(
         return data
 
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    check_advancement_prerequisites(db, shipment, "weight_verified")
     updated = update_shipment_measurements(db, shipment, body, current_user)
     out_data = ShipmentOut.model_validate(updated)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
     return out_data
+
+
+@router.post("/{shipment_id}/assign-carrier", response_model=ShipmentOut)
+def assign_carrier_endpoint(
+    shipment_id: int,
+    body: CarrierAssignmentIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops: assign or approve 3PL carrier for a shipment.
+    Supports 1-click approval of recommended least-cost vendor or manual vendor override.
+    """
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    check_advancement_prerequisites(db, shipment, "vendor_allocated")
+    carrier_code_clean = body.carrier_code.strip().upper()
+
+    from app.models.delivery_partner import DeliveryPartner
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == carrier_code_clean).first()
+    courier_name = body.courier_name or (partner.name if partner else carrier_code_clean)
+
+    old_carrier = shipment.carrier_code
+    old_status = shipment.carrier_assignment_status
+
+    shipment.carrier_code = carrier_code_clean
+    shipment.courier_name = courier_name
+    if body.service_name:
+        shipment.service_name = body.service_name
+    shipment.carrier_assignment_status = "admin_assigned"
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    # Log tracking event
+    event = TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Carrier Assigned",
+        source="Operations",
+        location="Operations Hub",
+        description=f"Carrier assigned to {courier_name} ({carrier_code_clean}) by {current_user.full_name or current_user.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    )
+    db.add(event)
+
+    audit_service.record(
+        db,
+        action="CARRIER_ASSIGNMENT",
+        actor=current_user,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        new_value={
+            "carrier_code": carrier_code_clean,
+            "courier_name": courier_name,
+            "old_carrier": old_carrier,
+            "old_status": old_status,
+        },
+        commit=True,
+    )
+
+    db.refresh(shipment)
+    return shipment
 
 
 @router.patch("/{shipment_id}/status", response_model=ShipmentOut)
@@ -453,30 +864,29 @@ def update_shipment_status(
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
     status_str = validate_status_transition(shipment.status, raw_status)
 
-    if current_user.role == "pickup_executive" and status_str not in FIELD_ALLOWED_STATUS_TARGETS:
-        raise HTTPException(
-            status_code=403,
-            detail="Pickup executives may only mark a shipment as picked up here. "
-                   "Use the pickup-completion flow for OTP/cash verification.",
-        )
+    if current_user.role == "pickup_executive":
+        if status_str not in FIELD_ALLOWED_STATUS_TARGETS:
+            raise HTTPException(
+                status_code=403,
+                detail="Pickup executives may only transition shipments to specific field statuses.",
+            )
+        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False):
+            raise HTTPException(
+                status_code=403,
+                detail="Pickup Executives must verify the Customer Handover OTP before marking as picked up. Please use the Field Operations / Delivery workspace.",
+            )
 
-    # "Add address later" bookings may move through pickup and hub intake, but
-    # must not be labelled/manifested/dispatched until the address is complete.
-    if status_str in ADDRESS_REQUIRED_STATUSES and (
-        getattr(shipment, "receiver_address_pending", False)
-        or getattr(shipment, "sender_address_pending", False)
-    ):
-        missing = "delivery" if getattr(shipment, "receiver_address_pending", False) else "pickup"
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Booking {shipment.booking_number} is still waiting on a {missing} address. "
-                f"Complete the address before moving it to '{status_str}'."
-            ),
-        )
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, status_str)
 
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
+
+    # Mark cash-on-pickup shipments as cash_collected upon delivery.
+    _CASH_MODES_DEL = {"cash_on_pickup", "pay_on_pickup"}
+    if status_str == "delivered" and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
+        if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+            shipment.payment_status = "cash_collected"
 
     # Cancelling a paid shipment refunds the customer's wallet (idempotently),
     # withholding a cancellation fee only when it was already picked up. This is
@@ -582,6 +992,37 @@ def update_shipment_status(
             except Exception:
                 pass
 
+    # Outbound Webhook Dispatch
+    try:
+        from app.services.webhook_service import dispatch_webhook_event
+        dispatch_webhook_event(
+            tenant_id=tenant_id,
+            event_type="shipment.status_updated",
+            data={
+                "id": shipment.id,
+                "booking_number": shipment.booking_number,
+                "status": status_str,
+                "prev_status": prev_status,
+                "awb_number": shipment.awb_number,
+                "courier_name": shipment.courier_name,
+            },
+            db=db,
+        )
+        if status_str == "delivered":
+            dispatch_webhook_event(
+                tenant_id=tenant_id,
+                event_type="shipment.delivered",
+                data={
+                    "id": shipment.id,
+                    "booking_number": shipment.booking_number,
+                    "awb_number": shipment.awb_number,
+                    "delivered_at": datetime.datetime.utcnow().isoformat() + "Z",
+                },
+                db=db,
+            )
+    except Exception as e:
+        logger.warning("Failed to dispatch shipment webhook: %s", e)
+
     out_data = ShipmentOut.model_validate(shipment)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
     return out_data
@@ -623,6 +1064,9 @@ def add_tracking_event(
     # POD, or cancel without a refund).
     status_str = validate_status_transition(shipment.status, status_str)
 
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, status_str)
+
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
@@ -646,6 +1090,29 @@ def add_tracking_event(
         shipment.sender_city if status_str in ("booked", "pending", "confirmed", "pickup_assigned", "picked_up", "received_hub")
         else (shipment.receiver_city or shipment.receiver_country)
     )
+
+    # Deduplicate: skip if the same status was logged within the last 60 seconds.
+    _last_evt = (
+        db.query(TrackingEvent)
+        .filter(TrackingEvent.shipment_id == shipment_id)
+        .order_by(TrackingEvent.id.desc())
+        .first()
+    )
+    _is_dupe = (
+        _last_evt is not None
+        and _last_evt.status == status_str
+        and _last_evt.timestamp is not None
+        and (datetime.datetime.utcnow() - _last_evt.timestamp).total_seconds() < 60
+    )
+    if _is_dupe:
+        db.rollback()
+        return {"id": _last_evt.id, "status": status_str, "message": "Duplicate milestone skipped (same status within 60s)"}
+
+    # Mark cash-on-pickup shipments as cash_collected when delivered.
+    _cash_modes = {"cash_on_pickup", "pay_on_pickup"}
+    if status_str == "delivered" and (shipment.payment_mode or "").lower() in _cash_modes:
+        if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+            shipment.payment_status = "cash_collected"
 
     event = TrackingEvent(
         shipment_id=shipment_id,
@@ -732,6 +1199,59 @@ def list_shipment_events(
     return [TrackingEventOut.model_validate(e) for e in events]
 
 
+@router.patch("/{shipment_id}/tracking/{event_id}", response_model=TrackingEventOut)
+def update_tracking_event(
+    shipment_id: int,
+    event_id: int,
+    body: TrackingEventUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Bug #14: Allow editing existing tracking timeline events at any time."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    event = db.query(TrackingEvent).filter(
+        TrackingEvent.id == event_id,
+        TrackingEvent.shipment_id == shipment.id,
+    ).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Tracking event not found")
+
+    if body.status is not None:
+        event.status = body.status
+    if body.title is not None:
+        event.title = body.title
+    if body.location is not None:
+        event.location = body.location
+    if body.description is not None:
+        event.description = body.description
+    if body.timestamp is not None:
+        event.timestamp = body.timestamp
+
+    db.commit()
+    db.refresh(event)
+    return TrackingEventOut.model_validate(event)
+
+
+@router.delete("/{shipment_id}/tracking/{event_id}", status_code=204)
+def delete_tracking_event(
+    shipment_id: int,
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Delete an accidental or duplicate tracking event."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    event = db.query(TrackingEvent).filter(
+        TrackingEvent.id == event_id,
+        TrackingEvent.shipment_id == shipment.id,
+    ).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Tracking event not found")
+    db.delete(event)
+    db.commit()
+
 
 @router.patch("/{shipment_id}/awb", response_model=ShipmentOut)
 def update_awb(
@@ -801,6 +1321,26 @@ def update_shipment_sender_address(
     """Admin / Ops endpoint: update or complete the pickup sender address."""
     updated = update_sender_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
+    )
+    return ShipmentOut.model_validate(updated)
+
+
+@router.patch("/{shipment_id}/lock-address", response_model=ShipmentOut)
+def lock_shipment_address(
+    shipment_id: int,
+    body: AddressLockUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops endpoint: lock or unlock sender/receiver addresses against modifications."""
+    updated = set_address_lock(
+        db,
+        shipment_id=shipment_id,
+        address_type=body.address_type,
+        locked=body.locked,
+        actor=current_user,
+        tenant_id=tenant_id,
     )
     return ShipmentOut.model_validate(updated)
 
@@ -875,6 +1415,40 @@ def generate_aero_bill(
             "verified_at": primary.updated_at.isoformat() if primary.updated_at else None
         }
 
+    # Resolve display values — suppress Quick Booking placeholders
+    from app.models.user import User as _UserModel
+    _PLACEHOLDER_FRAGS = {"to be filled", "admin/ops", "ops entry", "pending ops", "0000000000", "+0000", "consignee@example"}
+
+    def _is_placeholder_aero(v: str) -> bool:
+        vl = (v or "").lower()
+        return any(f in vl for f in _PLACEHOLDER_FRAGS)
+
+    # Sender: when address is pending, use customer account name
+    sender_display_name = shipment.sender_name
+    if shipment.sender_address_pending and shipment.customer_id:
+        _cu = db.query(_UserModel).filter(_UserModel.id == shipment.customer_id).first()
+        if _cu and _cu.full_name:
+            sender_display_name = _cu.full_name
+    elif _is_placeholder_aero(shipment.sender_name or ""):
+        if shipment.customer_id:
+            _cu = db.query(_UserModel).filter(_UserModel.id == shipment.customer_id).first()
+            if _cu and _cu.full_name:
+                sender_display_name = _cu.full_name
+    sender_phone_display = None if _is_placeholder_aero(shipment.sender_phone or "") else shipment.sender_phone
+    sender_addr_display = "" if _is_placeholder_aero(shipment.sender_address or "") else shipment.sender_address
+
+    # Receiver: when pending, show neutral label instead of placeholder text
+    if shipment.receiver_address_pending:
+        receiver_name_display = "Details to be confirmed before dispatch"
+        receiver_phone_display = None
+        receiver_addr_display = "To be provided by our operations team"
+        receiver_city_display = shipment.receiver_city if not _is_placeholder_aero(shipment.receiver_city or "") else ""
+    else:
+        receiver_name_display = shipment.receiver_name if not _is_placeholder_aero(shipment.receiver_name or "") else "Consignee"
+        receiver_phone_display = None if _is_placeholder_aero(shipment.receiver_phone or "") else shipment.receiver_phone
+        receiver_addr_display = shipment.receiver_address if not _is_placeholder_aero(shipment.receiver_address or "") else ""
+        receiver_city_display = shipment.receiver_city if not _is_placeholder_aero(shipment.receiver_city or "") else ""
+
     return {
         "id": shipment.id,
         "awb_number": shipment.awb_number,
@@ -894,15 +1468,22 @@ def generate_aero_bill(
         # Carrier info
         "carrier_name": shipment.courier_name,
         "service_name": shipment.service_name,
+        "service_tier": shipment.service_tier,
+        "service_tier_title": (
+            "Express Priority" if (shipment.service_tier or "").upper() == "EXPRESS"
+            else "Standard Air" if (shipment.service_tier or "").upper() == "STANDARD"
+            else "Economy Saver" if (shipment.service_tier or "").upper() == "ECONOMY"
+            else (shipment.service_name or "Express Priority")
+        ),
         "carrier_awb": shipment.carrier_awb,
 
         # Sender
         "sender": {
-            "name": shipment.sender_name,
-            "phone": shipment.sender_phone,
-            "email": shipment.sender_email,
-            "address": shipment.sender_address,
-            "city": shipment.sender_city,
+            "name": sender_display_name,
+            "phone": sender_phone_display,
+            "email": shipment.sender_email if not _is_placeholder_aero(shipment.sender_email or "") else None,
+            "address": sender_addr_display,
+            "city": shipment.sender_city if not _is_placeholder_aero(shipment.sender_city or "") else "",
             "state": shipment.sender_state,
             "pincode": shipment.sender_pincode,
             "country": "India",
@@ -910,11 +1491,11 @@ def generate_aero_bill(
 
         # Receiver
         "receiver": {
-            "name": shipment.receiver_name,
-            "phone": shipment.receiver_phone,
-            "email": shipment.receiver_email,
-            "address": shipment.receiver_address,
-            "city": shipment.receiver_city,
+            "name": receiver_name_display,
+            "phone": receiver_phone_display,
+            "email": shipment.receiver_email if not _is_placeholder_aero(shipment.receiver_email or "") else None,
+            "address": receiver_addr_display,
+            "city": receiver_city_display,
             "state": shipment.receiver_state,
             "pincode": shipment.receiver_pincode,
             "country": shipment.receiver_country,

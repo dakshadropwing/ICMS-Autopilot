@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from "@uniex/shared-ui";
 import type { CRMTask, CRMLead } from "@/lib/api";
 import CrmDialogFrame, { crmFormControlClass } from "./CrmDialogFrame";
@@ -84,6 +84,26 @@ export function TaskFormDialog({
   const [values, setValues] = useState(() => taskForm(item));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  
+  const [executives, setExecutives] = useState<{id: number, first_name: string, last_name: string}[]>([]);
+  
+  useEffect(() => {
+    import('@/lib/api').then(({ adminApi }) => {
+      adminApi.getUsers(0, 100)
+        .then((users: any[]) => {
+          const salesUsers = (users || []).filter((u: any) => 
+            u.role === 'sales_executive' || u.role === 'admin' || u.role === 'superadmin'
+          );
+          setExecutives(salesUsers.map((u: any) => ({
+            id: u.id,
+            first_name: u.first_name || '',
+            last_name: u.last_name || '',
+          })));
+        })
+        .catch(console.error);
+    });
+  }, []);
+
   const set = <K extends keyof TaskFormValues>(
     key: K,
     value: TaskFormValues[K],
@@ -135,6 +155,27 @@ export function TaskFormDialog({
               placeholder="Prepare a customized rate card"
               className={crmFormControlClass}
             />
+          </label>
+          <label className="col-span-full flex min-w-0 flex-col gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+            Assigned to (Sales Executive)
+            <select
+              aria-label="Assigned Sales Executive"
+              value={values.assigned_user_id ?? ""}
+              onChange={(e) =>
+                set(
+                  "assigned_user_id",
+                  e.target.value ? Number(e.target.value) : undefined,
+                )
+              }
+              className={crmFormControlClass}
+            >
+              <option value="">Unassigned</option>
+              {executives.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.first_name} {user.last_name}
+                </option>
+              ))}
+            </select>
           </label>
           {item ? (
             <p className="col-span-full text-[13px] text-[var(--text-subtle)]">

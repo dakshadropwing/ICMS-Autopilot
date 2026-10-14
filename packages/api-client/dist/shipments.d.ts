@@ -1,11 +1,41 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
+export interface BulkImportItem {
+    row: number;
+    id?: number | null;
+    booking_number?: string | null;
+    awb_number?: string | null;
+    receiver_name?: string | null;
+    receiver_country?: string | null;
+    actual_weight?: number | null;
+    total_price?: number | null;
+    courier_name?: string | null;
+    status?: string | null;
+}
+export interface BulkImportError {
+    row: number;
+    error: string;
+    data?: Record<string, any>;
+}
+export interface BulkImportSummary {
+    total_rows: number;
+    success_count: number;
+    error_count: number;
+    created_shipments: BulkImportItem[];
+    errors: BulkImportError[];
+}
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, AddressLockUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
+    lockAddress: (shipmentId: number, data: AddressLockUpdate) => Promise<ShipmentOut>;
+    assignCarrier: (shipmentId: number, data: {
+        carrier_code: string;
+        courier_name?: string;
+        service_name?: string;
+    }) => Promise<ShipmentOut>;
     list: (params?: {
         status?: string;
         search?: string;
@@ -16,6 +46,8 @@ export declare const shipmentsApi: {
     }) => Promise<ShipmentOut[]>;
     get: (id: number) => Promise<ShipmentOut>;
     getByBooking: (bookingNumber: string) => Promise<ShipmentOut>;
+    /** Clone a shipment — creates a new booking with the same sender/receiver/package details. */
+    clone: (shipmentId: number) => Promise<ShipmentOut>;
     /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
     generateAeroBill: (shipmentId: number) => Promise<AeroBillData>;
 };
@@ -31,6 +63,8 @@ export interface AeroBillData {
     pickup_slot?: string | null;
     carrier_name: string | null;
     service_name: string | null;
+    service_tier?: string | null;
+    service_tier_title?: string | null;
     carrier_awb: string | null;
     sender: {
         name: string;
@@ -98,14 +132,50 @@ export declare const adminApi: {
         description: string | null;
         timestamp: string;
     }>;
+    updateTracking: (shipmentId: number, eventId: number, data: Partial<TrackingEventCreate> & {
+        timestamp?: string;
+    }) => Promise<any>;
+    deleteTracking: (shipmentId: number, eventId: number) => Promise<void>;
     setAWB: (id: number, data: AWBUpdate) => Promise<ShipmentOut>;
     updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
+    updateSenderAddress: (id: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
+    lockAddress: (id: number, data: AddressLockUpdate) => Promise<ShipmentOut>;
+    getPackageCategories: (admin_only?: boolean) => Promise<any[]>;
+    createPackageCategory: (data: any) => Promise<any>;
+    updatePackageCategory: (id: number, data: any) => Promise<any>;
+    deletePackageCategory: (id: number) => Promise<void>;
     getUsers: (skip?: number, limit?: number, kyc_status?: string) => Promise<UserOut[]>;
     createStaffUser: (data: StaffCreatePayload) => Promise<UserOut>;
     updateUser: (id: number, data: StaffUpdatePayload) => Promise<UserOut>;
     getAddresses: (skip?: number, limit?: number) => Promise<SavedAddress[]>;
     getReportsOverview: () => Promise<ReportsOverview>;
     getDayEndReport: (date: string) => Promise<DayEndReport>;
+    closeDayEndReport: (date: string, notes?: string) => Promise<{
+        success: boolean;
+        date: string;
+        is_closed: boolean;
+        health_score: number;
+        flags: string[];
+        closed_at: string;
+        closed_by: string;
+        report: DayEndReport;
+        message: string;
+    }>;
+    getEodHistory: (limit?: number, skip?: number) => Promise<{
+        id: number;
+        date: string;
+        closed_at: string | null;
+        closed_by: string | null;
+        health_score: number | null;
+        flags: string[];
+        total_bookings: number | null;
+        total_revenue: number | null;
+        gross_profit: number | null;
+        cash_collected: number | null;
+        cash_unreconciled: number | null;
+        carrier_costs: number | null;
+        reason: string | null;
+    }[]>;
 };
 export declare const operationsApi: {
     getStats: () => Promise<AdminStats>;
@@ -127,5 +197,11 @@ export declare const fieldApi: {
     hubInward: (data: HubInwardPayload) => Promise<HubInwardOut>;
     /** Hub managers in the current tenant, for the "hand over cash to" picker. */
     hubManagers: () => Promise<HubManagerOut[]>;
+    /** Bulk import shipments via CSV file. */
+    bulkImport: (file: File) => Promise<BulkImportSummary>;
+    /** URL to download the bulk import CSV template. */
+    getBulkTemplateUrl: () => string;
+    /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+    batchLabels: (shipmentIds: number[]) => Promise<Blob>;
 };
 //# sourceMappingURL=shipments.d.ts.map

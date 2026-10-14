@@ -1,7 +1,13 @@
 'use client';
 
-import VendorPricingMasterSection from '../components/VendorPricingMasterSection';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
-export default function Page() {
-  return <VendorPricingMasterSection />;
+export default function DeliveryPartnersRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace('/pricing');
+  }, [router]);
+
+  return null;
 }

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { 
-  Printer, Download, Edit3, Check, RotateCcw, Plus, Trash2, 
+import {
+  Printer, Download, Edit3, Check, Plus, Trash2,
   ArrowLeft, Share2, CheckCircle2, ShieldCheck, Info
 } from 'lucide-react';
 import Link from 'next/link';
@@ -229,10 +229,6 @@ export default function ProformaInvoiceView({
     }
   };
 
-  const handleResetToReference = () => {
-    setData(REFERENCE_PROFORMA_DATA);
-  };
-
   const handleAddItem = () => {
     setData(prev => ({
       ...prev,
@@ -322,14 +318,6 @@ export default function ProformaInvoiceView({
             )}
 
             <button
-              onClick={handleResetToReference}
-              title="Reset to 91318522 Reference Data"
-              className="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all cursor-pointer"
-            >
-              <RotateCcw size={13} /> Sample 91318522
-            </button>
-
-            <button
               onClick={handleCopyLink}
               title="Copy link to invoice"
               className="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition-all cursor-pointer"
@@ -359,9 +347,9 @@ export default function ProformaInvoiceView({
           <div className="mt-2.5 bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 flex items-start gap-2">
             <Info size={16} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium">Interactive Edit Mode Active</p>
+              <p className="font-medium">Edit Mode — Goods Items Only</p>
               <p className="text-[11px] text-amber-900 mt-0.5">
-                You can modify Shipper, Consignee, KYC ID, Airwaybill, Box Weight, and Line Items. Totals and amount in words recalculate in real-time.
+                You can update the goods description, HSN code, quantity and unit value. Shipper, consignee, AWB and weight are set by the system.
               </p>
             </div>
           </div>
@@ -420,16 +408,7 @@ export default function ProformaInvoiceView({
               >
                 <div>{data.pageInfo}</div>
                 <div style={{ marginTop: '3px' }}>
-                  INVOICE NO : {isEditing ? (
-                    <input
-                      type="text"
-                      value={data.invoiceNumber}
-                      onChange={e => setData({ ...data, invoiceNumber: e.target.value })}
-                      style={{ border: '1px solid #666', padding: '1px 3px', fontSize: '11px', width: '70px', textAlign: 'right' }}
-                    />
-                  ) : (
-                    data.invoiceNumber
-                  )}
+                  INVOICE NO : {data.invoiceNumber}
                 </div>
               </td>
             </tr>
@@ -447,70 +426,14 @@ export default function ProformaInvoiceView({
                 }}
               >
                 <div style={{ fontWeight: 'bold', marginBottom: '2px' }}>SHIPPER:</div>
-                {isEditing ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <input
-                      type="text"
-                      value={data.shipperName}
-                      onChange={e => setData({ ...data, shipperName: e.target.value.toUpperCase() })}
-                      placeholder="SHIPPER NAME"
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '11px', fontWeight: 'bold' }}
-                    />
-                    <textarea
-                      value={data.shipperAddress}
-                      onChange={e => setData({ ...data, shipperAddress: e.target.value.toUpperCase() })}
-                      placeholder="ADDRESS"
-                      rows={2}
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
-                    />
-                    <div style={{ display: 'flex', gap: '3px' }}>
-                      <input
-                        type="text"
-                        value={data.shipperCity}
-                        onChange={e => setData({ ...data, shipperCity: e.target.value.toUpperCase() })}
-                        placeholder="CITY"
-                        style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px', flex: 1 }}
-                      />
-                      <input
-                        type="text"
-                        value={data.shipperPincode}
-                        onChange={e => setData({ ...data, shipperPincode: e.target.value })}
-                        placeholder="PINCODE"
-                        style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px', width: '60px' }}
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      value={data.shipperState}
-                      onChange={e => setData({ ...data, shipperState: e.target.value.toUpperCase() })}
-                      placeholder="STATE"
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
-                    />
-                    <input
-                      type="text"
-                      value={data.shipperPhone}
-                      onChange={e => setData({ ...data, shipperPhone: e.target.value })}
-                      placeholder="PHONE"
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
-                    />
-                    <input
-                      type="text"
-                      value={data.shipperAadhar}
-                      onChange={e => setData({ ...data, shipperAadhar: e.target.value })}
-                      placeholder="KYC ID / AADHAR"
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>{data.shipperName}</div>
-                    <div style={{ whiteSpace: 'pre-line', textTransform: 'uppercase' }}>{data.shipperAddress}</div>
-                    <div style={{ textTransform: 'uppercase' }}>{data.shipperCity} ({data.shipperPincode}) {data.shipperState}</div>
-                    <div style={{ textTransform: 'uppercase', fontWeight: 600 }}>{data.shipperCountry}</div>
-                    <div style={{ textTransform: 'uppercase' }}>PH : {data.shipperPhone}</div>
-                    <div style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>KYC ID : {data.shipperAadhar}</div>
-                  </>
-                )}
+                <>
+                  <div style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>{data.shipperName}</div>
+                  <div style={{ whiteSpace: 'pre-line', textTransform: 'uppercase' }}>{data.shipperAddress}</div>
+                  <div style={{ textTransform: 'uppercase' }}>{data.shipperCity} ({data.shipperPincode}) {data.shipperState}</div>
+                  <div style={{ textTransform: 'uppercase', fontWeight: 600 }}>{data.shipperCountry}</div>
+                  {data.shipperPhone && <div style={{ textTransform: 'uppercase' }}>PH : {data.shipperPhone}</div>}
+                  <div style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>KYC ID : {data.shipperAadhar}</div>
+                </>
               </td>
 
               {/* Consignee */}
@@ -523,72 +446,14 @@ export default function ProformaInvoiceView({
                 }}
               >
                 <div style={{ fontWeight: 'bold', marginBottom: '2px' }}>CONSIGNEE:</div>
-                {isEditing ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <input
-                      type="text"
-                      value={data.consigneeName}
-                      onChange={e => setData({ ...data, consigneeName: e.target.value.toUpperCase() })}
-                      placeholder="CONSIGNEE NAME"
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '11px', fontWeight: 'bold' }}
-                    />
-                    <textarea
-                      value={data.consigneeAddress}
-                      onChange={e => setData({ ...data, consigneeAddress: e.target.value.toUpperCase() })}
-                      placeholder="ADDRESS"
-                      rows={2}
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
-                    />
-                    <div style={{ display: 'flex', gap: '3px' }}>
-                      <input
-                        type="text"
-                        value={data.consigneeCity}
-                        onChange={e => setData({ ...data, consigneeCity: e.target.value.toUpperCase() })}
-                        placeholder="CITY"
-                        style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px', flex: 1 }}
-                      />
-                      <input
-                        type="text"
-                        value={data.consigneeState}
-                        onChange={e => setData({ ...data, consigneeState: e.target.value.toUpperCase() })}
-                        placeholder="STATE"
-                        style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px', flex: 1 }}
-                      />
-                    </div>
-                    <div style={{ display: 'flex', gap: '3px' }}>
-                      <input
-                        type="text"
-                        value={data.consigneeZip}
-                        onChange={e => setData({ ...data, consigneeZip: e.target.value })}
-                        placeholder="ZIP CODE"
-                        style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px', width: '70px' }}
-                      />
-                      <input
-                        type="text"
-                        value={data.consigneeCountry}
-                        onChange={e => setData({ ...data, consigneeCountry: e.target.value.toUpperCase() })}
-                        placeholder="COUNTRY"
-                        style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px', flex: 1 }}
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      value={data.consigneePhone}
-                      onChange={e => setData({ ...data, consigneePhone: e.target.value })}
-                      placeholder="PHONE"
-                      style={{ border: '1px solid #888', padding: '2px 4px', fontSize: '10px' }}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>{data.consigneeName}</div>
-                    <div style={{ whiteSpace: 'pre-line', textTransform: 'uppercase' }}>{data.consigneeAddress}</div>
-                    <div style={{ textTransform: 'uppercase' }}>{data.consigneeCity}</div>
-                    <div style={{ textTransform: 'uppercase' }}>{data.consigneeState} - {data.consigneeZip}</div>
-                    <div style={{ textTransform: 'uppercase', fontWeight: 600 }}>{data.consigneeCountry}</div>
-                    <div style={{ textTransform: 'uppercase' }}>PH : {data.consigneePhone}</div>
-                  </>
-                )}
+                <>
+                  <div style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>{data.consigneeName}</div>
+                  {data.consigneeAddress && <div style={{ whiteSpace: 'pre-line', textTransform: 'uppercase' }}>{data.consigneeAddress}</div>}
+                  {data.consigneeCity && <div style={{ textTransform: 'uppercase' }}>{data.consigneeCity}</div>}
+                  {(data.consigneeState || data.consigneeZip) && <div style={{ textTransform: 'uppercase' }}>{data.consigneeState}{data.consigneeZip ? ` - ${data.consigneeZip}` : ''}</div>}
+                  <div style={{ textTransform: 'uppercase', fontWeight: 600 }}>{data.consigneeCountry}</div>
+                  {data.consigneePhone && <div style={{ textTransform: 'uppercase' }}>PH : {data.consigneePhone}</div>}
+                </>
               </td>
             </tr>
 
@@ -605,43 +470,12 @@ export default function ProformaInvoiceView({
                   textTransform: 'uppercase',
                 }}
               >
-                <div>
-                  DATE OF INVOICE : {isEditing ? (
-                    <input
-                      type="text"
-                      value={data.invoiceDate}
-                      onChange={e => setData({ ...data, invoiceDate: e.target.value })}
-                      style={{ border: '1px solid #888', padding: '1px 3px', fontSize: '10px', width: '90px' }}
-                    />
-                  ) : (
-                    data.invoiceDate
-                  )}
-                </div>
+                <div>DATE OF INVOICE : {data.invoiceDate}</div>
                 <div style={{ fontSize: '12px', fontWeight: 900 }}>
-                  AIRWAYBILL : {isEditing ? (
-                    <input
-                      type="text"
-                      value={data.airwayBill}
-                      onChange={e => setData({ ...data, airwayBill: e.target.value })}
-                      style={{ border: '1px solid #888', padding: '1px 3px', fontSize: '11px', width: '100px' }}
-                    />
-                  ) : (
-                    <span>{data.airwayBill}</span>
-                  )}
+                  AIRWAYBILL : <span>{data.airwayBill}</span>
                 </div>
                 <div>COUNTRY OF ORIGIN : {data.countryOfOrigin}</div>
-                <div>
-                  FINAL DESTINATION : {isEditing ? (
-                    <input
-                      type="text"
-                      value={data.finalDestination}
-                      onChange={e => setData({ ...data, finalDestination: e.target.value.toUpperCase() })}
-                      style={{ border: '1px solid #888', padding: '1px 3px', fontSize: '10px', width: '80px' }}
-                    />
-                  ) : (
-                    data.finalDestination
-                  )}
-                </div>
+                <div>FINAL DESTINATION : {data.finalDestination}</div>
               </td>
 
               {/* Right Notice & Total Weight */}
@@ -656,34 +490,16 @@ export default function ProformaInvoiceView({
                   minHeight: '80px',
                 }}
               >
-                <div style={{ fontWeight: 900, fontSize: '10.5px', textTransform: 'uppercase', lineHeight: '1.25' }}>
-                  FREE SAMPLE FOR ORDER APPROVAL PURPOSE ONLY NOT<br />FOR SALE
-                </div>
+                {data.sampleNotice && (
+                  <div style={{ fontWeight: 900, fontSize: '10.5px', textTransform: 'uppercase', lineHeight: '1.25' }}>
+                    {data.sampleNotice.split('\n').map((line, i) => (
+                      <React.Fragment key={i}>{line}{i < data.sampleNotice.split('\n').length - 1 && <br />}</React.Fragment>
+                    ))}
+                  </div>
+                )}
                 <div style={{ textAlign: 'left', marginTop: '8px', fontWeight: 'bold', textTransform: 'uppercase', lineHeight: '1.4' }}>
-                  <div>
-                    NO OF BOX : {isEditing ? (
-                      <input
-                        type="text"
-                        value={data.noOfBoxes}
-                        onChange={e => setData({ ...data, noOfBoxes: e.target.value.toUpperCase() })}
-                        style={{ border: '1px solid #888', padding: '1px 3px', fontSize: '10px', width: '70px' }}
-                      />
-                    ) : (
-                      data.noOfBoxes
-                    )}
-                  </div>
-                  <div>
-                    TOTAL WEIGHT : {isEditing ? (
-                      <input
-                        type="text"
-                        value={String(data.totalWeightKg)}
-                        onChange={e => setData({ ...data, totalWeightKg: e.target.value })}
-                        style={{ border: '1px solid #888', padding: '1px 3px', fontSize: '10px', width: '50px' }}
-                      />
-                    ) : (
-                      data.totalWeightKg
-                    )} KG
-                  </div>
+                  <div>NO OF BOX : {data.noOfBoxes}</div>
+                  <div>TOTAL WEIGHT : {data.totalWeightKg} KG</div>
                 </div>
               </td>
             </tr>
@@ -720,16 +536,7 @@ export default function ProformaInvoiceView({
                   fontSize: '11px',
                 }}
               >
-                BOX NO : 1 [ A.Wt. {Number(data.totalWeightKg || 20).toFixed(3)} KG ] [ {isEditing ? (
-                  <input
-                    type="text"
-                    value={data.boxDimensions}
-                    onChange={e => setData({ ...data, boxDimensions: e.target.value.toUpperCase() })}
-                    style={{ border: '1px solid #888', padding: '1px 3px', fontSize: '10px', width: '100px' }}
-                  />
-                ) : (
-                  data.boxDimensions
-                )} ]
+                BOX NO : 1 [ A.Wt. {Number(data.totalWeightKg || 20).toFixed(3)} KG ] [ {data.boxDimensions} ]
               </td>
             </tr>
 
@@ -821,7 +628,7 @@ export default function ProformaInvoiceView({
                       color: '#065f46',
                       backgroundColor: '#d1fae5',
                       padding: '3px 8px',
-                      borderRadius: '4px',
+                      borderRadius: '0px',
                       cursor: 'pointer',
                       border: '1px solid #a7f3d0',
                     }}

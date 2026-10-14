@@ -23,19 +23,19 @@ import {
   CheckCircle2,
   Clock,
 } from 'lucide-react';
-import { Button } from '@uniex/shared-ui';
+import PageIntro from './PageIntro';
 
 const STATUS_COLORS: Record<string, string> = {
-  delivered:       'badge-green',
-  pickup_assigned: 'badge-blue',
-  dispatched:      'badge-blue',
-  in_transit:      'badge-purple',
-  out_for_delivery:'badge-amber',
-  awb_generated:   'badge-gray',
-  booked:          'badge-gray',
-  received_hub:    'badge-gray',
-  ndr:             'badge-amber',
-  cancelled:       'badge-red',
+  delivered:       'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20',
+  pickup_assigned: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/10 dark:text-sky-400 dark:border-sky-500/20',
+  dispatched:      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/10 dark:text-sky-400 dark:border-sky-500/20',
+  in_transit:      'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20',
+  out_for_delivery:'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20',
+  awb_generated:   'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-500/10 dark:text-gray-400 dark:border-gray-500/20',
+  booked:          'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-500/10 dark:text-gray-400 dark:border-gray-500/20',
+  received_hub:    'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-500/10 dark:text-gray-400 dark:border-gray-500/20',
+  ndr:             'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20',
+  cancelled:       'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20',
 };
 
 type SortKey = 'booking_number' | 'sender_name' | 'total_price' | 'status' | 'invoice_status';
@@ -85,12 +85,19 @@ export default function InvoicesSection() {
     fetchData();
   }, [fetchData]);
 
+  // Re-fetch when window regains focus (e.g. user confirmed an invoice on the detail page and came back)
+  useEffect(() => {
+    const onFocus = () => fetchData();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [fetchData]);
+
   const [downloadingProformaId, setDownloadingProformaId] = useState<number | null>(null);
 
   const handleDownloadProforma = async (shipmentId: number, bookingNumber: string) => {
     const inv = invoicesMap[shipmentId];
-    if (!inv || inv.status !== 'confirmed') {
-      setError('Performa Invoice must be reviewed and confirmed by an admin before downloading.');
+    if (!inv) {
+      setError('Invoice not found.');
       return;
     }
     try {
@@ -214,46 +221,41 @@ export default function InvoicesSection() {
   const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
   const renderSortIcon = (key: SortKey) => {
-    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 dark:text-slate-500 opacity-60 group-hover:opacity-100" />;
+    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-[var(--text-muted)] opacity-60 group-hover:opacity-100" />;
     return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-hover)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-hover)] font-bold" />;
   };
 
   return (
-    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
-            Proforma Invoices
-          </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
-            Review and confirm Customs Performa Invoices before they can be downloaded.
-            {!loading && (draftCount > 0 ? ` ${draftCount} need review.` : ` ${confirmedCount} confirmed.`)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" className="btn-compact" onClick={fetchData}>
-            <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
-            Refresh
-          </Button>
-        </div>
-      </header>
+    <div className="crm-smooth flex flex-col gap-5">
+      {/* Header */}
+      <PageIntro
+        icon={FileText}
+        title="Invoices Management"
+        description="Review and confirm Customs Performa Invoices before they can be downloaded."
+        stat={!loading ? (draftCount > 0 ? `${draftCount} needs review` : `${confirmedCount} confirmed`) : undefined}
+        actions={
+          <button onClick={fetchData} className="btn-outline">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        }
+      />
 
       {/* Table Card */}
       <div className="table-card">
         {/* Toolbar */}
         <div className="table-card__toolbar flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" size={15} />
             <input
               type="text"
               placeholder="Search booking #, customer, or performa status..."
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 bg-white dark:bg-[var(--bg-card)] border border-slate-200 dark:border-white/10 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+              className="w-full pl-9 pr-4 py-1.5 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-[var(--text-muted)]"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <nav className="-mb-px flex gap-6 overflow-x-auto border-b border-[var(--border-soft)] w-full mt-4 md:mt-0" aria-label="Tabs">
             {[
               { id: 'all', label: 'All Performa' },
               { id: 'draft', label: 'Needs Review (Draft)' },
@@ -263,61 +265,65 @@ export default function InvoicesSection() {
               <button
                 key={p.id}
                 onClick={() => setStatusPill(p.id)}
-                className={`filter-pill ${statusPill === p.id ? 'filter-pill--active' : ''}`}
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors ${
+                  statusPill === p.id
+                    ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
+                    : "border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                }`}
               >
                 {p.label}
               </button>
             ))}
-          </div>
+          </nav>
         </div>
 
         {/* Active Filter Chips */}
         {activeFilterCount > 0 && (
-          <div className="px-5 py-2.5 bg-gray-50 dark:bg-white/5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="px-5 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between flex-wrap gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1">
+              <span className="font-bold text-[var(--text-muted)] flex items-center gap-1">
                 <Filter size={12} /> Active Filters ({activeFilterCount}):
               </span>
               {globalSearch && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Search: "{globalSearch}"
-                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setGlobalSearch('')} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
               {statusPill !== 'all' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Filter: {statusPill}
-                  <button onClick={() => setStatusPill('all')} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setStatusPill('all')} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
               {colFilters.booking && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Booking: "{colFilters.booking}"
-                  <button onClick={() => setColFilters(f => ({ ...f, booking: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, booking: '' }))} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
               {colFilters.customer && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Customer: "{colFilters.customer}"
-                  <button onClick={() => setColFilters(f => ({ ...f, customer: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, customer: '' }))} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
               {colFilters.amount && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Amount: "{colFilters.amount}"
-                  <button onClick={() => setColFilters(f => ({ ...f, amount: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, amount: '' }))} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
               {colFilters.status && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Status: "{colFilters.status}"
-                  <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
               {colFilters.invoiceStatus && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-full font-medium text-gray-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Performa: "{colFilters.invoiceStatus}"
-                  <button onClick={() => setColFilters(f => ({ ...f, invoiceStatus: '' }))} className="text-gray-400 dark:text-slate-500 hover:text-red-500"><X size={12} /></button>
+                  <button onClick={() => setColFilters(f => ({ ...f, invoiceStatus: '' }))} className="text-[var(--text-muted)] hover:text-rose-500 transition-colors"><X size={12} /></button>
                 </span>
               )}
             </div>
@@ -329,7 +335,7 @@ export default function InvoicesSection() {
 
         {/* Error */}
         {error && (
-          <div className="m-3 p-3 alert alert-error flex items-center justify-between">
+          <div className="m-3 p-3 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 font-semibold text-sm flex items-center justify-between">
             <span className="text-sm">{error}</span>
             <button onClick={fetchData} className="btn-danger text-xs py-1 px-3">Retry</button>
           </div>
@@ -337,54 +343,59 @@ export default function InvoicesSection() {
 
         {/* Table Content */}
         {loading ? (
-          <div className="p-10 flex justify-center text-gray-400 dark:text-slate-500"><Loader2 className="animate-spin" size={22} /></div>
+          <div className="p-10 flex justify-center text-[var(--text-muted)]"><Loader2 className="animate-spin" size={22} /></div>
         ) : (
+          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+
           <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
+
+            <table className="w-full min-w-[36rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
                 <tr>
-                  <th onClick={() => handleSort('booking_number')} className="cursor-pointer group select-none">
+                  <th scope="col" onClick={() => handleSort('booking_number')} className="px-4 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors">
                     <div className="flex items-center gap-1.5">
                       <span>Booking #</span>
                       {renderSortIcon('booking_number')}
                     </div>
                   </th>
-                  <th onClick={() => handleSort('sender_name')} className="cursor-pointer group select-none">
+                  <th scope="col" onClick={() => handleSort('sender_name')} className="px-3 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors">
                     <div className="flex items-center gap-1.5">
                       <span>Customer</span>
                       {renderSortIcon('sender_name')}
                     </div>
                   </th>
-                  <th onClick={() => handleSort('total_price')} className="cursor-pointer group select-none text-right">
+                  <th scope="col" onClick={() => handleSort('total_price')} className="px-3 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       <span>Customer Product Value</span>
                       {renderSortIcon('total_price')}
                     </div>
                   </th>
-                  <th onClick={() => handleSort('status')} className="cursor-pointer group select-none">
+                  <th scope="col" onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors">
                     <div className="flex items-center gap-1.5">
                       <span>Shipment Status</span>
                       {renderSortIcon('status')}
                     </div>
                   </th>
-                  <th onClick={() => handleSort('invoice_status')} className="cursor-pointer group select-none">
+                  <th scope="col" onClick={() => handleSort('invoice_status')} className="px-3 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors">
                     <div className="flex items-center gap-1.5">
                       <span>Performa Status</span>
                       {renderSortIcon('invoice_status')}
                     </div>
                   </th>
-                  <th className="text-right">Customs Actions</th>
+                  <th scope="col" className="px-4 py-3 font-medium text-right">Customs Actions</th>
                 </tr>
 
                 {/* Per Column Search Row */}
-                <tr className="bg-gray-50/70 dark:bg-white/5 border-t border-b border-gray-200 dark:border-white/10">
+                
+              
+                <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-soft)]">
                   <td className="p-1.5">
                     <input
                       type="text"
                       placeholder="Filter booking..."
                       value={colFilters.booking}
                       onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -393,16 +404,16 @@ export default function InvoicesSection() {
                       placeholder="Filter customer..."
                       value={colFilters.customer}
                       onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
-                  <td className="p-1.5 text-right">
+                  <td className="p-1.5">
                     <input
                       type="text"
                       placeholder="Filter amount..."
                       value={colFilters.amount}
                       onChange={e => setColFilters(f => ({ ...f, amount: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 dark:border-white/10 rounded text-xs focus:ring-1 focus:ring-[var(--brand-hover)] outline-none text-right"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none text-right"
                     />
                   </td>
                   <td className="p-1.5">
@@ -411,70 +422,70 @@ export default function InvoicesSection() {
                       placeholder="Filter shipment status..."
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
                     <input
                       type="text"
-                      placeholder="Filter performa (draft/confirmed)..."
+                      placeholder="Filter performa status..."
                       value={colFilters.invoiceStatus}
                       onChange={e => setColFilters(f => ({ ...f, invoiceStatus: e.target.value }))}
-                      className="w-full px-2 py-1.5 border border-slate-300 dark:border-white/15 rounded-md text-xs font-semibold text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-white dark:bg-[var(--bg-card)] outline-none"
+                      className="w-full px-2 py-1.5 border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] bg-[var(--bg-card)] outline-none"
                     />
                   </td>
                   <td className="p-1.5"></td>
                 </tr>
               </thead>
 
-              <tbody>
+              <tbody className="divide-y divide-[var(--border-soft)] text-[var(--text-secondary)]">
                 {sortedShipments.map(s => {
                   const statusKey = s.status.toLowerCase().replace(/ /g, '_');
-                  const badgeCls = STATUS_COLORS[statusKey] || 'badge-gray';
+                  const badgeCls = STATUS_COLORS[statusKey] || 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-500/10 dark:text-gray-400 dark:border-gray-500/20';
                   const inv = invoicesMap[s.id];
                   const isConfirmed = inv?.status === 'confirmed';
 
                   return (
                     <tr key={s.id}>
-                      <td className="cell-mono whitespace-nowrap">
-                        <span className="font-bold text-gray-900 dark:text-white">{s.booking_number}</span>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <span className="font-medium text-[var(--text-primary)]">{s.booking_number}</span>
                       </td>
-                      <td>
-                        <div className="font-semibold text-gray-900 dark:text-white text-sm">{s.sender_name}</div>
-                        <div className="cell-sub">{s.user_email || 'Guest'}</div>
+                      <td className="px-3 py-3">
+                        <div className="font-medium text-[var(--text-primary)]">{s.sender_name}</div>
+                        <div className="text-xs text-[var(--text-muted)]">{s.user_email || 'Guest'}</div>
                       </td>
-                      <td className="cell-num pr-4 font-bold">{fmtCurr(inv?.grand_total ?? s.total_price ?? 0)}</td>
-                      <td>
-                        <span className={`badge ${badgeCls}`}>
+                      <td className="px-3 py-3 text-right font-medium text-[var(--text-primary)]">{fmtCurr(inv?.grand_total ?? s.total_price ?? 0)}</td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${badgeCls}`}>
                           {s.status.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td>
                         {isConfirmed ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
                             <CheckCircle2 size={12} className="text-emerald-600" />
                             Confirmed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-400/30">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 border-amber-500/20 dark:text-amber-400">
                             <Clock size={12} className="text-amber-600" />
                             Draft — Needs Review
                           </span>
                         )}
                       </td>
-                      <td className="text-right">
+                      <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-2">
                           {/* In-Place Performa Editor Link */}
                           <Link
                             href={`/invoices/${s.id}`}
                             className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors ${
                               isConfirmed
-                                ? 'bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
-                                : 'bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-400/30 shadow-sm'
+                                ? 'bg-[var(--bg-card)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-soft)]'
+                                : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white border-[var(--brand-primary)] shadow-sm'
                             }`}
                             title={isConfirmed ? 'View / Reopen Performa Invoice' : 'Edit & Confirm Performa Invoice'}
                           >
-                            <Edit3 size={13} className={isConfirmed ? 'text-slate-500 dark:text-slate-400' : 'text-amber-700'} />
+                            <Edit3 size={13} className={isConfirmed ? 'text-[var(--text-muted)]' : 'text-white'} />
                             <span>{isConfirmed ? 'Edit' : 'Review & Confirm'}</span>
                           </Link>
 
@@ -484,8 +495,8 @@ export default function InvoicesSection() {
                             disabled={!isConfirmed || downloadingProformaId === s.id}
                             className={`icon-btn ${
                               !isConfirmed
-                                ? 'opacity-40 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400 dark:text-slate-500 border border-gray-200 dark:border-white/10'
-                                : 'hover:bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ? 'opacity-40 cursor-not-allowed bg-[var(--bg-surface-hover)] text-[var(--text-muted)] border border-[var(--border-soft)]'
+                                : 'hover:bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
                             }`}
                             title={isConfirmed ? 'Download Confirmed Performa Invoice PDF' : 'Confirm invoice to enable download'}
                           >
@@ -502,7 +513,7 @@ export default function InvoicesSection() {
                 })}
                 {sortedShipments.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-gray-400 dark:text-slate-500 font-medium">
+                    <td colSpan={6} className="px-6 py-10 text-center text-[var(--text-muted)] font-medium">
                       No invoices match the selected criteria
                     </td>
                   </tr>
@@ -510,16 +521,19 @@ export default function InvoicesSection() {
               </tbody>
             </table>
           </div>
+          </div>
         )}
 
         {/* Footer */}
         {!loading && sortedShipments.length > 0 && (
-          <div className="table-card__footer">
-            <span>Showing {sortedShipments.length} of {shipments.length} records in Performa Invoices</span>
-            <span className="text-xs font-semibold text-gray-600 dark:text-slate-400">
+          <footer className="flex items-center justify-between gap-2 border-t border-[var(--border-soft)] bg-[var(--bg-card)] px-4 py-3 rounded-b-xl">
+            <p className="text-xs tabular-nums text-[var(--text-subtle)]">
+              Showing {sortedShipments.length} of {shipments.length} records in Performa Invoices
+            </p>
+            <p className="text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
               Total Amount: {fmtCurr(sortedShipments.reduce((a, s) => a + (s.total_price || 0), 0))}
-            </span>
-          </div>
+            </p>
+          </footer>
         )}
       </div>
     </div>

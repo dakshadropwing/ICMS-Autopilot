@@ -40,19 +40,15 @@ def upgrade() -> None:
 
     existing_indices = {i['name'] for i in insp.get_indexes('carrier_shipments')}
     if 'ix_carrier_shipments_is_terminal' not in existing_indices:
-        try:
-            op.create_index('ix_carrier_shipments_is_terminal', 'carrier_shipments', ['is_terminal'])
-        except Exception:
-            pass
+        op.create_index('ix_carrier_shipments_is_terminal', 'carrier_shipments', ['is_terminal'])
 
     # Tracking Events external_event_id
     tracking_cols = {c['name'] for c in insp.get_columns('tracking_events')}
     if 'external_event_id' not in tracking_cols:
         op.add_column('tracking_events', sa.Column('external_event_id', sa.String(), nullable=True))
-        try:
-            op.create_index('ix_tracking_events_external_event_id', 'tracking_events', ['external_event_id'])
-        except Exception:
-            pass
+    tracking_indices = {i['name'] for i in insp.get_indexes('tracking_events')}
+    if 'ix_tracking_events_external_event_id' not in tracking_indices:
+        op.create_index('ix_tracking_events_external_event_id', 'tracking_events', ['external_event_id'])
 
 
 def downgrade() -> None:

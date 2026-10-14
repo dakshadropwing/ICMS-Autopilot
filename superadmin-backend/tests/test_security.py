@@ -98,8 +98,9 @@ class TestTenantIsolation:
 
     def test_get_tenant_a_data_succeeds(self, client, db):
         t = _make_tenant(db, suffix="isolation-a")
-        r = client.get(f"/api/superadmin/tenants/{t.id}",
-                       headers=sa_headers())
+        with patch("app.services.monolith_client.get_tenant_stats_batch", return_value={str(t.id): {"users_count": 0, "shipments_count": 0}}):
+            r = client.get(f"/api/superadmin/tenants/{t.id}",
+                           headers=sa_headers())
         assert r.status_code == 200
         body = r.json()
         assert body["id"] == t.id
@@ -208,3 +209,69 @@ class TestAuditLogging:
         assert log is not None
         assert log.old_value == "active"
         assert log.new_value == "cancelled"
+
+
+# ── 5. SaaS Control Plane Features ──────────────────────────────────────────
+
+class TestSuperAdminControlPlaneFeatures:
+    def test_announcements_crud_and_monolith_sync(self, client, db):
+        with patch("app.services.monolith_client.sync_announcement") as mock_sync, \
+             patch("app.services.monolith_client.delete_announcement_sync") as mock_del:
+            mock_sync.return_value = {"status": "synced"}
+            mock_del.return_value = {"status": "deleted"}
+
+            # 1. Create announcement
+            r = client.post(
+                "/api/superadmin/announcements",
+                json={
+                    "title": "Platform Upgrade Advisory",
+                    "message": "Routine DB migration tonight.",
+                    "severity": "warning",
+                    "is_active": True,
+                },
+                headers=sa_headers(),
+            )
+            assert r.status_code == 201
+            ann_id = r.json()["id"]
+            assert mock_sync.called
+
+            # 2. List announcements
+            r_list = client.get("/api/superadmin/announcements", headers=sa_headers())
+            assert r_list.status_code == 200
+            assert any(a["id"] == ann_id for a in r_list.json())
+
+            # 3. Patch announcement
+            r_patch = client.patch(
+                f"/api/superadmin/announcements/{ann_id}",
+                json={"severity": "critical"},
+                headers=sa_headers(),
+            )
+            assert r_patch.status_code == 200
+            assert r_patch.json()["severity"] == "critical"
+
+            # 4. Delete announcement
+            r_del = client.delete(f"/api/superadmin/announcements/{ann_id}", headers=sa_headers())
+            assert r_del.status_code == 200
+            assert mock_del.called
+
+    def test_revoke_tenant_sessions_endpoint(self, client, db):
+        t = _make_tenant(db, suffix="revoke-sess")
+        with patch("app.services.monolith_client.revoke_tenant_sessions") as mock_revoke:
+            mock_revoke.return_value = {"status": "success", "tenant_id": t.id, "revoked_refresh_tokens": 3}
+            r = client.post(f"/api/superadmin/tenants/{t.id}/revoke-sessions", headers=sa_headers())
+            assert r.status_code == 200
+            assert r.json()["revoked_refresh_tokens"] == 3
+            mock_revoke.assert_called_once_with(tenant_id=t.id, actor_user_id=1)
+
+    def test_export_tenant_data_endpoint(self, client, db):
+        t = _make_tenant(db, suffix="export-data")
+        with patch("app.services.monolith_client.export_tenant_data") as mock_export:
+            mock_export.return_value = {
+                "metadata": {"tenant_id": t.id, "tenant_slug": t.slug},
+                "tenant": {"id": t.id},
+                "users": [],
+            }
+            r = client.get(f"/api/superadmin/tenants/{t.id}/export", headers=sa_headers())
+            assert r.status_code == 200
+            assert r.json()["metadata"]["tenant_id"] == t.id
+            mock_export.assert_called_once_with(tenant_id=t.id)

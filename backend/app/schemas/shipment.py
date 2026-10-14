@@ -1,5 +1,5 @@
-from pydantic import BaseModel, field_validator, field_serializer, model_validator
-from typing import Optional, List, Any, Union
+from pydantic import BaseModel, Field, field_validator, field_serializer, model_validator
+from typing import Optional, List, Any, Union, Dict
 
 from app.schemas.pricing import BoxDim
 from app.schemas.common import reject_domestic_destination
@@ -93,6 +93,14 @@ class TrackingEventCreate(BaseModel):
     description: Optional[str] = None
 
 
+class TrackingEventUpdate(BaseModel):
+    status: Optional[str] = None
+    title: Optional[str] = None
+    location: Optional[str] = None
+    description: Optional[str] = None
+    timestamp: Optional[datetime.datetime] = None
+
+
 class StatusUpdate(BaseModel):
     status: ShipmentStatus
     title: Optional[str] = None
@@ -127,6 +135,27 @@ class AWBUpdate(BaseModel):
     courier_name: Optional[str] = None
 
 
+class CarrierAssignmentIn(BaseModel):
+    carrier_code: str
+    courier_name: Optional[str] = None
+    service_name: Optional[str] = None
+
+
+_PLACEHOLDER_FRAGMENTS = [
+    "to be filled", "admin/ops", "ops entry", "pending ops", "address details pending",
+    "0000000000", "+0000", "consignee@example", "example.com",
+]
+
+def _is_placeholder(value: str) -> bool:
+    v = (value or "").lower().strip()
+    return any(frag in v for frag in _PLACEHOLDER_FRAGMENTS)
+
+
+class AddressLockUpdate(BaseModel):
+    address_type: str = Field(..., description="'sender', 'receiver', or 'both'")
+    locked: bool
+
+
 class ReceiverAddressUpdate(BaseModel):
     receiver_name: str
     receiver_phone: Optional[str] = None
@@ -136,6 +165,22 @@ class ReceiverAddressUpdate(BaseModel):
     receiver_state: Optional[str] = None
     receiver_pincode: Optional[str] = None
     receiver_country: Optional[str] = None
+    receiver_address_locked: Optional[bool] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_placeholder_values(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            for field in ("receiver_name", "receiver_address", "receiver_city"):
+                val = data.get(field, "")
+                if _is_placeholder(str(val)):
+                    raise ValueError(
+                        f"'{field}' contains placeholder text. Please enter the actual recipient details."
+                    )
+            phone = data.get("receiver_phone", "") or ""
+            if phone and _is_placeholder(phone):
+                raise ValueError("Receiver phone number looks like a placeholder. Please enter the real phone number.")
+        return data
 
 
 class SenderAddressUpdate(BaseModel):
@@ -146,6 +191,19 @@ class SenderAddressUpdate(BaseModel):
     sender_city: str
     sender_state: Optional[str] = None
     sender_pincode: Optional[str] = None
+    sender_address_locked: Optional[bool] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_placeholder_values(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            for field in ("sender_name", "sender_address", "sender_city"):
+                val = data.get(field, "")
+                if _is_placeholder(str(val)):
+                    raise ValueError(
+                        f"'{field}' contains placeholder text. Please enter the actual sender details."
+                    )
+        return data
 
 
 class ShipmentCreate(BaseModel):
@@ -204,6 +262,8 @@ class ShipmentCreate(BaseModel):
     # now computed server-side by pricing_service and are not accepted as input.
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
+    service_tier: Optional[str] = None
+    carrier_code: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
 
@@ -317,6 +377,7 @@ class ShipmentOut(BaseModel):
     sender_lat: Optional[float] = None
     sender_lng: Optional[float] = None
     sender_address_pending: Optional[bool] = False
+    sender_address_locked: Optional[bool] = False
 
     receiver_name: str
     receiver_phone: Optional[str] = None
@@ -329,6 +390,7 @@ class ShipmentOut(BaseModel):
     receiver_lat: Optional[float] = None
     receiver_lng: Optional[float] = None
     receiver_address_pending: Optional[bool] = False
+    receiver_address_locked: Optional[bool] = False
 
     actual_weight: float
     weight_pending: Optional[bool] = False
@@ -349,6 +411,11 @@ class ShipmentOut(BaseModel):
 
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
+    service_tier: Optional[str] = None
+    carrier_code: Optional[str] = None
+    recommended_carrier_code: Optional[str] = None
+    recommended_courier_name: Optional[str] = None
+    carrier_assignment_status: Optional[str] = None
     base_price: Optional[float] = None
     fuel_surcharge: Optional[float] = None
     remote_area_surcharge: Optional[float] = 0.0
@@ -371,7 +438,9 @@ class ShipmentOut(BaseModel):
     verified_scale_weight: Optional[float] = None
     weight_mismatch_pct: Optional[float] = None
     scale_photo_url: Optional[str] = None
+    pickup_notes: Optional[str] = None
     package_photo_url: Optional[str] = None
+    handover_photo_url: Optional[str] = None
 
     # Booked vs Measured weights
     booked_chargeable_weight: Optional[float] = None
@@ -402,6 +471,11 @@ class ShipmentOut(BaseModel):
     tracking_events: List[TrackingEventOut] = []
     has_kyc: bool = False
     assignment_pending_reason: Optional[str] = None
+    is_address_pending: bool = False
+    is_kyc_completed: bool = False
+    is_payment_pending: bool = False
+    can_advance_status: bool = True
+    advancement_block_reasons: List[str] = []
 
     @field_serializer("created_at", "updated_at", "pickup_verified_at", check_fields=False)
     def serialize_shipment_dt(self, dt: Optional[datetime.datetime], _info):
@@ -461,4 +535,36 @@ class DeliveryOtpIssueOut(BaseModel):
 
 class DeliveryOtpVerifyIn(BaseModel):
     otp: str
+
+
+class BatchLabelsIn(BaseModel):
+    shipment_ids: List[int]
+
+
+class BulkImportItemOut(BaseModel):
+    row: int
+    id: Optional[int] = None
+    booking_number: Optional[str] = None
+    awb_number: Optional[str] = None
+    receiver_name: Optional[str] = None
+    receiver_country: Optional[str] = None
+    actual_weight: Optional[float] = None
+    total_price: Optional[float] = None
+    courier_name: Optional[str] = None
+    status: Optional[str] = None
+
+
+class BulkImportErrorOut(BaseModel):
+    row: int
+    error: str
+    data: Optional[Dict[str, Any]] = None
+
+
+class BulkImportSummaryOut(BaseModel):
+    total_rows: int
+    success_count: int
+    error_count: int
+    created_shipments: List[BulkImportItemOut]
+    errors: List[BulkImportErrorOut]
+
 

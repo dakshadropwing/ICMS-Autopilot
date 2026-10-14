@@ -13,6 +13,8 @@ import type {
   CarrierHealthResponse,
   CarrierTrackingTelemetry,
   CarrierShipmentTrackingStatus,
+  AfterShipRegisterResponse,
+  AfterShipTrackingResponse,
 } from './types';
 
 export const carrierApi = {
@@ -40,16 +42,22 @@ export const carrierApi = {
       }
     ),
 
-  createShipment: (shipmentId: number, idempotencyKey?: string) =>
-    request<CarrierCreateShipmentResponse>(
+  createShipment: (
+    shipmentId: number,
+    data?: string | { carrier_code?: string; service_code?: string; idempotency_key?: string }
+  ) => {
+    const body =
+      typeof data === 'string'
+        ? { idempotency_key: data }
+        : data || {};
+    return request<CarrierCreateShipmentResponse>(
       `/api/carriers/shipments/${shipmentId}/create-shipment`,
       {
         method: 'POST',
-        body: JSON.stringify(
-          idempotencyKey ? { idempotency_key: idempotencyKey } : {}
-        ),
+        body: JSON.stringify(body),
       }
-    ),
+    );
+  },
 
   getLabel: (shipmentId: number, format = 'pdf') =>
     request<CarrierLabelResponse>(
@@ -89,5 +97,18 @@ export const carrierApi = {
       {
         method: 'POST',
       }
+    ),
+
+  registerAfterShip: (shipmentId: number) =>
+    request<AfterShipRegisterResponse>(
+      `/api/carriers/aftership/register/${shipmentId}`,
+      {
+        method: 'POST',
+      }
+    ),
+
+  getAfterShipTracking: (trackingNumber: string) =>
+    request<AfterShipTrackingResponse>(
+      `/api/carriers/aftership/track/${encodeURIComponent(trackingNumber)}`
     ),
 };

@@ -119,6 +119,16 @@ def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
     try:
         monolith_client.sync_tenant_status({
             "tenant_id": tenant.id,
+            "company_name": tenant.company_name,
+            "slug": tenant.slug,
+            "legal_name": tenant.legal_name,
+            "email": tenant.email,
+            "phone": tenant.phone,
+            "address": tenant.address,
+            "city": tenant.city,
+            "state": tenant.state,
+            "country": tenant.country,
+            "gst_number": tenant.gst_number,
             "status": tenant.status,
             "is_active": tenant.is_active,
             "subscription_ends_at": (
@@ -126,6 +136,9 @@ def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
             ),
             "grace_period_days": tenant.grace_period_days,
             "plan_id": tenant.plan_id,
+            "plan_name": tenant.plan.name if tenant.plan else None,
+            "plan_code": tenant.plan.code if tenant.plan else None,
+            "plan_price_monthly": tenant.plan.price_monthly if tenant.plan else None,
         })
     except Exception as exc:  # noqa: BLE001 -- best-effort, never propagate
         logger.warning("tenant-sync push failed for tenant_id=%s: %s", tenant.id, exc)
@@ -199,7 +212,11 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
 
     # User/Shipment tables live in the monolith's database. Fetch the
     # platform-wide aggregate via the monolith's internal stats endpoint.
-    global_stats = monolith_client.get_global_stats()
+    try:
+        global_stats = monolith_client.get_global_stats() or {}
+    except Exception as exc:
+        logger.warning("Could not fetch global stats from monolith: %s", exc)
+        global_stats = {}
     total_users = global_stats.get("total_users", 0)
     total_customers = global_stats.get("total_customers", 0)
     total_shipments = global_stats.get("total_shipments", 0)
@@ -345,7 +362,11 @@ def list_tenants(db: Session, status_filter: Optional[str] = None) -> List[Dict[
     now = datetime.datetime.utcnow()
     stats_map: Dict[str, dict] = {}
     if tenants:
-        stats_map = monolith_client.get_tenant_stats_batch([t.id for t in tenants]) or {}
+        try:
+            stats_map = monolith_client.get_tenant_stats_batch([t.id for t in tenants]) or {}
+        except Exception as exc:
+            logger.warning("Could not fetch batched tenant stats from monolith: %s", exc)
+            stats_map = {}
     return [_tenant_to_dict(t, db, now, stats_map.get(str(t.id))) for t in tenants]
 
 
@@ -354,7 +375,12 @@ def get_tenant(tenant_id: int, db: Session) -> Dict[str, Any]:
     t = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not t:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    stats_map = monolith_client.get_tenant_stats_batch([t.id]) or {}
+    stats_map: Dict[str, dict] = {}
+    try:
+        stats_map = monolith_client.get_tenant_stats_batch([t.id]) or {}
+    except Exception as exc:
+        logger.warning("Could not fetch stats for tenant %s from monolith: %s", t.id, exc)
+        stats_map = {}
     return _tenant_to_dict(t, db, stats=stats_map.get(str(t.id)))
 
 
@@ -427,8 +453,20 @@ def _advance_tenant_provisioning(
             _log_provisioning_event(db, tenant.id, STEP_FEATURES_CONFIGURED, "succeeded")
             db.commit()
 
+            # Push features to monolith so operations and customer portal immediately see active flags
+            try:
+                feats = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant.id).all()
+                monolith_client.sync_tenant_features(tenant.id, [
+                    {"feature_key": f.feature_key, "is_enabled": f.is_enabled, "config": f.config}
+                    for f in feats
+                ])
+            except Exception as f_exc:
+                logger.warning("Could not sync features to monolith for tenant %s: %s", tenant.id, f_exc)
+
         if tenant.provisioning_status == STEP_FEATURES_CONFIGURED:
             _log_provisioning_event(db, tenant.id, STEP_ADMIN_USER_CREATED, "started")
+            # Ensure tenant record exists in monolith before inviting admin user
+            _notify_monolith_tenant_sync(tenant)
             # The primary tenant-admin User account is NOT created locally --
             # User lives in the monolith's database. Check first so a retry
             # never re-invites a user a prior attempt already created.
@@ -683,6 +721,17 @@ def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_cl
 
     _notify_monolith_tenant_sync(tenant)
 
+    # Force revoke all active sessions if account is suspended, expired, or cancelled
+    if status_in.status in ("suspended", "expired", "cancelled"):
+        try:
+            actor_id = admin_claims.get("user_id") or admin_claims.get("sub")
+            monolith_client.revoke_tenant_sessions(
+                tenant.id,
+                actor_user_id=int(actor_id) if actor_id and str(actor_id).isdigit() else None,
+            )
+        except Exception as exc:
+            logger.warning("Failed to revoke tenant sessions on status %s: %s", status_in.status, exc)
+
     # Fire lifecycle webhook + email on suspension
     if status_in.status == "suspended" and tenant.email:
         try:
@@ -864,6 +913,17 @@ def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_clai
 
     db.commit()
     db.refresh(feat)
+
+    # Sync to monolith so customer/admin portals immediately reflect feature status
+    try:
+        monolith_client.sync_tenant_features(tenant_id, [{
+            "feature_key": feat.feature_key,
+            "is_enabled": feat.is_enabled,
+            "config": feat.config or "{}",
+        }])
+    except Exception as exc:
+        logger.warning("Feature sync to monolith failed for tenant %s: %s", tenant_id, exc)
+
     return feat
 
 
@@ -895,6 +955,16 @@ def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate],
     db.commit()
     for feat in updated_features:
         db.refresh(feat)
+
+    # Batch sync to monolith
+    try:
+        monolith_client.sync_tenant_features(tenant_id, [
+            {"feature_key": f.feature_key, "is_enabled": f.is_enabled, "config": f.config or "{}"}
+            for f in updated_features
+        ])
+    except Exception as exc:
+        logger.warning("Batch feature sync to monolith failed for tenant %s: %s", tenant_id, exc)
+
     return updated_features
 
 
@@ -1606,10 +1676,16 @@ def get_system_health(db: Session) -> SystemHealthResponse:
         for gi in integrations
     ]
 
+    monolith_health = monolith_client.check_monolith_health()
+    monolith_reachable = monolith_health.get("reachable", False)
+
+    overall = "Healthy" if (db_status == "Connected" and monolith_reachable) else "Degraded" if (db_status == "Connected" or monolith_reachable) else "Down"
+
     return SystemHealthResponse(
-        overall_status="Healthy" if db_status == "Connected" else "Degraded",
+        overall_status=overall,
         database={"status": db_status, "type": "PostgreSQL", "pool": "Active"},
         api_server={"status": "Online", "framework": "FastAPI (Async)", "version": "1.0.0"},
+        monolith_service=monolith_health,
         integrations=int_list,
         memory_usage_mb=round(mem, 1),
         timestamp=datetime.datetime.utcnow(),
@@ -1806,6 +1882,20 @@ def upsert_tenant_integration_override(
         }),
     )
     db.commit()
+
+    try:
+        monolith_client.sync_tenant_integration(
+            tenant_id,
+            provider_code,
+            {
+                "is_enabled": override.is_enabled,
+                "environment": override.environment,
+                "credentials_json": override.credentials_json,
+                "config_json": override.config_json,
+            },
+        )
+    except Exception as exc:  # noqa: BLE001 -- best effort sync
+        logger.warning("sync_tenant_integration failed for tenant_id=%s, provider=%s: %s", tenant_id, provider_code, exc)
 
     masked = mask_credentials(creds)
     return {

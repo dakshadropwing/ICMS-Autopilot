@@ -250,9 +250,21 @@ class Settings(BaseSettings):
     # Shiprocket (email+password auth — token auto-refreshed every 24 h)
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""
+    # Atlantic Courier (Cloud Partner API)
+    ATLANTIC_API_BASE_URL: str = "https://cloud.atlanticcourier.net"
+    ATLANTIC_USERNAME: str = ""
+    ATLANTIC_PASSWORD: str = ""
+    ATLANTIC_CUSTOMER_CODE: str = ""
+    ATLANTIC_COMPANY_CODE: str = "ACS"
+    ATLANTIC_VENDOR_CODE: str = "TC1"
+    ATLANTIC_DEFAULT_SERVICE: str = "FEDEX"
     # Skynet
     SKYNET_EMAIL: str = ""
     SKYNET_PASSWORD: str = ""
+    # AfterShip (Universal Multi-Carrier Tracking API & Webhooks)
+    AFTERSHIP_API_KEY: str = ""
+    AFTERSHIP_WEBHOOK_SECRET: str = ""
+    AFTERSHIP_BASE_URL: str = "https://api.aftership.com/v4"
 
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.
@@ -308,8 +320,8 @@ class Settings(BaseSettings):
     TRACKING_RATE_LIMIT: str = "20/minute"
     WEBHOOK_RATE_LIMIT: str = "120/minute"
 
-    # Expose /docs and /redoc. Off in production by default.
-    ENABLE_DOCS: bool = True
+    # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
+    ENABLE_DOCS: bool = False
     ALLOW_DEV_OTP: bool = False
 
     # --- Account lockout after repeated failed logins ---
@@ -327,9 +339,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_production(self):
-        """Refuse to boot in production with committed placeholder secrets."""
         if not self.is_production:
             return self
+
+        # Safely derive INTERNAL_SERVICE_SECRET from JWT_SECRET if not explicitly configured in production
+        if (
+            getattr(self, "INTERNAL_SERVICE_SECRET", None) == _INSECURE_DEFAULTS.get("INTERNAL_SERVICE_SECRET")
+            and self.JWT_SECRET
+            and self.JWT_SECRET != _INSECURE_DEFAULTS.get("JWT_SECRET")
+            and len(self.JWT_SECRET) >= 32
+        ):
+            self.INTERNAL_SERVICE_SECRET = hashlib.sha256(
+                f"internal-service:{self.JWT_SECRET}".encode("utf-8")
+            ).hexdigest()
 
         problems = []
         for field, insecure in _INSECURE_DEFAULTS.items():
@@ -341,8 +363,8 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be at least 32 characters")
 
         # Refuse PAYMENT_MOCK_MODE in production — it bypasses signature verification.
-        # if getattr(self, "PAYMENT_MOCK_MODE", False):
-        #     problems.append("PAYMENT_MOCK_MODE must be False in production")
+        if getattr(self, "PAYMENT_MOCK_MODE", False):
+            problems.append("PAYMENT_MOCK_MODE must be False in production")
 
         # Refuse SQLite fallback in production — data loss risk on container restart.
         if getattr(self, "ALLOW_SQLITE_FALLBACK", False):

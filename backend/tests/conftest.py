@@ -16,19 +16,19 @@ import pytest
 # Configure the app BEFORE it is imported: settings are read at import time.
 _TMP = tempfile.mkdtemp(prefix="uniex-tests-")
 
-# The suite DROPs and rebuilds the whole public schema (see the `_schema`
-# fixture), so it must never point at a database anyone is developing
-# against. Override with TEST_DATABASE_URL to use a dedicated throwaway DB
-# (and to supply credentials that differ from the default below).
+# The suite DROPs and rebuilds the whole schema (see the `_schema`
+# fixture), so it must never point at a development or production database.
+# Default to an isolated temporary SQLite database. Override with
+# TEST_DATABASE_URL only if a dedicated throwaway DB is intentionally supplied.
 _TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL",
-    os.environ.get("DATABASE_URL", "sqlite:///./test_icms.db"),
+    f"sqlite:///{os.path.join(_TMP, 'test_icms.db')}",
 )
 
 os.environ.update({
     "ENV": "development",
     "DATABASE_URL": _TEST_DB_URL,
-    "ALLOW_SQLITE_FALLBACK": os.environ.get("ALLOW_SQLITE_FALLBACK", "true"),
+    "ALLOW_SQLITE_FALLBACK": "true",
     "ALLOW_DEV_OTP": "true",
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "UPLOAD_DIR": os.path.join(_TMP, "uploads"),
@@ -43,9 +43,8 @@ os.environ.update({
 })
 
 from app.core.config import settings
-if os.environ.get("ALLOW_SQLITE_FALLBACK", "").lower() in ("true", "1"):
-    settings.ALLOW_SQLITE_FALLBACK = True
-    settings.DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite:///./icms.db")
+settings.ALLOW_SQLITE_FALLBACK = True
+settings.DATABASE_URL = _TEST_DB_URL
 settings.ALLOW_DEV_OTP = True
 settings.OTP_DEBUG_LOG = True
 settings.PAYMENT_MOCK_MODE = True
@@ -194,6 +193,13 @@ def make_user(client):
         })
         assert response.status_code == 201, response.text
         body = response.json()
+        if body.get("mfa_required"):
+            otp_res = client.post("/api/auth/login-otp/complete", json={
+                "mfa_token": body["mfa_token"],
+                "otp": body.get("dev_otp") or "123456",
+            })
+            assert otp_res.status_code == 200, otp_res.text
+            body = otp_res.json()
 
         # A unique dummy phone — booking now requires the account to have a
         # contact number on file (no OTP, just presence), so every test user

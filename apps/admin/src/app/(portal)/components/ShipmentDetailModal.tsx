@@ -3,14 +3,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 import { 
   AdminShipment, 
   adminApi, 
   documentsApi,
   adminInvoiceApi,
+  carrierApi,
+  shipmentsApi,
+  deliveryPartnersApi,
   AdminInvoice,
   AdminInvoiceUpdatePayload,
-  InvoiceItem
+  InvoiceItem,
+  getApiBaseUrl
 } from '@/lib/api';
 import { formatDateTime } from '@uniex/api-client';
 import {
@@ -32,7 +37,7 @@ import {
   FileText,
   Plus,
   RefreshCw,
-  ExternalLink,
+  ExternalLink, Edit3, Edit2, Trash,
   ChevronRight,
   ChevronDown,
   Globe,
@@ -55,6 +60,7 @@ import {
   Coins,
   Save,
   Trash2,
+  Copy,
 } from 'lucide-react';
 
 interface ShipmentDetailModalProps {
@@ -126,9 +132,39 @@ function getAdminStepIndex(status: string): number {
 
 export default function ShipmentDetailModal({ shipment: initialShipment, onClose, onRefresh }: ShipmentDetailModalProps) {
   const [mounted, setMounted] = useState(false);
+  const appTheme = useAppTheme();
   const [currentShipment, setCurrentShipment] = useState<any>(initialShipment);
   const shipment = currentShipment || initialShipment || {};
   const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking' | 'proforma'>('overview');
+  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+
+  const fetchData = async () => {
+    if (!token || !shipment?.id) return;
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCurrentShipment(data);
+      }
+      onRefresh?.();
+    } catch {}
+  };
+
+  // Sender address edit state
+  const [showEditSender, setShowEditSender] = useState(false);
+  const [senderForm, setSenderForm] = useState({
+    sender_name: initialShipment?.sender_name || '',
+    sender_phone: initialShipment?.sender_phone || '',
+    sender_email: initialShipment?.sender_email || '',
+    sender_address: initialShipment?.sender_address || '',
+    sender_city: initialShipment?.sender_city || '',
+    sender_state: initialShipment?.sender_state || '',
+    sender_pincode: initialShipment?.sender_pincode || '',
+  });
+  const [updatingSender, setUpdatingSender] = useState(false);
+  const [senderMsg, setSenderMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Receiver address edit state
   const [showEditReceiver, setShowEditReceiver] = useState(false);
@@ -145,18 +181,90 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [updatingReceiver, setUpdatingReceiver] = useState(false);
   const [receiverMsg, setReceiverMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Address locking state
+  const [togglingLock, setTogglingLock] = useState<'sender' | 'receiver' | null>(null);
+
   // Tracking milestone creation state
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [eventStatus, setEventStatus] = useState('in_transit');
   const [eventLocation, setEventLocation] = useState(initialShipment?.receiver_city || '');
   const [eventDesc, setEventDesc] = useState('');
   const [addingEvent, setAddingEvent] = useState(false);
+
+  // -- Tracking Edit State --
+  const [editingTrackingId, setEditingTrackingId] = useState<number | null>(null);
+  const [editTrackForm, setEditTrackForm] = useState({ status: '', location: '', description: '', timestamp: '' });
+  const [isDeletingTracking, setIsDeletingTracking] = useState<number | null>(null);
+
+  const startEditTracking = (ev: any) => {
+    setEditingTrackingId(ev.id);
+    setEditTrackForm({
+      status: ev.status || '',
+      location: ev.location || '',
+      description: ev.description || '',
+      timestamp: ev.timestamp ? ev.timestamp.slice(0, 16) : '' // format to YYYY-MM-DDThh:mm
+    });
+  };
+
+  const handleUpdateTracking = async (e: React.FormEvent, eventId: number) => {
+    e.preventDefault();
+    if (!token) return;
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/tracking/${eventId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          status: editTrackForm.status || undefined,
+          location: editTrackForm.location || undefined,
+          description: editTrackForm.description || undefined,
+          timestamp: editTrackForm.timestamp ? new Date(editTrackForm.timestamp).toISOString() : undefined,
+        })
+      });
+      if (!res.ok) throw new Error('Failed to update tracking event');
+      setEditingTrackingId(null);
+      fetchData(); // reload shipment
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleDeleteTracking = async (eventId: number) => {
+    if (!token) return;
+    if (!confirm('Are you sure you want to delete this milestone?')) return;
+    setIsDeletingTracking(eventId);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/tracking/${eventId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Failed to delete tracking event');
+      fetchData();
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setIsDeletingTracking(null);
+    }
+  };
+
   const [eventMsg, setEventMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Global toast (works in both light and dark themes via CSS variables)
+  const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const showToast = (type: 'success' | 'error' | 'info', text: string, duration = 4000) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), duration);
+  };
 
   // Status update
   const [statusVal, setStatusVal] = useState(initialShipment?.status || 'booked');
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
+  const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [pendingCancelConfirm, setPendingCancelConfirm] = useState(false);
+  const [cloning, setCloning] = useState(false);
+  const [cloneMsg, setCloneMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Payment reminder
+  const [sendingEmailReminder, setSendingEmailReminder] = useState(false);
 
   // Documents dropdown & downloads
   const [docsMenuOpen, setDocsMenuOpen] = useState(false);
@@ -178,6 +286,190 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [invoiceToast, setInvoiceToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   const invoiceDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
+  // 3PL Carrier Booking & Label State
+  const [selectedCarrier, setSelectedCarrier] = useState(() => {
+    const courier = (initialShipment?.courier_name || '').toLowerCase();
+    if (courier.includes('atlantic')) return 'atlantic';
+    if (courier.includes('dhl')) return 'dhl';
+    if (courier.includes('fedex')) return 'fedex';
+    if (courier.includes('ups')) return 'ups';
+    if (courier.includes('aramex')) return 'aramex';
+    return 'atlantic';
+  });
+  const [bookingCarrier, setBookingCarrier] = useState(false);
+  const [syncingTracking, setSyncingTracking] = useState(false);
+  const [downloadingCarrierLabel, setDownloadingCarrierLabel] = useState(false);
+  const [carrierActionMsg, setCarrierActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // 3PL Routing & Assignment Policy State
+  const [assigningCarrier, setAssigningCarrier] = useState(false);
+  const [carrierOverrideCode, setCarrierOverrideCode] = useState(shipment?.carrier_code || shipment?.recommended_carrier_code || 'DHL');
+  const [carrierPartners, setCarrierPartners] = useState<any[]>([]);
+  const [carrierAssignMsg, setCarrierAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    deliveryPartnersApi.list().then(setCarrierPartners).catch(() => {});
+  }, []);
+
+  const handleAssignCarrier = async (carrierCodeToAssign: string) => {
+    if (!carrierCodeToAssign || !shipment?.id) return;
+    setAssigningCarrier(true);
+    setCarrierAssignMsg(null);
+    try {
+      const updated = await shipmentsApi.assignCarrier(shipment.id, {
+        carrier_code: carrierCodeToAssign,
+      });
+      setCarrierAssignMsg({
+        type: 'success',
+        text: `Successfully assigned carrier to ${updated.courier_name || carrierCodeToAssign}.`,
+      });
+      onRefresh();
+    } catch (err: any) {
+      setCarrierAssignMsg({
+        type: 'error',
+        text: err?.message || 'Failed to assign carrier.',
+      });
+    } finally {
+      setAssigningCarrier(false);
+    }
+  };
+
+  // ── Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+  const activeShipment = currentShipment || shipment || {};
+  const isCashMode = ['cash_on_pickup', 'pay_on_pickup', 'cash'].includes((activeShipment?.payment_mode || '').toLowerCase());
+
+  const isAddressPending = Boolean(
+    activeShipment?.sender_address_pending ||
+    activeShipment?.receiver_address_pending ||
+    activeShipment?.is_address_pending ||
+    (activeShipment?.sender_address || '').toLowerCase().includes('address details pending') ||
+    (activeShipment?.receiver_address || '').toLowerCase().includes('address details pending') ||
+    (activeShipment?.receiver_name || '').toLowerCase().includes('to be filled')
+  );
+
+  const isKycPending = !activeShipment?.is_kyc_completed && !activeShipment?.has_kyc;
+
+  const isPaymentPending = (() => {
+    const ps = (activeShipment?.payment_status || '').toLowerCase();
+    if (isCashMode) {
+      return !['paid', 'cash_collected'].includes(ps);
+    }
+    return ps !== 'paid';
+  })();
+
+  const getAdvancementError = (targetStatus?: string): string | null => {
+    if (targetStatus && ['cancelled', 'on_hold', 'ndr', 'return_to_origin'].includes(targetStatus)) {
+      return null;
+    }
+    const blockers: string[] = [];
+    if (isAddressPending) {
+      blockers.push('Address details pending completion (sender/receiver)');
+    }
+    if (isKycPending) {
+      blockers.push('Customer KYC verification pending');
+    }
+    const ps = (activeShipment?.payment_status || '').toLowerCase();
+    if (isCashMode) {
+      if (targetStatus && targetStatus !== 'pickup_assigned' && !['paid', 'cash_collected'].includes(ps)) {
+        blockers.push('Cash collection pending');
+      }
+    } else if (ps !== 'paid') {
+      blockers.push('Payment pending');
+    }
+    if (blockers.length > 0) {
+      return `Prerequisites incomplete: ${blockers.join('; ')}`;
+    }
+    return null;
+  };
+
+  const paymentGateError = (): string | null => {
+    return getAdvancementError();
+  };
+
+  const handleBook3plCarrier = async () => {
+    if (!shipment?.id) return;
+    const pgErr = paymentGateError();
+    if (pgErr) {
+      const msg = `Cannot book with carrier: ${pgErr}`;
+      setCarrierActionMsg({ type: 'error', text: msg });
+      showToast('error', msg);
+      return;
+    }
+    setBookingCarrier(true);
+    setCarrierActionMsg(null);
+    try {
+      const res = await carrierApi.createShipment(shipment.id, {
+        carrier_code: selectedCarrier,
+      });
+      if (res.success) {
+        setCarrierActionMsg({
+          type: 'success',
+          text: `Consignment successfully booked with ${res.carrier_code?.toUpperCase()}! Carrier AWB: ${res.carrier_awb || 'Allocated'}`,
+        });
+        await fetchData();
+        if (onRefresh) onRefresh();
+      } else {
+        setCarrierActionMsg({
+          type: 'error',
+          text: res.message || 'Failed to book consignment with carrier.',
+        });
+      }
+    } catch (err: any) {
+      setCarrierActionMsg({
+        type: 'error',
+        text: err?.message || 'Carrier API booking error. Check carrier connection and credentials.',
+      });
+    } finally {
+      setBookingCarrier(false);
+    }
+  };
+
+  const handleDownload3plLabel = async () => {
+    if (!shipment?.id) return;
+    setDownloadingCarrierLabel(true);
+    try {
+      const res = await carrierApi.getLabel(shipment.id);
+      if (res.content && res.content.startsWith('data:application/pdf;base64,')) {
+        const link = document.createElement('a');
+        link.href = res.content;
+        link.download = `Label_${res.carrier_code || 'Carrier'}_${res.carrier_awb || shipment.id}.pdf`;
+        link.click();
+      } else if (res.content && res.content.length > 50 && !res.content.startsWith('http')) {
+        const link = document.createElement('a');
+        link.href = `data:application/pdf;base64,${res.content}`;
+        link.download = `Label_${res.carrier_code || 'Carrier'}_${res.carrier_awb || shipment.id}.pdf`;
+        link.click();
+      } else if (res.url) {
+        window.open(res.url, '_blank');
+      } else {
+        alert('Label generated, but direct download is not available from carrier gateway.');
+      }
+    } catch (err: any) {
+      alert(`Label retrieval failed: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setDownloadingCarrierLabel(false);
+    }
+  };
+
+  const handleSyncCarrierTracking = async () => {
+    if (!shipment?.id) return;
+    const pgErr = paymentGateError();
+    if (pgErr) {
+      showToast('error', `Cannot sync carrier tracking: ${pgErr}`);
+      return;
+    }
+    setSyncingTracking(true);
+    try {
+      const res = await carrierApi.syncTracking(shipment.id);
+      alert(res.message || 'Tracking synchronized with carrier gateway.');
+      await fetchData();
+    } catch (err: any) {
+      alert(`Sync failed: ${err?.message || 'Could not reach carrier API'}`);
+    } finally {
+      setSyncingTracking(false);
+    }
+  };
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -196,6 +488,15 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         receiver_state: initialShipment.receiver_state || '',
         receiver_pincode: initialShipment.receiver_pincode || '',
         receiver_country: initialShipment.receiver_country || '',
+      });
+      setSenderForm({
+        sender_name: initialShipment.sender_name || '',
+        sender_phone: initialShipment.sender_phone || '',
+        sender_email: initialShipment.sender_email || '',
+        sender_address: initialShipment.sender_address || '',
+        sender_city: initialShipment.sender_city || '',
+        sender_state: initialShipment.sender_state || '',
+        sender_pincode: initialShipment.sender_pincode || '',
       });
     }
   }, [initialShipment]);
@@ -526,7 +827,41 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
-  const handleUpdateReceiverAddress = async (e: React.FormEvent) => {
+  const handleUpdateSenderAddress = async (e: React.FormEvent, lockAfterSave = false) => {
+    e.preventDefault();
+    setUpdatingSender(true);
+    setSenderMsg(null);
+    try {
+      const updated = await adminApi.updateSenderAddress(shipment.id, {
+        sender_name: senderForm.sender_name.trim(),
+        sender_phone: senderForm.sender_phone.trim() || undefined,
+        sender_email: senderForm.sender_email.trim() || undefined,
+        sender_address: senderForm.sender_address.trim(),
+        sender_city: senderForm.sender_city.trim(),
+        sender_state: senderForm.sender_state.trim() || undefined,
+        sender_pincode: senderForm.sender_pincode.trim() || undefined,
+        sender_address_locked: lockAfterSave ? true : undefined,
+      });
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        ...updated,
+        sender_address_pending: false,
+        sender_address_locked: lockAfterSave ? true : (prev?.sender_address_locked ?? false),
+      }));
+      setSenderMsg({
+        type: 'success',
+        text: lockAfterSave ? 'Origin / Shipper address updated & locked successfully!' : 'Origin / Shipper address updated & saved successfully!'
+      });
+      setShowEditSender(false);
+      onRefresh();
+    } catch (err: any) {
+      setSenderMsg({ type: 'error', text: err.message || 'Failed to update sender address.' });
+    } finally {
+      setUpdatingSender(false);
+    }
+  };
+
+  const handleUpdateReceiverAddress = async (e: React.FormEvent, lockAfterSave = false) => {
     e.preventDefault();
     setUpdatingReceiver(true);
     setReceiverMsg(null);
@@ -540,13 +875,18 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         receiver_state: receiverForm.receiver_state.trim() || undefined,
         receiver_pincode: receiverForm.receiver_pincode.trim() || undefined,
         receiver_country: receiverForm.receiver_country.trim() || undefined,
+        receiver_address_locked: lockAfterSave ? true : undefined,
       });
       setCurrentShipment((prev: any) => ({
         ...prev,
         ...updated,
         receiver_address_pending: false,
+        receiver_address_locked: lockAfterSave ? true : (prev?.receiver_address_locked ?? false),
       }));
-      setReceiverMsg({ type: 'success', text: 'Receiver address updated and saved successfully!' });
+      setReceiverMsg({
+        type: 'success',
+        text: lockAfterSave ? 'Consignee / Receiver address updated & locked successfully!' : 'Consignee / Receiver address updated & saved successfully!'
+      });
       setShowEditReceiver(false);
       onRefresh();
     } catch (err: any) {
@@ -556,10 +896,62 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
+  const handleToggleLock = async (target: 'sender' | 'receiver', lockState: boolean) => {
+    setTogglingLock(target);
+    const label = target === 'sender' ? 'Origin / Shipper' : 'Consignee / Receiver';
+    try {
+      const updated = await adminApi.lockAddress(shipment.id, {
+        address_type: target,
+        locked: lockState,
+      });
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        ...updated,
+        [target === 'sender' ? 'sender_address_locked' : 'receiver_address_locked']: lockState,
+      }));
+      const msg = {
+        type: 'success' as const,
+        text: `${label} address ${lockState ? 'locked' : 'unlocked'} successfully!`,
+      };
+      if (target === 'sender') {
+        setSenderMsg(msg);
+        if (lockState) setShowEditSender(false);
+      } else {
+        setReceiverMsg(msg);
+        if (lockState) setShowEditReceiver(false);
+      }
+      onRefresh();
+    } catch (err: any) {
+      const errMsg = {
+        type: 'error' as const,
+        text: err.message || `Failed to ${lockState ? 'lock' : 'unlock'} ${label} address.`,
+      };
+      if (target === 'sender') setSenderMsg(errMsg);
+      else setReceiverMsg(errMsg);
+    } finally {
+      setTogglingLock(null);
+    }
+  };
+
+  // Statuses that require payment to be collected before they can be applied.
+  const PAYMENT_GATED_STATUSES = new Set([
+    'pickup_assigned', 'picked_up', 'hub_received', 'weight_verified', 'docs_verified',
+    'awb_assigned', 'carrier_handed_over', 'in_transit',
+    'customs_cleared', 'out_for_delivery', 'delivered',
+  ]);
+
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddingEvent(true);
     setEventMsg(null);
+    const advErr = getAdvancementError(eventStatus);
+    if (advErr) {
+      const msg = `Cannot add milestone "${eventStatus}": ${advErr}`;
+      setEventMsg({ type: 'error', text: msg });
+      showToast('error', msg);
+      setAddingEvent(false);
+      return;
+    }
     try {
       const newEv = await adminApi.addTracking(shipment.id, {
         status: eventStatus,
@@ -592,38 +984,91 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       });
       onRefresh();
     } catch (err: any) {
-      setEventMsg({ type: 'error', text: err.message || 'Failed to add tracking event.' });
+      const errText = err.message || 'Failed to add tracking event.';
+      setEventMsg({ type: 'error', text: errText });
+      showToast('error', errText);
     } finally {
       setAddingEvent(false);
     }
   };
 
-  const handleUpdateStatus = async () => {
-    if (statusVal === shipment.status) return;
+  const handleUpdateStatus = async (newStatus: string) => {
+    if (!newStatus || newStatus === shipment.status || newStatus === currentShipment?.status) return;
     setUpdatingStatus(true);
-    setStatusMsg('');
+    setStatusMsg(null);
+    const advErr = getAdvancementError(newStatus);
+    if (advErr) {
+      const msg = `Cannot advance to "${newStatus}": ${advErr}`;
+      setStatusMsg({ type: 'error', text: msg });
+      showToast('error', msg);
+      setUpdatingStatus(false);
+      return;
+    }
     try {
-      const updated = await adminApi.updateStatus(shipment.id, { status: statusVal });
-      setStatusMsg('Status updated successfully!');
+      const updated = await adminApi.updateStatus(shipment.id, { status: newStatus });
+      setStatusVal(newStatus);
+      setStatusMsg({ type: 'success', text: 'Status updated successfully!' });
       setCurrentShipment((prev: any) => ({
         ...prev,
-        status: statusVal,
+        status: newStatus,
         tracking_events: updated?.tracking_events || [
           ...(prev?.tracking_events || prev?.events || []),
           {
             id: Date.now(),
-            status: statusVal,
+            status: newStatus,
             location: prev?.sender_city || prev?.receiver_city || 'Chennai Hub',
-            description: `Status updated to ${statusVal.replace(/_/g, ' ')}.`,
+            description: `Status updated to ${newStatus.replace(/_/g, ' ')}.`,
             timestamp: new Date().toISOString(),
           }
         ],
       }));
       onRefresh();
     } catch (err: any) {
-      setStatusMsg(err.message || 'Failed to update status.');
+      const errText = err.message || 'Failed to update status.';
+      setStatusMsg({ type: 'error', text: errText });
+      showToast('error', errText);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleCloneShipment = async () => {
+    if (!token || !shipment?.id) return;
+    setCloning(true);
+    setCloneMsg(null);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipment.id}/clone`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to clone shipment');
+      setCloneMsg({ type: 'success', text: `Cloned → ${data.booking_number}. Opening...` });
+      setTimeout(() => {
+        window.open(`/shipments?search=${data.booking_number}`, '_blank');
+      }, 800);
+    } catch (err: any) {
+      setCloneMsg({ type: 'error', text: err.message || 'Failed to clone shipment.' });
+    } finally {
+      setCloning(false);
+    }
+  };
+
+  const handleSendEmailReminder = async () => {
+    if (!token || !shipment?.id) return;
+    setSendingEmailReminder(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/payment-reminder`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to send reminder');
+      showToast('success', 'Payment reminder email sent to customer.');
+    } catch (err: any) {
+      showToast('error', err.message || 'Failed to send payment reminder.');
+    } finally {
+      setSendingEmailReminder(false);
     }
   };
 
@@ -693,7 +1138,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const getStatusBadgeColor = (st: string) => {
     switch (st?.toLowerCase()) {
       case 'delivered':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        return 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border-emerald-300';
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
@@ -711,18 +1156,35 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
-        return 'bg-red-100 text-red-800 border-red-300';
+        return 'bg-red-100 dark:bg-red-500/15 text-red-800 border-red-300';
       default:
-        return 'bg-gray-100 text-gray-800 border-gray-300';
+        return 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-800 dark:text-slate-200 border-gray-300 dark:border-white/15';
     }
   };
 
   if (!mounted || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+    <div data-app-theme={appTheme} className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+      {/* Global toast — works with both light and dark themes */}
+      {toast && (
+        <div className={`fixed top-5 right-5 z-[200] flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-bold max-w-sm animate-in slide-in-from-top-3 duration-200 ${
+          toast.type === 'success'
+            ? 'bg-emerald-600 text-white'
+            : toast.type === 'error'
+            ? 'bg-red-600 text-white'
+            : 'bg-indigo-600 text-white'
+        }`}>
+          {toast.type === 'success' && <CheckCircle2 size={16} className="shrink-0" />}
+          {toast.type === 'error' && <AlertTriangle size={16} className="shrink-0" />}
+          <span className="flex-1">{toast.text}</span>
+          <button onClick={() => setToast(null)} className="opacity-70 hover:opacity-100 cursor-pointer shrink-0">
+            <X size={14} />
+          </button>
+        </div>
+      )}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative bg-white rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 z-10">
+      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 dark:border-white/10 z-10">
         
         {/* Top Header */}
         <div className="bg-[var(--brand-primary)] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
@@ -734,13 +1196,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <span className={`px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${getStatusBadgeColor(shipment.status)}`}>
                 {shipment.status.replace(/_/g, ' ')}
               </span>
-              {shipment.payment_status && (
+              {isCashMode ? (
+                <span className="px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-blue-950/60 text-blue-300 border border-blue-700">
+                  Cash on Pickup
+                </span>
+              ) : shipment.payment_status ? (
                 <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
-                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-white/10 text-amber-300 border border-white/20'
+                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--bg-card)]/10 text-amber-300 border border-white/20'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
-              )}
+              ) : null}
             </div>
 
             <p className="text-sm text-[#dfe2ea] flex items-center gap-2 flex-wrap">
@@ -762,7 +1228,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <button
                 type="button"
                 onClick={() => setDocsMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition-all border border-white/20 cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--bg-card)]/10 hover:bg-[var(--bg-card)]/20 text-white text-sm font-bold transition-all border border-white/20 cursor-pointer shadow-sm"
                 title="Available Shipment Documents"
               >
                 <Download size={15} />
@@ -836,7 +1302,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   >
                     <Download size={14} className={downloadingMerged ? 'animate-bounce' : ''} />
                     <span>Download All (merged PDF)</span>
-                    {downloadingMerged && <RefreshCw size={12} className="ml-auto animate-spin text-[#0a0d16]" />}
+                    {downloadingMerged && <RefreshCw size={12} className="ml-auto animate-spin text-[var(--text-primary)]" />}
                   </button>
                 </div>
               )}
@@ -844,7 +1310,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-[var(--bg-card)]/10 hover:bg-[var(--bg-card)]/20 text-gray-300 dark:text-slate-600 hover:text-white transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -852,7 +1318,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center border-b border-gray-100 bg-[#F9FBF9] px-6 shrink-0 overflow-x-auto">
+        <div className="flex items-center border-b border-gray-100 dark:border-white/10 bg-[var(--brand-light)] px-6 shrink-0 overflow-x-auto">
           {[
             { id: 'overview', label: 'Route & Parties', icon: MapPin },
             { id: 'package', label: 'Package & Weights', icon: Package },
@@ -863,7 +1329,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               label: 'Performa Invoice', 
               icon: FileSpreadsheet,
               badge: invoice ? (invoice.status === 'confirmed' ? 'Confirmed' : 'Draft') : undefined,
-              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800' : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800'
             },
           ].map(t => {
             const Icon = t.icon;
@@ -873,7 +1339,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 key={t.id}
                 onClick={() => setActiveTab(t.id as any)}
                 className={`flex items-center gap-2 px-5 py-4 text-sm font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
-                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-white font-extrabold shadow-xs' : 'border-transparent text-gray-500 hover:text-gray-900'
+                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-[var(--bg-card)] font-extrabold shadow-xs' : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-900'
                 }`}
               >
                 <Icon size={16} />
@@ -900,23 +1366,143 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div>
                   <span className="text-xs font-bold text-[var(--brand-hover)] uppercase tracking-widest block">Air Cargo Lane</span>
                   <div className="flex items-center gap-2.5 mt-1">
-                    <span className="text-xl sm:text-2xl font-black text-[#0a0d16]">{shipment.sender_city || 'Chennai'}, India</span>
+                    <span className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">{shipment.sender_city || 'Chennai'}, India</span>
                     <ChevronRight size={20} className="text-[var(--brand-primary)]" strokeWidth={3} />
                     <span className="text-xl sm:text-2xl font-black text-[var(--brand-hover)]">{shipment.receiver_city ? `${shipment.receiver_city}, ` : ''}{shipment.receiver_country}</span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-5 text-sm font-bold text-slate-800">
+                <div className="flex items-center gap-5 text-sm font-bold text-[var(--text-primary)]">
                   <div className="text-right">
-                    <span className="text-xs text-slate-500 uppercase tracking-widest block font-bold">Carrier Partner</span>
+                    <span className="text-xs text-[var(--text-muted)] uppercase tracking-widest block font-bold">Carrier Partner</span>
                     <span className="text-[var(--brand-hover)] font-black text-base">{shipment.courier_name || 'Pending Carrier'}</span>
                   </div>
                   {shipment.estimated_days && (
                     <div className="text-right border-l border-[var(--brand-muted)] pl-5">
-                      <span className="text-xs text-slate-500 uppercase tracking-widest block font-bold">Transit Window</span>
-                      <span className="text-[#0a0d16] font-black text-base">{shipment.estimated_days}</span>
+                      <span className="text-xs text-[var(--text-muted)] uppercase tracking-widest block font-bold">Transit Window</span>
+                      <span className="text-[var(--text-primary)] font-black text-base">{shipment.estimated_days}</span>
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* 3PL Carrier Routing & Least-Cost Assignment Banner */}
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-2xl p-5 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-soft)]">
+                  <div className="flex items-center gap-3">
+                    <span className="p-2 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]">
+                      <Truck size={18} />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Service Tier &amp; Carrier Assignment</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                          shipment.carrier_assignment_status === 'pending_admin_approval'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-300 dark:border-amber-700'
+                            : shipment.carrier_assignment_status === 'auto_assigned'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
+                            : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-300 dark:border-blue-700'
+                        }`}>
+                          {shipment.carrier_assignment_status === 'pending_admin_approval'
+                            ? 'Pending Admin Approval'
+                            : shipment.carrier_assignment_status === 'auto_assigned'
+                            ? 'Auto-Assigned'
+                            : 'Admin-Assigned'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-sm font-black text-[var(--text-primary)]">
+                          {shipment.service_tier ? `${shipment.service_tier} Tier` : (shipment.service_name || 'Standard Tier')}
+                        </span>
+                        {shipment.carrier_code && (
+                          <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2 py-0.5 rounded-md">
+                            Active 3PL: {shipment.courier_name} ({shipment.carrier_code})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recommended Vendor Chip */}
+                  {shipment.recommended_carrier_code && (
+                    <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-3 py-2 text-xs flex items-center gap-2.5">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <div>
+                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">Recommended Least-Cost 3PL</span>
+                        <span className="font-extrabold text-emerald-900 dark:text-emerald-100">
+                          {shipment.recommended_courier_name || shipment.recommended_carrier_code} ({shipment.recommended_carrier_code})
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {carrierAssignMsg && (
+                  <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
+                    carrierAssignMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                  }`}>
+                    {carrierAssignMsg.type === 'success' ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
+                    <span>{carrierAssignMsg.text}</span>
+                    <button onClick={() => setCarrierAssignMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
+                  </div>
+                )}
+
+                {/* Actions Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    {shipment.carrier_assignment_status === 'pending_admin_approval'
+                      ? 'System calculated this vendor as the lowest cost for the customer SLA. Approve recommendation or override below:'
+                      : 'You can re-assign or override the 3PL linehaul vendor at any time before handover:'}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {/* 1-Click Approve Recommended Button */}
+                    {shipment.recommended_carrier_code && shipment.carrier_code !== shipment.recommended_carrier_code && (
+                      <button
+                        onClick={() => handleAssignCarrier(shipment.recommended_carrier_code)}
+                        disabled={assigningCarrier}
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                      >
+                        {assigningCarrier ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} strokeWidth={3} />}
+                        <span>Approve {shipment.recommended_carrier_code}</span>
+                      </button>
+                    )}
+
+                    {/* Manual Override Select */}
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={carrierOverrideCode}
+                        onChange={(e) => setCarrierOverrideCode(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
+                      >
+                        {carrierPartners.length > 0 ? (
+                          carrierPartners.map((p) => (
+                            <option key={p.code} value={p.code}>
+                              {p.name} ({p.code})
+                            </option>
+                          ))
+                        ) : (
+                          <>
+                            <option value="DHL">DHL Express (DHL)</option>
+                            <option value="FEDEX">FedEx (FEDEX)</option>
+                            <option value="ATLANTIC">Atlantic (ATLANTIC)</option>
+                            <option value="UPS">UPS (UPS)</option>
+                            <option value="ARAMEX">Aramex (ARAMEX)</option>
+                          </>
+                        )}
+                      </select>
+                      <button
+                        onClick={() => handleAssignCarrier(carrierOverrideCode)}
+                        disabled={assigningCarrier || carrierOverrideCode === shipment.carrier_code}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-surface-hover)] hover:bg-[var(--border-soft)] border border-[var(--border-soft)] disabled:opacity-40 cursor-pointer transition-all flex items-center gap-1"
+                      >
+                        {assigningCarrier ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                        <span>Assign</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -924,402 +1510,848 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Sender Card */}
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2">
-                      <User size={18} className="text-[var(--brand-primary)]" /> Origin / Shipper Details
-                    </h4>
-                    <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">PICKUP</span>
-                  </div>
+                {(() => {
+                  const s = currentShipment || shipment || {};
+                  const isSenderLocked = Boolean(s.sender_address_locked);
 
-                  <div className="space-y-3 text-sm">
-                    <div>
-                      <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Full Name</span>
-                      <span className="text-base font-bold text-[#0a0d16]">{shipment.sender_name}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Phone</span>
-                        <span className="font-bold text-[#0a0d16] text-sm">{shipment.sender_phone || '—'}</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Email</span>
-                        <span className="font-bold text-[#0a0d16] text-sm truncate block">{shipment.sender_email || '—'}</span>
-                      </div>
-                    </div>
-                    <div className="pt-1">
-                      <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Street Address</span>
-                      <span className="font-bold text-[#0a0d16] text-sm leading-relaxed block">{shipment.sender_address || '—'}</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 pt-1">
-                      <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">City</span>
-                        <span className="font-bold text-[#0a0d16] text-sm">{shipment.sender_city || 'Chennai'}</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">State</span>
-                        <span className="font-bold text-[#0a0d16] text-sm">{shipment.sender_state || 'Tamil Nadu'}</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">PIN Code</span>
-                        <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.sender_pincode || '—'}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Pickup Schedule & Rider */}
-                  <div className="bg-[#F9FBF9] border border-slate-200 rounded-xl p-4 space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-semibold flex items-center gap-1.5">
-                        <Calendar size={15} className="text-[var(--brand-primary)]" /> Pickup Date & Slot:
-                      </span>
-                      <span className="font-bold text-[#0a0d16]">{shipment.pickup_date || 'Standard'} ({shipment.pickup_slot || 'Anytime'})</span>
-                    </div>
-                    {shipment.assigned_rider_id && (
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-                        <span className="text-slate-600 font-semibold">Assigned Executive:</span>
-                        <span className="font-bold text-[var(--brand-hover)]">Rider #{shipment.assigned_rider_id} {shipment.assigned_rider_name ? `(${shipment.assigned_rider_name})` : ''}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Receiver Card */}
-                <div className={`bg-white border-2 rounded-2xl p-6 shadow-xs space-y-4 transition-all ${
-                  shipment.receiver_address_pending ? 'border-amber-400 bg-amber-50/10' : 'border-slate-200'
-                }`}>
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <Globe size={18} className="text-[var(--brand-primary)]" />
-                      <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider">
-                        Consignee / Receiver Details
-                      </h4>
-                      {shipment.receiver_address_pending && (
-                        <span className="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                          Address Pending
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowEditReceiver(prev => !prev);
-                          setReceiverMsg(null);
-                        }}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                          showEditReceiver
-                            ? 'bg-slate-100 text-slate-700 border-slate-300'
-                            : shipment.receiver_address_pending
-                            ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
-                            : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
-                        }`}
-                      >
-                        {showEditReceiver ? (
-                          <>
-                            <X size={13} /> Cancel Edit
-                          </>
-                        ) : (
-                          <>
-                            <Pencil size={13} /> {shipment.receiver_address_pending ? 'Complete Address' : 'Edit Address'}
-                          </>
-                        )}
-                      </button>
-                      <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">DELIVERY</span>
-                    </div>
-                  </div>
-
-                  {/* Pending Address Alert Banner */}
-                  {shipment.receiver_address_pending && !showEditReceiver && (
-                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
-                      <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5">
-                        <p className="font-extrabold text-amber-900">
-                          Customer Quick Booking — Full Address Needed
-                        </p>
-                        <p className="text-[11px] text-amber-800">
-                          The sender provided country (<strong>{shipment.receiver_country}</strong>) and postal code (<strong>{shipment.receiver_pincode || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full consignee delivery details.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Feedback Message */}
-                  {receiverMsg && (
-                    <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                      receiverMsg.type === 'success'
-                        ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                        : 'bg-red-50 text-red-900 border-red-300'
+                  return (
+                    <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
+                      s.sender_address_pending
+                        ? 'border-amber-400 bg-amber-50/10 dark:bg-amber-500/10'
+                        : isSenderLocked
+                        ? 'border-emerald-500/40 bg-emerald-500/5'
+                        : 'border-[var(--border-soft)]'
                     }`}>
-                      {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
-                      <span>{receiverMsg.text}</span>
-                    </div>
-                  )}
+                      <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <User size={18} className="text-[var(--brand-primary)]" />
+                          <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
+                            Origin / Shipper Details
+                          </h4>
+                          {isSenderLocked ? (
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/50 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              <Lock size={11} /> Locked
+                            </span>
+                          ) : s.sender_address_pending ? (
+                            <span className="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                              Address Pending
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              Unlocked
+                            </span>
+                          )}
+                        </div>
 
-                  {/* View or Edit Form */}
-                  {showEditReceiver ? (
-                    <form onSubmit={handleUpdateReceiverAddress} className="space-y-3 pt-1">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Legal Full Name *
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={receiverForm.receiver_name}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_name: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="Recipient full legal name"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Contact Phone
-                          </label>
-                          <input
-                            type="text"
-                            value={receiverForm.receiver_phone}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_phone: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="+1 555 123 4567"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Consignee Email
-                          </label>
-                          <input
-                            type="email"
-                            value={receiverForm.receiver_email}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_email: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="consignee@example.com"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Destination Country *
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={receiverForm.receiver_country}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_country: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="e.g. United States"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                          Delivery Street Address *
-                        </label>
-                        <textarea
-                          required
-                          rows={2}
-                          value={receiverForm.receiver_address}
-                          onChange={e => setReceiverForm(prev => ({ ...prev, receiver_address: e.target.value }))}
-                          className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                          placeholder="Building / Suite / Apt, Street Name"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            City *
-                          </label>
-                          <input
-                            required
-                            type="text"
-                            value={receiverForm.receiver_city}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_city: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="City"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            State / Province
-                          </label>
-                          <input
-                            type="text"
-                            value={receiverForm.receiver_state}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_state: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="State / Region"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Postal / ZIP Code
-                          </label>
-                          <input
-                            type="text"
-                            value={receiverForm.receiver_pincode}
-                            onChange={e => setReceiverForm(prev => ({ ...prev, receiver_pincode: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[#0a0d16] bg-white outline-none transition-all"
-                            placeholder="ZIP / Postal Code"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2.5 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowEditReceiver(false)}
-                          disabled={updatingReceiver}
-                          className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={updatingReceiver}
-                          className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
-                        >
-                          {updatingReceiver ? (
-                            <>
-                              <Loader2 size={13} className="animate-spin" /> Saving...
-                            </>
+                        <div className="flex items-center gap-2">
+                          {isSenderLocked ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLock('sender', false)}
+                              disabled={togglingLock === 'sender'}
+                              className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-400/50 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            >
+                              {togglingLock === 'sender' ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Unlock size={13} />
+                              )}
+                              Unlock Address
+                            </button>
                           ) : (
                             <>
-                              <Check size={13} strokeWidth={3} /> Save Receiver Address
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowEditSender(prev => !prev);
+                                  setSenderMsg(null);
+                                }}
+                                className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                                  showEditSender
+                                    ? 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-strong)]'
+                                    : s.sender_address_pending
+                                    ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                                    : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
+                                }`}
+                              >
+                                {showEditSender ? (
+                                  <>
+                                    <X size={13} /> Cancel Edit
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pencil size={13} /> {s.sender_address_pending ? 'Complete Address' : 'Edit Address'}
+                                  </>
+                                )}
+                              </button>
+                              {!showEditSender && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLock('sender', true)}
+                                  disabled={togglingLock === 'sender'}
+                                  title="Lock shipper address to prevent changes"
+                                  className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                                >
+                                  {togglingLock === 'sender' ? (
+                                    <Loader2 size={12} className="animate-spin" />
+                                  ) : (
+                                    <Lock size={12} />
+                                  )}
+                                  Lock
+                                </button>
+                              )}
                             </>
                           )}
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="space-y-3 text-sm">
-                      <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Legal Full Name</span>
-                        <span className="text-base font-bold text-[#0a0d16]">{shipment.receiver_name || '—'}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 pt-1">
-                        <div>
-                          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Contact Phone</span>
-                          <span className="font-bold text-[#0a0d16] text-sm">{shipment.receiver_phone || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Consignee Email</span>
-                          <span className="font-bold text-[#0a0d16] text-sm truncate block">{shipment.receiver_email || '—'}</span>
+                          <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">PICKUP</span>
                         </div>
                       </div>
-                      <div className="pt-1">
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Delivery Street Address</span>
-                        <span className="font-bold text-[#0a0d16] text-sm leading-relaxed block">{shipment.receiver_address || '—'}</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 pt-1">
-                        <div>
-                          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">City</span>
-                          <span className="font-bold text-[#0a0d16] text-sm">{shipment.receiver_city || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">State / Province</span>
-                          <span className="font-bold text-[#0a0d16] text-sm">{shipment.receiver_state || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Postal / ZIP</span>
-                          <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.receiver_pincode || '—'}</span>
-                        </div>
-                      </div>
-                      <div className="pt-1">
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Destination Country</span>
-                        <span className="font-black text-[var(--brand-hover)] text-base">{shipment.receiver_country}</span>
-                      </div>
-                    </div>
-                  )}
 
-                  {!showEditReceiver && (
-                    <div className="bg-[var(--brand-light)] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
-                      <ShieldCheck size={18} className="text-[var(--brand-primary)] shrink-0" />
-                      <span className="font-bold">Customs Manifest Ready for {shipment.receiver_country} clearance</span>
+                      {/* Pending Address Alert Banner */}
+                      {s.sender_address_pending && !showEditSender && (
+                        <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                          <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-amber-900">
+                              Customer Quick Booking — Pickup Address Needed
+                            </p>
+                            <p className="text-[11px] text-amber-800">
+                              The sender provided PIN code (<strong>{s.sender_pincode || 'N/A'}</strong>) and city (<strong>{s.sender_city || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full pickup shipper details.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Feedback Message */}
+                      {senderMsg && (
+                        <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                          senderMsg.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300'
+                            : 'bg-red-50 dark:bg-red-500/15 text-red-900 border-red-300'
+                        }`}>
+                          {senderMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
+                          <span>{senderMsg.text}</span>
+                        </div>
+                      )}
+
+                      {/* View or Edit Form */}
+                      {showEditSender ? (
+                        <form onSubmit={(e) => handleUpdateSenderAddress(e, false)} className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Legal Full Name / Business Name *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={senderForm.sender_name}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_name: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="Sender full legal name"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Contact Phone
+                              </label>
+                              <input
+                                type="text"
+                                value={senderForm.sender_phone}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_phone: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="+91 98765 43210"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Shipper Email
+                              </label>
+                              <input
+                                type="email"
+                                value={senderForm.sender_email}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_email: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="shipper@example.com"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                City *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={senderForm.sender_city}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_city: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="e.g. Chennai"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                              Pickup Street Address *
+                            </label>
+                            <textarea
+                              required
+                              rows={2}
+                              value={senderForm.sender_address}
+                              onChange={e => setSenderForm(prev => ({ ...prev, sender_address: e.target.value }))}
+                              className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                              placeholder="Door No, Building, Street, Area"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                State
+                              </label>
+                              <input
+                                type="text"
+                                value={senderForm.sender_state}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_state: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="Tamil Nadu"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                PIN Code *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={senderForm.sender_pincode}
+                                onChange={e => setSenderForm(prev => ({ ...prev, sender_pincode: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="600001"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2.5 pt-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setShowEditSender(false)}
+                              disabled={updatingSender}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:hover:bg-white/10 transition-all cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={updatingSender}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingSender ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Saving...
+                                </>
+                              ) : (
+                                <>
+                                  <Check size={13} strokeWidth={3} /> Save Address
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleUpdateSenderAddress(e, true)}
+                              disabled={updatingSender}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingSender ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Locking...
+                                </>
+                              ) : (
+                                <>
+                                  <Lock size={13} /> Save & Lock Address
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="space-y-3 text-sm">
+                          <div>
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Full Name</span>
+                            <span className="text-base font-bold text-[var(--text-primary)]">{s.sender_name}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Phone</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.sender_phone || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Email</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{s.sender_email || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="pt-1">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Street Address</span>
+                            <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{s.sender_address || '—'}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.sender_city || 'Chennai'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.sender_state || 'Tamil Nadu'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">PIN Code</span>
+                              <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{s.sender_pincode || '—'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Pickup Schedule & Rider */}
+                      <div className="bg-[var(--brand-light)] border border-[var(--border-soft)] rounded-xl p-4 space-y-2 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[var(--text-secondary)] font-semibold flex items-center gap-1.5">
+                            <Calendar size={15} className="text-[var(--brand-primary)]" /> Pickup Date & Slot:
+                          </span>
+                          <span className="font-bold text-[var(--text-primary)]">{s.pickup_date || 'Standard'} ({s.pickup_slot || 'Anytime'})</span>
+                        </div>
+                        {s.assigned_rider_id && (
+                          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-soft)]">
+                            <span className="text-[var(--text-secondary)] font-semibold">Assigned Executive:</span>
+                            <span className="font-bold text-[var(--brand-hover)]">Rider #{s.assigned_rider_id} {s.assigned_rider_name ? `(${s.assigned_rider_name})` : ''}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
+
+                {/* Receiver Card */}
+                {(() => {
+                  const s = currentShipment || shipment || {};
+                  const isReceiverLocked = Boolean(s.receiver_address_locked);
+
+                  return (
+                    <div className={`premium-bezel p-6 shadow-xs space-y-4 transition-all ${
+                      s.receiver_address_pending
+                        ? 'border-amber-400 bg-amber-50/10 dark:bg-amber-500/10'
+                        : isReceiverLocked
+                        ? 'border-emerald-500/40 bg-emerald-500/5'
+                        : 'border-[var(--border-soft)]'
+                    }`}>
+                      <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3 flex-wrap gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Globe size={18} className="text-[var(--brand-primary)]" />
+                          <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
+                            Consignee / Receiver Details
+                          </h4>
+                          {isReceiverLocked ? (
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/50 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              <Lock size={11} /> Locked
+                            </span>
+                          ) : s.receiver_address_pending ? (
+                            <span className="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                              Address Pending
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              Unlocked
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isReceiverLocked ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLock('receiver', false)}
+                              disabled={togglingLock === 'receiver'}
+                              className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-400/50 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            >
+                              {togglingLock === 'receiver' ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Unlock size={13} />
+                              )}
+                              Unlock Address
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowEditReceiver(prev => !prev);
+                                  setReceiverMsg(null);
+                                }}
+                                className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                                  showEditReceiver
+                                    ? 'bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-strong)]'
+                                    : s.receiver_address_pending
+                                    ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                                    : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
+                                }`}
+                              >
+                                {showEditReceiver ? (
+                                  <>
+                                    <X size={13} /> Cancel Edit
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pencil size={13} /> {s.receiver_address_pending ? 'Complete Address' : 'Edit Address'}
+                                  </>
+                                )}
+                              </button>
+                              {!showEditReceiver && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLock('receiver', true)}
+                                  disabled={togglingLock === 'receiver'}
+                                  title="Lock consignee address to prevent changes"
+                                  className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                                >
+                                  {togglingLock === 'receiver' ? (
+                                    <Loader2 size={12} className="animate-spin" />
+                                  ) : (
+                                    <Lock size={12} />
+                                  )}
+                                  Lock
+                                </button>
+                              )}
+                            </>
+                          )}
+                          <span className="text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] px-3 py-1 rounded-full">DELIVERY</span>
+                        </div>
+                      </div>
+
+                      {/* Pending Address Alert Banner */}
+                      {s.receiver_address_pending && !showEditReceiver && (
+                        <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                          <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-amber-900">
+                              Customer Quick Booking — Full Address Needed
+                            </p>
+                            <p className="text-[11px] text-amber-800">
+                              The sender provided country (<strong>{s.receiver_country}</strong>) and postal code (<strong>{s.receiver_pincode || 'N/A'}</strong>). Click <strong>&quot;Complete Address&quot;</strong> above to enter full consignee delivery details.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Feedback Message */}
+                      {receiverMsg && (
+                        <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                          receiverMsg.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-900 border-emerald-300'
+                            : 'bg-red-50 dark:bg-red-500/15 text-red-900 border-red-300'
+                        }`}>
+                          {receiverMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertTriangle size={16} className="text-red-600 shrink-0" />}
+                          <span>{receiverMsg.text}</span>
+                        </div>
+                      )}
+
+                      {/* View or Edit Form */}
+                      {showEditReceiver ? (
+                        <form onSubmit={(e) => handleUpdateReceiverAddress(e, false)} className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Legal Full Name *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={receiverForm.receiver_name}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_name: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="Recipient full legal name"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Contact Phone
+                              </label>
+                              <input
+                                type="text"
+                                value={receiverForm.receiver_phone}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_phone: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="+1 555 123 4567"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Consignee Email
+                              </label>
+                              <input
+                                type="email"
+                                value={receiverForm.receiver_email}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_email: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="consignee@example.com"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Destination Country *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={receiverForm.receiver_country}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_country: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="e.g. United States"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                              Delivery Street Address *
+                            </label>
+                            <textarea
+                              required
+                              rows={2}
+                              value={receiverForm.receiver_address}
+                              onChange={e => setReceiverForm(prev => ({ ...prev, receiver_address: e.target.value }))}
+                              className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                              placeholder="Building / Suite / Apt, Street Name"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                City *
+                              </label>
+                              <input
+                                required
+                                type="text"
+                                value={receiverForm.receiver_city}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_city: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="City"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                State / Province
+                              </label>
+                              <input
+                                type="text"
+                                value={receiverForm.receiver_state}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_state: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="State / Region"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">
+                                Postal / ZIP Code
+                              </label>
+                              <input
+                                type="text"
+                                value={receiverForm.receiver_pincode}
+                                onChange={e => setReceiverForm(prev => ({ ...prev, receiver_pincode: e.target.value }))}
+                                className="w-full border-2 border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] outline-none transition-all"
+                                placeholder="ZIP / Postal Code"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2.5 pt-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setShowEditReceiver(false)}
+                              disabled={updatingReceiver}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-secondary)] bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:hover:bg-white/10 transition-all cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={updatingReceiver}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingReceiver ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Saving...
+                                </>
+                              ) : (
+                                <>
+                                  <Check size={13} strokeWidth={3} /> Save Address
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleUpdateReceiverAddress(e, true)}
+                              disabled={updatingReceiver}
+                              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                            >
+                              {updatingReceiver ? (
+                                <>
+                                  <Loader2 size={13} className="animate-spin" /> Locking...
+                                </>
+                              ) : (
+                                <>
+                                  <Lock size={13} /> Save & Lock Address
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="space-y-3 text-sm">
+                          <div>
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Legal Full Name</span>
+                            <span className="text-base font-bold text-[var(--text-primary)]">{s.receiver_name || '—'}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Contact Phone</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.receiver_phone || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Consignee Email</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm truncate block">{s.receiver_email || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="pt-1">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Delivery Street Address</span>
+                            <span className="font-bold text-[var(--text-primary)] text-sm leading-relaxed block">{s.receiver_address || '—'}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">City</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.receiver_city || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">State / Province</span>
+                              <span className="font-bold text-[var(--text-primary)] text-sm">{s.receiver_state || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Postal / ZIP</span>
+                              <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{s.receiver_pincode || '—'}</span>
+                            </div>
+                          </div>
+                          <div className="pt-1">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Destination Country</span>
+                            <span className="font-black text-[var(--brand-hover)] text-base">{s.receiver_country}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {!showEditReceiver && (
+                        <div className="bg-[var(--brand-light)] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
+                          <ShieldCheck size={18} className="text-[var(--brand-primary)] shrink-0" />
+                          <span className="font-bold">Customs Manifest Ready for {s.receiver_country} clearance</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
               </div>
 
               {/* Status Action Bar */}
-              <div className="bg-[#F9FBF9] border border-slate-200 rounded-2xl p-5 space-y-3">
+              <div className="bg-[var(--brand-light)] border border-[var(--border-soft)] rounded-2xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-slate-700 uppercase tracking-wider">Current Status:</span>
+                    <span className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider">Current Status:</span>
                     <span className={`px-3.5 py-1 rounded-full text-xs font-black uppercase border ${getStatusBadgeColor(currentShipment?.status || shipment.status)}`}>
                       {(currentShipment?.status || shipment.status).replace(/_/g, ' ')}
                     </span>
                   </div>
 
+                  {/* Clone / Rebook button — always visible */}
+                  <div className="flex items-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={handleCloneShipment}
+                      disabled={cloning}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Copy size={13} />
+                      {cloning ? 'Cloning…' : 'Clone / Rebook'}
+                    </button>
+                    {cloneMsg && (
+                      <span className={`text-xs font-semibold ${cloneMsg.type === 'success' ? 'text-emerald-600' : 'text-red-600'}`}>
+                        {cloneMsg.text}
+                      </span>
+                    )}
+                  </div>
+
                   {/* If terminal state */}
                   {['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) ? (
-                    <span className="text-xs font-bold text-gray-400 italic">
+                    <span className="text-xs font-bold text-gray-400 dark:text-slate-500 italic">
                       Completed terminal lifecycle state — no further transitions available.
                     </span>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Next Step:</span>
-                      <select
-                        value={statusVal}
-                        onChange={e => setStatusVal(e.target.value)}
-                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-                      >
-                        <option value={currentShipment?.status || shipment.status}>
-                          -- Select Next Transition --
-                        </option>
-                        <optgroup label="── Sequential Forward Lifecycle ──">
-                          {[
-                            'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 
-                            'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 
-                            'customs_cleared', 'out_for_delivery', 'delivered'
-                          ]
-                            .filter(st => {
-                              const cur = currentShipment?.status || shipment.status;
-                              const allowed = (VALID_TRANSITION_MAP[cur] || []);
-                              return allowed.includes(st);
-                            })
-                            .map(st => (
-                              <option key={st} value={st}>
-                                ➔ {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
-                              </option>
-                            ))}
-                        </optgroup>
-                        <optgroup label="── Exceptions & Holds ──">
-                          {['on_hold', 'ndr', 'return_to_origin', 'cancelled']
-                            .filter(st => {
-                              const cur = currentShipment?.status || shipment.status;
-                              const allowed = (VALID_TRANSITION_MAP[cur] || []);
-                              return allowed.includes(st) && st !== cur;
-                            })
-                            .map(st => (
-                              <option key={st} value={st}>
-                                {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
-                              </option>
-                            ))}
-                        </optgroup>
-                      </select>
-                      {statusVal !== (currentShipment?.status || shipment.status) && (
-                        <button
-                          onClick={handleUpdateStatus}
-                          disabled={updatingStatus}
-                          className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-sm"
-                        >
-                          {updatingStatus ? 'Updating…' : `Confirm Transition ➔ ${(STATUS_LABELS[statusVal] || statusVal).replace(/^\d+\.\s*/, '')}`}
-                        </button>
+                    <div className="w-full space-y-3">
+                      {/* Advancement Prerequisites Lock Banner */}
+                      {(isAddressPending || isKycPending || isPaymentPending) && (
+                        <div className="w-full rounded-xl border border-amber-300 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-950/30 p-3 space-y-2 animate-in fade-in">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+                              <span className="text-xs font-black text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                                Stage Advancement Gated
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                              Prerequisites must be resolved before advancing to next step:
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isAddressPending && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                                <MapPin size={12} /> Address Pending
+                              </span>
+                            )}
+                            {isKycPending && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                <ShieldCheck size={12} /> KYC Verification Pending
+                              </span>
+                            )}
+                            {isPaymentPending && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                <CreditCard size={12} /> Payment Pending (₹{((currentShipment || shipment)?.total_price || 0).toLocaleString('en-IN')})
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       )}
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">Next Step:</span>
+                        <select
+                          value={statusVal}
+                          onChange={e => {
+                            if (e.target.value === 'cancelled') {
+                              setPendingCancelConfirm(true);
+                              return;
+                            }
+                            handleUpdateStatus(e.target.value);
+                          }}
+                          disabled={updatingStatus}
+                          className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] disabled:opacity-50"
+                        >
+                          <option value={currentShipment?.status || shipment.status}>
+                            -- Select Next Transition --
+                          </option>
+                          <optgroup label="── Sequential Forward Lifecycle ──">
+                            {[
+                              'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 
+                              'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 
+                              'customs_cleared', 'out_for_delivery', 'delivered'
+                            ]
+                              .filter(st => {
+                                const cur = currentShipment?.status || shipment.status;
+                                const allowed = (VALID_TRANSITION_MAP[cur] || []);
+                                return allowed.includes(st);
+                              })
+                              .map(st => {
+                                const blocker = getAdvancementError(st);
+                                return (
+                                  <option key={st} value={st} disabled={Boolean(blocker)} className={Boolean(blocker) ? 'text-gray-400 dark:text-slate-500' : ''}>
+                                    {Boolean(blocker) ? '🔒 ' : '➔ '}
+                                    {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
+                                    {Boolean(blocker) ? ' (Gated)' : ''}
+                                  </option>
+                                );
+                              })}
+                          </optgroup>
+                          <optgroup label="── Exceptions & Holds ──">
+                            {['on_hold', 'ndr', 'return_to_origin', 'cancelled']
+                              .filter(st => {
+                                const cur = currentShipment?.status || shipment.status;
+                                const allowed = (VALID_TRANSITION_MAP[cur] || []);
+                                return allowed.includes(st) && st !== cur;
+                              })
+                              .map(st => (
+                                <option key={st} value={st}>
+                                  {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
+                                </option>
+                              ))}
+                          </optgroup>
+                        </select>
+                        {updatingStatus && <span className="text-xs font-bold text-gray-500 dark:text-slate-400 flex items-center gap-1.5"><RefreshCw size={13} className="animate-spin" /> Updating…</span>}
+                      </div>
                     </div>
                   )}
                 </div>
 
                 {statusMsg && (
-                  <p className={`text-xs font-bold ${statusMsg.includes('Failed') || statusMsg.includes('Invalid') ? 'text-red-600' : 'text-emerald-700'}`}>
-                    {statusMsg}
+                  <p className={`text-xs font-bold ${statusMsg.type === 'error' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                    {statusMsg.text}
                   </p>
+                )}
+
+                {/* Cancel confirmation panel */}
+                {pendingCancelConfirm && (
+                  <div className="border border-red-300 bg-red-50 dark:bg-red-500/15 rounded-xl p-4 space-y-3 animate-in slide-in-from-top-2 duration-150">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle size={18} className="text-red-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-black text-red-800">Cancel this shipment?</p>
+                        <p className="text-xs text-red-600 mt-0.5">This action is irreversible. The customer will receive a cancellation email with a link to contact support.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => { setPendingCancelConfirm(false); handleUpdateStatus('cancelled'); }}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-black rounded-xl transition-all cursor-pointer shadow-sm"
+                      >
+                        Yes, Cancel Shipment
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingCancelConfirm(false)}
+                        className="px-4 py-2 border border-gray-300 dark:border-white/15 bg-white hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                      >
+                        Go Back
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Payment reminder buttons (shown when payment is not yet collected) */}
+                {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) &&
+                  shipment.payment_status && shipment.payment_status !== 'paid' && (
+                  <div className="border-t border-amber-200 pt-3 flex flex-wrap items-center gap-2.5">
+                    <span className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
+                      <AlertTriangle size={13} className="shrink-0" />
+                      Payment pending — remind customer:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSendEmailReminder}
+                      disabled={sendingEmailReminder}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                    >
+                      <Mail size={13} className={sendingEmailReminder ? 'animate-pulse' : ''} />
+                      {sendingEmailReminder ? 'Sending…' : 'Remind via Email'}
+                    </button>
+                    <a
+                      href={`tel:${shipment.sender_phone || shipment.customer_phone || ''}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-400 text-amber-700 hover:bg-amber-50 dark:bg-amber-500/15 text-xs font-bold transition-all cursor-pointer"
+                    >
+                      <Phone size={13} />
+                      Remind via Phone
+                    </a>
+                  </div>
                 )}
               </div>
 
@@ -1332,57 +2364,57 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               
               {/* Weight Comparison Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-5 shadow-xs">
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-widest block">Actual Weight</span>
-                  <p className="text-3xl font-black text-[#0a0d16] mt-1">{shipment.actual_weight} <span className="text-sm font-bold text-slate-500">KG</span></p>
+                <div className="premium-bezel p-5">
+                  <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest block">Actual Weight</span>
+                  <p className="text-3xl font-black text-[var(--text-primary)] mt-1">{shipment.actual_weight} <span className="text-sm font-bold text-[var(--text-muted)]">KG</span></p>
                 </div>
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-5 shadow-xs">
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-widest block">Volumetric Weight</span>
-                  <p className="text-3xl font-black text-[#0a0d16] mt-1">{shipment.volumetric_weight != null ? shipment.volumetric_weight : '—'} <span className="text-sm font-bold text-slate-500">KG</span></p>
+                <div className="premium-bezel p-5">
+                  <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest block">Volumetric Weight</span>
+                  <p className="text-3xl font-black text-[var(--text-primary)] mt-1">{shipment.volumetric_weight != null ? shipment.volumetric_weight : '—'} <span className="text-sm font-bold text-[var(--text-muted)]">KG</span></p>
                 </div>
                 <div className="bg-[var(--brand-light)] border-2 border-[var(--brand-muted)] rounded-2xl p-5 shadow-xs">
                   <span className="text-xs font-bold text-[var(--brand-hover)] uppercase tracking-widest block">Billed Chargeable Weight</span>
                   <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.chargeable_weight != null ? shipment.chargeable_weight : shipment.actual_weight} <span className="text-sm font-bold text-[var(--brand-hover)]">KG</span></p>
                 </div>
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-5 shadow-xs">
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-widest block">Verified Scale Weight</span>
+                <div className="premium-bezel p-5">
+                  <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest block">Verified Scale Weight</span>
                   <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.verified_scale_weight != null ? `${shipment.verified_scale_weight} KG` : 'Pending Scale'}</p>
                 </div>
               </div>
 
               {/* Package Specifications */}
-              <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-                <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
+              <div className="premium-bezel p-6 shadow-xs space-y-4">
+                <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
                   <Box size={18} className="text-[var(--brand-primary)]" /> Cargo Description & Dimensions
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
                   <div>
-                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Category</span>
-                    <span className="font-bold text-[#0a0d16] text-sm sm:text-base">{shipment.category || 'General Cargo'}</span>
+                    <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Category</span>
+                    <span className="font-bold text-[var(--text-primary)] text-sm sm:text-base">{shipment.category || 'General Cargo'}</span>
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Declared Customs Value</span>
-                    <span className="font-bold text-[#0a0d16] text-sm sm:text-base">{shipment.declared_value ? `₹${shipment.declared_value.toLocaleString('en-IN')}` : 'Not Specified'}</span>
+                    <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Declared Customs Value</span>
+                    <span className="font-bold text-[var(--text-primary)] text-sm sm:text-base">{shipment.declared_value ? `₹${shipment.declared_value.toLocaleString('en-IN')}` : 'Not Specified'}</span>
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Dimensions (L × W × H)</span>
-                    <span className="font-bold text-[#0a0d16] text-sm sm:text-base">
+                    <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Dimensions (L × W × H)</span>
+                    <span className="font-bold text-[var(--text-primary)] text-sm sm:text-base">
                       {shipment.length && shipment.width && shipment.height ? `${shipment.length} × ${shipment.width} × ${shipment.height} cm` : 'Standard Box'}
                     </span>
                   </div>
                 </div>
 
                 <div className="pt-2">
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Item Description</span>
-                  <p className="text-sm font-semibold text-[#0a0d16] bg-[#F9FBF9] p-4 rounded-xl border border-slate-200 mt-1">
+                  <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Item Description</span>
+                  <p className="text-sm font-semibold text-[var(--text-primary)] bg-[var(--brand-light)] p-4 rounded-xl border border-[var(--border-soft)] mt-1">
                     {shipment.item_description || 'General commercial/personal parcel goods.'}
                   </p>
                 </div>
 
                 {shipment.special_instructions && (
                   <div className="pt-1">
-                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Special Instructions</span>
+                    <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Special Instructions</span>
                     <p className="text-sm font-semibold text-[var(--brand-hover)] bg-[var(--brand-light)] p-3.5 rounded-xl border border-[var(--brand-hover)] mt-1">
                       {shipment.special_instructions}
                     </p>
@@ -1392,19 +2424,19 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {/* Warehouse Verification Photos if available */}
               {(shipment.scale_photo_url || shipment.package_photo_url) && (
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-3">
-                  <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider">Warehouse Verification Photos</h4>
+                <div className="premium-bezel p-6 shadow-xs space-y-3">
+                  <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">Warehouse Verification Photos</h4>
                   <div className="grid grid-cols-2 gap-4">
                     {shipment.scale_photo_url && (
                       <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Scale Weight Display</span>
-                        <img src={shipment.scale_photo_url} alt="Scale Photo" className="w-full h-44 object-cover rounded-xl border border-slate-200" />
+                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">Scale Weight Display</span>
+                        <img src={shipment.scale_photo_url} alt="Scale Photo" className="w-full h-44 object-cover rounded-xl border border-[var(--border-soft)]" />
                       </div>
                     )}
                     {shipment.package_photo_url && (
                       <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Package Visual</span>
-                        <img src={shipment.package_photo_url} alt="Package Photo" className="w-full h-44 object-cover rounded-xl border border-slate-200" />
+                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1.5">Package Visual</span>
+                        <img src={shipment.package_photo_url} alt="Package Photo" className="w-full h-44 object-cover rounded-xl border border-[var(--border-soft)]" />
                       </div>
                     )}
                   </div>
@@ -1421,21 +2453,21 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Price Breakdown */}
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-                  <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
+                <div className="premium-bezel p-6 shadow-xs space-y-4">
+                  <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
                     <DollarSign size={18} className="text-[var(--brand-primary)]" /> Tariff & Surcharge Breakdown
                   </h4>
 
                   <div className="space-y-3.5 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-slate-600 font-medium">Base Freight Tariff</span>
-                      <span className="font-bold text-[#0a0d16]">₹{(shipment.base_price || ((shipment.total_price || 0) / 1.18)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <span className="text-[var(--text-secondary)] font-medium">Base Freight Tariff</span>
+                      <span className="font-bold text-[var(--text-primary)]">₹{(shipment.base_price || ((shipment.total_price || 0) / 1.18)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
 
                     {shipment.fuel_surcharge != null && shipment.fuel_surcharge > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-slate-600 font-medium">Fuel Surcharge</span>
-                        <span className="font-bold text-[#0a0d16]">+₹{shipment.fuel_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="text-[var(--text-secondary)] font-medium">Fuel Surcharge</span>
+                        <span className="font-bold text-[var(--text-primary)]">+₹{shipment.fuel_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
@@ -1462,8 +2494,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                     {shipment.gst != null && (
                       <div className="flex justify-between">
-                        <span className="text-slate-600 font-medium">GST (18% Mandatory)</span>
-                        <span className="font-bold text-[#0a0d16]">₹{shipment.gst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="text-[var(--text-secondary)] font-medium">GST (18% Mandatory)</span>
+                        <span className="font-bold text-[var(--text-primary)]">₹{shipment.gst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
@@ -1481,7 +2513,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       </div>
                     )}
 
-                    <div className="flex justify-between text-lg font-black border-t-2 border-slate-200 pt-3 text-[#0a0d16]">
+                    <div className="flex justify-between text-lg font-black border-t-2 border-[var(--border-soft)] pt-3 text-[var(--text-primary)]">
                       <span>TOTAL INVOICED</span>
                       <span className="text-[var(--brand-hover)]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
@@ -1489,39 +2521,39 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
 
                 {/* Payment & Audit Info */}
-                <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-                  <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
+                <div className="premium-bezel p-6 shadow-xs space-y-4">
+                  <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
                     <CreditCard size={18} className="text-[var(--brand-primary)]" /> Payment Gateway Records
                   </h4>
 
                   <div className="space-y-3.5 text-sm">
                     <div>
-                      <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Payment Method</span>
-                      <span className="font-bold text-[#0a0d16] uppercase text-sm sm:text-base">{shipment.payment_mode ? shipment.payment_mode.replace(/_/g, ' ') : 'PREPAID ONLINE'}</span>
+                      <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Payment Method</span>
+                      <span className="font-bold text-[var(--text-primary)] uppercase text-sm sm:text-base">{shipment.payment_mode ? shipment.payment_mode.replace(/_/g, ' ') : 'PREPAID ONLINE'}</span>
                     </div>
                     <div>
-                      <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Payment Status</span>
+                      <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Payment Status</span>
                       <span className={`inline-block mt-0.5 px-3 py-1 rounded-full font-black text-xs uppercase tracking-wider ${
-                        shipment.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-amber-100 text-amber-900 border border-amber-300'
+                        shipment.payment_status === 'paid' ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-900 border border-emerald-300' : 'bg-amber-100 dark:bg-amber-500/15 text-amber-900 border border-amber-300'
                       }`}>
                         {shipment.payment_status || 'PENDING'}
                       </span>
                     </div>
                     {shipment.payment_id && (
                       <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Gateway Payment ID</span>
-                        <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.payment_id}</span>
+                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Gateway Payment ID</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.payment_id}</span>
                       </div>
                     )}
                     {shipment.payment_reference && (
                       <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Transaction Reference</span>
-                        <span className="font-mono font-bold text-[#0a0d16] text-sm">{shipment.payment_reference}</span>
+                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Transaction Reference</span>
+                        <span className="font-mono font-bold text-[var(--text-primary)] text-sm">{shipment.payment_reference}</span>
                       </div>
                     )}
                     {shipment.invoice_number && (
                       <div>
-                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Invoice Number</span>
+                        <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">Invoice Number</span>
                         <span className="font-mono font-bold text-[var(--brand-hover)] text-sm">{shipment.invoice_number}</span>
                       </div>
                     )}
@@ -1538,8 +2570,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             <div className="space-y-6 animate-in fade-in duration-200">
               
               {/* 7-Step Delivery Milestone Timeline Bar */}
-              <div className="bg-[#F9FBF9] border border-[var(--brand-muted)] rounded-2xl p-5 sm:p-6">
-                <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider mb-4 flex items-center justify-between">
+              <div className="bg-[var(--brand-light)] border border-[var(--brand-muted)] rounded-2xl p-5 sm:p-6">
+                <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider mb-4 flex items-center justify-between">
                   <span>Delivery Milestone Timeline</span>
                   <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light)] px-3 py-1 rounded-full border border-[var(--brand-muted)]">
                     Current: {shipment.status.replace(/_/g, ' ').toUpperCase()}
@@ -1557,15 +2589,15 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           isCur
                             ? 'border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-2 ring-[var(--brand-primary)]/40 shadow-xs'
                             : isDone
-                            ? 'border-emerald-200 bg-emerald-50/70 text-slate-800 font-semibold'
-                            : 'border-slate-200 bg-white text-slate-400 font-normal opacity-60'
+                            ? 'border-emerald-200 bg-emerald-50/70 dark:bg-emerald-500/20 text-[var(--text-primary)] font-semibold'
+                            : 'border-[var(--border-soft)] bg-[var(--bg-card)] text-[var(--text-muted)] font-normal opacity-60'
                         }`}
                       >
                         <div className="flex justify-center mb-1.5">
                           {isDone ? (
                             <CheckCircle2 size={16} className="text-[var(--brand-primary)]" />
                           ) : (
-                            <div className={`w-4 h-4 rounded-full border-2 ${isCur ? 'border-[var(--brand-primary)] bg-white ring-2 ring-[var(--brand-primary)]/30' : 'border-slate-300'}`} />
+                            <div className={`w-4 h-4 rounded-full border-2 ${isCur ? 'border-[var(--brand-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--brand-primary)]/30' : 'border-[var(--border-strong)]'}`} />
                           )}
                         </div>
                         <p className="text-xs leading-tight font-medium">{st.label}</p>
@@ -1575,38 +2607,135 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
               </div>
               
-              <div className="flex items-center justify-between flex-wrap gap-3 bg-[#F9FBF9] p-4 rounded-2xl border border-slate-200">
-                <div className="flex items-center gap-2">
-                  <Truck size={20} className="text-[var(--brand-primary)]" />
-                  <span className="text-sm font-bold text-[#0a0d16]">Carrier AWB: <b className="font-mono text-[var(--brand-hover)]">{shipment.carrier_awb || shipment.awb_number || 'Pending Ingestion'}</b></span>
-                </div>
-                <button
-                  onClick={() => setShowAddEvent(v => !v)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-sm font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  <Plus size={15} /> {showAddEvent ? 'Close Form' : 'Add Tracking Milestone'}
-                </button>
-              </div>
+              {/* 3PL Carrier Operations Card — hidden for terminal states */}
+              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl p-4 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-700 dark:text-indigo-400">
+                      <Truck size={17} />
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                        3PL Vendor Carrier & Gateway Tracking
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-xs font-bold text-[var(--text-primary)]">
+                          {shipment.courier_name || 'Linehaul Partner'}:
+                        </span>
+                        {shipment.carrier_awb ? (
+                          <div className="flex items-center gap-1.5 font-mono font-black text-indigo-700 dark:text-indigo-300 text-sm">
+                            <span>{shipment.carrier_awb}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(shipment.carrier_awb);
+                                alert('Carrier AWB copied to clipboard');
+                              }}
+                              className="text-[var(--text-muted)] hover:text-indigo-600 p-0.5 rounded cursor-pointer"
+                              title="Copy carrier tracking AWB"
+                            >
+                              <Tag size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                            Pending 3PL Booking
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-              {eventMsg && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {shipment.carrier_awb ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleDownload3plLabel}
+                          disabled={downloadingCarrierLabel}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          <Download size={13} className={downloadingCarrierLabel ? 'animate-bounce' : ''} />
+                          <span>{downloadingCarrierLabel ? 'Fetching Label…' : '3PL Label'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSyncCarrierTracking}
+                          disabled={syncingTracking}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-default)] hover:bg-[var(--bg-surface)] text-[var(--text-primary)] text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw size={13} className={syncingTracking ? 'animate-spin' : ''} />
+                          <span>Sync Gateways</span>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <select
+                          value={selectedCarrier}
+                          onChange={(e) => setSelectedCarrier(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="atlantic">Atlantic Courier (Economy Express API)</option>
+                          <option value="dhl">DHL Express (Worldwide Air)</option>
+                          <option value="fedex">FedEx International Priority</option>
+                          <option value="ups">UPS Worldwide Express</option>
+                          <option value="aramex">Aramex Middle East Direct</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleBook3plCarrier}
+                          disabled={bookingCarrier}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          <Plane size={13} className={bookingCarrier ? 'animate-pulse' : ''} />
+                          <span>{bookingCarrier ? 'Booking Consignment…' : 'Book with Carrier'}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      onClick={() => setShowAddEvent(v => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+                    >
+                      <Plus size={14} /> {showAddEvent ? 'Close Form' : 'Add Milestone'}
+                    </button>
+                  </div>
+                </div>
+
+                {carrierActionMsg && (
+                  <div className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 ${
+                    carrierActionMsg.type === 'success' ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20' : 'bg-red-500/10 text-red-800 dark:text-red-300 border border-red-500/20'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={14} className="shrink-0" />
+                      <span>{carrierActionMsg.text}</span>
+                    </div>
+                    <button onClick={() => setCarrierActionMsg(null)} className="p-0.5 hover:opacity-70 cursor-pointer">
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>}
+
+              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && eventMsg && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold ${
-                  eventMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+                  eventMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200' : 'bg-red-50 dark:bg-red-500/15 text-red-800 border border-red-200'
                 }`}>
                   {eventMsg.text}
                 </div>
               )}
 
               {/* Add Tracking Form */}
-              {showAddEvent && (
-                <form onSubmit={handleCreateEvent} className="bg-white border-2 border-[var(--brand-primary)]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
-                  <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">New Milestone Entry</h4>
+              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && showAddEvent && (
+                <form onSubmit={handleCreateEvent} className="bg-[var(--bg-card)] border-2 border-[var(--brand-primary)]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
+                  <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">New Milestone Entry</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Checkpoint Status *</label>
+                      <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Checkpoint Status *</label>
                       <select
                         value={eventStatus}
                         onChange={e => setEventStatus(e.target.value)}
-                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       >
                         {[
                           'booked', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 
@@ -1618,31 +2747,31 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Checkpoint Location</label>
+                      <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Checkpoint Location</label>
                       <input
                         type="text"
                         value={eventLocation}
                         onChange={e => setEventLocation(e.target.value)}
                         placeholder="e.g. Dubai Hub / London Heathrow"
-                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Milestone Description / Remarks</label>
+                    <label className="block text-[11px] font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Milestone Description / Remarks</label>
                     <input
                       type="text"
                       value={eventDesc}
                       onChange={e => setEventDesc(e.target.value)}
                       placeholder="e.g. Customs clearance completed successfully. Package handed to local driver."
-                      className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                      className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setShowAddEvent(false)}
-                      className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-bold hover:bg-gray-50 cursor-pointer"
+                      className="px-4 py-2 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 rounded-xl text-xs font-bold hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1659,7 +2788,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {/* Timeline Items */}
               {(!shipment.tracking_events || shipment.tracking_events.length === 0) ? (
-                <div className="p-10 text-center bg-gray-50 rounded-2xl border border-gray-200 text-xs text-gray-500 font-medium">
+                <div className="p-10 text-center bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 text-xs text-gray-500 dark:text-slate-400 font-medium">
                   No tracking milestones ingested yet. Click above to record the first event.
                 </div>
               ) : (
@@ -1667,24 +2796,74 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {shipment.tracking_events.map((ev: any, idx: number) => (
                     <div key={ev.id || idx} className="relative group">
                       <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[var(--brand-primary)] ring-4 ring-[var(--brand-light)]" />
-                      <div className="premium-bezel p-4">
-                        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                          <span className="font-extrabold text-xs text-gray-900 uppercase">
-                            {ev.status.replace(/_/g, ' ')}
-                          </span>
-                          <span className="text-[11px] text-gray-400 font-medium">
-                            {formatDateTime(ev.timestamp, 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
-                          </span>
-                        </div>
-                        {ev.location && (
-                          <p className="text-xs font-bold text-[var(--brand-primary)] flex items-center gap-1">
-                            <MapPin size={12} /> {ev.location}
-                          </p>
-                        )}
-                        {ev.description && (
-                          <p className="text-xs text-gray-600 mt-1 font-medium leading-relaxed">
-                            {ev.description}
-                          </p>
+                      <div className="premium-bezel p-4 relative group transition-all">
+                        {editingTrackingId === ev.id ? (
+                          <form onSubmit={(e) => handleUpdateTracking(e, ev.id)} className="space-y-3">
+                            <div className="grid grid-cols-2 gap-2">
+                              <select 
+                                value={editTrackForm.status} 
+                                onChange={e => setEditTrackForm({...editTrackForm, status: e.target.value})}
+                                className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
+                              >
+                                {['booked', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 'customs_cleared', 'out_for_delivery', 'delivered', 'ndr', 'on_hold'].map(st => (
+                                  <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
+                                ))}
+                              </select>
+                              <input 
+                                type="datetime-local" 
+                                value={editTrackForm.timestamp} 
+                                onChange={e => setEditTrackForm({...editTrackForm, timestamp: e.target.value})}
+                                className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
+                              />
+                            </div>
+                            <input 
+                              type="text" 
+                              placeholder="Location" 
+                              value={editTrackForm.location} 
+                              onChange={e => setEditTrackForm({...editTrackForm, location: e.target.value})}
+                              className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs"
+                            />
+                            <textarea 
+                              placeholder="Description" 
+                              value={editTrackForm.description} 
+                              onChange={e => setEditTrackForm({...editTrackForm, description: e.target.value})}
+                              className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs resize-none"
+                              rows={2}
+                            />
+                            <div className="flex gap-2 justify-end">
+                              <button type="button" onClick={() => setEditingTrackingId(null)} className="px-2 py-1 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 rounded text-xs">Cancel</button>
+                              <button type="submit" className="px-2 py-1 bg-[var(--brand-primary)] text-white rounded text-xs font-bold">Save</button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                              <button onClick={() => startEditTracking(ev)} className="p-1.5 bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 hover:bg-gray-200 rounded-md text-gray-600 dark:text-slate-400" title="Edit">
+                                <Edit2 size={13} />
+                              </button>
+                              <button onClick={() => handleDeleteTracking(ev.id)} disabled={isDeletingTracking === ev.id} className="p-1.5 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:bg-red-500/15 rounded-md text-red-600 disabled:opacity-50" title="Delete">
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                            <div className="flex items-center justify-between flex-wrap gap-2 mb-1 pr-16">
+                              <span className="font-extrabold text-xs text-gray-900 dark:text-white uppercase">
+                                {ev.status.replace(/_/g, ' ')}
+                              </span>
+                              <span className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">
+                                {formatDateTime(ev.timestamp, 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                              </span>
+                            </div>
+                            {ev.location && (
+                              <p className="text-xs font-bold text-[var(--brand-primary)] flex items-center gap-1">
+                                <MapPin size={12} /> {ev.location}
+                              </p>
+                            )}
+                            {ev.description && (
+                              <p className="text-xs text-gray-600 dark:text-slate-400 mt-1 font-medium leading-relaxed">
+                                {ev.description}
+                              </p>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
@@ -1702,10 +2881,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               {invoiceToast && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center justify-between shadow-sm ${
                   invoiceToast.type === 'success' 
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200' 
                     : invoiceToast.type === 'error'
-                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                    : 'bg-blue-50 text-blue-800 border border-blue-200'
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border border-rose-200'
+                    : 'bg-blue-50 dark:bg-blue-500/15 text-blue-800 border border-blue-200'
                 }`}>
                   <div className="flex items-center gap-2">
                     {invoiceToast.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600" />}
@@ -1713,18 +2892,18 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     {invoiceToast.type === 'info' && <Clock size={16} className="text-blue-600" />}
                     <span>{invoiceToast.text}</span>
                   </div>
-                  <button onClick={() => setInvoiceToast(null)} className="text-gray-400 hover:text-gray-700"><X size={14} /></button>
+                  <button onClick={() => setInvoiceToast(null)} className="text-gray-400 hover:text-gray-700 dark:text-slate-300"><X size={14} /></button>
                 </div>
               )}
 
               {loadingInvoice && !invoice ? (
-                <div className="p-12 text-center text-gray-400 flex flex-col items-center gap-3">
+                <div className="p-12 text-center text-gray-400 dark:text-slate-500 flex flex-col items-center gap-3">
                   <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={28} />
                   <span className="text-xs font-semibold">Loading performa invoice details...</span>
                 </div>
               ) : !invoice ? (
-                <div className="p-8 bg-gray-50 border border-gray-200 rounded-2xl text-center space-y-3">
-                  <p className="text-xs text-gray-500 font-medium">Unable to load performa invoice record.</p>
+                <div className="p-8 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-center space-y-3">
+                  <p className="text-xs text-gray-500 dark:text-slate-400 font-medium">Unable to load performa invoice record.</p>
                   <button onClick={fetchInvoiceData} className="btn-primary text-xs">
                     <RefreshCw size={14} /> Retry
                   </button>
@@ -1732,21 +2911,21 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               ) : (
                 <div className="space-y-6">
                   {/* Performa Control Banner */}
-                  <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+                  <div className="premium-bezel p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-base font-black text-gray-900">Performa Invoice</span>
+                        <span className="text-base font-black text-gray-900 dark:text-white">Performa Invoice</span>
                         <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">#{invoice.invoice_number}</span>
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           invoice.status === 'confirmed' 
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-300' 
+                            : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 border border-amber-300'
                         }`}>
                           {invoice.status === 'confirmed' ? <Lock size={12} /> : <Clock size={12} />}
                           {invoice.status === 'confirmed' ? 'Confirmed & Locked' : 'Draft — Needs Review'}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-gray-500 dark:text-slate-400">
                         Customs Declaration & Itemized Valuation for Air Express Export
                       </p>
                     </div>
@@ -1754,10 +2933,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {/* Autosave Pill */}
                       {invoice.status === 'draft' && (
-                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium text-gray-600">
+                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-lg text-xs font-medium text-gray-600 dark:text-slate-400">
                           {invoiceSaveStatus === 'saved' && <><Check size={13} className="text-emerald-600" /> <span>Saved</span></>}
                           {invoiceSaveStatus === 'saving' && <><RefreshCw size={13} className="text-amber-600 animate-spin" /> <span className="text-amber-700">Saving...</span></>}
-                          {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600">Unsaved</span></>}
+                          {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600 dark:text-slate-400">Unsaved</span></>}
                           {invoiceSaveStatus === 'error' && <><AlertTriangle size={13} className="text-rose-600" /> <span className="text-rose-700">Save Error</span></>}
                         </div>
                       )}
@@ -1768,7 +2947,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           type="button"
                           onClick={handleReopenInvoice}
                           disabled={reopeningInvoice}
-                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           {reopeningInvoice ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
                           Reopen for Edit
@@ -1792,13 +2971,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <button
                         type="button"
                         onClick={handleDownloadProforma}
-                        disabled={invoice.status === 'draft' || downloadingProforma}
+                        disabled={downloadingProforma}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
                           invoice.status === 'confirmed'
-                            ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
-                            : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed opacity-50'
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                            : 'bg-[var(--bg-card)] text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/15 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 shadow-xs'
                         }`}
-                        title={invoice.status === 'draft' ? 'Confirm invoice to enable PDF download' : 'Download official Proforma Invoice PDF'}
+                        title={invoice.status === 'draft' ? 'Download Draft PDF' : 'Download official Proforma Invoice PDF'}
                       >
                         {downloadingProforma ? <RefreshCw size={13} className="animate-spin" /> : <Printer size={13} />}
                         Download PDF
@@ -1809,7 +2988,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         href={`/invoices/${shipment.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-xl border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-50 text-xs flex items-center gap-1"
+                        className="p-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-gray-600 dark:text-slate-400 hover:text-gray-900 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-xs flex items-center gap-1"
                         title="Open in dedicated fullpage editor"
                       >
                         <ExternalLink size={14} />
@@ -1819,7 +2998,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   {/* Validation errors banner */}
                   {invoiceValidationErrors.length > 0 && (
-                    <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+                    <div className="p-4 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
                       <div className="font-bold flex items-center gap-1.5 text-rose-900">
                         <AlertTriangle size={15} /> Validation Required Before Confirmation:
                       </div>
@@ -1834,111 +3013,111 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {/* Shipper & Consignee Box */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {/* Shipper Box */}
-                    <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                    <div className="premium-bezel p-5 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-2">
                         <span className="text-xs font-extrabold text-[var(--brand-hover)] uppercase tracking-wider flex items-center gap-1.5">
                           <User size={14} /> Shipper / Exporter
                         </span>
-                        <span className="text-[10px] text-gray-400 font-bold">Origin (India)</span>
+                        <span className="text-[10px] text-gray-400 dark:text-slate-500 font-bold">Origin (India)</span>
                       </div>
 
                       <div className="space-y-2.5 text-xs">
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Shipper Name *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Shipper Name *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="font-bold text-gray-900">{invoice.shipper_name || '—'}</div>
+                            <div className="font-bold text-gray-900 dark:text-white">{invoice.shipper_name || '—'}</div>
                           ) : (
                             <input
                               type="text"
                               value={invoice.shipper_name || ''}
                               onChange={e => handleInvoiceFieldChange('shipper_name', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
                             />
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Street Address *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Street Address *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="text-gray-700 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
+                            <div className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
                           ) : (
                             <textarea
                               rows={2}
                               value={invoice.shipper_address || ''}
                               onChange={e => handleInvoiceFieldChange('shipper_address', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
                             />
                           )}
                         </div>
 
                         <div className="grid grid-cols-3 gap-2">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">City</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700">{invoice.shipper_city || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300">{invoice.shipper_city || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_city || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_city', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">State</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">State</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700">{invoice.shipper_state || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300">{invoice.shipper_state || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_state || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_state', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Pincode</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Pincode</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700 font-mono">{invoice.shipper_pincode || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300 font-mono">{invoice.shipper_pincode || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_pincode || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_pincode', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                               />
                             )}
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
+                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-white/10">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">PAN / Aadhaar</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">PAN / Aadhaar</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="font-mono text-gray-800">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
+                              <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_pan || invoice.shipper_aadhaar || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_pan', e.target.value)}
                                 placeholder="PAN/Aadhaar"
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">GSTIN / IEC</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">GSTIN / IEC</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="font-mono text-gray-800">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
+                              <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.shipper_gstin || invoice.shipper_iec || ''}
                                 onChange={e => handleInvoiceFieldChange('shipper_gstin', e.target.value)}
                                 placeholder="GSTIN/IEC"
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
                               />
                             )}
                           </div>
@@ -1947,96 +3126,96 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     </div>
 
                     {/* Consignee Box */}
-                    <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                    <div className="premium-bezel p-5 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-2">
                         <span className="text-xs font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
                           <Building2 size={14} /> Consignee / Receiver
                         </span>
-                        <span className="text-[10px] text-gray-400 font-bold">Dest: {invoice.destination_country || 'International'}</span>
+                        <span className="text-[10px] text-gray-400 dark:text-slate-500 font-bold">Dest: {invoice.destination_country || 'International'}</span>
                       </div>
 
                       <div className="space-y-2.5 text-xs">
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Consignee Name *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Consignee Name *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="font-bold text-gray-900">{invoice.consignee_name || '—'}</div>
+                            <div className="font-bold text-gray-900 dark:text-white">{invoice.consignee_name || '—'}</div>
                           ) : (
                             <input
                               type="text"
                               value={invoice.consignee_name || ''}
                               onChange={e => handleInvoiceFieldChange('consignee_name', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
                             />
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Delivery Address *</label>
+                          <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-0.5">Delivery Address *</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="text-gray-700 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
+                            <div className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
                           ) : (
                             <textarea
                               rows={2}
                               value={invoice.consignee_address || ''}
                               onChange={e => handleInvoiceFieldChange('consignee_address', e.target.value)}
-                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
                             />
                           )}
                         </div>
 
                         <div className="grid grid-cols-3 gap-2">
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">City</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700">{invoice.consignee_city || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300">{invoice.consignee_city || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.consignee_city || ''}
                                 onChange={e => handleInvoiceFieldChange('consignee_city', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Country</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Country</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-900 font-bold">{invoice.consignee_country || '—'}</div>
+                              <div className="text-gray-900 dark:text-white font-bold">{invoice.consignee_country || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.consignee_country || ''}
                                 onChange={e => handleInvoiceFieldChange('consignee_country', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-bold outline-none"
                               />
                             )}
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Postal Code</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Postal Code</label>
                             {invoice.status === 'confirmed' ? (
-                              <div className="text-gray-700 font-mono">{invoice.consignee_pincode || '—'}</div>
+                              <div className="text-gray-700 dark:text-slate-300 font-mono">{invoice.consignee_pincode || '—'}</div>
                             ) : (
                               <input
                                 type="text"
                                 value={invoice.consignee_pincode || ''}
                                 onChange={e => handleInvoiceFieldChange('consignee_pincode', e.target.value)}
-                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                                className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                               />
                             )}
                           </div>
                         </div>
 
-                        <div className="pt-1 border-t border-gray-100">
-                          <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Consignee Tax ID / VAT / Passport</label>
+                        <div className="pt-1 border-t border-gray-100 dark:border-white/10">
+                          <label className="block text-[10px] font-bold text-gray-500 dark:text-slate-400 mb-0.5">Consignee Tax ID / VAT / Passport</label>
                           {invoice.status === 'confirmed' ? (
-                            <div className="font-mono text-gray-800">{invoice.consignee_tax_id || '—'}</div>
+                            <div className="font-mono text-gray-800 dark:text-slate-200">{invoice.consignee_tax_id || '—'}</div>
                           ) : (
                             <input
                               type="text"
                               value={invoice.consignee_tax_id || ''}
                               onChange={e => handleInvoiceFieldChange('consignee_tax_id', e.target.value)}
                               placeholder="VAT/Tax ID"
-                              className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                              className="w-full border border-gray-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono outline-none"
                             />
                           )}
                         </div>
@@ -2047,23 +3226,23 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {/* Goods Items Table */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <h4 className="text-xs font-extrabold text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                         <Coins size={14} className="text-amber-600" /> Itemized Goods & Valuation
                       </h4>
                       {invoice.status === 'draft' && (
                         <button
                           type="button"
                           onClick={handleInvoiceAddItem}
-                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <Plus size={13} /> Add Item Row
                         </button>
                       )}
                     </div>
 
-                    <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white shadow-xs">
+                    <div className="overflow-x-auto border border-gray-200 dark:border-white/10 rounded-xl bg-[var(--bg-card)] shadow-xs">
                       <table className="w-full text-xs text-left">
-                        <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200">
+                        <thead className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-600 dark:text-slate-400 font-bold border-b border-gray-200 dark:border-white/10">
                           <tr>
                             <th className="p-2.5 w-10 text-center">#</th>
                             <th className="p-2.5 min-w-[200px]">Description</th>
@@ -2075,66 +3254,66 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             {invoice.status === 'draft' && <th className="p-2.5 w-10 text-center"></th>}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-gray-100 dark:divide-white/10">
                           {(invoice?.items_json || []).map((it, idx) => {
                             const itemQty = Number(it.quantity ?? (it as any).qty ?? 1);
                             const itemUnitVal = Number(it.unit_value ?? 0);
                             const lineTotal = itemQty * itemUnitVal;
                             return (
-                              <tr key={idx} className="hover:bg-gray-50/60">
-                                <td className="p-2.5 text-center text-gray-400 font-mono">{idx + 1}</td>
+                              <tr key={idx} className="hover:bg-gray-50/60 dark:bg-gray-500/15 dark:bg-white/5">
+                                <td className="p-2.5 text-center text-gray-400 dark:text-slate-500 font-mono">{idx + 1}</td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-semibold text-gray-800">{it.description}</span>
+                                    <span className="font-semibold text-gray-800 dark:text-slate-200">{it.description}</span>
                                   ) : (
                                     <input
                                       type="text"
                                       value={it.description || ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'description', e.target.value)}
-                                      className="w-full border border-gray-200 rounded px-2 py-1 text-xs outline-none"
+                                      className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-mono text-gray-700">{it.hsn_code || '—'}</span>
+                                    <span className="font-mono text-gray-700 dark:text-slate-300">{it.hsn_code || '—'}</span>
                                   ) : (
                                     <input
                                       type="text"
                                       value={it.hsn_code || ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'hsn_code', e.target.value)}
-                                      className="w-full border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                                      className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 font-mono text-xs outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5 text-center">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-mono font-bold text-gray-800">{itemQty}</span>
+                                    <span className="font-mono font-bold text-gray-800 dark:text-slate-200">{itemQty}</span>
                                   ) : (
                                     <input
                                       type="number"
                                       min="1"
                                       value={it.quantity ?? (it as any).qty ?? ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'quantity', Number(e.target.value))}
-                                      className="w-full text-center border border-gray-200 rounded px-1 py-1 font-mono text-xs outline-none"
+                                      className="w-full text-center border border-gray-200 dark:border-white/10 rounded px-1 py-1 font-mono text-xs outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="text-gray-700 uppercase">{it.unit || 'NOS'}</span>
+                                    <span className="text-gray-700 dark:text-slate-300 uppercase">{it.unit || 'NOS'}</span>
                                   ) : (
                                     <input
                                       type="text"
                                       value={it.unit || 'NOS'}
                                       onChange={e => handleInvoiceItemChange(idx, 'unit', e.target.value)}
-                                      className="w-full border border-gray-200 rounded px-2 py-1 text-xs uppercase outline-none"
+                                      className="w-full border border-gray-200 dark:border-white/10 rounded px-2 py-1 text-xs uppercase outline-none"
                                     />
                                   )}
                                 </td>
                                 <td className="p-2.5 text-right">
                                   {invoice.status === 'confirmed' ? (
-                                    <span className="font-mono text-gray-800">₹{itemUnitVal.toLocaleString()}</span>
+                                    <span className="font-mono text-gray-800 dark:text-slate-200">₹{itemUnitVal.toLocaleString()}</span>
                                   ) : (
                                     <input
                                       type="number"
@@ -2142,7 +3321,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                                       step="10"
                                       value={it.unit_value || ''}
                                       onChange={e => handleInvoiceItemChange(idx, 'unit_value', Number(e.target.value))}
-                                      className="w-full text-right border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                                      className="w-full text-right border border-gray-200 dark:border-white/10 rounded px-2 py-1 font-mono text-xs outline-none"
                                     />
                                   )}
                                 </td>
@@ -2155,7 +3334,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                                       <button
                                         type="button"
                                         onClick={() => handleInvoiceRemoveItem(idx)}
-                                        className="text-gray-400 hover:text-rose-600 p-1"
+                                        className="text-gray-400 dark:text-slate-500 hover:text-rose-600 p-1"
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -2170,14 +3349,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     </div>
 
                     {/* Summary Bar */}
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 border border-gray-200 p-4 rounded-xl">
-                      <div className="text-xs text-gray-600">
-                        <span className="font-bold text-gray-700 block">Amount in Words:</span>
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 p-4 rounded-xl">
+                      <div className="text-xs text-gray-600 dark:text-slate-400">
+                        <span className="font-bold text-gray-700 dark:text-slate-300 block">Amount in Words:</span>
                         <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
                       </div>
                       <div className="text-xs text-right space-y-1 w-full sm:w-auto">
-                        <div className="text-gray-500">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
-                        <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
+                        <div className="text-gray-500 dark:text-slate-400">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
+                        <div className="text-sm font-extrabold text-gray-900 dark:text-white pt-1 border-t border-gray-200 dark:border-white/10">
                           Grand Total: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                         </div>
                       </div>
@@ -2185,16 +3364,16 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   </div>
 
                   {/* Declaration block */}
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-1.5">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block">Customs Declaration Statement</label>
+                  <div className="bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-4 space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider block">Customs Declaration Statement</label>
                     {invoice.status === 'confirmed' ? (
-                      <p className="text-xs text-gray-600 leading-relaxed italic">{invoice.declaration_text}</p>
+                      <p className="text-xs text-gray-600 dark:text-slate-400 leading-relaxed italic">{invoice.declaration_text}</p>
                     ) : (
                       <textarea
                         rows={2}
                         value={invoice.declaration_text || ''}
                         onChange={e => handleInvoiceFieldChange('declaration_text', e.target.value)}
-                        className="w-full border border-gray-200 rounded-lg p-2 text-xs text-gray-800 outline-none leading-relaxed resize-none"
+                        className="w-full border border-gray-200 dark:border-white/10 rounded-lg p-2 text-xs text-gray-800 dark:text-slate-200 outline-none leading-relaxed resize-none"
                       />
                     )}
                   </div>

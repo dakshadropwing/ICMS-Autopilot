@@ -19,6 +19,7 @@ class VendorBill(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True, default=1)
+    hub_id = Column(Integer, ForeignKey("hubs.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Vendor / Dealer information
     vendor_code = Column(String(50), nullable=False, index=True)  # FEDEX, DHL, ARAMEX, ATLANTIC, SKYNET, UPS, CUSTOM
@@ -53,6 +54,8 @@ class VendorBill(Base):
     attachment_name = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)
     awb_count = Column(Integer, default=0)
+    awb_list = Column(Text, nullable=True)  # JSON-encoded array of constituent AWBs and itemized details
+    manifest_no = Column(String(100), nullable=True, index=True)
 
     created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)

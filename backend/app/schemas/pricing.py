@@ -35,6 +35,7 @@ class PricingRequest(BaseModel):
     declared_value: float = 0.0      # Customs value in INR, drives insurance
     discount_percentage: float = 0.0
     coupon_code: Optional[str] = None
+    preferred_currency: Optional[str] = "INR"
 
     @field_validator("destination_country")
     @classmethod
@@ -65,6 +66,7 @@ class BoxBreakdown(BaseModel):
 class CourierOption(BaseModel):
     courier_name: str
     carrier_code: Optional[str] = None
+    courier_code: Optional[str] = None
     service_name: str
     estimated_days: str
 
@@ -110,6 +112,13 @@ class CourierOption(BaseModel):
     total: float
     currency: str = "INR"
 
+    # --- 3PL Service Tier & Least-Cost Routing Context ---
+    service_tier: Optional[str] = None              # EXPRESS, STANDARD, ECONOMY
+    service_tier_title: Optional[str] = None        # e.g. "Express Priority", "Standard Air", "Economy Saver"
+    recommended_vendor_code: Optional[str] = None   # Least-cost vendor code
+    recommended_vendor_name: Optional[str] = None   # Least-cost vendor name
+    vendor_options: Optional[List[dict]] = None     # Candidate vendors under this service tier (staff view)
+
     # --- Margin control ---------------------------------------------------
     gross_margin_amount: float = 0.0
     margin_amount: float = 0.0
@@ -136,3 +145,6 @@ class PricingResponse(BaseModel):
 
     boxes: List[BoxBreakdown] = Field(default_factory=list)
     options: List[CourierOption] = Field(default_factory=list)
+    service_tiers: List[CourierOption] = Field(default_factory=list)
+    currency_conversions: Optional[dict[str, dict]] = None
+

@@ -37,6 +37,17 @@ def customer(make_user):
 def _create_and_pickup_shipment(client: TestClient, customer_user, ops_user):
     """Helper to create a shipment and advance it through the frozen flow up to picked_up / received_hub."""
     # 1. Customer creates booking
+    from app.models.kyc import KYCDocument
+    from app.database import SessionLocal
+    _db = SessionLocal()
+    try:
+        uid = customer_user["user_id"]
+        _db.add(KYCDocument(user_id=uid, doc_type="aadhaar", status="approved", is_superseded=False, file_url="/a.jpg", file_name="a.jpg"))
+        _db.add(KYCDocument(user_id=uid, doc_type="pan", status="approved", is_superseded=False, file_url="/p.jpg", file_name="p.jpg"))
+        _db.commit()
+    finally:
+        _db.close()
+
     res = client.post("/api/shipments", headers=customer_user["headers"], json={
         "sender_name": "Test Bangalore Sender",
         "sender_phone": "+919876543210",

@@ -12,10 +12,9 @@ from typing import Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.core.carrier_data import get_dhl_zone
-from app.models.delivery_partner import DeliveryPartner
+from app.models.delivery_partner import DeliveryPartner, PartnerZoneRule, PartnerRateSlab
 from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
 from app.models.pricing_rule import CountryRateOverride, PricingConfig, CustomerPricingRule
-from app.models.delivery_partner import DeliveryPartner, PartnerZoneRule
 from app.schemas.pricing import (
     BoxBreakdown,
     CourierOption,
@@ -29,29 +28,89 @@ logger = logging.getLogger("icms.pricing")
 
 
 # ---------------------------------------------------------------------------
+# Multi-Currency & Global Foreign Exchange (FX) Rates
+# ---------------------------------------------------------------------------
+# Standard baseline foreign exchange rates relative to 1 INR (Indian Rupee).
+# Provides real-time currency conversion estimates for international exporters.
+DEFAULT_EXCHANGE_RATES: Dict[str, dict] = {
+    "INR": {"currency": "INR", "symbol": "₹", "name": "Indian Rupee", "rate": 1.0, "format": "₹{:,.2f}"},
+    "USD": {"currency": "USD", "symbol": "$", "name": "US Dollar", "rate": 0.012, "format": "${:,.2f}"},
+    "EUR": {"currency": "EUR", "symbol": "€", "name": "Euro", "rate": 0.011, "format": "€{:,.2f}"},
+    "GBP": {"currency": "GBP", "symbol": "£", "name": "British Pound", "rate": 0.0095, "format": "£{:,.2f}"},
+    "AED": {"currency": "AED", "symbol": "AED", "name": "UAE Dirham", "rate": 0.044, "format": "AED {:,.2f}"},
+    "SGD": {"currency": "SGD", "symbol": "S$", "name": "Singapore Dollar", "rate": 0.016, "format": "S${:,.2f}"},
+    "CAD": {"currency": "CAD", "symbol": "CA$", "name": "Canadian Dollar", "rate": 0.016, "format": "CA${:,.2f}"},
+    "AUD": {"currency": "AUD", "symbol": "A$", "name": "Australian Dollar", "rate": 0.018, "format": "A${:,.2f}"},
+}
+
+
+def compute_currency_conversions(base_amount_inr: float) -> Dict[str, dict]:
+    """Compute estimated equivalent prices across major global trading currencies."""
+    conversions: Dict[str, dict] = {}
+    for code, info in DEFAULT_EXCHANGE_RATES.items():
+        converted_val = round(base_amount_inr * info["rate"], 2)
+        conversions[code] = {
+            "currency": code,
+            "symbol": info["symbol"],
+            "name": info["name"],
+            "rate": info["rate"],
+            "amount": converted_val,
+            "formatted": info["format"].format(converted_val),
+        }
+    return conversions
+
+
+# ---------------------------------------------------------------------------
 # Configuration Helper
 # ---------------------------------------------------------------------------
 
 from app.core.cache import pricing_cache
 
 
-def invalidate_pricing_cache():
-    pricing_cache.clear()
+def invalidate_pricing_cache(tenant_id: Optional[int] = None):
+    """Clear pricing config cache.
+
+    Pass tenant_id to clear only that tenant's cached config (and the platform
+    default, since it is the fallback for all tenants). Omit to clear everything.
+    """
+    if tenant_id is not None:
+        pricing_cache.delete(f"pricing_config:{tenant_id}")
+        pricing_cache.delete("pricing_config:None")
+    else:
+        pricing_cache.clear()
 
 
-def get_pricing_config(db: Session) -> PricingConfig:
-    """Return the singleton pricing config, creating it with defaults if absent."""
-    cached = pricing_cache.get("pricing_config")
+def get_pricing_config(db: Session, tenant_id: Optional[int] = None) -> PricingConfig:
+    """Return the pricing config for the given tenant, falling back to the
+    platform default (tenant_id=NULL) when no tenant-specific row exists.
+
+    Resolution order:
+      1. Tenant-specific row (tenant_id = <tenant_id>)
+      2. Platform default row (tenant_id = NULL)
+      3. Synthetic in-memory defaults (first time only — creates the NULL row)
+    """
+    cache_key = f"pricing_config:{tenant_id}"
+    cached = pricing_cache.get(cache_key)
     if cached is not None:
         return db.merge(cached, load=False)
 
-    config = db.query(PricingConfig).first()
+    config: Optional[PricingConfig] = None
+
+    if tenant_id is not None:
+        config = db.query(PricingConfig).filter(PricingConfig.tenant_id == tenant_id).first()
+
     if config is None:
-        config = PricingConfig()
+        # Fall back to the platform default row (tenant_id IS NULL).
+        config = db.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+
+    if config is None:
+        # First boot: create the platform default row.
+        config = PricingConfig(tenant_id=None)
         db.add(config)
         db.commit()
         db.refresh(config)
-    pricing_cache.set("pricing_config", config, ttl_seconds=600)
+
+    pricing_cache.set(cache_key, config, ttl_seconds=600)
     return config
 
 
@@ -96,11 +155,11 @@ def resolve_lane(db: Session, country: str) -> Optional[object]:
 
 def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
     """
-    Volumetric Weight = (Length x Width x Height in cm) / 5000 (computed per box).
-    Chargeable Weight = actual weight (charged strictly based on actual weight).
+    Volumetric Weight = (Length x Width x Height in cm) / divisor (computed per box).
+    Chargeable Weight = max(Total Actual Weight, Total Volumetric Weight, min_chargeable).
     """
     breakdown: List[BoxBreakdown] = []
-    total_actual = total_volumetric = total_chargeable = 0.0
+    total_actual = total_volumetric = 0.0
 
     for box in req.resolved_boxes():
         actual = float(box.actual_weight or 0.0)
@@ -110,7 +169,7 @@ def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
             )
         else:
             volumetric = 0.0
-        chargeable = round(actual, 3)
+        chargeable = round(max(actual, volumetric), 3)
 
         breakdown.append(BoxBreakdown(
             length=box.length,
@@ -122,9 +181,8 @@ def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
         ))
         total_actual += actual
         total_volumetric += volumetric
-        total_chargeable += chargeable
 
-    total_chargeable = round(max(total_chargeable, min_chargeable), 3)
+    total_chargeable = round(max(total_actual, total_volumetric, min_chargeable), 3)
     return (
         round(total_actual, 3),
         round(total_volumetric, 3),
@@ -271,14 +329,18 @@ def calculate_courier_bill(
     explanation = f"Base Cost + {margin_percent:.0f}% Margin + 18% GST"
 
     # Step E: 3% Margin Floor Check
-    margin_amount = round(customer_rate - subtotal_2, 2)
-    margin_pct = round((margin_amount / customer_rate) * 100.0, 2) if customer_rate > 0 else 0.0
+    # Margin is calculated on the pre-GST portion only — the GST collected
+    # is pass-through tax, not company profit margin.
+    customer_rate_pre_gst = round(customer_rate / (1.0 + gst_rate), 2) if gst_rate > 0 else customer_rate
+    margin_amount = round(customer_rate_pre_gst - subtotal_2, 2)
+    margin_pct = round((margin_amount / customer_rate_pre_gst) * 100.0, 2) if customer_rate_pre_gst > 0 else 0.0
     floor = _f(config.min_margin_floor_pct, 3.0)
     needs_approval = margin_pct < floor
 
     return CourierOption(
         courier_name=courier_name,
         carrier_code=carrier_code,
+        courier_code=carrier_code,
         service_name=service_name,
         estimated_days=estimated_days,
         zone=zone,
@@ -319,16 +381,68 @@ def calculate_courier_bill(
 
 
 # ---------------------------------------------------------------------------
+# Standardized Service Tiers & Multi-Service Vendor Routing
+# ---------------------------------------------------------------------------
+
+SERVICE_TIERS = {
+    "EXPRESS": {
+        "title": "Express Priority",
+        "description": "Fastest transit SLA via international priority air",
+        "badge": "Fastest",
+        "default_sla": "2-4 Business Days",
+        "sort_order": 1,
+    },
+    "STANDARD": {
+        "title": "Standard Air",
+        "description": "Balanced speed and cost for commercial & personal shipments",
+        "badge": "Recommended",
+        "default_sla": "4-6 Business Days",
+        "sort_order": 2,
+    },
+    "ECONOMY": {
+        "title": "Economy Saver",
+        "description": "Cost-effective international freight & package delivery",
+        "badge": "Best Value",
+        "default_sla": "6-9 Business Days",
+        "sort_order": 3,
+    },
+}
+
+
+def map_to_service_tier(service_name: Optional[str], partner_code: Optional[str] = None) -> str:
+    """Map a vendor service or partner code to a standardized service tier."""
+    s = (service_name or "").upper().strip()
+    p = (partner_code or "").upper().strip()
+
+    # 1. Explicit economy / saver indicators take precedence over generic express tags
+    if any(k in s for k in ("ECONOMY", "SAVER", "SURFACE", "CARGO", "DEFERRED", "GROUND")) or p in ("UPS", "FEDEX_ECONOMY"):
+        return "ECONOMY"
+
+    # 2. Standard air / regional network indicators
+    if any(k in s for k in ("STANDARD", "SELF", "AIR", "REGIONAL")) or p in ("ATLANTIC", "ARAMEX"):
+        return "STANDARD"
+
+    # 3. Express priority
+    if any(k in s for k in ("EXPRESS", "PRIORITY", "FAST", "OVERNIGHT", "NEXT_DAY", "PACKAGE")) or p in ("DHL", "FEDEX"):
+        return "EXPRESS"
+
+    return "STANDARD"
+
+
+# ---------------------------------------------------------------------------
 # Main Calculation Entrypoint
 # ---------------------------------------------------------------------------
 
-def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
+def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
     """
     Main rate calculation entry point.
     Resolves country through carrier-specific zones, validates postal codes & remote areas,
     and returns quotes for all eligible carriers.
+
+    tenant_id selects the tenant's own pricing config; falls back to the
+    platform default when absent.
     """
-    config = get_pricing_config(db)
+    config = get_pricing_config(db, tenant_id=tenant_id)
     divisor = _f(config.volumetric_divisor, 5000.0)
     min_chargeable = _f(config.min_chargeable_weight_kg, 0.5)
 
@@ -363,14 +477,29 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
 
     # -----------------------------------------------------------------------
     # 0. Admin CountryRateOverride Check (Highest Priority if active)
+    # Tenant-specific override wins; fall back to platform default (NULL tenant).
     # -----------------------------------------------------------------------
-    override = db.query(CountryRateOverride).filter(
-        CountryRateOverride.country_name.ilike(clean_country),
-        CountryRateOverride.is_active.is_(True),
-    ).first()
+    override = None
+    if tenant_id is not None:
+        override = db.query(CountryRateOverride).filter(
+            CountryRateOverride.country_name.ilike(clean_country),
+            CountryRateOverride.is_active.is_(True),
+            CountryRateOverride.tenant_id == tenant_id,
+        ).first()
+    if override is None:
+        override = db.query(CountryRateOverride).filter(
+            CountryRateOverride.country_name.ilike(clean_country),
+            CountryRateOverride.is_active.is_(True),
+            CountryRateOverride.tenant_id.is_(None),
+        ).first()
 
     if override:
-        base_rate = round(float(override.per_kg_rate) * chargeable, 2)
+        if is_doc and override.documents_base_rate is not None and override.documents_base_rate > 0:
+            base_rate = round(float(override.documents_base_rate), 2)
+            override_rate_per_kg = round(float(override.documents_base_rate) / max(chargeable, 0.5), 2)
+        else:
+            base_rate = round(float(override.per_kg_rate) * chargeable, 2)
+            override_rate_per_kg = float(override.per_kg_rate)
         opt_override = calculate_courier_bill(
             courier_name="UniEx Special",
             service_name=f"Custom Direct ({clean_country})",
@@ -385,7 +514,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
-            rate_per_kg=float(override.per_kg_rate),
+            rate_per_kg=override_rate_per_kg,
         )
         options.append(opt_override)
 
@@ -437,20 +566,32 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         # 3. Customer Level Overrides
         customer_discount = 0.0
         if req.customer_id:
+            # Build tenant filter: match tenant_id exactly, or NULL-tenant rules
+            # as platform-wide fallback (created before tenant isolation).
+            from sqlalchemy import or_
+            tenant_filter = (
+                or_(CustomerPricingRule.tenant_id == tenant_id, CustomerPricingRule.tenant_id.is_(None))
+                if tenant_id is not None
+                else CustomerPricingRule.tenant_id.is_(None)
+            )
+
             # Check for customer override specifically for this partner+zone, or just partner
             cust_rule = db.query(CustomerPricingRule).filter(
+                tenant_filter,
                 CustomerPricingRule.customer_id == req.customer_id,
                 CustomerPricingRule.partner_code == partner_code,
                 CustomerPricingRule.zone == zone
             ).first()
             if not cust_rule:
                 cust_rule = db.query(CustomerPricingRule).filter(
+                    tenant_filter,
                     CustomerPricingRule.customer_id == req.customer_id,
                     CustomerPricingRule.partner_code == partner_code,
                     CustomerPricingRule.zone.is_(None)
                 ).first()
             if not cust_rule:
                 cust_rule = db.query(CustomerPricingRule).filter(
+                    tenant_filter,
                     CustomerPricingRule.customer_id == req.customer_id,
                     CustomerPricingRule.partner_code.is_(None),
                     CustomerPricingRule.zone.is_(None)
@@ -501,14 +642,35 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     for partner in rate_card_partners:
         partner_min_weight = _f(getattr(partner, "min_chargeable_weight_kg", None), 0.0)
         partner_weight = max(chargeable, partner_min_weight)
-        quote = partner_rate_service.get_partner_quote(
-            db, partner, clean_country, partner_weight, req.destination_postal_code, is_doc,
-            category=req.category,
-        )
-        if not quote:
-            continue
-        reference_costs[partner.code] = quote["base_cost"]
-        options.append(_bill_partner(partner, quote))
+
+        # Check for distinct services configured in partner rate slabs
+        configured_services = [
+            r[0] for r in db.query(PartnerRateSlab.service).filter(
+                PartnerRateSlab.partner_code == partner.code,
+                PartnerRateSlab.is_active.is_(True),
+                PartnerRateSlab.service != "",
+            ).distinct().all()
+        ]
+        service_queries = configured_services if configured_services else [None]
+
+        for svc in service_queries:
+            quote = partner_rate_service.get_partner_quote(
+                db, partner, clean_country, partner_weight, req.destination_postal_code, is_doc,
+                service=svc,
+                category=req.category,
+            )
+            if not quote:
+                continue
+            if partner.code not in reference_costs:
+                reference_costs[partner.code] = quote["base_cost"]
+            billed = _bill_partner(partner, quote)
+            tier_key = map_to_service_tier(billed.service_name, partner.code)
+            tier_meta = SERVICE_TIERS.get(tier_key, SERVICE_TIERS["STANDARD"])
+            billed.service_tier = tier_key
+            billed.service_tier_title = tier_meta["title"]
+            billed.carrier_code = partner.code
+            billed.courier_code = partner.code
+            options.append(billed)
 
     for partner in derived_partners:
         ref_cost = reference_costs.get(partner.derived_reference)
@@ -522,7 +684,14 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         )
         if not quote:
             continue
-        options.append(_bill_partner(partner, quote))
+        billed = _bill_partner(partner, quote)
+        tier_key = map_to_service_tier(billed.service_name, partner.code)
+        tier_meta = SERVICE_TIERS.get(tier_key, SERVICE_TIERS["STANDARD"])
+        billed.service_tier = tier_key
+        billed.service_tier_title = tier_meta["title"]
+        billed.carrier_code = partner.code
+        billed.courier_code = partner.code
+        options.append(billed)
 
     if not options:
         mapping = db.query(LaneCountry).filter(LaneCountry.country_name.ilike(f"%{clean_country}%")).first()
@@ -534,10 +703,17 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
                     LaneRate.is_active.is_(True),
                     LaneRate.upto_weight_kg >= chargeable
                 ).order_by(LaneRate.upto_weight_kg.asc()).first()
+                # Fallback: use the highest slab for weights above the top tier
+                if lane_rate is None:
+                    lane_rate = db.query(LaneRate).filter(
+                        LaneRate.lane_code == legacy_lane.code,
+                        LaneRate.is_active.is_(True),
+                    ).order_by(LaneRate.upto_weight_kg.desc()).first()
                 if lane_rate:
                     base_rate = round(float(lane_rate.rate_per_kg) * chargeable, 2)
                     opt_legacy = calculate_courier_bill(
                         courier_name=legacy_lane.carrier or "UniEx Express",
+                        carrier_code="UNIEX",
                         service_name=legacy_lane.service_name or "Standard Express",
                         estimated_days=legacy_lane.transit_days or "3-5 Business Days",
                         base_rate=base_rate,
@@ -545,13 +721,18 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
                         actual_weight=actual,
                         volumetric_weight=volumetric,
                         fuel_percent=_f(getattr(config, "fuel_surcharge_percentage", None), 0.0),
-                        covid_base=_f(getattr(config, "covid_surcharge_per_kg", None), 0.0) * chargeable,
+                        covid_base=0.0,
                         awb_charge=0.0,
                         remote_area_surcharge=remote_surcharge,
                         req=req,
                         config=config,
                         rate_per_kg=float(lane_rate.rate_per_kg),
                     )
+                    tier_key = map_to_service_tier(opt_legacy.service_name, "UNIEX")
+                    tier_meta = SERVICE_TIERS.get(tier_key, SERVICE_TIERS["STANDARD"])
+                    opt_legacy.service_tier = tier_key
+                    opt_legacy.service_tier_title = tier_meta["title"]
+                    opt_legacy.carrier_code = "UNIEX"
                     options.append(opt_legacy)
 
     options.sort(key=lambda o: (o.requires_ceo_approval, o.total))
@@ -561,6 +742,91 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             response.zone = f"Zone {opt.zone}"
             break
 
+    # Build standardized Service Tiers (EXPRESS, STANDARD, ECONOMY)
+    # Each tier selects the least-cost third-party vendor available
+    tier_groups: Dict[str, List[CourierOption]] = {}
+    for opt in options:
+        tk = opt.service_tier or "STANDARD"
+        if tk not in tier_groups:
+            tier_groups[tk] = []
+        tier_groups[tk].append(opt)
+
+    service_tier_options: List[CourierOption] = []
+    for tier_k, meta in sorted(SERVICE_TIERS.items(), key=lambda x: x[1]["sort_order"]):
+        candidates = tier_groups.get(tier_k, [])
+        if not candidates:
+            continue
+        # Find least-cost vendor for this service tier
+        best = min(candidates, key=lambda c: (c.requires_ceo_approval, c.total))
+
+        # Build candidate vendor options summary for internal / staff view
+        vendor_summaries = [
+            {
+                "carrier_code": c.carrier_code,
+                "courier_name": c.courier_name,
+                "service_name": c.service_name,
+                "total": c.total,
+                "estimated_days": c.estimated_days,
+                "vendor_cost": c.base_rate,
+                "fuel_surcharge": c.fuel_surcharge,
+                "margin_amount": c.gross_margin_amount,
+                "margin_percentage": c.gross_margin_percentage,
+                "is_recommended": (c.carrier_code == best.carrier_code and c.service_name == best.service_name),
+            }
+            for c in sorted(candidates, key=lambda c: (c.requires_ceo_approval, c.total))
+        ]
+
+        tier_opt = CourierOption(
+            courier_name=meta["title"],
+            carrier_code=best.carrier_code,
+            courier_code=best.carrier_code,
+            service_name=meta["title"],
+            estimated_days=best.estimated_days or meta["default_sla"],
+            zone=best.zone,
+            zone_match_type=best.zone_match_type,
+            zone_match_value=best.zone_match_value,
+            zone_country=best.zone_country,
+            actual_weight=best.actual_weight,
+            volumetric_weight=best.volumetric_weight,
+            chargeable_weight=best.chargeable_weight,
+            integration_mode=best.integration_mode,
+            rate_per_kg=best.rate_per_kg,
+            base_rate=best.base_rate,
+            fuel_surcharge=best.fuel_surcharge,
+            protected_price=best.protected_price,
+            selected_formula_winner=best.selected_formula_winner,
+            formula_explanation=best.formula_explanation,
+            commercial_surcharge=best.commercial_surcharge,
+            food_herbal_surcharge=best.food_herbal_surcharge,
+            medicine_surcharge=best.medicine_surcharge,
+            electronics_surcharge=best.electronics_surcharge,
+            remote_area_surcharge=best.remote_area_surcharge,
+            insurance_fee=best.insurance_fee,
+            surcharges=best.surcharges,
+            discount_amount=best.discount_amount,
+            taxable_amount=best.taxable_amount,
+            total_before_gst=best.total_before_gst,
+            gst=best.gst,
+            gst_amount=best.gst_amount,
+            gst_mode=best.gst_mode,
+            total=best.total,
+            currency=best.currency,
+            service_tier=tier_k,
+            service_tier_title=meta["title"],
+            recommended_vendor_code=best.carrier_code,
+            recommended_vendor_name=best.courier_name,
+            vendor_options=vendor_summaries,
+            gross_margin_amount=best.gross_margin_amount,
+            margin_amount=best.margin_amount,
+            gross_margin_percentage=best.gross_margin_percentage,
+            requires_ceo_approval=best.requires_ceo_approval,
+            margin_health_badge=best.margin_health_badge,
+        )
+        service_tier_options.append(tier_opt)
+
+    response.service_tiers = service_tier_options
+    if response.options:
+        response.currency_conversions = compute_currency_conversions(response.options[0].total)
     return response
 
 
@@ -586,34 +852,87 @@ _INTERNAL_ONLY_FIELDS = {
 }
 
 
-def select_courier_option(options, courier_name: Optional[str], service_name: Optional[str]):
-    """Pick the option the customer chose.
+def select_courier_option(
+    options: List[CourierOption],
+    courier_name: Optional[str] = None,
+    service_name: Optional[str] = None,
+    service_tier: Optional[str] = None,
+) -> Tuple[Optional[CourierOption], bool]:
+    """Pick the courier option matching the customer's selection.
+
+    Supports:
+    1. Direct service_tier (e.g. 'EXPRESS', 'STANDARD', 'ECONOMY') -> picks least-cost vendor in that tier.
+    2. Service tier title passed as courier_name or service_name (e.g. 'Express Priority', 'Standard Air').
+    3. Legacy courier_name (e.g. 'DHL', 'Atlantic') + optional service_name.
 
     Returns `(option, matched)`. `matched` is False when the requested courier
     could not be found and the cheapest option was substituted — callers must
-    not silently charge for a different courier than the customer picked, which
-    is what the previous inline copy of this logic did.
+    not silently charge for a different courier than the customer picked.
     """
     if not options:
         return None, False
+
+    # 1. Match by explicit service_tier
+    if service_tier:
+        wanted_tier = service_tier.strip().upper()
+        tier_matches = [o for o in options if (o.service_tier or "").upper() == wanted_tier]
+        if tier_matches:
+            best = min(tier_matches, key=lambda o: (o.requires_ceo_approval, o.total))
+            return best, True
+
+    # 2. Check if courier_name or service_name matches a standardized Service Tier title or code
+    candidate_names = [s.strip().lower() for s in (courier_name, service_name) if s]
+    for tier_k, meta in SERVICE_TIERS.items():
+        tier_tokens = {tier_k.lower(), meta["title"].lower()}
+        if any(cn in tier_tokens for cn in candidate_names):
+            tier_matches = [o for o in options if (o.service_tier or "").upper() == tier_k]
+            if tier_matches:
+                best = min(tier_matches, key=lambda o: (o.requires_ceo_approval, o.total))
+                return best, True
+
+    # 3. Legacy courier_name and service_name match
     if courier_name:
-        wanted = courier_name.strip().lower()
-        wanted_service = (service_name or "").strip().lower()
+        wanted_cn = courier_name.strip().lower()
+        wanted_svc = (service_name or "").strip().lower()
         for opt in options:
-            if opt.courier_name.strip().lower() != wanted:
+            if opt.courier_name.strip().lower() != wanted_cn:
                 continue
-            if wanted_service and opt.service_name.strip().lower() != wanted_service:
+            if wanted_svc and opt.service_name.strip().lower() != wanted_svc:
                 continue
             return opt, True
-    # options are sorted cheapest-first by the pricing engine
-    return options[0], not bool(courier_name)
+
+        # Check partial/contains match for courier name (e.g. "DHL" matches "DHL Express")
+        for opt in options:
+            if wanted_cn in opt.courier_name.strip().lower() or (opt.carrier_code and wanted_cn == opt.carrier_code.lower()):
+                if wanted_svc and opt.service_name.strip().lower() != wanted_svc:
+                    continue
+                return opt, True
+
+    # Fallback to cheapest option
+    return options[0], not bool(courier_name or service_tier)
 
 
-def calculate_pricing_for_customer(req: PricingRequest, db: Session) -> PricingResponse:
+def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
     """Public/customer quote: same final prices as `calculate_pricing`, every
-    vendor-cost/margin/formula signal stripped to zero so nothing about our
-    cost structure is inferable from the response."""
-    response = calculate_pricing(req, db)
+    vendor-cost/margin/formula signal stripped to zero and 3PL vendor identities
+    hidden so customers only choose service levels (Express Priority, Economy Saver, etc.)."""
+    response = calculate_pricing(req, db, tenant_id=tenant_id)
+
+    # For customer view, present clean Service Tiers instead of raw 3PL vendor cards
+    if response.service_tiers:
+        response.options = [st for st in response.service_tiers]
+    else:
+        for option in response.options:
+            option.courier_name = option.service_tier_title or (
+                "Express Priority" if option.service_tier == "EXPRESS" else
+                "Economy Saver" if option.service_tier == "ECONOMY" else
+                "Standard Air"
+            )
+            option.service_name = option.courier_name
+            option.carrier_code = None
+            option.recommended_vendor_code = None
+            option.recommended_vendor_name = None
+
     for option in response.options:
         option.gross_margin_amount = 0.0
         option.gross_margin_percentage = 0.0
@@ -635,13 +954,47 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session) -> PricingR
         option.discount_amount = 0.0
         option.taxable_amount = 0.0
         option.total_before_gst = 0.0
+        option.vendor_options = None
+        option.carrier_code = None
+        option.courier_code = "UNIEX"
+        option.recommended_vendor_code = None
+        option.recommended_vendor_name = None
+
+    for st in response.service_tiers:
+        st.gross_margin_amount = 0.0
+        st.gross_margin_percentage = 0.0
+        st.requires_ceo_approval = False
+        st.margin_health_badge = "GREEN_SAFE"
+        st.base_rate = 0.0
+        st.fuel_surcharge = 0.0
+        st.rate_per_kg = 0.0
+        st.protected_price = 0.0
+        st.selected_formula_winner = 0
+        st.formula_explanation = ""
+        st.commercial_surcharge = 0.0
+        st.food_herbal_surcharge = 0.0
+        st.medicine_surcharge = 0.0
+        st.electronics_surcharge = 0.0
+        st.remote_area_surcharge = 0.0
+        st.insurance_fee = 0.0
+        st.surcharges = 0.0
+        st.discount_amount = 0.0
+        st.taxable_amount = 0.0
+        st.total_before_gst = 0.0
+        st.vendor_options = None
+        # Customer chooses service tier SLA without exposing underlying 3PL negotiation
+        st.recommended_vendor_code = None
+        st.recommended_vendor_name = None
+        st.carrier_code = None
+        st.courier_code = "UNIEX"
+
     return response
 
 
-def build_admin_breakdown(response: PricingResponse, db: Session) -> List[dict]:
+def build_admin_breakdown(response: PricingResponse, db: Session, tenant_id: Optional[int] = None) -> List[dict]:
     """Per-courier cost split for staff: vendor cost, fuel, GST, margin, and
     the pickup-executive payout rule — everything the customer view hides."""
-    config = get_pricing_config(db)
+    config = get_pricing_config(db, tenant_id=tenant_id)
     rows = []
     for option in response.options:
         payout = partner_rate_service.compute_pickup_payout(

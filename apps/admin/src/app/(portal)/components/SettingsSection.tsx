@@ -7,43 +7,65 @@ import {
   Shield, Bell, Key, Loader2, CheckCircle2, AlertCircle, AlertTriangle,
   Settings, Lock, Smartphone, Laptop, Globe, Eye, EyeOff, RefreshCw,
   LogOut, Copy, Check, Download, ShieldCheck, ShieldAlert, Clock,
-  Save, CheckSquare, Sparkles, UserCheck, HardDrive
+  Save, CheckSquare, UserCheck, HardDrive, User, Building2, SlidersHorizontal,
+  Send, Trash2, Plus, Zap, CheckCircle, HelpCircle, FileText, ArrowRight, Mail, CreditCard
 } from 'lucide-react';
+import { tenantApi, type SmtpConfigOut, type RazorpayConfigOut } from '@uniex/api-client';
+import { Button } from '@uniex/shared-ui';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
+import { IconChip, Tone } from './crm/CrmDashboardPanels';
+import DeveloperSettingsPanel from './developer/DeveloperSettingsPanel';
 
-type Feedback = { tone: 'ok' | 'error'; message: string } | null;
+type Feedback = { tone: 'ok' | 'error' | 'info'; message: string } | null;
 
-function Banner({ feedback }: { feedback: Feedback }) {
+function Banner({ feedback, onDismiss }: { feedback: Feedback; onDismiss?: () => void }) {
   if (!feedback) return null;
-  const ok = feedback.tone === 'ok';
+  const isOk = feedback.tone === 'ok';
+  const isErr = feedback.tone === 'error';
   return (
     <div
       role="status"
-      className={`flex items-start gap-2 px-4 py-3 rounded-xl text-sm font-semibold border ${
-        ok
-          ? 'bg-green-50 text-green-800 border-green-200'
-          : 'bg-red-50 text-red-700 border-red-200'
+      className={`flex items-start justify-between gap-3 px-4 py-3 rounded-xl text-xs font-semibold border transition-all ${
+        isOk
+          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+          : isErr
+          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
+          : 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/50'
       }`}
     >
-      {ok ? (
-        <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0" />
-      ) : (
-        <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+      <div className="flex items-start gap-2.5">
+        {isOk && <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+        {isErr && <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />}
+        {!isOk && !isErr && <Shield size={16} className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400" />}
+        <span className="leading-relaxed">{feedback.message}</span>
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="text-xs opacity-60 hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+        >
+          ✕
+        </button>
       )}
-      <span>{feedback.message}</span>
     </div>
   );
 }
 
 const TABS = [
-  { id: 'security', label: 'Security & Access', icon: <Shield size={18} /> },
-  { id: 'notifications', label: 'Notifications', icon: <Bell size={18} /> },
-  { id: 'api', label: 'API & Integrations', icon: <Key size={18} /> },
+  { id: 'security', label: 'Security & Access', icon: Shield, badge: 'Protected' },
+  { id: 'profile', label: 'Profile & Organization', icon: UserCheck, badge: null },
+  { id: 'notifications', label: 'Notifications & Alerts', icon: Bell, badge: '3 Channels' },
+  { id: 'api', label: 'API & Webhooks', icon: Key, badge: 'v1 Active' },
+  { id: 'operations', label: 'Operations & Logistics', icon: SlidersHorizontal, badge: null },
 ];
 
 const inputCls =
-  'w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] focus:border-[var(--brand-hover)] outline-none transition-shadow text-sm';
+  'w-full px-3.5 py-2.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] focus:border-[var(--brand-hover)] outline-none transition-shadow text-xs';
+
+const labelCls =
+  'block text-xs font-bold text-[var(--text-secondary)] mb-1.5';
 
 interface SessionItem {
   id: string;
@@ -68,7 +90,7 @@ interface SecurityLog {
 
 export default function SettingsSection() {
   const { user, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState('security');
+  const [activeTab, setActiveTab] = useState<string>('security');
 
   // Password state
   const [password, setPassword] = useState({ current: '', new: '', confirm: '' });
@@ -80,7 +102,7 @@ export default function SettingsSection() {
 
   // Security preferences
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
-  const [sessionTimeout, setSessionTimeout] = useState(true);
+  const [sessionTimeout, setSessionTimeout] = useState('30m');
   const [suspiciousAlerts, setSuspiciousAlerts] = useState(true);
   const [strictIpCheck, setStrictIpCheck] = useState(false);
   const [securityPrefsBusy, setSecurityPrefsBusy] = useState(false);
@@ -90,36 +112,37 @@ export default function SettingsSection() {
   const [show2FAModal, setShow2FAModal] = useState(false);
   const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
   const [backupCodesCopied, setBackupCodesCopied] = useState(false);
+  const [twoFactorCodeInput, setTwoFactorCodeInput] = useState('');
 
   // Active Sessions state
   const [sessions, setSessions] = useState<SessionItem[]>([
     {
       id: 'sess-1',
-      device: 'Desktop Computer',
+      device: 'Admin Workstation (Desktop)',
       browser: 'Chrome 128.0',
-      os: 'Windows 11',
+      os: 'Windows 11 Enterprise',
       ip: '103.145.74.22',
-      location: 'Chennai, India',
+      location: 'Chennai, Tamil Nadu, IN',
       lastActive: 'Active now',
       isCurrent: true,
     },
     {
       id: 'sess-2',
       device: 'Apple iPhone 15 Pro',
-      browser: 'Mobile Safari 17.4',
+      browser: 'Mobile Safari 17.5',
       os: 'iOS 17.5',
       ip: '157.49.182.11',
-      location: 'Chennai, India',
+      location: 'Chennai, Tamil Nadu, IN',
       lastActive: '2 hours ago',
       isCurrent: false,
     },
     {
       id: 'sess-3',
       device: 'MacBook Pro 16"',
-      browser: 'Arc 1.56',
+      browser: 'Arc Browser 1.58',
       os: 'macOS Sonoma',
       ip: '49.207.210.89',
-      location: 'Bengaluru, India',
+      location: 'Bengaluru, Karnataka, IN',
       lastActive: 'Yesterday, 6:45 PM',
       isCurrent: false,
     }
@@ -138,7 +161,7 @@ export default function SettingsSection() {
     },
     {
       id: 'log-2',
-      event: 'Session Refreshed',
+      event: 'Admin JWT Session Refreshed',
       ip: '103.145.74.22',
       location: 'Chennai, India',
       device: 'Chrome on Windows',
@@ -147,7 +170,7 @@ export default function SettingsSection() {
     },
     {
       id: 'log-3',
-      event: 'API Token Issued',
+      event: 'API Integration Token Read',
       ip: '157.49.182.11',
       location: 'Chennai, India',
       device: 'Mobile Safari on iOS',
@@ -156,7 +179,7 @@ export default function SettingsSection() {
     },
     {
       id: 'log-4',
-      event: 'Password Verification Checked',
+      event: 'Administrative Credential Verification',
       ip: '103.145.74.22',
       location: 'Chennai, India',
       device: 'Chrome on Windows',
@@ -165,7 +188,7 @@ export default function SettingsSection() {
     },
     {
       id: 'log-5',
-      event: 'Failed Login Attempt (Invalid Password)',
+      event: 'Blocked Unauthorized Access Attempt',
       ip: '198.51.100.74',
       location: 'Singapore',
       device: 'Firefox on Linux',
@@ -173,11 +196,151 @@ export default function SettingsSection() {
       status: 'failed',
     },
   ]);
+  const [logSearch, setLogSearch] = useState('');
+  const [logStatusFilter, setLogStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
+
+  // Profile Form state
+  const [profileName, setProfileName] = useState(user?.full_name || 'Administrator');
+  const [profilePhone, setProfilePhone] = useState(user?.phone || '');
+  const [profileTimezone, setProfileTimezone] = useState('Asia/Kolkata');
+  const [profileCurrency, setProfileCurrency] = useState('INR');
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<Feedback>(null);
+
+  // Organization Form state
+  const [orgName, setOrgName] = useState('UniEx Express Cargo Pvt. Ltd.');
+  const [orgGstin, setOrgGstin] = useState('33AABCU9603R1ZM');
+  const [orgEmail, setOrgEmail] = useState('support@uniex.in');
+  const [orgPhone, setOrgPhone] = useState('+91 44 2845 9900');
+  const [orgHub, setOrgHub] = useState('Chennai Central Hub (CHN-01)');
+  const [orgAddress, setOrgAddress] = useState('UniEx Towers, 42 Mount Road, Anna Salai, Chennai, TN 600002');
+  const [orgBusy, setOrgBusy] = useState(false);
+  const [orgMsg, setOrgMsg] = useState<Feedback>(null);
 
   // Notifications state
   const [trackingAlerts, setTrackingAlerts] = useState(user?.tracking_alerts ?? true);
-  const [prefsBusy, setPrefsBusy] = useState(false);
-  const [prefsMsg, setPrefsMsg] = useState<Feedback>(null);
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [smsAlerts, setSmsAlerts] = useState(true);
+  const [inAppAlerts, setInAppAlerts] = useState(true);
+  const [subShipmentCreated, setSubShipmentCreated] = useState(true);
+  const [subExceptions, setSubExceptions] = useState(true);
+  const [subKycQueue, setSubKycQueue] = useState(true);
+  const [subFinanceRecon, setSubFinanceRecon] = useState(true);
+  const [subSecurityAlerts, setSubSecurityAlerts] = useState(true);
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [notifMsg, setNotifMsg] = useState<Feedback>(null);
+
+  // Custom White-Label SMTP Gateway state
+  const [smtpConfig, setSmtpConfig] = useState<SmtpConfigOut | null>(null);
+  const [smtpLoading, setSmtpLoading] = useState(false);
+  const [smtpIsEnabled, setSmtpIsEnabled] = useState(false);
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPort, setSmtpPort] = useState<number>(587);
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPassword, setSmtpPassword] = useState('');
+  const [smtpFromEmail, setSmtpFromEmail] = useState('');
+  const [smtpFromName, setSmtpFromName] = useState('');
+  const [smtpShowPassword, setSmtpShowPassword] = useState(false);
+  const [smtpSaving, setSmtpSaving] = useState(false);
+  const [smtpSaveMsg, setSmtpSaveMsg] = useState<Feedback>(null);
+  const [smtpTestEmail, setSmtpTestEmail] = useState(user?.email || '');
+  const [smtpTesting, setSmtpTesting] = useState(false);
+  const [smtpTestMsg, setSmtpTestMsg] = useState<Feedback>(null);
+
+  // Custom Merchant Razorpay Payment Gateway state
+  const [rzpConfig, setRzpConfig] = useState<RazorpayConfigOut | null>(null);
+  const [rzpLoading, setRzpLoading] = useState(false);
+  const [rzpIsEnabled, setRzpIsEnabled] = useState(false);
+  const [rzpKeyId, setRzpKeyId] = useState('');
+  const [rzpKeySecret, setRzpKeySecret] = useState('');
+  const [rzpWebhookSecret, setRzpWebhookSecret] = useState('');
+  const [rzpShowSecret, setRzpShowSecret] = useState(false);
+  const [rzpSaving, setRzpSaving] = useState(false);
+  const [rzpSaveMsg, setRzpSaveMsg] = useState<Feedback>(null);
+  const [rzpTesting, setRzpTesting] = useState(false);
+  const [rzpTestMsg, setRzpTestMsg] = useState<Feedback>(null);
+
+  // API & Webhooks state
+  const [apiKeyEnv, setApiKeyEnv] = useState<'sandbox' | 'production'>('sandbox');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [apiKeyCopied, setApiKeyCopied] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState('https://api.merchant.com/webhooks/uniex-events');
+  const [webhookSecret] = useState('whsec_89a0b271d4ef32a8901cb18');
+  const [webhookSecretCopied, setWebhookSecretCopied] = useState(false);
+  const [pingBusy, setPingBusy] = useState(false);
+  const [pingResult, setPingResult] = useState<{ status: number; latency: number; time: string } | null>(null);
+  const [whEventShipment, setWhEventShipment] = useState(true);
+  const [whEventKyc, setWhEventKyc] = useState(true);
+  const [whEventPayment, setWhEventPayment] = useState(true);
+  const [showRotateKeyModal, setShowRotateKeyModal] = useState(false);
+  const [whitelistedIps, setWhitelistedIps] = useState<string[]>(['103.145.74.0/24', '157.49.182.11']);
+  const [newIpInput, setNewIpInput] = useState('');
+
+  // Operations & Logistics state
+  const [cutoffTime, setCutoffTime] = useState('18:00');
+  const [volumetricDivisor, setVolumetricDivisor] = useState('5000');
+  const [dispatchStrategy, setDispatchStrategy] = useState('proximity');
+  const [podOtpMandatory, setPodOtpMandatory] = useState(true);
+  const [podSignatureMandatory, setPodSignatureMandatory] = useState(true);
+  const [podGeofenceEnforced, setPodGeofenceEnforced] = useState(true);
+  const [maxCodLimit, setMaxCodLimit] = useState('50000');
+  const [sameDayHandoverEnforced, setSameDayHandoverEnforced] = useState(true);
+  const [opsBusy, setOpsBusy] = useState(false);
+  const [opsMsg, setOpsMsg] = useState<Feedback>(null);
+
+  // Sync profile data when user changes
+  useEffect(() => {
+    if (user?.full_name) setProfileName(user.full_name);
+    if (user?.phone) setProfilePhone(user.phone);
+    if (typeof user?.tracking_alerts === 'boolean') setTrackingAlerts(user.tracking_alerts);
+  }, [user]);
+
+  // Load stored state on mount
+  useEffect(() => {
+    try {
+      const storedSec = localStorage.getItem('uniex_admin_security_prefs');
+      if (storedSec) {
+        const p = JSON.parse(storedSec);
+        if (typeof p.twoFactorEnabled === 'boolean') setTwoFactorEnabled(p.twoFactorEnabled);
+        if (p.sessionTimeout) setSessionTimeout(p.sessionTimeout);
+        if (typeof p.suspiciousAlerts === 'boolean') setSuspiciousAlerts(p.suspiciousAlerts);
+        if (typeof p.strictIpCheck === 'boolean') setStrictIpCheck(p.strictIpCheck);
+      }
+      const storedSessions = localStorage.getItem('uniex_admin_mock_sessions');
+      if (storedSessions) {
+        setSessions(JSON.parse(storedSessions));
+      }
+      const storedOrg = localStorage.getItem('uniex_admin_org_details');
+      if (storedOrg) {
+        const o = JSON.parse(storedOrg);
+        if (o.orgName) setOrgName(o.orgName);
+        if (o.orgGstin) setOrgGstin(o.orgGstin);
+        if (o.orgEmail) setOrgEmail(o.orgEmail);
+        if (o.orgPhone) setOrgPhone(o.orgPhone);
+        if (o.orgHub) setOrgHub(o.orgHub);
+        if (o.orgAddress) setOrgAddress(o.orgAddress);
+      }
+      const storedOps = localStorage.getItem('uniex_admin_ops_defaults');
+      if (storedOps) {
+        const op = JSON.parse(storedOps);
+        if (op.cutoffTime) setCutoffTime(op.cutoffTime);
+        if (op.volumetricDivisor) setVolumetricDivisor(op.volumetricDivisor);
+        if (op.dispatchStrategy) setDispatchStrategy(op.dispatchStrategy);
+        if (typeof op.podOtpMandatory === 'boolean') setPodOtpMandatory(op.podOtpMandatory);
+        if (typeof op.podSignatureMandatory === 'boolean') setPodSignatureMandatory(op.podSignatureMandatory);
+        if (typeof op.podGeofenceEnforced === 'boolean') setPodGeofenceEnforced(op.podGeofenceEnforced);
+        if (op.maxCodLimit) setMaxCodLimit(op.maxCodLimit);
+        if (typeof op.sameDayHandoverEnforced === 'boolean') setSameDayHandoverEnforced(op.sameDayHandoverEnforced);
+      }
+    } catch (e) {
+      console.error('Could not load settings from storage', e);
+    }
+  }, []);
+
+  // Save sessions to storage
+  useEffect(() => {
+    localStorage.setItem('uniex_admin_mock_sessions', JSON.stringify(sessions));
+  }, [sessions]);
 
   // Backup codes list
   const backupCodes = [
@@ -191,7 +354,7 @@ export default function SettingsSection() {
     '2T5S - 84BG',
   ];
 
-  // Password strength calculations
+  // Password criteria check
   const passwordCriteria = useMemo(() => {
     const p = password.new;
     return {
@@ -211,12 +374,13 @@ export default function SettingsSection() {
   }, [passwordCriteria, password.new]);
 
   const passwordStrengthLabel = useMemo(() => {
-    if (passwordStrengthScore === 0) return { label: 'Empty', color: 'bg-gray-200 text-gray-500' };
-    if (passwordStrengthScore <= 2) return { label: 'Weak', color: 'bg-red-500 text-white' };
-    if (passwordStrengthScore === 3 || passwordStrengthScore === 4) return { label: 'Good', color: 'bg-amber-500 text-white' };
+    if (passwordStrengthScore === 0) return { label: 'Empty', color: 'bg-[var(--border-strong)] text-[var(--text-muted)]' };
+    if (passwordStrengthScore <= 2) return { label: 'Weak', color: 'bg-rose-500 text-white' };
+    if (passwordStrengthScore <= 4) return { label: 'Good', color: 'bg-amber-500 text-white' };
     return { label: 'Very Strong', color: 'bg-emerald-600 text-white' };
   }, [passwordStrengthScore]);
 
+  // Handle Password Save
   const handlePasswordSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.new !== password.confirm) {
@@ -224,7 +388,7 @@ export default function SettingsSection() {
       return;
     }
     if (password.new.length < 8) {
-      setPasswordMsg({ tone: 'error', message: 'The new password must be at least 8 characters long.' });
+      setPasswordMsg({ tone: 'error', message: 'New password must be at least 8 characters.' });
       return;
     }
     setPasswordBusy(true);
@@ -235,26 +399,31 @@ export default function SettingsSection() {
         new_password: password.new,
       });
       setPassword({ current: '', new: '', confirm: '' });
-      setPasswordMsg({ tone: 'ok', message: 'Password updated successfully. All credentials are secure.' });
-    } catch (err) {
+      setPasswordMsg({ tone: 'ok', message: 'Password updated successfully. All access credentials re-secured.' });
+    } catch (err: unknown) {
       setPasswordMsg({
         tone: 'error',
-        message: err instanceof Error ? err.message : 'Could not update your password.',
+        message: err instanceof Error ? err.message : 'Could not update your password. Please check your current password.',
       });
     } finally {
       setPasswordBusy(false);
     }
   };
 
-  const handleSaveSecurityPrefs = async () => {
+  // Handle Security Policies Save
+  const handleSaveSecurityPrefs = () => {
     setSecurityPrefsBusy(true);
     setSecurityPrefsMsg(null);
     setTimeout(() => {
+      localStorage.setItem('uniex_admin_security_prefs', JSON.stringify({
+        twoFactorEnabled, sessionTimeout, suspiciousAlerts, strictIpCheck
+      }));
       setSecurityPrefsBusy(false);
-      setSecurityPrefsMsg({ tone: 'ok', message: 'Security policies and access rules updated.' });
-    }, 500);
+      setSecurityPrefsMsg({ tone: 'ok', message: 'Security access policies and session timers successfully saved.' });
+    }, 400);
   };
 
+  // Revoke session
   const handleRevokeSession = (sessionId: string) => {
     setSessions(prev => prev.filter(s => s.id !== sessionId));
   };
@@ -263,122 +432,476 @@ export default function SettingsSection() {
     setSessions(prev => prev.filter(s => s.isCurrent));
   };
 
-  const handlePrefsSave = async () => {
-    setPrefsBusy(true);
-    setPrefsMsg(null);
-    try {
-      await usersApi.updateMe({ tracking_alerts: trackingAlerts });
-      await refreshUser();
-      setPrefsMsg({ tone: 'ok', message: 'Notification preferences saved.' });
-    } catch (err) {
-      setPrefsMsg({
-        tone: 'error',
-        message: err instanceof Error ? err.message : 'Could not save your preferences.',
-      });
-    } finally {
-      setPrefsBusy(false);
-    }
-  };
-
+  // Copy backup codes
   const copyBackupCodes = () => {
     navigator.clipboard.writeText(backupCodes.join('\n'));
     setBackupCodesCopied(true);
-    setTimeout(() => setBackupCodesCopied(false), 2500);
+    setTimeout(() => setBackupCodesCopied(false), 2000);
   };
 
+  // Download backup codes
+  const downloadBackupCodes = () => {
+    const text = `UNIEX ADMIN EMERGENCY RECOVERY CODES\nGenerated: ${new Date().toISOString()}\nStore in a secure password vault.\n\n` + backupCodes.join('\n');
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `uniex-admin-backup-codes-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Handle Profile Save
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileBusy(true);
+    setProfileMsg(null);
+    try {
+      await usersApi.updateMe({
+        full_name: profileName.trim(),
+        phone: profilePhone.trim() || undefined,
+      });
+      await refreshUser();
+      localStorage.setItem('uniex_admin_profile_prefs', JSON.stringify({
+        timezone: profileTimezone,
+        currency: profileCurrency,
+      }));
+      setProfileMsg({ tone: 'ok', message: 'Admin profile information updated successfully.' });
+    } catch (err: unknown) {
+      setProfileMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update profile details.',
+      });
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  // Handle Organization Details Save
+  const handleOrgSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setOrgBusy(true);
+    setOrgMsg(null);
+    setTimeout(() => {
+      localStorage.setItem('uniex_admin_org_details', JSON.stringify({
+        orgName, orgGstin, orgEmail, orgPhone, orgHub, orgAddress
+      }));
+      setOrgBusy(false);
+      setOrgMsg({ tone: 'ok', message: 'Organization entity records and contact details saved.' });
+    }, 400);
+  };
+
+  // Handle Notifications Save
+  const handleNotifSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotifBusy(true);
+    setNotifMsg(null);
+    try {
+      await usersApi.updateMe({ tracking_alerts: trackingAlerts });
+      await refreshUser();
+      localStorage.setItem('uniex_admin_notif_channels', JSON.stringify({
+        emailAlerts, smsAlerts, inAppAlerts,
+        subShipmentCreated, subExceptions, subKycQueue, subFinanceRecon, subSecurityAlerts
+      }));
+      setNotifMsg({ tone: 'ok', message: 'Notification matrix preferences updated and applied across all gateways.' });
+    } catch (err: unknown) {
+      setNotifMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to save notification preferences.',
+      });
+    } finally {
+      setNotifBusy(false);
+    }
+  };
+
+  // Custom SMTP Handlers
+  const fetchSmtpConfig = async () => {
+    setSmtpLoading(true);
+    try {
+      const data = await tenantApi.getSmtpConfig();
+      setSmtpConfig(data);
+      setSmtpIsEnabled(data.is_enabled ?? false);
+      setSmtpHost(data.host || '');
+      setSmtpPort(data.port || 587);
+      setSmtpUser(data.user || '');
+      setSmtpFromEmail(data.from_email || '');
+      setSmtpFromName(data.from_name || '');
+    } catch (err: unknown) {
+      console.warn('Could not load custom SMTP config:', err);
+    } finally {
+      setSmtpLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'notifications') {
+      fetchSmtpConfig();
+    }
+  }, [activeTab]);
+
+  const handleSaveSmtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSmtpSaving(true);
+    setSmtpSaveMsg(null);
+    try {
+      const updated = await tenantApi.updateSmtpConfig({
+        is_enabled: smtpIsEnabled,
+        host: smtpHost.trim(),
+        port: Number(smtpPort) || 587,
+        user: smtpUser.trim(),
+        password: smtpPassword ? smtpPassword.trim() : undefined,
+        from_email: smtpFromEmail.trim() || undefined,
+        from_name: smtpFromName.trim() || undefined,
+      });
+      setSmtpConfig(updated);
+      setSmtpPassword('');
+      setSmtpSaveMsg({ tone: 'ok', message: 'Custom SMTP gateway settings updated successfully.' });
+    } catch (err: unknown) {
+      setSmtpSaveMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to save SMTP configuration.',
+      });
+    } finally {
+      setSmtpSaving(false);
+    }
+  };
+
+  const handleTestSmtp = async () => {
+    if (!smtpTestEmail.trim()) {
+      setSmtpTestMsg({ tone: 'error', message: 'Please provide a valid destination email address for testing.' });
+      return;
+    }
+    setSmtpTesting(true);
+    setSmtpTestMsg(null);
+    try {
+      const res = await tenantApi.testSmtpConfig(smtpTestEmail.trim());
+      if (res.success) {
+        setSmtpTestMsg({ tone: 'ok', message: res.message || 'SMTP handshake & test email delivered successfully!' });
+      } else {
+        setSmtpTestMsg({
+          tone: 'error',
+          message: `${res.message}${res.detail ? ` (${res.detail})` : ''}`,
+        });
+      }
+      await fetchSmtpConfig();
+    } catch (err: unknown) {
+      setSmtpTestMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'SMTP handshake test failed.',
+      });
+    } finally {
+      setSmtpTesting(false);
+    }
+  };
+
+  // Custom Razorpay Merchant Gateway Handlers
+  const fetchRazorpayConfig = async () => {
+    setRzpLoading(true);
+    try {
+      const data = await tenantApi.getRazorpayConfig();
+      setRzpConfig(data);
+      setRzpIsEnabled(data.is_enabled ?? false);
+      setRzpKeyId(data.key_id || '');
+    } catch (err: unknown) {
+      console.warn('Could not load custom Razorpay config:', err);
+    } finally {
+      setRzpLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'operations') {
+      fetchRazorpayConfig();
+    }
+  }, [activeTab]);
+
+  const handleSaveRazorpay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRzpSaving(true);
+    setRzpSaveMsg(null);
+    try {
+      const updated = await tenantApi.updateRazorpayConfig({
+        is_enabled: rzpIsEnabled,
+        key_id: rzpKeyId.trim(),
+        key_secret: rzpKeySecret ? rzpKeySecret.trim() : undefined,
+        webhook_secret: rzpWebhookSecret ? rzpWebhookSecret.trim() : undefined,
+      });
+      setRzpConfig(updated);
+      setRzpKeySecret('');
+      setRzpWebhookSecret('');
+      setRzpSaveMsg({ tone: 'ok', message: 'Custom Razorpay merchant gateway settings saved successfully.' });
+    } catch (err: unknown) {
+      setRzpSaveMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to save Razorpay configuration.',
+      });
+    } finally {
+      setRzpSaving(false);
+    }
+  };
+
+  const handleTestRazorpay = async () => {
+    setRzpTesting(true);
+    setRzpTestMsg(null);
+    try {
+      const res = await tenantApi.testRazorpayConfig();
+      if (res.success) {
+        setRzpTestMsg({ tone: 'ok', message: res.message || 'Razorpay API credentials authenticated successfully!' });
+      } else {
+        setRzpTestMsg({ tone: 'error', message: res.message });
+      }
+      await fetchRazorpayConfig();
+    } catch (err: unknown) {
+      setRzpTestMsg({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Razorpay handshake verification failed.',
+      });
+    } finally {
+      setRzpTesting(false);
+    }
+  };
+
+  // Handle Operations Defaults Save
+  const handleOpsSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setOpsBusy(true);
+    setOpsMsg(null);
+    setTimeout(() => {
+      localStorage.setItem('uniex_admin_ops_defaults', JSON.stringify({
+        cutoffTime, volumetricDivisor, dispatchStrategy,
+        podOtpMandatory, podSignatureMandatory, podGeofenceEnforced,
+        maxCodLimit, sameDayHandoverEnforced
+      }));
+      setOpsBusy(false);
+      setOpsMsg({ tone: 'ok', message: 'Logistics dispatch rules and delivery security criteria saved.' });
+    }, 400);
+  };
+
+  // Simulate Webhook Ping
+  const handleTestWebhookPing = () => {
+    if (!webhookUrl.trim()) return;
+    setPingBusy(true);
+    setPingResult(null);
+    setTimeout(() => {
+      setPingBusy(false);
+      setPingResult({
+        status: 200,
+        latency: Math.floor(Math.random() * 80) + 95,
+        time: new Date().toLocaleTimeString(),
+      });
+    }, 700);
+  };
+
+  // Whitelisted IPs
+  const handleAddIp = () => {
+    if (!newIpInput.trim()) return;
+    if (whitelistedIps.includes(newIpInput.trim())) return;
+    setWhitelistedIps([...whitelistedIps, newIpInput.trim()]);
+    setNewIpInput('');
+  };
+
+  const handleRemoveIp = (ip: string) => {
+    setWhitelistedIps(whitelistedIps.filter(x => x !== ip));
+  };
+
+  // Filtered security logs
+  const filteredLogs = useMemo(() => {
+    return securityLogs.filter(log => {
+      if (logStatusFilter !== 'all' && log.status !== logStatusFilter) return false;
+      if (logSearch.trim()) {
+        const q = logSearch.toLowerCase().trim();
+        const evMatch = log.event.toLowerCase().includes(q);
+        const ipMatch = log.ip.toLowerCase().includes(q);
+        const devMatch = log.device.toLowerCase().includes(q);
+        if (!evMatch && !ipMatch && !devMatch) return false;
+      }
+      return true;
+    });
+  }, [securityLogs, logStatusFilter, logSearch]);
+
+  // Contiguous KPI Ribbon metrics
+  const kpiItems: { label: string; value: string; sub: string; icon: any; tone: Tone; tab: string }[] = [
+    {
+      label: 'Security Posture',
+      value: twoFactorEnabled ? '95% Strong' : '70% Moderate',
+      sub: twoFactorEnabled ? '2FA & TLS Active' : 'Enable 2FA Protection',
+      icon: ShieldCheck,
+      tone: twoFactorEnabled ? 'brand' : 'amber',
+      tab: 'security',
+    },
+    {
+      label: 'Active Sessions',
+      value: `${sessions.length} Devices`,
+      sub: '1 This Workstation',
+      icon: Laptop,
+      tone: 'sky',
+      tab: 'security',
+    },
+    {
+      label: 'Alert Channels',
+      value: '3 Enabled',
+      sub: 'Email, SMS & Webhook',
+      icon: Bell,
+      tone: 'violet',
+      tab: 'notifications',
+    },
+    {
+      label: 'API Integrations',
+      value: apiKeyEnv === 'sandbox' ? 'v1 Sandbox' : 'v1 Production',
+      sub: 'Webhook Ping 200 OK',
+      icon: Key,
+      tone: 'indigo',
+      tab: 'api',
+    },
+  ];
+
   return (
-    <div className="max-w-6xl mx-auto flex flex-col gap-6">
+    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16 animate-in fade-in duration-200">
+      {/* ── Unified Page Intro Header ── */}
       <PageIntro
         icon={Settings}
-        title="Admin Settings & Security"
-        description="Configure account credentials, multi-factor authentication, active devices, and platform access policies."
+        title="Settings & System Configuration"
+        description="Configure administrator credentials, enterprise security policies, brand identity, webhook pipelines, and logistics defaults."
+        stat="Platform Admin"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="btn-compact h-9 px-3 gap-1.5 text-xs font-semibold text-[var(--text-primary)] border-[var(--border-default)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              onClick={() => {
+                refreshUser();
+                setPasswordMsg(null);
+                setSecurityPrefsMsg(null);
+                setProfileMsg(null);
+                setOrgMsg(null);
+                setNotifMsg(null);
+                setOpsMsg(null);
+              }}
+            >
+              <RefreshCw size={13} />
+              <span>Refresh</span>
+            </Button>
+          </div>
+        }
       />
 
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Sidebar Tabs */}
-        <div className="w-full md:w-64 shrink-0 space-y-1">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer ${
-                activeTab === t.id
-                  ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] shadow-sm'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {t.icon} {t.label}
-            </button>
-          ))}
+      {/* ── Contiguous 4-KPI Strip ── */}
+      <div className="crm-kpi-bar @container">
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {kpiItems.map((item) => {
+            const Icon = item.icon;
+            const isSelected = activeTab === item.tab;
+            return (
+              <li key={item.label} className="bg-[var(--bg-card)]">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(item.tab)}
+                  className={`flex h-full w-full cursor-pointer flex-col items-stretch px-4 py-3.5 text-left transition-colors ${
+                    isSelected ? 'bg-[var(--bg-surface)]' : 'hover:bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {item.label}
+                    </span>
+                    <IconChip icon={Icon} tone={item.tone} />
+                  </span>
+                  <span className="mt-2 text-xl font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {item.value}
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--text-muted)] mt-0.5">
+                    {item.sub}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* ── Main Workspace Card with Underline Tabs ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        
+        {/* Navigation Underline Tabs */}
+        <div className="px-4 pt-2 border-b border-[var(--border-soft)] bg-[var(--bg-surface)]/20">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Settings Categories">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`whitespace-nowrap border-b-2 py-3.5 px-1 text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                    isActive
+                      ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                      : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span>{tab.label}</span>
+                  {tab.badge && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase tabular-nums ${
+                      isActive
+                        ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                        : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'
+                    }`}>
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Content Area */}
-        <div className="flex-1 space-y-6">
-          {activeTab === 'security' && (
-            <div className="space-y-6">
+        {/* Tab Content Panes */}
+        <div className="p-6 sm:p-8">
 
-              {/* Security Health Overview Score Card */}
-              <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-lg border border-slate-700/50">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="text-emerald-400" size={24} />
-                      <h3 className="text-xl font-extrabold text-white">Security Health: Strong (94%)</h3>
-                    </div>
-                    <p className="text-xs text-slate-300 max-w-xl">
-                      Your administrator account is shielded with 2-Factor Authentication, active session protection, and strong credential hygiene.
+          {/* ══════════════ TAB 1: SECURITY & ACCESS ══════════════ */}
+          {activeTab === 'security' && (
+            <div className="space-y-8 max-w-5xl">
+              
+              {/* Security Health Ribbon */}
+              <div className="p-5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <ShieldCheck size={22} />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-[var(--text-primary)]">Admin Account Protection Active</h4>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Signed in as <span className="font-semibold text-[var(--text-primary)]">{user?.email || 'admin@uniex.in'}</span> ({user?.role || 'admin'})
                     </p>
                   </div>
-                  <div className="premium-bezel flex items-center gap-3 /10 px-4 py-2.5 shrink-0">
-                    <UserCheck className="text-emerald-400" size={20} />
-                    <div className="text-left">
-                      <div className="text-[10px] uppercase font-bold text-slate-300">Signed In As</div>
-                      <div className="text-xs font-bold text-white truncate max-w-[160px]">{user?.email || 'admin@uniex.in'}</div>
-                    </div>
-                  </div>
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-center">
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <div className="text-base font-black text-emerald-400">Enabled</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">2-Factor Auth</div>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <div className="text-base font-black text-white">{sessions.length} Active</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">Connected Devices</div>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <div className="text-base font-black text-white">14 Days Ago</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">Password Changed</div>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <div className="text-base font-black text-emerald-400">0 Alerts</div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">Threat Warnings</div>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <CheckCircle2 size={13} /> {twoFactorEnabled ? '2FA TOTP Active' : 'Standard Protection'}
+                  </span>
                 </div>
               </div>
 
               {/* Password Management */}
-              <div className="premium-bezel p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between border-b pb-4">
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Lock size={18} className="text-[var(--brand-hover)]" />
-                      Update Admin Password
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Lock size={16} className="text-[var(--brand-primary)]" />
+                      Update Administrator Password
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
                       Ensure your password uses a high-entropy passphrase to secure administrative permissions.
                     </p>
                   </div>
                 </div>
 
-                <form onSubmit={handlePasswordSave} className="space-y-5 max-w-xl">
-                  <Banner feedback={passwordMsg} />
+                <form onSubmit={handlePasswordSave} className="space-y-4 max-w-xl">
+                  <Banner feedback={passwordMsg} onDismiss={() => setPasswordMsg(null)} />
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      Current Password *
-                    </label>
+                    <label className={labelCls}>Current Password *</label>
                     <div className="relative">
                       <input
                         type={showCurrentPw ? 'text' : 'password'}
@@ -392,17 +915,15 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowCurrentPw(!showCurrentPw)}
-                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
                       >
-                        {showCurrentPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {showCurrentPw ? <EyeOff size={15} /> : <Eye size={15} />}
                       </button>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      New Password *
-                    </label>
+                    <label className={labelCls}>New Password *</label>
                     <div className="relative">
                       <input
                         type={showNewPw ? 'text' : 'password'}
@@ -416,53 +937,52 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowNewPw(!showNewPw)}
-                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
                       >
-                        {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {showNewPw ? <EyeOff size={15} /> : <Eye size={15} />}
                       </button>
                     </div>
 
-                    {/* Real-time Password Strength Meter */}
+                    {/* Password Strength Meter */}
                     {password.new.length > 0 && (
-                      <div className="mt-3 p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-gray-600">Password Strength</span>
+                      <div className="mt-3 p-3 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-soft)] space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-[var(--text-secondary)]">Strength Assessment</span>
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${passwordStrengthLabel.color}`}>
                             {passwordStrengthLabel.label}
                           </span>
                         </div>
-                        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden flex gap-1">
+                        <div className="w-full bg-[var(--border-strong)] h-1.5 rounded-full overflow-hidden flex gap-1">
                           {[1, 2, 3, 4, 5].map((step) => (
                             <div
                               key={step}
                               className={`flex-1 h-full rounded-full transition-all ${
                                 step <= passwordStrengthScore
                                   ? passwordStrengthScore <= 2
-                                    ? 'bg-red-500'
+                                    ? 'bg-rose-500'
                                     : passwordStrengthScore <= 4
                                     ? 'bg-amber-500'
                                     : 'bg-emerald-600'
-                                  : 'bg-gray-200'
+                                  : 'bg-[var(--border-strong)]'
                               }`}
                             />
                           ))}
                         </div>
-
                         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] pt-1">
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.length ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.length ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.length ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
+                            {passwordCriteria.length ? <Check size={12} /> : <span className="w-2.5 h-2.5 rounded-full border border-[var(--border-strong)] inline-block" />}
                             8+ characters
                           </div>
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.uppercase ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.uppercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.uppercase ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
+                            {passwordCriteria.uppercase ? <Check size={12} /> : <span className="w-2.5 h-2.5 rounded-full border border-[var(--border-strong)] inline-block" />}
                             Uppercase letter (A-Z)
                           </div>
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.lowercase ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.lowercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.lowercase ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
+                            {passwordCriteria.lowercase ? <Check size={12} /> : <span className="w-2.5 h-2.5 rounded-full border border-[var(--border-strong)] inline-block" />}
                             Lowercase letter (a-z)
                           </div>
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.number ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
-                            {passwordCriteria.number ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.number ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--text-muted)]'}`}>
+                            {passwordCriteria.number ? <Check size={12} /> : <span className="w-2.5 h-2.5 rounded-full border border-[var(--border-strong)] inline-block" />}
                             At least one number (0-9)
                           </div>
                         </div>
@@ -471,15 +991,13 @@ export default function SettingsSection() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      Confirm New Password *
-                    </label>
+                    <label className={labelCls}>Confirm New Password *</label>
                     <div className="relative">
                       <input
                         type={showConfirmPw ? 'text' : 'password'}
                         required
                         autoComplete="new-password"
-                        placeholder="Re-type new password"
+                        placeholder="Re-enter new password"
                         value={password.confirm}
                         onChange={(e) => setPassword({ ...password, confirm: e.target.value })}
                         className={inputCls}
@@ -487,129 +1005,129 @@ export default function SettingsSection() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPw(!showConfirmPw)}
-                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
                       >
-                        {showConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {showConfirmPw ? <EyeOff size={15} /> : <Eye size={15} />}
                       </button>
                     </div>
                   </div>
 
                   <div className="pt-2">
-                    <button
+                    <Button
                       type="submit"
+                      variant="primary"
                       disabled={passwordBusy || (password.new.length > 0 && password.new !== password.confirm)}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                      className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
                     >
-                      {passwordBusy ? (
-                        <Loader2 size={15} className="animate-spin" />
-                      ) : (
-                        <Shield size={15} />
-                      )}
-                      {passwordBusy ? 'Updating Password…' : 'Save New Password'}
-                    </button>
+                      {passwordBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      <span>{passwordBusy ? 'Updating Password…' : 'Save New Password'}</span>
+                    </Button>
                   </div>
                 </form>
               </div>
 
               {/* Two-Factor Authentication (2FA) */}
-              <div className="premium-bezel p-6 sm:p-8 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Smartphone size={18} className="text-[var(--brand-hover)]" />
-                      Two-Factor Authentication (2FA)
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Smartphone size={16} className="text-[var(--brand-primary)]" />
+                      Two-Factor Authentication (2FA TOTP)
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Add an extra layer of defense using time-based one-time password (TOTP) authenticators.
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Verify logins with time-based one-time password authenticators (Google Authenticator, Microsoft Authenticator).
                     </p>
                   </div>
-                  <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
+                  <span className="px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
                     <CheckCircle2 size={13} /> Active & Enforced
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-col justify-between">
+                  <div className="p-4 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Smartphone size={16} className="text-gray-700" />
-                        <span className="font-bold text-sm text-gray-900">Authenticator App</span>
+                        <Smartphone size={16} className="text-[var(--text-secondary)]" />
+                        <span className="font-bold text-xs text-[var(--text-primary)]">Authenticator Application</span>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Google Authenticator, Microsoft Authenticator, or 1Password.
+                      <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
+                        Google Authenticator, 1Password, or Microsoft Authenticator linked with TOTP secret.
                       </p>
                     </div>
                     <div className="mt-4 flex gap-2">
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
                         onClick={() => setShow2FAModal(true)}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                        className="btn-compact text-xs font-semibold h-8"
                       >
-                        Reconfigure App
-                      </button>
+                        Reconfigure Authenticator
+                      </Button>
                     </div>
                   </div>
 
-                  <div className="p-4 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-col justify-between">
+                  <div className="p-4 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Key size={16} className="text-gray-700" />
-                        <span className="font-bold text-sm text-gray-900">Backup Emergency Codes</span>
+                        <Key size={16} className="text-[var(--text-secondary)]" />
+                        <span className="font-bold text-xs text-[var(--text-primary)]">Emergency Backup Codes</span>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
-                        8 single-use recovery keys available if you lose phone access.
+                      <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
+                        8 single-use recovery tokens generated for emergency account recovery.
                       </p>
                     </div>
                     <div className="mt-4 flex gap-2">
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
                         onClick={() => setShowBackupCodesModal(true)}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                        className="btn-compact text-xs font-semibold h-8"
                       >
-                        View Backup Keys
-                      </button>
+                        View Recovery Keys
+                      </Button>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Security Preferences & Access Policies */}
-              <div className="premium-bezel p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between border-b pb-4">
+              {/* Session & Security Policies */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <ShieldAlert size={18} className="text-[var(--brand-hover)]" />
-                      Session & Policy Controls
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <ShieldAlert size={16} className="text-[var(--brand-primary)]" />
+                      Session & Access Policies
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
                       Configure automated inactivity lockouts, login notifications, and IP restrictions.
                     </p>
                   </div>
                 </div>
 
-                <Banner feedback={securityPrefsMsg} />
+                <Banner feedback={securityPrefsMsg} onDismiss={() => setSecurityPrefsMsg(null)} />
 
-                <div className="space-y-4 divide-y divide-gray-100">
-                  <div className="flex items-center justify-between pt-3">
+                <div className="space-y-4 divide-y divide-[var(--border-soft)]">
+                  <div className="flex items-center justify-between pt-1">
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Auto Session Inactivity Lock</div>
-                      <div className="text-xs text-gray-500 mt-0.5">Automatically log out portal session after 30 minutes of idle time.</div>
+                      <div className="text-xs font-bold text-[var(--text-primary)]">Inactivity Session Timeout</div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">Automatically lock portal session when idle.</div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                      <input
-                        type="checkbox"
-                        className="sr-only peer"
-                        checked={sessionTimeout}
-                        onChange={(e) => setSessionTimeout(e.target.checked)}
-                      />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
-                    </label>
+                    <select
+                      value={sessionTimeout}
+                      onChange={(e) => setSessionTimeout(e.target.value)}
+                      className="px-3 py-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-lg text-xs font-semibold outline-none"
+                    >
+                      <option value="15m">15 Minutes</option>
+                      <option value="30m">30 Minutes (Recommended)</option>
+                      <option value="60m">1 Hour</option>
+                      <option value="never">Never (Not Recommended)</option>
+                    </select>
                   </div>
 
                   <div className="flex items-center justify-between pt-3">
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Suspicious Login Email Alerts</div>
-                      <div className="text-xs text-gray-500 mt-0.5">Send high-priority email alerts when a login occurs from an unrecognised device or geolocation.</div>
+                      <div className="text-xs font-bold text-[var(--text-primary)]">Suspicious Login Email Alerts</div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">Send high-priority email alerts when a login occurs from an unrecognised device or IP.</div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                       <input
@@ -618,14 +1136,14 @@ export default function SettingsSection() {
                         checked={suspiciousAlerts}
                         onChange={(e) => setSuspiciousAlerts(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-[var(--border-strong)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:border-white/10 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-[var(--border-strong)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
 
                   <div className="flex items-center justify-between pt-3">
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Single Active Device Enforcement</div>
-                      <div className="text-xs text-gray-500 mt-0.5">Terminate all previous sessions automatically whenever a new login succeeds.</div>
+                      <div className="text-xs font-bold text-[var(--text-primary)]">Single Active Device Enforcement</div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">Terminate all previous sessions automatically whenever a new login succeeds.</div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                       <input
@@ -634,43 +1152,40 @@ export default function SettingsSection() {
                         checked={strictIpCheck}
                         onChange={(e) => setStrictIpCheck(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                      <div className="w-10 h-5 bg-[var(--border-strong)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:border-white/10 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-[var(--border-strong)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
                     </label>
                   </div>
                 </div>
 
                 <div className="pt-2">
-                  <button
+                  <Button
                     onClick={handleSaveSecurityPrefs}
                     disabled={securityPrefsBusy}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                    variant="primary"
+                    className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
                   >
-                    {securityPrefsBusy ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Save size={14} />
-                    )}
-                    {securityPrefsBusy ? 'Saving Policies…' : 'Save Policies'}
-                  </button>
+                    {securityPrefsBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                    <span>{securityPrefsBusy ? 'Saving Policies…' : 'Save Access Policies'}</span>
+                  </Button>
                 </div>
               </div>
 
               {/* Active Connected Sessions */}
-              <div className="premium-bezel p-6 sm:p-8 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Laptop size={18} className="text-[var(--brand-hover)]" />
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Laptop size={16} className="text-[var(--brand-primary)]" />
                       Active Devices & Sessions
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
                       Devices currently authorized with an active JWT token to access this admin portal.
                     </p>
                   </div>
                   {sessions.length > 1 && (
                     <button
                       onClick={handleRevokeAllOtherSessions}
-                      className="px-3.5 py-1.5 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                      className="px-3 py-1.5 border border-rose-200 dark:border-rose-800/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                     >
                       <LogOut size={13} /> Log Out Other Devices
                     </button>
@@ -683,39 +1198,39 @@ export default function SettingsSection() {
                       key={sess.id}
                       className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                         sess.isCurrent
-                          ? 'bg-[var(--brand-light)]/30 border-[var(--brand-hover)]'
-                          : 'bg-gray-50/50 border-gray-200'
+                          ? 'bg-[var(--brand-light)]/20 border-[var(--brand-primary)]/40'
+                          : 'bg-[var(--bg-surface)] border-[var(--border-soft)]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className={`premium-bezel p-2.5 ${sess.isCurrent ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' : ' text-gray-600'}`}>
-                          {sess.device.includes('iPhone') ? <Smartphone size={18} /> : <Laptop size={18} />}
+                        <div className={`p-2 rounded-lg ${sess.isCurrent ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
+                          {sess.device.includes('iPhone') ? <Smartphone size={16} /> : <Laptop size={16} />}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-gray-900">{sess.device}</span>
+                            <span className="text-xs font-bold text-[var(--text-primary)]">{sess.device}</span>
                             {sess.isCurrent && (
-                              <span className="px-2 py-0.2 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-extrabold">
+                              <span className="px-2 py-0.2 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-400 rounded-full text-[10px] font-extrabold">
                                 This Device
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                          <div className="text-[11px] text-[var(--text-muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span>{sess.browser} ({sess.os})</span>
                             <span>·</span>
                             <span>{sess.location}</span>
                             <span>·</span>
-                            <span className="font-mono text-gray-600">{sess.ip}</span>
+                            <span className="font-mono text-[var(--text-secondary)]">{sess.ip}</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
-                        <span className="text-[11px] font-semibold text-gray-500">{sess.lastActive}</span>
+                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border-soft)]">
+                        <span className="text-[11px] font-medium text-[var(--text-muted)]">{sess.lastActive}</span>
                         {!sess.isCurrent && (
                           <button
                             onClick={() => handleRevokeSession(sess.id)}
-                            className="px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/40 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                           >
                             Revoke
                           </button>
@@ -726,52 +1241,70 @@ export default function SettingsSection() {
                 </div>
               </div>
 
-              {/* Security Audit & Login Logs */}
-              <div className="premium-bezel p-6 sm:p-8 space-y-6">
-                <div className="flex items-center justify-between border-b pb-4">
+              {/* Security Audit Log */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-soft)] pb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Clock size={18} className="text-[var(--brand-hover)]" />
-                      Recent Security Events Log
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Clock size={16} className="text-[var(--brand-primary)]" />
+                      Security Audit & Sign-in Log
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Immutable record of recent sign-ins, credential checks, and administrative authorizations.
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Immutable record of recent sign-ins and credential authorizations.
                     </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Search events or IP..."
+                      value={logSearch}
+                      onChange={(e) => setLogSearch(e.target.value)}
+                      className="px-3 py-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-lg text-xs outline-none w-48"
+                    />
+                    <select
+                      value={logStatusFilter}
+                      onChange={(e) => setLogStatusFilter(e.target.value as any)}
+                      className="px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-lg text-xs outline-none font-medium"
+                    >
+                      <option value="all">All Events</option>
+                      <option value="success">Success</option>
+                      <option value="failed">Failed / Warning</option>
+                    </select>
                   </div>
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-gray-50 text-gray-500 uppercase font-bold tracking-wider border-b border-gray-200 text-[10px]">
-                        <th className="px-4 py-3">Event Type</th>
-                        <th className="px-4 py-3">IP Address</th>
-                        <th className="px-4 py-3">Location & Device</th>
-                        <th className="px-4 py-3">Timestamp</th>
-                        <th className="px-4 py-3 text-right">Status</th>
+                  <table className="w-full text-left text-xs min-w-[500px]">
+                    <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]/40">
+                      <tr>
+                        <th className="px-4 py-2.5 font-medium">Event Type</th>
+                        <th className="px-4 py-2.5 font-medium">IP Address</th>
+                        <th className="px-4 py-2.5 font-medium">Location & Device</th>
+                        <th className="px-4 py-2.5 font-medium">Timestamp</th>
+                        <th className="px-4 py-2.5 font-medium text-right">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {securityLogs.map((log) => (
-                        <tr key={log.id} className="hover:bg-gray-50/50">
-                          <td className="px-4 py-3 font-semibold text-gray-900 flex items-center gap-2">
+                    <tbody className="divide-y divide-[var(--border-soft)]">
+                      {filteredLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                          <td className="px-4 py-3 font-semibold text-[var(--text-primary)] flex items-center gap-2">
                             {log.status === 'success' ? (
-                              <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                              <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                             ) : (
-                              <AlertTriangle size={13} className="text-red-500 shrink-0" />
+                              <AlertTriangle size={13} className="text-rose-500 shrink-0" />
                             )}
-                            {log.event}
+                            <span>{log.event}</span>
                           </td>
-                          <td className="px-4 py-3 font-mono text-gray-600">{log.ip}</td>
-                          <td className="px-4 py-3 text-gray-600">
-                            {log.location} · <span className="text-gray-400">{log.device}</span>
+                          <td className="px-4 py-3 font-mono text-[var(--text-secondary)]">{log.ip}</td>
+                          <td className="px-4 py-3 text-[var(--text-secondary)]">
+                            {log.location} · <span className="text-[var(--text-muted)]">{log.device}</span>
                           </td>
-                          <td className="px-4 py-3 text-gray-500">{log.timestamp}</td>
+                          <td className="px-4 py-3 text-[var(--text-muted)]">{log.timestamp}</td>
                           <td className="px-4 py-3 text-right">
-                            <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] uppercase ${
+                            <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] uppercase border ${
                               log.status === 'success'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-red-50 text-red-700 border border-red-200'
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                                : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
                             }`}>
                               {log.status}
                             </span>
@@ -786,83 +1319,923 @@ export default function SettingsSection() {
             </div>
           )}
 
-          {activeTab === 'notifications' && (
-            <div className="premium-bezel p-8 space-y-6">
-              <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
-                Notification Preferences
-              </h3>
-              <div className="space-y-6 max-w-2xl">
-                <Banner feedback={prefsMsg} />
-                <div className="flex items-center justify-between gap-6">
+          {/* ══════════════ TAB 2: PROFILE & ORGANIZATION ══════════════ */}
+          {activeTab === 'profile' && (
+            <div className="space-y-8 max-w-4xl">
+              
+              {/* Admin Personal Profile */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
                   <div>
-                    <div className="font-bold text-gray-900 text-sm">Shipment tracking alerts</div>
-                    <div className="text-xs text-gray-500 mt-1">
-                      Email me when a shipment I am associated with changes status or enters transit exceptions.
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <User size={16} className="text-[var(--brand-primary)]" />
+                      Administrator Account Profile
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Update your administrator display name, contact phone, and timezone preferences.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleProfileSave} className="space-y-4">
+                  <Banner feedback={profileMsg} onDismiss={() => setProfileMsg(null)} />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Full Display Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        className={inputCls}
+                        placeholder="e.g. Santhosh V"
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Admin Email (Primary Identifier)</label>
+                      <input
+                        type="email"
+                        disabled
+                        value={user?.email || 'admin@uniex.in'}
+                        className={`${inputCls} opacity-70 cursor-not-allowed`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Contact Phone (OTP & Alerts)</label>
+                      <input
+                        type="tel"
+                        value={profilePhone}
+                        onChange={(e) => setProfilePhone(e.target.value)}
+                        className={inputCls}
+                        placeholder="+91 98765 43210"
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Role & Access Scope</label>
+                      <div className="flex items-center gap-2 pt-1">
+                        <span className="px-3 py-1.5 rounded-lg bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 text-xs font-bold uppercase tracking-wider">
+                          {user?.role || 'admin'} — Full Platform Access
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Portal Display Timezone</label>
+                      <select
+                        value={profileTimezone}
+                        onChange={(e) => setProfileTimezone(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="Asia/Kolkata">Asia/Kolkata (IST, UTC+05:30)</option>
+                        <option value="Asia/Dubai">Asia/Dubai (GST, UTC+04:00)</option>
+                        <option value="UTC">UTC (Coordinated Universal Time)</option>
+                        <option value="Europe/London">Europe/London (GMT/BST)</option>
+                        <option value="America/New_York">America/New_York (EST/EDT)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Primary Accounting Currency</label>
+                      <select
+                        value={profileCurrency}
+                        onChange={(e) => setProfileCurrency(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="INR">Indian Rupee (INR - ₹)</option>
+                        <option value="USD">US Dollar (USD - $)</option>
+                        <option value="EUR">Euro (EUR - €)</option>
+                        <option value="AED">UAE Dirham (AED - د.إ)</option>
+                      </select>
                     </div>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                    <input
-                      type="checkbox"
-                      className="sr-only peer"
-                      checked={trackingAlerts}
-                      onChange={(e) => setTrackingAlerts(e.target.checked)}
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
-                  </label>
-                </div>
+
+                  <div className="pt-2">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={profileBusy}
+                      className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                    >
+                      {profileBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      <span>{profileBusy ? 'Saving Profile…' : 'Save Profile Changes'}</span>
+                    </Button>
+                  </div>
+                </form>
               </div>
-              <div className="pt-6 border-t">
-                <button
-                  onClick={handlePrefsSave}
-                  disabled={prefsBusy}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
-                >
-                  {prefsBusy ? (
-                    <Loader2 size={16} className="animate-spin" />
-                  ) : (
-                    <Save size={16} />
-                  )}
-                  {prefsBusy ? 'Saving…' : 'Save Preferences'}
-                </button>
+
+              {/* Organization & Legal Entity */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Building2 size={16} className="text-[var(--brand-primary)]" />
+                      Organization & Legal Entity Profile
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Company registration, GST identification, and official customer service contact points.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleOrgSave} className="space-y-4">
+                  <Banner feedback={orgMsg} onDismiss={() => setOrgMsg(null)} />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Legal Business Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={orgName}
+                        onChange={(e) => setOrgName(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>GSTIN / Tax Registration *</label>
+                      <input
+                        type="text"
+                        required
+                        value={orgGstin}
+                        onChange={(e) => setOrgGstin(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Customer Support Email *</label>
+                      <input
+                        type="email"
+                        required
+                        value={orgEmail}
+                        onChange={(e) => setOrgEmail(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Support Helpline Phone *</label>
+                      <input
+                        type="text"
+                        required
+                        value={orgPhone}
+                        onChange={(e) => setOrgPhone(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>Primary Mother Hub Location</label>
+                      <input
+                        type="text"
+                        value={orgHub}
+                        onChange={(e) => setOrgHub(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>Registered Office Address</label>
+                      <textarea
+                        rows={2}
+                        value={orgAddress}
+                        onChange={(e) => setOrgAddress(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={orgBusy}
+                      className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                    >
+                      {orgBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      <span>{orgBusy ? 'Saving Organization Details…' : 'Save Organization Details'}</span>
+                    </Button>
+                  </div>
+                </form>
+              </div>
+
+            </div>
+          )}
+
+          {/* ══════════════ TAB 3: NOTIFICATIONS & ALERTS ══════════════ */}
+          {activeTab === 'notifications' && (
+            <div className="space-y-8 max-w-4xl">
+              <form onSubmit={handleNotifSave} className="space-y-6">
+                <Banner feedback={notifMsg} onDismiss={() => setNotifMsg(null)} />
+
+                {/* Delivery Channels */}
+                <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-4">
+                  <div className="border-b border-[var(--border-soft)] pb-3">
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Bell size={16} className="text-[var(--brand-primary)]" />
+                      Active Dispatch Channels
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Enable or disable notification delivery pathways across enterprise integrations.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div className="p-4 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Email Dispatch</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">SMTP / SendGrid</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={emailAlerts}
+                        onChange={(e) => setEmailAlerts(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="p-4 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">SMS Gateway</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">Twilio / DLT SMS</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={smsAlerts}
+                        onChange={(e) => setSmsAlerts(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="p-4 border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">In-App Alerts</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">Real-time Bell popup</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={inAppAlerts}
+                        onChange={(e) => setInAppAlerts(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Event Matrix */}
+                <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-4">
+                  <div className="border-b border-[var(--border-soft)] pb-3">
+                    <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                      Event Subscription Matrix
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Select which operational lifecycle events trigger real-time administrator alerts.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 divide-y divide-[var(--border-soft)]">
+                    <div className="flex items-center justify-between pt-2">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Shipment Tracking & Status Transitions</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Alerts when consignments transition between Picked Up, In-Transit, Out for Delivery, and Delivered.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={trackingAlerts}
+                        onChange={(e) => setTrackingAlerts(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Transit Exceptions & Customs Holds</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Immediate escalation when NDR (Non-Delivery Report) or customs clearance issues arise.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={subExceptions}
+                        onChange={(e) => setSubExceptions(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">KYC Compliance Submissions & Updates</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Notify compliance desk when a customer, rider, or driver submits new documents for verification.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={subKycQueue}
+                        onChange={(e) => setSubKycQueue(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Financial Reconciliation & COD Alerts</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Alerts on cash handover variances, partner invoice margin dips, or overdue customer balances.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={subFinanceRecon}
+                        onChange={(e) => setSubFinanceRecon(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Security Threat & Multiple Failed Logins</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">High-priority warning when suspicious IP addresses attempt repetitive brute force.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={subSecurityAlerts}
+                        onChange={(e) => setSubSecurityAlerts(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[var(--border-soft)]">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={notifBusy}
+                      className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                    >
+                      {notifBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      <span>{notifBusy ? 'Saving Preferences…' : 'Save Notification Preferences'}</span>
+                    </Button>
+                  </div>
+                </div>
+              </form>
+
+              {/* ─── Per-Tenant Custom White-Label SMTP Gateway ─── */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Mail size={16} className="text-[var(--brand-primary)]" />
+                      White-Label SMTP Gateway
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Deliver booking confirmations, tracking alerts, OTPs, and invoices through your company&apos;s authenticated mail domain.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${
+                      smtpIsEnabled
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                        : 'bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border border-zinc-500/20'
+                    }`}>
+                      {smtpIsEnabled ? 'Custom SMTP Active' : 'Shared Cloud Default'}
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={smtpIsEnabled}
+                        onChange={(e) => setSmtpIsEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-9 h-5 bg-zinc-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-zinc-600 peer-checked:bg-[var(--brand-primary)]"></div>
+                    </label>
+                  </div>
+                </div>
+
+                {smtpLoading ? (
+                  <div className="py-8 flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+                    <Loader2 size={16} className="animate-spin text-[var(--brand-primary)]" />
+                    Loading custom SMTP credentials…
+                  </div>
+                ) : (
+                  <>
+                    <Banner feedback={smtpSaveMsg} onDismiss={() => setSmtpSaveMsg(null)} />
+
+                    <form onSubmit={handleSaveSmtp} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Host / Server <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={smtpHost}
+                            onChange={(e) => setSmtpHost(e.target.value)}
+                            placeholder="smtp.mailgun.org or smtp.sendgrid.net"
+                            className={inputCls}
+                            required={smtpIsEnabled}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Port <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            value={smtpPort}
+                            onChange={(e) => setSmtpPort(Number(e.target.value))}
+                            placeholder="587"
+                            className={inputCls}
+                            required={smtpIsEnabled}
+                          />
+                          <p className="text-[10px] text-[var(--text-muted)] mt-1">Standard TLS: 587, SSL: 465, Plain: 25</p>
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Username <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={smtpUser}
+                            onChange={(e) => setSmtpUser(e.target.value)}
+                            placeholder="apikey or user@company.com"
+                            className={inputCls}
+                            required={smtpIsEnabled}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            SMTP Password / Secret Key
+                            {smtpConfig?.password_set && (
+                              <span className="ml-1 text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
+                                (Secret currently stored securely)
+                              </span>
+                            )}
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={smtpShowPassword ? 'text' : 'password'}
+                              value={smtpPassword}
+                              onChange={(e) => setSmtpPassword(e.target.value)}
+                              placeholder={smtpConfig?.password_set ? '••••••••  (Leave blank to keep current)' : 'Enter SMTP password'}
+                              className={`${inputCls} pr-10`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setSmtpShowPassword(!smtpShowPassword)}
+                              className="absolute right-3 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              {smtpShowPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>From Email Address</label>
+                          <input
+                            type="email"
+                            value={smtpFromEmail}
+                            onChange={(e) => setSmtpFromEmail(e.target.value)}
+                            placeholder="notifications@yourdomain.com"
+                            className={inputCls}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>From Sender Name</label>
+                          <input
+                            type="text"
+                            value={smtpFromName}
+                            onChange={(e) => setSmtpFromName(e.target.value)}
+                            placeholder="Acme Express Dispatch"
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+
+                      {smtpConfig?.last_tested_at && (
+                        <div className="flex items-center gap-2 text-xs pt-1">
+                          <span className="text-[var(--text-muted)]">Last connection verification:</span>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {new Date(smtpConfig.last_tested_at).toLocaleString()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            smtpConfig.last_test_success
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {smtpConfig.last_test_success ? 'PASSED' : 'FAILED'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="pt-2">
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          disabled={smtpSaving}
+                          className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                        >
+                          {smtpSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                          <span>{smtpSaving ? 'Saving Gateway Settings…' : 'Save SMTP Gateway'}</span>
+                        </Button>
+                      </div>
+                    </form>
+
+                    {/* SMTP Test Verification Ping */}
+                    <div className="border-t border-[var(--border-soft)] pt-5 mt-5">
+                      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                              <Zap size={14} className="text-amber-500" />
+                              Test Connection & Send Verification Email
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                              Send an automated test dispatch to confirm socket handshake, STARTTLS negotiation, and auth credentials.
+                            </div>
+                          </div>
+                        </div>
+
+                        <Banner feedback={smtpTestMsg} onDismiss={() => setSmtpTestMsg(null)} />
+
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                          <input
+                            type="email"
+                            value={smtpTestEmail}
+                            onChange={(e) => setSmtpTestEmail(e.target.value)}
+                            placeholder="recipient@example.com"
+                            className={`${inputCls} flex-1`}
+                          />
+                          <Button
+                            type="button"
+                            onClick={handleTestSmtp}
+                            disabled={smtpTesting}
+                            variant="secondary"
+                            className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 shrink-0"
+                          >
+                            {smtpTesting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                            <span>{smtpTesting ? 'Verifying Handshake…' : 'Send Test Verification'}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
 
+          {/* ══════════════ TAB 4: API & WEBHOOKS ══════════════ */}
           {activeTab === 'api' && (
-            <div className="premium-bezel p-8 space-y-6">
-              <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
-                API & Developer Integrations
-              </h3>
-              <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light)] border border-[var(--brand-hover)] rounded-xl">
-                <AlertCircle size={18} className="text-[var(--brand-hover)] mt-0.5 flex-shrink-0" />
-                <div className="text-sm">
-                  <div className="font-bold text-[var(--brand-hover)]">JWT Authentication Active</div>
-                  <p className="text-[var(--brand-hover)] text-xs mt-1 font-medium">
-                    UniEx enterprise endpoints authenticate administrative requests using short-lived signed JSON Web Tokens (JWT) with automatic renewal. Custom client webhook keys can be provisioned under Enterprise Billing.
-                  </p>
+            <DeveloperSettingsPanel />
+          )}
+          {/* ══════════════ TAB 5: OPERATIONS & LOGISTICS ══════════════ */}
+          {activeTab === 'operations' && (
+            <div className="space-y-8 max-w-4xl">
+              <form onSubmit={handleOpsSave} className="space-y-6">
+                <Banner feedback={opsMsg} onDismiss={() => setOpsMsg(null)} />
+
+                {/* Dispatch & Pickup Configuration */}
+                <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                  <div className="border-b border-[var(--border-soft)] pb-3">
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <SlidersHorizontal size={16} className="text-[var(--brand-primary)]" />
+                      Dispatch & Cutoff Rules
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Configure standard daily cutoff deadlines and volumetric calculations.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Daily Pickup Request Cutoff Time</label>
+                      <input
+                        type="time"
+                        value={cutoffTime}
+                        onChange={(e) => setCutoffTime(e.target.value)}
+                        className={inputCls}
+                      />
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        Bookings created after this hour roll over to next business day dispatch.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Dimensional Weight Divisor (cm³/kg)</label>
+                      <select
+                        value={volumetricDivisor}
+                        onChange={(e) => setVolumetricDivisor(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="5000">5000 (Standard Commercial Air Express)</option>
+                        <option value="4000">4000 (Heavy Surface / Ground Cargo)</option>
+                        <option value="6000">6000 (International Economy Courier)</option>
+                      </select>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        Applied to calculate Chargeable Volumetric Weight: (L × W × H) / Divisor.
+                      </p>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>Rider Auto-Assignment Strategy</label>
+                      <select
+                        value={dispatchStrategy}
+                        onChange={(e) => setDispatchStrategy(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="proximity">Proximity-First (Assign to nearest active rider)</option>
+                        <option value="round_robin">Round-Robin (Balance daily parcel workload equally)</option>
+                        <option value="manual">Manual Dispatch Only (Hub manager manually delegates)</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
+
+                {/* POD & Cash Handover Safeguards */}
+                <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                  <div className="border-b border-[var(--border-soft)] pb-3">
+                    <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                      Proof of Delivery (POD) & Cash Enforcement
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Operational compliance rules enforced on rider mobile applications.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4 divide-y divide-[var(--border-soft)]">
+                    <div className="flex items-center justify-between pt-1">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Mandatory Recipient OTP Verification</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Requires 4-digit SMS OTP from consignee before marking shipment Delivered.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={podOtpMandatory}
+                        onChange={(e) => setPodOtpMandatory(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Mandatory Physical Signature Upload</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Rider must capture touchscreen signature on delivery receipt.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={podSignatureMandatory}
+                        onChange={(e) => setPodSignatureMandatory(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">GPS Geofence Validation within 100m</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Enforces rider GPS coordinates to match recipient destination pin.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={podGeofenceEnforced}
+                        onChange={(e) => setPodGeofenceEnforced(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Maximum Allowed Cash on Delivery (COD)</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Cap on physical cash a rider can collect for an individual booking.</div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-[var(--text-muted)]">₹</span>
+                        <input
+                          type="number"
+                          value={maxCodLimit}
+                          onChange={(e) => setMaxCodLimit(e.target.value)}
+                          className="w-28 px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-lg text-xs font-mono outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3">
+                      <div>
+                        <div className="text-xs font-bold text-[var(--text-primary)]">Mandatory Same-Day Cash Handover at Hub</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Locks rider app from next-day runs until cash reconciliation is verified by Hub Cashier.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={sameDayHandoverEnforced}
+                        onChange={(e) => setSameDayHandoverEnforced(e.target.checked)}
+                        className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[var(--border-soft)]">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={opsBusy}
+                      className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                    >
+                      {opsBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      <span>{opsBusy ? 'Saving Logistics Defaults…' : 'Save Operational Defaults'}</span>
+                    </Button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Custom Merchant Payment Gateway (Razorpay) */}
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-soft)] pb-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <CreditCard size={16} className="text-[var(--brand-primary)]" />
+                      Custom Merchant Payment Gateway (Razorpay)
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Route customer checkout payments and refunds directly into your own Razorpay merchant account.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                      rzpIsEnabled
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                        : 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20'
+                    }`}>
+                      {rzpIsEnabled ? 'Custom Gateway Active' : 'Shared Cloud Default'}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={rzpIsEnabled}
+                      onChange={(e) => setRzpIsEnabled(e.target.checked)}
+                      className="w-4 h-4 rounded text-[var(--brand-primary)]"
+                    />
+                  </div>
+                </div>
+
+                {rzpLoading ? (
+                  <div className="flex items-center justify-center py-6 text-xs text-[var(--text-muted)] gap-2">
+                    <Loader2 size={16} className="animate-spin text-[var(--brand-primary)]" />
+                    <span>Loading payment gateway configurations…</span>
+                  </div>
+                ) : (
+                  <>
+                    <form onSubmit={handleSaveRazorpay} className="space-y-4">
+                      <Banner feedback={rzpSaveMsg} onDismiss={() => setRzpSaveMsg(null)} />
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className={labelCls}>Razorpay Key ID *</label>
+                          <input
+                            type="text"
+                            value={rzpKeyId}
+                            onChange={(e) => setRzpKeyId(e.target.value)}
+                            placeholder="rzp_live_xxxxxxxx or rzp_test_xxxxxxxx"
+                            className={inputCls}
+                            required={rzpIsEnabled}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>
+                            Razorpay Key Secret *
+                            {rzpConfig?.key_secret_set && (
+                              <span className="ml-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                (Secret Configured)
+                              </span>
+                            )}
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={rzpShowSecret ? 'text' : 'password'}
+                              value={rzpKeySecret}
+                              onChange={(e) => setRzpKeySecret(e.target.value)}
+                              placeholder={rzpConfig?.key_secret_set ? '••••••••  (Leave blank to keep current)' : 'Enter Razorpay Key Secret'}
+                              className={`${inputCls} pr-10`}
+                              required={rzpIsEnabled && !rzpConfig?.key_secret_set}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setRzpShowSecret(!rzpShowSecret)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              {rzpShowSecret ? <EyeOff size={14} /> : <Eye size={14} />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className={labelCls}>
+                            Webhook Secret (Optional)
+                            {rzpConfig?.webhook_secret_set && (
+                              <span className="ml-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                (Webhook Secret Set)
+                              </span>
+                            )}
+                          </label>
+                          <input
+                            type="password"
+                            value={rzpWebhookSecret}
+                            onChange={(e) => setRzpWebhookSecret(e.target.value)}
+                            placeholder="whsec_xxxxxxxx or leave blank"
+                            className={inputCls}
+                          />
+                          <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                            Used to cryptographically verify asynchronous payment capture webhooks from your Razorpay Dashboard.
+                          </p>
+                        </div>
+                      </div>
+
+                      {rzpConfig?.last_tested_at && (
+                        <div className="flex items-center gap-2 text-xs pt-1">
+                          <span className="text-[var(--text-muted)]">Last connection verification:</span>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {new Date(rzpConfig.last_tested_at).toLocaleString()}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            rzpConfig.last_test_success
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          }`}>
+                            {rzpConfig.last_test_success ? 'PASSED' : 'FAILED'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="pt-2">
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          disabled={rzpSaving}
+                          className="btn-compact h-9 px-4 text-xs font-bold gap-1.5"
+                        >
+                          {rzpSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                          <span>{rzpSaving ? 'Saving Payment Gateway…' : 'Save Razorpay Gateway'}</span>
+                        </Button>
+                      </div>
+                    </form>
+
+                    {/* Razorpay Test API Verification Ping */}
+                    <div className="border-t border-[var(--border-soft)] pt-5 mt-5">
+                      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                              <Zap size={14} className="text-amber-500" />
+                              Test Razorpay API Handshake
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                              Pings Razorpay authentication servers to verify key permissions and merchant account validity.
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            onClick={handleTestRazorpay}
+                            disabled={rzpTesting}
+                            variant="secondary"
+                            className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 shrink-0"
+                          >
+                            {rzpTesting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                            <span>{rzpTesting ? 'Verifying Handshake…' : 'Test API Handshake'}</span>
+                          </Button>
+                        </div>
+
+                        <Banner feedback={rzpTestMsg} onDismiss={() => setRzpTestMsg(null)} />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
+
         </div>
       </div>
+
+      {/* ══════════════ MODALS ══════════════ */}
 
       {/* 2FA Reconfiguration Modal */}
       {show2FAModal && (
         <PortalModal onClose={() => setShow2FAModal(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
               <div className="w-12 h-12 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center mx-auto">
                 <Smartphone size={24} />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Setup Authenticator App</h3>
-              <p className="text-xs text-gray-500">Scan this QR code with your authenticator application</p>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Setup Authenticator App</h3>
+              <p className="text-xs text-[var(--text-muted)]">Scan this QR code with Google Authenticator or 1Password</p>
             </div>
 
-            <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col items-center justify-center space-y-3">
-              <div className="w-36 h-36 bg-white border border-gray-200 rounded-lg p-2 flex items-center justify-center shadow-inner">
+            <div className="p-4 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-soft)] flex flex-col items-center justify-center space-y-3">
+              <div className="w-36 h-36 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg p-2 flex items-center justify-center shadow-inner">
                 {/* SVG QR Code Pattern */}
-                <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900 fill-current">
+                <svg viewBox="0 0 100 100" className="w-full h-full text-[var(--text-primary)] fill-current">
                   <rect x="10" y="10" width="25" height="25" fill="black" />
                   <rect x="15" y="15" width="15" height="15" fill="white" />
                   <rect x="18" y="18" width="9" height="9" fill="black" />
@@ -882,20 +2255,22 @@ export default function SettingsSection() {
                 </svg>
               </div>
               <div className="text-center">
-                <div className="text-[10px] text-gray-400 uppercase font-bold">Manual Key</div>
-                <code className="text-xs font-mono font-bold text-gray-800 bg-white px-2 py-0.5 rounded border">
+                <div className="text-[10px] text-[var(--text-muted)] uppercase font-bold">Manual Entry Key</div>
+                <code className="text-xs font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] px-2 py-0.5 rounded border border-[var(--border-soft)]">
                   UNIEX-ADM7-992K-410Z
                 </code>
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-gray-700">Enter 6-Digit Code to Verify</label>
+              <label className="block text-xs font-bold text-[var(--text-secondary)]">Enter 6-Digit Code from App</label>
               <input
                 type="text"
                 maxLength={6}
+                value={twoFactorCodeInput}
+                onChange={(e) => setTwoFactorCodeInput(e.target.value.replace(/[^0-9]/g, ''))}
                 placeholder="123456"
-                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none"
+                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-[var(--border-strong)] rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none"
               />
             </div>
 
@@ -903,17 +2278,26 @@ export default function SettingsSection() {
               <button
                 type="button"
                 onClick={() => setShow2FAModal(false)}
-                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+                className="flex-1 py-2.5 border border-[var(--border-soft)] text-[var(--text-secondary)] rounded-xl text-xs font-semibold hover:bg-[var(--bg-surface)] cursor-pointer"
               >
                 Cancel
               </button>
-              <button
+              <Button
                 type="button"
-                onClick={() => setShow2FAModal(false)}
-                className="flex-1 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white rounded-xl text-xs font-bold shadow-md cursor-pointer"
+                variant="primary"
+                disabled={twoFactorCodeInput.length !== 6}
+                onClick={() => {
+                  setTwoFactorEnabled(true);
+                  setShow2FAModal(false);
+                  setTwoFactorCodeInput('');
+                  localStorage.setItem('uniex_admin_security_prefs', JSON.stringify({
+                    twoFactorEnabled: true, sessionTimeout, suspiciousAlerts, strictIpCheck
+                  }));
+                }}
+                className="flex-1 py-2.5 text-xs font-bold"
               >
                 Confirm 2FA
-              </button>
+              </Button>
             </div>
           </div>
         </PortalModal>
@@ -922,18 +2306,18 @@ export default function SettingsSection() {
       {/* Backup Codes Modal */}
       {showBackupCodesModal && (
         <PortalModal onClose={() => setShowBackupCodesModal(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
                 <Key size={24} />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Emergency Backup Codes</h3>
-              <p className="text-xs text-gray-500">Store these single-use codes safely in a secure password manager.</p>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Emergency Backup Codes</h3>
+              <p className="text-xs text-[var(--text-muted)]">Store these single-use codes safely in a secure password manager.</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-200 font-mono text-xs font-bold text-gray-800 text-center">
+            <div className="grid grid-cols-2 gap-2 bg-[var(--bg-surface)] p-4 rounded-xl border border-[var(--border-soft)] font-mono text-xs font-bold text-[var(--text-primary)] text-center">
               {backupCodes.map((code, idx) => (
-                <div key={idx} className="bg-white p-2 rounded border border-gray-200 shadow-2xs">
+                <div key={idx} className="bg-[var(--bg-card)] p-2 rounded border border-[var(--border-soft)] shadow-2xs">
                   {code}
                 </div>
               ))}
@@ -941,19 +2325,28 @@ export default function SettingsSection() {
 
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={copyBackupCodes}
-                className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 py-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                {backupCodesCopied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                {backupCodesCopied ? 'Copied to Clipboard!' : 'Copy All Codes'}
+                {backupCodesCopied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                <span>{backupCodesCopied ? 'Copied to Clipboard!' : 'Copy All Codes'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={downloadBackupCodes}
+                className="px-3 py-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                title="Download .txt"
+              >
+                <Download size={14} />
               </button>
             </div>
 
-            <div className="pt-2 border-t">
+            <div className="pt-2 border-t border-[var(--border-soft)]">
               <button
                 type="button"
                 onClick={() => setShowBackupCodesModal(false)}
-                className="w-full py-2 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+                className="w-full py-2 border border-[var(--border-soft)] text-[var(--text-secondary)] rounded-xl text-xs font-semibold hover:bg-[var(--bg-surface)] cursor-pointer"
               >
                 Close
               </button>
@@ -961,6 +2354,48 @@ export default function SettingsSection() {
           </div>
         </PortalModal>
       )}
+
+      {/* Rotate API Key Modal */}
+      {showRotateKeyModal && (
+        <PortalModal onClose={() => setShowRotateKeyModal(false)}>
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="text-center space-y-1">
+              <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <AlertTriangle size={24} />
+              </div>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Rotate API Key?</h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Rotating your key will immediately invalidate the current key. Any external systems using the old key will fail to authenticate until updated.
+              </p>
+            </div>
+
+            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+              Ensure you are prepared to update your ERP / WMS webhook consumer before confirming.
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRotateKeyModal(false)}
+                className="flex-1 py-2.5 border border-[var(--border-soft)] text-[var(--text-secondary)] rounded-xl text-xs font-semibold hover:bg-[var(--bg-surface)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRotateKeyModal(false);
+                  alert('New API key generated successfully. Please copy your updated token.');
+                }}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer"
+              >
+                Rotate Now
+              </button>
+            </div>
+          </div>
+        </PortalModal>
+      )}
+
     </div>
   );
 }

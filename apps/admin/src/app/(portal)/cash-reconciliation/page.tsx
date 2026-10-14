@@ -6,9 +6,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   Banknote, CheckCircle2, Clock, Loader2, RefreshCw, Truck, ShieldCheck,
 } from 'lucide-react';
-import { Button } from '@uniex/shared-ui';
+import PageIntro from '../components/PageIntro';
+import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
-const CAN_RECONCILE_ROLES = ['finance', 'admin', 'superadmin'];
+const CAN_RECONCILE_ROLES = ['finance', 'admin', 'superadmin', 'hub_manager'];
 
 export default function CashReconciliationPage() {
   const { user } = useAuth();
@@ -52,8 +53,6 @@ export default function CashReconciliationPage() {
       pendingCount: unreconciled.length,
       pendingAmount: unreconciled.reduce((s, t) => s + t.amount, 0),
       handedCount: handedNotReconciled.length,
-      // CashTxnOut doesn't expose reconciled_at, only collected_at — so this
-      // is "total reconciled in the current view", not literally "today".
       reconciledCount: reconciled.length,
       reconciledAmount: reconciled.reduce((s, t) => s + t.amount, 0),
     };
@@ -87,89 +86,118 @@ export default function CashReconciliationPage() {
     }
   };
 
+  const kpis: { label: string; value: string; note: string; icon: any; tone: Tone }[] = [
+    {
+      label: 'Pending Reconciliation',
+      value: `₹${stats.pendingAmount.toLocaleString('en-IN')}`,
+      note: `${stats.pendingCount} transaction(s) pending`,
+      icon: Clock,
+      tone: 'amber',
+    },
+    {
+      label: 'Handed Over, Unreconciled',
+      value: `${stats.handedCount}`,
+      note: 'At hub, awaiting finance sign-off',
+      icon: Truck,
+      tone: 'sky',
+    },
+    {
+      label: 'Reconciled (In View)',
+      value: `₹${stats.reconciledAmount.toLocaleString('en-IN')}`,
+      note: `${stats.reconciledCount} transaction(s) cleared`,
+      icon: CheckCircle2,
+      tone: 'brand',
+    },
+  ];
+
   return (
-    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
-            Cash Reconciliation
-          </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
-            Cash collected by pickup executives and riders, handed over to hubs, and reconciled by finance. {transactions.length} shown.
-          </p>
-        </div>
-        <Button variant="outline" className="btn-compact" onClick={() => loadData(true)} disabled={refreshing}>
-          <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'animate-spin' : ''} />
-          Refresh
-        </Button>
-      </header>
-
-      {error && (
-        <div className="premium-bezel p-4 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 text-xs font-semibold">{error}</div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="stat-card stat-card--rose">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-rose-100 text-rose-600 rounded-xl"><Clock size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pending Reconciliation</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.pendingAmount.toLocaleString('en-IN')}</h3>
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{stats.pendingCount} transaction(s)</p>
-        </div>
-
-        <div className="stat-card stat-card--amber">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><Truck size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Handed Over, Unreconciled</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">{stats.handedCount}</h3>
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">At hub, awaiting finance sign-off</p>
-        </div>
-
-        <div className="stat-card stat-card--emerald">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl"><CheckCircle2 size={20} /></div>
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Reconciled (this view)</p>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white">₹{stats.reconciledAmount.toLocaleString('en-IN')}</h3>
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{stats.reconciledCount} transaction(s) cleared</p>
-        </div>
+    <div className="crm-smooth max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <PageIntro
+          icon={Banknote}
+          title="Cash Reconciliation"
+          description="Cash collected by pickup executives and riders, handed over to hubs, and reconciled by finance."
+          stat={`${transactions.length} shown`}
+          actions={
+            <button
+              type="button"
+              onClick={() => loadData(true)}
+              disabled={refreshing}
+              className="btn-outline"
+              title="Refresh"
+            >
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+          }
+        />
       </div>
 
-      <div className="premium-bezel overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5">
+      {error && (
+        <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold">
+          {error}
+        </div>
+      )}
+
+      {/* ── CRM Contiguous KPI Ribbon ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {kpis.map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <li key={kpi.label} className="bg-[var(--bg-card)]">
+                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                      {kpi.label}
+                    </span>
+                    <IconChip icon={Icon} tone={kpi.tone} />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-2">
+                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading ? '—' : kpi.value}
+                    </span>
+                  </span>
+                  <span className="mt-1 text-xs text-[var(--text-muted)] font-medium">
+                    {kpi.note}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* ── Main Workspace Card ── */}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Tabs">
             {([
               { id: 'unreconciled', label: 'Unreconciled' },
               { id: 'reconciled', label: 'Reconciled' },
-              { id: 'ALL', label: 'All' },
+              { id: 'ALL', label: 'All Transactions' },
             ] as const).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  filter === tab.id ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors ${
+                  filter === tab.id
+                    ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
               </button>
             ))}
-          </div>
+          </nav>
 
           {canReconcile && selectedIds.size > 0 && (
             <button
               type="button"
               onClick={handleReconcile}
               disabled={reconciling}
-              className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-black hover:bg-emerald-800 transition-all shadow-md disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-[var(--brand-primary)] text-white text-xs font-semibold hover:bg-[var(--brand-hover)] transition-all shadow-sm disabled:opacity-50 flex items-center gap-2 cursor-pointer"
             >
               {reconciling ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
               <span>Reconcile Selected ({selectedIds.size})</span>
@@ -178,45 +206,45 @@ export default function CashReconciliationPage() {
         </div>
 
         {loading ? (
-          <div className="p-16 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 space-y-3">
-            <Loader2 size={32} className="animate-spin text-emerald-600" />
-            <p className="text-xs font-bold">Loading cash transactions...</p>
+          <div className="p-16 flex flex-col items-center justify-center text-[var(--text-muted)] space-y-3">
+            <Loader2 size={28} className="animate-spin text-[var(--brand-primary)]" />
+            <p className="text-xs font-medium">Loading cash transactions...</p>
           </div>
         ) : transactions.length === 0 ? (
           <div className="p-16 text-center space-y-3">
-            <div className="w-14 h-14 bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 rounded-2xl flex items-center justify-center mx-auto">
-              <Banknote size={28} />
+            <div className="w-12 h-12 bg-[var(--bg-surface)] text-[var(--text-muted)] rounded-2xl flex items-center justify-center mx-auto border border-[var(--border-soft)]">
+              <Banknote size={24} />
             </div>
-            <h4 className="text-sm font-black text-slate-800 dark:text-white">No Cash Transactions Found</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">No cash-on-delivery collections match this filter.</p>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Cash Transactions Found</h4>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">No cash-on-delivery collections match this filter.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-white/5/80 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+            <table className="w-full min-w-[36rem] text-left text-[13px]">
+              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
+                <tr>
                   {canReconcile && (
                     <th className="py-3 px-4 w-10">
                       <input
                         type="checkbox"
                         checked={selectedIds.size > 0 && selectedIds.size === transactions.filter((t) => !t.is_reconciled).length}
                         onChange={toggleSelectAll}
-                        className="rounded border-slate-300 dark:border-white/15"
+                        className="rounded border-[var(--border-strong)]"
                       />
                     </th>
                   )}
-                  <th className="py-3 px-4">Booking #</th>
-                  <th className="py-3 px-4">Ref</th>
-                  <th className="py-3 px-4 text-right">Amount</th>
-                  <th className="py-3 px-4 text-center">OTP Verified</th>
-                  <th className="py-3 px-4 text-center">Handed Over</th>
-                  <th className="py-3 px-4 text-center">Reconciled</th>
-                  <th className="py-3 px-4">Collected</th>
+                  <th className="py-3 px-4 font-medium">Booking #</th>
+                  <th className="py-3 px-4 font-medium">Ref</th>
+                  <th className="py-3 px-4 font-medium text-right">Amount</th>
+                  <th className="py-3 px-4 font-medium text-center">OTP Verified</th>
+                  <th className="py-3 px-4 font-medium text-center">Handed Over</th>
+                  <th className="py-3 px-4 font-medium text-center">Reconciled</th>
+                  <th className="py-3 px-4 font-medium">Collected</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10 text-slate-700 dark:text-slate-300 font-medium">
+              <tbody className="divide-y divide-[var(--border-soft)]">
                 {transactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-white/5 dark:hover:bg-white/5/60 transition-colors">
+                  <tr key={t.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
                     {canReconcile && (
                       <td className="py-3.5 px-4">
                         <input
@@ -224,35 +252,45 @@ export default function CashReconciliationPage() {
                           checked={selectedIds.has(t.id)}
                           disabled={t.is_reconciled}
                           onChange={() => toggleSelect(t.id)}
-                          className="rounded border-slate-300 dark:border-white/15 disabled:opacity-30"
+                          className="rounded border-[var(--border-strong)] disabled:opacity-30"
                         />
                       </td>
                     )}
-                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">{t.booking_number || t.shipment_id}</td>
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-slate-400">{t.transaction_ref}</td>
-                    <td className="py-3.5 px-4 text-right font-black text-slate-900 dark:text-white">₹{t.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                    <td className="py-3.5 px-4 font-mono font-medium text-[var(--text-primary)]">{t.booking_number || t.shipment_id}</td>
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--text-muted)]">{t.transaction_ref}</td>
+                    <td className="py-3.5 px-4 text-right font-semibold tabular-nums text-[var(--text-primary)]">₹{t.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                     <td className="py-3.5 px-4 text-center">
-                      {t.is_otp_verified ? <CheckCircle2 size={14} className="text-emerald-600 mx-auto" /> : <span className="text-slate-300 dark:text-slate-400">—</span>}
+                      {t.is_otp_verified ? <CheckCircle2 size={14} className="text-emerald-600 mx-auto" /> : <span className="text-[var(--text-muted)]">—</span>}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_handed_over ? <CheckCircle2 size={14} className="text-emerald-600 mx-auto" /> : <Clock size={14} className="text-amber-500 mx-auto" />}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {t.is_reconciled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
-                          <CheckCircle2 size={10} /> DONE
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+                          <CheckCircle2 size={11} /> Done
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
-                          <Clock size={10} /> PENDING
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
+                          <Clock size={11} /> Pending
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 text-[11px]">{t.collected_at ? new Date(t.collected_at).toLocaleString('en-IN') : '—'}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)] text-xs tabular-nums">{t.collected_at ? new Date(t.collected_at).toLocaleString('en-IN') : '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Footer */}
+        {!loading && transactions.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
+            <span>Showing {transactions.length} cash collections</span>
+            <span className="font-medium text-[var(--text-secondary)]">
+              Total in view: ₹{transactions.reduce((acc, t) => acc + t.amount, 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </span>
           </div>
         )}
       </div>

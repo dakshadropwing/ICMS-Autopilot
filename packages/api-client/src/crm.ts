@@ -52,6 +52,15 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
+  importLeadsCsv: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ imported: number; errors: Array<{ row: number; error: string }>; message: string }>(
+      '/api/crm/leads/import-csv',
+      { method: 'POST', body: form },
+    );
+  },
+
   getLead: (id: number) => request<CRMLead>(`/api/crm/leads/${id}`),
 
   updateLead: (id: number, data: Partial<CRMLead>) =>
@@ -214,6 +223,20 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
+  triggerAutoDrip: (thresholdHours?: number) =>
+    request<{
+      success: boolean;
+      scanned: number;
+      followups_created: number;
+      quotes_expired: number;
+      followup_quote_numbers: string[];
+      expired_quote_numbers: string[];
+      message: string;
+    }>(`/api/crm/quotes/auto-drip${thresholdHours ? `?threshold_hours=${thresholdHours}` : ''}`, {
+      method: 'POST',
+    }),
+
   getCustomer360: (customerId: number) =>
     request<Customer360Data>(`/api/crm/customers/${customerId}/360`),
 };
+

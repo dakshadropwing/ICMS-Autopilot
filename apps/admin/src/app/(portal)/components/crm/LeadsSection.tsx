@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, RefreshCw, X } from "lucide-react";
+import { Plus, RefreshCw, X, Upload } from "lucide-react";
 import { Button } from "@uniex/shared-ui";
 import { crmApi, type CRMLead } from "@/lib/api";
 import { LeadsSkeleton, LeadsSummary, LeadsWorkspace } from "./LeadsWorkspace";
@@ -64,6 +64,29 @@ export default function LeadsSection({
   const [savingStages, setSavingStages] = useState<number[]>([]);
   const pendingStages = useRef(new Set<number>());
   const loadVersion = useRef(0);
+
+  // CSV import
+  const [importingCsv, setImportingCsv] = useState(false);
+  const [importResult, setImportResult] = useState<{ message: string; errors: { row: number; error: string }[] } | null>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingCsv(true);
+    setImportResult(null);
+    try {
+      const result = await crmApi.importLeadsCsv(file);
+      setImportResult({ message: result.message, errors: result.errors });
+      if (result.imported > 0) refreshLeads();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'CSV import failed';
+      setImportResult({ message: msg, errors: [] });
+    } finally {
+      setImportingCsv(false);
+      if (csvInputRef.current) csvInputRef.current.value = '';
+    }
+  };
 
   if (
     syncedQuery.stage !== urlStage ||
@@ -304,6 +327,22 @@ export default function LeadsSection({
             Refresh
           </Button>
           <Button
+            variant="outline"
+            className="btn-compact"
+            disabled={importingCsv}
+            onClick={() => csvInputRef.current?.click()}
+          >
+            <Upload size={14} aria-hidden="true" />
+            {importingCsv ? 'Importing…' : 'Import CSV'}
+          </Button>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={handleCsvImport}
+          />
+          <Button
             variant="primary"
             className="btn-compact order-first sm:order-last"
             onClick={() => setShowAdd(true)}
@@ -313,6 +352,24 @@ export default function LeadsSection({
           </Button>
         </div>
       </header>
+
+      {importResult && (
+        <div className={`flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-[13px] ${importResult.errors.length > 0 ? 'bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-300' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>
+          <div>
+            <p className="font-medium">{importResult.message}</p>
+            {importResult.errors.length > 0 && (
+              <ul className="mt-1 text-xs space-y-0.5">
+                {importResult.errors.slice(0, 5).map((e, i) => <li key={i}>Row {e.row}: {e.error}</li>)}
+                {importResult.errors.length > 5 && <li>…and {importResult.errors.length - 5} more</li>}
+              </ul>
+            )}
+            <p className="mt-1.5 text-[11px] opacity-70">Expected columns: name, phone, email, company, source, notes, lead_score</p>
+          </div>
+          <button type="button" onClick={() => setImportResult(null)} className="rounded-md p-1 shrink-0">
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {success && (
         <div
           role="status"

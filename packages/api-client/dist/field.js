@@ -19,4 +19,16 @@ export const NDR_ACTIONS = [
     'return_to_origin',
     'escalate',
 ];
+import { request } from './core';
+export const ndrApi = {
+    getQueue: () => request('/api/shipments/ndr-queue'),
+    resolve: (shipmentId, data) => request(`/api/shipments/${shipmentId}/ndr/resolve`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    publicAction: (bookingNumber, data) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}/ndr-action`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+};
 //# sourceMappingURL=field.js.map
