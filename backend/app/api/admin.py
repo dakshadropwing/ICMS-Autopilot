@@ -241,7 +241,10 @@ def list_pickup_partners(
 
     target_hub_id = hub_id
     if shipment_id is not None:
-        shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        shipment_q = db.query(Shipment).filter(Shipment.id == shipment_id)
+        if getattr(current_user, "tenant_id", None) is not None:
+            shipment_q = shipment_q.filter(Shipment.tenant_id == current_user.tenant_id)
+        shipment = shipment_q.first()
         if shipment and shipment.hub_id:
             target_hub_id = shipment.hub_id
 
@@ -769,6 +772,7 @@ def create_customer_pricing_rule(
         
     rule = CustomerPricingRule(
         customer_id=user_id,
+        tenant_id=tenant_id,
         partner_code=req.partner_code.upper() if req.partner_code else None,
         zone=req.zone,
         margin_override_percentage=req.margin_override_percentage,

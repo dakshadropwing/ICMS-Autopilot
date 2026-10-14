@@ -91,7 +91,14 @@ def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_n
         return shipment
 
     if user:
-        if user.role != "customer" or shipment.customer_id == user.id:
+        if user.role == "superadmin":
+            return shipment
+        if user.role == "customer":
+            if shipment.customer_id == user.id:
+                return shipment
+            raise HTTPException(status_code=403, detail="Not authorised")
+        # Staff roles: must belong to the same tenant as the shipment
+        if user.tenant_id is not None and shipment.tenant_id == user.tenant_id:
             return shipment
         raise HTTPException(status_code=403, detail="Not authorised")
 

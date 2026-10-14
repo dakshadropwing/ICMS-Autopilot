@@ -371,7 +371,9 @@ def track_by_booking_number(
     db: Session = Depends(get_db),
 ):
     """Public endpoint: status and route for a booking number."""
-    return get_public_tracking(db, booking_number)
+    from app.core.deps import resolve_tenant_from_request
+    tenant_id = resolve_tenant_from_request(request, db)
+    return get_public_tracking(db, booking_number, tenant_id=tenant_id)
 
 
 @router.get("/{shipment_id}/proforma-data")
@@ -448,10 +450,15 @@ def get_shipment_receipt(
             raise HTTPException(status_code=401, detail="Authentication required")
         _authorize_shipment_access(shipment, current_user)
     elif current_user:
-        try:
-            _authorize_shipment_access(shipment, current_user)
-        except HTTPException:
-            pass
+        # Staff users must NEVER view receipts belonging to another tenant
+        if current_user.role not in ("customer", "superadmin"):
+            if current_user.tenant_id is not None and shipment.tenant_id != current_user.tenant_id:
+                raise HTTPException(status_code=404, detail="Shipment receipt not found")
+        else:
+            try:
+                _authorize_shipment_access(shipment, current_user)
+            except HTTPException:
+                pass
 
     # Auto-allocate AWB if not yet present
     if not shipment.awb_number:
