@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
 import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound, ArrowLeft, Mail, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -65,9 +65,10 @@ function GoogleSSOButton() {
   );
 }
 
-export default function LoginPage() {
+function LoginContent() {
   const { applyToken, user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   // ── Login state
   const [form, setForm] = useState({ email: '', password: '' });
@@ -78,6 +79,13 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+
+  useEffect(() => {
+    const err = searchParams?.get('error');
+    if (err) {
+      setError(decodeURIComponent(err));
+    }
+  }, [searchParams]);
 
   // ── Forgot / reset state
   const [fpEmail, setFpEmail] = useState('');
@@ -600,5 +608,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg, #f8fafc)' }}>
+          <Loader2 size={24} className="animate-spin text-brand" />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

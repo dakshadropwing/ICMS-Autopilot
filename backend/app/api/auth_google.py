@@ -1,73 +1,56 @@
 """Google OAuth2 — social login, shared across all three frontend apps.
 
-Simpler and faster than a generic OIDC module because Google's endpoints
-are well-known and we skip discovery-document fetching at runtime.
+Flows supported:
+  1. Standard OAuth2 authorization code redirect flow:
+     - GET /api/auth/google/login?tenant_id=<id>&app=<portal|admin|superadmin>[&origin=<app_url>]
+       -> Redirects browser to Google's consent screen.
+     - GET /api/auth/google/callback?code=...&state=...
+       -> Exchanges code for tokens, resolves/provisions user, redirects to
+          that app's /auth/sso-callback#token=<jwt>&tenant_id=<id>&provider=google
+  2. Direct ID Token / Credential verification (GIS / One Tap):
+     - POST /api/auth/google/verify
+       -> Takes { credential, app, tenant_id }, verifies with Google, returns TokenResponse.
 
-Flow:
-  1. GET  /api/auth/google/login?tenant_id=<id>&app=<portal|admin|superadmin>
-       → Redirects browser to Google's consent screen
-  2. Google redirects to GET /api/auth/google/callback?code=…&state=…
-       → Exchanges code for tokens, validates the profile, provisions/finds
-         the user, redirects to that app's own /auth/sso-callback#token=<jwt>
-  3. Each app's /auth/sso-callback page reads the token from the hash,
-     stores it, and continues into the app.
-
-SECURITY: which apps may auto-create an account is deliberately different.
-  - portal (customer-facing): self-service — a new Google sign-in creates a
-    "customer" account, same as the public register form.
-  - admin / superadmin (staff-facing): NEVER auto-create. Google only signs
-    a person in if a UniEx staff account with that exact email already
-    exists (provisioned by an admin/superadmin through the normal invite
-    flow) — otherwise anyone with a Google account could grant themselves
-    staff or platform-admin access simply by knowing a tenant_id. The
-    superadmin app additionally requires the existing account's role to be
-    literally "superadmin"; the admin app accepts any non-customer staff
-    role but rejects "customer" accounts.
-
-Setup (Google Cloud Console):
-  1. Create an OAuth2 Client ID (Web application)
-  2. Add GOOGLE_REDIRECT_URI to "Authorized redirect URIs" (exact match) —
-     this is the backend's own public callback URL, e.g.
-     https://apiuniex.example.com/api/auth/google/callback
-  3. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env.
-     FRONTEND_URL / ADMIN_URL / SUPERADMIN_URL should already point at each
-     app's public URL.
-
-Required scopes: openid email profile
+Account creation policies:
+  - portal (customer): self-service — automatically creates/activates customer account.
+  - admin: staff only — requires existing staff account matching the Google email with a staff role.
+  - superadmin: superadmin only — requires existing account with role="superadmin".
 """
 import hashlib
 import hmac
+import logging
 import secrets
 import urllib.parse
 from typing import Literal, Optional
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db
 from app.core.security import create_access_token, get_password_hash
-from app.models.user import User
 from app.models.tenant import Tenant
+from app.models.user import User
+from app.schemas.auth import TokenResponse
+from app.services import refresh_service
+
+logger = logging.getLogger("icms.auth_google")
 
 router = APIRouter(prefix="/auth/google", tags=["Auth — Google OAuth2"])
 
 _TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
-# Google's well-known endpoints — stable, no discovery document needed
 _GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 _GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+_GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
 AppName = Literal["portal", "admin", "superadmin"]
 _APPS = ("portal", "admin", "superadmin")
 
-# Staff roles the admin app's Google sign-in may authenticate. Deliberately
-# excludes "customer" (that's the portal's account type, not staff) and
-# doesn't special-case "superadmin" (that role can also use the admin app,
-# but the superadmin *app* itself requires the stricter check below).
 _ADMIN_APP_ROLES = {"admin", "operations", "finance", "crm", "pickup_executive", "driver", "superadmin"}
 
 
@@ -79,63 +62,94 @@ def _app_base_url(app: str) -> str:
     return settings.FRONTEND_URL.rstrip("/")
 
 
-# ── Configuration guard ───────────────────────────────────────────────────────
+def _is_safe_origin(origin: str) -> bool:
+    if not origin:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(origin)
+        host = (parsed.hostname or "").lower()
+        if host in ("localhost", "127.0.0.1") or host.startswith("192.168."):
+            return True
+        if host.endswith(".santhoshv.xyz") or host.endswith(".uniexcourierandcargo.com"):
+            return True
+        allowed = settings.ALLOWED_ORIGINS
+        if isinstance(allowed, list):
+            for a in allowed:
+                try:
+                    ahost = (urllib.parse.urlparse(a).hostname or "").lower()
+                    if ahost and ahost == host:
+                        return True
+                except Exception:
+                    pass
+        return False
+    except Exception:
+        return False
+
+
+def _resolve_redirect_uri(request: Request, explicit_uri: Optional[str] = None) -> str:
+    if settings.GOOGLE_REDIRECT_URI:
+        return settings.GOOGLE_REDIRECT_URI.strip()
+    if explicit_uri and explicit_uri.startswith("http"):
+        return explicit_uri.strip()
+    base = str(request.base_url).rstrip("/")
+    return f"{base}/api/auth/google/callback"
+
 
 def _require_google_config():
-    if not (settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET and settings.GOOGLE_REDIRECT_URI):
+    if not (settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET):
         raise HTTPException(
             status_code=501,
-            detail="Google OAuth2 is not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env",
+            detail="Google OAuth2 is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env",
         )
 
 
-# ── State token (CSRF protection) ─────────────────────────────────────────────
-
-def _make_state(tenant_id: int, app: str, nonce: str) -> str:
-    """Encode tenant_id + app + a random nonce, signed with JWT_SECRET."""
-    payload = f"{tenant_id}:{app}:{nonce}"
+def _make_state(tenant_id: int, app: str, nonce: str, origin: str = "", redirect_uri: str = "") -> str:
+    """Encode tenant_id + app + nonce + origin + redirect_uri, signed with JWT_SECRET."""
+    payload = f"{tenant_id}:{app}:{nonce}:{origin}:{redirect_uri}"
     sig = hmac.new(settings.JWT_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()[:16]
     raw = f"{payload}:{sig}"
     return urllib.parse.quote(raw, safe="")
 
 
-def _parse_state(state: str) -> tuple[int, str]:
-    """Verify state integrity and return (tenant_id, app). Raises 400 on tampering."""
+def _parse_state(state: str) -> tuple[int, str, str, str]:
+    """Verify state integrity and return (tenant_id, app, origin, redirect_uri)."""
     try:
         raw = urllib.parse.unquote(state)
         payload, sig = raw.rsplit(":", 1)
         expected = hmac.new(settings.JWT_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()[:16]
         if not hmac.compare_digest(sig, expected):
             raise ValueError("signature mismatch")
-        tenant_id_str, app, _nonce = payload.split(":", 2)
+        parts = payload.split(":")
+        tenant_id_str = parts[0]
+        app = parts[1]
+        origin = parts[3] if len(parts) > 3 else ""
+        redirect_uri = parts[4] if len(parts) > 4 else ""
         if app not in _APPS:
             raise ValueError("unknown app")
-        return int(tenant_id_str), app
+        return int(tenant_id_str), app, origin, redirect_uri
     except (ValueError, IndexError):
         raise HTTPException(status_code=400, detail="Invalid OAuth state — possible CSRF attempt.")
 
 
-# ── Token exchange + validation ───────────────────────────────────────────────
-
-def _exchange_code(code: str) -> dict:
+def _exchange_code(code: str, redirect_uri: str) -> dict:
     resp = httpx.post(
         _GOOGLE_TOKEN_URL,
         data={
             "grant_type": "authorization_code",
             "code": code,
-            "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+            "redirect_uri": redirect_uri,
             "client_id": settings.GOOGLE_CLIENT_ID,
             "client_secret": settings.GOOGLE_CLIENT_SECRET,
         },
         timeout=_TIMEOUT,
     )
     if not resp.is_success:
+        logger.error("Google token exchange error: status=%d body=%s", resp.status_code, resp.text[:300])
         raise HTTPException(status_code=502, detail=f"Google token exchange failed: {resp.text[:200]}")
     return resp.json()
 
 
 def _get_google_user(access_token: str) -> dict:
-    """Fetch verified user info from Google's userinfo endpoint."""
     resp = httpx.get(
         _GOOGLE_USERINFO_URL,
         headers={"Authorization": f"Bearer {access_token}"},
@@ -147,18 +161,29 @@ def _get_google_user(access_token: str) -> dict:
 
 
 def _resolve_user(db: Session, tenant_id: int, app: str, google_user: dict) -> User:
-    """Find (and for the portal only, create) a UniEx user from Google profile data."""
+    """Find (and for portal only, create) a UniEx user from verified Google profile data."""
     email = (google_user.get("email") or "").lower().strip()
     if not email:
         raise HTTPException(status_code=400, detail="Google account has no verified email address.")
-    # Require the IdP to explicitly assert a verified email. Default to False
-    # (was True) so a missing/blank claim is treated as unverified rather than
-    # trusted — the safe direction, and important if a non-Google IdP is ever added.
+
     _verified = google_user.get("email_verified", google_user.get("verified_email", False))
     if not (_verified is True or str(_verified).strip().lower() == "true"):
         raise HTTPException(status_code=400, detail="Google email address is not verified.")
 
-    user = db.query(User).filter(User.email == email, User.tenant_id == tenant_id).first()
+    if app == "superadmin":
+        # Superadmins are global across tenants and typically have tenant_id == None
+        user = db.query(User).filter(User.email == email, User.role == "superadmin").first()
+    elif app == "admin":
+        # Admin / staff accounts may be bound to this tenant or global
+        user = (
+            db.query(User)
+            .filter(User.email == email)
+            .filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
+            .first()
+        )
+    else:
+        # Customer portal
+        user = db.query(User).filter(User.email == email, User.tenant_id == tenant_id).first()
 
     if app == "portal":
         if not user:
@@ -169,18 +194,19 @@ def _resolve_user(db: Session, tenant_id: int, app: str, google_user: dict) -> U
                 tenant_id=tenant_id,
                 role="customer",
                 is_active=True,
-                is_verified=True,  # Google already verified this email address
-                # No local password for an OAuth-only account — hash a random
-                # value so the (non-nullable) column is set but never usable
-                # to log in with a password.
+                is_verified=True,
                 hashed_password=get_password_hash(secrets.token_urlsafe(32)),
             )
             db.add(user)
             db.commit()
             db.refresh(user)
+            logger.info("Created new customer via Google OAuth: email=%s id=%d tenant=%d", email, user.id, tenant_id)
+        else:
+            if not user.is_verified:
+                user.is_verified = True
+                db.commit()
+                db.refresh(user)
     else:
-        # admin / superadmin: never auto-create — only link an existing
-        # staff account. See module docstring for why.
         if not user:
             raise HTTPException(
                 status_code=403,
@@ -197,27 +223,42 @@ def _resolve_user(db: Session, tenant_id: int, app: str, google_user: dict) -> U
     return user
 
 
+# ── Schemas ───────────────────────────────────────────────────────────────────
+
+class GoogleVerifyRequest(BaseModel):
+    credential: str = Field(..., description="Google ID Token / Credential from Google Identity Services")
+    app: AppName = Field(default="portal", description="Initiating app: portal, admin, or superadmin")
+    tenant_id: int = Field(default=1, description="Tenant ID")
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/status")
 def google_status():
     """Returns whether Google OAuth2 is configured (safe to call publicly)."""
-    enabled = bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET and settings.GOOGLE_REDIRECT_URI)
-    return {"enabled": enabled}
+    enabled = bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET)
+    return {
+        "enabled": enabled,
+        "client_id": settings.GOOGLE_CLIENT_ID if enabled else None,
+    }
 
 
 @router.get("/login")
 def google_login(
-    tenant_id: int = Query(..., description="Tenant to sign in to"),
+    request: Request,
+    tenant_id: int = Query(default=1, description="Tenant to sign in to"),
     app: AppName = Query(default="portal", description="Which frontend app initiated this login"),
+    origin: Optional[str] = Query(default=None, description="Initiating app base URL"),
 ):
     """Initiate Google OAuth2 login — redirects browser to Google's consent screen."""
     _require_google_config()
     nonce = secrets.token_hex(12)
-    state = _make_state(tenant_id, app, nonce)
+    resolved_origin = origin if _is_safe_origin(origin or "") else ""
+    redirect_uri = _resolve_redirect_uri(request)
+    state = _make_state(tenant_id, app, nonce, origin=resolved_origin, redirect_uri=redirect_uri)
     params = urllib.parse.urlencode({
         "client_id": settings.GOOGLE_CLIENT_ID,
-        "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+        "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": "openid email profile",
         "state": state,
@@ -229,48 +270,64 @@ def google_login(
 
 @router.get("/callback")
 def google_callback(
-    code: str = Query(...),
-    state: str = Query(...),
+    request: Request,
+    code: Optional[str] = Query(default=None),
+    state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
     """Handle Google's redirect, resolve the user, redirect to the initiating app with a JWT."""
-    # The app name is inside the signed state, so even the error path below
-    # (which fires before that's parsed) falls back to the portal — the
-    # worst case is a customer's failed-login redirect landing on the
-    # portal's /login instead of e.g. the admin app's, not a security issue.
     fallback_url = settings.FRONTEND_URL.rstrip("/")
 
+    if not state:
+        err_msg = error or "missing_oauth_state"
+        return RedirectResponse(url=f"{fallback_url}/login?error={urllib.parse.quote(err_msg)}")
+
+    try:
+        tenant_id, app, origin, stored_redirect_uri = _parse_state(state)
+    except HTTPException as exc:
+        return RedirectResponse(url=f"{fallback_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+
+    app_url = origin if (origin and _is_safe_origin(origin)) else _app_base_url(app)
+
     if error:
-        return RedirectResponse(url=f"{fallback_url}/login?error={urllib.parse.quote(error)}")
+        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(error)}")
+
+    if not code:
+        return RedirectResponse(url=f"{app_url}/login?error=missing_authorization_code")
 
     _require_google_config()
-    tenant_id, app = _parse_state(state)
-    app_url = _app_base_url(app)
 
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         return RedirectResponse(url=f"{app_url}/login?error=tenant_not_found")
 
-    tokens = _exchange_code(code)
+    redirect_uri = stored_redirect_uri or _resolve_redirect_uri(request)
+    try:
+        tokens = _exchange_code(code, redirect_uri=redirect_uri)
+    except HTTPException as exc:
+        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+
     access_token_google = tokens.get("access_token")
     if not access_token_google:
         return RedirectResponse(url=f"{app_url}/login?error=no_access_token")
 
-    google_user = _get_google_user(access_token_google)
     try:
+        google_user = _get_google_user(access_token_google)
         user = _resolve_user(db, tenant_id, app, google_user)
     except HTTPException as exc:
         return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+    except Exception as exc:
+        logger.exception("Unexpected error resolving Google user: %s", exc)
+        return RedirectResponse(url=f"{app_url}/login?error=Failed+to+resolve+user+account")
 
     jwt_token = create_access_token(data={
         "sub": str(user.id),
-        "tenant_id": tenant_id,
+        "tenant_id": user.tenant_id or tenant_id,
         "role": user.role,
         "email": user.email,
     })
 
-    # Deliver token via URL fragment — never appears in server logs or referrer headers
     redirect_url = (
         f"{app_url}/auth/sso-callback"
         f"#token={urllib.parse.quote(jwt_token, safe='')}"
@@ -278,3 +335,53 @@ def google_callback(
         f"&provider=google"
     )
     return RedirectResponse(url=redirect_url)
+
+
+@router.post("/verify", response_model=TokenResponse)
+def google_verify(
+    body: GoogleVerifyRequest,
+    db: Session = Depends(get_db),
+):
+    """Verify Google ID token (from Google One Tap / GIS button) and issue a UniEx token pair."""
+    _require_google_config()
+
+    try:
+        resp = httpx.get(
+            f"{_GOOGLE_TOKENINFO_URL}?id_token={urllib.parse.quote(body.credential)}",
+            timeout=_TIMEOUT,
+        )
+    except Exception as exc:
+        logger.error("Google tokeninfo connection error: %s", exc)
+        raise HTTPException(status_code=502, detail="Failed to contact Google to verify credential.")
+
+    if not resp.is_success:
+        logger.warning("Google tokeninfo rejected token: status=%d text=%s", resp.status_code, resp.text[:200])
+        raise HTTPException(status_code=400, detail="Invalid Google credential.")
+
+    google_user = resp.json()
+    aud = google_user.get("aud") or google_user.get("azp")
+    if aud != settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=400, detail="Google token was not issued for this application.")
+
+    user = _resolve_user(db, body.tenant_id, body.app, google_user)
+
+    jwt_token = create_access_token(data={
+        "sub": str(user.id),
+        "tenant_id": user.tenant_id or body.tenant_id,
+        "role": user.role,
+        "email": user.email,
+    })
+
+    ref_token = refresh_service.issue(db, user)
+
+    return TokenResponse(
+        access_token=jwt_token,
+        refresh_token=ref_token,
+        token_type="bearer",
+        user_id=user.id,
+        email=user.email,
+        phone=user.phone,
+        full_name=user.full_name,
+        role=user.role,
+        mfa_required=False,
+    )

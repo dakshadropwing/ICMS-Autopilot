@@ -57,6 +57,11 @@ export const authApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    googleStatus: () => request('/api/auth/google/status'),
+    googleVerify: (data) => request('/api/auth/google/verify', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
 };
 export const usersApi = {
     me: () => request('/api/users/me'),

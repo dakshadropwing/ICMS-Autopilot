@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, Suspense } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 type Step = 'login' | 'otp' | 'forgot' | 'reset';
 
@@ -71,15 +71,23 @@ function GoogleSSOButton() {
   );
 }
 
-export default function AdminLoginPage() {
+function AdminLoginContent() {
   const { login, applyToken, user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   // ── Login state ──────────────────────────────────────────────────────────
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+
+  useEffect(() => {
+    const err = searchParams?.get('error');
+    if (err) {
+      setError(decodeURIComponent(err));
+    }
+  }, [searchParams]);
 
   // ── OTP step state ───────────────────────────────────────────────────────
   const [mfaToken, setMfaToken] = useState('');
@@ -629,5 +637,20 @@ export default function AdminLoginPage() {
         @media (max-width: 768px) { .login-left-panel { display: none !important; } }
       `}</style>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
+          <div style={{ width: 32, height: 32, border: '3px solid var(--brand-hover)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      }
+    >
+      <AdminLoginContent />
+    </Suspense>
   );
 }

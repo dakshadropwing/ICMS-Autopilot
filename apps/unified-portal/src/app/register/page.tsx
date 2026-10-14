@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import Logo from '@/components/Logo';
+import { getApiBaseUrl } from '@/lib/api';
 
 type StrengthLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -60,14 +61,49 @@ function PasswordStrengthBar({ password }: { password: string }) {
           />
         ))}
       </div>
-      {/* The bar is decorative; this line carries the same meaning as text so
-          strength is never conveyed by colour alone. */}
       <p className="mt-1.5 text-[11px]" aria-live="polite">
         <span className={`font-medium uppercase tracking-wider ${STRENGTH_TEXT[score]}`}>
           {STRENGTH_LABELS[score]}
         </span>
         {score < 3 && <span className="ml-1 text-ink-muted">{advice}</span>}
       </p>
+    </div>
+  );
+}
+
+function GoogleSSOButton({ text = 'Sign up with Google' }: { text?: string }) {
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    fetch(`${getApiBaseUrl()}/api/auth/google/status`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.enabled) setGoogleEnabled(true); })
+      .catch(() => {});
+  }, []);
+
+  if (!googleEnabled) return null;
+
+  return (
+    <div className="my-5">
+      <div className="flex items-center gap-3 mb-3.5">
+        <div className="flex-1 h-px bg-hairline" />
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          or sign up with
+        </span>
+        <div className="flex-1 h-px bg-hairline" />
+      </div>
+      <a
+        href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1&app=portal`}
+        className="flex w-full items-center justify-center gap-3 rounded-md border border-[#dadce0] bg-white py-3 px-4 text-sm font-medium text-[#3c4043] transition-colors hover:bg-[#f8f9fa] hover:border-[#c6c8cc] focus:outline-none focus:ring-2 focus:ring-brand/35 shadow-sm"
+      >
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        </svg>
+        <span>{text}</span>
+      </a>
     </div>
   );
 }
@@ -107,6 +143,13 @@ function RegisterContent() {
     const timer = setTimeout(() => setResendCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendCountdown]);
+
+  useEffect(() => {
+    const err = searchParams.get('error');
+    if (err) {
+      setError(decodeURIComponent(err));
+    }
+  }, [searchParams]);
 
   // Restore saved form draft from sessionStorage on mount
   useEffect(() => {
@@ -562,6 +605,8 @@ function RegisterContent() {
                 </button>
               </form>
             )}
+
+            {step === 'form' && <GoogleSSOButton text="Sign up with Google" />}
 
             <p className="mt-6 text-center text-xs text-ink-soft">
               Already have an account?{' '}

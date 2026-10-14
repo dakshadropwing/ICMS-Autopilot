@@ -1,7 +1,7 @@
 /**
  * Authentication and user APIs
  */
-import type { TokenResponse, RegisterPayload, LoginPayload, ProfileUpdate, UserOut } from './types';
+import type { TokenResponse, RegisterPayload, LoginPayload, ProfileUpdate, UserOut, GoogleStatusResponse, GoogleVerifyPayload } from './types';
 export declare const authApi: {
     register: (data: RegisterPayload) => Promise<TokenResponse>;
     login: (data: LoginPayload) => Promise<TokenResponse>;
@@ -39,6 +39,8 @@ export declare const authApi: {
         token: string;
         new_password: string;
     }) => Promise<void>;
+    googleStatus: () => Promise<GoogleStatusResponse>;
+    googleVerify: (data: GoogleVerifyPayload) => Promise<TokenResponse>;
 };
 export declare const usersApi: {
     me: () => Promise<UserOut>;

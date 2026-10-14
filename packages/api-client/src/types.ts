@@ -47,6 +47,17 @@ export interface UserOut {
   created_at: string;
 }
 
+export interface GoogleStatusResponse {
+  enabled: boolean;
+  client_id?: string | null;
+}
+
+export interface GoogleVerifyPayload {
+  credential: string;
+  app?: 'portal' | 'admin' | 'superadmin';
+  tenant_id?: number;
+}
+
 export interface StaffCreatePayload {
   email: string;
   password: string;

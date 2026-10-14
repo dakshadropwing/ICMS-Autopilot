@@ -9,6 +9,8 @@ import type {
   LoginPayload,
   ProfileUpdate,
   UserOut,
+  GoogleStatusResponse,
+  GoogleVerifyPayload,
 } from './types';
 
 export const authApi = {
@@ -92,6 +94,14 @@ export const authApi = {
 
   resetPassword: (data: { email: string; token: string; new_password: string }) =>
     request<void>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  googleStatus: () => request<GoogleStatusResponse>('/api/auth/google/status'),
+
+  googleVerify: (data: GoogleVerifyPayload) =>
+    request<TokenResponse>('/api/auth/google/verify', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

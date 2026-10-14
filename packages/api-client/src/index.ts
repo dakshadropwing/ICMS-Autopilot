@@ -76,6 +76,8 @@ export type {
   UserOut,
   // UserInfo is a stable alias for UserOut — kept for backward compatibility.
   UserOut as UserInfo,
+  GoogleStatusResponse,
+  GoogleVerifyPayload,
   StaffCreatePayload,
   StaffUpdatePayload,
 

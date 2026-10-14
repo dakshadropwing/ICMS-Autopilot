@@ -56,7 +56,7 @@ type View = 'login' | 'forgot' | 'reset' | 'email_otp';
  * (GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI set) — so the button never shows up
  * dead on a deployment that hasn't set up a Google Cloud OAuth client yet.
  */
-function GoogleSSOButton() {
+function GoogleSSOButton({ text = 'Sign in with Google' }: { text?: string }) {
   const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
@@ -69,26 +69,17 @@ function GoogleSSOButton() {
   if (!googleEnabled) return null;
 
   return (
-    <div style={{ margin: '1.25rem 0' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '0.875rem' }}>
-        <div style={{ flex: 1, height: 1, background: 'var(--color-hairline, #e5e7eb)' }} />
-        <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+    <div className="my-5">
+      <div className="flex items-center gap-3 mb-3.5">
+        <div className="flex-1 h-px bg-hairline" />
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
           or continue with
         </span>
-        <div style={{ flex: 1, height: 1, background: 'var(--color-hairline, #e5e7eb)' }} />
+        <div className="flex-1 h-px bg-hairline" />
       </div>
       <a
         href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1&app=portal`}
-        style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-          width: '100%', padding: '0.65rem 1rem',
-          border: '1px solid #dadce0', borderRadius: 0,
-          background: '#fff', color: '#3c4043',
-          fontSize: '0.875rem', fontWeight: 500,
-          textDecoration: 'none', cursor: 'pointer',
-          fontFamily: "'Google Sans', Roboto, Arial, sans-serif",
-          boxSizing: 'border-box',
-        }}
+        className="flex w-full items-center justify-center gap-3 rounded-md border border-[#dadce0] bg-white py-3 px-4 text-sm font-medium text-[#3c4043] transition-colors hover:bg-[#f8f9fa] hover:border-[#c6c8cc] focus:outline-none focus:ring-2 focus:ring-brand/35 shadow-sm"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -96,7 +87,7 @@ function GoogleSSOButton() {
           <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
         </svg>
-        <span>Sign in with Google</span>
+        <span>{text}</span>
       </a>
     </div>
   );
@@ -154,6 +145,13 @@ function LoginContent() {
     const timer = setTimeout(() => setEmailResendCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [emailResendCountdown]);
+
+  useEffect(() => {
+    const err = searchParams.get('error');
+    if (err) {
+      setError(decodeURIComponent(err));
+    }
+  }, [searchParams]);
 
   const routeByRole = useCallback(
     (_role?: string) => {
@@ -871,8 +869,6 @@ function LoginContent() {
             </form>
           )}
 
-          <GoogleSSOButton />
-
           {loginMethod === 'phone_otp' && (
             <div className="space-y-4">
               {!otpSent ? (
@@ -985,6 +981,8 @@ function LoginContent() {
               )}
             </div>
           )}
+
+          <GoogleSSOButton text="Sign in with Google" />
 
               <p className="mt-7 border-t border-hairline pt-5 text-center text-xs text-ink-soft">
                 Don&apos;t have an account?{' '}
