@@ -34,6 +34,7 @@ class Tenant(Base):
     grace_period_days = Column(Integer, default=3)
     reminder_sent_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, default=True)
+    rate_limit_rpm = Column(Integer, default=120)
 
     # Outbound webhook for lifecycle events (tenant.created, suspended, etc.)
     webhook_url = Column(String, nullable=True)

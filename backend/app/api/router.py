@@ -93,4 +93,7 @@ api_router.include_router(claims.router)
 api_router.include_router(claims.admin_claims_router)
 # Developer Ecosystem — Scoped API Keys & Outbound Webhooks
 api_router.include_router(developer.router)
+# System Announcements & Emergency Broadcasts
+from app.api import announcements
+api_router.include_router(announcements.router)
 

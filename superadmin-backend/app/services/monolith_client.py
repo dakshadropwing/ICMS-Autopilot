@@ -280,3 +280,35 @@ def delete_tenant(tenant_id: int) -> Optional[dict]:
     return _request("DELETE", f"/internal/tenants/{tenant_id}", f"deleting tenant {tenant_id}")
 
 
+def sync_announcement(payload: Dict[str, Any]) -> Optional[dict]:
+    """Push a system announcement to the monolith."""
+    return _request("POST", "/internal/announcements/sync", "syncing announcement", json=payload)
+
+
+def delete_announcement_sync(announcement_id: int) -> Optional[dict]:
+    """Delete a system announcement from the monolith."""
+    return _request("DELETE", f"/internal/announcements/{announcement_id}", f"deleting announcement {announcement_id}")
+
+
+def revoke_tenant_sessions(tenant_id: int, actor_user_id: Optional[int] = None) -> dict:
+    """Ask monolith to terminate all active sessions/refresh tokens for a tenant."""
+    params = {}
+    if actor_user_id is not None:
+        params["actor_user_id"] = actor_user_id
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/revoke-sessions",
+        f"revoking sessions for tenant {tenant_id}",
+        params=params,
+    )
+
+
+def export_tenant_data(tenant_id: int) -> dict:
+    """Request complete GDPR / portability data takeout bundle from monolith."""
+    return _request(
+        "GET",
+        f"/internal/tenants/{tenant_id}/export",
+        f"exporting data for tenant {tenant_id}",
+    )
+
+

@@ -9,7 +9,7 @@ import {
   Package, Users, ShieldAlert, Calendar,
   Globe, AlertCircle, RefreshCw,
   Save, Trash2, Plus, ChevronRight,
-  User, X, Loader2,
+  User, X, Loader2, Download, LogOut, Gauge,
 } from 'lucide-react';
 import { superadminApi, usageApi, publicApi, TenantInfo, PlatformAuditLog, TenantUserOut, SaaSPlan, TenantIntegrationOverride } from '@/lib/api';
 import { ConfirmModal, ErrorState, EmptyState, SkeletonTable } from '@/components/ui';
@@ -48,6 +48,9 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
   const [editModal, setEditModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
   const [form, setForm] = useState({
     company_name: tenant.company_name || '',
     legal_name: tenant.legal_name || '',
@@ -59,6 +62,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
     country: tenant.country || 'India',
     gst_number: tenant.gst_number || '',
     webhook_url: tenant.webhook_url || '',
+    rate_limit_rpm: tenant.rate_limit_rpm ?? 120,
   });
 
   const handleOpenEdit = () => {
@@ -73,6 +77,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
       country: tenant.country || 'India',
       gst_number: tenant.gst_number || '',
       webhook_url: tenant.webhook_url || '',
+      rate_limit_rpm: tenant.rate_limit_rpm ?? 120,
     });
     setEditError('');
     setEditModal(true);
@@ -98,6 +103,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
         country: form.country.trim() || undefined,
         gst_number: form.gst_number.trim() || undefined,
         webhook_url: form.webhook_url.trim() || undefined,
+        rate_limit_rpm: Number(form.rate_limit_rpm) || 120,
       });
       setEditModal(false);
       onRefresh();
@@ -108,11 +114,34 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
     }
   };
 
+  const handleExportData = async () => {
+    setExporting(true);
+    setExportError('');
+    try {
+      const bundle = await superadminApi.exportTenantData(tenant.id);
+      const jsonStr = JSON.stringify(bundle, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `tenant_${tenant.slug}_compliance_export_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setExportError(e.message || 'Failed to generate tenant data export');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const rows = [
     { label: 'Company Name', value: tenant.company_name },
     { label: 'Legal Name', value: tenant.legal_name || '—' },
     { label: 'Email', value: tenant.email || '—' },
     { label: 'Phone', value: tenant.phone || '—' },
+    { label: 'Rate Limit (RPM)', value: `${tenant.rate_limit_rpm ?? 120} req / min` },
     { label: 'Address', value: tenant.address || '—' },
     { label: 'City', value: tenant.city || '—' },
     { label: 'State', value: tenant.state || '—' },
@@ -207,6 +236,17 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                     className="input"
                   />
                 </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Rate Limit (RPM)</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={10000}
+                    value={form.rate_limit_rpm}
+                    onChange={e => setForm(f => ({ ...f, rate_limit_rpm: Number(e.target.value) || 120 }))}
+                    className="input"
+                  />
+                </div>
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Address</label>
@@ -246,6 +286,34 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
             </div>
           ))}
         </dl>
+      </div>
+
+      {/* Compliance & Data Takeout */}
+      <div className="panel p-5" style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h3 style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', marginBottom: 4 }}>
+              Data Portability & GDPR Compliance Export
+            </h3>
+            <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>
+              Generate an official, complete JSON archive containing all tenant metadata, users, addresses, shipments, invoices, claims, and audit logs.
+            </p>
+          </div>
+          <button
+            onClick={handleExportData}
+            disabled={exporting}
+            className="btn btn-secondary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            {exporting ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+            {exporting ? 'Generating Archive…' : 'Export Full Data Bundle (JSON)'}
+          </button>
+        </div>
+        {exportError && (
+          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--error-text)' }}>
+            {exportError}
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
@@ -1693,6 +1761,25 @@ export default function TenantControlCenterPage() {
     }
   };
 
+  const [revokeConfirm, setRevokeConfirm] = useState(false);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+
+  const handleRevokeSessions = async () => {
+    if (!tenant) return;
+    setRevokingSessions(true);
+    setError('');
+    try {
+      const res = await superadminApi.revokeTenantSessions(tenantId);
+      setNotice(`Successfully terminated ${res.revoked_refresh_tokens} active session(s) across all tenant users.`);
+      setTimeout(() => setNotice(''), 5000);
+      setRevokeConfirm(false);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to revoke tenant sessions');
+    } finally {
+      setRevokingSessions(false);
+    }
+  };
+
   const [retryingProvisioning, setRetryingProvisioning] = useState(false);
 
   const handleRetryProvisioning = async () => {
@@ -1791,6 +1878,17 @@ export default function TenantControlCenterPage() {
         loading={deletingTenant}
         onConfirm={handleDeleteTenant}
         onCancel={() => setDeleteConfirm(false)}
+      />
+
+      <ConfirmModal
+        open={revokeConfirm}
+        title={`Revoke All Sessions for "${tenant.company_name}"?`}
+        description="This will immediately invalidate all active user sessions and refresh tokens for this tenant. All logged-in staff and customer users will be forced to log in again. Use this if security has been compromised or after an administrative action."
+        confirmLabel="Revoke All Sessions"
+        confirmVariant="danger"
+        loading={revokingSessions}
+        onConfirm={handleRevokeSessions}
+        onCancel={() => setRevokeConfirm(false)}
       />
 
       {/* Back nav */}
@@ -1906,9 +2004,17 @@ export default function TenantControlCenterPage() {
               <KeyRound size={13} />Launch Tenant Admin
             </button>
             <button
+              onClick={() => setRevokeConfirm(true)}
+              className="btn btn-secondary btn-sm"
+              style={{ color: 'var(--warning-text)', borderColor: 'var(--warning-border)', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              title="Force terminate all active sessions & refresh tokens for this tenant"
+            >
+              <ShieldAlert size={13} />Revoke Sessions
+            </button>
+            <button
               onClick={() => setDeleteConfirm(true)}
-              className="btn btn-secondary"
-              style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)' }}
+              className="btn btn-secondary btn-sm"
+              style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
               <Trash2 size={13} />Delete Tenant
             </button>

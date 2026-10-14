@@ -7,7 +7,10 @@ export {
   getApiBaseUrl,
   BASE_URL,
   isDevelopmentEnvironment,
+  announcementsApi,
 } from '@uniex/api-client';
+
+export type { SystemAnnouncement } from '@uniex/api-client';
 
 // Re-export all types for backward compatibility
 export type {

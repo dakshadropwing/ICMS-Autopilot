@@ -1334,6 +1334,7 @@ export interface TenantInfo {
   users_count: number;
   shipments_count: number;
   customers_count: number;
+  rate_limit_rpm?: number;
   webhook_url?: string | null;
   features?: { id?: number; key: string; enabled: boolean; config?: string }[];
 }
@@ -1458,8 +1459,9 @@ export interface SuperAdminDashboardData {
 
 export interface SystemHealthData {
   overall_status: string;
-  database: { status: string; type: string; pool: string };
+  database: { status: string; type: string; pool?: string };
   api_server: { status: string; framework: string; version: string };
+  monolith_service?: { status: string; reachable: boolean; detail?: any; error?: string };
   integrations: { provider: string; category: string; status: string; environment: string }[];
   memory_usage_mb: number;
   timestamp: string;
@@ -1896,4 +1898,85 @@ export interface BlogPostUpdate {
   category?: string;
   tags?: string;
   is_published?: boolean;
+}
+
+// ---- System Announcements ----
+export type AnnouncementSeverity = 'info' | 'warning' | 'critical' | 'maintenance';
+
+export interface SystemAnnouncement {
+  id: number;
+  title: string;
+  message: string;
+  severity: AnnouncementSeverity;
+  target_tenant_id?: number | null;
+  target_role?: string | null;
+  is_active: boolean;
+  is_dismissible: boolean;
+  link_url?: string | null;
+  link_label?: string | null;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnnouncementCreate {
+  title: string;
+  message: string;
+  severity?: AnnouncementSeverity;
+  target_tenant_id?: number | null;
+  target_role?: string | null;
+  is_active?: boolean;
+  is_dismissible?: boolean;
+  link_url?: string | null;
+  link_label?: string | null;
+  starts_at?: string | null;
+  expires_at?: string | null;
+}
+
+export interface AnnouncementPatch {
+  title?: string;
+  message?: string;
+  severity?: AnnouncementSeverity;
+  target_tenant_id?: number | null;
+  target_role?: string | null;
+  is_active?: boolean;
+  is_dismissible?: boolean;
+  link_url?: string | null;
+  link_label?: string | null;
+  starts_at?: string | null;
+  expires_at?: string | null;
+}
+
+// ---- Tenant Data Takeout & Sessions ----
+export interface TenantExportBundle {
+  metadata: {
+    export_timestamp: string;
+    tenant_id: number;
+    tenant_slug: string;
+    company_name: string;
+    counts: {
+      users: number;
+      addresses: number;
+      shipments: number;
+      invoices: number;
+      claims: number;
+      audit_records: number;
+    };
+  };
+  tenant: Record<string, any>;
+  users: Record<string, any>[];
+  addresses: Record<string, any>[];
+  shipments: Record<string, any>[];
+  invoices: Record<string, any>[];
+  claims: Record<string, any>[];
+  audit_trail: Record<string, any>[];
+}
+
+export interface SessionRevocationResult {
+  status: string;
+  tenant_id: number;
+  revoked_refresh_tokens: number;
+  timestamp: string;
 }

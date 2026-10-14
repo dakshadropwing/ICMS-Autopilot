@@ -28,9 +28,10 @@ export type { KYCValidationResult } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
 export { blogApi } from './blog';
+export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
+export { superadminApi, systemAnnouncementsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export type { TenantUsageRow, PublicBranding } from './superadmin';
 export type { RbacPermission, RbacRole, LoggableContainer } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
@@ -252,6 +253,14 @@ export type {
   LiveConversation,
   LiveConversationDetail,
   LiveMessage,
+
+  // System Announcements & Tenant Takeout
+  AnnouncementSeverity,
+  SystemAnnouncement,
+  AnnouncementCreate,
+  AnnouncementPatch,
+  TenantExportBundle,
+  SessionRevocationResult,
 } from './types';
 
 // Constants
@@ -265,4 +274,7 @@ export * from './claims';
 
 // Developer Ecosystem & Webhooks
 export * from './developer';
+
+// System Announcements
+export * from './announcements';
 

@@ -8,7 +8,7 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { AppThemeContext } from '@/contexts/AppThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { getApiBaseUrl } from '@/lib/api';
+import { getApiBaseUrl, announcementsApi, SystemAnnouncement } from '@/lib/api';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
 import PageTransition from './components/PageTransition';
@@ -20,7 +20,7 @@ import {
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
-  PanelLeftClose, PanelLeftOpen, ChevronDown,
+  PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -344,6 +344,42 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const interval = setInterval(fetchNotifications, 60_000); // poll every 60s
     return () => clearInterval(interval);
   }, [isLoggedIn, loading, fetchNotifications]);
+
+  // ── System Announcements ────────────────────────────────────────────────
+  const [announcements, setAnnouncements] = useState<SystemAnnouncement[]>([]);
+  const [dismissedAnnouncements, setDismissedAnnouncements] = useState<number[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('uniex_dismissed_announcements');
+      if (raw) setDismissedAnnouncements(JSON.parse(raw));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const fetchAnnouncements = async () => {
+      try {
+        const tenantId = config?.tenant_id || (user as any)?.tenant_id;
+        const data = await announcementsApi.getActive(tenantId, user?.role);
+        setAnnouncements(data || []);
+      } catch {}
+    };
+    fetchAnnouncements();
+    const interval = setInterval(fetchAnnouncements, 120_000);
+    return () => clearInterval(interval);
+  }, [config?.tenant_id, (user as any)?.tenant_id, user?.role]);
+
+  const handleDismissAnnouncement = (id: number) => {
+    const next = [...dismissedAnnouncements, id];
+    setDismissedAnnouncements(next);
+    try {
+      localStorage.setItem('uniex_dismissed_announcements', JSON.stringify(next));
+    } catch {}
+  };
+
+  const visibleAnnouncements = announcements.filter(
+    a => !a.is_dismissible || !dismissedAnnouncements.includes(a.id)
+  );
 
   // Close popups on outside click
   useEffect(() => {
@@ -874,6 +910,60 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </span>
           </div>
         </header>
+
+        {/* Top Announcements Banner */}
+        {visibleAnnouncements.length > 0 && (
+          <div className="w-full flex flex-col gap-2 px-4 sm:px-6 pt-4 max-w-[1600px] mx-auto">
+            {visibleAnnouncements.map(a => {
+              const isCrit = a.severity === 'critical';
+              const isWarn = a.severity === 'warning';
+              const isMaint = a.severity === 'maintenance';
+              const bg = isCrit
+                ? 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200'
+                : isWarn
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200'
+                : isMaint
+                ? 'bg-orange-500/10 border-orange-500/30 text-orange-800 dark:text-orange-200'
+                : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-800 dark:text-indigo-200';
+
+              const Icon = isCrit ? AlertCircle : isWarn || isMaint ? AlertTriangle : Info;
+
+              return (
+                <div
+                  key={a.id}
+                  className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs shadow-2xs ${bg}`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon size={16} className="flex-shrink-0" />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold tracking-tight">{a.title}</span>
+                      <span className="opacity-90">{a.message}</span>
+                      {a.link_url && (
+                        <a
+                          href={a.link_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold underline inline-flex items-center gap-1 opacity-90 hover:opacity-100"
+                        >
+                          {a.link_label || 'Details'} <ExternalLink size={11} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                  {a.is_dismissible && (
+                    <button
+                      onClick={() => handleDismissAnnouncement(a.id)}
+                      className="p-1 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors flex-shrink-0"
+                      title="Dismiss notification"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Middle Main Content */}
         <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">

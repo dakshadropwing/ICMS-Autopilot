@@ -267,3 +267,111 @@ class TestSessionRevocationInvalidatesRefreshTokens:
         ).first()
         assert override_after is None
 
+    def test_tenant_sync_rate_limit_rpm(self, client, db):
+        from app.models.tenant import Tenant
+        t_id = 9877
+        r = _internal(client, "post", "/internal/tenant-sync", json={
+            "tenant_id": t_id,
+            "company_name": "Rate Limited Tenant",
+            "slug": "rate-limited-tenant",
+            "status": "active",
+            "rate_limit_rpm": 250,
+        })
+        assert r.status_code == 200
+
+        t = db.query(Tenant).filter(Tenant.id == t_id).first()
+        assert t is not None
+        assert t.rate_limit_rpm == 250
+
+    def test_tenant_mass_session_revocation(self, client, db):
+        from app.models.tenant import Tenant
+        from app.models.user import User
+        from app.models.refresh_token import RefreshToken
+        import hashlib
+
+        t_id = 9878
+        _make_tenant(db, tenant_id=t_id, slug="revoke-test-tenant")
+
+        # Create two users and active refresh tokens for this tenant
+        u1 = User(email="u1@revoke.test", hashed_password="pw", role="staff", tenant_id=t_id, is_active=True)
+        u2 = User(email="u2@revoke.test", hashed_password="pw", role="customer", tenant_id=t_id, is_active=True)
+        db.add_all([u1, u2])
+        db.commit()
+
+        rt1 = RefreshToken(user_id=u1.id, token_hash=hashlib.sha256(b"tok1").hexdigest(), expires_at=datetime.datetime.utcnow() + datetime.timedelta(days=1))
+        rt2 = RefreshToken(user_id=u2.id, token_hash=hashlib.sha256(b"tok2").hexdigest(), expires_at=datetime.datetime.utcnow() + datetime.timedelta(days=1))
+        db.add_all([rt1, rt2])
+        db.commit()
+
+        assert rt1.revoked_at is None
+        assert rt2.revoked_at is None
+
+        # Revoke all sessions for this tenant
+        r = _internal(client, "post", f"/internal/tenants/{t_id}/revoke-sessions?actor_user_id=1")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["status"] == "success"
+        assert data["tenant_id"] == t_id
+        assert data["revoked_refresh_tokens"] >= 2
+
+        db.refresh(rt1)
+        db.refresh(rt2)
+        assert rt1.revoked_at is not None
+        assert rt2.revoked_at is not None
+
+    def test_tenant_data_export_gdpr(self, client, db):
+        t_id = 9879
+        _make_tenant(db, tenant_id=t_id, slug="gdpr-export-tenant")
+
+        r = _internal(client, "get", f"/internal/tenants/{t_id}/export")
+        assert r.status_code == 200
+        bundle = r.json()
+
+        assert "metadata" in bundle
+        assert bundle["metadata"]["tenant_id"] == t_id
+        assert bundle["metadata"]["tenant_slug"] == "gdpr-export-tenant"
+        assert "tenant" in bundle
+        assert "users" in bundle
+        assert "shipments" in bundle
+        assert "invoices" in bundle
+        assert "claims" in bundle
+        assert "audit_trail" in bundle
+
+        # Sensitive password hash must never be exported
+        for user in bundle["users"]:
+            assert "hashed_password" not in user
+            assert "password" not in user
+
+    def test_announcements_sync_and_active_api(self, client, db):
+        # 1. Sync an announcement via internal endpoint
+        ann_id = 9991
+        r_sync = _internal(client, "post", "/internal/announcements/sync", json={
+            "id": ann_id,
+            "title": "Scheduled API Gateway Maintenance",
+            "message": "Routine maintenance is scheduled between 02:00 and 03:00 UTC.",
+            "severity": "maintenance",
+            "is_active": True,
+            "is_dismissible": True,
+            "link_url": "https://status.example.com",
+            "link_label": "Status Page",
+        })
+        assert r_sync.status_code == 200
+
+        # 2. Fetch active announcements from public/tenant endpoint
+        r_get = client.get("/api/announcements/active")
+        assert r_get.status_code == 200
+        items = r_get.json()
+        matched = [a for a in items if a["id"] == ann_id]
+        assert len(matched) == 1
+        assert matched[0]["title"] == "Scheduled API Gateway Maintenance"
+        assert matched[0]["severity"] == "maintenance"
+        assert matched[0]["link_url"] == "https://status.example.com"
+
+        # 3. Clean up announcement via internal delete
+        r_del = _internal(client, "delete", f"/internal/announcements/{ann_id}")
+        assert r_del.status_code == 200
+
+        # Verify it is no longer returned
+        r_after = client.get("/api/announcements/active")
+        assert not any(a["id"] == ann_id for a in r_after.json())
+

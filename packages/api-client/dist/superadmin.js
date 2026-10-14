@@ -60,6 +60,10 @@ export const superadminApi = {
     deleteTenant: (id) => request(`/api/superadmin/tenants/${id}`, {
         method: 'DELETE',
     }),
+    revokeTenantSessions: (id) => request(`/api/superadmin/tenants/${id}/revoke-sessions`, {
+        method: 'POST',
+    }),
+    exportTenantData: (id) => request(`/api/superadmin/tenants/${id}/export`),
     listFeatures: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/features`),
     updateFeature: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/features`, {
         method: 'POST',
@@ -252,6 +256,20 @@ export const logsApi = {
 };
 export const usageApi = {
     listAll: (month_key) => request(`/api/superadmin/usage${month_key ? `?month_key=${month_key}` : ''}`),
+};
+export const systemAnnouncementsApi = {
+    list: () => request('/api/superadmin/announcements'),
+    create: (data) => request('/api/superadmin/announcements', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    update: (id, data) => request(`/api/superadmin/announcements/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    delete: (id) => request(`/api/superadmin/announcements/${id}`, {
+        method: 'DELETE',
+    }),
 };
 async function publicRequest(path) {
     const base = getSuperadminApiBaseUrl();

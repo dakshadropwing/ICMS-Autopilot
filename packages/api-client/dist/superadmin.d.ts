@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut } from './types';
+import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -33,6 +33,8 @@ export declare const superadminApi: {
         ok: boolean;
         message?: string;
     }>;
+    revokeTenantSessions: (id: number) => Promise<SessionRevocationResult>;
+    exportTenantData: (id: number) => Promise<TenantExportBundle>;
     listFeatures: (tenantId: number) => Promise<{
         id: number;
         feature_key: string;
@@ -356,6 +358,15 @@ export interface TenantUsageRow {
 }
 export declare const usageApi: {
     listAll: (month_key?: string) => Promise<TenantUsageRow[]>;
+};
+export declare const systemAnnouncementsApi: {
+    list: () => Promise<SystemAnnouncement[]>;
+    create: (data: AnnouncementCreate) => Promise<SystemAnnouncement>;
+    update: (id: number, data: AnnouncementPatch) => Promise<SystemAnnouncement>;
+    delete: (id: number) => Promise<{
+        status: string;
+        id: number;
+    }>;
 };
 export interface PublicBranding {
     slug: string;

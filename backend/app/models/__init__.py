@@ -43,6 +43,7 @@ from app.models.manifest import Manifest, ManifestItem
 from app.models.claim import Claim
 from app.models.api_key import ApiKey
 from app.models.webhook import WebhookSubscription, WebhookDeliveryLog
+from app.models.announcement import SystemAnnouncement
 
 __all__ = [
     "Tenant",

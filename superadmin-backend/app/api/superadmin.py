@@ -716,3 +716,34 @@ def test_tenant_integration(
     return superadmin_service.test_tenant_integration(
         tenant_id=tenant_id, provider_code=provider_code, db=db
     )
+
+
+@router.post("/tenants/{tenant_id}/revoke-sessions")
+def revoke_tenant_sessions(
+    tenant_id: int,
+    claims: dict = Depends(require_permission("tenants.update")),
+    db: Session = Depends(get_db),
+):
+    """Force terminate all active sessions and refresh tokens for all users of this tenant."""
+    from app.models.tenant import Tenant
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    actor_id = claims.get("user_id") or claims.get("sub")
+    actor_user_id = int(actor_id) if actor_id and str(actor_id).isdigit() else None
+    return monolith_client.revoke_tenant_sessions(tenant_id=tenant_id, actor_user_id=actor_user_id)
+
+
+@router.get("/tenants/{tenant_id}/export")
+def export_tenant_data(
+    tenant_id: int,
+    claims: dict = Depends(require_permission("tenants.view")),
+    db: Session = Depends(get_db),
+):
+    """Generate and return a complete GDPR / portability data takeout bundle for this tenant."""
+    from app.models.tenant import Tenant
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return monolith_client.export_tenant_data(tenant_id=tenant_id)
+

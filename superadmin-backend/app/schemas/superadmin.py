@@ -382,6 +382,7 @@ class SystemHealthResponse(BaseModel):
     overall_status: str  # Healthy, Warning, Degraded, Down
     database: Dict[str, Any]
     api_server: Dict[str, Any]
+    monolith_service: Optional[Dict[str, Any]] = None
     integrations: List[Dict[str, Any]]
     memory_usage_mb: float
     timestamp: datetime

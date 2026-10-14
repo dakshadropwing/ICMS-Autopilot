@@ -31,7 +31,9 @@ def get_current_user(
         raw_token = token
 
     # Check for external developer API Key
-    api_key_str = x_api_key or (raw_token if raw_token and raw_token.startswith("unx_") else None)
+    api_key_str = x_api_key if isinstance(x_api_key, str) else None
+    if not api_key_str and raw_token and isinstance(raw_token, str) and raw_token.startswith("unx_"):
+        api_key_str = raw_token
     if api_key_str:
         from app.services.api_key_service import verify_api_key
         api_key_obj = verify_api_key(api_key_str, db)
@@ -95,11 +97,12 @@ def get_current_user(
 def get_current_user_optional(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     token: Optional[str] = Query(default=None),
+    x_api_key: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Optional user dependency: returns User if valid Bearer token provided, else None."""
     try:
-        return get_current_user(credentials=credentials, token=token, db=db)
+        return get_current_user(credentials=credentials, token=token, x_api_key=x_api_key, db=db)
     except HTTPException:
         return None
 

@@ -60,6 +60,11 @@ import type {
   BillingSummaryOut,
   TenantIntegrationOverride,
   TenantProvisioningOut,
+  SystemAnnouncement,
+  AnnouncementCreate,
+  AnnouncementPatch,
+  TenantExportBundle,
+  SessionRevocationResult,
 } from './types';
 
 export const superadminApi = {
@@ -115,6 +120,14 @@ export const superadminApi = {
     request<{ ok: boolean; message?: string }>(`/api/superadmin/tenants/${id}`, {
       method: 'DELETE',
     }),
+
+  revokeTenantSessions: (id: number) =>
+    request<SessionRevocationResult>(`/api/superadmin/tenants/${id}/revoke-sessions`, {
+      method: 'POST',
+    }),
+
+  exportTenantData: (id: number) =>
+    request<TenantExportBundle>(`/api/superadmin/tenants/${id}/export`),
 
   listFeatures: (tenantId: number) =>
     request<{
@@ -632,6 +645,28 @@ export interface TenantUsageRow {
 export const usageApi = {
   listAll: (month_key?: string) =>
     request<TenantUsageRow[]>(`/api/superadmin/usage${month_key ? `?month_key=${month_key}` : ''}`),
+};
+
+export const systemAnnouncementsApi = {
+  list: () =>
+    request<SystemAnnouncement[]>('/api/superadmin/announcements'),
+
+  create: (data: AnnouncementCreate) =>
+    request<SystemAnnouncement>('/api/superadmin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: number, data: AnnouncementPatch) =>
+    request<SystemAnnouncement>(`/api/superadmin/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  delete: (id: number) =>
+    request<{ status: string; id: number }>(`/api/superadmin/announcements/${id}`, {
+      method: 'DELETE',
+    }),
 };
 
 // ── Public branding (no auth) ─────────────────────────────────────────────────

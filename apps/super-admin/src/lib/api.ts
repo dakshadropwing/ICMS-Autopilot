@@ -106,6 +106,12 @@ export type {
   StaffIncentiveSummary,
   TenantIntegrationOverride,
   TenantUsageRow,
+  SystemAnnouncement,
+  AnnouncementCreate,
+  AnnouncementPatch,
+  AnnouncementSeverity,
+  TenantExportBundle,
+  SessionRevocationResult,
 } from '@uniex/api-client';
 
 // Re-export all API namespaces
@@ -127,6 +133,7 @@ export {
   pricingAdminApi,
   crmApi,
   superadminApi,
+  systemAnnouncementsApi,
   notificationsApi,
   carrierApi,
   walletApi,

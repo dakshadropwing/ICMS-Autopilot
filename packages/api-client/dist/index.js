@@ -18,9 +18,10 @@ export { kycApi } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
 export { blogApi } from './blog';
+export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
+export { superadminApi, systemAnnouncementsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
@@ -45,4 +46,6 @@ export * from './tenant';
 export * from './claims';
 // Developer Ecosystem & Webhooks
 export * from './developer';
+// System Announcements
+export * from './announcements';
 //# sourceMappingURL=index.js.map

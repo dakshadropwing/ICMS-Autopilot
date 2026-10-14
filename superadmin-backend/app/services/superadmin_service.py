@@ -721,6 +721,17 @@ def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_cl
 
     _notify_monolith_tenant_sync(tenant)
 
+    # Force revoke all active sessions if account is suspended, expired, or cancelled
+    if status_in.status in ("suspended", "expired", "cancelled"):
+        try:
+            actor_id = admin_claims.get("user_id") or admin_claims.get("sub")
+            monolith_client.revoke_tenant_sessions(
+                tenant.id,
+                actor_user_id=int(actor_id) if actor_id and str(actor_id).isdigit() else None,
+            )
+        except Exception as exc:
+            logger.warning("Failed to revoke tenant sessions on status %s: %s", status_in.status, exc)
+
     # Fire lifecycle webhook + email on suspension
     if status_in.status == "suspended" and tenant.email:
         try:
@@ -1665,10 +1676,16 @@ def get_system_health(db: Session) -> SystemHealthResponse:
         for gi in integrations
     ]
 
+    monolith_health = monolith_client.check_monolith_health()
+    monolith_reachable = monolith_health.get("reachable", False)
+
+    overall = "Healthy" if (db_status == "Connected" and monolith_reachable) else "Degraded" if (db_status == "Connected" or monolith_reachable) else "Down"
+
     return SystemHealthResponse(
-        overall_status="Healthy" if db_status == "Connected" else "Degraded",
+        overall_status=overall,
         database={"status": db_status, "type": "PostgreSQL", "pool": "Active"},
         api_server={"status": "Online", "framework": "FastAPI (Async)", "version": "1.0.0"},
+        monolith_service=monolith_health,
         integrations=int_list,
         memory_usage_mb=round(mem, 1),
         timestamp=datetime.datetime.utcnow(),
