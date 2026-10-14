@@ -96,26 +96,41 @@ def require_role(*roles: str):
     return checker
 
 
-def get_tenant_id(current_user: User = Depends(get_current_user)) -> int:
+def get_tenant_id(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> int:
     """Resolve tenant_id for the authenticated user.
 
-    Superadmins have no enforced tenant boundary here — they use the
-    X-Tenant-ID header mechanism in core/tenant.py for cross-tenant work.
-    For all other users, tenant_id must be set; a missing tenant_id is
-    treated as a misconfiguration, NOT silently promoted to tenant 1.
+    Superadmins can specify target tenant via X-Tenant-ID or X-Tenant-Slug header,
+    or fall back to their assigned tenant, or the default tenant (1).
+    For all other users, their account tenant_id or validated header tenant is used.
     """
     if current_user.role == "superadmin":
-        # Superadmin acts within their own assigned tenant unless X-Tenant-ID
-        # is used (handled by core/tenant.py). If the superadmin account itself
-        # has no tenant set, raise 400 — do NOT fall back to tenant 1.
-        if not current_user.tenant_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Superadmin account has no tenant_id set. "
-                       "Supply X-Tenant-ID header or contact the platform administrator.",
-            )
-        return current_user.tenant_id
+        x_tid = request.headers.get("x-tenant-id")
+        if x_tid:
+            try:
+                return int(x_tid)
+            except ValueError:
+                pass
+        x_slug = request.headers.get("x-tenant-slug")
+        if x_slug:
+            from app.models.tenant import Tenant
+            t = db.query(Tenant).filter(Tenant.slug == x_slug).first()
+            if t:
+                return t.id
+        if current_user.tenant_id:
+            return current_user.tenant_id
+        return settings.DEFAULT_TENANT_ID
+
     if not current_user.tenant_id:
+        x_slug = request.headers.get("x-tenant-slug")
+        if x_slug:
+            from app.models.tenant import Tenant
+            t = db.query(Tenant).filter(Tenant.slug == x_slug).first()
+            if t:
+                return t.id
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="User account is not associated with a tenant organisation. "

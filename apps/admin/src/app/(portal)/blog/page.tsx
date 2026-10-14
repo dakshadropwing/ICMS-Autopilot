@@ -34,7 +34,7 @@ const EMPTY_FORM: PostForm = {
   author_name: '',
   category: '',
   tags: '',
-  is_published: false,
+  is_published: true,
 };
 
 export default function BlogAdminPage() {
