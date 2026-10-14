@@ -444,6 +444,7 @@ class TenantUserUpdate(BaseModel):
     is_active: Optional[bool] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
+    password: Optional[str] = None
 
 
 # ─── Subscription lifecycle ──────────────────────────────────────────────────

@@ -79,7 +79,14 @@ class TenantSyncIn(BaseModel):
     tenant_id: int
     company_name: Optional[str] = None
     slug: Optional[str] = None
+    legal_name: Optional[str] = None
     email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    gst_number: Optional[str] = None
     status: str
     is_active: bool = True
     subscription_ends_at: Optional[datetime.datetime] = None
@@ -105,8 +112,23 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
         tenant.company_name = company
         tenant.slug = slug
 
+    if body.legal_name is not None:
+        tenant.legal_name = body.legal_name
     if body.email is not None:
         tenant.email = body.email
+    if body.phone is not None:
+        tenant.phone = body.phone
+    if body.address is not None:
+        tenant.address = body.address
+    if body.city is not None:
+        tenant.city = body.city
+    if body.state is not None:
+        tenant.state = body.state
+    if body.country is not None:
+        tenant.country = body.country
+    if body.gst_number is not None:
+        tenant.gst_number = body.gst_number
+
     tenant.status = body.status
     tenant.is_active = body.is_active
     tenant.subscription_ends_at = body.subscription_ends_at
@@ -120,12 +142,32 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
             plan = Plan(id=body.plan_id, name=body.plan_name, code=code,
                         price_monthly=body.plan_price_monthly or 0)
             db.add(plan)
+            db.flush()
         elif plan is not None and body.plan_name:
             plan.name = body.plan_name
             if body.plan_code:
                 plan.code = body.plan_code
             if body.plan_price_monthly is not None:
                 plan.price_monthly = body.plan_price_monthly
+
+        # Keep latest TenantSubscription mirror in sync as well
+        sub = db.query(TenantSubscription).filter(TenantSubscription.tenant_id == body.tenant_id).order_by(TenantSubscription.start_date.desc()).first()
+        if sub is None:
+            sub = TenantSubscription(
+                tenant_id=body.tenant_id,
+                plan_id=body.plan_id,
+                status=body.status,
+                renewal_date=body.subscription_ends_at,
+                amount=body.plan_price_monthly or 0.0,
+            )
+            db.add(sub)
+        else:
+            sub.plan_id = body.plan_id
+            sub.status = body.status
+            if body.subscription_ends_at is not None:
+                sub.renewal_date = body.subscription_ends_at
+            if body.plan_price_monthly is not None:
+                sub.amount = body.plan_price_monthly
 
     if body.branding:
         tb = db.query(TenantBranding).filter(TenantBranding.tenant_id == body.tenant_id).first()
@@ -249,6 +291,56 @@ def internal_delete_tenant_domain(tenant_id: int, domain: str, db: Session = Dep
     return {"success": True, "domain": domain}
 
 
+class IntegrationSyncIn(BaseModel):
+    is_enabled: bool = True
+    environment: str = "sandbox"
+    credentials_json: Optional[str] = None
+    config_json: Optional[str] = None
+    last_tested_at: Optional[datetime.datetime] = None
+    last_test_success: Optional[bool] = None
+
+
+@router.post("/tenants/{tenant_id}/integrations/{provider_code}", dependencies=[Depends(require_internal_secret)])
+def internal_sync_tenant_integration(tenant_id: int, provider_code: str, body: IntegrationSyncIn, db: Session = Depends(get_db)):
+    """Sync tenant integration override (Razorpay, SMTP, FedEx, etc.) from superadmin-backend."""
+    from app.models.tenant import TenantIntegrationOverride
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id,
+        TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+    if not override:
+        override = TenantIntegrationOverride(tenant_id=tenant_id, provider_code=provider_code)
+        db.add(override)
+
+    override.is_enabled = body.is_enabled
+    override.environment = body.environment
+    if body.credentials_json is not None:
+        override.credentials_json = body.credentials_json
+    if body.config_json is not None:
+        override.config_json = body.config_json
+    if body.last_tested_at is not None:
+        override.last_tested_at = body.last_tested_at
+    if body.last_test_success is not None:
+        override.last_test_success = body.last_test_success
+
+    db.commit()
+    return {"success": True, "tenant_id": tenant_id, "provider_code": provider_code}
+
+
+@router.delete("/tenants/{tenant_id}/integrations/{provider_code}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_tenant_integration(tenant_id: int, provider_code: str, db: Session = Depends(get_db)):
+    """Remove tenant integration override from monolith."""
+    from app.models.tenant import TenantIntegrationOverride
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id,
+        TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+    if override:
+        db.delete(override)
+        db.commit()
+    return {"success": True, "tenant_id": tenant_id, "provider_code": provider_code}
+
+
 @router.delete("/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])
 def internal_delete_tenant(tenant_id: int, db: Session = Depends(get_db)):
     """Deactivate a tenant and lock out its users — NOT a physical delete.
@@ -363,6 +455,7 @@ class TenantUserUpdateIn(BaseModel):
     is_active: Optional[bool] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
+    password: Optional[str] = None
     actor_user_id: Optional[int] = None
 
 
@@ -388,6 +481,12 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
         raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
     if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
+
+    if body.role != "customer":
+        from app.core.tenant import check_tenant_user_quota
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_user_quota(t_obj, db)
 
     raw_password = body.password or _secrets.token_urlsafe(12)
     new_user = User(
@@ -432,6 +531,8 @@ def internal_update_tenant_user(tenant_id: int, user_id: int, body: TenantUserUp
         user.full_name = body.full_name
     if body.phone is not None:
         user.phone = body.phone
+    if body.password:
+        user.hashed_password = get_password_hash(body.password)
 
     _log_audit(db, action="tenant_user_updated", actor=_load_actor(db, body.actor_user_id),
                tenant_id=tenant_id, entity_type="user", entity_id=user.id,

@@ -98,8 +98,9 @@ class TestTenantIsolation:
 
     def test_get_tenant_a_data_succeeds(self, client, db):
         t = _make_tenant(db, suffix="isolation-a")
-        r = client.get(f"/api/superadmin/tenants/{t.id}",
-                       headers=sa_headers())
+        with patch("app.services.monolith_client.get_tenant_stats_batch", return_value={str(t.id): {"users_count": 0, "shipments_count": 0}}):
+            r = client.get(f"/api/superadmin/tenants/{t.id}",
+                           headers=sa_headers())
         assert r.status_code == 200
         body = r.json()
         assert body["id"] == t.id

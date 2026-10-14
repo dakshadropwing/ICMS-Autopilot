@@ -48,6 +48,7 @@ import type {
   SystemHealthData,
   TenantUserOut,
   TenantUserInvite,
+  TenantUserUpdate,
   TenantSubscription,
   AuditLogPage,
   KYCDocOut,
@@ -58,6 +59,7 @@ import type {
   OperatorOut,
   BillingSummaryOut,
   TenantIntegrationOverride,
+  TenantProvisioningOut,
 } from './types';
 
 export const superadminApi = {
@@ -75,16 +77,30 @@ export const superadminApi = {
       tenant_id: number;
       slug: string;
       subscription_ends_at?: string;
+      provisioning_status?: string;
     }>('/api/superadmin/tenants', {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+
+  getTenantProvisioning: (tenantId: number) =>
+    request<TenantProvisioningOut>(`/api/superadmin/tenants/${tenantId}/provisioning`),
+
+  retryTenantProvisioning: (tenantId: number) =>
+    request<{
+      success: boolean;
+      tenant_id: number;
+      provisioning_status: string;
+      provisioning_error?: string | null;
+    }>(`/api/superadmin/tenants/${tenantId}/provisioning/retry`, {
+      method: 'POST',
     }),
 
   getTenant: (id: number) =>
     request<TenantInfo>(`/api/superadmin/tenants/${id}`),
 
   updateTenant: (id: number, data: Partial<TenantInfo>) =>
-    request<{ success: boolean }>(`/api/superadmin/tenants/${id}`, {
+    request<{ success: boolean; tenant_id: number; company_name: string; status: string }>(`/api/superadmin/tenants/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
@@ -336,7 +352,7 @@ export const superadminApi = {
       body: JSON.stringify(data),
     }),
 
-  updateTenantUser: (tenantId: number, userId: number, data: Partial<TenantUserInvite>) =>
+  updateTenantUser: (tenantId: number, userId: number, data: TenantUserUpdate) =>
     request<{ success: boolean; user_id: number; email: string; role: string; is_active: boolean }>(
       `/api/superadmin/tenants/${tenantId}/users/${userId}`,
       { method: 'PATCH', body: JSON.stringify(data) }

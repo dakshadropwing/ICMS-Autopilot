@@ -44,12 +44,76 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 // ── Overview Tab ──────────────────────────────────────────────────────────────
-function OverviewTab({ tenant }: { tenant: TenantInfo }) {
+function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () => void }) {
+  const [editModal, setEditModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [form, setForm] = useState({
+    company_name: tenant.company_name || '',
+    legal_name: tenant.legal_name || '',
+    email: tenant.email || '',
+    phone: tenant.phone || '',
+    address: tenant.address || '',
+    city: tenant.city || '',
+    state: tenant.state || '',
+    country: tenant.country || 'India',
+    gst_number: tenant.gst_number || '',
+    webhook_url: tenant.webhook_url || '',
+  });
+
+  const handleOpenEdit = () => {
+    setForm({
+      company_name: tenant.company_name || '',
+      legal_name: tenant.legal_name || '',
+      email: tenant.email || '',
+      phone: tenant.phone || '',
+      address: tenant.address || '',
+      city: tenant.city || '',
+      state: tenant.state || '',
+      country: tenant.country || 'India',
+      gst_number: tenant.gst_number || '',
+      webhook_url: tenant.webhook_url || '',
+    });
+    setEditError('');
+    setEditModal(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.company_name.trim()) {
+      setEditError('Company name is required');
+      return;
+    }
+    setSaving(true);
+    setEditError('');
+    try {
+      await superadminApi.updateTenant(tenant.id, {
+        company_name: form.company_name.trim(),
+        legal_name: form.legal_name.trim() || undefined,
+        email: form.email.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        address: form.address.trim() || undefined,
+        city: form.city.trim() || undefined,
+        state: form.state.trim() || undefined,
+        country: form.country.trim() || undefined,
+        gst_number: form.gst_number.trim() || undefined,
+        webhook_url: form.webhook_url.trim() || undefined,
+      });
+      setEditModal(false);
+      onRefresh();
+    } catch (err: unknown) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update tenant profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const rows = [
     { label: 'Company Name', value: tenant.company_name },
     { label: 'Legal Name', value: tenant.legal_name || '—' },
     { label: 'Email', value: tenant.email || '—' },
     { label: 'Phone', value: tenant.phone || '—' },
+    { label: 'Address', value: tenant.address || '—' },
     { label: 'City', value: tenant.city || '—' },
     { label: 'State', value: tenant.state || '—' },
     { label: 'Country', value: tenant.country || '—' },
@@ -61,8 +125,119 @@ function OverviewTab({ tenant }: { tenant: TenantInfo }) {
 
   return (
     <div className="space-y-5">
+      {editModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
+              <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Edit Organization Profile</h3>
+              <button onClick={() => setEditModal(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+            </div>
+            <form onSubmit={handleSave} className="space-y-3">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Company Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.company_name}
+                    onChange={e => setForm(f => ({ ...f, company_name: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Legal / Registered Name</label>
+                  <input
+                    type="text"
+                    value={form.legal_name}
+                    onChange={e => setForm(f => ({ ...f, legal_name: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Official Email</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Phone</label>
+                  <input
+                    type="text"
+                    value={form.phone}
+                    onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>City</label>
+                  <input
+                    type="text"
+                    value={form.city}
+                    onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>State / Province</label>
+                  <input
+                    type="text"
+                    value={form.state}
+                    onChange={e => setForm(f => ({ ...f, state: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Country</label>
+                  <input
+                    type="text"
+                    value={form.country}
+                    onChange={e => setForm(f => ({ ...f, country: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>GSTIN / Tax ID</label>
+                  <input
+                    type="text"
+                    value={form.gst_number}
+                    onChange={e => setForm(f => ({ ...f, gst_number: e.target.value.toUpperCase() }))}
+                    className="input"
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Address</label>
+                <textarea
+                  rows={2}
+                  value={form.address}
+                  onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
+                  className="input"
+                  style={{ height: 'auto', resize: 'vertical' }}
+                />
+              </div>
+              {editError && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{editError}</div>}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                <button type="button" onClick={() => setEditModal(false)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="btn btn-primary">
+                  {saving && <Loader2 size={13} className="animate-spin" />}
+                  {saving ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <div className="panel p-5">
-        <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)', marginBottom: 16 }}>Identity & Contact</h3>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Identity & Contact</h3>
+          <button onClick={handleOpenEdit} className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Settings size={12} />Edit Profile
+          </button>
+        </div>
         <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
           {rows.map(({ label, value }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -767,6 +942,10 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
   const [inviteResult, setInviteResult] = useState<{ temp_password?: string; email: string } | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<TenantUserOut | null>(null);
   const [deactivating, setDeactivating] = useState(false);
+  const [editUserTarget, setEditUserTarget] = useState<TenantUserOut | null>(null);
+  const [editUserForm, setEditUserForm] = useState({ full_name: '', phone: '', role: 'admin', is_active: true, password: '' });
+  const [savingUser, setSavingUser] = useState(false);
+  const [editUserError, setEditUserError] = useState('');
 
   const showNotice = (msg: string) => { setNotice(msg); setTimeout(() => setNotice(''), 5000); };
 
@@ -776,6 +955,41 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
   };
 
   useEffect(() => { load(); }, [tenantId]);
+
+  const handleOpenEditUser = (user: TenantUserOut) => {
+    setEditUserTarget(user);
+    setEditUserForm({
+      full_name: user.full_name || '',
+      phone: user.phone || '',
+      role: user.role,
+      is_active: user.is_active,
+      password: '',
+    });
+    setEditUserError('');
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUserTarget) return;
+    setSavingUser(true);
+    setEditUserError('');
+    try {
+      await superadminApi.updateTenantUser(tenantId, editUserTarget.id, {
+        full_name: editUserForm.full_name.trim() || undefined,
+        phone: editUserForm.phone.trim() || undefined,
+        role: editUserForm.role,
+        is_active: editUserForm.is_active,
+        password: editUserForm.password.trim() || undefined,
+      });
+      showNotice(`User ${editUserTarget.email} updated successfully.`);
+      setEditUserTarget(null);
+      load();
+    } catch (err: unknown) {
+      setEditUserError(err instanceof Error ? err.message : 'Failed to update user');
+    } finally {
+      setSavingUser(false);
+    }
+  };
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -904,6 +1118,78 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
         </div>
       )}
 
+      {editUserTarget && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
+              <div>
+                <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Edit Tenant User</h3>
+                <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{editUserTarget.email}</p>
+              </div>
+              <button onClick={() => setEditUserTarget(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+            </div>
+            <form onSubmit={handleSaveUser} className="space-y-3">
+              <div>
+                <label style={lbl}>Full Name</label>
+                <input
+                  type="text"
+                  value={editUserForm.full_name}
+                  onChange={e => setEditUserForm(f => ({ ...f, full_name: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label style={lbl}>Phone</label>
+                <input
+                  type="text"
+                  value={editUserForm.phone}
+                  onChange={e => setEditUserForm(f => ({ ...f, phone: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label style={lbl}>Role</label>
+                <select
+                  value={editUserForm.role}
+                  onChange={e => setEditUserForm(f => ({ ...f, role: e.target.value }))}
+                  className="input"
+                >
+                  <option value="admin">Admin</option>
+                  <option value="pickup_executive">Pickup Executive</option>
+                  <option value="customer">Customer</option>
+                </select>
+              </div>
+              <div>
+                <label style={lbl}>Reset Password (leave empty to keep unchanged)</label>
+                <input
+                  type="password"
+                  placeholder="Enter new password…"
+                  value={editUserForm.password}
+                  onChange={e => setEditUserForm(f => ({ ...f, password: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-2)', cursor: 'pointer', marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={editUserForm.is_active}
+                  onChange={e => setEditUserForm(f => ({ ...f, is_active: e.target.checked }))}
+                />
+                User account active
+              </label>
+              {editUserError && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{editUserError}</div>}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                <button type="button" onClick={() => setEditUserTarget(null)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" disabled={savingUser} className="btn btn-primary">
+                  {savingUser && <Loader2 size={13} className="animate-spin" />}
+                  {savingUser ? 'Saving…' : 'Save User'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <ConfirmModal
         open={!!deactivateTarget}
         title="Deactivate User"
@@ -929,7 +1215,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
         <CheckCircle2 size={14} style={{ color: 'var(--success-text)', flexShrink: 0 }} />
         <span style={{ fontSize: 12, color: 'var(--success-text)', fontWeight: 600 }}>{notice}</span>
       </div>}
-      {error && !inviteModal && !deactivateTarget && <ErrorState compact message={error} />}
+      {error && !inviteModal && !deactivateTarget && !editUserTarget && <ErrorState compact message={error} />}
 
       {loading ? <SkeletonTable rows={4} /> : users.length === 0 ? (
         <div className="panel">
@@ -953,11 +1239,21 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                   <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 3 }}>{user.email}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(user.created_at).toLocaleDateString()}</div>
                 </div>
-                {user.is_active && user.role !== 'superadmin' && (
-                  <button onClick={() => setDeactivateTarget(user)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)', flexShrink: 0 }}>
-                    <Trash2 size={12} />Deactivate
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <button
+                    onClick={() => handleOpenEditUser(user)}
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    title="Edit user details or reset password"
+                  >
+                    <Settings size={12} />Edit
                   </button>
-                )}
+                  {user.is_active && user.role !== 'superadmin' && (
+                    <button onClick={() => setDeactivateTarget(user)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)' }}>
+                      <Trash2 size={12} />Deactivate
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -1397,6 +1693,22 @@ export default function TenantControlCenterPage() {
     }
   };
 
+  const [retryingProvisioning, setRetryingProvisioning] = useState(false);
+
+  const handleRetryProvisioning = async () => {
+    setRetryingProvisioning(true);
+    try {
+      await superadminApi.retryTenantProvisioning(tenantId);
+      setNotice('Provisioning retry initiated successfully.');
+      setTimeout(() => setNotice(''), 4000);
+      loadTenant();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Provisioning retry failed');
+    } finally {
+      setRetryingProvisioning(false);
+    }
+  };
+
   if (loading && !tenant) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', gap: 12 }}>
@@ -1489,6 +1801,49 @@ export default function TenantControlCenterPage() {
         <ChevronRight size={12} style={{ color: 'var(--text-4)' }} />
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{tenant.company_name}</span>
       </div>
+
+      {/* Provisioning Incomplete / Failed Banner */}
+      {tenant.provisioning_status && tenant.provisioning_status !== 'ready' && (
+        <div
+          className="panel p-4"
+          style={{
+            background: tenant.provisioning_status === 'failed' ? 'var(--error-bg)' : 'var(--warning-bg)',
+            borderColor: tenant.provisioning_status === 'failed' ? 'var(--error-border)' : 'var(--warning-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {tenant.provisioning_status === 'failed' ? (
+              <AlertCircle size={18} style={{ color: 'var(--error-text)', flexShrink: 0 }} />
+            ) : (
+              <Loader2 size={18} className="animate-spin" style={{ color: 'var(--warning-text)', flexShrink: 0 }} />
+            )}
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: tenant.provisioning_status === 'failed' ? 'var(--error-text)' : 'var(--warning-text)' }}>
+                {tenant.provisioning_status === 'failed' ? 'Tenant Provisioning Incomplete / Failed' : `Tenant Onboarding In Progress (${tenant.provisioning_status})`}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
+                {tenant.provisioning_error || (tenant.provisioning_status === 'failed' ? 'The initial provisioning steps did not complete successfully.' : 'Setting up database rows and services...')}
+              </div>
+            </div>
+          </div>
+          {tenant.provisioning_status === 'failed' && (
+            <button
+              onClick={handleRetryProvisioning}
+              disabled={retryingProvisioning}
+              className="btn btn-primary btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <RefreshCw size={12} className={retryingProvisioning ? 'animate-spin' : ''} />
+              {retryingProvisioning ? 'Retrying…' : 'Retry Provisioning'}
+            </button>
+          )}
+        </div>
+      )}
 
       {notice && (
         <div className="panel p-4" style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)', display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1583,7 +1938,7 @@ export default function TenantControlCenterPage() {
 
       {/* Tab Content */}
       <div>
-        {tab === 'overview' && <OverviewTab tenant={tenant} />}
+        {tab === 'overview' && <OverviewTab tenant={tenant} onRefresh={loadTenant} />}
         {tab === 'subscription' && <SubscriptionTab tenant={tenant} onRefresh={loadTenant} />}
         {tab === 'branding' && <BrandingTab tenantId={tenantId} />}
         {tab === 'domains' && <DomainsTab tenantId={tenantId} />}

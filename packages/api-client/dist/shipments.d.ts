@@ -1,6 +1,30 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
+export interface BulkImportItem {
+    row: number;
+    id?: number | null;
+    booking_number?: string | null;
+    awb_number?: string | null;
+    receiver_name?: string | null;
+    receiver_country?: string | null;
+    actual_weight?: number | null;
+    total_price?: number | null;
+    courier_name?: string | null;
+    status?: string | null;
+}
+export interface BulkImportError {
+    row: number;
+    error: string;
+    data?: Record<string, any>;
+}
+export interface BulkImportSummary {
+    total_rows: number;
+    success_count: number;
+    error_count: number;
+    created_shipments: BulkImportItem[];
+    errors: BulkImportError[];
+}
 import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, AddressLockUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
@@ -173,5 +197,11 @@ export declare const fieldApi: {
     hubInward: (data: HubInwardPayload) => Promise<HubInwardOut>;
     /** Hub managers in the current tenant, for the "hand over cash to" picker. */
     hubManagers: () => Promise<HubManagerOut[]>;
+    /** Bulk import shipments via CSV file. */
+    bulkImport: (file: File) => Promise<BulkImportSummary>;
+    /** URL to download the bulk import CSV template. */
+    getBulkTemplateUrl: () => string;
+    /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+    batchLabels: (shipmentIds: number[]) => Promise<Blob>;
 };
 //# sourceMappingURL=shipments.d.ts.map

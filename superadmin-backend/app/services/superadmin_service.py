@@ -121,7 +121,14 @@ def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
             "tenant_id": tenant.id,
             "company_name": tenant.company_name,
             "slug": tenant.slug,
+            "legal_name": tenant.legal_name,
             "email": tenant.email,
+            "phone": tenant.phone,
+            "address": tenant.address,
+            "city": tenant.city,
+            "state": tenant.state,
+            "country": tenant.country,
+            "gst_number": tenant.gst_number,
             "status": tenant.status,
             "is_active": tenant.is_active,
             "subscription_ends_at": (
@@ -129,6 +136,9 @@ def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
             ),
             "grace_period_days": tenant.grace_period_days,
             "plan_id": tenant.plan_id,
+            "plan_name": tenant.plan.name if tenant.plan else None,
+            "plan_code": tenant.plan.code if tenant.plan else None,
+            "plan_price_monthly": tenant.plan.price_monthly if tenant.plan else None,
         })
     except Exception as exc:  # noqa: BLE001 -- best-effort, never propagate
         logger.warning("tenant-sync push failed for tenant_id=%s: %s", tenant.id, exc)
@@ -202,7 +212,11 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
 
     # User/Shipment tables live in the monolith's database. Fetch the
     # platform-wide aggregate via the monolith's internal stats endpoint.
-    global_stats = monolith_client.get_global_stats()
+    try:
+        global_stats = monolith_client.get_global_stats() or {}
+    except Exception as exc:
+        logger.warning("Could not fetch global stats from monolith: %s", exc)
+        global_stats = {}
     total_users = global_stats.get("total_users", 0)
     total_customers = global_stats.get("total_customers", 0)
     total_shipments = global_stats.get("total_shipments", 0)
@@ -348,7 +362,11 @@ def list_tenants(db: Session, status_filter: Optional[str] = None) -> List[Dict[
     now = datetime.datetime.utcnow()
     stats_map: Dict[str, dict] = {}
     if tenants:
-        stats_map = monolith_client.get_tenant_stats_batch([t.id for t in tenants]) or {}
+        try:
+            stats_map = monolith_client.get_tenant_stats_batch([t.id for t in tenants]) or {}
+        except Exception as exc:
+            logger.warning("Could not fetch batched tenant stats from monolith: %s", exc)
+            stats_map = {}
     return [_tenant_to_dict(t, db, now, stats_map.get(str(t.id))) for t in tenants]
 
 
@@ -357,7 +375,12 @@ def get_tenant(tenant_id: int, db: Session) -> Dict[str, Any]:
     t = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not t:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    stats_map = monolith_client.get_tenant_stats_batch([t.id]) or {}
+    stats_map: Dict[str, dict] = {}
+    try:
+        stats_map = monolith_client.get_tenant_stats_batch([t.id]) or {}
+    except Exception as exc:
+        logger.warning("Could not fetch stats for tenant %s from monolith: %s", t.id, exc)
+        stats_map = {}
     return _tenant_to_dict(t, db, stats=stats_map.get(str(t.id)))
 
 
@@ -1842,6 +1865,20 @@ def upsert_tenant_integration_override(
         }),
     )
     db.commit()
+
+    try:
+        monolith_client.sync_tenant_integration(
+            tenant_id,
+            provider_code,
+            {
+                "is_enabled": override.is_enabled,
+                "environment": override.environment,
+                "credentials_json": override.credentials_json,
+                "config_json": override.config_json,
+            },
+        )
+    except Exception as exc:  # noqa: BLE001 -- best effort sync
+        logger.warning("sync_tenant_integration failed for tenant_id=%s, provider=%s: %s", tenant_id, provider_code, exc)
 
     masked = mask_credentials(creds)
     return {

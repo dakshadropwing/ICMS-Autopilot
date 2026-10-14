@@ -45,6 +45,8 @@ export { adminInvoiceApi } from './admin-invoices';
 export * from './admin-invoices';
 export { hubsApi } from './hubs';
 export { manifestApi } from './manifest';
+export { ndrApi, type NdrQueueItem, type NdrResolvePayload } from './field';
+export type { BulkImportItem, BulkImportError, BulkImportSummary } from './shipments';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';
@@ -197,6 +199,8 @@ export type {
 
   // SuperAdmin
   TenantInfo,
+  TenantProvisioningEvent,
+  TenantProvisioningOut,
   SaaSPlan,
   PlatformFeatureItem,
   GlobalIntegrationItem,
@@ -207,6 +211,7 @@ export type {
   SystemHealthData,
   TenantUserOut,
   TenantUserInvite,
+  TenantUserUpdate,
   TenantSubscription,
   AuditLogPage,
   KYCDocOut,
@@ -251,3 +256,13 @@ export type {
 
 // Constants
 export { NDR_REASONS, NDR_ACTIONS } from './field';
+
+// Tenant Management & SaaS Subscription
+export * from './tenant';
+
+// Claims & Transit Damage Disputes
+export * from './claims';
+
+// Developer Ecosystem & Webhooks
+export * from './developer';
+

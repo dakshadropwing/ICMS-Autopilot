@@ -44,6 +44,10 @@ export const superadminApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    getTenantProvisioning: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/provisioning`),
+    retryTenantProvisioning: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/provisioning/retry`, {
+        method: 'POST',
+    }),
     getTenant: (id) => request(`/api/superadmin/tenants/${id}`),
     updateTenant: (id, data) => request(`/api/superadmin/tenants/${id}`, {
         method: 'PATCH',

@@ -96,21 +96,25 @@ def test_shipment_tenant_isolation(client, make_user, db):
 
     r1 = client.post("/api/shipments", json={
         "sender_name": "T1 Sender",
-        "sender_phone": "111",
-        "sender_address": "Addr 1",
-        "sender_city": "City 1",
+        "sender_phone": "+919876543211",
+        "sender_address": "101 MG Road, Fort",
+        "sender_city": "Mumbai",
+        "sender_state": "MH",
+        "sender_pincode": "400001",
         "receiver_name": "T1 Recv",
-        "receiver_phone": "222",
-        "receiver_address": "Addr 2",
-        "receiver_city": "City 2",
-        "receiver_country": "IN",
+        "receiver_phone": "+12125550199",
+        "receiver_address": "123 Main Street, Suite 400",
+        "receiver_city": "New York",
+        "receiver_state": "NY",
+        "receiver_pincode": "10001",
+        "receiver_country": "US",
         "box_count": 1,
         "actual_weight": 2.5,
         "is_documents": False,
         "declared_value": 100,
         "courier_name": "TestCourier",
     }, headers=c1_auth["headers"])
-    assert r1.status_code == 201
+    assert r1.status_code == 201, r1.text
     s1_id = r1.json()["id"]
 
     # Create shipment via Customer belonging to Tenant 2
@@ -121,13 +125,17 @@ def test_shipment_tenant_isolation(client, make_user, db):
 
     r2 = client.post("/api/shipments", json={
         "sender_name": "T2 Sender",
-        "sender_phone": "333",
-        "sender_address": "Addr 3",
-        "sender_city": "City 3",
+        "sender_phone": "+919876543212",
+        "sender_address": "202 Brigade Road",
+        "sender_city": "Bengaluru",
+        "sender_state": "KA",
+        "sender_pincode": "560001",
         "receiver_name": "T2 Recv",
-        "receiver_phone": "444",
-        "receiver_address": "Addr 4",
-        "receiver_city": "City 4",
+        "receiver_phone": "+12125550198",
+        "receiver_address": "456 Park Avenue",
+        "receiver_city": "New York",
+        "receiver_state": "NY",
+        "receiver_pincode": "10001",
         "receiver_country": "US",
         "box_count": 1,
         "actual_weight": 5.0,
@@ -135,7 +143,7 @@ def test_shipment_tenant_isolation(client, make_user, db):
         "declared_value": 200,
         "courier_name": "TestCourier",
     }, headers=c2_auth["headers"])
-    assert r2.status_code == 201
+    assert r2.status_code == 201, r2.text
     s2_id = r2.json()["id"]
 
     # Admin 1 lists shipments

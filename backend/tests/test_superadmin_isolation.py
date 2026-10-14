@@ -11,11 +11,13 @@ import pytest
 
 from sqlalchemy import text
 
+from app.core.config import settings
+
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
 
-INTERNAL_SECRET = "change-me-internal-secret-shared-with-superadmin-backend"
+INTERNAL_SECRET = settings.INTERNAL_SERVICE_SECRET
 BAD_SECRET = "not-the-right-secret"
 
 
@@ -214,3 +216,54 @@ class TestSessionRevocationInvalidatesRefreshTokens:
 
         db.refresh(rt)
         assert rt.revoked_at is not None, "refresh token must be revoked when session is revoked"
+
+    def test_tenant_sync_plan_and_subscription(self, client, db):
+        from app.models.tenant import Tenant, Plan, TenantSubscription
+        t_id = 9876
+        r = _internal(client, "post", "/internal/tenant-sync", json={
+            "tenant_id": t_id,
+            "company_name": "Test Sync Co",
+            "slug": "test-sync-co",
+            "status": "active",
+            "plan_id": 99,
+            "plan_name": "Enterprise Plus",
+            "plan_code": "enterprise-plus",
+            "plan_price_monthly": 15000.0,
+            "subscription_ends_at": (datetime.datetime.utcnow() + datetime.timedelta(days=90)).isoformat(),
+        })
+        assert r.status_code == 200
+
+        sub = db.query(TenantSubscription).filter(TenantSubscription.tenant_id == t_id).first()
+        assert sub is not None
+        assert sub.plan_id == 99
+        assert sub.status == "active"
+        assert sub.amount == 15000.0
+
+    def test_tenant_integration_override_sync(self, client, db):
+        from app.models.tenant import TenantIntegrationOverride
+        t_id = 9876
+        r = _internal(client, "post", f"/internal/tenants/{t_id}/integrations/razorpay", json={
+            "is_enabled": True,
+            "environment": "production",
+            "credentials_json": '{"api_key": "rzp_live_123", "api_secret": "sec_456"}',
+        })
+        assert r.status_code == 200
+
+        override = db.query(TenantIntegrationOverride).filter(
+            TenantIntegrationOverride.tenant_id == t_id,
+            TenantIntegrationOverride.provider_code == "razorpay",
+        ).first()
+        assert override is not None
+        assert override.is_enabled is True
+        assert override.environment == "production"
+        assert "rzp_live_123" in override.credentials_json
+
+        # Test delete
+        r_del = _internal(client, "delete", f"/internal/tenants/{t_id}/integrations/razorpay")
+        assert r_del.status_code == 200
+        override_after = db.query(TenantIntegrationOverride).filter(
+            TenantIntegrationOverride.tenant_id == t_id,
+            TenantIntegrationOverride.provider_code == "razorpay",
+        ).first()
+        assert override_after is None
+

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Building2, Plus, Search, KeyRound, X, Loader2, Trash2, CheckCircle2, Globe
+  Building2, Plus, Search, KeyRound, X, Loader2, Trash2, CheckCircle2, Globe, RefreshCw
 } from 'lucide-react';
 import { superadminApi, TenantInfo, SaaSPlan } from '@/lib/api';
 import { ErrorState, EmptyState, SkeletonTable, PageHeader, ConfirmModal } from '@/components/ui';
@@ -16,7 +16,11 @@ import {
   validatePasswordStrength,
 } from '@/lib/validation';
 
-function statusBadge(s: string) {
+function statusBadge(s: string, provStatus?: string) {
+  if (provStatus && provStatus !== 'ready') {
+    if (provStatus === 'failed') return 'badge badge-error';
+    return 'badge badge-warning';
+  }
   const map: Record<string, string> = {
     active: 'badge badge-success',
     trial: 'badge badge-warning',
@@ -81,11 +85,26 @@ export default function TenantsPage() {
     clearFieldError(field as string);
   };
 
+  const [retryingId, setRetryingId] = useState<number | null>(null);
+
+  const handleRetryProvisioning = async (tenant: TenantInfo) => {
+    setRetryingId(tenant.id);
+    try {
+      await superadminApi.retryTenantProvisioning(tenant.id);
+      setSuccessNotice(`Provisioning retry initiated successfully for "${tenant.company_name}".`);
+      loadData();
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : 'Retry provisioning failed');
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
   const loadData = () => {
     setLoading(true);
     setLoadError('');
     Promise.all([
-      superadminApi.listTenants(statusFilter === 'all' ? undefined : statusFilter),
+      superadminApi.listTenants(statusFilter === 'all' || statusFilter === 'failed' ? undefined : statusFilter),
       superadminApi.listPlans(),
     ]).then(([tData, pData]) => {
       setTenants(tData);
@@ -293,6 +312,9 @@ export default function TenantsPage() {
   };
 
   const filteredTenants = tenants.filter(t => {
+    if (statusFilter === 'failed' && t.provisioning_status !== 'failed') {
+      return false;
+    }
     const q = search.toLowerCase();
     return t.company_name.toLowerCase().includes(q) ||
       t.slug.toLowerCase().includes(q) ||
@@ -357,14 +379,14 @@ export default function TenantsPage() {
           />
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
-          {['all', 'active', 'trial', 'expired', 'suspended'].map(st => (
+          {['all', 'active', 'trial', 'expired', 'suspended', 'failed'].map(st => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
               className={statusFilter === st ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
               style={{ textTransform: 'capitalize' }}
             >
-              {st}
+              {st === 'failed' ? 'Setup Failed' : st}
             </button>
           ))}
         </div>
@@ -440,7 +462,27 @@ export default function TenantsPage() {
                         </div>
                       ) : <span style={{ color: 'var(--text-4)' }}>Continuous</span>}
                     </td>
-                    <td><span className={statusBadge(t.status)}>{t.status}</span></td>
+                    <td>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                        <span className={statusBadge(t.status, t.provisioning_status)}>
+                          {t.provisioning_status && t.provisioning_status !== 'ready'
+                            ? (t.provisioning_status === 'failed' ? 'Setup Failed' : `Provisioning (${t.provisioning_status})`)
+                            : t.status}
+                        </span>
+                        {t.provisioning_status === 'failed' && (
+                          <button
+                            onClick={() => handleRetryProvisioning(t)}
+                            disabled={retryingId === t.id}
+                            className="btn btn-primary btn-sm"
+                            style={{ padding: '2px 6px', fontSize: 10, height: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            title="Retry failed tenant provisioning"
+                          >
+                            <RefreshCw size={10} className={retryingId === t.id ? 'animate-spin' : ''} />
+                            {retryingId === t.id ? 'Retrying…' : 'Retry'}
+                          </button>
+                        )}
+                      </div>
+                    </td>
                     <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.shipments_count}</td>
                     <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.users_count}</td>
                     <td style={{ textAlign: 'right' }}>

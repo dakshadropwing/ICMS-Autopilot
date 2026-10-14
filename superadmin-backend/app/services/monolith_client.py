@@ -244,6 +244,25 @@ def delete_tenant_domain_sync(tenant_id: int, domain: str) -> Optional[dict]:
     )
 
 
+def sync_tenant_integration(tenant_id: int, provider_code: str, payload: Dict[str, Any]) -> Optional[dict]:
+    """Push tenant integration override (Razorpay, SMTP, FedEx, etc.) to monolith."""
+    return _request(
+        "POST",
+        f"/internal/tenants/{tenant_id}/integrations/{provider_code}",
+        f"syncing integration override {provider_code}",
+        json=payload,
+    )
+
+
+def delete_tenant_integration_sync(tenant_id: int, provider_code: str) -> Optional[dict]:
+    """Remove tenant integration override from the monolith."""
+    return _request(
+        "DELETE",
+        f"/internal/tenants/{tenant_id}/integrations/{provider_code}",
+        f"deleting integration override {provider_code}",
+    )
+
+
 def check_monolith_health() -> dict:
     """Probe the monolith's health endpoint to check service connectivity."""
     try:

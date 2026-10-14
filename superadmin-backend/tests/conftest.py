@@ -10,7 +10,14 @@ import datetime
 import pytest
 
 # ── Env vars MUST be set before any app module is imported ────────────────────
-db_url = os.environ.get("DATABASE_URL", "postgresql://postgres:Abilash%402656@localhost:5432/uniex_superadmin")
+default_db_url = "sqlite:///./test_superadmin.db"
+try:
+    import psycopg2  # noqa: F401
+    default_db_url = "postgresql://postgres:Abilash%402656@localhost:5432/uniex_superadmin"
+except ImportError:
+    pass
+
+db_url = os.environ.get("DATABASE_URL", default_db_url)
 os.environ.update({
     "ENV": "development",
     "DATABASE_URL": db_url,
@@ -62,21 +69,29 @@ def _tenant_headers(sub: str = "99", tenant_id: int = 1) -> dict:
 
 @pytest.fixture(scope="session", autouse=True)
 def _schema():
-    """Build the schema from the real Alembic migrations once per session."""
+    """Build the schema once per test session."""
     from app.database import Base, engine
     import app.models  # noqa: F401
 
-    cfg = _AlembicConfig(os.path.join(_SUPERADMIN_BACKEND_DIR, "alembic.ini"))
-    cfg.set_main_option("script_location", os.path.join(_SUPERADMIN_BACKEND_DIR, "alembic"))
-
-    with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE"))
-        conn.execute(text("CREATE SCHEMA public"))
-
-    _alembic_command.upgrade(cfg, "head")
-    # create_all picks up any model-only tables not yet in migrations
-    Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "sqlite":
+        Base.metadata.drop_all(bind=engine)
+        Base.metadata.create_all(bind=engine)
+    else:
+        cfg = _AlembicConfig(os.path.join(_SUPERADMIN_BACKEND_DIR, "alembic.ini"))
+        cfg.set_main_option("script_location", os.path.join(_SUPERADMIN_BACKEND_DIR, "alembic"))
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA public CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
+        _alembic_command.upgrade(cfg, "head")
+        Base.metadata.create_all(bind=engine)
     yield
+    if engine.dialect.name == "sqlite":
+        test_db_file = "./test_superadmin.db"
+        if os.path.exists(test_db_file):
+            try:
+                os.remove(test_db_file)
+            except OSError:
+                pass
 
 
 @pytest.fixture()

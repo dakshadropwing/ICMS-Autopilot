@@ -1214,6 +1214,8 @@ export interface TenantInfo {
     gst_number?: string | null;
     status: string;
     is_active: boolean;
+    provisioning_status?: string;
+    provisioning_error?: string | null;
     plan_id?: number | null;
     plan_name?: string;
     created_at: string;
@@ -1232,6 +1234,18 @@ export interface TenantInfo {
         enabled: boolean;
         config?: string;
     }[];
+}
+export interface TenantProvisioningEvent {
+    step: string;
+    outcome: string;
+    message?: string | null;
+    created_at: string;
+}
+export interface TenantProvisioningOut {
+    tenant_id: number;
+    provisioning_status: string;
+    provisioning_error?: string | null;
+    events: TenantProvisioningEvent[];
 }
 export interface SaaSPlan {
     id: number;
@@ -1368,6 +1382,13 @@ export interface TenantUserInvite {
     email: string;
     full_name: string;
     role?: string;
+    phone?: string;
+    password?: string;
+}
+export interface TenantUserUpdate {
+    role?: string;
+    is_active?: boolean;
+    full_name?: string;
     phone?: string;
     password?: string;
 }
