@@ -14,6 +14,33 @@ import PortalModal from '../components/PortalModal';
 import OperationsPageHeader from '../components/OperationsPageHeader';
 import { Button } from '@uniex/shared-ui';
 
+// Single source of truth for which job-tab bucket each shipment status rolls
+// up into. Every real lifecycle status must appear here exactly once, so
+// "Active Jobs" always equals Pending Pickup + In Transit, and every job is
+// reachable from some tab (not just "All").
+type PickupJobGroup = 'pending' | 'transit' | 'delivered' | 'terminal';
+const STATUS_JOB_GROUP: Record<string, PickupJobGroup> = {
+  booked: 'pending',
+  pending: 'pending', // legacy/alias status value seen in some older records
+  confirmed: 'pending',
+  pickup_assigned: 'pending',
+  picked_up: 'transit',
+  received_hub: 'transit',
+  weight_verified: 'transit',
+  awb_generated: 'transit',
+  vendor_allocated: 'transit',
+  dispatched: 'transit',
+  in_transit: 'transit',
+  customs_cleared: 'transit',
+  out_for_delivery: 'transit',
+  ndr: 'transit',
+  on_hold: 'transit',
+  delivered: 'delivered',
+  cancelled: 'terminal',
+  return_to_origin: 'terminal',
+  returned: 'terminal',
+};
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface PE {
@@ -830,14 +857,20 @@ function ExecutiveFullPageView({
   // Track modal state
   const [trackingShipment, setTrackingShipment] = useState<Shipment | null>(null);
 
-  const unassigned = shipments.filter(s => !s.assigned_rider_id && ['booked', 'pending', 'confirmed'].includes(s.status));
+  const unassigned = shipments.filter(s => !s.assigned_rider_id && STATUS_JOB_GROUP[s.status] === 'pending');
   const myShipments = useMemo(() => shipments.filter(s => s.assigned_rider_id === pe.id), [shipments, pe.id]);
-  
-  const active = useMemo(() => myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status)), [myShipments]);
-  const completed = useMemo(() => myShipments.filter(s => s.status === 'delivered'), [myShipments]);
-  const pendingPickup = useMemo(() => myShipments.filter(s => ['booked', 'pending', 'pickup_assigned', 'confirmed'].includes(s.status)), [myShipments]);
-  const inTransit = useMemo(() => myShipments.filter(s => ['picked_up', 'received_hub', 'in_transit', 'out_for_delivery'].includes(s.status)), [myShipments]);
-  const cancelled = useMemo(() => myShipments.filter(s => s.status === 'cancelled'), [myShipments]);
+
+  // active = every job that's neither delivered nor terminal (cancelled/RTO/returned),
+  // i.e. exactly the union of the pending and transit buckets below — so
+  // Active Jobs can never drift out of sync with Pending Pickup + In Transit.
+  const active = useMemo(() => myShipments.filter(s => {
+    const g = STATUS_JOB_GROUP[s.status];
+    return g === 'pending' || g === 'transit';
+  }), [myShipments]);
+  const completed = useMemo(() => myShipments.filter(s => STATUS_JOB_GROUP[s.status] === 'delivered'), [myShipments]);
+  const pendingPickup = useMemo(() => myShipments.filter(s => STATUS_JOB_GROUP[s.status] === 'pending'), [myShipments]);
+  const inTransit = useMemo(() => myShipments.filter(s => STATUS_JOB_GROUP[s.status] === 'transit'), [myShipments]);
+  const cancelled = useMemo(() => myShipments.filter(s => STATUS_JOB_GROUP[s.status] === 'terminal'), [myShipments]);
   
   const codShipments = useMemo(() => myShipments.filter(s => ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase())), [myShipments]);
   const cashPending = useMemo(() => codShipments
@@ -901,12 +934,12 @@ function ExecutiveFullPageView({
 
   const filteredShipments = useMemo(() => {
     return myShipments.filter(s => {
-      if (statusTab === 'active' && ['delivered', 'cancelled', 'return_to_origin'].includes(s.status)) return false;
-      if (statusTab === 'pending' && !['booked', 'pending', 'pickup_assigned', 'confirmed'].includes(s.status)) return false;
-      if (statusTab === 'transit' && !['picked_up', 'received_hub', 'in_transit', 'out_for_delivery'].includes(s.status)) return false;
-      if (statusTab === 'delivered' && s.status !== 'delivered') return false;
+      if (statusTab === 'active' && !['pending', 'transit'].includes(STATUS_JOB_GROUP[s.status])) return false;
+      if (statusTab === 'pending' && STATUS_JOB_GROUP[s.status] !== 'pending') return false;
+      if (statusTab === 'transit' && STATUS_JOB_GROUP[s.status] !== 'transit') return false;
+      if (statusTab === 'delivered' && STATUS_JOB_GROUP[s.status] !== 'delivered') return false;
       if (statusTab === 'cod' && !['cash', 'cod'].includes((s.payment_mode || '').toLowerCase())) return false;
-      if (statusTab === 'cancelled' && s.status !== 'cancelled') return false;
+      if (statusTab === 'cancelled' && STATUS_JOB_GROUP[s.status] !== 'terminal') return false;
 
       if (shipmentSearch.trim()) {
         const q = shipmentSearch.toLowerCase();
@@ -1163,7 +1196,7 @@ function ExecutiveFullPageView({
                   { key: 'transit', label: 'In Transit', count: inTransit.length },
                   { key: 'delivered', label: 'Delivered', count: completed.length },
                   { key: 'cod', label: 'COD / Cash', count: codShipments.length },
-                  { key: 'cancelled', label: 'Cancelled', count: cancelled.length },
+                  { key: 'cancelled', label: 'Cancelled / Returned', count: cancelled.length },
                 ].map(tab => (
                   <button
                     key={tab.key}
@@ -1557,7 +1590,7 @@ export default function PickupExecutivesPage() {
   // Per-PE shipment count
   const peShipmentCount = useCallback((peId: number) => {
     return allShipments.filter(s =>
-      s.assigned_rider_id === peId && !['delivered', 'cancelled'].includes(s.status)
+      s.assigned_rider_id === peId && ['pending', 'transit'].includes(STATUS_JOB_GROUP[s.status])
     ).length;
   }, [allShipments]);
 
@@ -1572,7 +1605,7 @@ export default function PickupExecutivesPage() {
     s.assigned_rider_id && s.status === 'pickup_assigned'
   ).length;
   const activeJobs = allShipments.filter(s =>
-    s.assigned_rider_id && !['delivered', 'cancelled', 'return_to_origin'].includes(s.status)
+    s.assigned_rider_id && ['pending', 'transit'].includes(STATUS_JOB_GROUP[s.status])
   ).length;
 
   // ── Filtered & Sorted list ──
