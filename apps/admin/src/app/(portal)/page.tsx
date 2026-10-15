@@ -793,6 +793,18 @@ export function AssignPickupModal({
         </div>
       </div>
 
+      {shipment.is_address_pending && (
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3.5 mb-4 text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
+          <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-bold">Address Incomplete — Rider Assignment Blocked</div>
+            <div className="mt-0.5 text-amber-800 dark:text-amber-400">
+              Sender or receiver address details are missing or incomplete. You must fill in the complete address details in the shipment before assigning a pickup executive.
+            </div>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Pickup Partner Dropdown */}
         <div>
@@ -903,11 +915,11 @@ export function AssignPickupModal({
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || Boolean(shipment.is_address_pending)}
             className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-60 flex items-center justify-center space-x-2"
           >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <UserCheck size={14} />}
-            <span>{saving ? 'Assigning Partner…' : 'Confirm Pickup Assignment'}</span>
+            <span>{saving ? 'Assigning Partner…' : shipment.is_address_pending ? 'Address Pending — Cannot Assign' : 'Confirm Pickup Assignment'}</span>
           </button>
         </div>
       </form>

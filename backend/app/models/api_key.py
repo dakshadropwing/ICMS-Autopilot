@@ -6,10 +6,6 @@ from app.base_class import Base
 
 class ApiKey(Base):
     __tablename__ = "api_keys"
-    __table_args__ = (
-        Index("ix_api_keys_tenant_id", "tenant_id"),
-        Index("ix_api_keys_hashed_key", "hashed_key"),
-    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)

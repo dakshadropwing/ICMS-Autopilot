@@ -6,9 +6,6 @@ from app.base_class import Base
 
 class WebhookSubscription(Base):
     __tablename__ = "webhook_subscriptions"
-    __table_args__ = (
-        Index("ix_webhook_subscriptions_tenant_id", "tenant_id"),
-    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -32,7 +29,6 @@ class WebhookSubscription(Base):
 class WebhookDeliveryLog(Base):
     __tablename__ = "webhook_delivery_logs"
     __table_args__ = (
-        Index("ix_webhook_delivery_logs_tenant_id", "tenant_id"),
         Index("ix_webhook_delivery_logs_sub_created", "subscription_id", "created_at"),
     )
 
