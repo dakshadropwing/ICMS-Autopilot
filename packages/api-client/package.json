@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "dev": "node api.js && tsc --watch",
+    "dev": "tsc --watch",
     "generate": "echo 'To be implemented with openapi-generator or similar'"
   },
   "devDependencies": {
