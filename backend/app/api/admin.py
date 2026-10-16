@@ -48,9 +48,17 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 # The role column is free text and was never validated, so a typo (or a
 # deliberate value) could lock an account out of every endpoint silently.
+# Keep this in sync with app/core/rbac.py's SYSTEM_ROLES/ROLE_RANK/
+# DEFAULT_ROLE_PERMISSIONS — a role listed here but not wired into those
+# three dicts gets created successfully and then silently has zero
+# permissions forever (ensure_rbac_seeded() only seeds a Role row for
+# SYSTEM_ROLES keys, so there's nothing for an admin to later grant
+# permissions to either). This is how "vendor" ended up here previously
+# with no actual permission wiring — removed until a real vendor-portal
+# role is built out in rbac.py.
 VALID_ROLES = {
     "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm", "marketing",
-    "hub_manager", "vendor",
+    "hub_manager",
 }
 
 ADMIN_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance", "hub_manager")
