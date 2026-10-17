@@ -12,7 +12,9 @@ export function getApiBaseUrl() {
             host === '127.0.0.1' ||
             host.startsWith('192.168.') ||
             host.startsWith('10.') ||
-            host.endsWith('.local')) {
+            host.startsWith('100.') ||
+            host.endsWith('.local') ||
+            /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
             return `${protocol}//${window.location.hostname}:8000`;
         }
         const parts = host.split('.');
@@ -46,7 +48,9 @@ export function getSuperadminApiBaseUrl() {
             host === '127.0.0.1' ||
             host.startsWith('192.168.') ||
             host.startsWith('10.') ||
-            host.endsWith('.local')) {
+            host.startsWith('100.') ||
+            host.endsWith('.local') ||
+            /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
             return `${protocol}//${window.location.hostname}:8100`;
         }
         if (process.env['NEXT_PUBLIC_SUPERADMIN_API_URL']) {
@@ -76,7 +80,9 @@ export function isDevelopmentEnvironment() {
         if (host === 'localhost' ||
             host === '127.0.0.1' ||
             host.startsWith('192.168.') ||
-            host.startsWith('10.')) {
+            host.startsWith('10.') ||
+            host.startsWith('100.') ||
+            /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
             return true;
         }
     }
@@ -134,18 +140,26 @@ export async function request(path, options = {}) {
     if (!res.ok) {
         let detail = `HTTP ${res.status}`;
         try {
-            const err = await res.json();
-            if (typeof err.detail === 'string') {
-                detail = err.detail;
+            const text = await res.text();
+            try {
+                const err = JSON.parse(text);
+                if (typeof err.detail === 'string') {
+                    detail = err.detail;
+                }
+                else if (Array.isArray(err.detail)) {
+                    detail = err.detail.map((e) => e.msg || JSON.stringify(e)).join(', ');
+                }
+                else if (typeof err.detail === 'object' && err.detail !== null) {
+                    detail = JSON.stringify(err.detail);
+                }
+                else if (err.message) {
+                    detail = err.message;
+                }
             }
-            else if (Array.isArray(err.detail)) {
-                detail = err.detail.map((e) => e.msg || JSON.stringify(e)).join(', ');
-            }
-            else if (typeof err.detail === 'object' && err.detail !== null) {
-                detail = JSON.stringify(err.detail);
-            }
-            else if (err.message) {
-                detail = err.message;
+            catch {
+                if (text && !text.includes('<!DOCTYPE') && !text.includes('<html')) {
+                    detail = text.slice(0, 150);
+                }
             }
         }
         catch { }
@@ -153,6 +167,12 @@ export async function request(path, options = {}) {
     }
     if (res.status === 204)
         return undefined;
-    return res.json();
+    const text = await res.text();
+    try {
+        return JSON.parse(text);
+    }
+    catch {
+        throw new Error(`Invalid response format from server (${res.status})`);
+    }
 }
 //# sourceMappingURL=core.js.map

@@ -626,8 +626,8 @@ function BookContent() {
   );
 
   useEffect(() => {
-    fetch('/api/package-categories?active_only=true')
-      .then(res => res.json())
+    fetch(`${getApiBaseUrl()}/api/package-categories?active_only=true`)
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
           setCategories(data.map((d: any) => ({

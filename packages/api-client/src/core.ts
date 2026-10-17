@@ -18,7 +18,9 @@ export function getApiBaseUrl(): string {
       host === '127.0.0.1' ||
       host.startsWith('192.168.') ||
       host.startsWith('10.') ||
-      host.endsWith('.local')
+      host.startsWith('100.') ||
+      host.endsWith('.local') ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(host)
     ) {
       return `${protocol}//${window.location.hostname}:8000`;
     }
@@ -55,7 +57,9 @@ export function getSuperadminApiBaseUrl(): string {
       host === '127.0.0.1' ||
       host.startsWith('192.168.') ||
       host.startsWith('10.') ||
-      host.endsWith('.local')
+      host.startsWith('100.') ||
+      host.endsWith('.local') ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(host)
     ) {
       return `${protocol}//${window.location.hostname}:8100`;
     }
@@ -88,7 +92,9 @@ export function isDevelopmentEnvironment(): boolean {
       host === 'localhost' ||
       host === '127.0.0.1' ||
       host.startsWith('192.168.') ||
-      host.startsWith('10.')
+      host.startsWith('10.') ||
+      host.startsWith('100.') ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(host)
     ) {
       return true;
     }
@@ -159,20 +165,32 @@ export async function request<T>(
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
-      const err = await res.json();
-      if (typeof err.detail === 'string') {
-        detail = err.detail;
-      } else if (Array.isArray(err.detail)) {
-        detail = err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(', ');
-      } else if (typeof err.detail === 'object' && err.detail !== null) {
-        detail = JSON.stringify(err.detail);
-      } else if (err.message) {
-        detail = err.message;
+      const text = await res.text();
+      try {
+        const err = JSON.parse(text);
+        if (typeof err.detail === 'string') {
+          detail = err.detail;
+        } else if (Array.isArray(err.detail)) {
+          detail = err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(', ');
+        } else if (typeof err.detail === 'object' && err.detail !== null) {
+          detail = JSON.stringify(err.detail);
+        } else if (err.message) {
+          detail = err.message;
+        }
+      } catch {
+        if (text && !text.includes('<!DOCTYPE') && !text.includes('<html')) {
+          detail = text.slice(0, 150);
+        }
       }
     } catch {}
     throw new Error(detail);
   }
 
   if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(`Invalid response format from server (${res.status})`);
+  }
 }

@@ -522,12 +522,12 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const [itemType, setItemType] = useState('Document & Parcels');
   const [categories, setCategories] = useState<{code: string, label: string}[]>([]);
   useEffect(() => {
-    fetch('/api/package-categories?active_only=true')
-      .then(res => res.json())
+    fetch(`${API_URL}/api/package-categories?active_only=true`)
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
         if (Array.isArray(data)) setCategories(data);
       })
-      .catch(console.error);
+      .catch(() => {});
   }, []);
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');

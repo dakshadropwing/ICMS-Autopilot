@@ -1048,7 +1048,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
+      let data: any = {};
+      try { data = await res.json(); } catch {}
       if (!res.ok) throw new Error(data.detail || 'Failed to clone shipment');
       setCloneMsg({ type: 'success', text: `Cloned → ${data.booking_number}. Opening...` });
       setTimeout(() => {
@@ -1069,7 +1070,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
+      let data: any = {};
+      try { data = await res.json(); } catch {}
       if (!res.ok) throw new Error(data.detail || 'Failed to send reminder');
       showToast('success', 'Payment reminder email sent to customer.');
     } catch (err: any) {
