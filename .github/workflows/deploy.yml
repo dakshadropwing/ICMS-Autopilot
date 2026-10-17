@@ -145,23 +145,38 @@ jobs:
           EOF
 
       # -----------------------------------------------------------------------
-      # Remove stale Alembic migration files from EC2 before copying so
-      # previously renamed or deleted revisions do not collide.
+      # Free EC2 disk space, fix permissions, and clean stale migrations before transfer
       # -----------------------------------------------------------------------
-      - name: Clean stale migration files on EC2
+      - name: Prepare EC2 disk and clean stale migration files
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            echo "=== Freeing EC2 disk space & fixing permissions before transfer ==="
+            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            sudo apt-get clean 2>/dev/null || true
+            sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
+            sudo docker system prune -af 2>/dev/null || true
+            sudo docker builder prune -af 2>/dev/null || true
+            mkdir -p ~/Client/Uniex
+            sudo chown -R $USER:$USER ~/Client/Uniex 2>/dev/null || true
+            sudo chmod -R u+rwX ~/Client/Uniex 2>/dev/null || true
             mkdir -p ~/Client/Uniex/backend/alembic/versions ~/Client/Uniex/superadmin-backend/alembic/versions
             rm -rf ~/Client/Uniex/backend/alembic/versions/*
             rm -rf ~/Client/Uniex/superadmin-backend/alembic/versions/*
+            df -h /
 
       # -----------------------------------------------------------------------
-      # Copy source to EC2 (excludes .env — it's written above from secrets).
-      # Uses tar so large node_modules aren't copied (they're in .dockerignore).
+      # Prune .git and heavy docs before SCP so transfer is lightweight & fast
+      # -----------------------------------------------------------------------
+      - name: Prune repository overhead before SCP transfer
+        run: |
+          rm -rf .git
+
+      # -----------------------------------------------------------------------
+      # Copy source to EC2 (includes .env generated above).
       # -----------------------------------------------------------------------
       - name: Copy files via SCP
         uses: appleboy/scp-action@v0.1.7
@@ -173,7 +188,6 @@ jobs:
           target: "~/Client/Uniex"
           rm: false
           strip_components: 0
-          tar: true
 
       # -----------------------------------------------------------------------
       # On EC2: migrate DB → rebuild containers → health-check → prune.

@@ -159,7 +159,7 @@ def test_carrier_allocation_and_creation_flow(client: TestClient, customer, ops_
         headers=ops_admin["headers"],
         json={"idempotency_key": f"TEST-IDEMP-{sid}"},
     )
-    assert create_res.status_code == 200
+    assert create_res.status_code == 200, create_res.text
     c_data = create_res.json()
     assert c_data["success"] is True
     assert c_data["carrier_code"] == "dhl"

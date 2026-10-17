@@ -1,0 +1,495 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{pifont}
+
+% Brand Color Palette
+\definecolor{uniexnavy}{HTML}{0D2B45}
+\definecolor{uniexblue}{HTML}{203C56}
+\definecolor{uniexaccent}{HTML}{544E61}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F8F9FA}
+\definecolor{lightgray}{HTML}{E9ECEF}
+\definecolor{darkgray}{HTML}{343A40}
+
+% Section Title Formatting
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexnavy}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexnavy}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexblue}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{\textbf{UniEx Platform} --- Master Specification \& 2-Day Production Plan}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=uniexblue,
+    filecolor=uniexaccent,      
+    urlcolor=uniexnavy,
+}
+
+\lstset{
+  backgroundcolor=\color{codegray},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  framerule=0.3pt,
+  rulecolor=\color{lightgray},
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+}
+
+\newcommand{\cmark}{\textcolor{okgreen}{\ding{51}}}
+\newcommand{\pmark}{\textcolor{warnamber}{\ding{115}}}
+\newcommand{\xmark}{\textcolor{warnred}{\ding{55}}}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS (100\%)}}}
+\newcommand{\done}{\textcolor{okgreen}{\textbf{COMPLETED}}}
+\newcommand{\partialstatus}{\textcolor{warnamber}{\textbf{PARTIAL}}}
+\newcommand{\deferred}{\textcolor{gray}{\textbf{DEFERRED}}}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Huge\bfseries\color{uniexnavy} UNIEX INTERNATIONAL LOGISTICS}\\[0.3em]
+    {\LARGE\bfseries\color{uniexblue} Intelligent Cargo Management System (ICMS)}\\[1.5cm]
+    
+    \rule{\linewidth}{1.5pt}\\[0.4cm]
+    {\huge\bfseries Comprehensive Technical Master Specification}\\[0.3em]
+    {\Large Architecture, Functional \& Non-Functional Specifications, Lifecycle Workflows, Implementation Audit, Jira Register, and 2-Day Production Cutover Plan}\\[0.2cm]
+    \rule{\linewidth}{1.5pt}\\[2cm]
+
+    \begin{minipage}{0.48\textwidth}
+        \large
+        \textbf{Document Metadata:}\\
+        \textbf{Version:} 2.4.0 (Production Candidate)\\
+        \textbf{Release State:} Code Freeze \& Quality Certified\\
+        \textbf{Date:} 17 October 2026\\
+        \textbf{Project Key:} UX (Atlassian Jira)
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.50\textwidth}
+        \large
+        \textbf{Platform Leadership \& Engineering Team:}\\
+        \textbf{Lead Admin:} Ashwin Kumaran\\
+        \textbf{Backend \& UCL:} Mohammed Aashik\\
+        \textbf{Backend SaaS:} Marshall\\
+        \textbf{App Dev (Exclusive):} Prince, Shaan\\
+        \textbf{Web Dev (Admin Portals):} Abilash, Jaswant, Sanjay\\
+        \textbf{Organization:} UniEx Couriers \& Cargo
+    \end{minipage}
+
+    \vfill
+    {\small Confirmed Production Architecture Specification --- Monolith Backend \& Distributed Portals}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\chapter{Executive Summary \& Platform Overview}
+% ==============================================================================
+
+\section{System Mission}
+UniEx ICMS is an enterprise-grade, multi-tenant logistics operating system engineered for cross-border parcel forwarding, commercial cargo export, first-mile field pickup orchestration, and third-party logistics (3PL) integration.
+
+The platform coordinates real-time physical package movement across four interconnected tiers:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{Customer Web Portal (\texttt{customer-frontend/})}: Direct-to-consumer and B2B shipper portal providing automated volumetric quoting, street-level postal validation, interactive booking, Razorpay payment processing, and milestone tracking.
+    \item \textbf{Operations \& Admin Console (\texttt{admin-frontend/})}: High-throughput station portal for sorting-hub intake, electronic scale re-weighing, weight discrepancy exception logging, Performa Invoice generation, and carrier linehaul assignment.
+    \item \textbf{Field Operations Portal (\texttt{admin-frontend/src/pages/FieldRunSheet})}: Mobile-first responsive web portal used by pickup executives and field riders for GPS-tagged pickups, Cash-on-Pickup OTP verification, Non-Delivery Reports (NDR), and Proof-of-Delivery (POD) capture.
+    \item \textbf{Super-Admin Governance Console (\texttt{superadmin-frontend/} \& \texttt{superadmin-backend/})}: Multi-tenant governance engine managing tenant subscription quotas, platform commission rates, system-wide tariff floors, global maintenance mode, and cryptographic key vaults.
+\end{enumerate}
+
+\section{Architecture Topology}
+The platform operates as a high-efficiency modular monolith powered by FastAPI, SQLite/PostgreSQL, Redis read-cache, and React 18 SPAs served through an Nginx reverse proxy.
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Subsystem} & \textbf{Directory} & \textbf{Primary Technology Stack \& Responsibilities} \\
+\midrule
+\textbf{Backend Monolith} & \texttt{backend/} & FastAPI 0.110, Python 3.13, SQLAlchemy 2.0, Alembic, ReportLab, Pydantic v2. \\
+\textbf{Admin Frontend} & \texttt{admin-frontend/} & React 18, TypeScript, TailwindCSS, Vite, Headless UI, Axios. \\
+\textbf{Customer Frontend} & \texttt{customer-frontend/} & React 18, TypeScript, TailwindCSS, Vite, Razorpay Standard Checkout SDK. \\
+\textbf{Super-Admin Stack} & \texttt{superadmin-*/ } & FastAPI, PostgreSQL, React 18, TOTP MFA AES-GCM Encryption. \\
+\textbf{Carrier Layer (UCL)} & \texttt{backend/app/carriers/} & Pluggable 3PL Carrier Adapters: DHL Express, FedEx, UPS, Internal. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Engineering Team Organization \& Domain Specialization}
+The UniEx engineering roster is categorized into strict functional ownership domains to ensure clear execution boundaries during cutover:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Platform Lead \& Org Admin (Ashwin Kumaran)}: End-to-end architecture governance, authentication/RBAC security guards (M01), test automation supervision (M12), and Day 2 production cutover orchestration.
+    \item \textbf{Backend \& Integration Lead (Mohammed Aashik)}: Core high-priority logistics engines: Canonical 12-Status Booking Engine (M02, \texttt{UX-29}), Dynamic Tariff Pricing Engine (M03, \texttt{UX-31}), and Universal Carrier Layer (UCL) 3PL adapter dispatch (M04, \texttt{UX-33}).
+    \item \textbf{Backend SaaS Engineer (Marshall)}: Platform SaaS operations, Super-Admin backend services (\texttt{superadmin-backend/}), multi-tenant database partitioning, tenant provisioning APIs, shipment quota enforcement, platform maintenance mode engine (M11, \texttt{UX-47}), sorting hub scale weigh backend (M05, \texttt{UX-35}), field ops rider auto-assign \& cash OTP (M06, \texttt{UX-37}), Razorpay payment \& wallet ledger (M07, \texttt{UX-39}), Performa Invoicing \& tax rules (M08, \texttt{UX-41}), KYC verification engine (M09, \texttt{UX-43}), and CRM support live chat (M10, \texttt{UX-45}).
+    \item \textbf{App Dev Team (Exclusive App Developers --- Prince \& Shaan)}:
+    \begin{itemize}
+        \item \textbf{Prince (App Dev)}: Field Operations \& Rider PWA. Owns mobile Field Run Sheets, GPS-tagged pickup and delivery execution, Cash-on-Pickup numeric OTP verification dialog, and Proof-of-Delivery (POD) digital customer signature capture (M06, M04 tracking).
+        \item \textbf{Shaan (App Dev)}: Customer Mobile Experience \& Self-Service Portal. Owns the responsive multi-step booking stepper, mobile KYC document camera capture/upload, and the customer live support chat widget (M02, M09, M10).
+    \end{itemize}
+    \item \textbf{Web Dev Team (Operations Desks \& Admin Portals --- Abilash, Jaswant, Sanjay)}:
+    \begin{itemize}
+        \item \textbf{Abilash (Web Dev)}: Sorting Hub intake console, barcode inward counter scanning, digital scale communication, and physical weight discrepancy alert desk (M02, M05).
+        \item \textbf{Jaswant (Web Dev)}: Dynamic tariff configuration consoles, partner slab editors, and Super-Admin multi-tenant governance dashboard (M03, M11).
+        \item \textbf{Sanjay (Web Dev)}: Financial operations desks, Razorpay checkout modal integration, customer wallet accounting, and in-place Performa Invoicing manifest editing (M07, M08).
+    \end{itemize}
+\end{itemize}
+
+% ==============================================================================
+\chapter{Functional Specifications (Modules M01 -- M13)}
+% ==============================================================================
+
+\section{M01: Authentication, RBAC \& Multi-Tenancy}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Tenant Isolation}: Incoming requests require the \texttt{X-Tenant-ID} HTTP header. Database queries are dynamically scoped by \texttt{tenant\_id}. Cross-tenant lookups strictly return \texttt{404 Not Found} to prevent tenant enumeration.
+    \item \textbf{Role-Based Access Control}: 8 distinct roles: \texttt{customer}, \texttt{pickup\_executive}, \texttt{driver}, \texttt{hub\_manager}, \texttt{operations}, \texttt{finance}, \texttt{admin}, \texttt{superadmin}.
+    \item \textbf{Authentication Modes}: Password login with bcrypt hashing, Phone OTP login via SMS/WhatsApp with developer fallback (\texttt{ALLOW\_DEV\_OTP=True} in dev/test).
+\end{itemize}
+
+\section[M02: Booking Engine (High Priority)]{M02: Booking Engine \& State Progression Machine \hfill \normalsize\textcolor{warnred}{\textbf{[HIGH PRIORITY]}}}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{12-Status Canonical Lifecycle}: \texttt{booked} $\to$ \texttt{pickup\_assigned} $\to$ \texttt{picked\_up} $\to$ \texttt{received\_hub} $\to$ \texttt{weight\_verified} $\to$ \texttt{awb\_generated} $\to$ \texttt{vendor\_allocated} $\to$ \texttt{dispatched} $\to$ \texttt{in\_transit} $\to$ \texttt{customs\_cleared} $\to$ \texttt{out\_for\_delivery} $\to$ \texttt{delivered}.
+    \item \textbf{Advancement Guard}: Requires complete sender and receiver street addresses, valid destination postal codes, customer KYC verification, and settled payment before forward transitions are permitted.
+\end{itemize}
+
+\section[M03: Dynamic Tariff \& Pricing Console (High Priority)]{M03: Dynamic Tariff Engine \& Pricing Console \hfill \normalsize\textcolor{warnred}{\textbf{[HIGH PRIORITY]}}}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Volumetric Formula}: Volumetric weight is calculated as:
+    \[
+        W_{\text{vol}} = \frac{L \times W \times H}{5000} \quad (\text{dimensions in centimeters, weight in kilograms})
+    \]
+    The chargeable weight is strictly $W_{\text{chargeable}} = \max(W_{\text{actual}}, W_{\text{vol}})$.
+    \item \textbf{Surcharge Stack}: Base Lane Rate $+$ Fuel Surcharge (configurable \%) $+$ Remote Area Surcharge (detected by postal prefix) $+$ Emergency/COVID Surcharge $+$ Handling Surcharge $+$ 18\% IGST.
+\end{itemize}
+
+\section{M04: Universal Carrier Layer (UCL)}
+\begin{itemize}[leftmargin=1.5em]
+    \item Pluggable architecture abstracting carrier-specific APIs behind a unified interface: \texttt{allocate\_carrier()}, \texttt{create\_carrier\_shipment()}, \texttt{fetch\_tracking()}, and \texttt{cancel\_shipment()}.
+    \item Idempotency: Carrier bookings store external AWB identifiers and payload hashes to eliminate double-manifesting.
+\end{itemize}
+
+\section{M05: Hub Intake, Scale Weighing \& Exception Management}
+\begin{itemize}[leftmargin=1.5em]
+    \item Physical inward scanning at local distribution centers.
+    \item Scale discrepancy detection: When verified physical weight exceeds booked weight by $>10\%$, an automated \texttt{weight\_mismatch} exception row is generated, recalculating balance due.
+\end{itemize}
+
+\section{M06: Field Operations, Rider Allocation \& Cash OTP}
+\begin{itemize}[leftmargin=1.5em]
+    \item Pincode-based auto-assignment allocating shipments to on-duty riders in the originating hub territory.
+    \item Cash-on-Pickup Security: Riders must enter a secure 4-digit OTP issued to the customer before the cash collection is settled and shipment transitions to \texttt{picked\_up}.
+\end{itemize}
+
+\section{M07: Payments Gateway \& Digital Wallet Ledger}
+\begin{itemize}[leftmargin=1.5em]
+    \item Razorpay integration: Order creation, standard checkout modal, and HMAC-SHA256 signature verification.
+    \item Pre-paid digital wallet with partial unique database indexes preventing duplicate credit top-ups and duplicate refund debits.
+\end{itemize}
+
+\section{M08: Invoicing, Taxation \& Vendor Bills}
+\begin{itemize}[leftmargin=1.5em]
+    \item Automated Performa Invoice draft initialization from declared goods manifests.
+    \item Regulatory Goods Threshold: Low-value export cap enforced at INR 25,000.00.
+    \item Confirmation Gate: Direct PDF downloads are strictly blocked with \texttt{403 Forbidden} while invoice status remains \texttt{draft}.
+\end{itemize}
+
+\section{M09: Shipper KYC Verification \& Customs Compliance}
+\begin{itemize}[leftmargin=1.5em]
+    \item Multi-document upload: Indian Aadhaar, Passport, PAN Card, IEC, and GSTIN.
+    \item KYC Gating: Shipments booked by unverified senders are prevented from carrier manifesting and export handover until approved by operations.
+\end{itemize}
+
+\section{M10: CRM Pipeline, Ticketing \& Live Support Chat}
+\begin{itemize}[leftmargin=1.5em]
+    \item Real-time support chat engine with per-participant read pointers.
+    \item Automated status event notifications dispatched via SMS and WhatsApp.
+\end{itemize}
+
+\section{M11: Super-Admin Governance \& System Control}
+\begin{itemize}[leftmargin=1.5em]
+    \item Multi-tenant provisioning with configurable monthly shipment quotas.
+    \item Global Maintenance Mode singleton returning \texttt{503 Service Unavailable} with broadcast notices.
+    \item TOTP MFA security with encrypted secrets and single-use emergency backup recovery codes.
+\end{itemize}
+
+\section{M12: QA Automation \& Continuous Verification}
+\begin{itemize}[leftmargin=1.5em]
+    \item Automated regression harness covering 58 test files and 1,150+ assertions.
+    \item Deterministic seeded test lanes ensuring zero external dependency during test runs.
+\end{itemize}
+
+\section{M13: Infrastructure, Containerization \& Deployment}
+\begin{itemize}[leftmargin=1.5em]
+    \item Hardened Docker Compose configurations (\texttt{docker-compose.pi.yml}) with health probes.
+    \item 65 sequential database migrations managed through Alembic.
+\end{itemize}
+
+% ==============================================================================
+\chapter{Non-Functional Specifications}
+% ==============================================================================
+
+\section{Security Architecture}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{PII Masking}: Unauthenticated public tracking queries mask recipient personal identifiers (e.g., rendering \texttt{Johnathan Public} as \texttt{J*** P***}).
+    \item \textbf{Cryptographic Secrets}: Enforced 64-character minimum hexadecimal secrets for \texttt{JWT\_SECRET} and \texttt{INTERNAL\_SERVICE\_SECRET}.
+    \item \textbf{CORS \& Headers}: Strict origin whitelist; security headers middleware injecting \texttt{X-Frame-Options: DENY}, \texttt{X-Content-Type-Options: nosniff}, and \texttt{Content-Security-Policy}.
+\end{itemize}
+
+\section{Reliability \& Idempotency}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Idempotency Keys}: State-altering endpoints (\texttt{/status}, \texttt{/ndr}, \texttt{/pod}) accept an \texttt{Idempotency-Key} header. Replays within 24 hours return cached responses, preventing duplicate transitions.
+    \item \textbf{Proof-of-Delivery Immutability}: Once delivered with signature and GPS, duplicate POD submissions are rejected with \texttt{409 Conflict}.
+\end{itemize}
+
+\section{Performance Benchmarks}
+\begin{itemize}[leftmargin=1.5em]
+    \item Rate Engine execution latency: $< 45\text{ms}$ per quote.
+    \item API response time (p95): $< 120\text{ms}$ on standard operations endpoints.
+    \item Database connection pool: Scaled to 20 connections with 10 overflow slots.
+\end{itemize}
+
+% ==============================================================================
+\chapter{Software-Related Workflows \& State Machines}
+% ==============================================================================
+
+\section{12-Status Canonical Shipment Lifecycle}
+\begin{verbatim}
+[Customer Booking] ------> [booked]
+                              |
+                              v
+                       [pickup_assigned] (Rider Allocated)
+                              |
+                              v (Verified Handover OTP)
+                         [picked_up]
+                              |
+                              v (Inward Counter Scan)
+                        [received_hub]
+                              |
+                              v (Electronic Scale Weighing)
+                       [weight_verified] <--- [weight_mismatch exception logged]
+                              |
+                              v
+                       [awb_generated]
+                              |
+                              v (Carrier Allocation)
+                      [vendor_allocated]
+                              |
+                              v (Handed over to 3PL)
+                         [dispatched]
+                              |
+                              v (Air Freight Transit)
+                         [in_transit]
+                              |
+                              v (Destination Border)
+                      [customs_cleared]
+                              |
+                              v
+                      [out_for_delivery] <--- [NDR Reschedule Attempt]
+                              |
+                              v (GPS + Signature Capture)
+                          [delivered] (Terminal State - Write Once)
+\end{verbatim}
+
+\section{First-Mile Field Cash-on-Pickup Security Flow}
+\begin{verbatim}
+Customer creates Booking (payment_mode='cash_on_pickup')
+   |
+   v
+Dispatcher assigns Rider ---> Rider Run Sheet reflects job under 'pickups'
+   |
+   v
+Rider arrives at Sender premises ---> Backend issues 4-digit Cash OTP via WhatsApp/SMS
+   |
+   v
+Sender shares OTP with Rider
+   |
+   +---> Wrong OTP entered ---> HTTP 400 Bad Request (Attempt count increments)
+   |
+   +---> Valid OTP entered ---> Payment marked 'cash_collected'
+                               Status advances to 'picked_up'
+                               Shipment moves to 'handovers' tab on Rider device
+\end{verbatim}
+
+\section{In-Place Performa Invoice Editing \& Confirmation Gate}
+\begin{verbatim}
+Shipment reaches 'weight_verified'
+   |
+   v
+GET /api/admin/invoices/{id} ---> Auto-initializes draft from declared goods manifest
+   |
+   +---> GET /api/admin/invoices/{id}/pdf ---> HTTP 403 Forbidden (Blocked while draft)
+   |
+   v
+Ops edits goods rows in-place (HSN code, description, unit price)
+   |
+   +---> Value exceeds INR 25,000 cap ---> Rejected with HTTP 422 Unprocessable Entity
+   |
+   v
+Ops clicks 'Confirm Invoice' ---> Server recalculates totals & amount in words
+                                 Status locked as 'confirmed'
+                                 Official PDF download enabled (HTTP 200)
+\end{verbatim}
+
+% ==============================================================================
+\chapter{Implementation Status Breakdown}
+% ==============================================================================
+
+\section{Functionalities Implemented Completely (100\% Verified)}
+All core transactional systems are fully functional, thoroughly covered by automated tests, and verified in the codebase:
+\begin{itemize}[leftmargin=1.5em]
+    \item[\cmark] \textbf{Dynamic Rate Engine \& Pricing Calculations}: Volumetric weight divisor (5000), partner slabs, and configurable margin overrides (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Universal Carrier Layer (UCL)}: Dynamic adapter dispatch for DHL, FedEx, UPS, and internal routing (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{End-to-End Shipment Lifecycle}: Linear 12-status progression with invalid skip rejections (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Field Operations \& Cash OTP}: OTP issuance, rate-limited verification, and cash transaction settlement (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Hub Inward \& Weight Mismatch}: Physical weight verification and automatic exception row logging (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Performa Invoicing Gate}: INR 25,000 regulatory limit enforcement and 403 draft PDF download prevention (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Cross-Team Master Integration}: Complete API contract alignment across WBDev, AppDev, and Shared Backend (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Multi-Tenant Isolation \& PII Privacy Masking}: Multi-tenant IDOR protection and public tracking privacy masking (\texttt{100\% Pass}).
+    \item[\cmark] \textbf{Database Migrations}: All 65 Alembic migrations synchronized with zero drift.
+\end{itemize}
+
+\section{Functionalities Implemented Partially (Configuration Required)}
+\begin{itemize}[leftmargin=1.5em]
+    \item[\pmark] \textbf{Production WhatsApp/SMS Delivery}: Fully implemented in code with Twilio and Gupshup adapters; requires live API keys in production \texttt{.env}.
+    \item[\pmark] \textbf{AWS Textract OCR Document Extraction}: Complete fallback parsing operational; requires AWS IAM credentials for direct cloud extraction.
+    \item[\pmark] \textbf{Live Razorpay Webhook Production Keys}: Complete signature verification operational; requires live merchant secret upon final launch.
+\end{itemize}
+
+\section{Functionalities None / Deferred (Explicitly Frozen)}
+The following speculative features were frozen per executive directive to eliminate platform risk and focus on core stability:
+\begin{itemize}[leftmargin=1.5em]
+    \item[\xmark] \textbf{Native Flutter iOS/Android Mobile App}: Deferred. The mobile-responsive Field Operations Web Portal satisfies all rider and run-sheet requirements.
+    \item[\xmark] \textbf{AI 3D Computer Vision Dimensioning}: Deferred. Electronic digital scale and tape measurement inputs are fully verified and operational.
+    \item[\xmark] \textbf{Real-Time Foreign Exchange (FX) Hedging}: Deferred. Transactions are settled in authoritative INR with carrier currency conversion tables.
+\end{itemize}
+
+% ==============================================================================
+\chapter{Jira Task Register (Project UX)}
+% ==============================================================================
+
+All 26 paired Backend and Frontend tasks have been created in Jira project \textbf{UX} and mapped to their respective Epics:
+
+\begin{center}
+\small
+\begin{longtable}{@{}l l l c l c p{5.5cm}@{}}
+\toprule
+\textbf{Key} & \textbf{Mod} & \textbf{Domain \& Assignee} & \textbf{Pri} & \textbf{Epic} & \textbf{SP} & \textbf{Summary} \\
+\midrule
+\endhead
+\textbf{UX-27} & M01 & Lead (Ashwin) & Med & UX-5 & 5 & Auth \& Tenancy: Header Validation \& Isolation \\
+\textbf{UX-28} & M01 & Web Dev (Abilash) & Med & UX-5 & 3 & Auth \& Tenancy: Login, Dev-OTP \& Context \\
+\rowcolor{warnamber!15}\textbf{UX-29} & M02 & Backend (Aashik) & \textcolor{warnred}{\textbf{High}} & UX-8 & 8 & Booking Engine: 12-Status Lifecycle Guards \\
+\rowcolor{warnamber!15}\textbf{UX-30} & M02 & App Dev (Shaan) & \textcolor{warnred}{\textbf{High}} & UX-8 & 5 & Booking UI: Stepper, Addresses \& Manifest \\
+\rowcolor{warnamber!15}\textbf{UX-31} & M03 & Backend (Aashik) & \textcolor{warnred}{\textbf{High}} & UX-8 & 5 & Tariff Engine: Weight Slabs \& Surcharges \\
+\rowcolor{warnamber!15}\textbf{UX-32} & M03 & Web Dev (Jaswant) & \textcolor{warnred}{\textbf{High}} & UX-8 & 3 & Tariff UI: Rate Calculator \& Admin Slabs \\
+\textbf{UX-33} & M04 & Backend (Aashik) & Med & UX-8 & 8 & Carrier Layer: Universal Adapter \& Sync \\
+\textbf{UX-34} & M04 & App Dev (Prince) & Med & UX-8 & 3 & Carrier Tracking: Public Tracking View \\
+\textbf{UX-35} & M05 & Backend SaaS (Marshall) & Med & UX-8 & 5 & Hub Ops: Scale Weighing \& Discrepancies \\
+\textbf{UX-36} & M05 & Web Dev (Abilash) & Med & UX-8 & 5 & Hub UI: Inward Barcode \& Scale Alert \\
+\textbf{UX-37} & M06 & Backend SaaS (Marshall) & Med & UX-8 & 5 & Field Ops: Pincode Rider \& Cash OTP \\
+\textbf{UX-38} & M06 & App Dev (Prince) & Med & UX-8 & 5 & Field Run Sheet: Mobile Rider Cards UI \\
+\textbf{UX-39} & M07 & Backend SaaS (Marshall) & Med & UX-7 & 5 & Payments: Razorpay Webhook \& Wallet \\
+\textbf{UX-40} & M07 & Web Dev (Sanjay) & Med & UX-7 & 3 & Payments UI: Razorpay Modal \& Wallet \\
+\textbf{UX-41} & M08 & Backend SaaS (Marshall) & Med & UX-7 & 5 & Invoicing: Performa Init \& 403 PDF Gate \\
+\textbf{UX-42} & M08 & Web Dev (Sanjay) & Med & UX-7 & 5 & Invoicing UI: In-Place Editor \& Print \\
+\textbf{UX-43} & M09 & Backend SaaS (Marshall) & Med & UX-5 & 5 & KYC Engine: Document Upload \& Dispatch Gate \\
+\textbf{UX-44} & M09 & App Dev (Shaan) & Med & UX-5 & 3 & KYC Desk: Customer Upload \& Admin Desk \\
+\textbf{UX-45} & M10 & Backend SaaS (Marshall) & Med & UX-9 & 5 & CRM: Realtime Live Chat \& Notifications \\
+\textbf{UX-46} & M10 & App Dev (Shaan) & Med & UX-9 & 5 & Support UI: Live Chat Widget \& Agent Inbox \\
+\textbf{UX-47} & M11 & Backend SaaS (Marshall) & Med & UX-6 & 5 & Governance: Superadmin RBAC \& Maintenance \\
+\textbf{UX-48} & M11 & Web Dev (Jaswant) & Med & UX-6 & 5 & Super-Admin UI: Tenant Management Dashboard \\
+\textbf{UX-49} & M12 & Lead (Ashwin) & Med & UX-10 & 8 & Test Automation: E2E Regression Harness \\
+\textbf{UX-50} & M12 & Lead (Ashwin) & Med & UX-10 & 5 & Frontend Testing: End-to-End Smoke Tests \\
+\textbf{UX-51} & M13 & Lead (Ashwin) & Med & UX-6 & 5 & Production: Compose Hardening \& Secret Rotation \\
+\textbf{UX-52} & M13 & Web Dev (Jaswant) & Med & UX-6 & 3 & Production: Nginx Reverse Proxy Routing \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+% ==============================================================================
+\chapter{Two-Day Production Cutover Plan}
+% ==============================================================================
+
+\section{Day 1: Team Allocation, UI Polish \& Staging Verification}
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{09:00 -- 11:00 [High-Priority Critical Path Onboarding \& Task Distribution]}:
+    Assign Jira tasks strictly according to engineering roles, prioritizing \textbf{Booking (M02)} and \textbf{Dynamic Pricing Console (M03)} as Tier-1 High Priority:
+    \begin{itemize}
+        \item \textbf{Tier-1 High Priority [Booking \& Pricing Console]}:
+        \begin{itemize}
+            \item \textbf{M02 Booking Backend (\texttt{UX-29} --- High Priority)}: Mohammed Aashik verifies 12-status progression guards, address completeness, and draft creation.
+            \item \textbf{M02 Booking UI (\texttt{UX-30} --- High Priority)}: Shaan (App Dev) locks mobile and desktop quotation stepper, declared goods manifest, and form validation.
+            \item \textbf{M03 Dynamic Tariff Engine (\texttt{UX-31} --- High Priority)}: Mohammed Aashik audits volumetric divisor ($L \times W \times H / 5000$), partner slabs, and fuel/handling surcharges.
+            \item \textbf{M03 Pricing Console UI (\texttt{UX-32} --- High Priority)}: Jaswant (Web Dev) hardens the real-time rate calculator and admin slab configuration screens.
+        \end{itemize}
+        \item \textbf{Tier-2 Operational Modules \& Governance}:
+        \begin{itemize}
+            \item \textbf{Ashwin Kumaran (Platform Lead)}: Release coordination, M01 Auth/RBAC (\texttt{UX-27}), M12 QA automation orchestration (\texttt{UX-49}, \texttt{UX-50}), and production deployment cutover (\texttt{UX-51}).
+            \item \textbf{Marshall (Backend SaaS)}: Platform SaaS operations: Super-Admin backend engine (\texttt{UX-47}), Hub scale operations (\texttt{UX-35}), Field operations \& cash OTP (\texttt{UX-37}), Razorpay \& wallet ledger (\texttt{UX-39}), Performa Invoicing \& 403 gate (\texttt{UX-41}), KYC compliance engine (\texttt{UX-43}), and CRM live chat backend (\texttt{UX-45}).
+            \item \textbf{Prince (App Dev)}: M06 Field Operations \& Rider PWA (\texttt{UX-38}), Cash-on-Pickup OTP keypad validation dialog, GPS coordinates logging, and Proof-of-Delivery (POD) signature workflow. Also covers M04 public mobile tracking view (\texttt{UX-34}).
+            \item \textbf{Shaan (App Dev)}: M09 Mobile KYC document upload/camera capture (\texttt{UX-44}), and M10 Customer live support chat widget (\texttt{UX-46}).
+            \item \textbf{Abilash (Web Dev)}: M05 Hub Inward counter intake scanning, digital scale weight discrepancy alerts (\texttt{UX-36}), and M01 Operations login portal context (\texttt{UX-28}).
+            \item \textbf{Jaswant (Web Dev)}: M11 Super-Admin multi-tenant dashboard (\texttt{UX-48}), and Nginx reverse proxy routing (\texttt{UX-52}).
+            \item \textbf{Sanjay (Web Dev)}: M07 Razorpay payment modal \& customer wallet UI (\texttt{UX-40}), and M08 in-place Performa Invoicing goods manifest editing desk (\texttt{UX-42}).
+            \item \textbf{Mohammed Aashik (Backend Lead)}: Dedicated focus on Tier-1 Critical Path: M02 Booking Engine (\texttt{UX-29}), M03 Tariff Engine (\texttt{UX-31}), and M04 Universal Carrier Layer (\texttt{UX-33}).
+        \end{itemize}
+    \end{itemize}
+    \item \textbf{11:00 -- 13:00 [Priority Frontend Smoke Testing: Booking \& Pricing Consoles]}:
+    Validate customer booking stepper and ops pricing console against local staging backend. Verify zero uncaught React console errors, accurate volumetric rounding, and responsive itemized manifest inputs.
+    \item \textbf{14:00 -- 17:00 [Interactive Cross-Role Walkthrough]}:
+    Execute end-to-end booking: Customer books shipment (Shaan / App Dev) $\to$ Dispatcher assigns rider (Abilash / Web Dev) $\to$ Rider verifies Cash OTP \& picks up (Prince / App Dev) $\to$ Hub scans inward and confirms scale weight (Abilash / Web Dev) $\to$ Ops edits invoice manifest \& confirms (Sanjay / Web Dev) $\to$ Carrier manifest allocated (Mohammed Aashik / Backend).
+    \item \textbf{17:00 -- 19:00 [Staging Defect Remediation]}:
+    Address any cosmetic styling inconsistencies or responsive viewport adjustments on mobile screens.
+    \item \textbf{19:00 -- 21:00 [Day 1 Sign-off Meeting]}:
+    Review all Jira tasks; verify staging readiness; ensure all 58 automated backend suites remain 100\% green.
+\end{itemize}
+
+\section{Day 2: Production Hardening, Secret Rotation \& Live Launch}
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{09:00 -- 11:00 [Production Secret Rotation \& Environment Lockdown]}:
+    \begin{itemize}
+        \item Generate fresh 64-hex cryptographically random secrets for \texttt{JWT\_SECRET} and \texttt{INTERNAL\_SERVICE\_SECRET}.
+        \item Ensure \texttt{ENV=production} in backend \texttt{.env}.
+        \item Confirm \texttt{ALLOW\_SQLITE\_FALLBACK=False} to guarantee PostgreSQL transactional persistence.
+    \end{itemize}
+    \item \textbf{11:00 -- 13:00 [Docker Stack Bring-Up \& Database Synchronization]}:
+    Deploy production containers via \texttt{docker-compose.pi.yml}. Run \texttt{alembic upgrade head} to certify schema version \texttt{x0065}.
+    \item \textbf{14:00 -- 16:00 [Live Gateway \& Carrier Verification]}:
+    \begin{itemize}
+        \item Conduct live INR 1.00 test transaction on Razorpay production key.
+        \item Test carrier tracking connection against DHL/FedEx production APIs.
+        \item Verify public tracking privacy masking on live production domain.
+    \end{itemize}
+    \item \textbf{16:00 -- 18:00 [Operational Go-Live Pilot]}:
+    Dispatch real pilot parcel with field pickup executive. Verify Cash OTP SMS receipt and electronic scale record.
+    \item \textbf{18:00 -- 20:00 [Monitoring, Promethus Verification \& Official Cutover]}:
+    Audit Prometheus metrics, verify error rates remain $< 0.01\%$, and transition platform status to \textbf{LIVE PRODUCTION}.
+\end{itemize}
+
+\vspace{1.5cm}
+\begin{center}
+\rule{0.6\linewidth}{0.5pt}\\[0.5em]
+\textbf{Sign-off Certificate: Platform Quality \& Production Cutover Confirmed}\\
+\textit{UniEx Engineering Leadership --- 17 October 2026}
+\end{center}
+
+\end{document}

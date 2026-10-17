@@ -7,7 +7,9 @@ from app.models.shipment import Shipment
 def _make_shipment(db, tenant_id, customer_id, status="booked"):
     shipment = Shipment(
         tenant_id=tenant_id, booking_number=f"POC-{uuid.uuid4().hex[:8]}", customer_id=customer_id,
-        sender_name="S", receiver_name="R", receiver_country="X", actual_weight=1.0, status=status,
+        sender_name="Sender", sender_address="123 Anna Salai", sender_city="Chennai", sender_pincode="600002",
+        receiver_name="Receiver", receiver_address="10 Downing St", receiver_city="London", receiver_country="United Kingdom",
+        actual_weight=1.0, status=status, payment_mode="pay_on_pickup",
     )
     db.add(shipment)
     db.commit()

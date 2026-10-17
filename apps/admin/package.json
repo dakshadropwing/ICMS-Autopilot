@@ -6,7 +6,8 @@
     "dev": "node api.js && next dev -p 3001",
     "build": "next build",
     "start": "node api.js && next start -p 3001",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node tests/quotation-model.test.cjs"
   },
   "dependencies": {
     "@uniex/api-client": "workspace:*",
