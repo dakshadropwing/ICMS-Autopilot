@@ -113,9 +113,9 @@ def test_worked_example_1_dhl_uk_1kg_doc(db_session):
     assert dhl_opt is not None
     assert round(dhl_opt.base_rate) == 3135  # Actual DHL Zone 7 doc slab: 3134.77
     assert dhl_opt.fuel_surcharge == 0.0
-    assert round(dhl_opt.gst, 1) == 567.5
-    # True margin: 3720.08 / 0.78 * 0.9 = 4292.40 -> 4292
-    assert round(dhl_opt.total) == 4292
+    assert round(dhl_opt.gst, 1) == 564.3
+    # True margin: 3699.03 / 0.78 * 0.9 = 4268.12 -> 4268
+    assert round(dhl_opt.total) == 4268
 
 
 def test_worked_example_2_dhl_usa_5kg_nondoc(db_session):
