@@ -659,7 +659,21 @@ function LoginContent() {
               )}
 
               <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
-                {/* dev OTP hint removed — customers receive the code by email only */}
+                {emailDevOtpHint && (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setEmailOtp(emailDevOtpHint)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setEmailOtp(emailDevOtpHint); }}
+                    className="mb-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 text-xs flex items-center justify-between cursor-pointer hover:bg-amber-500/20 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-600 text-white uppercase">DEV OTP</span>
+                      <span>Code: <strong className="font-mono tracking-widest">{emailDevOtpHint}</strong></span>
+                    </div>
+                    <span className="text-[11px] underline font-semibold">Click to autofill</span>
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="login-email-otp" className={labelClass}>
@@ -913,7 +927,21 @@ function LoginContent() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
-                  {/* dev OTP hint removed — customers receive the code by SMS only */}
+                  {devOtpHint && (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setOtp(devOtpHint)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') setOtp(devOtpHint); }}
+                      className="mb-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 text-xs flex items-center justify-between cursor-pointer hover:bg-amber-500/20 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-600 text-white uppercase">DEV OTP</span>
+                        <span>Code: <strong className="font-mono tracking-widest">{devOtpHint}</strong></span>
+                      </div>
+                      <span className="text-[11px] underline font-semibold">Click to autofill</span>
+                    </div>
+                  )}
 
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-3">

@@ -9,5 +9,9 @@ export declare function setAuthCookie(token: string, refreshToken?: string): voi
 export declare function clearAuthCookie(): void;
 export declare function getStoredToken(): string | null;
 export declare function setStoredToken(token: string): void;
-export declare function clearStoredToken(): void;
+export declare function getStoredRefreshToken(): string | null;
+export declare function setStoredRefreshToken(refreshToken: string): void;
+export declare function getStoredTenantId(): string | null;
+export declare function setStoredTenantId(tenantId: string | number): void;
+export declare function clearStoredTokens(): void;
 //# sourceMappingURL=storage.d.ts.map

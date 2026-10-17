@@ -9,6 +9,7 @@
     "declarationMap": true,
     "sourceMap": true,
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "noEmit": false,
     "allowImportingTsExtensions": false,
     "skipLibCheck": true,

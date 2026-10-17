@@ -11,6 +11,6 @@
  * - Cookie management (once migrated to httpOnly)
  */
 export { verifyToken, decodeToken, createToken } from './jwt';
-export { getAuthHeader, setAuthCookie, clearAuthCookie } from './storage';
+export { getAuthHeader, setAuthCookie, clearAuthCookie, getStoredToken, setStoredToken, getStoredRefreshToken, setStoredRefreshToken, getStoredTenantId, setStoredTenantId, clearStoredTokens, } from './storage';
 export { checkPermission, hasRole, hasAnyRole } from './permissions';
 //# sourceMappingURL=index.js.map

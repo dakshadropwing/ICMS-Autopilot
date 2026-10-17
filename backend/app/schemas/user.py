@@ -23,6 +23,7 @@ class UserOut(BaseModel):
     emergency_contact_phone: Optional[str] = None
     current_lat: Optional[float] = None
     current_lng: Optional[float] = None
+    mfa_enabled: Optional[bool] = False
     created_at: datetime.datetime
 
     model_config = {"from_attributes": True}

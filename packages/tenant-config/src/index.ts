@@ -5,5 +5,27 @@
  * Fetched from backend and cached by all apps.
  */
 
-export type { TenantConfig, TenantBranding, TenantFeatureFlags } from './types';
-export { getTenantConfig, resolveTenant, cacheTenantConfig, getCachedTenantConfig } from './utils';
+export type {
+  TenantConfig,
+  TenantBranding,
+  TenantFeatureFlags,
+  TenantContext,
+  TenantContextValue,
+  PublicTenantConfig,
+} from './types';
+
+export {
+  getTenantConfig,
+  resolveTenant,
+  extractTenantSubdomain,
+  cacheTenantConfig,
+  getCachedTenantConfig,
+  applyBrandingToDocument,
+} from './utils';
+
+export {
+  TenantProvider,
+  useTenant,
+  useTenantConfig,
+  type TenantProviderProps,
+} from './provider';

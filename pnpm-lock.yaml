@@ -250,13 +250,26 @@ importers:
         version: 5.9.3
 
   packages/tenant-config:
+    dependencies:
+      '@uniex/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@uniex/auth':
+        specifier: workspace:*
+        version: link:../auth
     devDependencies:
       '@types/node':
         specifier: ^20
         version: 20.19.43
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
       '@uniex/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      react:
+        specifier: ^19
+        version: 19.2.8
       typescript:
         specifier: ^5
         version: 5.9.3
