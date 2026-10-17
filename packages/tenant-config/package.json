@@ -13,9 +13,18 @@
     "build": "tsc",
     "dev": "tsc --watch"
   },
+  "dependencies": {
+    "@uniex/api-client": "workspace:*",
+    "@uniex/auth": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/react": "^19",
     "@uniex/tsconfig": "workspace:*",
+    "react": "^19",
     "typescript": "^5"
   }
 }

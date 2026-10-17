@@ -174,10 +174,10 @@ function SvgQrCode({ text }: { text: string }) {
         light: '#FFFFFF',
       },
     })
-      .then((url) => {
+      .then((url: string) => {
         if (active) setDataUrl(url);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         console.error('Failed to generate QR code', err);
       });
     return () => {

@@ -74,6 +74,8 @@ interface Shipment {
   currency: string;
   payment_mode?: string | null;
   payment_status?: string | null;
+  sender_address?: string | null;
+  sender_address_pending?: boolean;
   is_address_pending?: boolean;
   is_kyc_completed?: boolean;
   is_payment_pending?: boolean;
@@ -863,7 +865,12 @@ function ExecutiveFullPageView({
   // Track modal state
   const [trackingShipment, setTrackingShipment] = useState<Shipment | null>(null);
 
-  const unassigned = shipments.filter(s => !s.assigned_rider_id && STATUS_JOB_GROUP[s.status] === 'pending');
+  const unassigned = shipments.filter(s => 
+    !s.assigned_rider_id && 
+    STATUS_JOB_GROUP[s.status] === 'pending' &&
+    !s.sender_address_pending &&
+    Boolean(s.sender_address && s.sender_address.trim().length >= 5)
+  );
   const myShipments = useMemo(() => shipments.filter(s => s.assigned_rider_id === pe.id), [shipments, pe.id]);
 
   // active = every job that's neither delivered nor terminal (cancelled/RTO/returned),

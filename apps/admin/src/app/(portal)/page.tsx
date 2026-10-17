@@ -750,6 +750,17 @@ export function AssignPickupModal({
       execName = chosen.full_name || chosen.email;
     }
 
+    const isAddressPending = Boolean(
+      shipment.sender_address_pending ||
+      !shipment.sender_address ||
+      shipment.sender_address.trim().length < 5
+    );
+
+    if (isAddressPending) {
+      setError('Cannot assign rider: Sender pickup address is missing or pending. Please update the sender address first.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     try {
@@ -796,13 +807,13 @@ export function AssignPickupModal({
         </div>
       </div>
 
-      {shipment.is_address_pending && (
+      {Boolean(shipment.is_address_pending || shipment.sender_address_pending || !shipment.sender_address || shipment.sender_address.trim().length < 5) && (
         <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3.5 mb-4 text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
           <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
           <div>
             <div className="font-bold">Address Incomplete — Rider Assignment Blocked</div>
             <div className="mt-0.5 text-amber-800 dark:text-amber-400">
-              Sender or receiver address details are missing or incomplete. You must fill in the complete address details in the shipment before assigning a pickup executive.
+              Sender or receiver pickup address details are missing or incomplete. You must complete the address in shipment details before assigning a pickup executive.
             </div>
           </div>
         </div>
@@ -918,11 +929,11 @@ export function AssignPickupModal({
           </button>
           <button
             type="submit"
-            disabled={saving || Boolean(shipment.is_address_pending)}
-            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-60 flex items-center justify-center space-x-2"
+            disabled={saving || Boolean(shipment.is_address_pending || shipment.sender_address_pending || !shipment.sender_address || shipment.sender_address.trim().length < 5)}
+            className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
           >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <UserCheck size={14} />}
-            <span>{saving ? 'Assigning Partner…' : shipment.is_address_pending ? 'Address Pending — Cannot Assign' : 'Confirm Pickup Assignment'}</span>
+            <span>{saving ? 'Assigning Partner…' : (shipment.is_address_pending || shipment.sender_address_pending) ? 'Address Pending — Cannot Assign' : 'Confirm Pickup Assignment'}</span>
           </button>
         </div>
       </form>

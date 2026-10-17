@@ -726,6 +726,62 @@ def dispatch_manifest_shipments(
                 detail=f"Cannot dispatch shipment {s.awb_number or s.booking_number} because payment is pending or there is a balance due."
             )
 
+        # Ensure 3PL carrier AWB is fetched from vendor if not already assigned
+        if not s.carrier_awb:
+            try:
+                from app.carriers.base import CarrierShipmentRequest
+                from app.carriers.registry import carrier_registry
+                from app.models.carrier import CarrierShipment
+                import json
+
+                c_code = carrier_registry.resolve_carrier_code(s.courier_name or carrier_name)
+                req_carrier = CarrierShipmentRequest(
+                    shipment_id=s.id,
+                    booking_number=s.booking_number,
+                    master_awb=s.awb_number or s.booking_number,
+                    service_code=s.service_name,
+                    sender_name=s.sender_name or "UniEx Sender",
+                    sender_phone=s.sender_phone or "+919876543210",
+                    sender_address=s.sender_address or "Origin Hub",
+                    sender_city=s.sender_city or "Chennai",
+                    sender_pincode=s.sender_pincode or "600001",
+                    receiver_name=s.receiver_name or "Consignee",
+                    receiver_phone=s.receiver_phone or "+1234567890",
+                    receiver_address=s.receiver_address or "Destination Address",
+                    receiver_city=s.receiver_city or "Destination City",
+                    receiver_country=s.receiver_country or "United States",
+                    receiver_pincode=s.receiver_pincode,
+                    actual_weight=float(s.actual_weight or 1.0),
+                    chargeable_weight=float(s.chargeable_weight or s.actual_weight or 1.0),
+                    category=s.category or "parcel",
+                    item_description=s.item_description or s.description or "General Goods",
+                    declared_value=float(s.declared_value or 500.0),
+                    currency=s.currency or "INR",
+                    idempotency_key=f"DISPATCH-{s.id}-{manifest_id_str}",
+                )
+                carrier_resp = carrier_registry.create_shipment_with_fallback(
+                    carrier_code=c_code,
+                    request=req_carrier,
+                    fallback_to_shiprocket=True,
+                )
+                if carrier_resp and carrier_resp.success and carrier_resp.carrier_awb:
+                    s.carrier_awb = carrier_resp.carrier_awb
+                    cs = CarrierShipment(
+                        shipment_id=s.id,
+                        carrier_code=carrier_resp.carrier_code,
+                        carrier_service=carrier_resp.service_name,
+                        carrier_shipment_id=carrier_resp.carrier_shipment_id,
+                        carrier_tracking_number=carrier_resp.carrier_awb,
+                        idempotency_key=f"DISPATCH-{s.id}-{manifest_id_str}",
+                        status=carrier_resp.status,
+                        label_format=carrier_resp.label_format or "pdf",
+                        label_url=carrier_resp.label_url,
+                        raw_response=json.dumps(carrier_resp.raw_response) if carrier_resp.raw_response else None,
+                    )
+                    db.add(cs)
+            except Exception as exc:
+                logger.warning("Could not auto-fetch 3PL carrier AWB for shipment %s: %s", s.id, exc)
+
         # Move status forward to dispatched if not already past dispatched
         if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):
             s.status = "dispatched"

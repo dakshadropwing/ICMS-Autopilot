@@ -661,11 +661,18 @@ function LoginContent() {
 
               <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
                 {emailDevOtpHint && (
-                  <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900 border border-emerald-200">
-                    <span className="font-medium">Dev Test Code:</span>
-                    <span className="rounded bg-white px-2.5 py-0.5 font-mono text-sm font-semibold tracking-widest text-emerald-800 shadow-sm border border-emerald-300">
-                      {emailDevOtpHint}
-                    </span>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setEmailOtp(emailDevOtpHint)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setEmailOtp(emailDevOtpHint); }}
+                    className="mb-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between cursor-pointer hover:bg-emerald-100 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-white uppercase">DEV OTP</span>
+                      <span>Code: <strong className="font-mono tracking-widest text-emerald-950 font-bold">{emailDevOtpHint}</strong></span>
+                    </div>
+                    <span className="text-[11px] underline font-semibold text-emerald-800">Click to autofill</span>
                   </div>
                 )}
 
@@ -921,7 +928,21 @@ function LoginContent() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
-                  {/* dev OTP hint removed — customers receive the code by SMS only */}
+                  {devOtpHint && (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setOtp(devOtpHint)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') setOtp(devOtpHint); }}
+                      className="mb-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 text-xs flex items-center justify-between cursor-pointer hover:bg-amber-500/20 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-600 text-white uppercase">DEV OTP</span>
+                        <span>Code: <strong className="font-mono tracking-widest">{devOtpHint}</strong></span>
+                      </div>
+                      <span className="text-[11px] underline font-semibold">Click to autofill</span>
+                    </div>
+                  )}
 
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-3">

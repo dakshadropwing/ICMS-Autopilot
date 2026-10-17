@@ -14,7 +14,7 @@ interface AuthContextValue extends AuthState {
   loginWithPhoneOtp: (phone: string, otp: string) => Promise<TokenResponse>;
   completeEmailOtp: (mfaToken: string, otp: string) => Promise<TokenResponse>;
   resendEmailOtp: (mfaToken: string) => Promise<{ message: string; dev_otp?: string; mfa_token?: string }>;
-  applyToken: (token: string) => Promise<void>;
+  applyToken: (token: string, refreshToken?: string) => Promise<void>;
   register: (data: RegisterPayload) => Promise<TokenResponse>;
   logout: () => void;
   /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
@@ -27,30 +27,41 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ user: null, token: null, loading: true });
 
-  const applyToken = useCallback(async (token: string) => {
+  const applyToken = useCallback(async (token: string, refreshToken?: string) => {
     localStorage.setItem('icms_token', token);
+    if (refreshToken) {
+      localStorage.setItem('icms_refresh_token', refreshToken);
+    }
     try {
       const user = await authApi.me();
       setState({ user, token, loading: false });
     } catch {
       localStorage.removeItem('icms_token');
+      localStorage.removeItem('icms_refresh_token');
       setState({ user: null, token: null, loading: false });
     }
   }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem('icms_token');
+    const savedRefresh = localStorage.getItem('icms_refresh_token') || undefined;
     if (saved) {
-      applyToken(saved);
+      applyToken(saved, savedRefresh);
     } else {
       setState(s => ({ ...s, loading: false }));
     }
+
+    const onUnauthorized = () => {
+      setState({ user: null, token: null, loading: false });
+    };
+    window.addEventListener('uniex:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('uniex:unauthorized', onUnauthorized);
   }, [applyToken]);
 
   const login = async (data: LoginPayload): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.login(data);
     if (res.access_token) {
-      await applyToken(res.access_token);
+      await applyToken(res.access_token, res.refresh_token || undefined);
     }
     return res;
   };
@@ -58,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginWithPhoneOtp = async (phone: string, otp: string): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
     if (res.access_token) {
-      await applyToken(res.access_token);
+      await applyToken(res.access_token, res.refresh_token || undefined);
     }
     return res;
   };
@@ -66,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const completeEmailOtp = async (mfaToken: string, otp: string): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.loginOtpComplete(mfaToken, otp);
     if (res.access_token) {
-      await applyToken(res.access_token);
+      await applyToken(res.access_token, res.refresh_token || undefined);
     }
     return res;
   };
@@ -78,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async (data: RegisterPayload): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.register(data);
     if (res.access_token) {
-      await applyToken(res.access_token);
+      await applyToken(res.access_token, res.refresh_token || undefined);
     }
     return res;
   };
@@ -96,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     localStorage.removeItem('icms_token');
+    localStorage.removeItem('icms_refresh_token');
     setState({ user: null, token: null, loading: false });
   };
 

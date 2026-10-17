@@ -322,7 +322,7 @@ class Settings(BaseSettings):
 
     # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
     ENABLE_DOCS: bool = False
-    ALLOW_DEV_OTP: bool = False
+    ALLOW_DEV_OTP: bool = True
 
     # --- Account lockout after repeated failed logins ---
     MAX_LOGIN_ATTEMPTS: int = 8
@@ -369,6 +369,10 @@ class Settings(BaseSettings):
         # Refuse SQLite fallback in production — data loss risk on container restart.
         if getattr(self, "ALLOW_SQLITE_FALLBACK", False):
             problems.append("ALLOW_SQLITE_FALLBACK must be False in production")
+
+        # Refuse ALLOW_DEV_OTP in production — it leaks dev OTPs in responses.
+        if getattr(self, "ALLOW_DEV_OTP", False):
+            problems.append("ALLOW_DEV_OTP must be False in production")
 
         if problems:
             sep = chr(10) + "  - "

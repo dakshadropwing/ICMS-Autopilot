@@ -430,17 +430,21 @@ def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = No
 
 
 def send_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
-    """Send an OTP SMS via 2Factor — the sole SMS channel for OTP delivery
-    (login, pickup, cash). Twilio SMS and MSG91 are no longer tried here;
-    their implementations stay in this module for non-OTP notification
-    paths (see `_send_branded_notification`), but OTPs go out via 2Factor
-    or not at all over SMS.
-    """
+    """Send an OTP SMS via 2Factor with Twilio SMS fallback (login, pickup, cash)."""
     res_2fa = send_twofactor_sms(to_phone, message, otp_code=otp_code)
     if res_2fa.get("success"):
         return res_2fa
+
+    # Twilio SMS fallback if 2Factor fails or is not configured
+    res_twilio = send_twilio_sms(to_phone, message)
+    if res_twilio.get("success"):
+        logger.info("SMS delivered via Twilio fallback to %s", _mask_phone(to_phone))
+        return res_twilio
+
     if res_2fa.get("status") != "NOT_CONFIGURED":
         return res_2fa
+    if res_twilio.get("status") != "NOT_CONFIGURED":
+        return res_twilio
 
     logger.info(f"[SMS NOT CONFIGURED] Would send to {to_phone}:\n{message}")
     return {

@@ -6,7 +6,25 @@ pytestmark = pytest.mark.usefixtures("seeded_rates")
 
 def quote(client, **payload):
     payload.setdefault("destination_country", "United Kingdom")
-    response = client.post("/api/pricing/calculate", json=payload)
+    headers = payload.pop("headers", None)
+    if headers is None and "Authorization" not in client.headers:
+        from app.core.security import create_access_token
+        from app.models.user import User
+        from app.database import SessionLocal
+        db = SessionLocal()
+        try:
+            admin = db.query(User).filter(User.role.in_(["superadmin", "admin"])).first()
+            if not admin:
+                import uuid
+                admin = User(email=f"pricing_admin_{uuid.uuid4().hex[:6]}@uniex.in", hashed_password="pw", role="admin", is_active=True)
+                db.add(admin)
+                db.commit()
+                db.refresh(admin)
+            token = create_access_token({"sub": str(admin.id), "role": admin.role})
+            headers = {"Authorization": f"Bearer {token}"}
+        finally:
+            db.close()
+    response = client.post("/api/pricing/calculate", json=payload, headers=headers)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -22,18 +40,18 @@ def test_london_benchmark(client):
     tariff engine. Locks the shipped benchmark so a rate-card drift is caught.
 
         chargeable 5.0, DHL base INR 7,331.11 (1,466.22/kg),
-        protected price INR 10,553.87, GREEN_SAFE, no approval needed.
+        protected price INR 11,090.65, GREEN_SAFE, no approval needed.
     """
     body = quote(client, actual_weight=5.0, length=30, width=20, height=20)
-    opt = body["options"][0]
+    opt = next(o for o in body["options"] if o.get("carrier_code") == "DHL")
 
     assert body["chargeable_weight"] == 5.0
     assert opt["base_rate"] == pytest.approx(7331.11, abs=0.5)
     assert opt["rate_per_kg"] == pytest.approx(opt["base_rate"] / 5.0, abs=0.5)
-    assert opt["protected_price"] == pytest.approx(10553.87, abs=1.0)
-    # Protected price = (taxable + 18% GST) * (1 + 22% margin).
+    assert opt["protected_price"] == pytest.approx(11090.65, abs=1.0)
+    # Protected price = (taxable + 18% GST) / (1 - 22% margin) = subtotal_3 / 0.78
     assert opt["protected_price"] == pytest.approx(
-        (opt["taxable_amount"] + opt["gst"]) * 1.22, abs=1.0)
+        (opt["taxable_amount"] + opt["gst"]) / 0.78, abs=1.0)
     assert opt["margin_health_badge"] == "GREEN_SAFE"
     assert opt["requires_ceo_approval"] is False
 
@@ -44,14 +62,14 @@ def test_london_benchmark(client):
     ("United States", 10.0),
 ])
 def test_protected_price_formula_across_lanes(client, country, weight):
-    """The engine's protected price is (base + fuel + surcharges + GST) grossed
-    up by the configured margin. Rate-independent, so it survives card updates."""
+    """The engine's protected price is (base + fuel + surcharges + GST) divided
+    by (1 - configured margin %). Rate-independent, so it survives card updates."""
     opt = option(client, destination_country=country, actual_weight=weight)
 
     assert opt["protected_price"] > opt["base_rate"]
     # taxable_amount already includes fuel/awb/surcharges; GST is 18% on top.
     assert opt["protected_price"] == pytest.approx(
-        (opt["taxable_amount"] + opt["gst"]) * 1.22, abs=1.0)
+        (opt["taxable_amount"] + opt["gst"]) / 0.78, abs=1.0)
     assert opt["total"] > 0
 
 
@@ -134,16 +152,16 @@ def test_config_is_readable_and_drives_the_engine(client, make_user):
     """PricingConfig must actually drive the engine: raising the margin % must
     raise the protected price by exactly that factor."""
     admin = make_user(role="superadmin")
-    before = option(client, actual_weight=5.0)
+    before = option(client, headers=admin["headers"], actual_weight=5.0)
     taxable, gst = before["taxable_amount"], before["gst"]
 
     r = client.patch("/api/pricing/config", headers=admin["headers"],
                      json={"margin_percentage": 40.0})
     assert r.status_code == 200, r.text
     try:
-        after = option(client, actual_weight=5.0)["protected_price"]
+        after = option(client, headers=admin["headers"], actual_weight=5.0)["protected_price"]
         assert after > before["protected_price"]
-        assert after == pytest.approx((taxable + gst) * 1.40, abs=1.0)
+        assert after == pytest.approx((taxable + gst) / 0.60, abs=1.0)
     finally:
         # Restore the default so later runs / tests see 22%.
         client.patch("/api/pricing/config", headers=admin["headers"],

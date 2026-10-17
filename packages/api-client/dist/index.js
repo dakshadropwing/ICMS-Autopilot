@@ -7,7 +7,7 @@
  * for easy importing across all frontend applications.
  */
 // Core API utilities and configuration
-export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, getToken, setToken, getRefreshToken, setRefreshToken, } from './core';
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
 export { pricingApi } from './pricing';

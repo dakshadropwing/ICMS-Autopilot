@@ -114,7 +114,7 @@ def list_posts_public(
         return cached
 
     q = db.query(BlogPost).filter(
-        BlogPost.tenant_id == tenant_id,
+        (BlogPost.tenant_id == tenant_id) | (BlogPost.tenant_id == None),  # noqa: E711
         BlogPost.is_published == True,  # noqa: E712
     )
     if category:
@@ -142,7 +142,7 @@ def get_post_public(slug: str, request: Request, db: Session = Depends(get_db)):
         return cached
 
     post = db.query(BlogPost).filter(
-        BlogPost.tenant_id == tenant_id,
+        (BlogPost.tenant_id == tenant_id) | (BlogPost.tenant_id == None),  # noqa: E711
         BlogPost.slug == slug,
         BlogPost.is_published == True,  # noqa: E712
     ).first()
@@ -169,7 +169,7 @@ def list_posts_admin(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: list every post for the tenant, drafts included."""
-    q = db.query(BlogPost).filter(BlogPost.tenant_id == tenant_id)
+    q = db.query(BlogPost).filter((BlogPost.tenant_id == tenant_id) | (BlogPost.tenant_id == None))
     if search:
         like = f"%{search}%"
         q = q.filter((BlogPost.title.ilike(like)) | (BlogPost.slug.ilike(like)))
@@ -216,7 +216,10 @@ def update_post_admin(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: update a post (tenant-scoped)."""
-    post = db.query(BlogPost).filter(BlogPost.id == post_id, BlogPost.tenant_id == tenant_id).first()
+    post = db.query(BlogPost).filter(
+        BlogPost.id == post_id,
+        (BlogPost.tenant_id == tenant_id) | (BlogPost.tenant_id == None),
+    ).first()
     if not post:
         raise HTTPException(status_code=404, detail="Blog post not found.")
 
@@ -234,7 +237,7 @@ def update_post_admin(
     for field, val in updates.items():
         setattr(post, field, val)
 
-    if post.is_published and not was_published:
+    if post.is_published and (not was_published or not post.published_at):
         post.published_at = datetime.datetime.utcnow()
 
     db.commit()

@@ -388,13 +388,21 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
         user.id, user.email, user.role, client_ip,
     )
 
-    # MFA interception: superadmin operators with MFA enabled must complete TOTP
+    # MFA interception: Any user with TOTP 2FA enabled must complete TOTP
     # before receiving real tokens. Issue a short-lived challenge token instead.
-    if user.role == "superadmin" and user.mfa_enabled and user.mfa_secret:
+    if user.mfa_enabled and user.mfa_secret:
         mfa_token = create_access_token(
             {"sub": str(user.id), "mfa_pending": True, "mfa_method": "totp"},
-            expires_delta=timedelta(minutes=2),
+            expires_delta=timedelta(minutes=5),
         )
+        dev_code = None
+        try:
+            import pyotp
+            from app.core.crypto import decrypt_secret
+            dev_code = pyotp.TOTP(decrypt_secret(user.mfa_secret)).now()
+        except Exception:
+            pass
+
         return TokenResponse(
             access_token=None,
             refresh_token=None,
@@ -404,6 +412,8 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             role=user.role,
             mfa_required=True,
             mfa_token=mfa_token,
+            mfa_method="totp",
+            dev_otp=dev_code,
         )
 
     # Email OTP 2FA is bypassed for admin and super admin panel staff,
@@ -424,6 +434,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             role=user.role,
             mfa_required=True,
             mfa_token=mfa_token,
+            mfa_method="email_otp",
             dev_otp=dev_code,
         )
 

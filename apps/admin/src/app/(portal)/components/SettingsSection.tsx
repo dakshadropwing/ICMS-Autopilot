@@ -101,7 +101,8 @@ export default function SettingsSection() {
   const [passwordMsg, setPasswordMsg] = useState<Feedback>(null);
 
   // Security preferences
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
+  const twoFactorActive = Boolean(user?.mfa_enabled);
+  const twoFactorEnabled = twoFactorActive;
   const [sessionTimeout, setSessionTimeout] = useState('30m');
   const [suspiciousAlerts, setSuspiciousAlerts] = useState(true);
   const [strictIpCheck, setStrictIpCheck] = useState(false);
@@ -110,9 +111,17 @@ export default function SettingsSection() {
 
   // 2FA Modal state
   const [show2FAModal, setShow2FAModal] = useState(false);
+  const [showDisable2FAModal, setShowDisable2FAModal] = useState(false);
   const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
   const [backupCodesCopied, setBackupCodesCopied] = useState(false);
   const [twoFactorCodeInput, setTwoFactorCodeInput] = useState('');
+  const [disableTotpCode, setDisableTotpCode] = useState('');
+  const [mfaSecret, setMfaSecret] = useState('');
+  const [mfaOtpauthUri, setMfaOtpauthUri] = useState('');
+  const [mfaSetupLoading, setMfaSetupLoading] = useState(false);
+  const [mfaActionError, setMfaActionError] = useState('');
+  const [activeBackupCodes, setActiveBackupCodes] = useState<string[]>([]);
+  const [backupCodesRemaining, setBackupCodesRemaining] = useState<number | null>(null);
 
   // Active Sessions state
   const [sessions, setSessions] = useState<SessionItem[]>([
@@ -301,7 +310,6 @@ export default function SettingsSection() {
       const storedSec = localStorage.getItem('uniex_admin_security_prefs');
       if (storedSec) {
         const p = JSON.parse(storedSec);
-        if (typeof p.twoFactorEnabled === 'boolean') setTwoFactorEnabled(p.twoFactorEnabled);
         if (p.sessionTimeout) setSessionTimeout(p.sessionTimeout);
         if (typeof p.suspiciousAlerts === 'boolean') setSuspiciousAlerts(p.suspiciousAlerts);
         if (typeof p.strictIpCheck === 'boolean') setStrictIpCheck(p.strictIpCheck);
@@ -432,16 +440,89 @@ export default function SettingsSection() {
     setSessions(prev => prev.filter(s => s.isCurrent));
   };
 
+  // Start 2FA Setup
+  const handleStart2FASetup = async () => {
+    setMfaActionError('');
+    setTwoFactorCodeInput('');
+    setMfaSetupLoading(true);
+    setShow2FAModal(true);
+    try {
+      const res = await authApi.mfaSetup();
+      setMfaSecret(res.secret);
+      setMfaOtpauthUri(res.otpauth_uri);
+    } catch (err: unknown) {
+      setMfaActionError(err instanceof Error ? err.message : 'Could not generate 2FA secret.');
+    } finally {
+      setMfaSetupLoading(false);
+    }
+  };
+
+  // Confirm and activate 2FA
+  const handleConfirm2FA = async () => {
+    if (twoFactorCodeInput.trim().length !== 6) return;
+    setMfaActionError('');
+    setMfaSetupLoading(true);
+    try {
+      const res = await authApi.mfaEnable(twoFactorCodeInput.trim());
+      if (res?.backup_codes && res.backup_codes.length > 0) {
+        setActiveBackupCodes(res.backup_codes);
+        setShowBackupCodesModal(true);
+      }
+      setShow2FAModal(false);
+      setTwoFactorCodeInput('');
+      await refreshUser();
+    } catch (err: unknown) {
+      setMfaActionError(err instanceof Error ? err.message : 'Invalid 6-digit TOTP code. Please check your authenticator app.');
+    } finally {
+      setMfaSetupLoading(false);
+    }
+  };
+
+  // Disable 2FA
+  const handleDisable2FA = async () => {
+    if (disableTotpCode.trim().length !== 6) {
+      setMfaActionError('Enter the 6-digit authenticator code to confirm disabling 2FA.');
+      return;
+    }
+    setMfaActionError('');
+    setMfaSetupLoading(true);
+    try {
+      await authApi.mfaDisable(disableTotpCode.trim());
+      setShowDisable2FAModal(false);
+      setDisableTotpCode('');
+      setActiveBackupCodes([]);
+      await refreshUser();
+    } catch (err: unknown) {
+      setMfaActionError(err instanceof Error ? err.message : 'Invalid code or unable to disable 2FA.');
+    } finally {
+      setMfaSetupLoading(false);
+    }
+  };
+
+  // View recovery keys
+  const handleViewRecoveryKeys = async () => {
+    setMfaActionError('');
+    try {
+      const st = await authApi.mfaBackupCodesStatus();
+      setBackupCodesRemaining(st.remaining);
+    } catch {
+      setBackupCodesRemaining(null);
+    }
+    setShowBackupCodesModal(true);
+  };
+
   // Copy backup codes
   const copyBackupCodes = () => {
-    navigator.clipboard.writeText(backupCodes.join('\n'));
+    const list = activeBackupCodes.length > 0 ? activeBackupCodes : backupCodes;
+    navigator.clipboard.writeText(list.join('\n'));
     setBackupCodesCopied(true);
     setTimeout(() => setBackupCodesCopied(false), 2000);
   };
 
   // Download backup codes
   const downloadBackupCodes = () => {
-    const text = `UNIEX ADMIN EMERGENCY RECOVERY CODES\nGenerated: ${new Date().toISOString()}\nStore in a secure password vault.\n\n` + backupCodes.join('\n');
+    const list = activeBackupCodes.length > 0 ? activeBackupCodes : backupCodes;
+    const text = `UNIEX ADMIN EMERGENCY RECOVERY CODES\nGenerated: ${new Date().toISOString()}\nAccount: ${user?.email || 'admin@uniex.in'}\nStore in a secure password vault.\n\n` + list.join('\n');
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -878,7 +959,7 @@ export default function SettingsSection() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <CheckCircle2 size={13} /> {twoFactorEnabled ? '2FA TOTP Active' : 'Standard Protection'}
+                    <CheckCircle2 size={13} /> {twoFactorActive ? '2FA TOTP Active' : 'Standard Protection'}
                   </span>
                 </div>
               </div>
@@ -1035,12 +1116,18 @@ export default function SettingsSection() {
                       Two-Factor Authentication (2FA TOTP)
                     </h3>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      Verify logins with time-based one-time password authenticators (Google Authenticator, Microsoft Authenticator).
+                      Verify logins with time-based one-time password authenticators (Google Authenticator, Microsoft Authenticator, 1Password).
                     </p>
                   </div>
-                  <span className="px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
-                    <CheckCircle2 size={13} /> Active & Enforced
-                  </span>
+                  {twoFactorActive ? (
+                    <span className="px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
+                      <CheckCircle2 size={13} /> Active & Enforced
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
+                      <ShieldAlert size={13} /> Inactive
+                    </span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1051,18 +1138,34 @@ export default function SettingsSection() {
                         <span className="font-bold text-xs text-[var(--text-primary)]">Authenticator Application</span>
                       </div>
                       <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
-                        Google Authenticator, 1Password, or Microsoft Authenticator linked with TOTP secret.
+                        {twoFactorActive
+                          ? 'Google Authenticator, 1Password, or Microsoft Authenticator linked with TOTP secret.'
+                          : 'Protect your account from credential theft by linking an authenticator app.'}
                       </p>
                     </div>
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       <Button
                         type="button"
-                        variant="outline"
-                        onClick={() => setShow2FAModal(true)}
+                        variant={twoFactorActive ? "outline" : "primary"}
+                        onClick={handleStart2FASetup}
                         className="btn-compact text-xs font-semibold h-8"
                       >
-                        Reconfigure Authenticator
+                        {twoFactorActive ? 'Reconfigure Authenticator' : 'Enable 2FA Authenticator'}
                       </Button>
+                      {twoFactorActive && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            setDisableTotpCode('');
+                            setMfaActionError('');
+                            setShowDisable2FAModal(true);
+                          }}
+                          className="btn-compact text-xs font-semibold h-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                        >
+                          Disable 2FA
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -1073,14 +1176,17 @@ export default function SettingsSection() {
                         <span className="font-bold text-xs text-[var(--text-primary)]">Emergency Backup Codes</span>
                       </div>
                       <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
-                        8 single-use recovery tokens generated for emergency account recovery.
+                        {twoFactorActive
+                          ? 'Single-use recovery tokens generated for emergency account recovery if you lose your phone.'
+                          : 'Recovery tokens will be generated once you activate Two-Factor Authentication.'}
                       </p>
                     </div>
                     <div className="mt-4 flex gap-2">
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setShowBackupCodesModal(true)}
+                        disabled={!twoFactorActive}
+                        onClick={handleViewRecoveryKeys}
                         className="btn-compact text-xs font-semibold h-8"
                       >
                         View Recovery Keys
@@ -2220,7 +2326,7 @@ export default function SettingsSection() {
 
       {/* ══════════════ MODALS ══════════════ */}
 
-      {/* 2FA Reconfiguration Modal */}
+      {/* 2FA Setup / Reconfiguration Modal */}
       {show2FAModal && (
         <PortalModal onClose={() => setShow2FAModal(false)}>
           <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
@@ -2229,48 +2335,48 @@ export default function SettingsSection() {
                 <Smartphone size={24} />
               </div>
               <h3 className="text-lg font-bold text-[var(--text-primary)]">Setup Authenticator App</h3>
-              <p className="text-xs text-[var(--text-muted)]">Scan this QR code with Google Authenticator or 1Password</p>
+              <p className="text-xs text-[var(--text-muted)]">Scan this QR code with Google Authenticator, Microsoft Authenticator, or 1Password</p>
             </div>
 
+            {mfaActionError && (
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 rounded-xl text-xs text-rose-700 dark:text-rose-300 font-medium">
+                {mfaActionError}
+              </div>
+            )}
+
             <div className="p-4 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-soft)] flex flex-col items-center justify-center space-y-3">
-              <div className="w-36 h-36 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-lg p-2 flex items-center justify-center shadow-inner">
-                {/* SVG QR Code Pattern */}
-                <svg viewBox="0 0 100 100" className="w-full h-full text-[var(--text-primary)] fill-current">
-                  <rect x="10" y="10" width="25" height="25" fill="black" />
-                  <rect x="15" y="15" width="15" height="15" fill="white" />
-                  <rect x="18" y="18" width="9" height="9" fill="black" />
-                  <rect x="65" y="10" width="25" height="25" fill="black" />
-                  <rect x="70" y="15" width="15" height="15" fill="white" />
-                  <rect x="73" y="18" width="9" height="9" fill="black" />
-                  <rect x="10" y="65" width="25" height="25" fill="black" />
-                  <rect x="15" y="70" width="15" height="15" fill="white" />
-                  <rect x="18" y="73" width="9" height="9" fill="black" />
-                  <rect x="45" y="15" width="10" height="10" fill="black" />
-                  <rect x="45" y="35" width="10" height="10" fill="black" />
-                  <rect x="25" y="45" width="10" height="10" fill="black" />
-                  <rect x="65" y="45" width="10" height="10" fill="black" />
-                  <rect x="45" y="65" width="10" height="10" fill="black" />
-                  <rect x="65" y="65" width="20" height="10" fill="black" />
-                  <rect x="75" y="80" width="15" height="10" fill="black" />
-                </svg>
+              <div className="w-44 h-44 bg-white border border-[var(--border-soft)] rounded-lg p-2 flex items-center justify-center shadow-inner">
+                {mfaOtpauthUri ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(mfaOtpauthUri)}`}
+                    alt="2FA QR Code"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-slate-400 gap-2">
+                    <Loader2 size={24} className="animate-spin text-[var(--brand-primary)]" />
+                    <span className="text-[11px] font-medium">Generating QR…</span>
+                  </div>
+                )}
               </div>
               <div className="text-center">
                 <div className="text-[10px] text-[var(--text-muted)] uppercase font-bold">Manual Entry Key</div>
-                <code className="text-xs font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] px-2 py-0.5 rounded border border-[var(--border-soft)]">
-                  UNIEX-ADM7-992K-410Z
+                <code className="text-xs font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-card)] px-2.5 py-1 rounded border border-[var(--border-soft)] tracking-wider select-all inline-block mt-1">
+                  {mfaSecret || 'LOADING...'}
                 </code>
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-[var(--text-secondary)]">Enter 6-Digit Code from App</label>
+              <label className="block text-xs font-bold text-[var(--text-secondary)]">Enter 6-Digit Verification Code</label>
               <input
                 type="text"
                 maxLength={6}
                 value={twoFactorCodeInput}
                 onChange={(e) => setTwoFactorCodeInput(e.target.value.replace(/[^0-9]/g, ''))}
                 placeholder="123456"
-                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-[var(--border-strong)] rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none"
+                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-[var(--border-strong)] rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none bg-[var(--bg-surface)] text-[var(--text-primary)]"
               />
             </div>
 
@@ -2285,18 +2391,67 @@ export default function SettingsSection() {
               <Button
                 type="button"
                 variant="primary"
-                disabled={twoFactorCodeInput.length !== 6}
-                onClick={() => {
-                  setTwoFactorEnabled(true);
-                  setShow2FAModal(false);
-                  setTwoFactorCodeInput('');
-                  localStorage.setItem('uniex_admin_security_prefs', JSON.stringify({
-                    twoFactorEnabled: true, sessionTimeout, suspiciousAlerts, strictIpCheck
-                  }));
-                }}
+                disabled={mfaSetupLoading || twoFactorCodeInput.trim().length !== 6}
+                onClick={handleConfirm2FA}
                 className="flex-1 py-2.5 text-xs font-bold"
               >
-                Confirm 2FA
+                {mfaSetupLoading ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>{mfaSetupLoading ? 'Verifying…' : 'Confirm & Enable'}</span>
+              </Button>
+            </div>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Disable 2FA Modal */}
+      {showDisable2FAModal && (
+        <PortalModal onClose={() => setShowDisable2FAModal(false)}>
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="text-center space-y-1">
+              <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <ShieldAlert size={24} />
+              </div>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Disable Two-Factor Authentication?</h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                This will remove the requirement for authenticator codes on login.
+              </p>
+            </div>
+
+            {mfaActionError && (
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 rounded-xl text-xs text-rose-700 dark:text-rose-300 font-medium">
+                {mfaActionError}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-[var(--text-secondary)]">Enter Current 6-Digit Authenticator Code</label>
+              <input
+                type="text"
+                maxLength={6}
+                value={disableTotpCode}
+                onChange={(e) => setDisableTotpCode(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="123456"
+                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-[var(--border-strong)] rounded-xl focus:ring-2 focus:ring-[var(--brand-hover)] outline-none bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDisable2FAModal(false)}
+                className="flex-1 py-2.5 border border-[var(--border-soft)] text-[var(--text-secondary)] rounded-xl text-xs font-semibold hover:bg-[var(--bg-surface)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={mfaSetupLoading || disableTotpCode.trim().length !== 6}
+                onClick={handleDisable2FA}
+                className="flex-1 py-2.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white"
+              >
+                {mfaSetupLoading ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>{mfaSetupLoading ? 'Disabling…' : 'Disable 2FA'}</span>
               </Button>
             </div>
           </div>
@@ -2312,11 +2467,15 @@ export default function SettingsSection() {
                 <Key size={24} />
               </div>
               <h3 className="text-lg font-bold text-[var(--text-primary)]">Emergency Backup Codes</h3>
-              <p className="text-xs text-[var(--text-muted)]">Store these single-use codes safely in a secure password manager.</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {backupCodesRemaining !== null
+                  ? `You have ${backupCodesRemaining} unused recovery key(s) registered for this account.`
+                  : 'Store these single-use codes safely in a secure password manager.'}
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 bg-[var(--bg-surface)] p-4 rounded-xl border border-[var(--border-soft)] font-mono text-xs font-bold text-[var(--text-primary)] text-center">
-              {backupCodes.map((code, idx) => (
+              {(activeBackupCodes.length > 0 ? activeBackupCodes : backupCodes).map((code, idx) => (
                 <div key={idx} className="bg-[var(--bg-card)] p-2 rounded border border-[var(--border-soft)] shadow-2xs">
                   {code}
                 </div>

@@ -155,12 +155,24 @@ def seed_default_lanes(_schema):
 
 @pytest.fixture(scope="session")
 def seeded_rates(_schema):
-    """Load the EX MUM rate cards once; pricing tests depend on them."""
+    """Load rate cards once; pricing tests depend on them."""
     import import_rate_cards
     xlsx = import_rate_cards.XLSX_DEFAULT
-    if not os.path.isfile(xlsx):
-        pytest.skip("EX MUM workbook not available on this machine")
-    import_rate_cards.run(xlsx)
+    if os.path.isfile(xlsx):
+        import_rate_cards.run(xlsx)
+    else:
+        import seed_delivery_partners
+        from app.database import SessionLocal
+        db = SessionLocal()
+        try:
+            seed_delivery_partners.seed_dhl(db)
+            seed_delivery_partners.seed_atlantic(db)
+            fedex_pdf = seed_delivery_partners.find_fedex_pdf()
+            if os.path.isfile(fedex_pdf):
+                seed_delivery_partners.seed_fedex(db, fedex_pdf)
+            seed_delivery_partners.seed_derived_partners(db)
+        finally:
+            db.close()
     return True
 
 

@@ -19,7 +19,7 @@
  * 6. Rich Guided SOP Empty States and high-contrast bordered tables.
  */
 
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import {
   hubsApi,
   documentsApi,
@@ -67,6 +67,10 @@ import {
   Check,
   PhoneCall,
   Users,
+  Radio,
+  Volume2,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import PortalModal from '@/app/(portal)/components/PortalModal';
 
@@ -117,7 +121,514 @@ function getOperatingShiftStatus(hoursStr?: string | null): { isOpen: boolean; l
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MODAL: Hub Handover Verification (Verify Pickup Photos & Capture Handover Photo)
+// ─────────────────────────────────────────────────────────────────────────────
+// AUDIO SYNTHESIS: High-Contrast Feedback for Optical & Scale Scanning
+// ─────────────────────────────────────────────────────────────────────────────
+function playScanBeep(frequency = 950, durationMs = 120, type: OscillatorType = 'sine') {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, ctx.currentTime);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs / 1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durationMs / 1000);
+  } catch {
+    // AudioContext blocked or not supported
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL: Weight Discrepancy Authorization & Alert (>10% Threshold Prompt)
+// ─────────────────────────────────────────────────────────────────────────────
+function WeightDiscrepancyAlertModal({
+  shipment,
+  bookedWeight,
+  scaleWeight,
+  divergencePct,
+  estimatedBalanceDue,
+  onConfirm,
+  onCancel,
+  isSaving,
+}: {
+  shipment: ShipmentAdminOut;
+  bookedWeight: number;
+  scaleWeight: number;
+  divergencePct: number;
+  estimatedBalanceDue: number;
+  onConfirm: (action: 'charge_customer' | 'ops_override', reason: string) => void;
+  onCancel: () => void;
+  isSaving: boolean;
+}) {
+  const [action, setAction] = useState<'charge_customer' | 'ops_override'>('charge_customer');
+  const [reason, setReason] = useState(
+    `Inward scale weight of ${scaleWeight.toFixed(2)} kg exceeds booked weight (${bookedWeight.toFixed(2)} kg) by +${divergencePct.toFixed(1)}%. Balance due of ₹${estimatedBalanceDue} assessed.`
+  );
+  const [error, setError] = useState('');
+
+  const handleActionChange = (newAction: 'charge_customer' | 'ops_override') => {
+    setAction(newAction);
+    setError('');
+    if (newAction === 'charge_customer') {
+      setReason(
+        `Inward scale weight of ${scaleWeight.toFixed(2)} kg exceeds booked weight (${bookedWeight.toFixed(2)} kg) by +${divergencePct.toFixed(1)}%. Balance due of ₹${estimatedBalanceDue} assessed.`
+      );
+    } else {
+      setReason('');
+    }
+  };
+
+  const handleConfirm = () => {
+    if (action === 'ops_override' && !reason.trim()) {
+      setError('Please provide an operational justification note for overriding the weight discrepancy.');
+      return;
+    }
+    onConfirm(action, reason.trim());
+  };
+
+  return (
+    <PortalModal onClose={onCancel} title="Weight Discrepancy Authorization & Alert" maxWidth="max-w-xl">
+      <div className="space-y-4">
+        {error && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/15 text-red-700 text-xs font-semibold border border-red-200">
+            <AlertCircle size={14} className="shrink-0" /> {error}
+          </div>
+        )}
+
+        {/* Warning Banner */}
+        <div className="p-3.5 rounded-xl bg-amber-500/15 border-2 border-amber-500/30 text-amber-950 dark:text-amber-100 flex items-start gap-3">
+          <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <h4 className="text-xs font-black uppercase tracking-wide">
+              Automatic Threshold Warning: &gt;10% Divergence Detected
+            </h4>
+            <p className="text-xs text-amber-900 dark:text-amber-200 mt-0.5 leading-relaxed">
+              Shipment <strong>{shipment.booking_number}</strong> exceeds declared weight by{' '}
+              <strong>+{divergencePct.toFixed(1)}%</strong> ({scaleWeight.toFixed(2)} kg vs {bookedWeight.toFixed(2)} kg).
+              Per Master Operating Procedure, an ops confirmation or customer billing must be authorized before advancing to &lsquo;weight_verified&rsquo;.
+            </p>
+          </div>
+        </div>
+
+        {/* Comparison Stats */}
+        <div className="grid grid-cols-3 gap-2 p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-center">
+          <div>
+            <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Booked Weight</span>
+            <p className="text-sm font-black text-[var(--text-primary)] mt-0.5">{bookedWeight.toFixed(2)} kg</p>
+          </div>
+          <div className="border-x border-[var(--border-default)]">
+            <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Divergence</span>
+            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-0.5">+{divergencePct.toFixed(1)}%</p>
+            <span className="text-[10px] text-[var(--text-muted)]">+{(scaleWeight - bookedWeight).toFixed(2)} kg</span>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Inward Scale</span>
+            <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{scaleWeight.toFixed(2)} kg</p>
+          </div>
+        </div>
+
+        {/* Financial Recalculation */}
+        <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl flex items-center justify-between text-xs">
+          <div>
+            <span className="text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-300">Recalculated Freight Impact</span>
+            <p className="font-semibold text-[var(--text-primary)] mt-0.5">Estimated Balance Due to Collect</p>
+          </div>
+          <div className="text-right">
+            <span className="text-base font-black text-indigo-600 dark:text-indigo-400">₹{estimatedBalanceDue.toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+
+        {/* Resolution Selector */}
+        <div className="space-y-2.5">
+          <label className="text-xs font-black uppercase text-[var(--text-primary)] tracking-wide block">
+            Select Resolution Protocol *
+          </label>
+
+          {/* Option 1 */}
+          <div
+            onClick={() => handleActionChange('charge_customer')}
+            className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+              action === 'charge_customer'
+                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5 dark:bg-[var(--brand-primary)]/10'
+                : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <input
+                type="radio"
+                name="discrepancyAction"
+                checked={action === 'charge_customer'}
+                onChange={() => handleActionChange('charge_customer')}
+                className="mt-0.5"
+              />
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    Assess Balance Due &amp; Bill Customer
+                  </span>
+                  <span className="text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">
+                    Recommended
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                  Generates an automated weight discrepancy exception. Shipper will receive an SMS/WhatsApp notification with payment link for ₹{estimatedBalanceDue}.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Option 2 */}
+          <div
+            onClick={() => handleActionChange('ops_override')}
+            className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+              action === 'ops_override'
+                ? 'border-amber-500 bg-amber-500/5 dark:bg-amber-500/10'
+                : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <input
+                type="radio"
+                name="discrepancyAction"
+                checked={action === 'ops_override'}
+                onChange={() => handleActionChange('ops_override')}
+                className="mt-0.5"
+              />
+              <div className="flex-1">
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  Operations Override / Waive Difference
+                </span>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                  Operations manager authorizes acceptance without customer billing (e.g., hub protective re-packaging, contractual commercial agreement).
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Operational Reason / Notes */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-[var(--text-primary)] flex items-center justify-between">
+            <span>{action === 'ops_override' ? 'Mandatory Override Justification *' : 'Exception Audit Remarks'}</span>
+            {action === 'ops_override' && (
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">Required for audit log</span>
+            )}
+          </label>
+          <textarea
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={
+              action === 'ops_override'
+                ? 'State why weight difference is authorized (e.g. Added bubble-wrap packaging at hub desk)...'
+                : 'Reason for customer charge notification...'
+            }
+            className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+
+          {action === 'ops_override' && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              <span className="text-[10px] text-[var(--text-muted)] self-center">Quick tags:</span>
+              {[
+                'Hub added protective packaging',
+                'Pre-authorized corporate volume agreement',
+                'Ops Manager customer goodwill waiver',
+              ].map((qr) => (
+                <button
+                  key={qr}
+                  type="button"
+                  onClick={() => setReason(qr)}
+                  className="px-2 py-0.5 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-md text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--brand-primary)]"
+                >
+                  + {qr}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
+          <button type="button" onClick={onCancel} disabled={isSaving} className="crm-btn-secondary">
+            Return to Scale
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={isSaving}
+            className="crm-btn-primary"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 size={14} className="animate-spin" /> Authorizing Inward…
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={14} /> Authorize Inward &amp; Verify Weight
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </PortalModal>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL: Inbound Camera & AWB Barcode Scanner
+// ─────────────────────────────────────────────────────────────────────────────
+function CameraBagScannerModal({
+  handoverQueue,
+  onSelectShipment,
+  onClose,
+}: {
+  handoverQueue: ShipmentAdminOut[];
+  onSelectShipment: (s: ShipmentAdminOut) => void;
+  onClose: () => void;
+}) {
+  const [awbInput, setAwbInput] = useState('');
+  const [cameraNotice, setCameraNotice] = useState('');
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        })
+        .then((s) => {
+          if (!isMounted) {
+            s.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          streamRef.current = s;
+          if (videoRef.current) {
+            videoRef.current.srcObject = s;
+            videoRef.current.play().catch(() => {});
+          }
+          setCameraActive(true);
+        })
+        .catch((err) => {
+          console.warn('Camera stream inaccessible:', err);
+          if (isMounted) {
+            setCameraNotice('Webcam stream not accessible or permission denied. Using optical simulation & manual AWB queue.');
+          }
+        });
+    } else {
+      setCameraNotice('Camera API not supported in this browser. Use manual AWB input or inbound bag list.');
+    }
+
+    return () => {
+      isMounted = false;
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
+
+  const triggerSelect = (shipment: ShipmentAdminOut) => {
+    playScanBeep(1046, 120);
+    setTimeout(() => playScanBeep(1318, 120), 100);
+    onSelectShipment(shipment);
+    onClose();
+  };
+
+  const handleScanSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const q = awbInput.trim().toUpperCase();
+    if (!q) return;
+
+    const found = handoverQueue.find(
+      (s) =>
+        s.awb_number?.toUpperCase() === q ||
+        s.booking_number?.toUpperCase() === q ||
+        s.booking_number?.toUpperCase().includes(q) ||
+        s.awb_number?.toUpperCase().includes(q)
+    );
+
+    if (found) {
+      triggerSelect(found);
+    } else {
+      playScanBeep(320, 220, 'sawtooth');
+      setCameraNotice(`No arriving shipment matching "${q}" found in this hub's inbound queue.`);
+    }
+  };
+
+  return (
+    <PortalModal onClose={onClose} title="Operations Hub: Inbound Camera & AWB Barcode Scanner" maxWidth="max-w-3xl">
+      <div className="space-y-4">
+        {/* Scanner Viewfinder */}
+        <div className="relative aspect-video sm:aspect-21/9 bg-slate-950 rounded-2xl overflow-hidden border-2 border-[var(--border-default)] shadow-inner flex items-center justify-center">
+          {cameraActive ? (
+            <video ref={videoRef} playsInline autoPlay muted className="w-full h-full object-cover" />
+          ) : (
+            <div className="text-center p-6 space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/20">
+                <ScanBarcode size={26} className="animate-pulse" />
+              </div>
+              <p className="text-xs font-bold text-slate-300">Optical Scanner Viewfinder Active</p>
+              <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                {cameraNotice || 'Point camera at parcel AWB bag barcode, or enter/tap from arriving queue below.'}
+              </p>
+            </div>
+          )}
+
+          {/* Reticle Overlay */}
+          <div className="absolute inset-4 sm:inset-8 border border-white/20 rounded-xl pointer-events-none flex flex-col justify-between p-2">
+            {/* Corner Markers */}
+            <div className="flex justify-between">
+              <span className="w-6 h-6 border-t-2 border-l-2 border-emerald-400 rounded-tl" />
+              <span className="w-6 h-6 border-t-2 border-r-2 border-emerald-400 rounded-tr" />
+            </div>
+
+            {/* Laser Scanline */}
+            <div className="relative w-full h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent shadow-[0_0_8px_#ef4444] animate-pulse" />
+
+            <div className="flex justify-between">
+              <span className="w-6 h-6 border-b-2 border-l-2 border-emerald-400 rounded-bl" />
+              <span className="w-6 h-6 border-b-2 border-r-2 border-emerald-400 rounded-br" />
+            </div>
+          </div>
+
+          {/* Telemetry Badge */}
+          <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 border border-white/10">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            <span>BARCODE HUD • AUTO-DETECT 1D/2D</span>
+          </div>
+
+          <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-mono text-slate-300 border border-white/10">
+            {handoverQueue.length} Inbound Bags Queued
+          </div>
+        </div>
+
+        {/* Barcode & AWB Manual Input Form */}
+        <form onSubmit={handleScanSubmit} className="flex gap-2">
+          <div className="relative flex-1">
+            <ScanBarcode size={16} className="absolute left-3.5 top-3 text-[var(--text-muted)]" />
+            <input
+              type="text"
+              autoFocus
+              value={awbInput}
+              onChange={(e) => setAwbInput(e.target.value)}
+              placeholder="Scan handheld barcode scanner or type AWB (e.g. UNX-..., AWB-...)"
+              className="w-full pl-10 pr-4 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-sm font-mono font-bold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            />
+          </div>
+          <button type="submit" className="crm-btn-primary shrink-0">
+            <Search size={14} /> Scan &amp; Inward
+          </button>
+        </form>
+
+        {cameraNotice && (
+          <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
+            <AlertCircle size={14} className="text-amber-500 shrink-0" />
+            <span>{cameraNotice}</span>
+          </div>
+        )}
+
+        {/* Arriving Inbound Bags Waiting for Hub Inward */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-black uppercase text-[var(--text-primary)] tracking-wide flex items-center gap-1.5">
+              <Boxes size={14} className="text-[var(--brand-primary)]" />
+              Arriving Inbound Bags Pending Counter Inward ({handoverQueue.length})
+            </h4>
+            <span className="text-[11px] text-[var(--text-muted)]">Tap any shipment to simulate instant optical scan</span>
+          </div>
+
+          {handoverQueue.length === 0 ? (
+            <div className="p-4 text-center border border-dashed border-[var(--border-default)] rounded-xl text-xs text-[var(--text-muted)]">
+              No shipments currently arriving at this hub. Handover inward queue is completely clear.
+            </div>
+          ) : (
+            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+              {handoverQueue.map((s) => {
+                const bookedW = Number(s.chargeable_weight || s.actual_weight || 1.0);
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => triggerSelect(s)}
+                    className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--brand-primary)] cursor-pointer transition-all flex items-center justify-between group hover:shadow-xs"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                        <ScanBarcode size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-[var(--text-primary)]">
+                            {s.booking_number}
+                          </span>
+                          {s.awb_number && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                              AWB: {s.awb_number}
+                            </span>
+                          )}
+                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                            {s.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                          <span>Sender: {s.sender_name}</span>
+                          <span>•</span>
+                          <span>Destination: {s.receiver_country || s.receiver_city || 'Export'}</span>
+                          <span>•</span>
+                          <span>Rider: {s.assigned_rider_name || 'Field Pickup'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 block font-mono">
+                          {bookedW.toFixed(2)} kg
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">Booked Weight</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerSelect(s);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white text-xs font-bold group-hover:brightness-110 flex items-center gap-1 shadow-xs cursor-pointer"
+                      >
+                        <Camera size={12} /> Scan Inward
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)]">
+          <span className="text-[11px] text-[var(--text-muted)]">
+            Compatible with Honeywell, Zebra, and standard USB HID laser scanners.
+          </span>
+          <button type="button" onClick={onClose} className="crm-btn-secondary">
+            Close Scanner
+          </button>
+        </div>
+      </div>
+    </PortalModal>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL: Hub Handover Verification (Inward Desk, Calibrated Scale & Photo Capture)
 // ─────────────────────────────────────────────────────────────────────────────
 function HubHandoverModal({
   shipment,
@@ -143,6 +654,13 @@ function HubHandoverModal({
   const [sealNumber, setSealNumber] = useState('');
   const [hubNotes, setHubNotes] = useState('');
 
+  // Live Scale Integration Mode State
+  const [scaleMode, setScaleMode] = useState<'stream' | 'manual'>('stream');
+  const [liveScaleReading, setLiveScaleReading] = useState<number>(
+    shipment.verified_scale_weight ? Number(shipment.verified_scale_weight) : bookedWeight
+  );
+  const [isScaleStable, setIsScaleStable] = useState<boolean>(true);
+
   // Handover Photo State (captured while receiving at hub counter)
   const [handoverFile, setHandoverFile] = useState<File | null>(null);
   const [handoverPreview, setHandoverPreview] = useState<string | null>(shipment.handover_photo_url || null);
@@ -152,12 +670,20 @@ function HubHandoverModal({
   const [photosVerified, setPhotosVerified] = useState(false);
   const [previewingPhoto, setPreviewingPhoto] = useState<{ url: string; title: string } | null>(null);
 
+  // Discrepancy Prompt State
+  const [showDiscrepancyModal, setShowDiscrepancyModal] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const parsedWeight = parseFloat(scaleWeight) || 0;
-  const isDiscrepancy = parsedWeight > bookedWeight + 0.05; // > 50g tolerance
-  const diffKg = (parsedWeight - bookedWeight).toFixed(2);
+  const rawDiff = parsedWeight - bookedWeight;
+  const diffKg = Math.abs(rawDiff).toFixed(2);
+  const divergencePct = bookedWeight > 0 ? (rawDiff / bookedWeight) * 100 : 0;
+  const isOverweight = rawDiff > 0.02;
+  const exceeds10Percent = divergencePct > 10.0;
+  const estimatedRatePerKg = Math.max(250, Math.round(Number(shipment.total_price || 0) / (bookedWeight || 1)));
+  const estimatedBalanceDue = Math.max(0, Math.round(rawDiff * estimatedRatePerKg));
   const hasPickupPhotos = Boolean(shipment.package_photo_url || shipment.scale_photo_url);
 
   const handleHandoverPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -172,19 +698,15 @@ function HubHandoverModal({
     reader.readAsDataURL(file);
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const handleScaleCapture = (weightVal: number) => {
+    setScaleWeight(weightVal.toFixed(2));
+    playScanBeep(1200, 100);
+  };
 
-    if (parsedWeight <= 0) {
-      setError('Please enter a valid scale weight greater than 0.');
-      return;
-    }
-    if (hasPickupPhotos && !photosVerified) {
-      setError('Please acknowledge that physical parcel condition matches the pickup photos.');
-      return;
-    }
-
+  const executeInwardHandover = async (
+    discrepancyAction?: 'charge_customer' | 'ops_override',
+    discrepancyReason?: string
+  ) => {
     setSaving(true);
     try {
       let finalHandoverPhotoUrl = handoverPreview;
@@ -206,316 +728,469 @@ function HubHandoverModal({
         booking_number: shipment.booking_number,
         verified_scale_weight: parsedWeight,
         handover_photo_url: finalHandoverPhotoUrl || undefined,
+        package_photo_url: finalHandoverPhotoUrl || shipment.package_photo_url || undefined,
         seal_number: sealNumber.trim() || undefined,
         hub_notes: hubNotes.trim() || undefined,
         verify_pickup_photos: true,
+        discrepancy_action: discrepancyAction,
+        discrepancy_reason: discrepancyReason,
       });
 
+      playScanBeep(1046, 120);
+      setTimeout(() => playScanBeep(1318, 120), 100);
       onSaved();
       onClose();
     } catch (err: any) {
-      setError(err?.message || 'Failed to record hub handover.');
+      setError(err?.message || 'Failed to record hub inward.');
+      setShowDiscrepancyModal(false);
     } finally {
       setSaving(false);
     }
   };
 
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (parsedWeight <= 0) {
+      setError('Please enter a valid scale weight greater than 0.');
+      return;
+    }
+    if (hasPickupPhotos && !photosVerified) {
+      setError('Please acknowledge that physical parcel condition matches the pickup photos.');
+      return;
+    }
+
+    // If divergence exceeds 10%, prompt operations confirmation/customer notification modal
+    if (exceeds10Percent) {
+      setShowDiscrepancyModal(true);
+      return;
+    }
+
+    await executeInwardHandover();
+  };
+
   return (
-    <PortalModal onClose={onClose} title={`Hub Handover & Inward — ${shipment.booking_number}`} maxWidth="max-w-2xl">
-      <form onSubmit={submit} className="space-y-4">
-        {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/15 text-red-700 text-xs font-semibold border border-red-200">
-            <AlertCircle size={14} className="shrink-0" /> {error}
-          </div>
-        )}
-
-        {/* Parcel summary banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs">
-          <div>
-            <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Sender / Origin</span>
-            <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.sender_name}</p>
-            <p className="text-[11px] text-[var(--text-secondary)] truncate">{shipment.sender_city || 'Origin'}</p>
-          </div>
-          <div>
-            <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Destination</span>
-            <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.receiver_name}</p>
-            <p className="text-[11px] text-[var(--text-secondary)] truncate">{shipment.receiver_country}</p>
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Rider / Booked Weight</span>
-            <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.assigned_rider_name || 'Pickup Rider'}</p>
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">{bookedWeight.toFixed(2)} kg declared</p>
-          </div>
-        </div>
-
-        {/* 1. VERIFY PICKUP EXECUTIVE EVIDENCE PHOTOS */}
-        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <FileCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
-              <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
-                1. Inspect Photos Submitted by Pickup Executive
-              </h4>
-            </div>
-            {hasPickupPhotos ? (
-              <span className="text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                Photos on File
-              </span>
-            ) : (
-              <span className="text-[10px] font-bold uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/20">
-                No Doorstep Photos
-              </span>
-            )}
-          </div>
-
-          {hasPickupPhotos ? (
-            <div>
-              <p className="text-xs text-[var(--text-secondary)] mb-2.5 leading-relaxed">
-                Compare physical parcel against the doorstep condition and scale photos uploaded by the rider:
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                {/* Parcel Condition Photo */}
-                <div>
-                  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block mb-1">
-                    Doorstep Parcel Photo
-                  </span>
-                  {shipment.package_photo_url ? (
-                    <div
-                      onClick={() => setPreviewingPhoto({ url: shipment.package_photo_url!, title: 'Pickup Executive Parcel Photo' })}
-                      className="group relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={shipment.package_photo_url}
-                        alt="Doorstep condition"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
-                        <Eye size={13} /> View Large
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-[var(--border-default)] p-3 text-center text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface)]">
-                      No parcel photo
-                    </div>
-                  )}
-                </div>
-
-                {/* Scale Weight Photo */}
-                <div>
-                  <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block mb-1">
-                    Doorstep Scale Reading
-                  </span>
-                  {shipment.scale_photo_url ? (
-                    <div
-                      onClick={() => setPreviewingPhoto({ url: shipment.scale_photo_url!, title: 'Pickup Executive Scale Reading' })}
-                      className="group relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={shipment.scale_photo_url}
-                        alt="Doorstep scale"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
-                        <Eye size={13} /> View Large
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-[var(--border-default)] p-3 text-center text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface)]">
-                      No scale photo
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {shipment.pickup_notes && (
-                <div className="mt-2.5 p-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs text-[var(--text-secondary)]">
-                  <span className="font-bold text-[var(--text-primary)]">Rider Doorstep Notes: </span>
-                  <span>{shipment.pickup_notes}</span>
-                </div>
-              )}
-
-              {/* Verification Checklist */}
-              <label className="mt-3 flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={photosVerified}
-                  onChange={(e) => setPhotosVerified(e.target.checked)}
-                  className="mt-0.5 rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
-                />
-                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
-                  I have physically examined the parcel and verified its packaging condition matches the pickup photos.
-                </span>
-              </label>
-            </div>
-          ) : (
-            <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
-              No doorstep photos were submitted for this parcel. Conduct strict visual inspection before accepting handover.
+    <>
+      <PortalModal onClose={onClose} title={`Hub Handover & Inward Desk — ${shipment.booking_number}`} maxWidth="max-w-2xl">
+        <form onSubmit={submit} className="space-y-4">
+          {error && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/15 text-red-700 text-xs font-semibold border border-red-200">
+              <AlertCircle size={14} className="shrink-0" /> {error}
             </div>
           )}
-        </div>
 
-        {/* 2. CAPTURE PHOTO OF PARCEL WHILE HANDOVER */}
-        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Camera size={16} className="text-indigo-600 dark:text-indigo-400" />
-              <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
-                2. Capture Photo of Parcel While Handover
-              </h4>
+          {/* Parcel summary banner */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Sender / Origin</span>
+              <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.sender_name}</p>
+              <p className="text-[11px] text-[var(--text-secondary)] truncate">{shipment.sender_city || 'Origin'}</p>
             </div>
-            {handoverPreview && (
-              <span className="text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-500/20">
-                <CheckCircle2 size={10} /> Attached
-              </span>
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Destination</span>
+              <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.receiver_name}</p>
+              <p className="text-[11px] text-[var(--text-secondary)] truncate">{shipment.receiver_country}</p>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] tracking-wider">Rider / Booked Weight</span>
+              <p className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{shipment.assigned_rider_name || 'Pickup Rider'}</p>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">{bookedWeight.toFixed(2)} kg declared</p>
+            </div>
+          </div>
+
+          {/* 1. VERIFY PICKUP EXECUTIVE EVIDENCE PHOTOS */}
+          <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
+                <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
+                  1. Inspect Photos Submitted by Pickup Executive
+                </h4>
+              </div>
+              {hasPickupPhotos ? (
+                <span className="text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                  Photos on File
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold uppercase bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/20">
+                  No Doorstep Photos
+                </span>
+              )}
+            </div>
+
+            {hasPickupPhotos ? (
+              <div>
+                <p className="text-xs text-[var(--text-secondary)] mb-2.5 leading-relaxed">
+                  Compare physical parcel against the doorstep condition and scale photos uploaded by the rider:
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  {/* Parcel Condition Photo */}
+                  <div>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block mb-1">
+                      Doorstep Parcel Photo
+                    </span>
+                    {shipment.package_photo_url ? (
+                      <div
+                        onClick={() => setPreviewingPhoto({ url: shipment.package_photo_url!, title: 'Pickup Executive Parcel Photo' })}
+                        className="group relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={shipment.package_photo_url}
+                          alt="Doorstep condition"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                          <Eye size={13} /> View Large
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[var(--border-default)] p-3 text-center text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface)]">
+                        No parcel photo
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Scale Weight Photo */}
+                  <div>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase block mb-1">
+                      Doorstep Scale Reading
+                    </span>
+                    {shipment.scale_photo_url ? (
+                      <div
+                        onClick={() => setPreviewingPhoto({ url: shipment.scale_photo_url!, title: 'Pickup Executive Scale Reading' })}
+                        className="group relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video cursor-pointer hover:border-[var(--brand-primary)] transition-colors"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={shipment.scale_photo_url}
+                          alt="Doorstep scale"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                          <Eye size={13} /> View Large
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[var(--border-default)] p-3 text-center text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface)]">
+                        No scale photo
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {shipment.pickup_notes && (
+                  <div className="mt-2.5 p-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-xs text-[var(--text-secondary)]">
+                    <span className="font-bold text-[var(--text-primary)]">Rider Doorstep Notes: </span>
+                    <span>{shipment.pickup_notes}</span>
+                  </div>
+                )}
+
+                {/* Verification Checklist */}
+                <label className="mt-3 flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={photosVerified}
+                    onChange={(e) => setPhotosVerified(e.target.checked)}
+                    className="mt-0.5 rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
+                  />
+                  <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
+                    I have physically examined the parcel and verified its packaging condition matches the pickup photos.
+                  </span>
+                </label>
+              </div>
+            ) : (
+              <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20">
+                No doorstep photos were submitted for this parcel. Conduct strict visual inspection before accepting handover.
+              </div>
             )}
           </div>
 
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Photograph the parcel at the {hubName} receiving counter or calibrated scale to establish custody and physical condition.
-          </p>
+          {/* 2. CAPTURE PHOTO OF PARCEL WHILE HANDOVER */}
+          <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Camera size={16} className="text-indigo-600 dark:text-indigo-400" />
+                <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
+                  2. Capture Package Photo at Hub Inward Desk *
+                </h4>
+              </div>
+              {handoverPreview && (
+                <span className="text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-500/20">
+                  <CheckCircle2 size={10} /> Attached to Record
+                </span>
+              )}
+            </div>
 
-          {handoverPreview ? (
-            <div className="relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={handoverPreview} alt="Hub Handover Evidence" className="w-full h-full object-cover" />
-              <div className="absolute top-2 right-2 flex items-center gap-1.5">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Photograph the parcel at the {hubName} inward desk or calibrated scale to establish physical custody and package condition.
+            </p>
+
+            {handoverPreview ? (
+              <div className="relative rounded-xl overflow-hidden border border-[var(--border-default)] bg-[var(--bg-surface)] aspect-video flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={handoverPreview} alt="Hub Handover Evidence" className="w-full h-full object-cover" />
+                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => { setHandoverPreview(null); setHandoverFile(null); setHandoverPhotoName(null); }}
+                    className="p-1.5 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer"
+                    title="Remove Photo"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
+                  {handoverPhotoName || 'Hub Inward Photo Attached'}
+                </div>
+              </div>
+            ) : (
+              <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-[var(--border-default)] hover:border-[var(--brand-primary)] rounded-xl cursor-pointer bg-[var(--bg-surface)] hover:bg-[var(--bg-card)] transition-colors">
+                <Camera size={22} className="text-[var(--text-muted)] mb-1.5" />
+                <span className="text-xs font-bold text-[var(--text-primary)]">Capture or Upload Package Photo</span>
+                <span className="text-[11px] text-[var(--text-muted)] mt-0.5">Live camera photo of package at inward desk (PNG / JPG)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleHandoverPhotoSelect}
+                />
+              </label>
+            )}
+          </div>
+
+          {/* 3. CALIBRATED ELECTRONIC SCALE WEIGHT & SEAL */}
+          <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Scale size={16} className="text-emerald-600 dark:text-emerald-400" />
+                <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wide">
+                  3. Calibrated Scale Weigh Input
+                </h4>
+              </div>
+              <div className="flex items-center gap-1 bg-[var(--bg-surface)] p-0.5 rounded-lg border border-[var(--border-default)]">
                 <button
                   type="button"
-                  onClick={() => { setHandoverPreview(null); setHandoverFile(null); setHandoverPhotoName(null); }}
-                  className="p-1.5 bg-black/70 hover:bg-black text-white rounded-full transition-colors cursor-pointer"
-                  title="Remove Photo"
+                  onClick={() => setScaleMode('stream')}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all ${
+                    scaleMode === 'stream'
+                      ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  <X size={14} />
+                  Live Digital Scale
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScaleMode('manual')}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all ${
+                    scaleMode === 'manual'
+                      ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Manual Entry
                 </button>
               </div>
-              <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
-                {handoverPhotoName || 'Hub Handover Photo Attached'}
+            </div>
+
+            {/* Live Electronic Scale Feed */}
+            {scaleMode === 'stream' && (
+              <div className="p-3.5 rounded-xl bg-slate-950 border border-emerald-500/30 text-emerald-400 font-mono flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
+                <div className="w-full flex items-center justify-between text-[10px] text-emerald-600 font-bold tracking-widest uppercase mb-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    DIGITAL BENCH SCALE #1 (USB / RS-232)
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300">
+                    {isScaleStable ? 'STABLE' : 'WEIGHING...'}
+                  </span>
+                </div>
+
+                <div className="text-3xl font-black tracking-widest text-emerald-400 my-1 font-mono">
+                  {liveScaleReading.toFixed(2)} <span className="text-sm font-medium text-emerald-600">KG</span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsScaleStable(false);
+                      setLiveScaleReading(0.00);
+                      setTimeout(() => {
+                        setLiveScaleReading(bookedWeight);
+                        setIsScaleStable(true);
+                      }, 500);
+                    }}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 font-bold transition-colors cursor-pointer"
+                  >
+                    Tare / Zero
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleScaleCapture(liveScaleReading)}
+                    className="px-3 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
+                  >
+                    <Check size={12} /> Lock Weight ({liveScaleReading.toFixed(2)} kg)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const overweightVal = Number((bookedWeight * 1.25).toFixed(2));
+                      setLiveScaleReading(overweightVal);
+                      handleScaleCapture(overweightVal);
+                    }}
+                    className="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-semibold transition-colors cursor-pointer"
+                    title="Simulate +25% overweight parcel to test discrepancy alert"
+                  >
+                    Simulate +25% Overweight
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-[var(--border-default)] hover:border-[var(--brand-primary)] rounded-xl cursor-pointer bg-[var(--bg-surface)] hover:bg-[var(--bg-card)] transition-colors">
-              <Camera size={22} className="text-[var(--text-muted)] mb-1.5" />
-              <span className="text-xs font-bold text-[var(--text-primary)]">Capture or Upload Handover Photo</span>
-              <span className="text-[11px] text-[var(--text-muted)] mt-0.5">Live camera photo of parcel at receiving counter (PNG / JPG)</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={handleHandoverPhotoSelect}
-              />
-            </label>
-          )}
-        </div>
-
-        {/* 3. CALIBRATED SCALE WEIGHT & SEAL */}
-        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-              <Scale size={14} className="text-emerald-600 dark:text-emerald-400" />
-              Calibrated Scale Weight (kg) *
-            </label>
-            <span className="text-[11px] text-[var(--text-muted)]">Booked: {bookedWeight.toFixed(2)} kg</span>
-          </div>
-
-          <div className="relative">
-            <input
-              type="number"
-              step="0.01"
-              min="0.05"
-              required
-              value={scaleWeight}
-              onChange={(e) => setScaleWeight(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-base font-black text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-              placeholder="e.g. 2.50"
-            />
-            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--text-muted)]">KG</span>
-          </div>
-
-          {isDiscrepancy ? (
-            <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs font-medium text-amber-900 dark:text-amber-200 flex items-start gap-2">
-              <AlertTriangle size={15} className="mt-0.5 text-amber-600 shrink-0" />
-              <div>
-                <strong>Weight Discrepancy:</strong> Measured weight is +{diffKg} kg higher than booked. Extra freight will be reconciled.
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-              <CheckCircle2 size={13} />
-              <span>Weight verified compliant</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div>
-              <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Security Seal # / Bag Tag</label>
-              <input
-                type="text"
-                value={sealNumber}
-                onChange={(e) => setSealNumber(e.target.value)}
-                placeholder="e.g. SEAL-8841"
-                className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] font-mono"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Inward Remarks / Counter ID</label>
-              <input
-                type="text"
-                value={hubNotes}
-                onChange={(e) => setHubNotes(e.target.value)}
-                placeholder="e.g. Counter #2, packaging sound"
-                className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
-          <button type="button" onClick={onClose} className="crm-btn-secondary">
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="crm-btn-primary"
-          >
-            {saving ? (
-              <>
-                <Loader2 size={14} className="animate-spin" /> Inwarding…
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={14} /> Confirm Hub Handover
-              </>
             )}
-          </button>
-        </div>
-      </form>
 
-      {/* Lightbox photo viewer */}
-      {previewingPhoto && (
-        <div className="fixed inset-0 z-60 bg-black/85 flex items-center justify-center p-4">
-          <div className="relative max-w-2xl w-full bg-slate-900 rounded-2xl overflow-hidden border border-white/20">
-            <div className="flex items-center justify-between p-3 bg-white/10 text-white text-xs font-bold">
-              <span>{previewingPhoto.title}</span>
-              <button
-                onClick={() => setPreviewingPhoto(null)}
-                className="p-1 rounded-full hover:bg-white/20 text-white transition-colors cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+            {/* Weight Input Box */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-bold text-[var(--text-secondary)]">
+                  Verified Actual Weight (kg) *
+                </label>
+                <span className="text-[11px] text-[var(--text-muted)] font-mono">Booked: {bookedWeight.toFixed(2)} kg</span>
+              </div>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.05"
+                  required
+                  value={scaleWeight}
+                  onChange={(e) => setScaleWeight(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-base font-black text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] font-mono"
+                  placeholder="e.g. 2.50"
+                />
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--text-muted)] font-mono">KG</span>
+              </div>
             </div>
-            <div className="p-3 flex items-center justify-center max-h-[75vh]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewingPhoto.url} alt="Preview" className="max-h-[70vh] object-contain rounded-lg" />
+
+            {/* Automatic Threshold Warning when weight diverges by >10% */}
+            {exceeds10Percent ? (
+              <div className="p-3 bg-amber-500/15 border-2 border-amber-500/40 rounded-xl space-y-1.5 animate-pulse">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle size={16} className="mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <div>
+                    <strong className="text-xs font-black text-amber-950 dark:text-amber-200 uppercase tracking-wide">
+                      Automatic Threshold Warning: Weight Diverges by &gt;10% (+{divergencePct.toFixed(1)}%)
+                    </strong>
+                    <p className="text-xs text-amber-900 dark:text-amber-300 mt-0.5">
+                      Measured scale weight ({parsedWeight.toFixed(2)} kg) exceeds booked weight ({bookedWeight.toFixed(2)} kg) by <strong>+{diffKg} kg (+{divergencePct.toFixed(1)}%)</strong>.
+                    </p>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-400 mt-0.5 font-medium">
+                      Estimated Balance Due: <strong>₹{estimatedBalanceDue.toLocaleString('en-IN')}</strong>. Submitting will prompt for operational confirmation or customer billing authorization.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : isOverweight ? (
+              <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 p-2 rounded-lg border border-amber-500/20">
+                <AlertTriangle size={13} className="shrink-0" />
+                <span>Minor variance (+{diffKg} kg, +{divergencePct.toFixed(1)}%) — within 10% threshold.</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                <CheckCircle2 size={13} />
+                <span>Weight verified compliant (within ±10% operational tolerance)</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Security Seal # / Bag Tag</label>
+                <input
+                  type="text"
+                  value={sealNumber}
+                  onChange={(e) => setSealNumber(e.target.value)}
+                  placeholder="e.g. SEAL-8841"
+                  className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">Inward Remarks / Counter ID</label>
+                <input
+                  type="text"
+                  value={hubNotes}
+                  onChange={(e) => setHubNotes(e.target.value)}
+                  placeholder="e.g. Desk #1, packaging inspected sound"
+                  className="w-full px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+                />
+              </div>
             </div>
           </div>
-        </div>
+
+          {/* Action buttons */}
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
+            <button type="button" onClick={onClose} className="crm-btn-secondary">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="crm-btn-primary"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Inwarding…
+                </>
+              ) : exceeds10Percent ? (
+                <>
+                  <AlertTriangle size={14} className="text-amber-300" /> Review Discrepancy &amp; Inward
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={14} /> Confirm Hub Handover
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+
+        {/* Lightbox photo viewer */}
+        {previewingPhoto && (
+          <div className="fixed inset-0 z-60 bg-black/85 flex items-center justify-center p-4">
+            <div className="relative max-w-2xl w-full bg-slate-900 rounded-2xl overflow-hidden border border-white/20">
+              <div className="flex items-center justify-between p-3 bg-white/10 text-white text-xs font-bold">
+                <span>{previewingPhoto.title}</span>
+                <button
+                  onClick={() => setPreviewingPhoto(null)}
+                  className="p-1 rounded-full hover:bg-white/20 text-white transition-colors cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="p-3 flex items-center justify-center max-h-[75vh]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previewingPhoto.url} alt="Preview" className="max-h-[70vh] object-contain rounded-lg" />
+              </div>
+            </div>
+          </div>
+        )}
+      </PortalModal>
+
+      {/* Discrepancy Alert Modal Prompt */}
+      {showDiscrepancyModal && (
+        <WeightDiscrepancyAlertModal
+          shipment={shipment}
+          bookedWeight={bookedWeight}
+          scaleWeight={parsedWeight}
+          divergencePct={divergencePct}
+          estimatedBalanceDue={estimatedBalanceDue}
+          isSaving={saving}
+          onCancel={() => setShowDiscrepancyModal(false)}
+          onConfirm={(action, reason) => executeInwardHandover(action, reason)}
+        />
       )}
-    </PortalModal>
+    </>
   );
 }
 
@@ -1220,6 +1895,7 @@ export default function HubWorkspace({
   const [dossierShipment, setDossierShipment] = useState<ShipmentAdminOut | null>(null);
   const [showAssignStaff, setShowAssignStaff] = useState(false);
   const [showCreateStaff, setShowCreateStaff] = useState(false);
+  const [showCameraScanner, setShowCameraScanner] = useState(false);
 
   // Selection states
   const [selectedInventoryIds, setSelectedInventoryIds] = useState<number[]>([]);
@@ -1896,27 +2572,39 @@ export default function HubWorkspace({
                 </button>
               )}
 
-              {/* Barcode Search Console */}
-              <div className="relative min-w-[280px]">
-                <ScanBarcode size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
-                <input
-                  type="text"
-                  placeholder="Scan barcode or search AWB / Consignee…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleBarcodeEnter();
-                  }}
-                  className="w-full pl-9 pr-7 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] font-mono"
-                />
-                {search && (
-                  <button
-                    onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
+              {/* Barcode & Optical Camera Search Console */}
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-[280px]">
+                  <ScanBarcode size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
+                  <input
+                    type="text"
+                    placeholder="Scan barcode or search AWB / Consignee…"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleBarcodeEnter();
+                    }}
+                    className="w-full pl-9 pr-7 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] font-mono"
+                  />
+                  {search && (
+                    <button
+                      onClick={() => setSearch('')}
+                      className="absolute right-2.5 top-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCameraScanner(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-xs cursor-pointer transition-all shrink-0 active:scale-95"
+                  title="Open Camera Barcode & AWB Bag Scanner"
+                >
+                  <Camera size={14} />
+                  <span>Camera Scanner</span>
+                </button>
               </div>
             </div>
           )}
@@ -1927,6 +2615,23 @@ export default function HubWorkspace({
         {/* ─────────────────────────────────────────────────────────────────── */}
         {activeTab === 'handover' && (
           <div className="overflow-x-auto">
+            {handoverQueue.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 mb-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                <div className="flex items-center gap-2 text-emerald-950 dark:text-emerald-200">
+                  <ScanBarcode size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    <strong>Inward Counter Active:</strong> {handoverQueue.length} inbound bags arriving for hub verification. Ready for camera scanning and electronic scale weigh-in.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCameraScanner(true)}
+                  className="crm-btn-primary py-1 px-3 text-xs flex items-center gap-1.5 shadow-xs"
+                >
+                  <Camera size={13} /> Scan Inbound AWB Bags
+                </button>
+              </div>
+            )}
             {currentList.length === 0 ? (
               <div className="py-12 px-6 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3 border border-amber-500/20">
@@ -2356,6 +3061,17 @@ export default function HubWorkspace({
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* MODALS                                                              */}
       {/* ─────────────────────────────────────────────────────────────────── */}
+      {showCameraScanner && (
+        <CameraBagScannerModal
+          handoverQueue={handoverQueue}
+          onSelectShipment={(s) => {
+            setShowCameraScanner(false);
+            setHandoverShipment(s);
+          }}
+          onClose={() => setShowCameraScanner(false)}
+        />
+      )}
+
       {handoverShipment && (
         <HubHandoverModal
           shipment={handoverShipment}

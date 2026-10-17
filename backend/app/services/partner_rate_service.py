@@ -339,7 +339,12 @@ def get_vendor_cost(db: Session, partner: Union[DeliveryPartner, str], country: 
             partner_obj = DeliveryPartner(code=partner.upper(), name=partner.upper(), pricing_mode="RATE_CARD")
         partner = partner_obj
 
-    slab_category = category.upper() if category else ("DOC" if is_document else "PARCEL")
+    if is_document or (category and category.strip().lower() in ("doc", "docs", "document", "documents", "paper", "papers", "letter")):
+        slab_category = "DOC"
+    elif category:
+        slab_category = category.strip().upper()
+    else:
+        slab_category = "PARCEL"
     zone_row = resolve_zone(db, partner.code, country, postal_code, service=service)
     if not zone_row:
         return None

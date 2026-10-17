@@ -10,6 +10,18 @@ export declare function getApiBaseUrl(): string;
 export declare function getSuperadminApiBaseUrl(): string;
 export declare const BASE_URL: string;
 export declare const SUPERADMIN_BASE_URL: string;
+export declare function setTenantId(id: number | string | null): void;
+export declare function getTenantId(): string | null;
+export declare function setTenantSlug(slug: string | null): void;
+export declare function getTenantSlug(): string | null;
+export declare function initApiClient(options?: {
+    tenantId?: number | string;
+    tenantSlug?: string;
+}): void;
+export declare function getToken(): string | null;
+export declare function setToken(token: string | null): void;
+export declare function getRefreshToken(): string | null;
+export declare function setRefreshToken(refreshToken: string | null): void;
 export declare function isDevelopmentEnvironment(): boolean;
 export declare function request<T>(path: string, options?: RequestInit): Promise<T>;
 //# sourceMappingURL=core.d.ts.map

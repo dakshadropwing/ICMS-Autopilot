@@ -18,6 +18,8 @@ const FOOTER_LINKS = {
     { label: 'Services', href: '/services' },
     { label: 'Blog & Guides', href: '/blog' },
     { label: 'FAQ', href: '/faq' },
+    { label: 'Terms & Conditions', href: '/terms' },
+    { label: 'Privacy Policy', href: '/privacy' },
     { label: 'Contact', href: '/contact' },
   ],
   support: [
@@ -114,11 +116,11 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} {companyName}. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/privacy" className="transition-colors hover:text-white">
-              Privacy Policy
-            </Link>
             <Link href="/terms" className="transition-colors hover:text-white">
               Terms &amp; Conditions
+            </Link>
+            <Link href="/privacy" className="transition-colors hover:text-white">
+              Privacy Policy
             </Link>
             <Link href="/contact" className="transition-colors hover:text-white">
               Contact
