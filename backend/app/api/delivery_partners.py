@@ -29,9 +29,8 @@ _IMPORT_CACHE_TTL_SECONDS = 900
 router = APIRouter(prefix="/partners", tags=["delivery-partners"])
 
 _STAFF = ("superadmin", "admin", "finance", "operations")
-# Rate-card master data (partner configs, zones, slabs) is platform-wide —
-# only superadmins may mutate it, since a change affects every tenant.
-_WRITE = ("superadmin",)
+# Rate-card master data (partner configs, zones, slabs) mutations permitted for platform admins
+_WRITE = ("superadmin", "admin")
 
 
 def _check_num(v: Optional[float], name: str, min_val: Optional[float] = 0.0, max_val: Optional[float] = None) -> Optional[float]:
