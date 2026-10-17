@@ -310,6 +310,10 @@ const ROLE_COLORS: Record<string, string> = {
   customer: 'bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-gray-600 dark:text-[var(--text-muted)] border-gray-200 dark:border-white/10',
 };
 
+// Kept in sync with the backend's VALID_ROLES (apps/admin's counterpart to
+// app/api/admin.py) — a role listed here must also be wired into
+// backend/app/core/rbac.py's SYSTEM_ROLES/ROLE_RANK/DEFAULT_ROLE_PERMISSIONS,
+// otherwise accounts created with it silently get zero permissions.
 const STAFF_ROLES = [
   'admin',
   'operations',
@@ -319,7 +323,6 @@ const STAFF_ROLES = [
   'hub_manager',
   'pickup_executive',
   'driver',
-  'vendor',
 ];
 
 const ROLE_DESCRIPTIONS: Record<string, string> = {
@@ -1256,7 +1259,6 @@ function CreateStaffModal({
                 {r === 'pickup_executive' && 'Pickup Executive — (Field pickups and cash collection)'}
                 {r === 'driver' && 'Delivery Rider — (Delivery execution & run sheets)'}
                 {r === 'admin' && 'Tenant Administrator — (Full Organisation Control)'}
-                {r === 'vendor' && 'Vendor / Partner — (Partner portal access)'}
               </option>
             ))}
           </select>
@@ -1654,7 +1656,6 @@ function EditStaffModal({
                 {r === 'pickup_executive' && 'Pickup Executive — (Field pickups and cash collection)'}
                 {r === 'driver' && 'Delivery Rider — (Delivery execution & run sheets)'}
                 {r === 'admin' && 'Tenant Administrator — (Full Organisation Control)'}
-                {r === 'vendor' && 'Vendor / Partner — (Partner portal access)'}
                 {r === 'customer' && 'Customer Account'}
               </option>
             ))}

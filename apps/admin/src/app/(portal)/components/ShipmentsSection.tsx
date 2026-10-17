@@ -69,6 +69,42 @@ export const SHIPMENT_STATUSES = [
   'cancelled',
 ];
 
+// Single source of truth for which KPI bucket each status rolls up into.
+// Every entry in SHIPMENT_STATUSES must appear here exactly once — this is
+// what the "Total Consignments" KPI is cross-checked against at runtime.
+type ShipmentKpiGroup = 'pending' | 'inTransit' | 'delivered' | 'exceptions';
+export const STATUS_KPI_GROUP: Record<string, ShipmentKpiGroup> = {
+  booked: 'pending',
+  confirmed: 'pending',
+  pickup_assigned: 'pending',
+  picked_up: 'pending',
+  received_hub: 'pending',
+  weight_verified: 'pending',
+  awb_generated: 'pending',
+  vendor_allocated: 'pending',
+  dispatched: 'inTransit',
+  in_transit: 'inTransit',
+  customs_cleared: 'inTransit',
+  out_for_delivery: 'inTransit',
+  delivered: 'delivered',
+  ndr: 'exceptions',
+  on_hold: 'exceptions',
+  return_to_origin: 'exceptions',
+  returned: 'exceptions',
+  cancelled: 'exceptions',
+};
+
+if (process.env.NODE_ENV !== 'production') {
+  const missing = SHIPMENT_STATUSES.filter((s) => !STATUS_KPI_GROUP[s]);
+  if (missing.length) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[ShipmentsSection] STATUS_KPI_GROUP is missing ${missing.join(', ')} — these shipments ` +
+      `will count toward Total Consignments but disappear from every other KPI tile.`
+    );
+  }
+}
+
 export const formatStatusLabel = (status: string): string => {
   if (!status) return '';
   const special: Record<string, string> = {
@@ -93,9 +129,9 @@ export const getStatusTone = (status: string): Tone => {
   const s = status?.toLowerCase() || '';
   if (s === 'delivered') return 'brand';
   if (['in_transit', 'dispatched', 'out_for_delivery', 'customs_cleared'].includes(s)) return 'sky';
-  if (['booked', 'confirmed', 'pickup_assigned', 'received_hub', 'weight_verified'].includes(s)) return 'amber';
+  if (['booked', 'confirmed', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified'].includes(s)) return 'amber';
   if (['awb_generated', 'vendor_allocated'].includes(s)) return 'teal';
-  if (['held_customs', 'on_hold', 'ndr'].includes(s)) return 'rose';
+  if (['on_hold', 'ndr'].includes(s)) return 'rose';
   if (['cancelled', 'return_to_origin', 'returned'].includes(s)) return 'red';
   return 'slate';
 };
@@ -525,19 +561,24 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
     }
   }, [fromDate, toDate]);
 
-  // KPI Calculations
+  // KPI Calculations — every shipment is counted into exactly one group via
+  // STATUS_KPI_GROUP, so total always equals the sum of the other four,
+  // including for statuses (e.g. picked_up, awb_generated, vendor_allocated)
+  // that don't have their own dedicated tile.
   const kpis = useMemo(() => {
     const total = shipments.length;
-    const inTransit = shipments.filter(s =>
-      ['in_transit', 'dispatched', 'out_for_delivery', 'customs_cleared'].includes(s.status?.toLowerCase())
-    ).length;
-    const delivered = shipments.filter(s => s.status?.toLowerCase() === 'delivered').length;
-    const pending = shipments.filter(s =>
-      ['booked', 'confirmed', 'pickup_assigned', 'received_hub', 'weight_verified'].includes(s.status?.toLowerCase())
-    ).length;
-    const exceptions = shipments.filter(s =>
-      ['held_customs', 'on_hold', 'ndr', 'return_to_origin', 'returned', 'cancelled'].includes(s.status?.toLowerCase())
-    ).length;
+    let inTransit = 0;
+    let delivered = 0;
+    let pending = 0;
+    let exceptions = 0;
+
+    for (const s of shipments) {
+      const group = STATUS_KPI_GROUP[s.status?.toLowerCase()];
+      if (group === 'inTransit') inTransit++;
+      else if (group === 'delivered') delivered++;
+      else if (group === 'pending') pending++;
+      else if (group === 'exceptions') exceptions++;
+    }
 
     return { total, inTransit, delivered, pending, exceptions };
   }, [shipments]);
@@ -559,11 +600,11 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
         const sStatus = s.status?.toLowerCase();
         const fStatus = statusFilter.toLowerCase();
         if (fStatus === 'in_transit_group') {
-          if (!['in_transit', 'dispatched', 'out_for_delivery', 'customs_cleared'].includes(sStatus)) return false;
+          if (STATUS_KPI_GROUP[sStatus] !== 'inTransit') return false;
         } else if (fStatus === 'pending_group') {
-          if (!['booked', 'confirmed', 'pickup_assigned', 'received_hub', 'weight_verified'].includes(sStatus)) return false;
+          if (STATUS_KPI_GROUP[sStatus] !== 'pending') return false;
         } else if (fStatus === 'exceptions_group') {
-          if (!['held_customs', 'on_hold', 'ndr', 'return_to_origin', 'returned', 'cancelled'].includes(sStatus)) return false;
+          if (STATUS_KPI_GROUP[sStatus] !== 'exceptions') return false;
         } else if (sStatus !== fStatus) {
           return false;
         }

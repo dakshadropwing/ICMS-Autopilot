@@ -63,6 +63,13 @@ import {
   Copy,
 } from 'lucide-react';
 
+// Single source of truth for "this shipment is in a closed, no-further-action
+// lifecycle state" — used to decide whether to show status-advancement
+// controls. Deliberately excludes ndr/on_hold, which are still actionable.
+const TERMINAL_SHIPMENT_STATUSES = ['delivered', 'cancelled', 'return_to_origin', 'returned'];
+const isTerminalShipmentStatus = (status: string | undefined) =>
+  TERMINAL_SHIPMENT_STATUSES.includes(status || '');
+
 interface ShipmentDetailModalProps {
   shipment: AdminShipment | any;
   onClose: () => void;
@@ -2193,7 +2200,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   </div>
 
                   {/* If terminal state */}
-                  {['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) ? (
+                  {isTerminalShipmentStatus(currentShipment?.status || shipment.status) ? (
                     <span className="text-xs font-bold text-gray-400 dark:text-slate-500 italic">
                       Completed terminal lifecycle state — no further transitions available.
                     </span>
@@ -2328,7 +2335,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 )}
 
                 {/* Payment reminder buttons (shown when payment is not yet collected) */}
-                {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) &&
+                {!isTerminalShipmentStatus(currentShipment?.status || shipment.status) &&
                   shipment.payment_status && shipment.payment_status !== 'paid' && (
                   <div className="border-t border-amber-200 pt-3 flex flex-wrap items-center gap-2.5">
                     <span className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
@@ -2608,7 +2615,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               </div>
               
               {/* 3PL Carrier Operations Card — hidden for terminal states */}
-              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl p-4 space-y-3 shadow-xs">
+              {!isTerminalShipmentStatus(currentShipment?.status || shipment.status) && <div className="bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl p-4 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-700 dark:text-indigo-400">
@@ -2717,7 +2724,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 )}
               </div>}
 
-              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && eventMsg && (
+              {!isTerminalShipmentStatus(currentShipment?.status || shipment.status) && eventMsg && (
                 <div className={`p-3.5 rounded-xl text-xs font-bold ${
                   eventMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-200' : 'bg-red-50 dark:bg-red-500/15 text-red-800 border border-red-200'
                 }`}>
@@ -2726,7 +2733,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               )}
 
               {/* Add Tracking Form */}
-              {!['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) && showAddEvent && (
+              {!isTerminalShipmentStatus(currentShipment?.status || shipment.status) && showAddEvent && (
                 <form onSubmit={handleCreateEvent} className="bg-[var(--bg-card)] border-2 border-[var(--brand-primary)]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
                   <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">New Milestone Entry</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
