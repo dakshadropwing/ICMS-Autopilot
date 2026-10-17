@@ -127,6 +127,34 @@ export const shipmentsApi = {
             }
         }
     },
+    /** Bulk import shipments via CSV file. */
+    bulkImport: (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return request('/api/shipments/bulk-import', {
+            method: 'POST',
+            body: formData,
+        });
+    },
+    /** URL to download the bulk import CSV template. */
+    getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-template`,
+    /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+    batchLabels: async (shipmentIds) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+        const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ shipment_ids: shipmentIds }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({ detail: 'Failed to generate batch labels' }));
+            throw new Error(err.detail || 'Failed to generate batch labels');
+        }
+        return res.blob();
+    },
 };
 export const trackingApi = {
     get: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),

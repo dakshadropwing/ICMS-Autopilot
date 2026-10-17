@@ -1873,7 +1873,7 @@ export default function SettingsSection() {
                             type="button"
                             onClick={handleTestSmtp}
                             disabled={smtpTesting}
-                            variant="secondary"
+                            variant="outline"
                             className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 shrink-0"
                           >
                             {smtpTesting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
@@ -2198,7 +2198,7 @@ export default function SettingsSection() {
                             type="button"
                             onClick={handleTestRazorpay}
                             disabled={rzpTesting}
-                            variant="secondary"
+                            variant="outline"
                             className="btn-compact h-9 px-4 text-xs font-bold gap-1.5 shrink-0"
                           >
                             {rzpTesting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}

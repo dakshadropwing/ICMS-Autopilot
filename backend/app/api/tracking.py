@@ -132,8 +132,10 @@ def track_shipment(
     """
     from app.core.deps import resolve_tenant_from_request
     tenant_id = resolve_tenant_from_request(request, db)
-    if tenant_id is None and not settings.is_production:
-        tenant_id = settings.DEFAULT_TENANT_ID
+    if tenant_id is None:
+        host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+        if host in ("localhost", "127.0.0.1", "testclient", "testserver", "") and not settings.is_production:
+            tenant_id = settings.DEFAULT_TENANT_ID
 
     if tenant_id is None:
         # Unknown or invalid domain

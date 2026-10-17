@@ -50,6 +50,12 @@ export declare const shipmentsApi: {
     clone: (shipmentId: number) => Promise<ShipmentOut>;
     /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
     generateAeroBill: (shipmentId: number) => Promise<AeroBillData>;
+    /** Bulk import shipments via CSV file. */
+    bulkImport: (file: File) => Promise<BulkImportSummary>;
+    /** URL to download the bulk import CSV template. */
+    getBulkTemplateUrl: () => string;
+    /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+    batchLabels: (shipmentIds: number[]) => Promise<Blob>;
 };
 export interface AeroBillData {
     id?: number;

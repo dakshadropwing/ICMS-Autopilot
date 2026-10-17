@@ -92,7 +92,7 @@ export default function SubscriptionSection() {
             <ShieldAlert size={20} />
             <p className="text-xs font-bold">{error || 'Unable to load subscription data.'}</p>
           </div>
-          <Button variant="secondary" size="sm" onClick={loadSubscription}>
+          <Button variant="outline" onClick={loadSubscription}>
             Retry
           </Button>
         </div>
@@ -124,7 +124,7 @@ export default function SubscriptionSection() {
               <p className="text-[11px] opacity-80">Your subscription ended. Please renew to keep bookings and manifest generation active.</p>
             </div>
           </div>
-          <Button size="sm" onClick={() => setModalOpen(true)} className="bg-rose-600 hover:bg-rose-700 text-white font-bold shrink-0">
+          <Button onClick={() => setModalOpen(true)} className="bg-rose-600 hover:bg-rose-700 text-white font-bold shrink-0">
             Renew License
           </Button>
         </div>
@@ -139,7 +139,7 @@ export default function SubscriptionSection() {
               <p className="text-[11px] opacity-80">Plan expiration date: {data.subscription_ends_at?.split('T')[0]}. Contact our sales desk for seamless renewal.</p>
             </div>
           </div>
-          <Button size="sm" onClick={() => setModalOpen(true)} className="bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0">
+          <Button onClick={() => setModalOpen(true)} className="bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0">
             Extend License
           </Button>
         </div>
@@ -434,8 +434,7 @@ export default function SubscriptionSection() {
                 <div className="pt-2 flex justify-end gap-2.5 border-t border-[var(--border-subtle)]">
                   <Button
                     type="button"
-                    variant="secondary"
-                    size="sm"
+                    variant="outline"
                     onClick={() => setModalOpen(false)}
                     disabled={submitting}
                   >
@@ -443,7 +442,6 @@ export default function SubscriptionSection() {
                   </Button>
                   <Button
                     type="submit"
-                    size="sm"
                     disabled={submitting}
                     className="bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold gap-2"
                   >

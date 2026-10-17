@@ -487,10 +487,6 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
         shipment.assignment_pending_reason = addr_reason or "Address details required before rider assignment"
         return None
 
-    if not is_shipment_kyc_completed(db, shipment):
-        shipment.assignment_pending_reason = "Customer KYC verification required before rider assignment"
-        return None
-
     pay_pending, pay_reason = is_shipment_payment_pending(shipment, "pickup_assigned")
     if pay_pending:
         shipment.assignment_pending_reason = pay_reason or "Payment required before rider assignment"

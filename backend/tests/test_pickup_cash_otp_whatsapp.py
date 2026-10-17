@@ -91,6 +91,8 @@ def _create_test_shipment(client, customer, rider, payment_mode="prepaid_online"
         s.assigned_rider_id = rider["user_id"]
         s.status = "pickup_assigned"
         s.total_price = total_price
+        if payment_mode == "prepaid_online":
+            s.payment_status = "paid"
 
         existing_kyc = db.query(KYCDocument).filter(
             KYCDocument.user_id == customer["user_id"],

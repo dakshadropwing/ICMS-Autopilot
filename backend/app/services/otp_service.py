@@ -215,11 +215,20 @@ def _find_user_by_phone(db: Session, normalized: str) -> Optional[User]:
         u = db.query(User).filter(User.phone == candidate).first()
         if u:
             return u
-    from sqlalchemy import func
-    clean_digits = re.sub(r"\D", "", normalized)
-    return db.query(User).filter(
-        func.regexp_replace(User.phone, r"\D", "", "g").ilike(f"%{clean_digits}")
-    ).first()
+    bind = db.get_bind()
+    if bind and bind.dialect.name == "postgresql":
+        from sqlalchemy import func
+        clean_digits = re.sub(r"\D", "", normalized)
+        return db.query(User).filter(
+            func.regexp_replace(User.phone, r"\D", "", "g").ilike(f"%{clean_digits}")
+        ).first()
+    else:
+        clean_digits = re.sub(r"\D", "", normalized)
+        users = db.query(User).filter(User.phone.isnot(None)).all()
+        for u in users:
+            if u.phone and re.sub(r"\D", "", u.phone).endswith(clean_digits[-10:]):
+                return u
+        return None
 
 
 def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:

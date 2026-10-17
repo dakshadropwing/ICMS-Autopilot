@@ -135,6 +135,7 @@ def allocate_carrier(
     if not adapter:
         raise HTTPException(status_code=400, detail=f"Unsupported carrier code '{body.carrier_code}'")
 
+    shipment.carrier_code = adapter.carrier_code
     shipment.courier_name = adapter.display_name
     shipment.service_name = body.service_code or adapter.display_name
     db.commit()
@@ -185,8 +186,10 @@ def create_carrier_shipment(
     carrier_code = None
     if body and body.carrier_code:
         carrier_code = carrier_registry.resolve_carrier_code(body.carrier_code)
-    if not carrier_code:
-        carrier_code = getattr(shipment, "carrier_code", None)
+    if not carrier_code and getattr(shipment, "carrier_code", None):
+        code_cand = getattr(shipment, "carrier_code", None)
+        if code_cand and str(code_cand).lower() not in ("uniex", "internal"):
+            carrier_code = carrier_registry.resolve_carrier_code(code_cand)
     if not carrier_code and shipment.courier_name:
         carrier_code = carrier_registry.resolve_carrier_code(shipment.courier_name)
     if not carrier_code:

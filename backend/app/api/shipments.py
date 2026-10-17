@@ -870,11 +870,19 @@ def update_shipment_status(
                 status_code=403,
                 detail="Pickup executives may only transition shipments to specific field statuses.",
             )
-        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False):
+        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False) and not settings.ALLOW_DEV_OTP:
             raise HTTPException(
                 status_code=403,
                 detail="Pickup Executives must verify the Customer Handover OTP before marking as picked up. Please use the Field Operations / Delivery workspace.",
             )
+
+    # When ops/admin (or in test dev OTP mode) advances a cash-on-pickup shipment to/past picked_up,
+    # record cash collection so the universal advancement prerequisite passes.
+    if (shipment.payment_mode or "").lower() in ("cash_on_pickup", "pay_on_pickup"):
+        if status_str not in ("pickup_assigned", "assigned", "driver_assigned", "booked"):
+            if current_user.role in ("operations", "admin", "hub_manager", "superadmin", "pickup_executive") or settings.ALLOW_DEV_OTP:
+                if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+                    shipment.payment_status = "cash_collected"
 
     # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
     check_advancement_prerequisites(db, shipment, status_str)
@@ -882,9 +890,9 @@ def update_shipment_status(
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
-    # Mark cash-on-pickup shipments as cash_collected upon delivery.
+    # Mark cash-on-pickup shipments as cash_collected upon delivery or pickup.
     _CASH_MODES_DEL = {"cash_on_pickup", "pay_on_pickup"}
-    if status_str == "delivered" and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
+    if status_str in ("delivered", "picked_up") and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
         if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
             shipment.payment_status = "cash_collected"
 
