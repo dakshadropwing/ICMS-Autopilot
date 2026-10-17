@@ -46,6 +46,8 @@ interface Shipment {
   total_price: number | null;
   currency: string;
   payment_mode?: string | null;
+  sender_address?: string | null;
+  sender_address_pending?: boolean;
   created_at: string;
 }
 
@@ -830,7 +832,12 @@ function ExecutiveFullPageView({
   // Track modal state
   const [trackingShipment, setTrackingShipment] = useState<Shipment | null>(null);
 
-  const unassigned = shipments.filter(s => !s.assigned_rider_id && ['booked', 'pending', 'confirmed'].includes(s.status));
+  const unassigned = shipments.filter(s => 
+    !s.assigned_rider_id && 
+    ['booked', 'pending', 'confirmed'].includes(s.status) &&
+    !s.sender_address_pending &&
+    Boolean(s.sender_address && s.sender_address.trim().length >= 5)
+  );
   const myShipments = useMemo(() => shipments.filter(s => s.assigned_rider_id === pe.id), [shipments, pe.id]);
   
   const active = useMemo(() => myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status)), [myShipments]);

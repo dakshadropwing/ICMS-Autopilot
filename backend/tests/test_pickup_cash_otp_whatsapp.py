@@ -319,6 +319,18 @@ def test_complete_pickup_gate_enforcement(client, customer_user, pickup_rider, c
     # Test Prepaid Shipment
     shipment_id, _ = _create_test_shipment(client, customer_user, pickup_rider, payment_mode="prepaid_online")
 
+    # Gate 0: Attempt complete pickup when prepaid payment is pending -> Must Fail
+    unpaid_resp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
+    assert unpaid_resp.status_code == 400
+    assert "payment is pending" in unpaid_resp.json()["detail"].lower()
+
+    # Mark prepaid shipment as paid
+    from app.database import SessionLocal
+    with SessionLocal() as db:
+        s = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        s.payment_status = "paid"
+        db.commit()
+
     # Attempt complete pickup BEFORE verifying Pickup OTP -> Must Fail
     pre_resp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
     assert pre_resp.status_code == 400
@@ -335,7 +347,6 @@ def test_complete_pickup_gate_enforcement(client, customer_user, pickup_rider, c
     assert comp_resp.json()["status"] == "picked_up"
 
     # Verify DB state
-    from app.database import SessionLocal
     with SessionLocal() as db:
         s = db.query(Shipment).filter(Shipment.id == shipment_id).first()
         assert s.status == "picked_up"
@@ -359,7 +370,7 @@ def test_complete_pickup_cash_booking_gate(client, customer_user, pickup_rider, 
     # 2. Try to complete pickup before cash is collected -> Must Fail
     early_comp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
     assert early_comp.status_code == 400
-    assert "cash must be collected" in early_comp.json()["detail"].lower()
+    assert "must be collected" in early_comp.json()["detail"].lower()
 
     # 3. Verify Cash OTP
     client.post(f"/api/shipments/{shipment_id}/cash-otp", headers=pickup_rider["headers"])

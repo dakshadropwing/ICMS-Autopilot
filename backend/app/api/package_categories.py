@@ -1,8 +1,9 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role, get_tenant_id, get_current_user_optional
+from app.core.config import settings
+from app.core.deps import get_db, require_role, get_tenant_id, get_current_user_optional, resolve_tenant_from_request
 from app.models.package_category import PackageCategory
 from app.schemas.package_category import PackageCategoryCreate, PackageCategoryUpdate, PackageCategoryOut
 from app.api.admin import ADMIN_ROLES
@@ -11,20 +12,26 @@ router = APIRouter(prefix="/package-categories", tags=["package_categories"])
 
 @router.get("", response_model=List[PackageCategoryOut])
 def list_categories(
+    request: Request,
     active_only: bool = False,
     db: Session = Depends(get_db),
-    tenant_id: int = Depends(get_tenant_id)
+    current_user = Depends(get_current_user_optional),
 ):
-    """List all package categories for the current tenant. 
-    Publicly accessible to logged-in users (like customers) or guests if we bypass tenant properly,
-    but we will rely on get_tenant_id which uses request domain.
+    """List all package categories for the current tenant.
+    Publicly accessible to logged-in users (like customers) or guests via tenant domain resolution.
     """
+    tenant_id = None
+    if current_user and getattr(current_user, "tenant_id", None):
+        tenant_id = current_user.tenant_id
+    else:
+        tenant_id = resolve_tenant_from_request(request, db) or settings.DEFAULT_TENANT_ID
+
     q = db.query(PackageCategory).filter(
         (PackageCategory.tenant_id == tenant_id) | (PackageCategory.tenant_id.is_(None))
     )
     if active_only:
         q = q.filter(PackageCategory.is_active.is_(True))
-    
+
     return q.order_by(PackageCategory.label.asc()).all()
 
 @router.post("", response_model=PackageCategoryOut, status_code=status.HTTP_201_CREATED)

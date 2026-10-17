@@ -2767,7 +2767,11 @@ function BookContent() {
                                   type="button"
                                   onClick={() => {
                                     setShipmentType(opt.type);
-                                    if (opt.type === 'document') setCategory('Document & Parcels');
+                                    if (opt.type === 'document') {
+                                      setCategory('Document & Parcels');
+                                    } else if (category === 'Document & Parcels') {
+                                      setCategory(categories.find(c => c.code !== 'Document & Parcels')?.code || 'Apparel & Textiles');
+                                    }
                                   }}
                                   className={`flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl border-2 text-center transition-all ${
                                     isSelected
