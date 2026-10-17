@@ -248,6 +248,20 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
 
     logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, resolved_tenant_id)
 
+    if not settings.is_production or getattr(settings, "ALLOW_DEV_OTP", False):
+        user.is_verified = True
+        db.commit()
+        token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
+        return TokenResponse(
+            access_token=token,
+            refresh_token=refresh_service.issue(db, user),
+            user_id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            mfa_required=False,
+        )
+
     from app.services.otp_service import generate_login_otp
     dev_code = generate_login_otp(user.email, db)
     mfa_token = create_access_token(
@@ -392,14 +406,14 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             mfa_token=mfa_token,
         )
 
-    # Email OTP 2FA is bypassed for admin and super admin panel staff.
-    # It is enforced for customer portal accounts logging in with email/password.
-    if user.role == "customer":
+    # Email OTP 2FA is bypassed for admin and super admin panel staff,
+    # and bypassed in development / when ALLOW_DEV_OTP is enabled.
+    if user.role == "customer" and (settings.is_production and not getattr(settings, "ALLOW_DEV_OTP", False)):
         from app.services.otp_service import generate_login_otp
         dev_code = generate_login_otp(user.email, db)
         mfa_token = create_access_token(
             {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
-            expires_delta=timedelta(minutes=10),
+            expires_delta=timedelta(minutes=30),
         )
         return TokenResponse(
             access_token=None,
