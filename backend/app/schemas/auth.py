@@ -25,6 +25,7 @@ class TokenResponse(BaseModel):
     role: str
     mfa_required: bool = False
     mfa_token: Optional[str] = None
+    mfa_method: Optional[str] = None
     dev_otp: Optional[str] = None
 
 
@@ -44,6 +45,7 @@ class OTPSendRequest(BaseModel):
 
 class OTPSendResponse(BaseModel):
     message: str
+    dev_otp: Optional[str] = None
 
 
 class OTPVerifyRequest(BaseModel):

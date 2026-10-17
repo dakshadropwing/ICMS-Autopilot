@@ -118,9 +118,12 @@ class HubHandoverIn(BaseModel):
     booking_number: Optional[str] = None
     verified_scale_weight: float
     handover_photo_url: Optional[str] = None
+    package_photo_url: Optional[str] = None
     seal_number: Optional[str] = None
     hub_notes: Optional[str] = None
     verify_pickup_photos: Optional[bool] = True
+    discrepancy_action: Optional[str] = None
+    discrepancy_reason: Optional[str] = None
 
 
 class HubDispatchIn(BaseModel):

@@ -644,6 +644,7 @@ def unassign_shipment_from_hub(
 
 
 @router.post("/{hub_id}/handover", response_model=ShipmentAdminOut)
+@router.post("/{hub_id}/inward", response_model=ShipmentAdminOut)
 def record_hub_handover(
     hub_id: int,
     body: HubHandoverIn,
@@ -667,30 +668,47 @@ def record_hub_handover(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
+    target_status = "weight_verified" if (body.verified_scale_weight and body.verified_scale_weight > 0) else "received_hub"
     from app.services.shipment_service import validate_status_transition
-    validate_status_transition(shipment.status, "received_hub")
+    validate_status_transition(shipment.status, target_status)
     # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
-    check_advancement_prerequisites(db, shipment, "received_hub")
+    check_advancement_prerequisites(db, shipment, target_status)
 
     now = datetime.datetime.utcnow()
-    shipment.status = "received_hub"
+    shipment.status = target_status
     shipment.hub_id = hub.id
 
     if body.verified_scale_weight and body.verified_scale_weight > 0:
+        booked_w = float(shipment.chargeable_weight or shipment.actual_weight or 1.0)
+        divergence_pct = round(abs(body.verified_scale_weight - booked_w) / booked_w * 100.0, 2)
         shipment.verified_scale_weight = body.verified_scale_weight
         shipment.actual_weight = body.verified_scale_weight
-        booked_w = shipment.chargeable_weight or shipment.actual_weight or 1.0
-        shipment.weight_mismatch_pct = round(abs(body.verified_scale_weight - booked_w) / booked_w * 100.0, 2)
+        shipment.weight_mismatch_pct = divergence_pct
 
-    if body.handover_photo_url:
-        shipment.handover_photo_url = body.handover_photo_url
-        if not shipment.package_photo_url:
-            shipment.package_photo_url = body.handover_photo_url
+        if body.verified_scale_weight > booked_w * 1.10:
+            from app.models.cash import Exception_
+            detail_msg = f"Inward scale weight ({body.verified_scale_weight:.2f} kg) exceeds booked weight ({booked_w:.2f} kg) by {divergence_pct}%."
+            if body.discrepancy_action:
+                detail_msg += f" Action: {body.discrepancy_action}. Reason: {body.discrepancy_reason or 'Ops confirmed'}"
+            db.add(Exception_(
+                exception_type="weight_mismatch",
+                severity="medium",
+                shipment_id=shipment.id,
+                title=f"Weight Mismatch on {shipment.booking_number}",
+                detail=detail_msg,
+            ))
 
-    if body.hub_notes or body.seal_number:
+    photo_url = body.package_photo_url or body.handover_photo_url
+    if photo_url:
+        shipment.handover_photo_url = photo_url
+        shipment.package_photo_url = photo_url
+
+    if body.hub_notes or body.seal_number or body.discrepancy_action:
         note_str = f"[Hub Handover at {hub.name}] "
         if body.seal_number:
             note_str += f"Seal #{body.seal_number}. "
+        if body.discrepancy_action:
+            note_str += f"Discrepancy: {body.discrepancy_action}. "
         if body.hub_notes:
             note_str += f"{body.hub_notes}. "
         shipment.pickup_notes = f"{shipment.pickup_notes + ' · ' if shipment.pickup_notes else ''}{note_str.strip()}"
@@ -707,13 +725,16 @@ def record_hub_handover(
 
     db.add(TrackingEvent(
         shipment_id=shipment.id,
-        status="received_hub",
-        title=f"Received & Verified at {hub.name}",
+        status=target_status,
+        title=f"Weight Verified & Inwarded at {hub.name}" if target_status == "weight_verified" else f"Received at {hub.name}",
         location=f"{hub.name} ({hub.city or 'Hub'})",
         source="Hub Operations",
         description=" ".join(desc_parts),
         timestamp=now,
     ))
+
+    from app.services.release_service import evaluate_release_gate
+    evaluate_release_gate(db, shipment)
 
     db.commit()
     db.refresh(shipment)

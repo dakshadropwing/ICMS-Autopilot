@@ -1303,9 +1303,9 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
 
 VALID_TRANSITIONS = {
     "payment_pending": {"booked", "confirmed", "cancelled"},
-    "booked": {"pickup_assigned", "picked_up", "cancelled"},
-    "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
-    "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
+    "booked": {"pickup_assigned", "picked_up", "received_hub", "weight_verified", "cancelled"},
+    "pending": {"pickup_assigned", "picked_up", "received_hub", "weight_verified", "cancelled", "booked", "confirmed"},
+    "confirmed": {"pickup_assigned", "picked_up", "received_hub", "weight_verified", "cancelled"},
     "pickup_assigned": {"picked_up", "pickup_assigned", "received_hub", "weight_verified", "ndr", "on_hold", "cancelled"},
     "picked_up": {"received_hub", "weight_verified", "on_hold", "ndr", "cancelled"},
     "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},

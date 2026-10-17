@@ -1,6 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { setTenantId, setTenantSlug } from '@uniex/api-client';
+import { setStoredTenantId } from '@uniex/auth';
 
 interface TenantBranding {
   logo_url: string | null;
@@ -40,12 +42,34 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
   useEffect(() => {
     const fetchConfig = async () => {
       try {
+        const host = typeof window !== 'undefined' ? window.location.host : '';
+        const domain = host ? host.split(':')[0] : '';
+        const parts = domain ? domain.split('.') : [];
+        let subdomain = '';
+        if (parts.length >= 2 && !['www', 'api', 'admin', 'localhost', '127.0.0.1'].includes(parts[0])) {
+          subdomain = parts[0];
+        }
+
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (subdomain) {
+          headers['x-tenant-slug'] = subdomain;
+          setTenantSlug(subdomain);
+        }
+
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/public/tenant/config`);
+        const query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+        const res = await fetch(`${apiUrl}/api/public/tenant/config${query}`, { headers });
 
         if (res.ok) {
           const data = await res.json();
           setConfig(data);
+          if (data.tenant_id) {
+            setTenantId(data.tenant_id);
+            setStoredTenantId(data.tenant_id);
+          }
+          if (data.slug || subdomain) {
+            setTenantSlug(data.slug || subdomain);
+          }
 
           // Apply dynamic branding variables to the document
           if (data.branding?.primary_color) {

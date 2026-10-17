@@ -77,10 +77,24 @@ function AdminLoginContent() {
   const searchParams = useSearchParams();
 
   // ── Login state ──────────────────────────────────────────────────────────
+  const [loginMethod, setLoginMethod] = useState<'email' | 'phone'>('email');
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+
+  // Phone OTP state for staff/admin
+  const [phone, setPhone] = useState('');
+  const [phoneOtp, setPhoneOtp] = useState('');
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneDevOtp, setPhoneDevOtp] = useState('');
+  const [phoneCooldown, setPhoneCooldown] = useState(0);
+
+  useEffect(() => {
+    if (phoneCooldown <= 0) return;
+    const timer = setTimeout(() => setPhoneCooldown(c => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [phoneCooldown]);
 
   useEffect(() => {
     const err = searchParams?.get('error');
@@ -92,6 +106,8 @@ function AdminLoginContent() {
   // ── OTP step state ───────────────────────────────────────────────────────
   const [mfaToken, setMfaToken] = useState('');
   const [mfaEmail, setMfaEmail] = useState('');
+  const [mfaDevOtp, setMfaDevOtp] = useState('');
+  const [mfaMethod, setMfaMethod] = useState<'totp' | 'email_otp'>('email_otp');
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState('');
   const [otpLoading, setOtpLoading] = useState(false);
@@ -132,8 +148,6 @@ function AdminLoginContent() {
     setLoading(true);
     try {
       await login(form);
-      // login() only resolves without throwing when the user is fully authenticated
-      // (customers — not expected on this portal, but handle gracefully).
       const profile = await authApi.me();
       const dest = landingPathFor(profile.role);
       if (dest) {
@@ -142,14 +156,18 @@ function AdminLoginContent() {
         setError('This portal is restricted to authorised staff. Contact your administrator.');
       }
     } catch (err: unknown) {
-      const e = err as { mfa_required?: boolean; mfa_token?: string; user_email?: string };
+      const e = err as { mfa_required?: boolean; mfa_token?: string; mfa_method?: string; user_email?: string; dev_otp?: string };
       if (e?.mfa_required && e?.mfa_token) {
         setMfaToken(e.mfa_token);
         setMfaEmail(e.user_email ?? form.email);
+        setMfaDevOtp(e.dev_otp || '');
+        setMfaMethod(e.mfa_method === 'totp' ? 'totp' : 'email_otp');
         setOtpCode('');
         setOtpError('');
         setStep('otp');
-        startOtpCooldown();
+        if (e.mfa_method !== 'totp') {
+          startOtpCooldown();
+        }
       } else {
         setError(err instanceof Error ? err.message : 'Invalid email or password.');
       }
@@ -158,14 +176,70 @@ function AdminLoginContent() {
     }
   }, [form, login, router, startOtpCooldown]);
 
+  const handlePhoneSendOtp = useCallback(async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!phone || phone.trim().length < 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const res = await authApi.phoneOtpSend(phone.trim());
+      setPhoneOtpSent(true);
+      setPhoneCooldown(60);
+      if (res.dev_otp) setPhoneDevOtp(res.dev_otp);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not send verification code.');
+    } finally {
+      setLoading(false);
+    }
+  }, [phone]);
+
+  const handlePhoneVerifyOtp = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!phoneOtp || phoneOtp.trim().length < 6) {
+      setError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const res = await authApi.phoneOtpVerify(phone.trim(), phoneOtp.trim());
+      if (res.access_token) {
+        await applyToken(res.access_token, res.refresh_token || undefined);
+        const profile = await authApi.me();
+        const dest = landingPathFor(profile.role);
+        if (dest) {
+          router.push(dest);
+        } else {
+          setError('This portal is restricted to authorised staff. Contact your administrator.');
+        }
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid or expired OTP code.');
+    } finally {
+      setLoading(false);
+    }
+  }, [phone, phoneOtp, applyToken, router]);
+
   const handleOtpSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setOtpError('');
     setOtpLoading(true);
     try {
-      const res = await authApi.loginOtpComplete(mfaToken, otpCode.trim());
+      const isTotp = mfaMethod === 'totp';
+      const cleanCode = otpCode.trim();
+      const res = isTotp
+        ? await authApi.mfaCompleteLogin(
+            mfaToken,
+            cleanCode.replace(/\s+/g, ''),
+            cleanCode.includes('-') || cleanCode.length > 6 ? cleanCode : undefined
+          )
+        : await authApi.loginOtpComplete(mfaToken, cleanCode);
+
       if (res.access_token) {
-        await applyToken(res.access_token);
+        await applyToken(res.access_token, res.refresh_token || undefined);
         const profile = await authApi.me();
         const dest = landingPathFor(profile.role);
         if (dest) {
@@ -175,16 +249,17 @@ function AdminLoginContent() {
         }
       }
     } catch (err: unknown) {
-      setOtpError(err instanceof Error ? err.message : 'Invalid OTP. Please try again.');
+      setOtpError(err instanceof Error ? err.message : 'Invalid verification code. Please try again.');
     } finally {
       setOtpLoading(false);
     }
-  }, [mfaToken, otpCode, applyToken, router]);
+  }, [mfaToken, otpCode, mfaMethod, applyToken, router]);
 
   const handleOtpResend = useCallback(async () => {
     if (otpResendCooldown > 0) return;
     try {
-      await authApi.loginOtpResend(mfaToken);
+      const res = await authApi.loginOtpResend(mfaToken);
+      if (res.dev_otp) setMfaDevOtp(res.dev_otp);
       setOtpError('');
       startOtpCooldown();
     } catch (err: unknown) {
@@ -329,9 +404,39 @@ function AdminLoginContent() {
               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>
                 Sign in to your account
               </h2>
-              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '2rem' }}>
-                Enter your admin credentials to continue.
+              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.5rem' }}>
+                Enter your admin credentials or mobile number to continue.
               </p>
+
+              {/* Login Method Switcher */}
+              <div style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '0.75rem', marginBottom: '1.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => { setLoginMethod('email'); setError(''); }}
+                  style={{
+                    flex: 1, padding: '0.5rem', fontSize: '0.8125rem', fontWeight: 600, borderRadius: '0.5rem',
+                    border: 'none', cursor: 'pointer', transition: 'all 150ms',
+                    background: loginMethod === 'email' ? '#ffffff' : 'transparent',
+                    color: loginMethod === 'email' ? '#0f172a' : '#64748b',
+                    boxShadow: loginMethod === 'email' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                  }}
+                >
+                  Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setLoginMethod('phone'); setError(''); }}
+                  style={{
+                    flex: 1, padding: '0.5rem', fontSize: '0.8125rem', fontWeight: 600, borderRadius: '0.5rem',
+                    border: 'none', cursor: 'pointer', transition: 'all 150ms',
+                    background: loginMethod === 'phone' ? '#ffffff' : 'transparent',
+                    color: loginMethod === 'phone' ? '#0f172a' : '#64748b',
+                    boxShadow: loginMethod === 'phone' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                  }}
+                >
+                  Mobile OTP
+                </button>
+              </div>
 
               {error && (
                 <div style={{
@@ -349,66 +454,179 @@ function AdminLoginContent() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit}>
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={labelStyle}>Email address</label>
-                  <input
-                    type="email" required autoFocus
-                    value={form.email}
-                    onChange={e => setForm({ ...form, email: e.target.value })}
-                    placeholder="admin@company.com"
-                    style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
-                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
-                  />
-                </div>
-
-                <div style={{ marginBottom: '0.5rem' }}>
-                  <label style={labelStyle}>Password</label>
-                  <div style={{ position: 'relative' }}>
+              {loginMethod === 'email' && (
+                <form onSubmit={handleSubmit}>
+                  <div style={{ marginBottom: '1rem' }}>
+                    <label style={labelStyle}>Email address</label>
                     <input
-                      type={showPw ? 'text' : 'password'} required
-                      value={form.password}
-                      onChange={e => setForm({ ...form, password: e.target.value })}
-                      placeholder="Enter password"
-                      style={{ ...inputStyle, paddingRight: '2.5rem' }}
+                      type="email" required autoFocus
+                      value={form.email}
+                      onChange={e => setForm({ ...form, email: e.target.value })}
+                      placeholder="admin@company.com"
+                      style={inputStyle}
                       onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                       onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                     />
-                    <button type="button" onClick={() => setShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        {showPw
-                          ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
-                          : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
-                        }
-                      </svg>
+                  </div>
+
+                  <div style={{ marginBottom: '0.5rem' }}>
+                    <label style={labelStyle}>Password</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPw ? 'text' : 'password'} required
+                        value={form.password}
+                        onChange={e => setForm({ ...form, password: e.target.value })}
+                        placeholder="Enter password"
+                        style={{ ...inputStyle, paddingRight: '2.5rem' }}
+                        onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
+                        onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                      />
+                      <button type="button" onClick={() => setShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          {showPw
+                            ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
+                            : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
+                          }
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Forgot password link */}
+                  <div style={{ textAlign: 'right', marginBottom: '1.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => { setStep('forgot'); setFpEmail(form.email); setFpError(''); setFpMessage(''); }}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: 'var(--brand-hover)', fontWeight: 500 }}
+                    >
+                      Forgot password?
                     </button>
                   </div>
-                </div>
 
-                {/* Forgot password link */}
-                <div style={{ textAlign: 'right', marginBottom: '1.5rem' }}>
                   <button
-                    type="button"
-                    onClick={() => { setStep('forgot'); setFpEmail(form.email); setFpError(''); setFpMessage(''); }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: 'var(--brand-hover)', fontWeight: 500 }}
+                    type="submit" disabled={loading}
+                    style={{ width: '100%', background: loading ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
+                    onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#14501C'; }}
+                    onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = 'var(--brand-hover)'; }}
                   >
-                    Forgot password?
+                    {loading ? 'Signing in...' : 'Sign in'}
                   </button>
-                </div>
+                </form>
+              )}
 
-                <button
-                  type="submit" disabled={loading}
-                  style={{ width: '100%', background: loading ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
-                  onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#14501C'; }}
-                  onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = 'var(--brand-hover)'; }}
-                >
-                  {loading
-                    ? 'Signing in...'
-                    : 'Sign in'
-                  }
-                </button>
-              </form>
+              {loginMethod === 'phone' && (
+                <div>
+                  {!phoneOtpSent ? (
+                    <form onSubmit={handlePhoneSendOtp}>
+                      <div style={{ marginBottom: '1.25rem' }}>
+                        <label style={labelStyle}>Staff Mobile Number</label>
+                        <div style={{ position: 'relative' }}>
+                          <span style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.875rem', color: '#64748b', fontWeight: 500 }}>
+                            +91
+                          </span>
+                          <input
+                            type="tel"
+                            required
+                            autoFocus
+                            maxLength={10}
+                            value={phone}
+                            onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
+                            placeholder="9876543210"
+                            style={{ ...inputStyle, paddingLeft: '3.25rem' }}
+                            onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
+                            onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                          />
+                        </div>
+                        <p style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.375rem' }}>
+                          We will send a 6-digit OTP to your registered phone.
+                        </p>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading || phone.length < 10}
+                        style={{ width: '100%', background: (loading || phone.length < 10) ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: (loading || phone.length < 10) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
+                      >
+                        {loading ? 'Sending code…' : 'Send verification code'}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handlePhoneVerifyOtp}>
+                      {phoneDevOtp && (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setPhoneOtp(phoneDevOtp)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') setPhoneOtp(phoneDevOtp); }}
+                          style={{
+                            background: '#fef3c7',
+                            border: '1px solid #fde68a',
+                            borderRadius: '0.5rem',
+                            padding: '0.625rem 0.875rem',
+                            fontSize: '0.8125rem',
+                            color: '#92400e',
+                            marginBottom: '1rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <span style={{ background: '#d97706', color: '#fff', fontSize: '0.625rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px' }}>DEV OTP</span>
+                            <span>Code: <strong style={{ fontFamily: 'monospace', letterSpacing: '0.1em' }}>{phoneDevOtp}</strong></span>
+                          </div>
+                          <span style={{ fontSize: '0.75rem', textDecoration: 'underline', fontWeight: 600 }}>Click to autofill</span>
+                        </div>
+                      )}
+
+                      <div style={{ marginBottom: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.375rem' }}>
+                          <label style={{ ...labelStyle, marginBottom: 0 }}>6-Digit OTP</label>
+                          <button
+                            type="button"
+                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); setPhoneDevOtp(''); }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.75rem', color: 'var(--brand-hover)', fontWeight: 600 }}
+                          >
+                            Change number
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          required
+                          autoFocus
+                          value={phoneOtp}
+                          onChange={e => setPhoneOtp(e.target.value.replace(/\D/g, ''))}
+                          placeholder="123456"
+                          style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.3em', fontSize: '1.25rem', textAlign: 'center' }}
+                          onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
+                          onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                        />
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.375rem' }}>
+                          <button
+                            type="button"
+                            onClick={handlePhoneSendOtp}
+                            disabled={phoneCooldown > 0}
+                            style={{ background: 'none', border: 'none', cursor: phoneCooldown > 0 ? 'default' : 'pointer', fontSize: '0.75rem', color: phoneCooldown > 0 ? '#9ca3af' : 'var(--brand-hover)', fontWeight: 500 }}
+                          >
+                            {phoneCooldown > 0 ? `Resend in ${phoneCooldown}s` : 'Resend code'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading || phoneOtp.length < 6}
+                        style={{ width: '100%', background: (loading || phoneOtp.length < 6) ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: (loading || phoneOtp.length < 6) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
+                      >
+                        {loading ? 'Verifying…' : 'Verify & sign in'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
 
               <GoogleSSOButton />
 
@@ -421,7 +639,7 @@ function AdminLoginContent() {
             </>
           )}
 
-          {/* ── OTP VERIFICATION STEP ──────────────────────────────────── */}
+          {/* ── OTP / 2FA VERIFICATION STEP ──────────────────────────────────── */}
           {step === 'otp' && (
             <>
               <button onClick={() => { setStep('login'); setOtpCode(''); setOtpError(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: '0.8125rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.375rem', padding: 0 }}>
@@ -429,11 +647,46 @@ function AdminLoginContent() {
                 Back to sign in
               </button>
               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>
-                Verify your identity
+                {mfaMethod === 'totp' ? 'Two-Factor Authentication (2FA)' : 'Verify your identity'}
               </h2>
-              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.75rem' }}>
-                A 6-digit code was sent to <strong>{mfaEmail}</strong>. Enter it below to complete sign-in.
+              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+                {mfaMethod === 'totp' ? (
+                  <>
+                    Enter the 6-digit code from your <strong>Authenticator app</strong> (Google Authenticator, Microsoft Authenticator, 1Password) or an 8-character emergency backup code.
+                  </>
+                ) : (
+                  <>
+                    A 6-digit code was sent to <strong>{mfaEmail}</strong>. Enter it below to complete sign-in.
+                  </>
+                )}
               </p>
+
+              {mfaDevOtp && (
+                <div
+                  onClick={() => setOtpCode(mfaDevOtp)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.625rem 0.875rem',
+                    background: '#fef3c7',
+                    border: '1px solid #fde68a',
+                    borderRadius: '0.5rem',
+                    fontSize: '0.8125rem',
+                    color: '#92400e',
+                    marginBottom: '1.25rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ background: '#d97706', color: '#fff', fontSize: '0.625rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px' }}>
+                      {mfaMethod === 'totp' ? 'DEV TOTP' : 'DEV OTP'}
+                    </span>
+                    <span>Code: <strong style={{ fontFamily: 'monospace', letterSpacing: '0.1em' }}>{mfaDevOtp}</strong></span>
+                  </div>
+                  <span style={{ fontSize: '0.75rem', textDecoration: 'underline', fontWeight: 600 }}>Click to autofill</span>
+                </div>
+              )}
 
               {otpError && (
                 <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '0.5rem', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
@@ -443,38 +696,43 @@ function AdminLoginContent() {
 
               <form onSubmit={handleOtpSubmit}>
                 <div style={{ marginBottom: '1.5rem' }}>
-                  <label style={labelStyle}>Verification code</label>
+                  <label style={labelStyle}>{mfaMethod === 'totp' ? 'Authenticator code / Backup code' : 'Verification code'}</label>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
+                    autoComplete="one-time-code"
+                    maxLength={mfaMethod === 'totp' ? 19 : 6}
                     required
                     autoFocus
                     value={otpCode}
-                    onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="123456"
-                    style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.3em', fontSize: '1.25rem', textAlign: 'center' }}
+                    onChange={e => setOtpCode(e.target.value.toUpperCase())}
+                    placeholder={mfaMethod === 'totp' ? '123456 or XXXX-XXXX' : '123456'}
+                    style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.25em', fontSize: '1.25rem', textAlign: 'center' }}
                     onFocus={e => (e.target.style.borderColor = 'var(--brand-hover)')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                    <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Valid for 10 minutes</span>
-                    <button
-                      type="button"
-                      onClick={handleOtpResend}
-                      disabled={otpResendCooldown > 0}
-                      style={{ background: 'none', border: 'none', cursor: otpResendCooldown > 0 ? 'default' : 'pointer', fontSize: '0.75rem', color: otpResendCooldown > 0 ? '#9ca3af' : 'var(--brand-hover)', fontWeight: 500 }}
-                    >
-                      {otpResendCooldown > 0 ? `Resend in ${otpResendCooldown}s` : 'Resend code'}
-                    </button>
-                  </div>
+                  {mfaMethod === 'email_otp' ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Valid for 10 minutes</span>
+                      <button
+                        type="button"
+                        onClick={handleOtpResend}
+                        disabled={otpResendCooldown > 0}
+                        style={{ background: 'none', border: 'none', cursor: otpResendCooldown > 0 ? 'default' : 'pointer', fontSize: '0.75rem', color: otpResendCooldown > 0 ? '#9ca3af' : 'var(--brand-hover)', fontWeight: 500 }}
+                      >
+                        {otpResendCooldown > 0 ? `Resend in ${otpResendCooldown}s` : 'Resend code'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Regenerates every 30 seconds on your device</span>
+                    </div>
+                  )}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={otpLoading || otpCode.length < 6}
-                  style={{ width: '100%', background: (otpLoading || otpCode.length < 6) ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: (otpLoading || otpCode.length < 6) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
+                  disabled={otpLoading || otpCode.trim().length < 6}
+                  style={{ width: '100%', background: (otpLoading || otpCode.trim().length < 6) ? '#93c5fd' : 'var(--brand-hover)', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: (otpLoading || otpCode.trim().length < 6) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                 >
                   {otpLoading ? 'Verifying…' : 'Verify & sign in'}
                 </button>

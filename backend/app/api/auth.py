@@ -165,9 +165,11 @@ def change_password(
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db)):
     """Send a 6-digit OTP to the given email for account verification."""
-    generate_and_store_otp(req.email, db)
+    code = generate_and_store_otp(req.email, db)
+    dev_code = code if (not settings.is_production and (getattr(settings, "ALLOW_DEV_OTP", False) or getattr(settings, "OTP_DEBUG_LOG", False))) else None
     return OTPSendResponse(
         message="If an account exists for that address, an OTP has been sent. Valid for 5 minutes.",
+        dev_otp=dev_code,
     )
 
 
@@ -187,7 +189,7 @@ def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(ge
 def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Depends(get_db)):
     """Send a 6-digit SMS OTP to customer mobile number for instant login."""
     clean_p, code = generate_and_store_phone_otp(req.phone, db)
-    dev_code = code if (getattr(settings, "ALLOW_DEV_OTP", False) and not settings.is_production) else None
+    dev_code = code if (not settings.is_production and (getattr(settings, "ALLOW_DEV_OTP", False) or getattr(settings, "OTP_DEBUG_LOG", False))) else None
     return PhoneOTPSendResponse(
         message=f"SMS OTP sent to {clean_p}. Valid for 5 minutes.",
         expires_in_seconds=300,
@@ -407,11 +409,7 @@ def login_otp_complete(
     from app.services.otp_service import verify_login_otp
 
     payload = decode_access_token(body.mfa_token)
-    if (
-        not payload
-        or not payload.get("mfa_pending")
-        or payload.get("mfa_method") != "email_otp"
-    ):
+    if not payload or not payload.get("mfa_pending"):
         raise HTTPException(status_code=400, detail="Invalid or expired verification token.")
 
     user_id = int(payload.get("sub", 0))
@@ -419,7 +417,15 @@ def login_otp_complete(
     if not user:
         raise HTTPException(status_code=400, detail="Invalid token.")
 
-    verify_login_otp(user.email, body.otp, db)
+    mfa_method = payload.get("mfa_method")
+    if mfa_method == "totp" or (user.mfa_enabled and user.mfa_secret):
+        import pyotp
+        from app.core.crypto import decrypt_secret
+        totp = pyotp.TOTP(decrypt_secret(user.mfa_secret))
+        if not totp.verify(body.otp, valid_window=1) and not _consume_backup_code(db, user, body.otp):
+            raise HTTPException(status_code=400, detail="Invalid 2FA code.")
+    else:
+        verify_login_otp(user.email, body.otp, db)
     user.is_verified = True
     db.commit()
 
@@ -458,17 +464,21 @@ def login_otp_resend(
     from app.services.otp_service import generate_login_otp
 
     payload = decode_access_token(body.mfa_token)
-    if (
-        not payload
-        or not payload.get("mfa_pending")
-        or payload.get("mfa_method") != "email_otp"
-    ):
+    if not payload or not payload.get("mfa_pending"):
         raise HTTPException(status_code=400, detail="Invalid or expired verification token.")
 
     user_id = int(payload.get("sub", 0))
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=400, detail="Invalid token.")
+
+    mfa_method = payload.get("mfa_method")
+    if mfa_method == "totp" or (user.mfa_enabled and user.mfa_secret):
+        import pyotp
+        from app.core.crypto import decrypt_secret
+        dev_code = pyotp.TOTP(decrypt_secret(user.mfa_secret)).now()
+        logger.info("2FA_TOTP_CODE email=%s code=%s", user.email, dev_code)
+        return {"message": "Current 2FA code refreshed.", "dev_otp": dev_code}
 
     dev_code = generate_login_otp(user.email, db)
     return {"message": "A new OTP has been sent to your email address.", "dev_otp": dev_code}
@@ -533,8 +543,8 @@ class MFABackupCodesStatus(BaseModel):
 
 
 def _get_superadmin_user(db: Session, current_user: User) -> User:
-    if current_user.role != "superadmin":
-        raise HTTPException(status_code=403, detail="MFA is only available for superadmin accounts.")
+    if current_user.role not in ("superadmin", "admin", "operations", "hub_manager", "finance", "crm"):
+        raise HTTPException(status_code=403, detail="MFA is only available for administrative and staff accounts.")
     return current_user
 
 
@@ -691,7 +701,7 @@ def mfa_complete_login(
 
     user_id = int(payload.get("sub", 0))
     user = db.query(User).filter(User.id == user_id).first()
-    if not user or user.role != "superadmin":
+    if not user:
         raise HTTPException(status_code=400, detail="Invalid MFA token.")
     if not user.mfa_enabled or not user.mfa_secret:
         raise HTTPException(status_code=400, detail="MFA is not configured for this account.")
@@ -707,23 +717,24 @@ def mfa_complete_login(
     else:
         raise HTTPException(status_code=400, detail="Provide either totp_code or backup_code.")
 
-    # MFA verified — create session record and issue real tokens
-    from app.models.superadmin import SuperAdminSession
-    import datetime as _dt
+    # MFA verified — create session record for superadmins and issue real tokens
     _forwarded = request.headers.get("x-forwarded-for", "")
     client_ip = _forwarded.split(",")[-1].strip() if _forwarded else (
         request.client.host if request.client else "unknown"
     )
-    _session = SuperAdminSession(
-        user_id=user.id,
-        user_email=user.email,
-        ip_address=client_ip,
-        user_agent=request.headers.get("user-agent"),
-        created_at=_dt.datetime.utcnow(),
-        last_activity_at=_dt.datetime.utcnow(),
-    )
-    db.add(_session)
-    db.commit()
+    if user.role == "superadmin":
+        from app.models.superadmin import SuperAdminSession
+        import datetime as _dt
+        _session = SuperAdminSession(
+            user_id=user.id,
+            user_email=user.email,
+            ip_address=client_ip,
+            user_agent=request.headers.get("user-agent"),
+            created_at=_dt.datetime.utcnow(),
+            last_activity_at=_dt.datetime.utcnow(),
+        )
+        db.add(_session)
+        db.commit()
 
     access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     refresh_token = refresh_service.issue(

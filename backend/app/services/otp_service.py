@@ -80,19 +80,26 @@ _deliver = _deliver_email
 
 
 def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) -> None:
-    """Send OTP code via SMS (2Factor), falling back to email if SMS fails.
-
-    Delegates to notification_service.send_sms, which sends OTP SMS via
-    2Factor only — no WhatsApp, no other SMS providers. One shared, tested
-    implementation now backs both login OTP and the pickup/cash OTP flows.
-
-    If every SMS provider fails (or none are configured) and a
-    `fallback_email` is available, the same code is emailed instead so the
-    user isn't locked out just because SMS delivery is down.
-    """
-    from app.services.notification_service import send_sms
+    """Send OTP code via WhatsApp (Twilio) and SMS (2Factor), falling back to email if delivery fails."""
+    from app.services.notification_service import send_sms, send_twilio_whatsapp
 
     message = f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share."
+
+    # 1. Dispatch via WhatsApp if Twilio is configured
+    try:
+        wa_text = (
+            f"🔐 *UniEx Security Verification*\n\n"
+            f"Your one-time verification code is: *{code}*\n\n"
+            f"⏱ Valid for 5 minutes.\n"
+            f"⚠️ Do not share this code with anyone."
+        )
+        wa_result = send_twilio_whatsapp(phone, wa_text)
+        if wa_result.get("success"):
+            logger.info("WhatsApp OTP dispatched to %s via Twilio", phone)
+    except Exception as exc:
+        logger.warning("WhatsApp OTP attempt failed for %s: %s", phone, exc)
+
+    # 2. Dispatch via SMS (2Factor with Twilio SMS fallback)
     result = send_sms(phone, message, otp_code=code)
     delivered = bool(result.get("success"))
     if delivered:
@@ -107,15 +114,15 @@ def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) ->
     if settings.OTP_DEBUG_LOG or not settings.is_production:
         logger.warning("OTP_DEV phone=%s code=%s (DEV SIMULATION)", phone, code)
     else:
-        logger.info("SMS OTP issued for %s (delivered=%s)", phone, delivered)
+        logger.info("SMS/WhatsApp OTP issued for %s (delivered=%s)", phone, delivered)
 
 
 # ---------------------------------------------------------------------------
 # Email OTP Handlers
 # ---------------------------------------------------------------------------
 
-def generate_and_store_otp(email: str, db: Session) -> None:
-    """Issue an OTP for email verification."""
+def generate_and_store_otp(email: str, db: Session) -> Optional[str]:
+    """Issue an OTP for email verification and dispatch to user phone/WhatsApp if available."""
     key = _normalize_email(email)
     user = db.query(User).filter(User.email == key).first()
 
@@ -137,7 +144,11 @@ def generate_and_store_otp(email: str, db: Session) -> None:
         attempts=0,
     ))
     db.commit()
+
     _deliver(key, code)
+    if user.phone:
+        _deliver_sms(user.phone, code)
+    return code
 
 
 def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
@@ -215,11 +226,24 @@ def _find_user_by_phone(db: Session, normalized: str) -> Optional[User]:
         u = db.query(User).filter(User.phone == candidate).first()
         if u:
             return u
-    from sqlalchemy import func
     clean_digits = re.sub(r"\D", "", normalized)
-    return db.query(User).filter(
-        func.regexp_replace(User.phone, r"\D", "", "g").ilike(f"%{clean_digits}")
-    ).first()
+    bind = getattr(db, "bind", None)
+    dialect_name = bind.dialect.name if bind else ""
+    if dialect_name != "sqlite":
+        try:
+            from sqlalchemy import func
+            match = db.query(User).filter(
+                func.regexp_replace(User.phone, r"\D", "", "g").ilike(f"%{clean_digits}")
+            ).first()
+            if match:
+                return match
+        except Exception:
+            pass
+
+    for u in db.query(User).filter(User.phone.isnot(None)).all():
+        if u.phone and re.sub(r"\D", "", u.phone).endswith(clean_digits):
+            return u
+    return None
 
 
 def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
@@ -288,6 +312,9 @@ def generate_login_otp(email: str, db: Session) -> Optional[str]:
     db.commit()
 
     _deliver(_normalize_email(email), code)
+    user = db.query(User).filter(User.email == _normalize_email(email)).first()
+    if user and user.phone:
+        _deliver_sms(user.phone, code)
 
     if not settings.is_production:
         logger.warning("LOGIN_OTP_DEV email=%s code=%s", email, code)

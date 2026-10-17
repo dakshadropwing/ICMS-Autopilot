@@ -11,6 +11,7 @@ export interface TokenResponse {
     role: string;
     mfa_required?: boolean;
     mfa_token?: string | null;
+    mfa_method?: 'totp' | 'email_otp' | string | null;
     dev_otp?: string | null;
 }
 export interface RegisterPayload {
@@ -37,6 +38,7 @@ export interface UserOut {
     is_active: boolean;
     is_verified: boolean;
     tracking_alerts?: boolean;
+    mfa_enabled?: boolean;
     hub_id?: number | null;
     created_at: string;
 }
@@ -150,9 +152,12 @@ export interface HubHandoverPayload {
     booking_number?: string;
     verified_scale_weight: number;
     handover_photo_url?: string | null;
+    package_photo_url?: string | null;
     seal_number?: string | null;
     hub_notes?: string | null;
     verify_pickup_photos?: boolean;
+    discrepancy_action?: 'charge_customer' | 'ops_override' | string;
+    discrepancy_reason?: string;
 }
 export interface HubDispatchPayload {
     shipment_ids: number[];

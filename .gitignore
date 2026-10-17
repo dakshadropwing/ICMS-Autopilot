@@ -85,3 +85,4 @@ archive.tar.gz
 # Database backups
 db-backups/
 config.bat
+*%LOCALAPPDATA%*

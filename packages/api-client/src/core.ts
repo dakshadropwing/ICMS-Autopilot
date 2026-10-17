@@ -7,9 +7,9 @@ declare const process: {
 };
 
 export function getApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname.toLowerCase();
-    const protocol = window.location.protocol;
+  if (typeof window !== 'undefined' && window.location) {
+    const host = (window.location.hostname || '').toLowerCase();
+    const protocol = window.location.protocol || 'http:';
     if (process.env['NEXT_PUBLIC_API_URL']) {
       return process.env['NEXT_PUBLIC_API_URL'];
     }
@@ -75,9 +75,202 @@ export function getSuperadminApiBaseUrl(): string {
 export const BASE_URL = getApiBaseUrl();
 export const SUPERADMIN_BASE_URL = getSuperadminApiBaseUrl();
 
-function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('icms_token');
+// ─── Tenant Context Management ───────────────────────────────────────────────
+
+let activeTenantId: string | null = null;
+let activeTenantSlug: string | null = null;
+
+export function setTenantId(id: number | string | null): void {
+  activeTenantId = id !== null && id !== undefined ? String(id) : null;
+  if (typeof window !== 'undefined') {
+    if (activeTenantId) {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('icms_tenant_id', activeTenantId);
+      if (typeof localStorage !== 'undefined') localStorage.setItem('icms_tenant_id', activeTenantId);
+    } else {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('icms_tenant_id');
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('icms_tenant_id');
+    }
+  }
+}
+
+export function getTenantId(): string | null {
+  if (activeTenantId) return activeTenantId;
+  if (typeof window !== 'undefined') {
+    if (typeof sessionStorage !== 'undefined') {
+      const fromSession = sessionStorage.getItem('icms_tenant_id');
+      if (fromSession) {
+        activeTenantId = fromSession;
+        return activeTenantId;
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      const fromLocal = localStorage.getItem('icms_tenant_id');
+      if (fromLocal) {
+        activeTenantId = fromLocal;
+        return activeTenantId;
+      }
+    }
+  }
+  if (process.env['NEXT_PUBLIC_TENANT_ID']) {
+    activeTenantId = String(process.env['NEXT_PUBLIC_TENANT_ID']);
+    return activeTenantId;
+  }
+  return null;
+}
+
+export function setTenantSlug(slug: string | null): void {
+  activeTenantSlug = slug;
+  if (typeof window !== 'undefined') {
+    if (slug) {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('icms_tenant_slug', slug);
+      if (typeof localStorage !== 'undefined') localStorage.setItem('icms_tenant_slug', slug);
+    } else {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('icms_tenant_slug');
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('icms_tenant_slug');
+    }
+  }
+}
+
+export function getTenantSlug(): string | null {
+  if (activeTenantSlug) return activeTenantSlug;
+  if (typeof window !== 'undefined') {
+    if (typeof sessionStorage !== 'undefined') {
+      const fromSession = sessionStorage.getItem('icms_tenant_slug');
+      if (fromSession) {
+        activeTenantSlug = fromSession;
+        return activeTenantSlug;
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      const fromLocal = localStorage.getItem('icms_tenant_slug');
+      if (fromLocal) {
+        activeTenantSlug = fromLocal;
+        return activeTenantSlug;
+      }
+    }
+  }
+  return process.env['NEXT_PUBLIC_TENANT_SLUG'] || null;
+}
+
+export function initApiClient(options?: {
+  tenantId?: number | string;
+  tenantSlug?: string;
+}): void {
+  if (options?.tenantId !== undefined && options?.tenantId !== null) {
+    setTenantId(options.tenantId);
+  }
+  if (options?.tenantSlug !== undefined && options?.tenantSlug !== null) {
+    setTenantSlug(options.tenantSlug);
+  }
+}
+
+// ─── Token Management ────────────────────────────────────────────────────────
+
+let activeToken: string | null = null;
+let activeRefreshToken: string | null = null;
+
+export function getToken(): string | null {
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    return localStorage.getItem('icms_token') || activeToken;
+  }
+  return activeToken;
+}
+
+export function setToken(token: string | null): void {
+  activeToken = token;
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    if (token) localStorage.setItem('icms_token', token);
+    else localStorage.removeItem('icms_token');
+  }
+}
+
+export function getRefreshToken(): string | null {
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    return localStorage.getItem('icms_refresh_token') || activeRefreshToken;
+  }
+  return activeRefreshToken;
+}
+
+export function setRefreshToken(refreshToken: string | null): void {
+  activeRefreshToken = refreshToken;
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    if (refreshToken) localStorage.setItem('icms_refresh_token', refreshToken);
+    else localStorage.removeItem('icms_refresh_token');
+  }
+}
+
+// In-flight refresh promise to prevent multiple concurrent token rotation calls
+let refreshPromise: Promise<string | null> | null = null;
+
+async function attemptTokenRefresh(): Promise<string | null> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    return null;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const primaryBaseUrl = getApiBaseUrl();
+      const currentTenantId = getTenantId();
+      const currentTenantSlug = getTenantSlug();
+
+      const refreshHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (currentTenantId) {
+        refreshHeaders['X-Tenant-ID'] = currentTenantId;
+      }
+      if (currentTenantSlug) {
+        refreshHeaders['x-tenant-slug'] = currentTenantSlug;
+      }
+
+      const res = await fetch(`${primaryBaseUrl}/api/auth/refresh`, {
+        method: 'POST',
+        headers: refreshHeaders,
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+
+      if (!res.ok) {
+        return null;
+      }
+
+      const data = await res.json();
+      if (data && data.access_token) {
+        setToken(data.access_token);
+        if (data.refresh_token) {
+          setRefreshToken(data.refresh_token);
+        }
+        return data.access_token as string;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+function handleAuthFailure(): void {
+  setToken(null);
+  setRefreshToken(null);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('uniex:unauthorized'));
+
+    const pathname = window.location.pathname;
+    if (!pathname.includes('/login') && !pathname.includes('/register')) {
+      const search = window.location.search;
+      const redirectTarget = pathname + search;
+      const loginUrl = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
+      window.location.href = loginUrl;
+    }
+  }
 }
 
 export function isDevelopmentEnvironment(): boolean {
@@ -101,17 +294,21 @@ export async function request<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const token = getToken();
+  const tenantId = getTenantId();
+  const tenantSlug = getTenantSlug();
+
   const headers: Record<string, string> = {
-    'x-tenant-slug': process.env['NEXT_PUBLIC_TENANT_SLUG'] || 'uniex',
+    ...(tenantSlug ? { 'x-tenant-slug': tenantSlug } : {}),
+    ...(tenantId ? { 'X-Tenant-ID': tenantId } : {}),
     ...(options.headers as Record<string, string>),
   };
 
   if (!(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
   }
 
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers['Authorization'] = headers['Authorization'] || `Bearer ${token}`;
   }
 
   const primaryBaseUrl = getApiBaseUrl();
@@ -156,6 +353,39 @@ export async function request<T>(
     }
   }
 
+  // Handle 401 Unauthorized with token auto-refresh and redirect
+  if (res.status === 401) {
+    const isAuthEndpoint =
+      path.includes('/api/auth/login') ||
+      path.includes('/api/auth/refresh') ||
+      path.includes('/api/auth/phone/otp/verify') ||
+      path.includes('/api/auth/register');
+
+    if (!isAuthEndpoint) {
+      const newAccessToken = await attemptTokenRefresh();
+      if (newAccessToken) {
+        const retryHeaders = {
+          ...headers,
+          Authorization: `Bearer ${newAccessToken}`,
+        };
+        const retryRes = await fetch(`${primaryBaseUrl}${path}`, {
+          ...options,
+          headers: retryHeaders,
+        });
+
+        if (retryRes.ok) {
+          if (retryRes.status === 204) return undefined as T;
+          return retryRes.json() as Promise<T>;
+        }
+        res = retryRes;
+      } else {
+        handleAuthFailure();
+      }
+    } else {
+      handleAuthFailure();
+    }
+  }
+
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
@@ -176,3 +406,4 @@ export async function request<T>(
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
+
