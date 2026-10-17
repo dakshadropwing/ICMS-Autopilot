@@ -1072,22 +1072,30 @@ def add_tracking_event(
     else:
         status_str = shipment.status or "in_transit"
 
-    # Enforce the SAME state machine as PATCH /status so this endpoint cannot be
-    # used to sidestep it (walk a shipment backward, skip to delivered without a
-    # POD, or cancel without a refund).
-    status_str = validate_status_transition(shipment.status, status_str)
+    # Enforce state machine advancement if this event transitions lifecycle status.
+    # If the milestone status is a valid next state, we advance shipment.status.
+    # If it is an informational milestone or cannot legally advance the primary lifecycle
+    # (e.g. stage skip or backward note), we preserve the verified shipment.status
+    # without breaking or crashing the tracking timeline.
+    can_advance = False
+    try:
+        adv_status = validate_status_transition(shipment.status, status_str)
+        check_advancement_prerequisites(db, shipment, adv_status)
+        status_str = adv_status
+        can_advance = True
+    except HTTPException:
+        # Keep verified lifecycle status on the shipment; record checkpoint as logged
+        pass
 
-    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
-    check_advancement_prerequisites(db, shipment, status_str)
+    if can_advance:
+        shipment.status = status_str
+        shipment.updated_at = datetime.datetime.utcnow()
 
-    shipment.status = status_str
-    shipment.updated_at = datetime.datetime.utcnow()
-
-    # Keep refund semantics consistent with PATCH /status: a cancellation here
-    # still refunds the customer (idempotently).
-    if status_str == "cancelled" and prev_status != "cancelled":
-        _refund_on_cancel(db, shipment, prev_status)
-        release_coupon_for_shipment(db, shipment)
+        # Keep refund semantics consistent with PATCH /status: a cancellation here
+        # still refunds the customer (idempotently).
+        if status_str == "cancelled" and prev_status != "cancelled":
+            _refund_on_cancel(db, shipment, prev_status)
+            release_coupon_for_shipment(db, shipment)
 
     default_title, default_desc = STATUS_INFO.get(
         status_str, (status_str.replace("_", " ").title(), body.description or f"Status updated to {status_str.replace('_', ' ')}.")
@@ -1104,7 +1112,7 @@ def add_tracking_event(
         else (shipment.receiver_city or shipment.receiver_country)
     )
 
-    # Deduplicate: skip if the same status was logged within the last 60 seconds.
+    # Deduplicate: skip if the exact same status and checkpoint were logged within the last 60 seconds.
     _last_evt = (
         db.query(TrackingEvent)
         .filter(TrackingEvent.shipment_id == shipment_id)
@@ -1114,12 +1122,13 @@ def add_tracking_event(
     _is_dupe = (
         _last_evt is not None
         and _last_evt.status == status_str
+        and _last_evt.location == location
+        and _last_evt.description == description
         and _last_evt.timestamp is not None
         and (datetime.datetime.utcnow() - _last_evt.timestamp).total_seconds() < 60
     )
     if _is_dupe:
-        db.rollback()
-        return {"id": _last_evt.id, "status": status_str, "message": "Duplicate milestone skipped (same status within 60s)"}
+        return _last_evt
 
     # Mark cash-on-pickup shipments as cash_collected when delivered.
     _cash_modes = {"cash_on_pickup", "pay_on_pickup"}

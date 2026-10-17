@@ -1307,7 +1307,7 @@ VALID_TRANSITIONS = {
     "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
     "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
     "pickup_assigned": {"picked_up", "pickup_assigned", "received_hub", "weight_verified", "ndr", "on_hold", "cancelled"},
-    "picked_up": {"received_hub", "weight_verified", "on_hold", "ndr", "cancelled"},
+    "picked_up": {"received_hub", "weight_verified", "manifested", "dispatched", "in_transit", "on_hold", "ndr", "cancelled"},
     "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
     "weight_verified": {"docs_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "received_hub", "on_hold", "cancelled"},
     "docs_verified": {"awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},

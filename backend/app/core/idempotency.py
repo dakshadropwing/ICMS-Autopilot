@@ -24,7 +24,7 @@ def get_cached_idempotency_response(
     idempotency_key: Optional[str],
     body_bytes: bytes = b"",
 ) -> Optional[Tuple[int, Any]]:
-    if not idempotency_key:
+    if not idempotency_key or not isinstance(idempotency_key, str) or not idempotency_key.strip():
         return None
 
     record = (
@@ -59,7 +59,7 @@ def save_idempotency_response(
     response_status: int,
     response_data: Any,
 ):
-    if not idempotency_key:
+    if not idempotency_key or not isinstance(idempotency_key, str) or not idempotency_key.strip():
         return
 
     req_hash = compute_request_hash(body_bytes)

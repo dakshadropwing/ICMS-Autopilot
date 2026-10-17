@@ -92,7 +92,7 @@ const VALID_TRANSITION_MAP: Record<string, string[]> = {
   confirmed: ['pickup_assigned', 'picked_up', 'cancelled'],
   pickup_assigned: ['picked_up', 'received_hub', 'weight_verified', 'ndr', 'on_hold', 'cancelled'],
   assigned: ['picked_up', 'received_hub', 'weight_verified', 'ndr', 'on_hold', 'cancelled'],
-  picked_up: ['received_hub', 'weight_verified', 'on_hold', 'ndr', 'cancelled'],
+  picked_up: ['received_hub', 'weight_verified', 'manifested', 'dispatched', 'in_transit', 'on_hold', 'ndr', 'cancelled'],
   received_hub: ['weight_verified', 'awb_generated', 'manifested', 'dispatched', 'in_transit', 'on_hold', 'cancelled'],
   weight_verified: ['awb_generated', 'manifested', 'dispatched', 'in_transit', 'received_hub', 'on_hold', 'cancelled'],
   awb_generated: ['manifested', 'dispatched', 'in_transit', 'on_hold', 'cancelled'],
@@ -107,6 +107,28 @@ const VALID_TRANSITION_MAP: Record<string, string[]> = {
   delivered: [],
   return_to_origin: [],
   cancelled: [],
+};
+
+const getNextDefaultStatus = (currentStatus?: string): string => {
+  if (!currentStatus) return 'received_hub';
+  const nextMap: Record<string, string> = {
+    booked: 'pickup_assigned',
+    pending: 'pickup_assigned',
+    confirmed: 'pickup_assigned',
+    pickup_assigned: 'picked_up',
+    picked_up: 'received_hub',
+    received_hub: 'weight_verified',
+    weight_verified: 'dispatched',
+    awb_generated: 'dispatched',
+    vendor_allocated: 'dispatched',
+    manifested: 'dispatched',
+    dispatched: 'in_transit',
+    in_transit: 'customs_cleared',
+    arrived_destination: 'customs_cleared',
+    customs_cleared: 'out_for_delivery',
+    out_for_delivery: 'delivered',
+  };
+  return nextMap[currentStatus] || currentStatus;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -193,7 +215,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   // Tracking milestone creation state
   const [showAddEvent, setShowAddEvent] = useState(false);
-  const [eventStatus, setEventStatus] = useState('in_transit');
+  const [eventStatus, setEventStatus] = useState(() => getNextDefaultStatus(initialShipment?.status));
   const [eventLocation, setEventLocation] = useState(initialShipment?.receiver_city || '');
   const [eventDesc, setEventDesc] = useState('');
   const [addingEvent, setAddingEvent] = useState(false);
@@ -485,6 +507,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     setCurrentShipment(initialShipment);
     if (initialShipment) {
       setStatusVal(initialShipment.status || 'booked');
+      setEventStatus(getNextDefaultStatus(initialShipment.status));
       setEventLocation(initialShipment.receiver_city || '');
       setReceiverForm({
         receiver_name: initialShipment.receiver_name || '',
@@ -968,7 +991,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       setEventMsg({ type: 'success', text: 'Tracking milestone recorded successfully!' });
       setShowAddEvent(false);
       setEventDesc('');
-      setStatusVal(eventStatus);
+      const finalStatus = newEv?.status || eventStatus;
+      setStatusVal(finalStatus);
       setCurrentShipment((prev: any) => {
         const events = [...(prev.tracking_events || prev.events || [])];
         if (newEv) {
@@ -976,7 +1000,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         } else {
           events.push({
             id: Date.now(),
-            status: eventStatus,
+            status: finalStatus,
             location: eventLocation.trim() || null,
             description: eventDesc.trim() || null,
             timestamp: new Date().toISOString(),
@@ -984,7 +1008,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         }
         return {
           ...prev,
-          status: eventStatus,
+          status: finalStatus,
           tracking_events: events,
           events: events,
         };
@@ -2703,7 +2727,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     )}
 
                     <button
-                      onClick={() => setShowAddEvent(v => !v)}
+                      onClick={() => {
+                        if (!showAddEvent) {
+                          const curSt = currentShipment?.status || shipment.status;
+                          setEventStatus(getNextDefaultStatus(curSt));
+                        }
+                        setShowAddEvent(v => !v);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
                     >
                       <Plus size={14} /> {showAddEvent ? 'Close Form' : 'Add Milestone'}
@@ -2744,15 +2774,27 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <select
                         value={eventStatus}
                         onChange={e => setEventStatus(e.target.value)}
-                        className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full border border-gray-300 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] bg-[var(--bg-card)] text-[var(--text-primary)]"
                       >
-                        {[
-                          'booked', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 
-                          'dispatched', 'in_transit', 'arrived_destination', 'customs_cleared', 
-                          'out_for_delivery', 'delivered', 'ndr', 'on_hold'
-                        ].map(st => (
-                          <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
-                        ))}
+                        <optgroup label="Current Stage Note">
+                          <option value={currentShipment?.status || shipment.status}>
+                            {(currentShipment?.status || shipment.status).replace(/_/g, ' ').toUpperCase()} (CURRENT STAGE NOTE)
+                          </option>
+                        </optgroup>
+                        <optgroup label="Lifecycle Milestones">
+                          {[
+                            'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 
+                            'dispatched', 'in_transit', 'arrived_destination', 'customs_cleared', 
+                            'out_for_delivery', 'delivered'
+                          ].filter(st => st !== (currentShipment?.status || shipment.status)).map(st => (
+                            <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Exceptions / Special States">
+                          {['on_hold', 'ndr', 'cancelled'].filter(st => st !== (currentShipment?.status || shipment.status)).map(st => (
+                            <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
+                          ))}
+                        </optgroup>
                       </select>
                     </div>
                     <div>
