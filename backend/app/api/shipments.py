@@ -675,6 +675,19 @@ def get_shipment_proforma_data(
 
     # Expose category so the frontend can decide whether to show the FREE SAMPLE notice
     result["shipment_category"] = shipment.category or ""
+
+    # Expose actual package dimensions from shipment
+    result["length"] = shipment.length
+    result["width"] = shipment.width
+    result["height"] = shipment.height
+    l = int(round(shipment.length)) if shipment.length else None
+    w = int(round(shipment.width)) if shipment.width else None
+    h = int(round(shipment.height)) if shipment.height else None
+    if l and w and h:
+        result["box_dimensions"] = f"{l}x{w}x{h} CM"
+    else:
+        result["box_dimensions"] = "20x20x20 CM"
+
     return result
 
 

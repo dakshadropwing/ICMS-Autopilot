@@ -79,7 +79,7 @@ export default function ShipmentProformaInvoicePage() {
         })(),
         noOfBoxes: `${inv.no_of_boxes || inv.total_packages || 1} BOX`,
         totalWeightKg: String(inv.total_weight || inv.actual_weight_kg || 1),
-        boxDimensions: '10x10x10 CM', // Fallback, no field in invoice model for dimensions
+        boxDimensions: inv.box_dimensions || (inv.length && inv.width && inv.height ? `${Math.round(inv.length)}x${Math.round(inv.width)}x${Math.round(inv.height)} CM` : '20x20x20 CM'),
 
         items: inv.goods_rows.map((row: any) => ({
           id: row.id || String(Math.random()),

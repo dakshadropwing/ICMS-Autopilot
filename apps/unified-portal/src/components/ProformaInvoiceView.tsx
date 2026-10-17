@@ -80,7 +80,7 @@ export const REFERENCE_PROFORMA_DATA: ProformaData = {
   sampleNotice: 'FREE SAMPLE FOR ORDER APPROVAL PURPOSE ONLY NOT\nFOR SALE',
   noOfBoxes: '1 BOX',
   totalWeightKg: '20',
-  boxDimensions: '10x10x10 CM',
+  boxDimensions: '20x20x20 CM',
 
   items: [
     {
