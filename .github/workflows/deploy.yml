@@ -154,12 +154,24 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            echo "=== Freeing EC2 disk space & fixing permissions before transfer ==="
-            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            echo "=== Freeing EC2 disk space, stopping stale app containers, & fixing permissions ==="
+            sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
+            sudo journalctl --vacuum-size=20M 2>/dev/null || true
+            sudo find /var/log -type f \( -name "*.gz" -o -name "*.[0-9]" \) -delete 2>/dev/null || true
             sudo apt-get clean 2>/dev/null || true
             sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
-            sudo docker system prune -af 2>/dev/null || true
+
+            if [ -d ~/Client/Uniex ]; then
+              cd ~/Client/Uniex
+              sudo docker compose stop portal admin super-admin backend superadmin-backend 2>/dev/null || true
+              sudo docker compose rm -f portal admin super-admin backend superadmin-backend 2>/dev/null || true
+              rm -rf .git .cache node_modules 2>/dev/null || true
+            fi
+
+            sudo docker system prune -af --volumes=false 2>/dev/null || true
             sudo docker builder prune -af 2>/dev/null || true
+            sudo docker buildx prune -af 2>/dev/null || true
+
             mkdir -p ~/Client/Uniex
             sudo chown -R $USER:$USER ~/Client/Uniex 2>/dev/null || true
             sudo chmod -R u+rwX ~/Client/Uniex 2>/dev/null || true
@@ -204,6 +216,7 @@ jobs:
           script: |
             set -euo pipefail
             cd ~/Client/Uniex
+            rm -rf .git 2>/dev/null || true
 
             mkdir -p superadmin-backend
             if [ ! -f superadmin-backend/.env ]; then
@@ -228,10 +241,11 @@ jobs:
             fi
 
             echo "=== Freeing disk space before build ==="
-            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
+            sudo journalctl --vacuum-size=20M 2>/dev/null || true
             sudo apt-get clean 2>/dev/null || true
             sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
-            sudo docker system prune -af 2>/dev/null || true
+            sudo docker system prune -af --volumes=false 2>/dev/null || true
             sudo docker builder prune -af 2>/dev/null || true
             df -h /
 
@@ -256,12 +270,17 @@ jobs:
             sudo docker compose run --rm backend \
               sh -c "python seed_tenant_domains.py"
 
-            echo "=== Building services sequentially (prevents RAM/CPU exhaustion) ==="
+            echo "=== Building services sequentially (prevents RAM/CPU and disk exhaustion) ==="
             sudo docker compose build backend
+            sudo docker builder prune -f 2>/dev/null || true
             sudo docker compose build superadmin-backend
+            sudo docker builder prune -f 2>/dev/null || true
             sudo docker compose build admin
+            sudo docker builder prune -f 2>/dev/null || true
             sudo docker compose build super-admin
+            sudo docker builder prune -f 2>/dev/null || true
             sudo docker compose build portal
+            sudo docker builder prune -f 2>/dev/null || true
 
             echo "=== Starting containers ==="
             sudo docker compose up -d --remove-orphans
