@@ -263,6 +263,10 @@ jobs:
               sleep 2
             done
 
+            echo "=== Ensuring alembic_version column is VARCHAR(128) ==="
+            sudo docker compose exec -T postgres psql -U uniex -d uniex -c "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128);" 2>/dev/null || true
+            sudo docker compose exec -T postgres-superadmin psql -U uniex -d uniex_superadmin -c "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128);" 2>/dev/null || true
+
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
               sh -c "alembic upgrade heads"
