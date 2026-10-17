@@ -103,6 +103,7 @@ jobs:
           SERVE_UPLOADS=true
 
           # ── OTP config ────────────────────────────────────────────────────
+          ALLOW_DEV_OTP=false
           PICKUP_OTP_LENGTH=6
           PICKUP_OTP_TTL_MINUTES=15
           CASH_OTP_LENGTH=4

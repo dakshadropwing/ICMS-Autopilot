@@ -322,7 +322,7 @@ class Settings(BaseSettings):
 
     # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
     ENABLE_DOCS: bool = False
-    ALLOW_DEV_OTP: bool = True
+    ALLOW_DEV_OTP: bool = False
 
     # --- Account lockout after repeated failed logins ---
     MAX_LOGIN_ATTEMPTS: int = 8
