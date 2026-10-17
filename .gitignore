@@ -9,6 +9,12 @@ old/
 /public/
 system/
 
+.env
+.env.*
+**/.env
+**/.env.*
+.env.local
+
 # Python
 __pycache__/
 *.py[cod]
@@ -21,11 +27,6 @@ venv/
 *.egg-info/
 
 # Environment & secrets — NEVER commit
-.env
-.env.*
-**/.env
-**/.env.*
-.env.local
 .env.*.local
 !.env.example
 !**/.env.example
@@ -49,7 +50,6 @@ build/
 
 # Editors / OS
 .idea/
-.vscode/
 *.swp
 .DS_Store
 Thumbs.db
