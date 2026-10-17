@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "dev": "tsc --watch",
+    "dev": "node api.js && tsc --watch",
     "test": "node dist/__tests__/tenant_propagation.test.js",
     "generate": "echo 'To be implemented with openapi-generator or similar'"
   },
