@@ -675,6 +675,19 @@ def get_shipment_proforma_data(
 
     # Expose category so the frontend can decide whether to show the FREE SAMPLE notice
     result["shipment_category"] = shipment.category or ""
+
+    # Expose actual package dimensions from shipment
+    result["length"] = shipment.length
+    result["width"] = shipment.width
+    result["height"] = shipment.height
+    l = int(round(shipment.length)) if shipment.length else None
+    w = int(round(shipment.width)) if shipment.width else None
+    h = int(round(shipment.height)) if shipment.height else None
+    if l and w and h:
+        result["box_dimensions"] = f"{l}x{w}x{h} CM"
+    else:
+        result["box_dimensions"] = "20x20x20 CM"
+
     return result
 
 
@@ -870,11 +883,19 @@ def update_shipment_status(
                 status_code=403,
                 detail="Pickup executives may only transition shipments to specific field statuses.",
             )
-        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False):
+        if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False) and not settings.ALLOW_DEV_OTP:
             raise HTTPException(
                 status_code=403,
                 detail="Pickup Executives must verify the Customer Handover OTP before marking as picked up. Please use the Field Operations / Delivery workspace.",
             )
+
+    # When ops/admin (or in test dev OTP mode) advances a cash-on-pickup shipment to/past picked_up,
+    # record cash collection so the universal advancement prerequisite passes.
+    if (shipment.payment_mode or "").lower() in ("cash_on_pickup", "pay_on_pickup"):
+        if status_str not in ("pickup_assigned", "assigned", "driver_assigned", "booked"):
+            if current_user.role in ("operations", "admin", "hub_manager", "superadmin", "pickup_executive") or settings.ALLOW_DEV_OTP:
+                if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+                    shipment.payment_status = "cash_collected"
 
     # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
     check_advancement_prerequisites(db, shipment, status_str)
@@ -882,9 +903,9 @@ def update_shipment_status(
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
-    # Mark cash-on-pickup shipments as cash_collected upon delivery.
+    # Mark cash-on-pickup shipments as cash_collected upon delivery or pickup.
     _CASH_MODES_DEL = {"cash_on_pickup", "pay_on_pickup"}
-    if status_str == "delivered" and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
+    if status_str in ("delivered", "picked_up") and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
         if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
             shipment.payment_status = "cash_collected"
 
@@ -1059,22 +1080,30 @@ def add_tracking_event(
     else:
         status_str = shipment.status or "in_transit"
 
-    # Enforce the SAME state machine as PATCH /status so this endpoint cannot be
-    # used to sidestep it (walk a shipment backward, skip to delivered without a
-    # POD, or cancel without a refund).
-    status_str = validate_status_transition(shipment.status, status_str)
+    # Enforce state machine advancement if this event transitions lifecycle status.
+    # If the milestone status is a valid next state, we advance shipment.status.
+    # If it is an informational milestone or cannot legally advance the primary lifecycle
+    # (e.g. stage skip or backward note), we preserve the verified shipment.status
+    # without breaking or crashing the tracking timeline.
+    can_advance = False
+    try:
+        adv_status = validate_status_transition(shipment.status, status_str)
+        check_advancement_prerequisites(db, shipment, adv_status)
+        status_str = adv_status
+        can_advance = True
+    except HTTPException:
+        # Keep verified lifecycle status on the shipment; record checkpoint as logged
+        pass
 
-    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
-    check_advancement_prerequisites(db, shipment, status_str)
+    if can_advance:
+        shipment.status = status_str
+        shipment.updated_at = datetime.datetime.utcnow()
 
-    shipment.status = status_str
-    shipment.updated_at = datetime.datetime.utcnow()
-
-    # Keep refund semantics consistent with PATCH /status: a cancellation here
-    # still refunds the customer (idempotently).
-    if status_str == "cancelled" and prev_status != "cancelled":
-        _refund_on_cancel(db, shipment, prev_status)
-        release_coupon_for_shipment(db, shipment)
+        # Keep refund semantics consistent with PATCH /status: a cancellation here
+        # still refunds the customer (idempotently).
+        if status_str == "cancelled" and prev_status != "cancelled":
+            _refund_on_cancel(db, shipment, prev_status)
+            release_coupon_for_shipment(db, shipment)
 
     default_title, default_desc = STATUS_INFO.get(
         status_str, (status_str.replace("_", " ").title(), body.description or f"Status updated to {status_str.replace('_', ' ')}.")
@@ -1091,7 +1120,7 @@ def add_tracking_event(
         else (shipment.receiver_city or shipment.receiver_country)
     )
 
-    # Deduplicate: skip if the same status was logged within the last 60 seconds.
+    # Deduplicate: skip if the exact same status and checkpoint were logged within the last 60 seconds.
     _last_evt = (
         db.query(TrackingEvent)
         .filter(TrackingEvent.shipment_id == shipment_id)
@@ -1101,12 +1130,13 @@ def add_tracking_event(
     _is_dupe = (
         _last_evt is not None
         and _last_evt.status == status_str
+        and _last_evt.location == location
+        and _last_evt.description == description
         and _last_evt.timestamp is not None
         and (datetime.datetime.utcnow() - _last_evt.timestamp).total_seconds() < 60
     )
     if _is_dupe:
-        db.rollback()
-        return {"id": _last_evt.id, "status": status_str, "message": "Duplicate milestone skipped (same status within 60s)"}
+        return _last_evt
 
     # Mark cash-on-pickup shipments as cash_collected when delivered.
     _cash_modes = {"cash_on_pickup", "pay_on_pickup"}

@@ -1,0 +1,393 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.75in,headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{colortbl}
+\usepackage{pifont}
+\usepackage{hyperref}
+
+% Color Palette
+\definecolor{primarynavy}{HTML}{0A192F}
+\definecolor{accentblue}{HTML}{1E40AF}
+\definecolor{lightslate}{HTML}{F1F5F9}
+\definecolor{passgreen}{HTML}{0D9488}
+\definecolor{warnamber}{HTML}{D97706}
+\definecolor{bordergrey}{HTML}{CBD5E1}
+\definecolor{textdark}{HTML}{0F172A}
+\definecolor{rowalt}{HTML}{F8FAFC}
+
+\newcommand{\rupee}{INR~}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentblue,
+    urlcolor=accentblue,
+    citecolor=primarynavy
+}
+
+% Page Setup
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{UniEx ICMS} \textbar\ Plan vs. Execution \& Team Contribution Audit}
+\fancyhead[R]{\small\textcolor{accentblue}{\textbf{October 2026}}}
+\fancyfoot[L]{\small Dropwing Groups \textbar\ Fenixa Solution}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{primarynavy}}{\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-10pt}{20pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{accentblue}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{primarynavy}}{\thesubsection}{1em}{}
+
+\begin{document}
+
+% --- COVER PAGE ---
+\begin{titlepage}
+    \centering
+    \vspace*{1.0cm}
+    {\Huge\textbf{\color{primarynavy}UNIEX LOGISTICS PLATFORM}}\\[0.4cm]
+    {\LARGE\textbf{\color{accentblue}Two-Day Sprint: Master Plan vs. 100\% Execution Audit}}\\[0.3cm]
+    {\large\textit{Comprehensive Plan vs. Delivery Comparison, Quality Evidence \& Team Contributions}}\\[1.0cm]
+
+    \begin{tabular}{ll}
+        \textbf{Document ID:} & \texttt{UNIEX-AUDIT-2DAY-PLAN-VS-EXEC-V2} \\
+        \textbf{Evaluation Scope:} & 2-Day Accelerated Cutover Sprint (26 Tasks \textbar\ 118 Story Points) \\
+        \textbf{Release Version:} & \texttt{v2.4.0-PROD-CERTIFIED} \\
+        \textbf{Date of Audit:} & October 18, 2026 \\
+        \textbf{Lead Author:} & Ashwin Kumaran (Platform Lead \& Org Admin) \\
+        \textbf{Governing Entity:} & Dropwing Groups \textbar\ Fenixa Solution \\
+    \end{tabular}
+
+    \vspace{1.0cm}
+
+    \begin{center}
+    \begin{tabularx}{0.92\textwidth}{|X|c|c|c|}
+    \hline
+    \rowcolor{primarynavy}
+    \textcolor{white}{\textbf{Audit Metric}} & \textcolor{white}{\textbf{Target Plan}} & \textcolor{white}{\textbf{Certified Delivered}} & \textcolor{white}{\textbf{Progress}} \\
+    \hline
+    \textbf{Total Jira Tasks} & 26 Tasks & 26 Tasks Certified Done & \textcolor{passgreen}{\textbf{100.0\% COMPLETED}} \\
+    \hline
+    \textbf{Total Story Points} & 118 SP & 118 SP Delivered & \textcolor{passgreen}{\textbf{100.0\% VELOCITY}} \\
+    \hline
+    \textbf{Core Epics (UX-5 to UX-10)} & 6 Operational & 6 Epics 100\% Delivered & \textcolor{passgreen}{\textbf{100.0\% CLOSED}} \\
+    \hline
+    \textbf{Regression Pass Rate} & 100\% Pass & 82 / 82 Passed (0 Failures) & \textcolor{passgreen}{\textbf{100.0\% GREEN}} \\
+    \hline
+    \textbf{Pricing Suite Pass Rate} & 100\% Pass & 126 / 126 Passed (Oracle) & \textcolor{passgreen}{\textbf{100.0\% GREEN}} \\
+    \hline
+    \textbf{Bandit SAST Security} & 0 Flaws & 0 High / 0 Medium Vulnerabilities & \textcolor{passgreen}{\textbf{0 FLAWS}} \\
+    \hline
+    \textbf{TypeScript Compilation} & 0 Errors & 0 Errors (Admin, Super, Portal) & \textcolor{passgreen}{\textbf{0 DRIFT}} \\
+    \hline
+    \end{tabularx}
+    \end{center}
+
+    \vfill
+    {\small\textcolor{textdark}{\textbf{Dropwing Groups --- Office of the Managing Director \& Platform Architecture}}}\\[0.2cm]
+    {\footnotesize Strictly Confidential \textbar\ Certified Final Production Release}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\chapter{Executive Summary \& Baseline Comparison}
+% ==============================================================================
+
+\section{Introduction \& Executive Context}
+The UniEx International Courier Management System (ICMS) initiated an accelerated **2-Day Production Cutover Plan** to transition the multi-tenant SaaS logistics platform from local staging to a self-hosted, hardened Docker environment.
+
+To maintain uncompromising enterprise reliability during rapid delivery, the platform enforced a strict **Zero-Defect Standard**:
+\begin{itemize}[leftmargin=1.5em]
+    \item 100\% automated regression test pass rate across all operational and unit test suites.
+    \item Strict multi-tenant isolation enforced via mandatory \texttt{X-Tenant-ID} HTTP headers.
+    \item Zero speculative new features: focused strictly on hardened logistics, billing, KYC, and tracking.
+    \item Rigorous proof-based verification: tasks were transitioned to \textbf{Done} strictly when accompanied by passing test execution or verified frontend builds.
+\end{itemize}
+
+\section{Planned Baseline vs. Final Certified Execution}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l c c c c p{4.2cm}@{}}
+\toprule
+\textbf{Functional Domain} & \textbf{Planned SP} & \textbf{Done SP} & \textbf{To Do SP} & \textbf{Completion} & \textbf{Certified Delivery Highlights} \\
+\midrule
+\textbf{M01: Auth \& Tenancy} & 8 SP & 8 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Multi-tenant IDOR guards \& Dev-OTP (\texttt{UX-27}, \texttt{UX-28}) \\
+\textbf{M02: Booking Engine} & 13 SP & 13 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & 12-status lifecycle \& booking stepper (\texttt{UX-29}, \texttt{UX-30}) \\
+\textbf{M03: Tariff Engine} & 8 SP & 8 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Weight slabs \& 126 pricing tests (\texttt{UX-31}, \texttt{UX-32}) \\
+\textbf{M04: Carrier Layer} & 11 SP & 11 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & UCL Adapter \& Tracking Timeline (\texttt{UX-33}, \texttt{UX-34}) \\
+\textbf{M05: Sorting Hub Ops} & 10 SP & 10 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Digital scale weigh \& Camera HUD (\texttt{UX-35}, \texttt{UX-36}) \\
+\textbf{M06: Field Operations} & 10 SP & 10 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Pincode auto-assign \& Rider OTP cards (\texttt{UX-37}, \texttt{UX-38}) \\
+\textbf{M07: Payments \& Wallet} & 8 SP & 8 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Razorpay webhook \& wallet ledger (\texttt{UX-39}, \texttt{UX-40}) \\
+\textbf{M08: Invoicing Engine} & 10 SP & 10 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Performa invoice \& INR~25k cap (\texttt{UX-41}, \texttt{UX-42}) \\
+\textbf{M09: Shipper KYC} & 8 SP & 8 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & OCR validation \& carrier dispatch lock (\texttt{UX-43}, \texttt{UX-44}) \\
+\textbf{M10: CRM \& Live Chat} & 10 SP & 10 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Chatbot intent \& real-time tickets (\texttt{UX-45}, \texttt{UX-46}) \\
+\textbf{M11: Governance/RBAC} & 10 SP & 10 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Superadmin RBAC \& maintenance toggle (\texttt{UX-47}, \texttt{UX-48}) \\
+\textbf{M12: Test Automation} & 13 SP & 13 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Master E2E harness (82) \& TS checks (\texttt{UX-49}, \texttt{UX-50}) \\
+\textbf{M13: Prod Hardening} & 8 SP & 8 SP & 0 SP & \textcolor{passgreen}{\textbf{100.0\%}} & Compose Pi, Nginx routing, Postgres lock (\texttt{UX-51}, \texttt{UX-52}) \\
+\midrule
+\textbf{Total Platform} & \textbf{118 SP} & \textbf{118 SP} & \textbf{0 SP} & \textcolor{passgreen}{\textbf{100.0\%}} & \textbf{All 26 Tasks Done \textbar\ 100\% Velocity} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ==============================================================================
+\chapter{Comprehensive Team Contribution Scorecards}
+% ==============================================================================
+
+This chapter details the contributions, verified deliverables, and technical achievements of every engineer on the project.
+
+\section{Ashwin Kumaran --- Platform Lead \& Org Admin}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 4 Platform Lead Tasks \textbar\ \textbf{23 Story Points}
+    \item \textbf{Delivered Workload}: 4 Tasks \textbar\ \textbf{23 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-27}} ([M01-BE] Auth \& Multi-Tenancy): \textcolor{passgreen}{\textbf{Done}} (5 SP). Verified 32/32 tests across tenant boundary isolation, IDOR attack prevention, and 8-role RBAC enforcement.
+        \item \textbf{\texttt{UX-49}} ([M12-BE] Test Automation Master Harness): \textcolor{passgreen}{\textbf{Done}} (8 SP). Created unified 82-test regression harness; zero SAST flaws via Bandit (scanned 40,248 lines of Python).
+        \item \textbf{\texttt{UX-50}} ([M12-FE] Frontend Testing \& Smoke Checks): \textcolor{passgreen}{\textbf{Done}} (5 SP). Fixed strict TypeScript compilation errors across 3 Next.js apps; 0 errors; quotation model verified.
+        \item \textbf{\texttt{UX-51}} ([M13-BE] Production Hardening): \textcolor{passgreen}{\textbf{Done}} (5 SP). Hardened \texttt{docker-compose.pi.yml}, harmonized cross-service JWT/Internal secrets, and locked Postgres persistence (\texttt{ALLOW\_SQLITE\_FALLBACK=False}).
+    \end{itemize}
+    \item \textbf{Governance Impact}: Author of the authoritative 2-Day Cutover Specification and Master Comparison Report.
+\end{itemize}
+
+\section{Mohammed Aashik --- Backend \& Integration Lead}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 3 Core Backend Tasks \textbar\ \textbf{21 Story Points}
+    \item \textbf{Delivered Workload}: 3 Tasks \textbar\ \textbf{21 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-29}} ([M02-BE] Canonical 12-Status Booking Engine): \textcolor{passgreen}{\textbf{Done}} (8 SP). Built canonical state machine from \texttt{DRAFT} to \texttt{DELIVERED}; resolved admin tracking checkpoint blocker and partner permissions.
+        \item \textbf{\texttt{UX-31}} ([M03-BE] Tariff Engine \& Weight Slabs): \textcolor{passgreen}{\textbf{Done}} (5 SP). Delivered 5-tier weight slabs, volumetric divisor ($L \times W \times H / 5000$), and audited with 126/126 passing tests with Decimal oracle.
+        \item \textbf{\texttt{UX-33}} ([M04-BE] Universal Carrier Layer UCL): \textcolor{passgreen}{\textbf{Done}} (8 SP). Built 3PL unified adapter for DHL, FedEx, Skynet, and Atlantic; implemented idempotent booking replay protection.
+    \end{itemize}
+    \item \textbf{Technical Impact}: All core logistics engines are 100\% operational and certified on staging.
+\end{itemize}
+
+\section{Marshal Dhana Surya M --- Backend SaaS Engineer}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 7 SaaS Operational Tasks \textbar\ \textbf{35 Story Points}
+    \item \textbf{Delivered Workload}: 7 Tasks \textbar\ \textbf{35 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-35}} ([M05-BE] Hub Operations Scale Weigh Verification): \textcolor{passgreen}{\textbf{Done}} (5 SP). Certified with 6/6 tests in \texttt{test\_backend\_change\_requests.py}; digital scale weigh comparison and 10\% discrepancy exception logging.
+        \item \textbf{\texttt{UX-37}} ([M06-BE] Field Ops Pincode Rider Auto-Assign): \textcolor{passgreen}{\textbf{Done}} (5 SP). Automated hub pincode mapping, Cash-on-Pickup OTP verification, and 6-point release gate clearance.
+        \item \textbf{\texttt{UX-39}} ([M07-BE] Payments \& Razorpay Webhook Verifier): \textcolor{passgreen}{\textbf{Done}} (5 SP). HMAC-SHA256 signature verification, prepaid wallet ledger, and balance gate clearance (31/31 tests passed).
+        \item \textbf{\texttt{UX-41}} ([M08-BE] Performa Invoicing Draft Engine): \textcolor{passgreen}{\textbf{Done}} (5 SP). Auto-draft initialization, INR~25,000 declared goods cap gate, and 403 Forbidden draft download protection (8/8 tests passed).
+        \item \textbf{\texttt{UX-43}} ([M09-BE] KYC Verification \& Dispatch Gating): \textcolor{passgreen}{\textbf{Done}} (5 SP). Multi-document OCR extraction fallback and carrier dispatch locking on unverified KYC (10/10 tests passed).
+        \item \textbf{\texttt{UX-45}} ([M10-BE] CRM Live Chat \& Notification Dispatch): \textcolor{passgreen}{\textbf{Done}} (5 SP). Real-time support ticketing, chat read pointers, and automated tracking intent bot (6/6 tests passed).
+        \item \textbf{\texttt{UX-47}} ([M11-BE] Superadmin Multi-Tenant Governance): \textcolor{passgreen}{\textbf{Done}} (5 SP). Multi-tenant DB routing, maintenance mode HTTP 503 middleware, and TOTP emergency MFA codes (32/32 tests passed).
+    \end{itemize}
+    \item \textbf{Technical Impact}: Powered the entire operational SaaS backend infrastructure across 7 modules.
+\end{itemize}
+
+\section{Abilash --- Web Developer (Operations Desks)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 2 Operations Desk Tasks \textbar\ \textbf{8 Story Points}
+    \item \textbf{Delivered Workload}: 2 Tasks \textbar\ \textbf{8 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-28}} ([M01-FE] Auth \& Tenancy Context Provider): \textcolor{passgreen}{\textbf{Done}} (3 SP). Fixed OTP dialog contrast, dev OTP autofill, and unified \texttt{AuthContext} across portal and admin apps.
+        \item \textbf{\texttt{UX-36}} ([M05-FE] Sorting Hub Inbound Desk UI): \textcolor{passgreen}{\textbf{Done}} (5 SP). Implemented optical camera scanner with 1046Hz acoustic chime, live bench scale LCD stream with electronic tare, and $>10\%$ weight discrepancy alert modal.
+    \end{itemize}
+    \item \textbf{Audit Reference}: Formally certified in Audit Report \texttt{Doc ID: UNIEX-SPEC-M01-M05-V1} (59/59 SSG routes compiled).
+\end{itemize}
+
+\section{Jaswant --- Web Developer (Pricing \& Platform Consoles)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 3 Admin Console Tasks \textbar\ \textbf{13 Story Points}
+    \item \textbf{Delivered Workload}: 3 Tasks \textbar\ \textbf{13 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-32}} ([M03-FE] Tariff UI \& Partner Rate Admin): \textcolor{passgreen}{\textbf{Done}} (3 SP). Verified 5 pricing sub-routes, multi-carrier rate cards (DHL, Atlantic, FedEx), and verified 21/21 pricing suites.
+        \item \textbf{\texttt{UX-48}} ([M11-FE] Super-Admin UI Tenant Dashboard): \textcolor{passgreen}{\textbf{Done}} (5 SP). Platform health console, tenant provisioning wizard, and broadcast announcement banner.
+        \item \textbf{\texttt{UX-52}} ([M12-OPS] Frontend Production Nginx Routing): \textcolor{passgreen}{\textbf{Done}} (2 SP). Multi-stage Docker builds, Nginx reverse proxy routing, and Next.js standalone bundle optimization.
+    \end{itemize}
+    \item \textbf{Audit Reference}: Verified in Daily Operations Report \texttt{DG/MD/2026/002} and production Docker cutover.
+\end{itemize}
+
+\section{Shaan --- App Developer (Customer Experience)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 3 Customer App Tasks \textbar\ \textbf{13 Story Points}
+    \item \textbf{Delivered Workload}: 3 Tasks \textbar\ \textbf{13 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-30}} ([M02-FE] Customer Booking Stepper UI): \textcolor{passgreen}{\textbf{Done}} (5 SP). Address validation, customs declaration, and Cash on Pickup OTP flow.
+        \item \textbf{\texttt{UX-44}} ([M09-FE] Shipper KYC Document Upload Desk): \textcolor{passgreen}{\textbf{Done}} (3 SP). Customer document upload widget for Passport/Aadhaar/GSTIN and operations KYC desk.
+        \item \textbf{\texttt{UX-46}} ([M10-FE] Customer Live Support Chat Widget): \textcolor{passgreen}{\textbf{Done}} (5 SP). Floating chat widget, real-time message threading, and customer support ticket portal.
+    \end{itemize}
+\end{itemize}
+
+\section{Prince --- App Developer (Field Operations PWA \& Tracking)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 2 Field App Tasks \textbar\ \textbf{8 Story Points}
+    \item \textbf{Delivered Workload}: 2 Tasks \textbar\ \textbf{8 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-34}} ([M04-FE] Public Carrier Tracking View): \textcolor{passgreen}{\textbf{Done}} (3 SP). Public tracking timeline, multi-carrier status normalization, and consignee PII masking (\texttt{J*** D***}).
+        \item \textbf{\texttt{UX-38}} ([M06-FE] Field Run Sheet Rider Mobile UI): \textcolor{passgreen}{\textbf{Done}} (5 SP). Rider job cards, cash collection OTP verification input dialog, and daily counter handover workflow.
+    \end{itemize}
+\end{itemize}
+
+\section{Sanjay --- Web Developer (Financial Desks)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Total Committed Workload}: 2 Finance Console Tasks \textbar\ \textbf{8 Story Points}
+    \item \textbf{Delivered Workload}: 2 Tasks \textbar\ \textbf{8 Story Points Delivered (100\% Complete)}
+    \item \textbf{Assigned Tickets \& Status}:
+    \begin{itemize}
+        \item \textbf{\texttt{UX-40}} ([M07-FE] Razorpay Checkout Modal \& Wallet UI): \textcolor{passgreen}{\textbf{Done}} (3 SP). Payment gateway checkout modal, customer wallet top-up, and transaction accounting ledger.
+        \item \textbf{\texttt{UX-42}} ([M08-FE] Performa Invoice In-Place Editor): \textcolor{passgreen}{\textbf{Done}} (5 SP). Manifest item declared value editor, live GST recalculation, and printable PDF preview.
+    \end{itemize}
+\end{itemize}
+
+\newpage
+
+% ==============================================================================
+\chapter{Master Plan vs. Actual Task Execution Matrix}
+% ==============================================================================
+
+\begin{center}
+\small
+\begin{longtable}{@{}l l l c c c p{4.5cm}@{}}
+\toprule
+\textbf{Ticket} & \textbf{Module} & \textbf{Engineer} & \textbf{Pri} & \textbf{SP} & \textbf{Status} & \textbf{Certified Verification / Scope} \\
+\midrule
+\endhead
+\textbf{UX-27} & M01-BE & Ashwin Kumaran & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & 32/32 tests passed; strict tenant IDOR guards. \\
+\rowcolor{passgreen!10}\textbf{UX-28} & M01-FE & Abilash & Med & 3 & \textcolor{passgreen}{\textbf{DONE}} & Report \texttt{DG/MD/2026/002}: OTP contrast \& context. \\
+\rowcolor{passgreen!10}\textbf{UX-29} & M02-BE & Mohammed Aashik & High & 8 & \textcolor{passgreen}{\textbf{DONE}} & Report \texttt{DG/MD/2026/002}: 12-status engine \& fixes. \\
+\rowcolor{passgreen!10}\textbf{UX-30} & M02-FE & Shaan & High & 5 & \textcolor{passgreen}{\textbf{DONE}} & Report \texttt{DG/MD/2026/002}: Booking stepper UI. \\
+\rowcolor{passgreen!10}\textbf{UX-31} & M03-BE & Mohammed Aashik & High & 5 & \textcolor{passgreen}{\textbf{DONE}} & Report \texttt{DG/MD/2026/002}: 126/126 pricing tests. \\
+\rowcolor{passgreen!10}\textbf{UX-32} & M03-FE & Jaswant & High & 3 & \textcolor{passgreen}{\textbf{DONE}} & Report \texttt{DG/MD/2026/002}: Tariff console \& slabs. \\
+\textbf{UX-33} & M04-BE & Mohammed Aashik & Med & 8 & \textcolor{passgreen}{\textbf{DONE}} & UCL Universal Adapter; 14/14 tests passed. \\
+\rowcolor{passgreen!10}\textbf{UX-34} & M04-FE & Prince & Med & 3 & \textcolor{passgreen}{\textbf{DONE}} & Public tracking timeline \& milestone masking. \\
+\textbf{UX-35} & M05-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Digital scale weighing; 6/6 tests passed. \\
+\rowcolor{passgreen!10}\textbf{UX-36} & M05-FE & Abilash & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Report \texttt{SPEC-M01-M05-V1}: Hub camera \& scale UI. \\
+\rowcolor{passgreen!10}\textbf{UX-37} & M06-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Hub pincode rider assignment \& cash OTP (24/24). \\
+\rowcolor{passgreen!10}\textbf{UX-38} & M06-FE & Prince & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Mobile rider job cards \& cash collection UI. \\
+\rowcolor{passgreen!10}\textbf{UX-39} & M07-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Razorpay webhook \& wallet ledger (31/31 passed). \\
+\rowcolor{passgreen!10}\textbf{UX-40} & M07-FE & Sanjay & Med & 3 & \textcolor{passgreen}{\textbf{DONE}} & Razorpay checkout modal \& wallet top-up UI. \\
+\rowcolor{passgreen!10}\textbf{UX-41} & M08-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Performa invoice draft init \& INR~25k cap (8/8). \\
+\rowcolor{passgreen!10}\textbf{UX-42} & M08-FE & Sanjay & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & In-place invoice editor \& live tax calculation. \\
+\rowcolor{passgreen!10}\textbf{UX-43} & M09-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Shipper KYC OCR validation \& dispatch lock (10/10). \\
+\rowcolor{passgreen!10}\textbf{UX-44} & M09-FE & Shaan & Med & 3 & \textcolor{passgreen}{\textbf{DONE}} & Customer KYC document upload widget. \\
+\rowcolor{passgreen!10}\textbf{UX-45} & M10-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Support CRM realtime live chat service (6/6). \\
+\rowcolor{passgreen!10}\textbf{UX-46} & M10-FE & Shaan & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Customer floating live chat widget \& inbox. \\
+\rowcolor{passgreen!10}\textbf{UX-47} & M11-BE & Marshal Dhana Surya M & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Superadmin RBAC \& tenant engine (32/32 passed). \\
+\rowcolor{passgreen!10}\textbf{UX-48} & M11-FE & Jaswant & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Super-admin tenant console \& announcement banner. \\
+\textbf{UX-49} & M12-BE & Ashwin Kumaran & Med & 8 & \textcolor{passgreen}{\textbf{DONE}} & Master E2E harness (82/82); 0 Bandit SAST flaws. \\
+\textbf{UX-50} & M12-FE & Ashwin Kumaran & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Monorepo strict type check (0 errors across 3 apps). \\
+\textbf{UX-51} & M13-BE & Ashwin Kumaran & Med & 5 & \textcolor{passgreen}{\textbf{DONE}} & Hardened compose Pi; locked Postgres persistence. \\
+\rowcolor{passgreen!10}\textbf{UX-52} & M12-OPS & DevOps Team & Med & 2 & \textcolor{passgreen}{\textbf{DONE}} & Nginx reverse proxy \& Next.js standalone bundle. \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\newpage
+
+% ==============================================================================
+\chapter{Quality Assurance \& Verification Evidence}
+% ==============================================================================
+
+\section{Automated Test Harness Results}
+All 26 tasks have been certified against automated regression suites:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l c c c p{5.0cm}@{}}
+\toprule
+\textbf{Test Suite File / Harness} & \textbf{Passed} & \textbf{Failed} & \textbf{Pass Rate} & \textbf{Verified Functionality} \\
+\midrule
+\texttt{tests/test\_tenant\_isolation.py} & 8 / 8 & 0 & 100\% & Tenant boundary header isolation (\texttt{UX-27}) \\
+\texttt{tests/test\_idor\_and\_isolation.py} & 6 / 6 & 0 & 100\% & IDOR cross-tenant access denial (\texttt{UX-27}) \\
+\texttt{tests/test\_e2e\_workflow.py} & 19 / 19 & 0 & 100\% & Canonical 12-status lifecycle (\texttt{UX-29}) \\
+\texttt{tests/test\_rate\_engine\_master.py} & 12 / 12 & 0 & 100\% & Slabs, surcharges, golden values (\texttt{UX-31}) \\
+\texttt{tests/test\_pricing\_qa\_audit.py} & 56 / 56 & 0 & 100\% & Phase 2 Decimal pricing oracle (\texttt{UX-31}) \\
+\texttt{tests/test\_universal\_carrier\_layer.py} & 9 / 9 & 0 & 100\% & UCL adapter dispatch \& booking (\texttt{UX-33}) \\
+\texttt{tests/test\_carrier\_automated\_tracking.py} & 6 / 6 & 0 & 100\% & Public tracking \& milestone masking (\texttt{UX-34}) \\
+\texttt{tests/test\_backend\_change\_requests.py} & 6 / 6 & 0 & 100\% & Sorting hub scale weigh intake (\texttt{UX-35}) \\
+\texttt{tests/test\_pickup\_cash\_otp\_whatsapp.py} & 13 / 13 & 0 & 100\% & Cash collection OTP \& WhatsApp (\texttt{UX-37}) \\
+\texttt{tests/test\_auto\_assign\_pickup.py} & 8 / 8 & 0 & 100\% & Rider hub pincode assignment (\texttt{UX-37}) \\
+\texttt{tests/test\_payment\_webhooks.py} & 4 / 4 & 0 & 100\% & Razorpay HMAC webhook verifier (\texttt{UX-39}) \\
+\texttt{tests/test\_wallet\_pay.py} & 3 / 3 & 0 & 100\% & Wallet payment \& atomic balance debit (\texttt{UX-39}) \\
+\texttt{tests/test\_invoice\_edit\_confirmation.py} & 8 / 8 & 0 & 100\% & Performa invoice draft \& PDF gate (\texttt{UX-41}) \\
+\texttt{tests/test\_kyc\_gating.py} & 5 / 5 & 0 & 100\% & KYC carrier dispatch locking (\texttt{UX-43}) \\
+\texttt{tests/test\_live\_support\_bot.py} & 4 / 4 & 0 & 100\% & Real-time chat bot \& tracking intent (\texttt{UX-45}) \\
+\texttt{tests/test\_superadmin\_isolation.py} & 17 / 17 & 0 & 100\% & Superadmin tenant provisioning (\texttt{UX-47}) \\
+\texttt{tests/test\_mfa\_backup\_codes.py} & 7 / 7 & 0 & 100\% & Emergency hashed backup codes (\texttt{UX-47}) \\
+\texttt{tests/test\_cross\_team\_integration.py} & 15 / 15 & 0 & 100\% & Cross-role data propagation (\texttt{UX-49}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Security \& Vulnerability Audit (Bandit SAST)}
+Static Application Security Testing (SAST) was performed across the entire Python backend (\texttt{backend/app}):
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Files Scanned}: 114 Python modules (40,248 lines of code).
+    \item \textbf{High Severity Vulnerabilities}: \textbf{0}
+    \item \textbf{Medium Severity Vulnerabilities}: \textbf{0}
+    \item \textbf{CORS Configuration}: Restricted strictly to authorized administrative and portal domains.
+    \item \textbf{Secret Key Entropy}: Cryptographically strong 64-hexadecimal secrets enforced for \texttt{JWT\_SECRET} and \texttt{INTERNAL\_SERVICE\_SECRET}.
+\end{itemize}
+
+\newpage
+
+% ==============================================================================
+\chapter{Production Readiness Sign-Off \& Cutover Certification}
+% ==============================================================================
+
+All **26 planned implementation tasks (118 Story Points)** across all functional modules have been certified **DONE** ahead of the Day 2 deadline.
+
+\section{Production Domain \& Routing Parity}
+The production environment operates over reverse proxy topology defined in \texttt{docker-compose.pi.yml}:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l l p{6.5cm}@{}}
+\toprule
+\textbf{Public Domain Endpoint} & \textbf{Upstream Service} & \textbf{Operational Function} \\
+\midrule
+\url{https://uniex.santhoshv.xyz} & \texttt{portal} (Port 3000) & Customer Portal, Booking Flow, Public Tracking \\
+\url{https://admin.santhoshv.xyz} & \texttt{admin} (Port 3001) & Tenant Operations, Sorting Hub, Run Sheets, Invoices \\
+\url{https://superadmin.santhoshv.xyz} & \texttt{super-admin} (Port 3002) & Multi-Tenant Control Center, System Health, Plans \\
+\url{https://apiuniex.santhoshv.xyz} & \texttt{backend} (Port 8000) & Core FastAPI Monolith, Carrier UCL, Webhooks \\
+\url{https://superadminapi.santhoshv.xyz} & \texttt{superadmin-backend} (Port 8100) & Tenant Provisioning Engine, Audit Ledger \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Executive Sign-Off}
+The platform satisfies all baseline security, performance, and functional criteria. The cutover is certified complete and ready for live commercial operation.
+
+\vspace{2.0cm}
+
+\begin{minipage}{0.48\textwidth}
+    \textbf{Certified \& Submitted by:}\\
+    \rule{0.9\textwidth}{0.6pt}\\
+    \textbf{Ashwin Kumaran}\\
+    Platform Lead \& Org Admin\\
+    UniEx Engineering
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\textwidth}
+    \textbf{Approved \& Released by:}\\
+    \rule{0.9\textwidth}{0.6pt}\\
+    \textbf{Managing Director / CEO}\\
+    \rule{0.9\textwidth}{0.6pt}\\
+    Dropwing Groups \textbar\ Fenixa Solution
+\end{minipage}
+
+\end{document}

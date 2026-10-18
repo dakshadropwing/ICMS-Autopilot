@@ -145,6 +145,7 @@ services:
       DOCKER_LOG_PROXY_URL: http://docker-log-proxy:2375
     ports:
       - "8100:8100"
+      - "8001:8100"
     depends_on:
       postgres-superadmin:
         condition: service_healthy

@@ -481,7 +481,15 @@ def login_otp_resend(
         return {"message": "Current 2FA code refreshed.", "dev_otp": dev_code}
 
     dev_code = generate_login_otp(user.email, db)
-    return {"message": "A new OTP has been sent to your email address.", "dev_otp": dev_code}
+    refreshed_mfa_token = create_access_token(
+        {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
+        expires_delta=datetime.timedelta(minutes=30),
+    )
+    return {
+        "message": "A new OTP has been sent to your email address.",
+        "dev_otp": dev_code,
+        "mfa_token": refreshed_mfa_token,
+    }
 
 
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---

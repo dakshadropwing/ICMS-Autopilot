@@ -17,7 +17,7 @@ export default function PageIntro({
   actions,
   children,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   /** Short subtitle shown under the title. Keep it to one line. */
   description?: string;
@@ -77,4 +77,3 @@ export default function PageIntro({
     </div>
   );
 }
-

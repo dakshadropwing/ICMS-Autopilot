@@ -1203,14 +1203,14 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None, invoice_rec
         date_str = invoice_record.date_of_invoice or (invoice_record.invoice_date.strftime("%d-%m-%Y") if invoice_record.invoice_date else datetime.date.today().strftime("%d-%m-%Y"))
         act_wt = float(invoice_record.total_weight or 1.0)
         pkg_count = invoice_record.no_of_boxes or 1
-        dim_str = f"{int(shipment.length or 10)}x{int(shipment.width or 10)}x{int(shipment.height or 10)} CM"
+        dim_str = f"{int(shipment.length or 20)}x{int(shipment.width or 20)}x{int(shipment.height or 20)} CM"
     else:
         created_dt = shipment.created_at or datetime.datetime.utcnow()
         date_str = created_dt.strftime("%d-%m-%Y")
         act_wt = float(getattr(shipment, "chargeable_weight", None) or getattr(shipment, "actual_weight", None) or 1.0)
-        dim_l = int(shipment.length or 10)
-        dim_w = int(shipment.width or 10)
-        dim_h = int(shipment.height or 10)
+        dim_l = int(shipment.length or 20)
+        dim_w = int(shipment.width or 20)
+        dim_h = int(shipment.height or 20)
         dim_str = f"{dim_l}x{dim_w}x{dim_h} CM"
         pkg_count = getattr(shipment, "package_count", None) or getattr(shipment, "pieces", None) or 1
 

@@ -190,7 +190,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.get_allowed_origins(),
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-zA-Z0-9-]+\.santhoshv\.xyz",
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|44\.211\.160\.191)(:\d+)?|https://[a-zA-Z0-9-]+\.santhoshv\.xyz",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

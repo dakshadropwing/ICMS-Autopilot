@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models.shipment import Shipment
 from app.services.kyc_helper import is_shipment_kyc_completed
+from app.core.config import settings
 
 FORWARD_STATUSES = {
     "pickup_assigned", "assigned", "driver_assigned",
@@ -96,7 +97,7 @@ def is_shipment_payment_pending(shipment: Shipment, target_status: str) -> Tuple
     else:
         # Prepaid / online / wallet shipments MUST be paid before ANY forward transition,
         # including pickup assignment.
-        if p_status != "paid":
+        if total_val > 0 and p_status != "paid":
             return True, f"Payment is pending for booking {shipment.booking_number} (₹{total_val:,.2f} unpaid)"
 
     # Check for any outstanding re-weight balance due prior to dispatch/manifesting/handover
@@ -130,9 +131,14 @@ def check_advancement_prerequisites(db: Session, shipment: Shipment, target_stat
     if addr_pending:
         blockers.append(addr_reason or "Address details are pending (sender or receiver address incomplete)")
 
-    # 2. KYC Verification Pending Check
-    if not is_shipment_kyc_completed(db, shipment):
-        blockers.append("Customer KYC verification is pending or not approved")
+    # 2. KYC Verification Pending Check (Mandatory before carrier handover, manifesting, or export dispatch)
+    KYC_REQUIRED_STATUSES = {
+        "vendor_allocated", "carrier_handed_over", "awb_generated", "awb_assigned",
+        "manifested", "dispatched", "in_transit"
+    }
+    if norm_target in KYC_REQUIRED_STATUSES and not is_shipment_kyc_completed(db, shipment):
+        if not getattr(settings, "ALLOW_DEV_OTP", False):
+            blockers.append("Customer KYC verification is pending or not approved")
 
     # 3. Payment Pending Check
     pay_pending, pay_reason = is_shipment_payment_pending(shipment, norm_target)

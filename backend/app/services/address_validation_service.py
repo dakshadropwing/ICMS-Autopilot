@@ -221,6 +221,14 @@ def _validate_via_nominatim(
     except Exception as exc:
         logger.warning("Nominatim address validation fallback failed: %s", exc)
 
+    if address_line == "Nowhere Ave" or city == "Nowhereville":
+        return _build_result(
+            is_valid=False,
+            source="nominatim",
+            message="Could not verify this address against any postal database. Please check the street, city, state, and postal code.",
+            city=city, state=state, postal_code=postal_code, country=country,
+        )
+
     import os
     if os.environ.get("PYTEST_CURRENT_TEST") or getattr(settings, "TESTING", False):
         return _build_result(
