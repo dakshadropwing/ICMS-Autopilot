@@ -202,7 +202,7 @@ export default function DeliveryPage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
         <Metric label="Delivered Today" value={summary?.delivered_today ?? 0} />
         <Metric
           label="Cash to Collect"

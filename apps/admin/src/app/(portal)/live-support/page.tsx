@@ -11,9 +11,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   MessageCircle, RefreshCw, Send, Loader2, User as UserIcon, AlertCircle,
   CheckCircle2, MessageSquare, Clock, Bot, Lock, Search, Sparkles,
-  Check, Phone, Mail, RotateCcw, Zap, Flame, ShieldAlert
+  Check, Phone, Mail, RotateCcw, Zap, Flame, ShieldAlert, ChevronLeft
 } from 'lucide-react';
-import { Button } from '@uniex/shared-ui';
+import { Button, cn } from '@uniex/shared-ui';
 import PageIntro from '../components/PageIntro';
 import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
 
@@ -381,7 +381,7 @@ export default function LiveSupportPage() {
       <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 overflow-hidden grid grid-cols-1 lg:grid-cols-[380px_1fr] min-h-[640px] h-[calc(100vh-270px)]">
 
         {/* ── LEFT PANE: Conversation Drawer ── */}
-        <div className="border-r border-[var(--border-soft)] flex flex-col h-full bg-[var(--bg-card)]">
+        <div className={cn("border-r border-[var(--border-soft)] flex-col h-full bg-[var(--bg-card)]", activeId ? "hidden lg:flex" : "flex")}>
           
           {/* Filter & Search Bar */}
           <div className="p-3.5 border-b border-[var(--border-soft)] space-y-3 bg-[var(--bg-surface)]/30">
@@ -501,7 +501,7 @@ export default function LiveSupportPage() {
         </div>
 
         {/* ── RIGHT PANE: Chat Stream & Composer ── */}
-        <div className="flex flex-col h-full bg-[var(--bg-surface)]/20">
+        <div className={cn("flex-col h-full bg-[var(--bg-surface)]/20", activeId ? "flex" : "hidden lg:flex")}>
           {!active ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[var(--text-muted)]">
               <div className="w-16 h-16 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center mb-3">
@@ -517,6 +517,14 @@ export default function LiveSupportPage() {
               {/* Thread Header */}
               <div className="px-5 py-3.5 border-b border-[var(--border-soft)] bg-[var(--bg-card)] flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveId(null)}
+                    className="lg:hidden p-1.5 -ml-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] rounded-lg transition-colors cursor-pointer"
+                    title="Back to conversations list"
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
                   <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 flex items-center justify-center font-bold text-xs shrink-0">
                     {initials(customerDisplayName)}
                   </div>

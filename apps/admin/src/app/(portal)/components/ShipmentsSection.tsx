@@ -397,7 +397,7 @@ function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-60 z-50 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xl p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100">
+        <div className="absolute right-0 top-full mt-1.5 w-60 z-[60] rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xl p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100">
           <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-default)] mb-1">
             Consignment Documents
           </div>
@@ -1365,7 +1365,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
               <thead>
                 <tr className="bg-[var(--bg-surface)] text-[var(--text-secondary)] border-b-2 border-[var(--border-default)] text-xs font-bold uppercase tracking-wider select-none">
                   {/* Select Checkbox Column */}
-                  <th className="py-3 px-3 w-10 text-center">
+                  <th className="py-3 px-3 w-12 text-center sticky left-0 z-20 bg-[var(--bg-surface)]">
                     <button
                       type="button"
                       onClick={handleToggleSelectAll}
@@ -1383,7 +1383,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                   {/* AWB / Booking Number */}
                   <th
                     onClick={() => handleSort('booking_number')}
-                    className="py-3 px-3 cursor-pointer hover:text-[var(--text-primary)]"
+                    className="py-3 px-3 cursor-pointer hover:text-[var(--text-primary)] sticky left-12 z-20 bg-[var(--bg-surface)] min-w-[210px] border-r border-[var(--border-default)] shadow-[3px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[3px_0_8px_-2px_rgba(0,0,0,0.35)]"
                   >
                     <div className="flex items-center gap-1">
                       <span>AWB / Reference</span>
@@ -1488,16 +1488,16 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                   <th className="py-3 px-3 whitespace-nowrap">Payment</th>
 
                   {/* Actions */}
-                  <th className="py-3 px-3 text-right">Actions</th>
+                  <th className="py-3 px-3 text-right sticky right-0 z-20 bg-[var(--bg-surface)] border-l border-[var(--border-default)] shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-3px_0_8px_-2px_rgba(0,0,0,0.35)] min-w-[120px]">Actions</th>
                 </tr>
 
                 {/* Per-Column Input Filters (Collapsible Header Row) */}
                 {showColFilterRow && (
                   <tr className="bg-[var(--bg-surface)]/70 border-b border-[var(--border-default)]">
-                    <th className="p-1.5 text-center">
+                    <th className="p-1.5 text-center sticky left-0 z-20 bg-[var(--bg-surface)]">
                       <span className="text-[10px] text-[var(--text-muted)]">#</span>
                     </th>
-                    <th className="p-1.5">
+                    <th className="p-1.5 sticky left-12 z-20 bg-[var(--bg-surface)] border-r border-[var(--border-default)] shadow-[3px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[3px_0_8px_-2px_rgba(0,0,0,0.35)]">
                       <input
                         type="text"
                         placeholder="Filter AWB..."
@@ -1573,7 +1573,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                     <th className="p-1.5">
                       <span className="text-[10px] text-[var(--text-muted)]">—</span>
                     </th>
-                    <th className="p-1.5 text-center">
+                    <th className="p-1.5 text-center sticky right-0 z-20 bg-[var(--bg-surface)] border-l border-[var(--border-default)] shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-3px_0_8px_-2px_rgba(0,0,0,0.35)] min-w-[120px]">
                       <button
                         type="button"
                         onClick={() => setColFilters({ bookingNumber: '', customer: '', route: '', courier: '', weight: '', date: '', total: '', status: '' })}
@@ -1596,12 +1596,15 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                     <tr
                       key={s.id}
                       className={cn(
-                        'border-b border-[var(--border-default)] hover:bg-[var(--bg-hover)] transition-colors',
+                        'group border-b border-[var(--border-default)] hover:bg-[var(--bg-hover)] transition-colors',
                         isSelected && 'bg-[var(--brand-light)]/40 dark:bg-emerald-950/20'
                       )}
                     >
                       {/* Checkbox */}
-                      <td className="py-2.5 px-3 text-center">
+                      <td className={cn(
+                        "py-2.5 px-3 text-center sticky left-0 z-10 w-12 transition-colors",
+                        isSelected ? "bg-[var(--brand-light)]/90 dark:bg-emerald-950/80" : "bg-[var(--bg-card)] group-hover:bg-[var(--bg-hover)]"
+                      )}>
                         <button
                           type="button"
                           onClick={() => handleToggleSelectOne(s.id)}
@@ -1616,7 +1619,10 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                       </td>
 
                       {/* AWB Number with Quick Copy */}
-                      <td className="py-2.5 px-3 font-mono font-semibold">
+                      <td className={cn(
+                        "py-2.5 px-3 font-mono font-semibold sticky left-12 z-10 min-w-[210px] border-r border-[var(--border-default)] shadow-[3px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[3px_0_8px_-2px_rgba(0,0,0,0.35)] transition-colors",
+                        isSelected ? "bg-[var(--brand-light)]/90 dark:bg-emerald-950/80" : "bg-[var(--bg-card)] group-hover:bg-[var(--bg-hover)]"
+                      )}>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -1783,7 +1789,10 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                       </td>
 
                       {/* Actions */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      <td className={cn(
+                        "py-2.5 px-3 text-right whitespace-nowrap sticky right-0 z-10 border-l border-[var(--border-default)] shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-3px_0_8px_-2px_rgba(0,0,0,0.35)] min-w-[120px] transition-colors",
+                        isSelected ? "bg-[var(--brand-light)]/90 dark:bg-emerald-950/80" : "bg-[var(--bg-card)] group-hover:bg-[var(--bg-hover)]"
+                      )}>
                         <div className="flex items-center justify-end gap-1">
                           {/* View Detail Dossier */}
                           <button
