@@ -574,6 +574,11 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
 // ─── Main Book Content ─────────────────────────────────────────────────────────
 
 function BookContent() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const params = useSearchParams();
   const router = useRouter();
   const { isLoggedIn, loading: authLoading, user, refreshUser } = useAuth();
@@ -1958,12 +1963,12 @@ function BookContent() {
     }
   };
 
-  if (authLoading) {
+  if (!mounted || authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={32} className="animate-spin text-brand" />
-          <p className="text-sm text-gray-500 font-normal">Just a moment…</p>
+          <p className="text-sm text-gray-500 font-normal">Loading booking portal…</p>
         </div>
       </div>
     );
@@ -3696,8 +3701,11 @@ function BookContent() {
 export default function BookPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <Loader2 size={32} className="animate-spin text-brand" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={32} className="animate-spin text-brand" />
+          <p className="text-sm text-gray-500 font-normal">Loading booking portal…</p>
+        </div>
       </div>
     }>
       <BookContent />
