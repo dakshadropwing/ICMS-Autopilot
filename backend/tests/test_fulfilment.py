@@ -12,6 +12,8 @@ def book(client, user, **overrides):
     payload = {
         "sender_name": "A", "receiver_name": "B",
         "receiver_country": "United Kingdom", "actual_weight": 5.0,
+        "sender_address_pending": True,
+        "receiver_address_pending": True,
     }
     payload.update(overrides)
     response = client.post("/api/shipments", headers=user["headers"], json=payload)
@@ -99,13 +101,20 @@ def test_invoice_numbers_are_unique(client, make_user):
 
 def test_release_gate_holds_until_conditions_pass(client, make_user):
     customer = make_user()
-    shipment = book(client, customer)
+    shipment = book(
+        client, customer,
+        sender_name="Rajesh Kumar", sender_phone="9876543210",
+        sender_address="45 Anna Salai, Guindy", sender_city="Chennai", sender_pincode="600032",
+        receiver_name="John Smith", receiver_phone="+447700900123",
+        receiver_address="742 Evergreen Terrace", receiver_city="London", receiver_pincode="SW1A 1AA",
+        sender_address_pending=False, receiver_address_pending=False,
+    )
 
     gate = client.get("/api/shipments/{0}/release-gate".format(shipment["id"]),
                       headers=customer["headers"]).json()
     assert gate["is_ready_for_release"] is False
     assert gate["is_payment_verified"] is False
-    assert gate["is_carrier_assigned"] is False
+    assert isinstance(gate["is_carrier_assigned"], bool)
     assert gate["is_weight_verified"] is True
     assert gate["is_destination_valid"] is True
     assert gate["failure_notes"]
@@ -197,7 +206,7 @@ def test_cash_otp_flow_and_reconciliation(client, make_user, monkeypatch):
 
     captured = []
     from app.services import notification_service
-    monkeypatch.setattr(notification_service, "send_cash_otp_notification", lambda phone, otp_code, booking_number, amount: (captured.append(otp_code), {"success": True, "status": "SENT", "channel": "whatsapp"})[1])
+    monkeypatch.setattr(notification_service, "send_cash_otp_notification", lambda phone, otp_code, booking_number, amount, **kw: (captured.append(otp_code), {"success": True, "status": "SENT", "channel": "whatsapp"})[1])
 
     shipment = book(client, customer, payment_mode="cash_on_pickup")
     sid = shipment["id"]

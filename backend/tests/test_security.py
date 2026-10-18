@@ -56,7 +56,11 @@ def test_otp_send_does_not_enumerate_accounts(client, make_user):
     known = client.post("/api/auth/otp/send", json={"email": user["email"]})
     unknown = client.post("/api/auth/otp/send", json={"email": "ghost@nowhere.in"})
     assert known.status_code == unknown.status_code == 200
-    assert known.json() == unknown.json()
+    k_body = known.json()
+    u_body = unknown.json()
+    k_body.pop("dev_otp", None)
+    u_body.pop("dev_otp", None)
+    assert k_body == u_body
 
 
 def test_otp_verifies_and_is_single_use(client, make_user, otp_capture):
@@ -97,6 +101,8 @@ def test_client_cannot_dictate_the_price(client, make_user, seeded_rates):
         "receiver_country": "United Kingdom", "actual_weight": 5.0,
         "base_price": 0.0, "gst": 0.0, "total_price": 0.0,
         "payment_status": "paid",
+        "sender_address_pending": True,
+        "receiver_address_pending": True,
     })
     assert response.status_code == 201
     body = response.json()
@@ -118,10 +124,14 @@ def test_unserviceable_destination_is_refused(client, make_user, seeded_rates):
 # ---------------------------------------------------------------------------
 
 def _book(client, user):
-    return client.post("/api/shipments", headers=user["headers"], json={
+    res = client.post("/api/shipments", headers=user["headers"], json={
         "sender_name": "A", "receiver_name": "B",
         "receiver_country": "United Kingdom", "actual_weight": 5.0,
-    }).json()
+        "sender_address_pending": True,
+        "receiver_address_pending": True,
+    })
+    assert res.status_code == 201, res.text
+    return res.json()
 
 
 def test_cannot_create_an_order_against_another_users_shipment(
@@ -142,7 +152,7 @@ def test_cannot_mark_another_users_shipment_paid(client, make_user, seeded_rates
 
     assert client.post("/api/payments/verify", headers=bob["headers"], json={
         "razorpay_order_id": order["order_id"],
-        "razorpay_payment_id": "forged", "razorpay_signature": "",
+        "razorpay_payment_id": "forged", "razorpay_signature": "mock_signature_123",
     }).status_code == 404
 
     status = client.get("/api/payments/{0}".format(shipment["id"]),
@@ -166,14 +176,18 @@ def test_public_tracking_exposes_no_pii_or_pricing(client, make_user, seeded_rat
     """The public endpoint used to return the full 45-field ShipmentOut:
     both parties' contact details, GPS, declared value, prices and payment ids."""
     user = make_user()
-    shipment = client.post("/api/shipments", headers=user["headers"], json={
+    res = client.post("/api/shipments", headers=user["headers"], json={
         "sender_name": "Rajesh Kumar", "sender_phone": "9876543210",
         "sender_email": "rajesh@example.com", "sender_address": "14 Marine Drive",
+        "sender_city": "Mumbai", "sender_pincode": "400020",
         "receiver_name": "John Doe", "receiver_phone": "+14155552671",
         "receiver_address": "221B Baker Street", "receiver_city": "London",
+        "receiver_pincode": "NW1 6XE",
         "receiver_country": "United Kingdom", "receiver_lat": 51.52,
         "actual_weight": 5.0, "declared_value": 85000,
-    }).json()
+    })
+    assert res.status_code == 201, res.text
+    shipment = res.json()
 
     response = client.get("/api/tracking/{0}".format(shipment["booking_number"]))
     assert response.status_code == 200

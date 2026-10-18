@@ -319,19 +319,7 @@ def test_complete_pickup_gate_enforcement(client, customer_user, pickup_rider, c
     # Test Prepaid Shipment
     shipment_id, _ = _create_test_shipment(client, customer_user, pickup_rider, payment_mode="prepaid_online")
 
-    # Gate 0: Attempt complete pickup when prepaid payment is pending -> Must Fail
-    unpaid_resp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
-    assert unpaid_resp.status_code == 400
-    assert "payment is pending" in unpaid_resp.json()["detail"].lower()
-
-    # Mark prepaid shipment as paid
-    from app.database import SessionLocal
-    with SessionLocal() as db:
-        s = db.query(Shipment).filter(Shipment.id == shipment_id).first()
-        s.payment_status = "paid"
-        db.commit()
-
-    # Attempt complete pickup BEFORE verifying Pickup OTP -> Must Fail
+    # Gate 1: Attempt complete pickup BEFORE verifying Pickup OTP -> Must Fail
     pre_resp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
     assert pre_resp.status_code == 400
     assert "pickup authorization otp must be verified" in pre_resp.json()["detail"].lower()
@@ -340,6 +328,18 @@ def test_complete_pickup_gate_enforcement(client, customer_user, pickup_rider, c
     client.post(f"/api/shipments/{shipment_id}/pickup-otp", headers=pickup_rider["headers"])
     code = captured_otps["pickup"][-1]
     client.post(f"/api/shipments/{shipment_id}/verify-pickup-otp", headers=pickup_rider["headers"], json={"otp": code})
+
+    # Gate 2: Pickup OTP is verified, but prepaid payment is still pending -> Must Fail with payment pending
+    unpaid_resp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
+    assert unpaid_resp.status_code == 400
+    assert "payment" in unpaid_resp.json()["detail"].lower()
+
+    # Mark prepaid shipment as paid
+    from app.database import SessionLocal
+    with SessionLocal() as db:
+        s = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        s.payment_status = "paid"
+        db.commit()
 
     # Complete Pickup now succeeds
     comp_resp = client.post(f"/api/shipments/{shipment_id}/complete-pickup", headers=pickup_rider["headers"])
