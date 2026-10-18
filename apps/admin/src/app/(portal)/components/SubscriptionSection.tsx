@@ -110,6 +110,7 @@ export default function SubscriptionSection() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageIntro
+        icon={CreditCard}
         title="Subscription & SaaS Plan"
         description="Monitor your active software tier, quota consumption, and platform feature entitlements."
       />

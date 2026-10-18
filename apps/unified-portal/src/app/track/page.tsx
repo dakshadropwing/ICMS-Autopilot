@@ -408,42 +408,77 @@ function TrackContent() {
                       </div>
                     </div>
 
-                    {/* Delivery Milestone Timeline */}
-                    <div className="card rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
-                      <div className="flex items-center justify-between mb-6">
-                        <p className="text-xs sm:text-sm font-bold text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
-                        <span className="text-xs font-bold text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
-                          <ShieldCheck size={14} /> Full Access Unlocked
-                        </span>
-                      </div>
+                      {/* Delivery Milestone Timeline */}
+                      <div className="card rounded-2xl p-4 sm:p-8 mb-8 shadow-sm">
+                        <div className="flex items-center justify-between mb-6">
+                          <p className="text-xs sm:text-sm font-bold text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
+                          <span className="text-xs font-bold text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
+                            <ShieldCheck size={14} /> Full Access Unlocked
+                          </span>
+                        </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                        {STEPS.map((st, i) => {
-                          const isDone   = i < currentStep;
-                          const isCurrent= i === currentStep;
-                          return (
-                            <div
-                              key={st.label}
-                              className={`p-3 rounded-xl border text-center transition-all ${
-                                isCurrent
-                                  ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold shadow-xs ring-1 ring-[#2C6E35]'
-                                  : isDone
-                                  ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-bold'
-                                  : 'border-gray-200 text-gray-400 font-medium opacity-60'
-                              }`}
-                            >
-                              <div className="flex justify-center mb-1.5">
-                                {isDone ? (
-                                  <CheckCircle2 size={18} className="text-[#2C6E35]" />
-                                ) : (
-                                  <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
-                                )}
+                        {/* Desktop Horizontal Milestone Grid (lg+) */}
+                        <div className="hidden lg:grid grid-cols-7 gap-2.5">
+                          {STEPS.map((st, i) => {
+                            const isDone   = i < currentStep;
+                            const isCurrent= i === currentStep;
+                            return (
+                              <div
+                                key={st.label}
+                                className={`p-3 rounded-xl border text-center transition-all ${
+                                  isCurrent
+                                    ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold shadow-xs ring-1 ring-[#2C6E35]'
+                                    : isDone
+                                    ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-bold'
+                                    : 'border-gray-200 text-gray-400 font-medium opacity-60'
+                                }`}
+                              >
+                                <div className="flex justify-center mb-1.5">
+                                  {isDone ? (
+                                    <CheckCircle2 size={18} className="text-[#2C6E35]" />
+                                  ) : (
+                                    <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
+                                  )}
+                                </div>
+                                <p className="text-xs leading-tight font-semibold">{st.label}</p>
                               </div>
-                              <p className="text-xs leading-tight font-semibold">{st.label}</p>
-                            </div>
-                          );
-                        })}
-                      </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Mobile & Tablet Vertical Milestone Stepper (< lg) */}
+                        <div className="block lg:hidden space-y-3 relative pl-6 border-l-2 border-emerald-100 ml-3 py-1">
+                          {STEPS.map((st, i) => {
+                            const isDone   = i < currentStep;
+                            const isCurrent= i === currentStep;
+                            return (
+                              <div key={st.label} className="relative flex items-center gap-3">
+                                <div className={`absolute -left-[33px] w-6 h-6 rounded-full flex items-center justify-center ${
+                                  isDone
+                                    ? 'bg-[#2C6E35] text-white shadow-xs'
+                                    : isCurrent
+                                    ? 'bg-[#2C6E35] text-white ring-4 ring-[#EAF5EB] shadow-xs'
+                                    : 'bg-gray-200 text-gray-500'
+                                }`}>
+                                  {isDone ? <CheckCircle2 size={14} /> : <div className="w-2 h-2 rounded-full bg-white" />}
+                                </div>
+                                <div className={`flex-1 p-3 rounded-xl border text-xs ${
+                                  isCurrent
+                                    ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold'
+                                    : isDone
+                                    ? 'border-emerald-200 bg-emerald-50/40 text-[#171A17] font-medium'
+                                    : 'border-gray-200 text-gray-400 font-medium opacity-70'
+                                }`}>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold">{st.label}</span>
+                                    {isCurrent && <span className="text-[10px] uppercase font-bold text-brand bg-white px-2 py-0.5 rounded shadow-2xs">Active</span>}
+                                    {isDone && <span className="text-[10px] text-emerald-700 font-semibold">Completed</span>}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
 
                       {/* Additional verified specs */}
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs sm:text-sm">

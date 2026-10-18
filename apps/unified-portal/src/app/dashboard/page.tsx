@@ -2,13 +2,14 @@
 
 import React, { useEffect, useState, useCallback, useMemo, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   shipmentsApi, ShipmentOut,
   kycApi, KYCDoc, KYCUpdateRequest,
   addressesApi, SavedAddress,
+  walletApi, WalletSummary, WalletTransaction,
   getApiBaseUrl,
 } from '@/lib/api';
 import {
@@ -19,7 +20,7 @@ import {
   Trash2, Upload, FileText, CheckCircle, AlertTriangle,
   Building, Home, Briefcase, FileUp, Loader2, Globe,
   Download, Receipt, FileSpreadsheet, Filter, ExternalLink, Headphones, User,
-  CreditCard,
+  CreditCard, Wallet, ArrowDownLeft, ArrowUpRight, Lock,
 } from 'lucide-react';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import SavedAddressModal from '@/components/SavedAddressModal';
@@ -1805,13 +1806,522 @@ function AddressesSection() {
   );
 }
 
+// ─── Customer Wallet Section ──────────────────────────────────────────────────
+
+function WalletSection({ onBalanceUpdated }: { onBalanceUpdated?: (balance: number) => void }) {
+  const { user } = useAuth();
+  const [summary, setSummary] = useState<WalletSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Top-Up Modal State
+  const [showTopupModal, setShowTopupModal] = useState(false);
+  const [topupAmount, setTopupAmount] = useState<number>(2000);
+  const [customAmount, setCustomAmount] = useState<string>('2000');
+  const [topupProcessing, setTopupProcessing] = useState(false);
+  const [topupError, setTopupError] = useState<string | null>(null);
+  const [topupSuccessMsg, setTopupSuccessMsg] = useState<string | null>(null);
+
+  // Filter
+  const [filterType, setFilterType] = useState<'all' | 'credit' | 'debit'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const loadRazorpayScript = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (typeof window !== 'undefined' && (window as any).Razorpay) {
+        resolve(true);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+  };
+
+  const fetchWallet = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
+    else setRefreshing(true);
+    setError(null);
+    try {
+      const data = await walletApi.getBalance();
+      setSummary(data);
+      if (onBalanceUpdated) onBalanceUpdated(data.balance);
+    } catch (err: any) {
+      console.error('Failed to load wallet balance:', err);
+      setError(err?.message || 'Failed to load wallet balance.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [onBalanceUpdated]);
+
+  useEffect(() => {
+    fetchWallet();
+  }, [fetchWallet]);
+
+  const handleSelectPreset = (amt: number) => {
+    setTopupAmount(amt);
+    setCustomAmount(amt.toString());
+    setTopupError(null);
+  };
+
+  const handleCustomAmountChange = (val: string) => {
+    setCustomAmount(val);
+    const num = parseFloat(val);
+    if (!isNaN(num) && num > 0) {
+      setTopupAmount(num);
+    } else {
+      setTopupAmount(0);
+    }
+    setTopupError(null);
+  };
+
+  const handleTopupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!topupAmount || topupAmount < 1) {
+      setTopupError('Please enter a valid amount (minimum ₹1.00)');
+      return;
+    }
+
+    setTopupProcessing(true);
+    setTopupError(null);
+
+    try {
+      const order = await walletApi.createTopupOrder(topupAmount);
+
+      // Handle Mock Mode (for local development or testing without live Razorpay keys)
+      if (order.mock) {
+        const verified = await walletApi.verifyTopup({
+          razorpay_order_id: order.order_id,
+          razorpay_payment_id: `mock_pay_${Date.now()}`,
+          razorpay_signature: 'mock_sig',
+          amount: topupAmount,
+        });
+        setSummary(verified);
+        if (onBalanceUpdated) onBalanceUpdated(verified.balance);
+        setShowTopupModal(false);
+        setTopupProcessing(false);
+        setTopupSuccessMsg(`₹${topupAmount.toLocaleString('en-IN')} added to your wallet successfully!`);
+        setTimeout(() => setTopupSuccessMsg(null), 6000);
+        return;
+      }
+
+      // Handle Live Razorpay Checkout
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        throw new Error('Could not load secure payment gateway. Please check your internet connection.');
+      }
+
+      const options = {
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency || 'INR',
+        name: 'UniEx International Courier',
+        description: `Wallet Top-Up: ₹${topupAmount.toLocaleString('en-IN')}`,
+        order_id: order.order_id,
+        handler: async (response: any) => {
+          try {
+            setTopupProcessing(true);
+            const verified = await walletApi.verifyTopup({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              amount: topupAmount,
+            });
+            setSummary(verified);
+            if (onBalanceUpdated) onBalanceUpdated(verified.balance);
+            setShowTopupModal(false);
+            setTopupSuccessMsg(`₹${topupAmount.toLocaleString('en-IN')} added to your wallet successfully!`);
+            setTimeout(() => setTopupSuccessMsg(null), 6000);
+          } catch (verifyErr: any) {
+            setTopupError(verifyErr?.message || 'Payment verification failed. Please contact support.');
+          } finally {
+            setTopupProcessing(false);
+          }
+        },
+        prefill: {
+          name: user?.full_name || '',
+          email: user?.email || '',
+          contact: user?.phone || '',
+        },
+        theme: {
+          color: '#2C6E35',
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on('payment.failed', function (resp: any) {
+        setTopupError(resp.error?.description || 'Payment was cancelled or failed.');
+        setTopupProcessing(false);
+      });
+      rzp.open();
+    } catch (err: any) {
+      setTopupError(err?.message || 'Failed to initiate top-up. Please try again.');
+      setTopupProcessing(false);
+    }
+  };
+
+  const filteredTransactions = useMemo(() => {
+    if (!summary?.transactions) return [];
+    return summary.transactions.filter(t => {
+      const matchesType =
+        filterType === 'all'
+          ? true
+          : filterType === 'credit'
+          ? t.transaction_type === 'credit' || t.amount > 0
+          : t.transaction_type === 'debit' || t.amount < 0;
+
+      const q = searchQuery.toLowerCase();
+      const matchesQuery =
+        !q ||
+        (t.description || '').toLowerCase().includes(q) ||
+        (t.reference_id || '').toLowerCase().includes(q) ||
+        String(t.amount).includes(q);
+
+      return matchesType && matchesQuery;
+    });
+  }, [summary, filterType, searchQuery]);
+
+  return (
+    <div className="space-y-6">
+      {/* Topup Success Alert */}
+      {topupSuccessMsg && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between shadow-xs"
+        >
+          <div className="flex items-center gap-2.5 text-xs font-bold">
+            <CheckCircle2 size={16} className="text-brand shrink-0" />
+            <span>{topupSuccessMsg}</span>
+          </div>
+          <button
+            onClick={() => setTopupSuccessMsg(null)}
+            className="text-emerald-700 hover:text-emerald-950 text-xs font-semibold cursor-pointer"
+          >
+            ✕
+          </button>
+        </motion.div>
+      )}
+
+      {/* Wallet Balance Hero Card */}
+      <div className="bg-gradient-to-br from-[#0F2B13] to-[#0A1D0D] rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-brand/20 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+        
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-300 text-xs font-semibold border border-white/10">
+              <ShieldCheck size={14} className="text-emerald-400" />
+              <span>UniEx Instant Prepaid Balance</span>
+            </div>
+            <div>
+              <p className="text-xs text-emerald-200 uppercase tracking-wider font-semibold">Available Freight Balance</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-4xl sm:text-5xl font-black tracking-tight text-white">
+                  ₹{Number(summary?.balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className="text-sm font-semibold text-emerald-300 uppercase">INR</span>
+              </div>
+            </div>
+            <p className="text-xs text-emerald-100/80 max-w-md leading-relaxed">
+              Use your wallet balance for 1-click international courier checkouts. Automated instant refunds on package weight reconciliation.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+            <button
+              onClick={() => setShowTopupModal(true)}
+              className="px-6 py-3.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition-all cursor-pointer"
+            >
+              <Plus size={16} strokeWidth={2.5} />
+              <span>Add Money to Wallet</span>
+            </button>
+            <Link
+              href="/wallet"
+              className="px-4 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-white/15 transition-all"
+            >
+              <Receipt size={15} />
+              <span>Full Statement &amp; Invoices</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Quick Summary Pill Bar */}
+        <div className="relative z-10 mt-6 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <span className="text-emerald-300/70 block text-[11px]">Wallet Status</span>
+            <span className="font-bold text-emerald-200 flex items-center gap-1 mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Active &amp; Ready
+            </span>
+          </div>
+          <div>
+            <span className="text-emerald-300/70 block text-[11px]">Total Transactions</span>
+            <span className="font-bold text-white mt-0.5 block">{summary?.transactions.length || 0} Records</span>
+          </div>
+          <div>
+            <span className="text-emerald-300/70 block text-[11px]">Payment Gateway</span>
+            <span className="font-bold text-emerald-200 mt-0.5 block">Razorpay / UPI Verified</span>
+          </div>
+          <div>
+            <span className="text-emerald-300/70 block text-[11px]">Auto-Refund Support</span>
+            <span className="font-bold text-emerald-200 mt-0.5 block">Enabled (Zero Fee)</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Transaction History & Ledger */}
+      <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+          <div>
+            <h3 className="text-lg font-bold text-ink">Transaction History</h3>
+            <p className="text-xs text-ink-soft">Recent wallet top-ups, checkout debits, and balance credits</p>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="inline-flex p-1 bg-gray-100 rounded-xl border border-gray-200/80 text-xs">
+              <button
+                onClick={() => setFilterType('all')}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                  filterType === 'all' ? 'bg-white text-ink shadow-xs' : 'text-gray-600 hover:text-ink'
+                }`}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setFilterType('credit')}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                  filterType === 'credit' ? 'bg-white text-emerald-800 shadow-xs' : 'text-gray-600 hover:text-ink'
+                }`}
+              >
+                Credits (+)
+              </button>
+              <button
+                onClick={() => setFilterType('debit')}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                  filterType === 'debit' ? 'bg-white text-red-800 shadow-xs' : 'text-gray-600 hover:text-ink'
+                }`}
+              >
+                Debits (-)
+              </button>
+            </div>
+
+            <button
+              onClick={() => fetchWallet(true)}
+              disabled={refreshing}
+              className="p-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-500 hover:text-ink transition-colors cursor-pointer"
+              title="Refresh wallet balance"
+            >
+              <RefreshCw size={14} className={refreshing ? 'animate-spin text-brand' : ''} />
+            </button>
+          </div>
+        </div>
+
+        {/* Transactions Table */}
+        {loading ? (
+          <div className="py-12 flex flex-col items-center justify-center gap-2">
+            <Loader2 size={24} className="animate-spin text-brand" />
+            <p className="text-xs text-gray-500 font-medium">Loading wallet transactions…</p>
+          </div>
+        ) : filteredTransactions.length === 0 ? (
+          <div className="py-12 text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-gray-100 text-gray-400 mx-auto flex items-center justify-center">
+              <Receipt size={22} />
+            </div>
+            <p className="text-sm font-bold text-ink">No transactions found</p>
+            <p className="text-xs text-gray-500 max-w-sm mx-auto">
+              Your wallet ledger is currently empty. Click &quot;Add Money to Wallet&quot; above to top up your balance.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50">
+                  <th className="py-3 px-4">Transaction</th>
+                  <th className="py-3 px-4">Reference ID</th>
+                  <th className="py-3 px-4">Date &amp; Time</th>
+                  <th className="py-3 px-4 text-right">Amount</th>
+                  <th className="py-3 px-4 text-right">Balance After</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 font-medium">
+                {filteredTransactions.map((tx) => {
+                  const isCredit = tx.transaction_type === 'credit' || tx.amount > 0;
+                  return (
+                    <tr key={tx.id} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                            isCredit ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
+                          }`}>
+                            {isCredit ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+                          </div>
+                          <div>
+                            <span className="font-bold text-ink block">
+                              {tx.description || (isCredit ? 'Wallet Top-Up' : 'Shipment Checkout Payment')}
+                            </span>
+                            <span className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold">
+                              {isCredit ? 'Credit (Inward)' : 'Debit (Outward)'}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-gray-600">
+                        {tx.reference_id || `#TX-${tx.id}`}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-gray-500">
+                        {tx.created_at ? new Date(tx.created_at).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }) : 'Recent'}
+                      </td>
+                      <td className={`py-3 px-4 text-right font-bold text-sm ${
+                        isCredit ? 'text-emerald-700' : 'text-red-700'
+                      }`}>
+                        {isCredit ? '+' : ''}₹{Math.abs(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-4 text-right font-semibold text-xs text-gray-700">
+                        ₹{Number(tx.balance_after || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Top-up Modal */}
+      {showTopupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
+            <button
+              onClick={() => {
+                setShowTopupModal(false);
+                setTopupError(null);
+              }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded-full cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-brand-light text-brand flex items-center justify-center">
+                <Wallet size={20} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-ink">Add Money to Wallet</h3>
+                <p className="text-xs text-ink-soft">Secure instant credit via Razorpay &amp; UPI</p>
+              </div>
+            </div>
+
+            {topupError && (
+              <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle size={15} className="shrink-0" />
+                <span>{topupError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleTopupSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-2">Select Amount</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[500, 1000, 2000, 5000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => handleSelectPreset(amt)}
+                      className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        topupAmount === amt
+                          ? 'bg-brand text-white border-brand shadow-xs'
+                          : 'border-gray-200 text-ink hover:border-brand/40 bg-gray-50'
+                      }`}
+                    >
+                      ₹{amt.toLocaleString('en-IN')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Or Enter Custom Amount (₹)</label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-gray-400">₹</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={customAmount}
+                    onChange={(e) => handleCustomAmountChange(e.target.value)}
+                    placeholder="Enter amount (e.g. 2500)"
+                    className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-gray-200 text-base font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 bg-emerald-50/70 border border-emerald-200/60 rounded-xl space-y-1 text-xs text-emerald-900">
+                <div className="flex justify-between font-semibold">
+                  <span>Recharge Amount:</span>
+                  <span>₹{Number(topupAmount || 0).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between text-[11px] text-emerald-700">
+                  <span>Payment Gateway Processing Fee:</span>
+                  <span>FREE (₹0.00)</span>
+                </div>
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="submit"
+                  disabled={topupProcessing || !topupAmount || topupAmount < 1}
+                  className="flex-1 btn-primary py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-sm"
+                >
+                  {topupProcessing ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Processing Payment…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock size={14} />
+                      <span>Proceed to Pay ₹{Number(topupAmount || 0).toLocaleString('en-IN')}</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTopupModal(false)}
+                  className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-ink font-semibold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main ──────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
   const { isLoggedIn, loading, user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<'shipments' | 'kyc' | 'addresses'>('shipments');
+  const [activeTab, setActiveTab] = useState<'shipments' | 'kyc' | 'addresses' | 'wallet'>(
+    (searchParams?.get('tab') as any) || 'shipments'
+  );
+  const [walletBalance, setWalletBalance] = useState<number>(0);
   const [shipments, setShipments] = useState<ShipmentOut[]>([]);
   const [fetching, setFetching] = useState(true);
   const [fetchError, setFetchError] = useState('');
@@ -1853,7 +2363,12 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (isLoggedIn) loadShipments();
+    if (isLoggedIn) {
+      loadShipments();
+      walletApi.getBalance()
+        .then(summary => setWalletBalance(summary.balance))
+        .catch(err => console.warn('Could not load wallet balance on dashboard:', err));
+    }
   }, [isLoggedIn, loadShipments]);
 
   // Reset to page 1 whenever filters change
@@ -2056,6 +2571,23 @@ export default function DashboardPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('wallet')}
+            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-medium text-sm transition-all whitespace-nowrap ${activeTab === 'wallet'
+              ? 'bg-brand text-white shadow-sm'
+              : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
+              }`}
+          >
+            <Wallet size={16} /> UniEx Wallet & Credits
+            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+              activeTab === 'wallet'
+                ? 'bg-white/25 text-white'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            }`}>
+              ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('kyc')}
             className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-medium text-sm transition-all whitespace-nowrap ${activeTab === 'kyc'
               ? 'bg-brand text-white shadow-sm'
@@ -2079,9 +2611,86 @@ export default function DashboardPage() {
         {/* TAB CONTENTS */}
         {activeTab === 'kyc' && <KYCSection />}
         {activeTab === 'addresses' && <AddressesSection />}
+        {activeTab === 'wallet' && <WalletSection onBalanceUpdated={setWalletBalance} />}
 
         {activeTab === 'shipments' && (
-          <div className="space-y-10">
+          <div className="space-y-8">
+            {/* HIGH-LEVEL METRICS OVERVIEW */}
+            <motion.section
+              variants={fastStagger}
+              initial="hidden"
+              animate="show"
+              className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"
+            >
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-ink-muted uppercase tracking-wider">Total Shipments</span>
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-brand flex items-center justify-center">
+                    <Package size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-ink">{shipments.length}</div>
+                <p className="text-[11px] text-ink-soft mt-1">All historical bookings</p>
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">Active In-Flight</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                    <Clock size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-900">{activeShipments.length}</div>
+                <p className="text-[11px] text-amber-700/80 mt-1">Live tracking active</p>
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">Delivered Safely</span>
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                    <CheckCircle2 size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-blue-950">{deliveredShipments.length}</div>
+                <p className="text-[11px] text-blue-700/80 mt-1">100% SLA completion</p>
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Total Spend</span>
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-brand flex items-center justify-center">
+                    <CreditCard size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-brand">
+                  ₹{shipments.reduce((sum, s) => sum + (Number(s.total_price) || 0), 0).toLocaleString('en-IN')}
+                </div>
+                <p className="text-[11px] text-emerald-700/80 mt-1">Verified freight payments</p>
+              </div>
+
+              <div className="col-span-2 sm:col-span-1 bg-white p-4 sm:p-5 rounded-2xl border border-emerald-100 shadow-[var(--shadow-card)] flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider">UniEx Wallet</span>
+                    <div className="w-8 h-8 rounded-lg bg-emerald-100/70 text-emerald-800 flex items-center justify-center">
+                      <Wallet size={16} />
+                    </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-ink">
+                    ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                  </div>
+                  <p className="text-[11px] text-emerald-700 font-medium mt-1">Auto-checkout ready</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('wallet')}
+                  className="mt-3 w-full py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1 transition cursor-pointer"
+                >
+                  <Plus size={13} strokeWidth={2.5} /> Add Money
+                </button>
+              </div>
+            </motion.section>
+
             {/* PRIMARY ACTIONS */}
             <motion.section
               variants={fastStagger}

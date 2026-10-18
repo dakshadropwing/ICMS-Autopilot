@@ -1105,7 +1105,7 @@ export default function HubsPage() {
       </div>
 
       {/* ── Network Command Insights Panels ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {/* Panel 1: Throughput & Capacity Balance */}
         <Panel
           title="Network Capacity & Load Balance"
@@ -1209,6 +1209,7 @@ export default function HubsPage() {
           title="Pincode Serviceability Engine"
           icon={MapPin}
           tone="indigo"
+          className="md:col-span-2 xl:col-span-1"
         >
           <div className="flex flex-col h-full justify-between gap-3">
             <div>

@@ -25,6 +25,7 @@ import {
 import { fadeUp } from '@/lib/motion';
 import Logo from '@/components/Logo';
 import { getApiBaseUrl } from '@/lib/api';
+import OtpInput from '@/components/OtpInput';
 
 type StrengthLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -109,7 +110,7 @@ function GoogleSSOButton({ text = 'Sign up with Google' }: { text?: string }) {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-md border bg-[#F9FBF9] py-3.5 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/40';
+  'w-full min-h-11 rounded-xl border bg-[#F9FBF9] py-3.5 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/40';
 
 function RegisterContent() {
   const { register, completeEmailOtp, resendEmailOtp } = useAuth();
@@ -356,27 +357,17 @@ function RegisterContent() {
                 )}
 
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <div>
-                    <label htmlFor="reg-otp" className={labelClass}>
-                      6-digit code
-                    </label>
-                    <div className="relative">
-                      <KeyRound size={18} className={iconClass} aria-hidden="true" />
-                      <input
-                        id="reg-otp"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        required
-                        maxLength={6}
-                        autoFocus
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                        className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
-                        placeholder="000000"
-                      />
-                    </div>
-                  </div>
+                <div className="py-2">
+                  <label id="reg-otp-label" className={`${labelClass} text-center mb-3`}>
+                    6-digit verification code
+                  </label>
+                  <OtpInput
+                    id="reg-otp"
+                    value={otp}
+                    onChange={setOtp}
+                    hasError={!!error}
+                  />
+                </div>
 
                   <div className="text-xs">
                     {resendCountdown > 0 ? (
@@ -398,7 +389,7 @@ function RegisterContent() {
                   <button
                     type="submit"
                     disabled={loading || otp.length < 6}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-semibold text-white shadow-xs transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   >
                     {loading ? (
                       <>

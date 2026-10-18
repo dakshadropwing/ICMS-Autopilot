@@ -1294,8 +1294,8 @@ function CreateBookingInner() {
         </div>
       </section>
 
-      {/* ── 2. Three-Column Main Consignment Grid ────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* ── 2. Responsive Main Consignment Grid ──────────────────────── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
 
         {/* ── COLUMN 1: Shipper Details ──────────────────────────────── */}
         <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden flex flex-col">
@@ -1900,7 +1900,7 @@ function CreateBookingInner() {
         </section>
 
         {/* ── COLUMN 3: Services & Rates Details ─────────────────────── */}
-        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden flex flex-col">
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs overflow-hidden flex flex-col md:col-span-2 xl:col-span-1">
           <header className={cn('px-4 py-3 border-b flex items-center justify-between', TONES.amber.tint, TONES.amber.tintBorder)}>
             <div className="flex items-center gap-2.5">
               <IconChip icon={Zap} tone="amber" size="md" />

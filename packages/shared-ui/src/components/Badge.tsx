@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../utils/cn';
 
-export type BadgeColor = 'blue' | 'green' | 'red' | 'amber' | 'gray' | 'purple';
+export type BadgeColor = 'blue' | 'green' | 'emerald' | 'red' | 'rose' | 'amber' | 'orange' | 'gray' | 'slate' | 'neutral' | 'purple';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   color?: BadgeColor;

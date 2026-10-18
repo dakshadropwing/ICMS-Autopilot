@@ -381,15 +381,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     a => !a.is_dismissible || !dismissedAnnouncements.includes(a.id)
   );
 
+  // User Profile Dropdown
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
   // Close popups on outside click
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSearchOpen(false);
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) setProfileOpen(false);
     }
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
+
+  // Close all popovers and mobile nav on route change
+  useEffect(() => {
+    setNavOpen(false);
+    setProfileOpen(false);
+    setNotifOpen(false);
+    setSearchOpen(false);
+  }, [pathname]);
 
   // ── Global search ──────────────────────────────────────────────────────
   const handleSearch = useCallback((q: string) => {
@@ -760,6 +773,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Menu size={20} strokeWidth={2.5} />
             </button>
 
+            {/* Tenant White-Label Badge */}
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] shadow-2xs shrink-0 max-w-[220px]" title={`Tenant: ${tenantDisplayName}`}>
+              <Building2 size={13} className="text-[var(--brand-primary)] shrink-0" />
+              <span className="truncate font-bold text-[var(--text-primary)]">{tenantDisplayName}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)] font-mono font-bold shrink-0">
+                {config?.tenant_id ? `T-${config.tenant_id}` : 'ACTIVE'}
+              </span>
+            </div>
+
             {/* Global Search Bar */}
             <div ref={searchRef} className="relative max-w-md w-full">
               <div className="relative flex items-center group">
@@ -891,23 +913,97 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             <div className="h-6 w-px bg-slate-200 dark:bg-[var(--bg-card)]/10 hidden sm:block" />
 
-            {/* Role Badge — full pill on larger screens; on mobile just the
-                avatar, since the role text is redundant with the sidebar's
-                own profile footer and the full pill was crowding out the
-                search bar's usable width. */}
-            <div className="hidden sm:flex pl-1 pr-3 py-1 rounded-full bg-[var(--brand-light)] border border-[var(--brand-muted)] text-[var(--brand-hover)] font-bold text-[11px] uppercase tracking-wider items-center gap-1.5">
-              <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold" style={{ background: 'var(--brand-gradient)' }}>
-                {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
-              </span>
-              <span>{roleTitle}</span>
+            {/* User Profile Dropdown */}
+            <div ref={profileRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen(v => !v)}
+                aria-expanded={profileOpen}
+                aria-label="User profile menu"
+                className="flex items-center gap-2 p-1 sm:pl-1.5 sm:pr-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-default)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] transition-all cursor-pointer shadow-2xs"
+              >
+                <div
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold shadow-xs shrink-0"
+                  style={{ background: 'var(--brand-gradient)' }}
+                >
+                  {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+                </div>
+                <div className="hidden sm:flex flex-col text-left leading-tight pr-1">
+                  <span className="text-xs font-bold truncate max-w-[120px]">{user?.full_name ?? user?.email ?? 'Admin'}</span>
+                  <span className="text-[10px] text-[var(--brand-hover)] dark:text-emerald-400 font-semibold uppercase tracking-wider">{roleTitle}</span>
+                </div>
+                <ChevronDown size={13} className={`hidden sm:block text-[var(--text-muted)] transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* Profile Dropdown Panel */}
+              {profileOpen && (
+                <div className="premium-bezel absolute right-0 top-full mt-2 w-72 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-2xl shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="p-3 border-b border-[var(--border-default)]/60 bg-[var(--bg-surface)]/50 rounded-xl mb-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm shrink-0"
+                        style={{ background: 'var(--brand-gradient)' }}
+                      >
+                        {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-[var(--text-primary)] truncate">{user?.full_name ?? 'Admin'}</div>
+                        <div className="text-xs text-[var(--text-muted)] truncate">{user?.email ?? ''}</div>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--brand-light)] border border-[var(--brand-muted)] text-[var(--brand-hover)] text-[10px] font-extrabold uppercase tracking-wider">
+                            {roleTitle}
+                          </span>
+                          <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                            {config?.tenant_id ? `ID #${config.tenant_id}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-0.5 py-1">
+                    <Link
+                      href="/settings"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] rounded-xl transition-colors"
+                    >
+                      <Settings size={15} className="text-[var(--text-muted)]" />
+                      <span>Account & Settings</span>
+                    </Link>
+                    <Link
+                      href="/support"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] rounded-xl transition-colors"
+                    >
+                      <LifeBuoy size={15} className="text-[var(--text-muted)]" />
+                      <span>Helpdesk & Support</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={toggleSidebarTheme}
+                      className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] rounded-xl transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {sidebarTheme === 'dark' ? <Moon size={15} className="text-[var(--text-muted)]" /> : <Sun size={15} className="text-[var(--text-muted)]" />}
+                        <span>Appearance</span>
+                      </div>
+                      <span className="text-[11px] font-bold text-[var(--brand-hover)] dark:text-emerald-400 capitalize">{sidebarTheme}</span>
+                    </button>
+                  </div>
+
+                  <div className="h-px bg-[var(--border-default)]/60 my-1 mx-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => { setProfileOpen(false); logout(); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <LogOut size={15} />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
             </div>
-            <span
-              className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0"
-              style={{ background: 'var(--brand-gradient)' }}
-              title={roleTitle}
-            >
-              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
-            </span>
           </div>
         </header>
 

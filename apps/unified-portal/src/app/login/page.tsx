@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import Logo from '@/components/Logo';
+import OtpInput from '@/components/OtpInput';
 
 /**
  * Split layout: a dark credibility panel beside a light form panel.
@@ -47,7 +48,7 @@ const PROOF = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-md border border-hairline bg-[#F9FBF9] py-3 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/35 focus:border-brand';
+  'w-full min-h-11 rounded-xl border border-hairline bg-[#F9FBF9] py-3 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/35 focus:border-brand';
 
 type View = 'login' | 'forgot' | 'reset' | 'email_otp';
 
@@ -348,7 +349,7 @@ function LoginContent() {
     'absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:text-ink';
 
   const primaryButtonClass =
-    'flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-medium text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:opacity-50';
+    'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:opacity-50 cursor-pointer shadow-xs';
 
   const submitLabel = (busy: string, idle: string, Icon: typeof ArrowRight) =>
     loading ? (
@@ -676,26 +677,16 @@ function LoginContent() {
                   </div>
                 )}
 
-                <div>
-                  <label htmlFor="login-email-otp" className={labelClass}>
+                <div className="py-2">
+                  <label id="login-email-otp-label" className={`${labelClass} text-center mb-3`}>
                     6-digit verification code
                   </label>
-                  <div className="relative">
-                    <KeyRound size={18} className={iconClass} aria-hidden="true" />
-                    <input
-                      id="login-email-otp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      required
-                      maxLength={6}
-                      autoFocus
-                      value={emailOtp}
-                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
-                      className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
-                      placeholder="000000"
-                    />
-                  </div>
+                  <OtpInput
+                    id="login-email-otp"
+                    value={emailOtp}
+                    onChange={setEmailOtp}
+                    hasError={!!error}
+                  />
                 </div>
 
                 <div className="text-xs">
@@ -964,20 +955,12 @@ function LoginContent() {
                         Change number
                       </button>
                     </div>
-                    <div className="relative">
-                      <KeyRound size={18} className={iconClass} aria-hidden="true" />
-                      <input
+                    <div className="py-2">
+                      <OtpInput
                         id="login-otp"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        required
-                        maxLength={6}
-                        autoFocus
                         value={otp}
-                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                        className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
-                        placeholder="000000"
+                        onChange={setOtp}
+                        hasError={!!error}
                       />
                     </div>
                   </div>

@@ -1043,7 +1043,7 @@ export default function KYCPage() {
       {/* ── KYC Update Request Review Modal (Accept / Reject) ────────────────── */}
       {selectedUpdateRequest && (
         <PortalModal onClose={() => setSelectedUpdateRequest(null)}>
-          <div className="premium-bezel relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="premium-bezel relative w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-[var(--border-soft)]">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-[var(--brand-hover)]" />

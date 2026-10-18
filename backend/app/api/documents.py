@@ -120,6 +120,14 @@ def download_awb(
     if not (shipment.awb_number or shipment.carrier_awb):
         raise HTTPException(status_code=400, detail="AWB not yet generated for this shipment — AWB required")
 
+    is_cash = (shipment.payment_mode or "").upper() in ("CASH", "MANUAL_CASH")
+    is_staff = current_user and current_user.role in ("admin", "superadmin", "operations", "hub_manager", "finance", "driver")
+    if not is_cash and shipment.payment_status != "paid" and not is_staff:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="Payment required: Please complete online payment before downloading the AWB dispatch label."
+        )
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
@@ -150,6 +158,14 @@ def download_label(
     
     if not (shipment.awb_number or shipment.carrier_awb):
         raise HTTPException(status_code=400, detail="Shipping label not yet generated for this shipment — AWB required")
+
+    is_cash = (shipment.payment_mode or "").upper() in ("CASH", "MANUAL_CASH")
+    is_staff = current_user and current_user.role in ("admin", "superadmin", "operations", "hub_manager", "finance", "driver")
+    if not is_cash and shipment.payment_status != "paid" and not is_staff:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="Payment required: Please complete online payment before downloading the shipping label sticker."
+        )
 
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()

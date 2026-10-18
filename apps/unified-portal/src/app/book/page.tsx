@@ -145,7 +145,7 @@ const KYC_DOC_TYPES = [
 ].sort((a, b) => a.label.localeCompare(b.label));
 
 // ─── Shared Styles ────────────────────────────────────────────────────────────
-const INPUT_BASE = "w-full border-2 border-hairline rounded-md px-3.5 py-2 text-sm sm:text-base font-semibold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
+const INPUT_BASE = "w-full border-2 border-hairline rounded-xl px-3.5 py-2.5 min-h-11 text-sm sm:text-base font-semibold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
 const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand placeholder-gray-500`;
 const INPUT_ERROR = `${INPUT_BASE} border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-100 focus:border-red-500 placeholder-red-400 text-red-950`;
 const LABEL = "block text-xs sm:text-sm font-bold text-ink mb-1.5";
@@ -503,23 +503,26 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                   type="button"
                   onClick={() => done && onSelectStep && onSelectStep(num)}
                   disabled={!done}
-                  className={`flex items-center gap-2 text-left transition-all ${done ? 'cursor-pointer' : 'cursor-default'}`}
+                  aria-current={active ? 'step' : undefined}
+                  className={`flex items-center gap-2 text-left transition-all min-h-11 ${done ? 'cursor-pointer' : 'cursor-default'}`}
                 >
                   <motion.div
                     initial={false}
                     animate={{
-                      scale: active ? 1.05 : 1,
+                      scale: active ? 1.08 : 1,
                       backgroundColor: done ? '#2C6E35' : active ? '#171A17' : '#F9FBF9',
                       borderColor: done || active ? 'transparent' : '#CBD2CB'
                     }}
-                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm font-bold transition-all border-2 ${done || active ? 'text-white' : 'text-gray-400'
-                      } ${active ? 'shadow-xs shadow-black/20 ring-1 ring-emerald-400' : ''}`}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all border-2 ${
+                      done || active ? 'text-white' : 'text-gray-400'
+                    } ${active ? 'shadow-xs shadow-black/20 ring-2 ring-emerald-500/40' : ''}`}
                   >
                     {done ? <Check size={14} strokeWidth={3} /> : num}
                   </motion.div>
                   <div className="hidden sm:block">
-                    <span className={`text-sm font-bold tracking-wide block leading-tight ${active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
-                      }`}>
+                    <span className={`text-sm font-bold tracking-wide block leading-tight ${
+                      active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
+                    }`}>
                       {step.label}
                     </span>
                     <span className="text-xs text-gray-500 block font-medium">
@@ -528,12 +531,19 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                   </div>
                 </button>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-0.5 mx-2 sm:mx-4 rounded-full transition-colors ${i + 1 < currentStep ? 'bg-brand' : 'bg-gray-200'
-                    }`} />
+                  <div className={`flex-1 h-0.5 mx-2 sm:mx-4 rounded-full transition-colors ${
+                    i + 1 < currentStep ? 'bg-brand' : 'bg-gray-200'
+                  }`} />
                 )}
               </React.Fragment>
             );
           })}
+        </div>
+        {/* Mobile current active step label */}
+        <div className="block sm:hidden text-center mt-2 pt-1.5 border-t border-gray-100/80">
+          <p className="text-xs font-bold text-ink">
+            Step {currentStep} of 3: <span className="text-brand font-extrabold">{STEPS[currentStep - 1]?.label}</span>
+          </p>
         </div>
       </div>
     </div>
@@ -564,6 +574,11 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
 // ─── Main Book Content ─────────────────────────────────────────────────────────
 
 function BookContent() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const params = useSearchParams();
   const router = useRouter();
   const { isLoggedIn, loading: authLoading, user, refreshUser } = useAuth();
@@ -1948,12 +1963,12 @@ function BookContent() {
     }
   };
 
-  if (authLoading) {
+  if (!mounted || authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 size={32} className="animate-spin text-brand" />
-          <p className="text-sm text-gray-500 font-normal">Just a moment…</p>
+          <p className="text-sm text-gray-500 font-normal">Loading booking portal…</p>
         </div>
       </div>
     );
@@ -3686,8 +3701,11 @@ function BookContent() {
 export default function BookPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <Loader2 size={32} className="animate-spin text-brand" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={32} className="animate-spin text-brand" />
+          <p className="text-sm text-gray-500 font-normal">Loading booking portal…</p>
+        </div>
       </div>
     }>
       <BookContent />

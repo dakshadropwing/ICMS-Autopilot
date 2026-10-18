@@ -127,6 +127,29 @@ export const shipmentsApi = {
             }
         }
     },
+    getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-import-template`,
+    bulkImport: async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return request('/api/shipments/bulk-import', {
+            method: 'POST',
+            body: formData,
+        });
+    },
+    batchLabels: async (shipment_ids) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+        const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ shipment_ids }),
+        });
+        if (!res.ok)
+            throw new Error('Failed to generate batch labels');
+        return res.blob();
+    },
 };
 export const trackingApi = {
     get: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),

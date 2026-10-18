@@ -1,7 +1,9 @@
 import React from 'react';
-export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger' | 'icon';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success' | 'icon';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: ButtonVariant;
+    size?: ButtonSize;
     loading?: boolean;
 }
 /** Wraps the .btn-* classes from globals.css so every button in the app shares one shape/motion contract. */

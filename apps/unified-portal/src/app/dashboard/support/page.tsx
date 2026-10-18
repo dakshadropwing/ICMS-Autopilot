@@ -18,6 +18,7 @@ import {
   Loader2, MessageSquare, Plus, Send, Ticket, X,
 } from 'lucide-react';
 import Footer from '@/components/Footer';
+import WhatsAppButton from '@/components/WhatsAppButton';
 
 // ── Status helpers ────────────────────────────────────────────────────────────
 
@@ -333,7 +334,7 @@ function SupportContent() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
               <button
                 onClick={() => setShowTicketModal(true)}
-                className="flex flex-col items-start gap-2 p-5 bg-brand text-white hover:bg-brand-dark transition-colors text-left"
+                className="flex flex-col items-start gap-2 p-5 bg-brand text-white rounded-2xl shadow-xs hover:bg-brand-dark hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.99]"
               >
                 <Ticket size={20} className="opacity-90" />
                 <div>
@@ -344,7 +345,7 @@ function SupportContent() {
 
               <button
                 onClick={() => setView('chat')}
-                className="flex flex-col items-start gap-2 p-5 bg-surface border border-hairline hover:border-brand/40 hover:bg-brand/5 transition-colors text-left"
+                className="flex flex-col items-start gap-2 p-5 bg-surface border border-hairline rounded-2xl shadow-xs hover:border-brand/40 hover:bg-brand/5 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.99]"
               >
                 <Bot size={20} className="text-brand" />
                 <div>
@@ -355,7 +356,7 @@ function SupportContent() {
 
               <button
                 onClick={() => document.getElementById('lookup-input')?.focus()}
-                className="flex flex-col items-start gap-2 p-5 bg-surface border border-hairline hover:border-brand/40 hover:bg-brand/5 transition-colors text-left"
+                className="flex flex-col items-start gap-2 p-5 bg-surface border border-hairline rounded-2xl shadow-xs hover:border-brand/40 hover:bg-brand/5 hover:shadow-md transition-all text-left cursor-pointer active:scale-[0.99]"
               >
                 <MessageSquare size={20} className="text-brand" />
                 <div>
@@ -377,12 +378,12 @@ function SupportContent() {
                   value={ticketSearch}
                   onChange={e => { setTicketSearch(e.target.value); setLookupError(''); }}
                   placeholder="Enter ticket reference, e.g. TKT-RFPX1K"
-                  className="flex-1 bg-surface border border-hairline focus:border-brand focus:ring-1 focus:ring-brand/20 px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none transition-colors"
+                  className="flex-1 bg-surface border border-hairline rounded-xl focus:border-brand focus:ring-2 focus:ring-brand/20 px-4 py-2.5 min-h-11 text-sm text-ink placeholder:text-ink-muted outline-none transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={!ticketSearch.trim() || ticketsLoading}
-                  className="btn-primary px-5 py-2.5 text-sm disabled:opacity-50"
+                  className="btn-primary rounded-xl px-5 py-2.5 min-h-11 text-sm font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   {ticketsLoading ? <Loader2 size={16} className="animate-spin" /> : 'Find'}
                 </button>
@@ -426,7 +427,7 @@ function SupportContent() {
                   </button>
                 </div>
               ) : (
-                <div className="border border-hairline divide-y divide-hairline">
+                <div className="border border-hairline divide-y divide-hairline rounded-2xl overflow-hidden bg-white shadow-2xs">
                   {tickets.map(t => (
                     <button
                       key={t.id}
@@ -670,7 +671,7 @@ function SupportContent() {
                         key={label}
                         onClick={() => startChat(msg)}
                         disabled={startingChat}
-                        className="px-4 py-3 text-sm text-left text-ink bg-canvas border border-hairline hover:border-brand/40 hover:bg-brand/5 transition-colors disabled:opacity-50"
+                        className="px-4 py-3 text-sm text-left text-ink bg-canvas border border-hairline rounded-xl hover:border-brand/40 hover:bg-brand/5 hover:shadow-xs transition-all disabled:opacity-50 cursor-pointer"
                       >
                         {label}
                       </button>
@@ -700,12 +701,12 @@ function SupportContent() {
                           {isBot ? 'AI Assistant' : 'UniEx Support'}
                         </span>
                       )}
-                      <div className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap font-normal ${
+                      <div className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap font-normal rounded-2xl ${
                         isCustomer
-                          ? 'bg-brand text-white'
+                          ? 'bg-brand text-white rounded-tr-xs shadow-xs'
                           : isBot
-                          ? 'bg-slate-50 border border-slate-200 text-slate-900'
-                          : 'bg-emerald-50 border border-emerald-200 text-emerald-900'
+                          ? 'bg-slate-50 border border-slate-200 text-slate-900 rounded-tl-xs shadow-2xs'
+                          : 'bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-tl-xs shadow-2xs'
                       }`}>
                         {m.body}
                       </div>
@@ -756,12 +757,12 @@ function SupportContent() {
                   }}
                   placeholder="Type your message… (Enter to send)"
                   rows={2}
-                  className="flex-1 bg-surface border border-hairline focus:border-brand focus:ring-1 focus:ring-brand/20 px-4 py-3 text-sm text-ink placeholder:text-ink-muted resize-none outline-none font-normal transition-colors"
+                  className="flex-1 bg-surface border border-hairline rounded-xl focus:border-brand focus:ring-2 focus:ring-brand/20 px-4 py-3 text-sm text-ink placeholder:text-ink-muted resize-none outline-none font-normal transition-colors"
                 />
                 <button
                   onClick={sendChatMessage}
                   disabled={(liveSending || startingChat) || !liveDraft.trim()}
-                  className="btn-primary self-stretch px-5 flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+                  className="btn-primary rounded-xl self-stretch px-5 flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0 cursor-pointer"
                 >
                   {(liveSending || startingChat) ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                 </button>
@@ -783,7 +784,7 @@ function SupportContent() {
           className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
           onClick={e => { if (e.target === e.currentTarget) closeTicketModal(); }}
         >
-          <div className="bg-surface w-full max-w-lg shadow-elevated border border-hairline">
+          <div className="bg-surface w-full max-w-lg shadow-elevated border border-hairline rounded-2xl overflow-hidden">
 
             <div className="flex items-center justify-between px-6 py-4 border-b border-hairline">
               <h2 id="modal-title" className="text-base font-semibold text-ink">
@@ -849,7 +850,7 @@ function SupportContent() {
                       value={newSubject}
                       onChange={e => setNewSubject(e.target.value)}
                       placeholder="e.g. Missing parcel, AWB-260920 delay"
-                      className="w-full bg-canvas border border-hairline focus:border-brand focus:ring-1 focus:ring-brand/20 px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none transition-colors"
+                      className="w-full bg-canvas border border-hairline rounded-xl focus:border-brand focus:ring-2 focus:ring-brand/20 px-3.5 py-2.5 min-h-11 text-sm text-ink placeholder:text-ink-muted outline-none transition-colors"
                     />
                   </div>
 
@@ -861,7 +862,7 @@ function SupportContent() {
                       id="t-category"
                       value={newCategory}
                       onChange={e => setNewCategory(e.target.value)}
-                      className="w-full bg-canvas border border-hairline focus:border-brand focus:ring-1 focus:ring-brand/20 px-3 py-2.5 text-sm text-ink outline-none transition-colors"
+                      className="w-full bg-canvas border border-hairline rounded-xl focus:border-brand focus:ring-2 focus:ring-brand/20 px-3.5 py-2.5 min-h-11 text-sm text-ink outline-none transition-colors"
                     >
                       <option value="general">General Query</option>
                       <option value="tracking">Tracking &amp; Transit</option>
@@ -882,7 +883,7 @@ function SupportContent() {
                       value={newMessage}
                       onChange={e => setNewMessage(e.target.value)}
                       placeholder="Describe your issue. Include any AWB numbers or dates that may help us."
-                      className="w-full bg-canvas border border-hairline focus:border-brand focus:ring-1 focus:ring-brand/20 px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none resize-none transition-colors font-normal"
+                      className="w-full bg-canvas border border-hairline rounded-xl focus:border-brand focus:ring-2 focus:ring-brand/20 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none resize-none transition-colors font-normal"
                     />
                   </div>
 
@@ -892,14 +893,14 @@ function SupportContent() {
                   <button
                     type="button"
                     onClick={closeTicketModal}
-                    className="px-4 py-2.5 text-sm font-medium text-ink-soft hover:text-ink border border-hairline hover:border-hairline-strong bg-surface hover:bg-canvas transition-colors"
+                    className="px-4 py-2.5 text-sm font-medium text-ink-soft hover:text-ink border border-hairline hover:border-hairline-strong bg-surface hover:bg-canvas rounded-xl transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={creatingTicket || !newMessage.trim()}
-                    className="btn-primary py-2.5 px-6 text-sm flex items-center gap-2 disabled:opacity-50"
+                    className="btn-primary py-2.5 px-6 text-sm flex items-center gap-2 rounded-xl disabled:opacity-50 cursor-pointer font-semibold"
                   >
                     {creatingTicket ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
                     Submit Request
@@ -911,6 +912,8 @@ function SupportContent() {
           </div>
         </div>
       )}
+
+      <WhatsAppButton />
     </div>
   );
 }

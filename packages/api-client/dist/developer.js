@@ -28,5 +28,8 @@ export const developerApi = {
     testWebhookPing: (id) => request(`/developer/webhooks/${id}/test-ping`, {
         method: 'POST',
     }),
+    regenerateWebhookSecret: (id) => request(`/developer/webhooks/${id}/regenerate-secret`, {
+        method: 'POST',
+    }),
 };
 //# sourceMappingURL=developer.js.map

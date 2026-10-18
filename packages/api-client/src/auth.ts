@@ -55,7 +55,7 @@ export const authApi = {
     }),
 
   mfaEnable: (totp_code: string) =>
-    request<void>('/api/auth/mfa/enable', {
+    request<{ backup_codes?: string[]; success?: boolean; message?: string }>('/api/auth/mfa/enable', {
       method: 'POST',
       body: JSON.stringify({ totp_code }),
     }),
