@@ -57,9 +57,9 @@ export default function AuditLogsPage() {
     <div className="space-y-5">
       {/* Detail drawer */}
       {detail && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'flex-end' }}>
-          <div className="panel h-full overflow-y-auto shadow-2xl" style={{ width: '100%', maxWidth: 480, borderRadius: 0, borderRight: 'none', borderTop: 'none', borderBottom: 'none' }}>
-            <div style={{ position: 'sticky', top: 0, background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="drawer-overlay" onClick={() => setDetail(null)}>
+          <div className="drawer-panel" onClick={e => e.stopPropagation()} style={{ maxWidth: 500 }}>
+            <div style={{ position: 'sticky', top: 0, background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
               <h2 style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>Audit Entry #{detail.id}</h2>
               <button onClick={() => setDetail(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
@@ -82,19 +82,19 @@ export default function AuditLogsPage() {
               {detail.old_value && (
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
                   <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>Previous Value</div>
-                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{prettyJson(detail.old_value)}</pre>
+                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--code-bg, var(--surface-subtle))', padding: '10px 12px', borderRadius: 'var(--r-md)', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid var(--border)' }}>{prettyJson(detail.old_value)}</pre>
                 </div>
               )}
               {detail.new_value && (
                 <div>
                   <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>New Value</div>
-                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{prettyJson(detail.new_value)}</pre>
+                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--code-bg, var(--surface-subtle))', padding: '10px 12px', borderRadius: 'var(--r-md)', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid var(--border)' }}>{prettyJson(detail.new_value)}</pre>
                 </div>
               )}
               {detail.tenant_id && (
                 <div style={{ paddingTop: 8 }}>
                   <Link href={`/tenants/${detail.tenant_id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--info-text)', textDecoration: 'none', fontWeight: 500 }}>
-                    <ChevronRight size={13} />View Tenant {detail.tenant_id}
+                    <ChevronRight size={13} />View Tenant #{detail.tenant_id}
                   </Link>
                 </div>
               )}
@@ -131,7 +131,7 @@ export default function AuditLogsPage() {
       {error && <ErrorState compact message={error} onRetry={() => load(1)} />}
 
       {loading ? <SkeletonTable rows={8} /> : (
-        <div className="panel overflow-hidden">
+        <div className="panel overflow-hidden table-container">
           <div style={{ overflowX: 'auto' }}>
             <table className="data-table">
               <thead>

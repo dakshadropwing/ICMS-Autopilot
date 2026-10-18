@@ -209,6 +209,7 @@ export interface PricingRequest {
   length?: number;
   width?: number;
   height?: number;
+  boxes?: Array<{ actual_weight?: number; length?: number; width?: number; height?: number }>;
   category?: string;
   is_commercial?: boolean;
   is_food_herbal?: boolean;
@@ -244,6 +245,11 @@ export interface CourierOption {
   gst_amount?: number;
   total: number;
   currency: string;
+  is_recommended?: boolean;
+  badge?: string | null;
+  benefit_callout?: string | null;
+  profit_score?: number;
+  floor_price_applied?: boolean;
 }
 
 export interface ZoneResolutionResult {
@@ -284,6 +290,8 @@ export interface PricingResponse {
   chargeable_weight: number;
   options: CourierOption[];
   service_tiers?: CourierOption[];
+  recommended_tier?: string | null;
+  recommended_carrier_id?: string | null;
 }
 
 export interface ReceiverAddressUpdate {
@@ -473,6 +481,22 @@ export interface ShipmentAdminOut extends ShipmentOut {
 }
 
 export type AdminShipment = ShipmentAdminOut;
+
+export interface BoxDimensionIn {
+  length: number;
+  width: number;
+  height: number;
+  actual_weight: number;
+}
+
+export interface ShipmentMeasurementIn {
+  actual_weight: number;
+  volumetric_weight?: number | null;
+  chargeable_weight?: number | null;
+  boxes?: BoxDimensionIn[] | null;
+  measured_at?: string | null;
+  notes?: string | null;
+}
 
 export interface StatusUpdate {
   status: string;

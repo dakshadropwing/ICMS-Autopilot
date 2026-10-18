@@ -130,6 +130,8 @@ export type {
   TrackingEvent,
   ShipmentOut,
   ShipmentAdminOut,
+  ShipmentMeasurementIn,
+  BoxDimensionIn,
   AdminShipment,
   SavedAddress,
   AddressOut,

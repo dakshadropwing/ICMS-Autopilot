@@ -29,6 +29,8 @@ export type {
   ShipmentOut,
   ShipmentAdminOut,
   AdminShipment,
+  BoxDimensionIn,
+  ShipmentMeasurementIn,
   SavedAddress,
   AddressOut,
   SavedAddressCreate,

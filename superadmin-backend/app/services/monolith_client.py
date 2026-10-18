@@ -162,6 +162,16 @@ def revoke_session(session_id: int, actor_user_id: Optional[int]) -> dict:
     )
 
 
+def revoke_session_by_jti(token_jti: str, actor_user_id: Optional[int]) -> dict:
+    params = {}
+    if actor_user_id is not None:
+        params["actor_user_id"] = actor_user_id
+    return _request(
+        "POST", f"/internal/sessions/{token_jti}/revoke",
+        "revoking session by jti", params=params,
+    )
+
+
 # ─── Global / tenant stats ────────────────────────────────────────────────────
 
 def get_global_stats() -> dict:

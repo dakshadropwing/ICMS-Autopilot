@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
-revision = 'x0065_announcements_rate_limits'
+revision = 'x0065_system_announcements_and_rate_limits'
 down_revision = 'x0064_claims_api_keys_webhooks'
 branch_labels = None
 depends_on = None

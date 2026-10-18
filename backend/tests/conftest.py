@@ -153,26 +153,30 @@ def seed_default_lanes(_schema):
         db.close()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture()
 def seeded_rates(_schema):
-    """Load rate cards once; pricing tests depend on them."""
+    """Load rate cards; pricing tests depend on them."""
+    from app.database import SessionLocal
+    from app.models.delivery_partner import DeliveryPartner
     import import_rate_cards
-    xlsx = import_rate_cards.XLSX_DEFAULT
-    if os.path.isfile(xlsx):
-        import_rate_cards.run(xlsx)
-    else:
-        import seed_delivery_partners
-        from app.database import SessionLocal
-        db = SessionLocal()
-        try:
-            seed_delivery_partners.seed_dhl(db)
-            seed_delivery_partners.seed_atlantic(db)
-            fedex_pdf = seed_delivery_partners.find_fedex_pdf()
-            if os.path.isfile(fedex_pdf):
-                seed_delivery_partners.seed_fedex(db, fedex_pdf)
-            seed_delivery_partners.seed_derived_partners(db)
-        finally:
-            db.close()
+    import seed_delivery_partners
+
+    db = SessionLocal()
+    try:
+        has_dhl = db.query(DeliveryPartner).filter(DeliveryPartner.code == "DHL").first() is not None
+        if not has_dhl:
+            xlsx = import_rate_cards.XLSX_DEFAULT
+            if os.path.isfile(xlsx):
+                import_rate_cards.run(xlsx)
+            else:
+                seed_delivery_partners.seed_dhl(db)
+                seed_delivery_partners.seed_atlantic(db)
+                fedex_pdf = seed_delivery_partners.find_fedex_pdf()
+                if os.path.isfile(fedex_pdf):
+                    seed_delivery_partners.seed_fedex(db, fedex_pdf)
+                seed_delivery_partners.seed_derived_partners(db)
+    finally:
+        db.close()
     return True
 
 

@@ -196,7 +196,10 @@ def _resolve_per_kg_slab(slabs: List[PartnerRateSlab], chargeable_weight: float)
             if (from_w == 0.0 and 0.0 <= chargeable_weight <= slab.upto_weight_kg) or (from_w < chargeable_weight <= slab.upto_weight_kg):
                 return slab
         # If weight is heavier than the highest bracket, the heaviest bracket covers it
-        return max(ranged, key=lambda s: s.upto_weight_kg)
+        highest = max(ranged, key=lambda s: s.upto_weight_kg)
+        if chargeable_weight > highest.upto_weight_kg:
+            return highest
+        return None
 
     # 2. Legacy threshold brackets (e.g. Atlantic/FedEx threshold imports)
     thresholds_sorted = sorted(slabs, key=lambda s: s.upto_weight_kg)
@@ -238,9 +241,19 @@ def compute_slab_cost(slabs: List[PartnerRateSlab], chargeable_weight: float) ->
                     cost = max(cost, float(slab.min_charge))
                 return {"base_cost": round(cost, 2), "rate_basis": "FLAT", "slab_id": slab.id}
         top = flats_sorted[-1]
+
+        # Check if an incremental slab explicitly covers this weight range
+        matching_inc = None
         if incrementals:
-            inc = sorted(incrementals, key=lambda s: s.upto_weight_kg)[0]
-            # Check if inc has explicit base_rate or base_weight_kg
+            incs_sorted = sorted(incrementals, key=lambda s: s.upto_weight_kg)
+            for i in incs_sorted:
+                from_w = i.from_weight_kg if i.from_weight_kg is not None else top.upto_weight_kg
+                if from_w < chargeable_weight <= i.upto_weight_kg:
+                    matching_inc = i
+                    break
+
+        if matching_inc:
+            inc = matching_inc
             if inc.base_rate is not None:
                 base_wt = float(inc.base_weight_kg if inc.base_weight_kg is not None else (inc.from_weight_kg or 0.0))
                 base_rt = float(inc.base_rate)
@@ -274,6 +287,30 @@ def compute_slab_cost(slabs: List[PartnerRateSlab], chargeable_weight: float) ->
                     "rate_per_kg": round(matched.rate, 2),
                     "slab_id": matched.id,
                 }
+
+        # If weight is beyond all defined incremental tiers and no per_kg covered it:
+        if incrementals:
+            inc = sorted(incrementals, key=lambda s: s.upto_weight_kg)[-1]
+            if inc.base_rate is not None:
+                base_wt = float(inc.base_weight_kg if inc.base_weight_kg is not None else (inc.from_weight_kg or 0.0))
+                base_rt = float(inc.base_rate)
+                step = float(inc.increment_step_kg if inc.increment_step_kg and inc.increment_step_kg > 0 else 1.0)
+                if chargeable_weight <= base_wt:
+                    cost = base_rt
+                else:
+                    excess_wt = chargeable_weight - base_wt
+                    num_steps = math.ceil(excess_wt / step) if step > 0 else excess_wt
+                    cost = base_rt + (num_steps * step * inc.rate)
+            else:
+                step = float(inc.increment_step_kg if inc.increment_step_kg and inc.increment_step_kg > 0 else 1.0)
+                excess_wt = chargeable_weight - top.upto_weight_kg
+                num_steps = math.ceil(excess_wt / step) if step > 0 else excess_wt
+                cost = top.rate + (num_steps * step * inc.rate)
+
+            if inc.min_charge is not None:
+                cost = max(cost, float(inc.min_charge))
+            return {"base_cost": round(cost, 2), "rate_basis": "INCREMENTAL_PER_KG", "slab_id": inc.id}
+
         # No extrapolation slab defined: scale the top flat rate per kg as a last resort.
         per_kg_rate = top.rate / top.upto_weight_kg if top.upto_weight_kg else 0.0
         cost = per_kg_rate * chargeable_weight
@@ -352,10 +389,19 @@ def get_vendor_cost(db: Session, partner: Union[DeliveryPartner, str], country: 
     resolved_service = zone_row.service or service or partner.default_service or None
     result = lookup_slab(db, partner.code, zone_row.zone, chargeable_weight,
                           service=resolved_service, category=slab_category)
-    if result is None and slab_category != "PARCEL":
-        # Fall back to PARCEL if category-specific slab does not exist
-        result = lookup_slab(db, partner.code, zone_row.zone, chargeable_weight,
-                              service=resolved_service, category="PARCEL")
+    if result is None:
+        alternate_categories = []
+        if slab_category in ("PARCEL", "NON_DOC"):
+            alternate_categories = ["NON_DOC" if slab_category == "PARCEL" else "PARCEL"]
+        else:
+            # If DOC or commodity (ELECTRONICS, etc.) has no specific slab, fall back to general PARCEL then NON_DOC
+            alternate_categories = ["PARCEL", "NON_DOC"]
+
+        for alt_cat in alternate_categories:
+            result = lookup_slab(db, partner.code, zone_row.zone, chargeable_weight,
+                                  service=resolved_service, category=alt_cat)
+            if result is not None:
+                break
     if result is None:
         return None
 

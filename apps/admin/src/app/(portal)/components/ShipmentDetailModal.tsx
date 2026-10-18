@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   FileText,
   Plus,
   RefreshCw,
@@ -212,6 +213,48 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   // Address locking state
   const [togglingLock, setTogglingLock] = useState<'sender' | 'receiver' | null>(null);
+
+  // Measurement / Weight Verification State
+  const [showEditMeasurements, setShowEditMeasurements] = useState(false);
+  const [updatingMeasurements, setUpdatingMeasurements] = useState(false);
+  const [measurementMsg, setMeasurementMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [scaleWeightInput, setScaleWeightInput] = useState<number | ''>(
+    initialShipment?.verified_scale_weight ?? initialShipment?.actual_weight ?? ''
+  );
+  const [measurementNotes, setMeasurementNotes] = useState(initialShipment?.pickup_notes || '');
+  const [scalePhotoUrl, setScalePhotoUrl] = useState(initialShipment?.scale_photo_url || '');
+
+  // Parsed boxes for multi-box parcels
+  const parsedBoxes = useMemo(() => {
+    const raw = (currentShipment || initialShipment)?.boxes_detail;
+    if (!raw) return null;
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch {}
+    return null;
+  }, [currentShipment?.boxes_detail, initialShipment?.boxes_detail]);
+
+  const [editBoxes, setEditBoxes] = useState<Array<{ length: number; width: number; height: number; actual_weight: number }>>([]);
+
+  useEffect(() => {
+    const actShip = currentShipment || initialShipment;
+    if (parsedBoxes && parsedBoxes.length > 0) {
+      setEditBoxes(parsedBoxes.map((b: any) => ({
+        length: b.length || 0,
+        width: b.width || 0,
+        height: b.height || 0,
+        actual_weight: b.actual_weight || 0,
+      })));
+    } else {
+      setEditBoxes([{
+        length: actShip?.length || 0,
+        width: actShip?.width || 0,
+        height: actShip?.height || 0,
+        actual_weight: actShip?.actual_weight || 0,
+      }]);
+    }
+  }, [parsedBoxes, currentShipment, initialShipment]);
 
   // Tracking milestone creation state
   const [showAddEvent, setShowAddEvent] = useState(false);
@@ -963,6 +1006,43 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
+  const handleSaveMeasurements = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shipment?.id) return;
+    const sWeight = typeof scaleWeightInput === 'number' ? scaleWeightInput : parseFloat(String(scaleWeightInput)) || 0;
+    if (sWeight <= 0) {
+      setMeasurementMsg({ type: 'error', text: 'Please enter a valid scale weight greater than 0 KG.' });
+      return;
+    }
+    setUpdatingMeasurements(true);
+    setMeasurementMsg(null);
+    try {
+      const payload: any = {
+        actual_weight: sWeight,
+        notes: measurementNotes.trim() || undefined,
+      };
+      if (editBoxes.length > 0 && editBoxes.some(b => b.length > 0 && b.width > 0 && b.height > 0)) {
+        payload.boxes = editBoxes.map(b => ({
+          length: Number(b.length) || 1,
+          width: Number(b.width) || 1,
+          height: Number(b.height) || 1,
+          actual_weight: Number(b.actual_weight) || (sWeight / editBoxes.length),
+        }));
+      }
+      const updated = await shipmentsApi.updateMeasurements(shipment.id, payload);
+      setCurrentShipment((prev: any) => ({ ...prev, ...updated }));
+      setMeasurementMsg({ type: 'success', text: 'Verified scale weight & dimensions saved successfully!' });
+      showToast('success', 'Measurements updated and status advanced to weight verified!');
+      setTimeout(() => setShowEditMeasurements(false), 1200);
+      onRefresh();
+    } catch (err: any) {
+      setMeasurementMsg({ type: 'error', text: err?.message || 'Failed to update measurements.' });
+      showToast('error', err?.message || 'Failed to update measurements.');
+    } finally {
+      setUpdatingMeasurements(false);
+    }
+  };
+
   // Statuses that require payment to be collected before they can be applied.
   const PAYMENT_GATED_STATUSES = new Set([
     'pickup_assigned', 'picked_up', 'hub_received', 'weight_verified', 'docs_verified',
@@ -1217,7 +1297,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         </div>
       )}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 dark:border-white/10 z-10">
+      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-[var(--border-default)] z-10">
         
         {/* Top Header */}
         <div className="bg-[var(--brand-primary)] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
@@ -1351,7 +1431,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center border-b border-gray-100 dark:border-white/10 bg-[var(--brand-light)] px-6 shrink-0 overflow-x-auto">
+        <div className="flex items-center border-b border-[var(--border-default)] bg-[var(--brand-light)] px-6 shrink-0 overflow-x-auto">
           {[
             { id: 'overview', label: 'Route & Parties', icon: MapPin },
             { id: 'package', label: 'Package & Weights', icon: Package },
@@ -2395,6 +2475,23 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
           {activeTab === 'package' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               
+              {/* Header with Verify Measurements Button */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--brand-light)] p-4 rounded-2xl border border-[var(--border-soft)]">
+                <div>
+                  <h3 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
+                    <Scale size={16} className="text-[var(--brand-primary)]" /> Cargo Weights & Warehouse Verification
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">Compare customer booked weights vs calibrated warehouse scale measurements</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEditMeasurements(true)}
+                  className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 shadow-xs cursor-pointer self-start sm:self-auto shrink-0"
+                >
+                  <Scale size={14} /> Verify Scale Weight & Dimensions
+                </button>
+              </div>
+
               {/* Weight Comparison Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div className="premium-bezel p-5">
@@ -2412,8 +2509,57 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div className="premium-bezel p-5">
                   <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-widest block">Verified Scale Weight</span>
                   <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.verified_scale_weight != null ? `${shipment.verified_scale_weight} KG` : 'Pending Scale'}</p>
+                  {shipment.weight_mismatch_pct != null && shipment.weight_mismatch_pct > 0 && (
+                    <span className="inline-block mt-1 text-[10px] font-bold text-amber-700 bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 rounded-md">
+                      +{shipment.weight_mismatch_pct}% Divergence
+                    </span>
+                  )}
                 </div>
               </div>
+
+              {/* Multi-Box Parcel Breakdown if multi-box consignment */}
+              {parsedBoxes && parsedBoxes.length > 0 && (
+                <div className="premium-bezel p-6 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                    <h4 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
+                      <Box size={18} className="text-[var(--brand-primary)]" /> Multi-Box Parcel Breakdown ({parsedBoxes.length} {parsedBoxes.length === 1 ? 'Box' : 'Boxes'})
+                    </h4>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-[var(--brand-light)] text-[var(--brand-hover)]">
+                      Multi-Piece Consignment
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[var(--border-soft)] text-[var(--text-secondary)] font-bold uppercase tracking-wider">
+                          <th className="py-2.5 px-3">Box #</th>
+                          <th className="py-2.5 px-3">Dimensions (L × W × H)</th>
+                          <th className="py-2.5 px-3">Volumetric Weight (÷5000)</th>
+                          <th className="py-2.5 px-3">Actual Weight</th>
+                          <th className="py-2.5 px-3">Chargeable Weight</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-soft)]">
+                        {parsedBoxes.map((box: any, idx: number) => {
+                          const bVol = box.volumetric_weight != null ? box.volumetric_weight : (box.length && box.width && box.height ? Math.round((box.length * box.width * box.height / 5000) * 100) / 100 : 0);
+                          const bAct = Number(box.actual_weight || 0);
+                          const bChg = Math.max(bVol, bAct);
+                          return (
+                            <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-white/5 font-medium">
+                              <td className="py-2.5 px-3 font-bold text-[var(--text-primary)]">Box {idx + 1}</td>
+                              <td className="py-2.5 px-3 font-mono">{box.length} × {box.width} × {box.height} cm</td>
+                              <td className="py-2.5 px-3">{bVol.toFixed(2)} KG</td>
+                              <td className="py-2.5 px-3 font-bold text-[var(--text-primary)]">{bAct > 0 ? `${bAct.toFixed(2)} KG` : '—'}</td>
+                              <td className="py-2.5 px-3 font-black text-[var(--brand-hover)]">{bChg > 0 ? `${bChg.toFixed(2)} KG` : '—'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               {/* Package Specifications */}
               <div className="premium-bezel p-6 shadow-xs space-y-4">
@@ -2543,6 +2689,20 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <div className="flex justify-between text-[var(--brand-hover)] font-bold bg-[var(--brand-light)] px-3 py-1.5 rounded-lg">
                         <span>UniEx Wallet Credits</span>
                         <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+
+                    {shipment.advance_amount != null && (
+                      <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold border-t border-dashed border-[var(--border-soft)] pt-2 mt-2">
+                        <span>Advance Collected at Booking</span>
+                        <span>₹{Number(shipment.advance_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+
+                    {shipment.balance_due != null && shipment.balance_due > 0 && (
+                      <div className="flex justify-between text-amber-800 dark:text-amber-300 font-black bg-amber-50 dark:bg-amber-950/40 px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700">
+                        <span className="flex items-center gap-1.5"><AlertCircle size={14} /> Revised Balance Due</span>
+                        <span>₹{Number(shipment.balance_due).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
@@ -3432,6 +3592,215 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               )}
             </div>
           )}
+
+        {/* Modal: Warehouse Scale Weight & Box Measurement Verification */}
+        {showEditMeasurements && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-soft)] w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+              {/* Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--bg-surface)]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--brand-light)] text-[var(--brand-primary)] flex items-center justify-center font-bold">
+                    <Scale size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black text-[var(--text-primary)]">Warehouse Weight & Measurement Verification</h3>
+                    <p className="text-xs text-[var(--text-secondary)]">Consignment: <b className="font-mono text-[var(--brand-primary)]">{shipment.booking_number}</b></p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEditMeasurements(false)}
+                  className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-all cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <form onSubmit={handleSaveMeasurements} className="p-6 overflow-y-auto space-y-5 flex-1">
+                {measurementMsg && (
+                  <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
+                    measurementMsg.type === 'success'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                  }`}>
+                    {measurementMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                    <span>{measurementMsg.text}</span>
+                  </div>
+                )}
+
+                {/* Calibrated Scale Weight Input */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                      <Scale size={13} className="text-[var(--brand-primary)]" /> Calibrated Scale Actual Weight (KG) *
+                    </label>
+                    <span className="text-xs text-[var(--text-secondary)]">Booked: <b>{shipment.actual_weight || '—'} KG</b></span>
+                  </div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.1"
+                    max="1000"
+                    required
+                    value={scaleWeightInput}
+                    onChange={e => setScaleWeightInput(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                    placeholder="e.g. 2.75"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] text-[var(--text-primary)] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  />
+                  {typeof scaleWeightInput === 'number' && shipment.actual_weight && (
+                    <div className="flex items-center gap-2 text-xs pt-1">
+                      {scaleWeightInput > shipment.actual_weight ? (
+                        <span className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
+                          <AlertTriangle size={13} />
+                          +{((scaleWeightInput - shipment.actual_weight) / shipment.actual_weight * 100).toFixed(1)}% heavier than booked. Additional balance will be calculated automatically.
+                        </span>
+                      ) : scaleWeightInput < shipment.actual_weight ? (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                          <CheckCircle2 size={13} />
+                          -{(Math.abs(scaleWeightInput - shipment.actual_weight) / shipment.actual_weight * 100).toFixed(1)}% lighter than booked.
+                        </span>
+                      ) : (
+                        <span className="text-emerald-700 font-bold flex items-center gap-1">
+                          <CheckCircle2 size={13} /> Exact match with customer booked weight.
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Boxes Dimensions List */}
+                <div className="space-y-3 pt-2 border-t border-[var(--border-soft)]">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                      <Box size={13} className="text-[var(--brand-primary)]" /> Box Dimensions (Length × Width × Height in cm)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setEditBoxes(prev => [...prev, { length: 0, width: 0, height: 0, actual_weight: 0 }])}
+                      className="px-2.5 py-1 text-xs font-bold bg-[var(--brand-light)] hover:bg-[var(--brand-muted)] text-[var(--brand-hover)] rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus size={12} /> Add Box
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
+                    {editBoxes.map((b, idx) => (
+                      <div key={idx} className="p-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] space-y-2">
+                        <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+                          <span>Box #{idx + 1}</span>
+                          {editBoxes.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setEditBoxes(prev => prev.filter((_, i) => i !== idx))}
+                              className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-4 gap-2">
+                          <div>
+                            <span className="text-[10px] text-gray-500 font-bold block mb-0.5">L (cm)</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={b.length || ''}
+                              onChange={e => {
+                                const val = parseFloat(e.target.value) || 0;
+                                setEditBoxes(prev => prev.map((box, i) => i === idx ? { ...box, length: val } : box));
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] text-xs font-bold bg-[var(--bg-input)] text-[var(--text-primary)]"
+                              placeholder="L"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-gray-500 font-bold block mb-0.5">W (cm)</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={b.width || ''}
+                              onChange={e => {
+                                const val = parseFloat(e.target.value) || 0;
+                                setEditBoxes(prev => prev.map((box, i) => i === idx ? { ...box, width: val } : box));
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] text-xs font-bold bg-[var(--bg-input)] text-[var(--text-primary)]"
+                              placeholder="W"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-gray-500 font-bold block mb-0.5">H (cm)</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={b.height || ''}
+                              onChange={e => {
+                                const val = parseFloat(e.target.value) || 0;
+                                setEditBoxes(prev => prev.map((box, i) => i === idx ? { ...box, height: val } : box));
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] text-xs font-bold bg-[var(--bg-input)] text-[var(--text-primary)]"
+                              placeholder="H"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-gray-500 font-bold block mb-0.5">Weight (kg)</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={b.actual_weight || ''}
+                              onChange={e => {
+                                const val = parseFloat(e.target.value) || 0;
+                                setEditBoxes(prev => prev.map((box, i) => i === idx ? { ...box, actual_weight: val } : box));
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] text-xs font-bold bg-[var(--bg-input)] text-[var(--text-primary)]"
+                              placeholder="kg"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Warehouse Notes */}
+                <div className="space-y-1.5 pt-2 border-t border-[var(--border-soft)]">
+                  <label className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider block">
+                    Warehouse Inspection Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={measurementNotes}
+                    onChange={e => setMeasurementNotes(e.target.value)}
+                    placeholder="e.g. Repackaged into sturdy carton; weighed at Hub scale #2"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  />
+                </div>
+
+                {/* Footer Buttons */}
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-soft)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowEditMeasurements(false)}
+                    disabled={updatingMeasurements}
+                    className="px-4 py-2 border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] text-xs font-bold rounded-xl transition-all cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={updatingMeasurements}
+                    className="px-5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-black rounded-xl transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {updatingMeasurements ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                    {updatingMeasurements ? 'Saving…' : 'Save & Verify Measurements'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         </div>
 

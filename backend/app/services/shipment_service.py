@@ -462,23 +462,92 @@ def validate_customer_sender_address(req: ShipmentCreate) -> None:
         req.sender_lng = val_res.get("longitude")
 
 
-def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
-    """Auto-assign a pickup executive to the shipment following strict hierarchical rules:
-    1. Nearest active Hub by distance (Haversine on coordinates; fallback to pincode/city match).
-    2. Eligible active, on-duty riders with role 'pickup_executive' mapped to that hub.
-    3. Strict deterministic tie-breakers:
-       - (a) Fewest open pickups (pickup_assigned, not yet picked up)
-       - (b) Nearest rider to the sender location
-       - (c) Lowest total pickups today
-       - (d) Lowest rider id
-    4. Fallback: If nearest hub has no eligible rider, try next-nearest hub.
-    5. If no rider available anywhere: Keep in 'booked' with assignment_pending_reason.
-    6. Idempotent & race-safe: Does not re-assign if already assigned unless force=True.
+def route_shipment_to_hub(db: Session, shipment: Shipment) -> Optional[Hub]:
+    """Tier 1: Pincode-to-Hub Routing.
+
+    Evaluates origin pincode against active hubs:
+    1. Exact match on Hub.pincode
+    2. Comma-separated list match on Hub.serviceable_pincodes
+    3. Fallback: If no hub has configured serviceable_pincodes, allows regional prefix/city match.
+
+    If matched:
+      - Sets shipment.hub_id = hub.id
+      - Adds TrackingEvent(title="HUB_ALLOCATED")
+      - Returns the matched Hub
+    If no match:
+      - Sets shipment.hub_id = None
+      - Returns None
     """
+    pincode_clean = (shipment.sender_pincode or "").strip()
+    if not pincode_clean:
+        return None
+
+    # Query active hubs for the tenant
+    hub_q = db.query(Hub).filter(Hub.is_active.is_(True))
+    if shipment.tenant_id is not None:
+        hub_q = hub_q.filter((Hub.tenant_id == shipment.tenant_id) | (Hub.tenant_id.is_(None)))
+    active_hubs = hub_q.all()
+
+    if not active_hubs:
+        shipment.hub_id = None
+        return None
+
+    matched_hub = None
+
+    # Rule 1 & 2: Explicit pincode or serviceable_pincodes match
+    for h in active_hubs:
+        hub_pin = (h.pincode or "").strip()
+        if hub_pin and hub_pin == pincode_clean:
+            matched_hub = h
+            break
+        if h.serviceable_pincodes:
+            serv = [p.strip() for p in h.serviceable_pincodes.split(",") if p.strip()]
+            if pincode_clean in serv:
+                matched_hub = h
+                break
+
+    # Rule 3: If no explicit match, check if any hub in the tenant has configured serviceable_pincodes.
+    # If any hub has configured serviceable_pincodes, coverage is strictly geofenced: unlisted pincodes have NO hub.
+    any_has_serviceable = any(bool(h.serviceable_pincodes and h.serviceable_pincodes.strip()) for h in active_hubs)
+    if not matched_hub and not any_has_serviceable:
+        for h in active_hubs:
+            hub_pin = (h.pincode or "").strip()
+            city_match = (h.city or "").strip().lower() == (shipment.sender_city or "").strip().lower()
+            if (hub_pin and len(pincode_clean) >= 3 and hub_pin[:3] == pincode_clean[:3]) and city_match:
+                matched_hub = h
+                break
+
+    if matched_hub:
+        shipment.hub_id = matched_hub.id
+        existing_event = (
+            db.query(TrackingEvent)
+            .filter(
+                TrackingEvent.shipment_id == shipment.id,
+                TrackingEvent.title == "HUB_ALLOCATED",
+            )
+            .first()
+        )
+        if not existing_event:
+            db.add(TrackingEvent(
+                shipment_id=shipment.id,
+                status=shipment.status or "booked",
+                title="HUB_ALLOCATED",
+                source="System (Hub Routing)",
+                location=matched_hub.city or shipment.sender_city or "India",
+                description=f"Shipment routed to {matched_hub.name} based on pincode {pincode_clean}.",
+                timestamp=datetime.datetime.utcnow(),
+            ))
+        return matched_hub
+    else:
+        shipment.hub_id = None
+        return None
+
+
+def assign_rider_for_hub(db: Session, hub: Hub, shipment: Shipment, force: bool = False) -> Optional[User]:
+    """Assigns the optimal on-duty pickup executive belonging to the specified hub."""
     if shipment.assigned_rider_id and not force:
         return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
 
-    # ── Universal Advancement Guard Check for Auto-Assignment ──
     from app.services.status_guard import is_shipment_address_pending, is_shipment_payment_pending
     from app.services.kyc_helper import is_shipment_kyc_completed
 
@@ -496,7 +565,7 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
         shipment.assignment_pending_reason = pay_reason or "Payment required before rider assignment"
         return None
 
-    # Geocode sender if coordinates are not yet set
+    # Geocode sender if needed
     if (shipment.sender_lat is None or shipment.sender_lng is None) and shipment.sender_address and shipment.sender_pincode:
         try:
             val_res = validate_address(
@@ -513,166 +582,272 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
         except Exception:
             pass
 
-    # Query active hubs for the tenant
-    hub_q = db.query(Hub).filter(Hub.is_active.is_(True))
+    # Query active, on-duty riders belonging to this hub
+    rider_q = db.query(User).filter(
+        User.role == "pickup_executive",
+        User.is_active.is_(True),
+        User.is_on_duty.is_(True),
+        User.hub_id == hub.id,
+    )
     if shipment.tenant_id is not None:
-        hub_q = hub_q.filter((Hub.tenant_id == shipment.tenant_id) | (Hub.tenant_id.is_(None)))
-    active_hubs = hub_q.all()
+        rider_q = rider_q.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
+    execs = rider_q.all()
 
-    # Sort hubs by proximity to sender
-    def hub_proximity_key(h: Hub):
-        # 1. Geographic distance
-        if shipment.sender_lat is not None and shipment.sender_lng is not None and h.latitude is not None and h.longitude is not None:
-            dist = _haversine_km(shipment.sender_lat, shipment.sender_lng, h.latitude, h.longitude)
-            return (0, dist, h.id)
-        # 2. Exact pincode match
-        pincode_clean = (shipment.sender_pincode or "").strip()
-        if pincode_clean and (h.pincode or "").strip() == pincode_clean:
-            return (1, 0.0, h.id)
-        # 3. Serviceable pincodes list
-        if pincode_clean and h.serviceable_pincodes:
-            serv = [p.strip() for p in h.serviceable_pincodes.split(",") if p.strip()]
-            if pincode_clean in serv:
-                return (2, 0.0, h.id)
-        # 4. City match
-        if (h.city or "").strip().lower() == (shipment.sender_city or "").strip().lower():
-            return (3, 0.0, h.id)
-        # 5. Default order
-        return (4, 999999.0, h.id)
-
-    sorted_hubs = sorted(active_hubs, key=hub_proximity_key) if active_hubs else []
-
-    assigned_user = None
-    chosen_hub = None
+    if not execs:
+        shipment.assignment_pending_reason = f"No available pickup executive on duty in {hub.name}"
+        return None
 
     open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
     today_start = datetime.datetime.combine(datetime.date.today(), datetime.time.min)
 
-    for hub in sorted_hubs:
-        # Find active, on-duty pickup executives in this hub
-        rider_q = db.query(User).filter(
-            User.role == "pickup_executive",
-            User.is_active.is_(True),
-            User.is_on_duty.is_(True),
-            User.hub_id == hub.id,
+    load_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.assigned_rider_id.in_([e.id for e in execs]),
+            Shipment.status.in_(open_statuses),
         )
-        if shipment.tenant_id is not None:
-            rider_q = rider_q.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
-        execs = rider_q.all()
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
 
-        if not execs:
-            continue
-
-        # Compute open pickup counts
-        load_counts = dict(
-            db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
-            .filter(
-                Shipment.assigned_rider_id.in_([e.id for e in execs]),
-                Shipment.status.in_(open_statuses),
-            )
-            .group_by(Shipment.assigned_rider_id)
-            .all()
+    today_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.assigned_rider_id.in_([e.id for e in execs]),
+            Shipment.assigned_at >= today_start,
         )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
 
-        # Compute today's assigned pickups
-        today_counts = dict(
-            db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
-            .filter(
-                Shipment.assigned_rider_id.in_([e.id for e in execs]),
-                Shipment.assigned_at >= today_start,
+    def rider_sort_key(r: User):
+        open_c = load_counts.get(r.id, 0)
+        r_dist = 999999.0
+        if (
+            r.current_lat is not None
+            and r.current_lng is not None
+            and shipment.sender_lat is not None
+            and shipment.sender_lng is not None
+        ):
+            r_dist = _haversine_km(shipment.sender_lat, shipment.sender_lng, r.current_lat, r.current_lng)
+        today_c = today_counts.get(r.id, 0)
+        return (open_c, r_dist, today_c, r.id)
+
+    best_rider = min(execs, key=rider_sort_key)
+    shipment.assigned_rider_id = best_rider.id
+    shipment.assigned_at = datetime.datetime.utcnow()
+    shipment.status = "pickup_assigned"
+    shipment.hub_id = hub.id
+    shipment.assignment_pending_reason = None
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="pickup_assigned",
+        title="Pickup Executive Assigned",
+        source="System (Auto-Assign)",
+        location=hub.city or shipment.sender_city or "India",
+        description=f"Automatically assigned to {best_rider.full_name or best_rider.email} at {hub.name} based on workload and proximity.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    try:
+        from app.services.notification_service import send_rider_assigned_notification
+        send_rider_assigned_notification(shipment.sender_phone, shipment.booking_number, best_rider.full_name or "Rider", best_rider.phone)
+    except Exception:
+        pass
+
+    return best_rider
+
+
+def assign_rider_proximity_fallback(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
+    """Tier 2: Fallback Proximity Rider Assignment.
+
+    Triggered when no physical hub covers the shipment's origin pincode.
+    Bypasses hub allocation (hub_id=None) and assigns the nearest available, on-duty rider
+    based on geographic coordinates (Haversine formula).
+    """
+    if shipment.assigned_rider_id and not force:
+        return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
+
+    from app.services.status_guard import is_shipment_address_pending, is_shipment_payment_pending
+    from app.services.kyc_helper import is_shipment_kyc_completed
+
+    addr_pending, addr_reason = is_shipment_address_pending(shipment)
+    if addr_pending:
+        shipment.assignment_pending_reason = addr_reason or "Address details required before rider assignment"
+        return None
+
+    if not is_shipment_kyc_completed(db, shipment):
+        shipment.assignment_pending_reason = "Customer KYC verification required before rider assignment"
+        return None
+
+    pay_pending, pay_reason = is_shipment_payment_pending(shipment, "pickup_assigned")
+    if pay_pending:
+        shipment.assignment_pending_reason = pay_reason or "Payment required before rider assignment"
+        return None
+
+    # Geocode sender if coordinates are missing
+    if (shipment.sender_lat is None or shipment.sender_lng is None) and shipment.sender_address and shipment.sender_pincode:
+        try:
+            val_res = validate_address(
+                address_line1=shipment.sender_address,
+                city=shipment.sender_city or "",
+                state=shipment.sender_state or "",
+                postal_code=shipment.sender_pincode,
+                country="India",
             )
-            .group_by(Shipment.assigned_rider_id)
-            .all()
-        )
+            if val_res.get("latitude") is not None:
+                shipment.sender_lat = val_res.get("latitude")
+            if val_res.get("longitude") is not None:
+                shipment.sender_lng = val_res.get("longitude")
+        except Exception:
+            pass
 
-        def rider_sort_key(r: User):
-            open_c = load_counts.get(r.id, 0)
-            # Distance from rider to sender
-            r_dist = 999999.0
-            if (
-                r.current_lat is not None
-                and r.current_lng is not None
-                and shipment.sender_lat is not None
-                and shipment.sender_lng is not None
-            ):
-                r_dist = _haversine_km(shipment.sender_lat, shipment.sender_lng, r.current_lat, r.current_lng)
-            today_c = today_counts.get(r.id, 0)
-            return (open_c, r_dist, today_c, r.id)
+    # Query active, on-duty pickup executives across the platform
+    rider_q = db.query(User).filter(
+        User.role == "pickup_executive",
+        User.is_active.is_(True),
+        User.is_on_duty.is_(True),
+    )
+    if shipment.tenant_id is not None:
+        rider_q = rider_q.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
+    eligible_riders = rider_q.all()
 
-        best_rider = min(execs, key=rider_sort_key)
-        assigned_user = best_rider
-        chosen_hub = hub
-        break
-
-    # Fallback to unassigned on-duty riders if no hub-mapped riders exist
-    if not assigned_user:
-        unassigned_q = db.query(User).filter(
-            User.role == "pickup_executive",
-            User.is_active.is_(True),
-            User.is_on_duty.is_(True),
-            User.hub_id.is_(None),
-        )
-        if shipment.tenant_id is not None:
-            unassigned_q = unassigned_q.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
-        unassigned_execs = unassigned_q.all()
-        if unassigned_execs:
-            load_counts = dict(
-                db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
-                .filter(
-                    Shipment.assigned_rider_id.in_([e.id for e in unassigned_execs]),
-                    Shipment.status.in_(open_statuses),
-                )
-                .group_by(Shipment.assigned_rider_id)
-                .all()
-            )
-            today_counts = dict(
-                db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
-                .filter(
-                    Shipment.assigned_rider_id.in_([e.id for e in unassigned_execs]),
-                    Shipment.assigned_at >= today_start,
-                )
-                .group_by(Shipment.assigned_rider_id)
-                .all()
-            )
-            def unassigned_sort_key(r: User):
-                open_c = load_counts.get(r.id, 0)
-                today_c = today_counts.get(r.id, 0)
-                return (open_c, 999999.0, today_c, r.id)
-            assigned_user = min(unassigned_execs, key=unassigned_sort_key)
-
-    if assigned_user:
-        shipment.assigned_rider_id = assigned_user.id
-        shipment.assigned_at = datetime.datetime.utcnow()
-        shipment.status = "pickup_assigned"
-        if chosen_hub:
-            shipment.hub_id = chosen_hub.id
-        shipment.assignment_pending_reason = None
-
-        hub_label = f" at {chosen_hub.name}" if chosen_hub else ""
-        db.add(TrackingEvent(
-            shipment_id=shipment.id,
-            status="pickup_assigned",
-            title="Pickup Executive Assigned",
-            source="System (Auto-Assign)",
-            location=(chosen_hub.city if chosen_hub else shipment.sender_city) or "India",
-            description=f"Automatically assigned to {assigned_user.full_name or assigned_user.email}{hub_label} based on workload and proximity.",
-            timestamp=datetime.datetime.utcnow(),
-        ))
-        return assigned_user
-    else:
-        # No eligible rider available
+    if not eligible_riders:
+        shipment.hub_id = None
         shipment.status = "booked"
-        shipment.assignment_pending_reason = "No available pickup executive on duty in serviceable hubs"
+        shipment.assignment_pending_reason = "No hub covers pincode and no nearby riders available"
         db.add(TrackingEvent(
             shipment_id=shipment.id,
             status="booked",
             title="Pickup Assignment Pending",
-            source="System (Auto-Assign)",
+            source="System (Proximity Fallback)",
             location=shipment.sender_city or "India",
-            description="Booking confirmed. Auto-assignment pending: no available pickup executive on duty in serviceable hubs.",
+            description="No hub covers pincode and no nearby riders available.",
             timestamp=datetime.datetime.utcnow(),
         ))
         return None
+
+    open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
+    today_start = datetime.datetime.combine(datetime.date.today(), datetime.time.min)
+
+    load_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.assigned_rider_id.in_([r.id for r in eligible_riders]),
+            Shipment.status.in_(open_statuses),
+        )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
+
+    today_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.assigned_rider_id.in_([r.id for r in eligible_riders]),
+            Shipment.assigned_at >= today_start,
+        )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
+
+    def proximity_key(r: User):
+        open_c = load_counts.get(r.id, 0)
+        dist = 999999.0
+        if (
+            r.current_lat is not None
+            and r.current_lng is not None
+            and shipment.sender_lat is not None
+            and shipment.sender_lng is not None
+        ):
+            dist = _haversine_km(shipment.sender_lat, shipment.sender_lng, r.current_lat, r.current_lng)
+        today_c = today_counts.get(r.id, 0)
+        return (open_c, dist, today_c, r.id)
+
+    best_rider = min(eligible_riders, key=proximity_key)
+
+    shipment.hub_id = None
+    shipment.assigned_rider_id = best_rider.id
+    shipment.assigned_at = datetime.datetime.utcnow()
+    shipment.status = "pickup_assigned"
+    shipment.assignment_pending_reason = None
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="pickup_assigned",
+        title="Pickup Executive Assigned",
+        source="System (Proximity Fallback)",
+        location=shipment.sender_city or "India",
+        description=f"Assigned to {best_rider.full_name or best_rider.email} via proximity fallback (no hub covers pincode {shipment.sender_pincode}).",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    try:
+        from app.services.notification_service import send_rider_assigned_notification
+        send_rider_assigned_notification(shipment.sender_phone, shipment.booking_number, best_rider.full_name or "Rider", best_rider.phone)
+    except Exception:
+        pass
+
+    return best_rider
+
+
+def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
+    """Unified two-tier routing and dispatch entry point:
+    1. Tier 1: Pincode-to-Hub Routing via route_shipment_to_hub.
+       - If Hub found:
+         * If hub.dispatch_mode == 'manual': retains in hub queue for Hub Manager manual assignment.
+         * If hub.dispatch_mode == 'automated': runs assign_rider_for_hub.
+         * If automated assignment finds no rider in hub, attempts proximity fallback.
+    2. Tier 2: Fallback Proximity Rider Assignment via assign_rider_proximity_fallback.
+       - If no hub covers pincode, bypasses hub allocation (hub_id=None).
+       - Selects nearest on-duty rider by geographic coordinates (Haversine).
+    """
+    if shipment.assigned_rider_id and not force:
+        return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
+
+    # Step 1: Pincode-to-Hub Routing
+    hub = route_shipment_to_hub(db, shipment)
+
+    if hub:
+        mode = getattr(hub, "dispatch_mode", "automated") or "automated"
+        if mode == "manual":
+            # Retain in hub queue for Hub Manager manual assignment
+            shipment.hub_id = hub.id
+            shipment.assigned_rider_id = None
+            shipment.status = "booked"
+            shipment.assignment_pending_reason = f"Awaiting Hub Manager manual rider assignment for {hub.name}"
+
+            # Notify Hub Manager(s) of this hub
+            hub_mgrs = db.query(User).filter(
+                User.hub_id == hub.id,
+                User.role == "hub_manager",
+                User.is_active.is_(True),
+            ).all()
+            for mgr in hub_mgrs:
+                db.add(Notification(
+                    user_id=mgr.id,
+                    title="New Unassigned Shipment at Hub",
+                    message=f"Shipment {shipment.booking_number} routed to {hub.name} awaits manual rider dispatch.",
+                    type="shipment",
+                    reference_id=shipment.booking_number,
+                ))
+            return None
+        else:
+            # Automated mode within hub
+            rider = assign_rider_for_hub(db, hub, shipment, force=force)
+            if rider:
+                return rider
+            # Fallback to nearest proximity rider if hub has no on-duty riders
+            fallback_rider = assign_rider_proximity_fallback(db, shipment, force=force)
+            if fallback_rider:
+                shipment.hub_id = hub.id
+                return fallback_rider
+            shipment.hub_id = hub.id
+            shipment.assignment_pending_reason = f"No available pickup executive on duty in {hub.name} or nearby"
+            return None
+    else:
+        # Step 2: Fallback Proximity Rider Assignment (No Hub covers pincode)
+        return assign_rider_proximity_fallback(db, shipment, force=force)
 
 
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
@@ -727,7 +902,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         booking_number=awb_num,
         awb_number=awb_num,
         customer_id=customer_id,
-        sender_name=req.sender_name,
+        sender_name=req.sender_name or "Shipper",
         sender_phone=req.sender_phone,
         sender_email=req.sender_email,
         sender_address=req.sender_address,
@@ -736,7 +911,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         sender_state=req.sender_state,
         sender_lat=req.sender_lat,
         sender_lng=req.sender_lng,
-        receiver_name=req.receiver_name,
+        receiver_name=req.receiver_name or ("Consignee (Pending Ops)" if getattr(req, "receiver_address_pending", False) else "Consignee"),
         receiver_phone=req.receiver_phone,
         receiver_email=req.receiver_email,
         receiver_address=req.receiver_address,

@@ -146,9 +146,9 @@ export default function LiveLogsPage() {
           <EmptyState icon={Terminal} title="No containers found" description="Nothing in the allow-list is currently visible through the log proxy." />
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: 16, flex: 1, minHeight: 0 }}>
+        <div className="log-layout-split">
           {/* Container list */}
-          <div className="panel" style={{ width: 240, flexShrink: 0, overflowY: 'auto' }}>
+          <div className="panel log-container-rail">
             {containers.map(c => (
               <button
                 key={c.name}
@@ -169,9 +169,9 @@ export default function LiveLogsPage() {
           </div>
 
           {/* Log viewer */}
-          <div className="panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <Terminal size={14} style={{ color: 'var(--text-3)' }} />
                 <span style={{ fontSize: 12.5, fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-1)' }}>{selected || '—'}</span>
                 {selectedContainer && <span style={{ fontSize: 10.5, color: 'var(--text-4)' }}>{selectedContainer.image}</span>}
@@ -183,8 +183,8 @@ export default function LiveLogsPage() {
                   {connState === 'open' ? 'LIVE' : connState === 'connecting' ? 'Connecting…' : connState === 'closed' ? 'Disconnected' : 'Error'}
                 </span>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-3)', marginRight: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-3)', marginRight: 4 }}>
                   <input type="checkbox" checked={autoscroll} onChange={e => setAutoscroll(e.target.checked)} style={{ width: 13, height: 13 }} />
                   Autoscroll
                 </label>
@@ -195,7 +195,7 @@ export default function LiveLogsPage() {
               </div>
             </div>
             <div style={{
-              flex: 1, overflowY: 'auto', overflowX: 'auto', background: 'var(--code-bg, #16171d)',
+              flex: 1, overflowY: 'auto', overflowX: 'auto', background: 'var(--code-bg)',
               padding: '10px 14px', fontFamily: 'monospace', fontSize: 12, lineHeight: 1.6,
             }}>
               {lines.length === 0 ? (

@@ -61,8 +61,8 @@ function AnnouncementSeverityBadge({ severity }: { severity: AnnouncementSeverit
   return <span className={`badge ${conf.badge}`}>{conf.label}</span>;
 }
 
-export default function AlertsPage() {
-  const [activeTab, setActiveTab] = useState<'alerts' | 'announcements'>('alerts');
+export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'alerts' | 'announcements' }) {
+  const [activeTab, setActiveTab] = useState<'alerts' | 'announcements'>(defaultTab);
   const [loading, setLoading] = useState(true);
   const [alerts, setAlerts] = useState<PlatformAlert[]>([]);
   const [error, setError] = useState('');
@@ -286,6 +286,55 @@ export default function AlertsPage() {
       ? { background: 'var(--warning-bg)', borderColor: 'var(--warning-border)' }
       : { background: 'var(--info-bg)', borderColor: 'var(--info-border)' };
 
+  const severityConfigs: {
+    id: AnnouncementSeverity;
+    label: string;
+    sublabel: string;
+    icon: any;
+    color: string;
+    bg: string;
+    border: string;
+  }[] = [
+    {
+      id: 'info',
+      label: 'Info',
+      sublabel: 'General updates',
+      icon: Info,
+      color: 'var(--info-text)',
+      bg: 'var(--info-bg)',
+      border: 'var(--info-border)',
+    },
+    {
+      id: 'warning',
+      label: 'Warning',
+      sublabel: 'Degraded / Notice',
+      icon: AlertTriangle,
+      color: 'var(--warning-text)',
+      bg: 'var(--warning-bg)',
+      border: 'var(--warning-border)',
+    },
+    {
+      id: 'maintenance',
+      label: 'Maintenance',
+      sublabel: 'Scheduled window',
+      icon: Radio,
+      color: '#f97316',
+      bg: 'rgba(249, 115, 22, 0.08)',
+      border: 'rgba(249, 115, 22, 0.3)',
+    },
+    {
+      id: 'critical',
+      label: 'Critical',
+      sublabel: 'Emergency banner',
+      icon: AlertCircle,
+      color: 'var(--error-text)',
+      bg: 'var(--error-bg)',
+      border: 'var(--error-border)',
+    },
+  ];
+
+  const currentSeverityConfig = severityConfigs.find(c => c.id === form.severity) || severityConfigs[0];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -322,11 +371,11 @@ export default function AlertsPage() {
       />
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 12, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>
+      <div className="tabs-scroll">
         <button
           onClick={() => setActiveTab('alerts')}
           className={`btn btn-sm ${activeTab === 'alerts' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 'var(--r-md) var(--r-md) 0 0' }}
         >
           <BellRing size={14} />
           System Alerts ({alerts.length})
@@ -334,7 +383,7 @@ export default function AlertsPage() {
         <button
           onClick={() => setActiveTab('announcements')}
           className={`btn btn-sm ${activeTab === 'announcements' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 'var(--r-md) var(--r-md) 0 0' }}
         >
           <Radio size={14} />
           Announcements & Broadcasts ({announcements.length})
@@ -344,7 +393,7 @@ export default function AlertsPage() {
       {activeTab === 'alerts' && (
         <div className="space-y-5">
           {/* Summary Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             {[
               { label: 'Critical', count: critical.length, style: { background: 'var(--error-bg)', borderColor: 'var(--error-border)', color: 'var(--error-text)' } },
               { label: 'Warning',  count: warning.length,  style: { background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' } },
@@ -400,9 +449,9 @@ export default function AlertsPage() {
 
       {activeTab === 'announcements' && (
         <div className="space-y-4">
-          <div className="panel p-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+          <div className="panel p-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-2)', border: '1px solid var(--border)', flexWrap: 'wrap', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Megaphone size={20} style={{ color: 'var(--accent-primary)' }} />
+              <Megaphone size={20} style={{ color: 'var(--accent)' }} />
               <div>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Emergency Broadcasts & In-App Announcements</div>
                 <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
@@ -447,9 +496,11 @@ export default function AlertsPage() {
                     borderLeft: `4px solid ${
                       announcement.severity === 'critical'
                         ? 'var(--error-text)'
-                        : announcement.severity === 'warning' || announcement.severity === 'maintenance'
+                        : announcement.severity === 'warning'
                         ? 'var(--warning-text)'
-                        : 'var(--accent-primary)'
+                        : announcement.severity === 'maintenance'
+                        ? '#f97316'
+                        : 'var(--accent)'
                     }`,
                   }}
                 >
@@ -496,7 +547,7 @@ export default function AlertsPage() {
                         href={announcement.link_url}
                         target="_blank"
                         rel="noreferrer"
-                        style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--accent-primary)' }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--accent)' }}
                       >
                         <ExternalLink size={11} /> {announcement.link_label || announcement.link_url}
                       </a>
@@ -517,25 +568,11 @@ export default function AlertsPage() {
 
       {/* Broadcast Creation Modal */}
       {showModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            backgroundColor: 'rgba(0, 0, 0, 0.7)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
-          <div
-            className="panel p-6"
-            style={{ width: '100%', maxWidth: 540, maxHeight: '90vh', overflowY: 'auto' }}
-          >
+        <div className="modal-overlay">
+          <div className="modal-panel p-6" style={{ maxWidth: 580 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Megaphone size={18} style={{ color: 'var(--accent-primary)' }} />
+                <Megaphone size={18} style={{ color: 'var(--accent)' }} />
                 <h3 style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>
                   Publish System Announcement
                 </h3>
@@ -552,6 +589,42 @@ export default function AlertsPage() {
             {modalError && <div className="mb-4"><ErrorState compact message={modalError} /></div>}
 
             <form onSubmit={handleCreateAnnouncement} className="space-y-4">
+              {/* Severity Card Selector */}
+              <div>
+                <label className="label" style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 6 }}>
+                  Severity Level
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+                  {severityConfigs.map(cfg => {
+                    const IconComp = cfg.icon;
+                    const isSelected = form.severity === cfg.id;
+                    return (
+                      <button
+                        key={cfg.id}
+                        type="button"
+                        onClick={() => setForm({ ...form, severity: cfg.id })}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          padding: '8px 6px',
+                          borderRadius: 'var(--r-md)',
+                          border: isSelected ? `2px solid ${cfg.color}` : '1px solid var(--border)',
+                          background: isSelected ? cfg.bg : 'var(--surface)',
+                          cursor: 'pointer',
+                          textAlign: 'center',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        <IconComp size={16} style={{ color: cfg.color, marginBottom: 4 }} />
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{cfg.label}</span>
+                        <span style={{ fontSize: 9.5, color: 'var(--text-4)', marginTop: 2 }}>{cfg.sublabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
                   Title *
@@ -559,7 +632,7 @@ export default function AlertsPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Scheduled Infrastructure Upgrade"
+                  placeholder="e.g. Scheduled Infrastructure Maintenance Window"
                   value={form.title}
                   onChange={e => setForm({ ...form, title: e.target.value })}
                   className="input w-full"
@@ -573,7 +646,7 @@ export default function AlertsPage() {
                 <textarea
                   required
                   rows={3}
-                  placeholder="Describe the notice, impacted services, or operational guidelines..."
+                  placeholder="Describe the notice, impacted carrier APIs or services, downtime estimate, or guidelines..."
                   value={form.message}
                   onChange={e => setForm({ ...form, message: e.target.value })}
                   className="input w-full"
@@ -581,23 +654,46 @@ export default function AlertsPage() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
-                    Severity
-                  </label>
-                  <select
-                    value={form.severity}
-                    onChange={e => setForm({ ...form, severity: e.target.value as AnnouncementSeverity })}
-                    className="input w-full"
-                  >
-                    <option value="info">Info (Blue)</option>
-                    <option value="warning">Warning (Amber)</option>
-                    <option value="maintenance">Maintenance (Orange)</option>
-                    <option value="critical">Critical / Emergency (Red)</option>
-                  </select>
+              {/* Live Preview Simulator */}
+              <div>
+                <label className="label" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', display: 'block', marginBottom: 6 }}>
+                  Live Tenant Banner Preview
+                </label>
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 'var(--r-md)',
+                    borderLeft: `4px solid ${currentSeverityConfig.color}`,
+                    background: currentSeverityConfig.bg,
+                    border: `1px solid ${currentSeverityConfig.border}`,
+                    borderLeftWidth: 4,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <AnnouncementSeverityBadge severity={form.severity} />
+                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>
+                        {form.title.trim() || 'Announcement Title'}
+                      </span>
+                    </div>
+                    {form.is_dismissible && (
+                      <span style={{ fontSize: 10, color: 'var(--text-4)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px' }}>
+                        Dismissible
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ fontSize: 12, color: 'var(--text-2)', margin: 0 }}>
+                    {form.message.trim() || 'Announcement message will be rendered here for tenant users across portal views.'}
+                  </p>
+                  {(form.link_label || form.link_url) && (
+                    <div style={{ marginTop: 6, fontSize: 11, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <ExternalLink size={11} /> {form.link_label || form.link_url || 'Link'}
+                    </div>
+                  )}
                 </div>
+              </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <div>
                   <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
                     Target Tenant ID (Optional)
@@ -615,9 +711,7 @@ export default function AlertsPage() {
                     className="input w-full"
                   />
                 </div>
-              </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
                     Target Role (Optional)
@@ -633,35 +727,37 @@ export default function AlertsPage() {
                     <option value="customer">Customers only</option>
                   </select>
                 </div>
+              </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <div>
                   <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
-                    Link Label (Optional)
+                    Action Link Label (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Learn More"
+                    placeholder="e.g. View Status Page"
                     value={form.link_label ?? ''}
                     onChange={e => setForm({ ...form, link_label: e.target.value })}
                     className="input w-full"
                   />
                 </div>
+
+                <div>
+                  <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
+                    Action Link URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://status.uniex.io/incident/..."
+                    value={form.link_url ?? ''}
+                    onChange={e => setForm({ ...form, link_url: e.target.value })}
+                    className="input w-full"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="label" style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
-                  Link URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://status.yourdomain.com/incident/..."
-                  value={form.link_url ?? ''}
-                  onChange={e => setForm({ ...form, link_url: e.target.value })}
-                  className="input w-full"
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 20, paddingTop: 6 }}>
+              <div style={{ display: 'flex', gap: 20, paddingTop: 4, flexWrap: 'wrap' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
                   <input
                     type="checkbox"

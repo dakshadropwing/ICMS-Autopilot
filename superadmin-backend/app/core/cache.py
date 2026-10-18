@@ -60,3 +60,4 @@ class TTLCache:
 # Global singleton caches for read-heavy superadmin endpoints
 dashboard_cache = TTLCache(default_ttl_seconds=30)   # 30s: dashboard stats
 billing_cache = TTLCache(default_ttl_seconds=60)     # 60s: billing summary
+token_blacklist_cache = TTLCache(default_ttl_seconds=86400) # 24h: revoked token JTIs

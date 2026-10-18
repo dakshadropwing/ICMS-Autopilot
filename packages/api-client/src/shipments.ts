@@ -35,6 +35,7 @@ import type {
   ShipmentCreate,
   ShipmentOut,
   ShipmentAdminOut,
+  ShipmentMeasurementIn,
   ReceiverAddressUpdate,
   SenderAddressUpdate,
   AddressLockUpdate,
@@ -96,6 +97,12 @@ export const shipmentsApi = {
   assignCarrier: (shipmentId: number, data: { carrier_code: string; courier_name?: string; service_name?: string }) =>
     request<ShipmentOut>(`/api/shipments/${shipmentId}/assign-carrier`, {
       method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateMeasurements: (shipmentId: number, data: ShipmentMeasurementIn) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/measurements`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
@@ -208,18 +215,21 @@ export const shipmentsApi = {
     }
   },
 
-  getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-import-template`,
-
-  bulkImport: async (file: File) => {
+  /** Bulk import shipments via CSV file. */
+  bulkImport: (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
-    return request<any>('/api/shipments/bulk-import', {
+    return request<BulkImportSummary>('/api/shipments/bulk-import', {
       method: 'POST',
       body: formData,
     });
   },
 
-  batchLabels: async (shipment_ids: number[]) => {
+  /** URL to download the bulk import CSV template. */
+  getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-template`,
+
+  /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+  batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
       method: 'POST',
@@ -227,9 +237,12 @@ export const shipmentsApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ shipment_ids }),
+      body: JSON.stringify({ shipment_ids: shipmentIds }),
     });
-    if (!res.ok) throw new Error('Failed to generate batch labels');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to generate batch labels' }));
+      throw new Error(err.detail || 'Failed to generate batch labels');
+    }
     return res.blob();
   },
 };

@@ -644,87 +644,201 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
       {error && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{error}</div>}
 
       <form onSubmit={handleSave} className="space-y-5">
-        <div className="panel p-5 space-y-4">
-          <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Brand Identity</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
-            <div>
-              <label style={lbl}>Display Name</label>
-              <input
-                type="text"
-                value={form.company_name}
-                onChange={e => { setForm(p => ({ ...p, company_name: e.target.value })); setFieldErrors(p => ({ ...p, company_name: '' })); }}
-                className="input"
-                style={{ borderColor: fieldErrors.company_name ? 'var(--error-border, #ef4444)' : undefined }}
-              />
-              {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
-            </div>
-            <div>
-              <label style={lbl}>Primary Brand Color</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input
-                  type="color"
-                  value={form.primary_color}
-                  onChange={e => { setForm(p => ({ ...p, primary_color: e.target.value })); setFieldErrors(p => ({ ...p, primary_color: '' })); }}
-                  style={{ width: 36, height: 34, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer', padding: 2 }}
-                />
+        <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: 18 }}>
+          {/* Form Controls */}
+          <div className="panel p-5 space-y-4">
+            <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Brand Identity & Theme Settings</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+              <div>
+                <label style={lbl}>Display Name</label>
                 <input
                   type="text"
-                  value={form.primary_color}
-                  onChange={e => { setForm(p => ({ ...p, primary_color: e.target.value })); setFieldErrors(p => ({ ...p, primary_color: '' })); }}
+                  value={form.company_name}
+                  onChange={e => { setForm(p => ({ ...p, company_name: e.target.value })); setFieldErrors(p => ({ ...p, company_name: '' })); }}
                   className="input"
-                  style={{ fontFamily: 'monospace', flex: 1, borderColor: fieldErrors.primary_color ? 'var(--error-border, #ef4444)' : undefined }}
+                  style={{ borderColor: fieldErrors.company_name ? 'var(--error-border, #ef4444)' : undefined }}
                 />
+                {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
               </div>
-              {fieldErrors.primary_color && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.primary_color}</div>}
+              <div>
+                <label style={lbl}>Primary Brand Accent Color</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="color"
+                    value={form.primary_color}
+                    onChange={e => { setForm(p => ({ ...p, primary_color: e.target.value })); setFieldErrors(p => ({ ...p, primary_color: '' })); }}
+                    style={{ width: 36, height: 34, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer', padding: 2 }}
+                  />
+                  <input
+                    type="text"
+                    value={form.primary_color}
+                    onChange={e => { setForm(p => ({ ...p, primary_color: e.target.value })); setFieldErrors(p => ({ ...p, primary_color: '' })); }}
+                    className="input"
+                    style={{ fontFamily: 'monospace', flex: 1, borderColor: fieldErrors.primary_color ? 'var(--error-border, #ef4444)' : undefined }}
+                  />
+                </div>
+                {fieldErrors.primary_color && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.primary_color}</div>}
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={lbl}>Logo URL</label>
+                <input
+                  type="url"
+                  value={form.logo_url}
+                  onChange={e => { setForm(p => ({ ...p, logo_url: e.target.value })); setFieldErrors(p => ({ ...p, logo_url: '' })); }}
+                  placeholder="https://example.com/logo.png"
+                  className="input"
+                  style={{ borderColor: fieldErrors.logo_url ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.logo_url && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.logo_url}</div>}
+              </div>
+              <div>
+                <label style={lbl}>Support Email</label>
+                <input
+                  type="email"
+                  value={form.support_email}
+                  onChange={e => { setForm(p => ({ ...p, support_email: e.target.value })); setFieldErrors(p => ({ ...p, support_email: '' })); }}
+                  className="input"
+                  style={{ borderColor: fieldErrors.support_email ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.support_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_email}</div>}
+              </div>
+              <div>
+                <label style={lbl}>Support Phone</label>
+                <input
+                  type="tel"
+                  value={form.support_phone}
+                  onChange={e => { setForm(p => ({ ...p, support_phone: e.target.value })); setFieldErrors(p => ({ ...p, support_phone: '' })); }}
+                  className="input"
+                  style={{ borderColor: fieldErrors.support_phone ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.support_phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_phone}</div>}
+              </div>
             </div>
-            <div>
-              <label style={lbl}>Logo URL</label>
-              <input
-                type="url"
-                value={form.logo_url}
-                onChange={e => { setForm(p => ({ ...p, logo_url: e.target.value })); setFieldErrors(p => ({ ...p, logo_url: '' })); }}
-                placeholder="https://…"
-                className="input"
-                style={{ borderColor: fieldErrors.logo_url ? 'var(--error-border, #ef4444)' : undefined }}
-              />
-              {fieldErrors.logo_url && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.logo_url}</div>}
-            </div>
-            <div>
-              <label style={lbl}>Support Email</label>
-              <input
-                type="email"
-                value={form.support_email}
-                onChange={e => { setForm(p => ({ ...p, support_email: e.target.value })); setFieldErrors(p => ({ ...p, support_email: '' })); }}
-                className="input"
-                style={{ borderColor: fieldErrors.support_email ? 'var(--error-border, #ef4444)' : undefined }}
-              />
-              {fieldErrors.support_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_email}</div>}
-            </div>
-            <div>
-              <label style={lbl}>Support Phone</label>
-              <input
-                type="tel"
-                value={form.support_phone}
-                onChange={e => { setForm(p => ({ ...p, support_phone: e.target.value })); setFieldErrors(p => ({ ...p, support_phone: '' })); }}
-                className="input"
-                style={{ borderColor: fieldErrors.support_phone ? 'var(--error-border, #ef4444)' : undefined }}
-              />
-              {fieldErrors.support_phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_phone}</div>}
+
+            <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="submit" disabled={saving} className="btn btn-primary">
+                {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                {saving ? 'Saving…' : 'Save Theme & Branding'}
+              </button>
             </div>
           </div>
-        </div>
-        {form.logo_url && !fieldErrors.logo_url && (
-          <div className="panel p-4">
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)', marginBottom: 10 }}>Logo Preview</div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={form.logo_url} alt="Logo" style={{ height: 48, objectFit: 'contain', borderRadius: 6 }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+
+          {/* White-Label Theme Preview Simulator */}
+          <div className="panel p-5 space-y-4" style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
+              <div>
+                <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>
+                  Theme Simulator (Live View)
+                </h3>
+                <p style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Instant multi-device white-label rendering</p>
+              </div>
+              <span className="badge badge-success" style={{ fontSize: 10 }}>Active Skin</span>
+            </div>
+
+            {/* Simulated Customer Portal Frame */}
+            <div
+              style={{
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)',
+                overflow: 'hidden',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              {/* Simulator Browser Header */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#EF4444' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#F59E0B' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981' }} />
+                <span style={{ fontSize: 10, color: 'var(--text-4)', fontFamily: 'monospace', marginLeft: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  https://portal.uniex.io/?tenant={form.company_name.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'demo'}
+                </span>
+              </div>
+
+              {/* Simulated Tenant Portal Header */}
+              <div style={{
+                padding: '10px 14px',
+                background: 'var(--surface)',
+                borderBottom: `2px solid ${form.primary_color || 'var(--accent)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {form.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={form.logo_url} alt="Logo" style={{ height: 22, maxWidth: 90, objectFit: 'contain' }} onError={e => { (e.target as HTMLElement).style.display = 'none'; }} />
+                  ) : (
+                    <div style={{ width: 22, height: 22, borderRadius: 4, background: form.primary_color || 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700 }}>
+                      {(form.company_name || 'U').charAt(0)}
+                    </div>
+                  )}
+                  <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>
+                    {form.company_name || 'Client Logistics'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    style={{
+                      padding: '3px 8px', borderRadius: 4, fontSize: 10, fontWeight: 600, border: 'none',
+                      background: form.primary_color || 'var(--accent)', color: '#FFFFFF', cursor: 'default',
+                    }}
+                  >
+                    Track Package
+                  </button>
+                </div>
+              </div>
+
+              {/* Simulator Content Area */}
+              <div style={{ padding: 14, flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {/* Mock Search Bar */}
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <div style={{
+                    flex: 1, padding: '5px 8px', background: 'var(--surface)',
+                    border: '1px solid var(--border)', borderRadius: 4, fontSize: 11, color: 'var(--text-3)',
+                  }}>
+                    AWB #UNX-9982410-IN
+                  </div>
+                  <div style={{
+                    padding: '5px 10px', background: form.primary_color || 'var(--accent)',
+                    borderRadius: 4, color: '#fff', fontSize: 10, fontWeight: 600, display: 'flex', alignItems: 'center',
+                  }}>
+                    Search
+                  </div>
+                </div>
+
+                {/* Mock Tracking Status Card */}
+                <div style={{ padding: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-1)' }}>Express Linehaul Delivery</span>
+                    <span style={{
+                      fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: 10,
+                      background: `${form.primary_color || 'var(--accent)'}15`, color: form.primary_color || 'var(--accent)',
+                    }}>
+                      Out For Delivery
+                    </span>
+                  </div>
+                  <div style={{ height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
+                    <div style={{ width: '75%', height: '100%', background: form.primary_color || 'var(--accent)', borderRadius: 2 }} />
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Mumbai HUB → Delhi Center</span>
+                    <span>ETA: Today 18:00</span>
+                  </div>
+                </div>
+
+                {/* Support footer chip */}
+                <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--border)', fontSize: 10, color: 'var(--text-4)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+                  <span>Support: {form.support_email || 'support@client.com'}</span>
+                  <span>{form.support_phone || '+91 98765 43210'}</span>
+                </div>
+              </div>
+            </div>
           </div>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" disabled={saving} className="btn btn-primary">
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-            {saving ? 'Saving…' : 'Save Branding'}
-          </button>
         </div>
       </form>
     </div>
@@ -850,7 +964,7 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
                 {verifyResult.message}
               </div>
             )}
-            <div style={{ overflowX: 'auto' }}>
+            <div className="table-container">
               <table className="data-table">
                 <thead><tr><th>Domain</th><th>Verified</th><th>SSL</th><th>Primary</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
                 <tbody>
@@ -860,21 +974,23 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
                       <td><span className={statusCls(d.is_verified, d.ssl_status)}>{d.is_verified ? 'Verified' : 'Pending'}</span></td>
                       <td style={{ fontSize: 11, color: 'var(--text-3)', textTransform: 'capitalize' }}>{d.ssl_status}</td>
                       <td>{d.is_primary ? <span className="badge badge-info">Primary</span> : <span style={{ color: 'var(--text-4)' }}>—</span>}</td>
-                      <td style={{ textAlign: 'right', display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                        {!d.is_verified && (
-                          <>
-                            <button onClick={() => handleGetDnsToken(d.domain)} className="btn btn-secondary btn-sm" title="Get DNS challenge">
-                              DNS Token
-                            </button>
-                            <button onClick={() => handleVerify(d.domain)} className="btn btn-secondary btn-sm" disabled={verifying === d.domain}>
-                              {verifying === d.domain ? <Loader2 size={11} className="animate-spin" /> : <CheckCircle2 size={11} />}
-                              Verify
-                            </button>
-                          </>
-                        )}
-                        <button onClick={() => setConfirm({ id: d.id, domain: d.domain })} className="btn btn-ghost btn-sm p-1.5" style={{ color: 'var(--error-text)' }}>
-                          <Trash2 size={13} />
-                        </button>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          {!d.is_verified && (
+                            <>
+                              <button onClick={() => handleGetDnsToken(d.domain)} className="btn btn-secondary btn-sm" title="Get DNS challenge">
+                                DNS Token
+                              </button>
+                              <button onClick={() => handleVerify(d.domain)} className="btn btn-secondary btn-sm" disabled={verifying === d.domain}>
+                                {verifying === d.domain ? <Loader2 size={11} className="animate-spin" /> : <CheckCircle2 size={11} />}
+                                Verify
+                              </button>
+                            </>
+                          )}
+                          <button onClick={() => setConfirm({ id: d.id, domain: d.domain })} className="btn btn-ghost btn-sm p-1.5" style={{ color: 'var(--error-text)' }} title="Remove domain">
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -2023,20 +2139,28 @@ export default function TenantControlCenterPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, overflowX: 'auto', borderBottom: '1px solid var(--border)', marginBottom: -1 }}>
+      <div className="tabs-scroll">
         {TABS.map(t => (
-          <button key={t.id} onClick={() => handleTabChange(t.id)} style={{
-            padding: '8px 14px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
-            color: tab === t.id ? 'var(--text-1)' : 'var(--text-3)',
-            background: 'none',
-            borderTop: 'none',
-            borderLeft: 'none',
-            borderRight: 'none',
-            borderBottomWidth: 2,
-            borderBottomStyle: 'solid',
-            borderBottomColor: tab === t.id ? 'var(--text-1)' : 'transparent',
-            cursor: 'pointer', transition: 'color 0.15s',
-          }}>
+          <button
+            key={t.id}
+            onClick={() => handleTabChange(t.id)}
+            style={{
+              padding: '9px 16px',
+              fontSize: 12.5,
+              fontWeight: tab === t.id ? 700 : 500,
+              whiteSpace: 'nowrap',
+              color: tab === t.id ? 'var(--text-1)' : 'var(--text-3)',
+              background: 'none',
+              borderTop: 'none',
+              borderLeft: 'none',
+              borderRight: 'none',
+              borderBottomWidth: 2,
+              borderBottomStyle: 'solid',
+              borderBottomColor: tab === t.id ? 'var(--accent)' : 'transparent',
+              cursor: 'pointer',
+              transition: 'color 0.15s, border-color 0.15s',
+            }}
+          >
             {t.label}
           </button>
         ))}

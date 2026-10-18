@@ -8,7 +8,7 @@ Create Date: 2026-10-14 19:10:00.000000
 from alembic import op
 import sqlalchemy as sa
 
-revision = '0006_announcements_rate_limits'
+revision = '0006_system_announcements_and_rate_limits'
 down_revision = '0005_white_label_saas'
 branch_labels = None
 depends_on = None

@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success' | 'icon';
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -24,10 +24,11 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  xs: 'btn-xs text-xs px-2 py-1',
-  sm: 'btn-sm text-xs px-2.5 py-1.5',
-  md: 'btn-md text-sm px-3.5 py-2',
-  lg: 'btn-lg text-base px-5 py-2.5',
+  xs: 'btn-xs text-xs px-2 py-1 min-h-[26px]',
+  sm: 'btn-sm text-xs px-2.5 py-1.5 min-h-[30px]',
+  md: 'btn-md text-sm px-3.5 py-2 min-h-[38px]',
+  lg: 'btn-lg text-base px-5 py-2.5 min-h-[44px]',
+  icon: 'p-2 min-h-[36px] min-w-[36px]',
 };
 
 /** Wraps the .btn-* classes from globals.css so every button in the app shares one shape/motion contract. */

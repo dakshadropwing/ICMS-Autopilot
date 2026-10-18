@@ -1846,7 +1846,7 @@ def generate_dispatch_manifest_pdf(
         [Paragraph("DATE :", s_meta_lbl), Paragraph(manifest_date, s_meta_val)],
         [Paragraph("CUSTOMER :", s_meta_lbl), Paragraph(customer_code, s_meta_val)],
     ]
-    meta_table = Table(meta_rows, colWidths=[65, 85])
+    meta_table = Table(meta_rows, colWidths=[65, 130])
     meta_table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 1),
@@ -1857,7 +1857,7 @@ def generate_dispatch_manifest_pdf(
 
     header_table = Table(
         [[left_header, meta_table]],
-        colWidths=[USABLE_W - 160, 160],
+        colWidths=[USABLE_W - 200, 200],
     )
     header_table.setStyle(TableStyle([
         ("BOX", (0, 0), (-1, -1), 1, colors.black),
@@ -1949,8 +1949,18 @@ def generate_dispatch_manifest_pdf(
                 dims_str = f"[{int(item.length)}x{int(item.width)}x{int(item.height)}]"
             else:
                 dims_str = ""
-            weight_dims = f"{act_w:.3f} {dims_str}".strip()
             pcs = 1
+            if getattr(item, "boxes_detail", None):
+                try:
+                    import json
+                    b_list = json.loads(item.boxes_detail)
+                    if isinstance(b_list, list) and len(b_list) > 0:
+                        pcs = len(b_list)
+                        if not dims_str:
+                            dims_str = f"({pcs} pkgs)"
+                except Exception:
+                    pass
+            weight_dims = f"{act_w:.3f} {dims_str}".strip()
             chg_w = float(item.chargeable_weight or act_w)
             amt = float(item.total_price or item.base_price or 0.0)
 

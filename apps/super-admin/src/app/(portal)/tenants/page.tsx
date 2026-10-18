@@ -413,7 +413,7 @@ export default function TenantsPage() {
 
       {loading ? <SkeletonTable rows={6} /> : (
         <div className="panel overflow-hidden">
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-container">
             <table className="data-table">
               <thead>
                 <tr>
@@ -528,8 +528,8 @@ export default function TenantsPage() {
 
       {/* 4-Step Wizard Modal */}
       {showWizard && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-2xl shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+        <div className="modal-overlay">
+          <div className="modal-panel p-6 max-w-2xl shadow-xl">
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 16, marginBottom: 20 }}>
               <div>
