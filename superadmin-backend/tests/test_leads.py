@@ -1,5 +1,4 @@
 """Marketing enquiries from the ShippySoft website: intake, triage and alerts."""
-import httpx
 import pytest
 
 from conftest import sa_headers, tenant_headers
@@ -32,7 +31,7 @@ def secret(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "LEAD_WEBHOOK_SECRET", SECRET)
-    monkeypatch.setattr(settings, "LEADS_SLACK_WEBHOOK_URL", "")
+    monkeypatch.setattr(settings, "LEAD_NOTIFY_EMAILS", "")
     return SECRET
 
 
@@ -135,37 +134,61 @@ def test_triage_rejects_unknown_status_and_unknown_lead(client, secret):
     assert missing.status_code == 404
 
 
-def test_new_lead_alert_is_posted_when_slack_is_configured(client, secret, monkeypatch):
+def test_new_enquiry_is_emailed_to_every_sales_inbox(client, secret, monkeypatch):
     from app.core.config import settings
 
     sent = []
 
-    def fake_post(url, json, timeout):
-        sent.append((url, json["text"]))
-        return httpx.Response(200)
+    def fake_send(to, subject, body):
+        sent.append((to, subject, body))
+        return True
 
-    monkeypatch.setattr(settings, "LEADS_SLACK_WEBHOOK_URL", "https://hooks.example.test/slack")
-    monkeypatch.setattr("app.services.lead_service.httpx.post", fake_post)
+    monkeypatch.setattr(settings, "LEAD_NOTIFY_EMAILS", "sales@example.test, ops@example.test")
+    monkeypatch.setattr("app.services.lead_service.send_operational_email", fake_send)
     res = client.post(
         "/api/superadmin/leads/inbound",
         json=_envelope(volume=PRIORITY_BAND),
         headers={"X-Lead-Secret": secret},
     )
     assert res.status_code == 201
-    assert len(sent) == 1
-    url, text = sent[0]
-    assert url == "https://hooks.example.test/slack"
-    assert "New ShippySoft Lead: Example Couriers" in text
-    assert "Priority" in text
+    assert [to for to, _s, _b in sent] == ["sales@example.test", "ops@example.test"]
+    _to, subject, body = sent[0]
+    assert subject == f"New ShippySoft enquiry: Example Couriers ({PRIORITY_BAND})"
+    assert "asha@example.com" in body
+    assert "Priority" in body
 
 
-def test_a_failing_alert_never_fails_the_intake(client, secret, monkeypatch):
+def test_no_email_is_sent_when_no_recipients_are_configured(client, secret, monkeypatch):
     from app.core.config import settings
 
-    def broken_post(url, json, timeout):
-        raise httpx.ConnectError("unreachable")
+    sent = []
+    monkeypatch.setattr(settings, "LEAD_NOTIFY_EMAILS", "")
+    monkeypatch.setattr("app.services.lead_service.send_operational_email", lambda *a: sent.append(a) or True)
+    res = client.post("/api/superadmin/leads/inbound", json=_envelope(), headers={"X-Lead-Secret": secret})
+    assert res.status_code == 201
+    assert sent == []
 
-    monkeypatch.setattr(settings, "LEADS_SLACK_WEBHOOK_URL", "https://hooks.example.test/slack")
-    monkeypatch.setattr("app.services.lead_service.httpx.post", broken_post)
+
+def test_user_text_is_escaped_in_the_alert_email(client, secret, monkeypatch):
+    from app.core.config import settings
+
+    sent = []
+    monkeypatch.setattr(settings, "LEAD_NOTIFY_EMAILS", "sales@example.test")
+    monkeypatch.setattr("app.services.lead_service.send_operational_email", lambda to, s, b: sent.append(b) or True)
+    res = client.post(
+        "/api/superadmin/leads/inbound",
+        json=_envelope(improve="<script>alert(1)</script>"),
+        headers={"X-Lead-Secret": secret},
+    )
+    assert res.status_code == 201
+    assert "<script>" not in sent[0]
+    assert "&lt;script&gt;" in sent[0]
+
+
+def test_a_failed_email_never_fails_the_intake(client, secret, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "LEAD_NOTIFY_EMAILS", "sales@example.test")
+    monkeypatch.setattr("app.services.lead_service.send_operational_email", lambda *a: False)
     res = client.post("/api/superadmin/leads/inbound", json=_envelope(), headers={"X-Lead-Secret": secret})
     assert res.status_code == 201

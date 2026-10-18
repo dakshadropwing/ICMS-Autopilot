@@ -197,8 +197,9 @@ class Settings(BaseSettings):
     # --- Marketing enquiries from the ShippySoft website ---
     # Shared secret the website sends as X-Lead-Secret. Empty = the intake refuses every request.
     LEAD_WEBHOOK_SECRET: str = ""
-    # Optional Slack incoming-webhook URL for new-enquiry alerts. Empty = no alert is sent.
-    LEADS_SLACK_WEBHOOK_URL: str = ""
+    # Comma-separated sales inboxes that get an email for each new enquiry (needs SMTP configured).
+    # Empty = no email is sent; the enquiry is still stored.
+    LEAD_NOTIFY_EMAILS: str = ""
 
     # --- Outbound webhooks (tenant lifecycle events) ---
     WEBHOOK_SIGNING_SECRET: str = ""

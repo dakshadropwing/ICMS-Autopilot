@@ -17,7 +17,7 @@ from app.core.rbac import require_permission
 from app.models.audit_log import AuditLog
 from app.models.lead import MarketingLead
 from app.schemas.lead import LeadEnvelope, LeadReceivedOut, LeadStatus, LeadStatusPatch, MarketingLeadOut
-from app.services.lead_service import alert_for, create_lead, send_new_lead_alert
+from app.services.lead_service import alert_for, create_lead, send_new_lead_email
 
 logger = logging.getLogger("superadmin.leads")
 
@@ -36,10 +36,10 @@ def receive_lead(
     _auth: None = Depends(verify_lead_webhook_secret),
     db: Session = Depends(get_db),
 ):
-    """Store a website enquiry and, if configured, post a sales alert. Replies 201 once stored."""
+    """Store a website enquiry and, if configured, email the sales inbox. Replies 201 once stored."""
     lead = create_lead(db, envelope)
-    lead_id, text = alert_for(lead)
-    background.add_task(send_new_lead_alert, lead_id, text)
+    lead_id, subject, body = alert_for(lead)
+    background.add_task(send_new_lead_email, lead_id, subject, body)
     logger.info("[leads] Stored enquiry %s (intent=%s).", lead.id, lead.intent)
     return LeadReceivedOut(lead_id=lead.id, received_at=lead.created_at)
 

@@ -1,21 +1,20 @@
-"""Website enquiries: persistence and the new-enquiry alert.
+"""Website enquiries: persistence and the new-enquiry email to the sales inbox.
 
 Logging rule: enquiry contents (name, email, phone, notes) are never logged. Logs carry the
-lead id and status only, so the sales inbox is the one place those details appear.
+lead id only, so the sales inbox is the one place those details appear.
 """
 import datetime
+import html
 import logging
 
-import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.lead import MarketingLead
 from app.schemas.lead import PRIORITY_VOLUME, LeadEnvelope
+from app.services.email_service import send_operational_email
 
 logger = logging.getLogger("superadmin.leads")
-
-ALERT_TIMEOUT_SECONDS = 5.0
 
 
 def _as_naive_utc(value: datetime.datetime) -> datetime.datetime:
@@ -52,32 +51,35 @@ def create_lead(db: Session, envelope: LeadEnvelope) -> MarketingLead:
     return row
 
 
-def _alert_text(lead: MarketingLead) -> str:
+def notify_recipients() -> list[str]:
+    return [addr.strip() for addr in settings.LEAD_NOTIFY_EMAILS.split(",") if addr.strip()]
+
+
+def build_alert(lead: MarketingLead) -> tuple[str, str]:
+    """(subject, HTML body). Every user-supplied value is escaped before it reaches the email."""
     tier = lead.volume_tier or "volume not given"
-    priority = "  :star: Priority" if lead.is_priority else ""
-    return (
-        f":rocket: New ShippySoft Lead: {lead.company} ({tier}){priority}\n"
-        f"*Contact person:* {lead.full_name}\n"
-        f"*Work email:* {lead.email}\n"
-        f"*Country:* {lead.country}\n"
-        f"*Intent:* {lead.intent}\n"
-        f"*Improvement notes:* {lead.improvement_notes}"
-    )
+    subject = f"New ShippySoft enquiry: {lead.company} ({tier})"
+    priority = "<p><strong>Priority: highest volume band.</strong></p>" if lead.is_priority else ""
+    rows = [
+        ("Contact person", lead.full_name),
+        ("Work email", lead.email),
+        ("Country", lead.country),
+        ("Intent", lead.intent),
+        ("Improvement notes", lead.improvement_notes),
+    ]
+    items = "".join(f"<tr><td><strong>{html.escape(k)}</strong></td><td>{html.escape(v)}</td></tr>" for k, v in rows)
+    body = f"{priority}<table cellpadding='6' cellspacing='0'>{items}</table>"
+    return subject, body
 
 
-def send_new_lead_alert(lead_id: str, text: str) -> None:
-    """Background task: post the alert to Slack if a webhook is configured. Never raises."""
-    url = settings.LEADS_SLACK_WEBHOOK_URL
-    if not url:
-        return
-    try:
-        res = httpx.post(url, json={"text": text}, timeout=ALERT_TIMEOUT_SECONDS)
-        if res.status_code >= 300:
-            logger.error("[leads] Slack alert for lead %s returned HTTP %s.", lead_id, res.status_code)
-    except httpx.HTTPError:
-        logger.error("[leads] Slack alert for lead %s could not be sent.", lead_id)
+def alert_for(lead: MarketingLead) -> tuple[str, str, str]:
+    """(lead id, subject, body) for the background task, built while the row is loaded."""
+    subject, body = build_alert(lead)
+    return lead.id, subject, body
 
 
-def alert_for(lead: MarketingLead) -> tuple[str, str]:
-    """(lead_id, alert text) for the background task. Built once, while the row is loaded."""
-    return lead.id, _alert_text(lead)
+def send_new_lead_email(lead_id: str, subject: str, body: str) -> None:
+    """Background task: email the sales inbox(es). Never raises, so the intake cannot fail on it."""
+    for to in notify_recipients():
+        if not send_operational_email(to, subject, body):
+            logger.error("[leads] Enquiry email for lead %s could not be sent.", lead_id)

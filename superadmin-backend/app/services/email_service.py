@@ -143,3 +143,8 @@ def send_tenant_suspended_email(to_email: str, to_name: str, company_name: str, 
     <p>Please contact support to reactivate.</p>
     """
     _send_via_smtp(to_email, f"{company_name} account suspended", html)
+
+
+def send_operational_email(to_email: str, subject: str, html_body: str) -> bool:
+    """Internal operational alert (not a provider template). Uses SMTP; False when unconfigured."""
+    return _send_via_smtp(to_email, subject, html_body)
