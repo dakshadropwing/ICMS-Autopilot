@@ -277,12 +277,16 @@ def create_carrier_shipment(
         )
     except Exception as exc:
         logger.error("Carrier API exception for %s: %s", carrier_code, exc)
+        shipment.assignment_pending_reason = f"Carrier integration error ({adapter.display_name}): {exc}"
+        db.commit()
         raise HTTPException(
             status_code=502,
             detail=f"Carrier integration error ({adapter.display_name}): {exc}",
         )
 
     if not resp.success:
+        shipment.assignment_pending_reason = resp.error_message or "Carrier rejected shipment creation"
+        db.commit()
         raise HTTPException(
             status_code=400,
             detail=f"Carrier rejected shipment creation: {resp.error_message}",

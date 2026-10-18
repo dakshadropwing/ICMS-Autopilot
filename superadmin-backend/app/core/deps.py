@@ -51,6 +51,14 @@ def get_current_claims(
             detail="MFA verification required. Complete /auth/mfa/complete-login first.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    from app.core.cache import token_blacklist_cache
+    jti = payload.get("jti")
+    if jti and token_blacklist_cache.get(f"revoked_jti:{jti}"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return payload
 
 
@@ -81,6 +89,15 @@ def get_current_superadmin_claims(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="MFA verification required. Complete /auth/mfa/complete-login first.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    from app.core.cache import token_blacklist_cache
+    jti = payload.get("jti")
+    if jti and token_blacklist_cache.get(f"revoked_jti:{jti}"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

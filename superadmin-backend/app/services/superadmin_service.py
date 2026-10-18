@@ -1517,6 +1517,19 @@ def revoke_superadmin_session(session_id: int, actor_user_id: Optional[int], db:
     return result
 
 
+def revoke_superadmin_session_by_jti(token_jti: str, actor_user_id: Optional[int], db: Session) -> dict:
+    from app.core.cache import token_blacklist_cache
+    token_blacklist_cache.set(f"revoked_jti:{token_jti}", True, ttl_seconds=86400)
+    try:
+        result = monolith_client.revoke_session_by_jti(token_jti, actor_user_id)
+    except Exception:
+        result = {"success": True, "token_jti": token_jti, "message": "Token JTI revoked"}
+    _log_audit(db, action="superadmin_session_revoked", actor={"sub": actor_user_id} if actor_user_id else None,
+               entity_type="session", entity_id=token_jti)
+    db.commit()
+    return result
+
+
 # ─── Operators (proxy to the monolith) ──────────────────────────────────────
 
 def list_operators(db: Session) -> List[dict]:

@@ -25,7 +25,7 @@ export interface BulkImportSummary {
     created_shipments: BulkImportItem[];
     errors: BulkImportError[];
 }
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, AddressLockUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ShipmentMeasurementIn, ReceiverAddressUpdate, SenderAddressUpdate, AddressLockUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
@@ -36,6 +36,7 @@ export declare const shipmentsApi: {
         courier_name?: string;
         service_name?: string;
     }) => Promise<ShipmentOut>;
+    updateMeasurements: (shipmentId: number, data: ShipmentMeasurementIn) => Promise<ShipmentOut>;
     list: (params?: {
         status?: string;
         search?: string;
@@ -50,6 +51,12 @@ export declare const shipmentsApi: {
     clone: (shipmentId: number) => Promise<ShipmentOut>;
     /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
     generateAeroBill: (shipmentId: number) => Promise<AeroBillData>;
+    /** Bulk import shipments via CSV file. */
+    bulkImport: (file: File) => Promise<BulkImportSummary>;
+    /** URL to download the bulk import CSV template. */
+    getBulkTemplateUrl: () => string;
+    /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
+    batchLabels: (shipmentIds: number[]) => Promise<Blob>;
 };
 export interface AeroBillData {
     id?: number;

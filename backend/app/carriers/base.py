@@ -95,10 +95,10 @@ class CarrierShipmentRequest(BaseModel):
 
 class CarrierShipmentResponse(BaseModel):
     success: bool
-    carrier_code: str
-    carrier_shipment_id: str
-    carrier_awb: str
-    service_name: str
+    carrier_code: str = ""
+    carrier_shipment_id: str = ""
+    carrier_awb: str = ""
+    service_name: str = ""
     status: str = "allocated"
     label_format: Optional[str] = "pdf"
     label_data: Optional[str] = None

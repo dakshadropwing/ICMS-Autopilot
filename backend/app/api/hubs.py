@@ -30,6 +30,8 @@ from app.schemas.hub import (
     HubHandoverIn,
     HubDispatchIn,
     HubDispatchOut,
+    HubRiderAssignIn,
+    HubAutoDispatchOut,
 )
 from app.schemas.user import UserOut
 from app.schemas.shipment import ShipmentAdminOut
@@ -584,6 +586,151 @@ def assign_shipment_to_hub(
         commit=True,
     )
     return _shipment_to_admin_out(shipment)
+
+
+@router.post("/{hub_id}/shipments/assign", response_model=ShipmentAdminOut)
+def assign_rider_to_hub_shipment(
+    hub_id: int,
+    body: HubRiderAssignIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("hubs.view")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Hub Manager manual assignment: assign an on-duty pickup executive to a shipment."""
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
+
+    query = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if body.shipment_id:
+        query = query.filter(Shipment.id == body.shipment_id)
+    elif body.booking_number:
+        query = query.filter(Shipment.booking_number == body.booking_number.strip())
+    else:
+        raise HTTPException(status_code=400, detail="Either shipment_id or booking_number is required.")
+
+    shipment = query.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found.")
+
+    rider_id = body.rider_id or body.user_id
+    if not rider_id:
+        raise HTTPException(status_code=400, detail="rider_id (or user_id) is required.")
+
+    rider = db.query(User).filter(
+        User.id == rider_id,
+        User.is_active.is_(True),
+        User.role.in_(["pickup_executive", "driver"]),
+    ).first()
+    if not rider:
+        raise HTTPException(status_code=404, detail="Eligible active pickup executive or driver not found.")
+
+    if rider.hub_id and rider.hub_id != hub.id and current_user.role == "hub_manager":
+        raise HTTPException(status_code=403, detail="Cannot assign a rider mapped to another hub.")
+
+    check_advancement_prerequisites(db, shipment, "pickup_assigned")
+
+    shipment.hub_id = hub.id
+    shipment.assigned_rider_id = rider.id
+    shipment.assigned_at = datetime.datetime.utcnow()
+    shipment.status = "pickup_assigned"
+    shipment.assignment_pending_reason = None
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="pickup_assigned",
+        title="Pickup Executive Assigned",
+        source=f"Hub Manager ({current_user.full_name or current_user.email})",
+        location=hub.city or shipment.sender_city or "India",
+        description=f"Assigned to {rider.full_name or rider.email} by Hub Manager.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    try:
+        from app.services.notification_service import send_rider_assigned_notification
+        send_rider_assigned_notification(shipment.sender_phone, shipment.booking_number, rider.full_name or "Rider", rider.phone)
+    except Exception:
+        pass
+
+    audit_service.record(
+        db, action="hub.shipment.assign_rider", actor=current_user,
+        entity_type="shipment", entity_id=shipment.id,
+        new_value={"hub_id": hub.id, "rider_id": rider.id, "booking_number": shipment.booking_number},
+        commit=True,
+    )
+    db.commit()
+    db.refresh(shipment)
+    return _shipment_to_admin_out(shipment)
+
+
+@router.get("/{hub_id}/queue/unassigned", response_model=List[ShipmentAdminOut])
+def get_hub_unassigned_queue(
+    hub_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("hubs.view")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """List shipments assigned to this hub that are awaiting rider dispatch."""
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=False)
+
+    unassigned = (
+        db.query(Shipment)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.hub_id == hub.id,
+            Shipment.assigned_rider_id.is_(None),
+            Shipment.status.in_(["booked", "pending"]),
+        )
+        .order_by(Shipment.created_at.asc())
+        .all()
+    )
+    return [_shipment_to_admin_out(s) for s in unassigned]
+
+
+@router.post("/{hub_id}/auto-dispatch", response_model=HubAutoDispatchOut)
+def trigger_hub_auto_dispatch(
+    hub_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("hubs.view")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Bulk auto-dispatch: automatically assigns all pending unassigned shipments in this hub to optimal riders."""
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
+
+    from app.services.shipment_service import assign_rider_for_hub
+
+    unassigned = (
+        db.query(Shipment)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.hub_id == hub.id,
+            Shipment.assigned_rider_id.is_(None),
+            Shipment.status.in_(["booked", "pending"]),
+        )
+        .order_by(Shipment.created_at.asc())
+        .all()
+    )
+
+    assigned_list = []
+    failed_count = 0
+    for s in unassigned:
+        rider = assign_rider_for_hub(db, hub, s)
+        if rider:
+            assigned_list.append(s)
+        else:
+            failed_count += 1
+
+    db.commit()
+    return HubAutoDispatchOut(
+        hub_id=hub.id,
+        hub_name=hub.name,
+        total_evaluated=len(unassigned),
+        assigned_count=len(assigned_list),
+        pending_count=failed_count,
+        assigned_shipments=[_shipment_to_admin_out(s) for s in assigned_list],
+    )
 
 
 @router.post("/{hub_id}/shipments/bulk-assign", response_model=List[ShipmentAdminOut])

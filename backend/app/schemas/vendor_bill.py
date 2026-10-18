@@ -1,6 +1,6 @@
 import datetime
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 
 
 class VendorBillPaymentCreate(BaseModel):
@@ -160,3 +160,43 @@ class VendorBillListResponse(BaseModel):
     page: int
     page_size: int
     pages: int
+
+
+class ReconciliationItem(BaseModel):
+    awb_number: str
+    carrier_awb: Optional[str] = None
+    booking_number: Optional[str] = None
+    measured_weight: float
+    billed_weight: float
+    weight_delta: float
+    discrepancy_detected: bool
+    measured_amount: Optional[float] = None
+    billed_amount: Optional[float] = None
+    rate_per_kg: float
+    excess_cost: float
+    reason: Optional[str] = None
+
+
+class VendorBillReconciliationRequest(BaseModel):
+    tolerance_kg: float = Field(0.1, ge=0.0, description="Tolerance threshold in kg above which a discrepancy alert is flagged")
+    auto_flag_dispute: bool = Field(True, description="Automatically mark bill payment_status as 'disputed' if discrepancies found")
+    rate_per_kg_default: float = Field(400.0, gt=0, description="Default rate per kg in INR if carrier rate cannot be deduced")
+    carrier_data: Optional[List[Dict[str, Any]]] = Field(None, description="Optional carrier invoice data rows to reconcile against")
+
+
+class VendorBillReconciliationResponse(BaseModel):
+    bill_id: int
+    bill_number: str
+    vendor_code: str
+    total_items: int
+    matched_items: int
+    discrepancy_count: int
+    total_measured_weight: float
+    total_billed_weight: float
+    total_weight_delta: float
+    total_excess_cost: float
+    tolerance_kg: float
+    status: str
+    discrepancies: List[ReconciliationItem]
+    all_items: List[ReconciliationItem]
+

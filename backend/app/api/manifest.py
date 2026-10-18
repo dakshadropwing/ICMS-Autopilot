@@ -247,7 +247,7 @@ def list_manifest_candidate_shipments(
     # Status filter: If explicit status given, use it; otherwise allow dispatchable statuses
     if status and status.strip() and status.upper() != "ALL":
         s_val = status.strip().lower()
-        if s_val == "hub_inward":
+        if s_val in ("hub_inward", "received_at_hub", "received_hub", "hub_received"):
             q = q.filter(Shipment.status.in_(["received_hub", "weight_verified"]))
         elif s_val in ("in_transit", "dispatched"):
             q = q.filter(Shipment.status.in_(["dispatched", "in_transit"]))
@@ -369,7 +369,13 @@ def _resolve_candidate_shipments(
             )
         )
     if req.status_filter and req.status_filter.strip() and req.status_filter.upper() != "ALL":
-        q = q.filter(Shipment.status == req.status_filter.strip())
+        sf = req.status_filter.strip().lower()
+        if sf in ("hub_inward", "received_at_hub", "received_hub", "hub_received"):
+            q = q.filter(Shipment.status.in_(["received_hub", "weight_verified"]))
+        elif sf in ("in_transit", "dispatched"):
+            q = q.filter(Shipment.status.in_(["dispatched", "in_transit"]))
+        else:
+            q = q.filter(Shipment.status == req.status_filter.strip())
     if req.from_date:
         start_dt = datetime.datetime.combine(req.from_date, datetime.time.min)
         q = q.filter(Shipment.created_at >= start_dt)
@@ -380,6 +386,75 @@ def _resolve_candidate_shipments(
         q = q.filter(Shipment.hub_id == req.hub_id)
 
     return q.order_by(Shipment.created_at.asc()).limit(150).all()
+
+
+@router.post("/filter")
+def filter_manifest_candidate_shipments(
+    req: GenerateManifestPdfRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Filter candidate shipments ready for carrier dispatch via POST body."""
+    shipments = _resolve_candidate_shipments(req, db, tenant_id, current_user)
+    results = []
+    total_pcs = 0
+    total_weight = 0.0
+    total_amount = 0.0
+
+    for s in shipments:
+        awb_display = s.awb_number or s.carrier_awb or s.booking_number or f"SHP-{s.id}"
+        consignee = s.receiver_name or "Consignee"
+        city = s.receiver_city or ""
+        postal = s.receiver_pincode or ""
+        country = s.receiver_country or ""
+        service = s.service_name or s.courier_name or req.carrier_code or "Linehaul"
+        act_w = float(s.actual_weight or 1.0)
+        chg_w = float(s.chargeable_weight or s.actual_weight or 1.0)
+        amt = float(s.total_price or s.base_price or 0.0)
+
+        pcs = 1
+        if s.boxes_detail:
+            try:
+                b_list = json.loads(s.boxes_detail) if isinstance(s.boxes_detail, str) else s.boxes_detail
+                if isinstance(b_list, list) and len(b_list) > 0:
+                    pcs = len(b_list)
+            except Exception:
+                pcs = 1
+
+        total_pcs += pcs
+        total_weight += chg_w
+        total_amount += amt
+
+        results.append({
+            "id": s.id,
+            "awb": awb_display,
+            "carrier_awb": s.carrier_awb,
+            "booking_number": s.booking_number,
+            "consignee": consignee,
+            "phone": s.receiver_phone,
+            "city": city,
+            "postal_code": postal,
+            "destination": country,
+            "service": service,
+            "actual_weight": act_w,
+            "chargeable_weight": chg_w,
+            "length": s.length,
+            "width": s.width,
+            "height": s.height,
+            "pcs": pcs,
+            "amount": round(amt, 2),
+            "status": s.status,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+        })
+
+    return {
+        "shipments": results,
+        "total_count": len(results),
+        "total_pcs": total_pcs,
+        "total_weight": round(total_weight, 3),
+        "total_amount": round(total_amount, 2),
+    }
 
 
 @router.post("/generate")
@@ -779,8 +854,11 @@ def dispatch_manifest_shipments(
                         raw_response=json.dumps(carrier_resp.raw_response) if carrier_resp.raw_response else None,
                     )
                     db.add(cs)
+                elif carrier_resp and not carrier_resp.success:
+                    s.assignment_pending_reason = carrier_resp.error_message or "Carrier API rejected dispatch"
             except Exception as exc:
                 logger.warning("Could not auto-fetch 3PL carrier AWB for shipment %s: %s", s.id, exc)
+                s.assignment_pending_reason = f"Carrier dispatch error: {str(exc)}"
 
         # Move status forward to dispatched if not already past dispatched
         if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):
@@ -796,9 +874,10 @@ def dispatch_manifest_shipments(
         event = TrackingEvent(
             shipment_id=s.id,
             status="dispatched",
+            raw_status="DISPATCHED_TO_CARRIER",
             location="Origin Gateway / Hub",
-            title=f"Dispatched via {carrier_name}",
-            description=desc.strip(),
+            title=f"Dispatched via {carrier_name} (DISPATCHED_TO_CARRIER)",
+            description=f"DISPATCHED_TO_CARRIER: {desc.strip()}",
             timestamp=now,
         )
         db.add(event)

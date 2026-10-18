@@ -19,7 +19,8 @@ from app.carriers.registry import carrier_registry
 from app.schemas.vendor_bill import (
     VendorBillCreate, VendorBillUpdate, VendorBillOut,
     VendorBillPaymentCreate, VendorBillPaymentOut,
-    VendorBillSummaryOut, VendorBillListResponse
+    VendorBillSummaryOut, VendorBillListResponse,
+    ReconciliationItem, VendorBillReconciliationRequest, VendorBillReconciliationResponse,
 )
 from app.services import vendor_bill_service
 
@@ -412,3 +413,140 @@ def sync_vendor_bill_from_carrier(
     db.commit()
     db.refresh(bill)
     return bill
+
+
+@router.post("/{bill_id}/reconcile", response_model=VendorBillReconciliationResponse)
+def reconcile_vendor_bill_endpoint(
+    bill_id: int,
+    payload: VendorBillReconciliationRequest,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    """
+    Audit and reconcile vendor billed weights against warehouse scale weights.
+    Flags weight discrepancy alerts when (billed_weight - measured_weight) > tolerance_kg,
+    calculates excess freight costs for finance review, and flags the bill as 'disputed' if discrepancies exist.
+    """
+    try:
+        res = vendor_bill_service.reconcile_vendor_bill(
+            db=db,
+            bill_id=bill_id,
+            payload=payload,
+            tenant_id=tenant_id,
+        )
+        return res
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to reconcile vendor bill: {str(exc)}")
+
+
+@router.post("/{bill_id}/reconcile-csv", response_model=VendorBillReconciliationResponse)
+async def reconcile_vendor_bill_from_csv(
+    bill_id: int,
+    file: UploadFile = File(...),
+    tolerance_kg: float = Form(0.1),
+    auto_flag_dispute: bool = Form(True),
+    rate_per_kg_default: float = Form(400.0),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    """
+    Upload a carrier-provided billing CSV and directly run weight/cost reconciliation
+    against warehouse-measured shipments for this vendor bill.
+    """
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file uploaded")
+
+    content_bytes = await file.read()
+    try:
+        csv_text = content_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        csv_text = content_bytes.decode("latin-1")
+
+    carrier_rows = vendor_bill_service.parse_carrier_invoice_csv(csv_text)
+    if not carrier_rows:
+        raise HTTPException(status_code=400, detail="Could not parse any shipment AWB rows from the uploaded CSV.")
+
+    req = VendorBillReconciliationRequest(
+        tolerance_kg=tolerance_kg,
+        auto_flag_dispute=auto_flag_dispute,
+        rate_per_kg_default=rate_per_kg_default,
+        carrier_data=carrier_rows,
+    )
+
+    try:
+        return vendor_bill_service.reconcile_vendor_bill(
+            db=db,
+            bill_id=bill_id,
+            payload=req,
+            tenant_id=tenant_id,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+
+@router.post("/upload-carrier-csv", response_model=VendorBillOut, status_code=status.HTTP_201_CREATED)
+async def upload_and_create_vendor_bill_from_csv(
+    file: UploadFile = File(...),
+    vendor_code: str = Form(...),
+    vendor_name: Optional[str] = Form(None),
+    bill_number: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    """
+    Upload a 3PL carrier billing CSV (DHL, FedEx, Atlantic, Shiprocket, etc.)
+    and create a persistent Vendor Bill with all constituent AWBs.
+    """
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No CSV file provided")
+
+    content_bytes = await file.read()
+    try:
+        csv_text = content_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        csv_text = content_bytes.decode("latin-1")
+
+    carrier_rows = vendor_bill_service.parse_carrier_invoice_csv(csv_text)
+    if not carrier_rows:
+        raise HTTPException(status_code=400, detail="Could not parse any shipment AWB rows from CSV")
+
+    v_code = vendor_code.upper().strip()
+    v_name = vendor_name or v_code
+    today = datetime.date.today()
+    bill_no = bill_number or f"{v_code}-CSV-{datetime.datetime.utcnow().strftime('%y%m%d%H%M')}"
+
+    subtotal = round(sum(float(r.get("amount") or 0.0) for r in carrier_rows), 2)
+    tax = round(subtotal * 0.18, 2)
+    total = round(subtotal + tax, 2)
+
+    bill = VendorBill(
+        tenant_id=tenant_id,
+        vendor_code=v_code,
+        vendor_name=v_name,
+        bill_number=bill_no,
+        bill_date=today,
+        due_date=today + datetime.timedelta(days=15),
+        currency="INR",
+        subtotal=subtotal,
+        tax_amount=tax,
+        other_charges=0.0,
+        total_amount=total,
+        paid_amount=0.0,
+        balance_amount=total,
+        payment_status="unpaid",
+        awb_count=len(carrier_rows),
+        awb_list=json.dumps(carrier_rows),
+        notes=f"Imported from carrier invoice CSV '{file.filename}' with {len(carrier_rows)} consignments.",
+        created_by_user_id=current_user.id,
+    )
+
+    db.add(bill)
+    db.commit()
+    db.refresh(bill)
+    return bill
+

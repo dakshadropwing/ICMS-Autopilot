@@ -28,6 +28,42 @@ export interface VendorBillAwbItem {
     amount?: number;
     service?: string | null;
 }
+export interface ReconciliationItem {
+    awb_number: string;
+    carrier_awb?: string | null;
+    booking_number?: string | null;
+    measured_weight: number;
+    billed_weight: number;
+    weight_delta: number;
+    discrepancy_detected: boolean;
+    measured_amount?: number | null;
+    billed_amount?: number | null;
+    rate_per_kg: number;
+    excess_cost: number;
+    reason?: string | null;
+}
+export interface VendorBillReconciliationRequest {
+    tolerance_kg?: number;
+    auto_flag_dispute?: boolean;
+    rate_per_kg_default?: number;
+    carrier_data?: Array<Record<string, any>> | null;
+}
+export interface VendorBillReconciliationResponse {
+    bill_id: number;
+    bill_number: string;
+    vendor_code: string;
+    total_items: number;
+    matched_items: number;
+    discrepancy_count: number;
+    total_measured_weight: number;
+    total_billed_weight: number;
+    total_weight_delta: number;
+    total_excess_cost: number;
+    tolerance_kg: number;
+    status: string;
+    discrepancies: ReconciliationItem[];
+    all_items: ReconciliationItem[];
+}
 export interface VendorBill {
     id: number;
     tenant_id: number;
@@ -197,5 +233,17 @@ export declare const vendorBillsApi: {
      * Get constituent AWBs for a vendor bill
      */
     getBillAwbs: (billId: number) => Promise<VendorBillAwbItem[]>;
+    /**
+     * Audit and reconcile vendor billed weights against warehouse scale weights
+     */
+    reconcile: (billId: number, payload: VendorBillReconciliationRequest) => Promise<VendorBillReconciliationResponse>;
+    /**
+     * Upload carrier CSV file and directly run weight/cost reconciliation
+     */
+    reconcileCsv: (billId: number, file: File, tolerance_kg?: number, auto_flag_dispute?: boolean, rate_per_kg_default?: number) => Promise<VendorBillReconciliationResponse>;
+    /**
+     * Upload carrier invoice CSV and generate a persistent Vendor Bill
+     */
+    uploadCarrierCsv: (file: File, vendor_code: string, vendor_name?: string, bill_number?: string) => Promise<VendorBill>;
 };
 //# sourceMappingURL=vendor-bills.d.ts.map

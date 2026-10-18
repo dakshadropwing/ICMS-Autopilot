@@ -312,6 +312,7 @@ function AddTrackingScanModal({
 
 function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
   const [open, setOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -324,6 +325,15 @@ function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
     if (open) document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
+
+  const toggleMenu = () => {
+    if (!open && menuRef.current) {
+      const rect = menuRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setOpenUpward(spaceBelow < 250);
+    }
+    setOpen(prev => !prev);
+  };
 
   const downloadFile = async (url: string, filename: string) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
@@ -384,7 +394,7 @@ function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
     <div className="relative inline-block text-left" ref={menuRef}>
       <button
         type="button"
-        onClick={() => setOpen(prev => !prev)}
+        onClick={toggleMenu}
         title="Print & Download Documents"
         className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors flex items-center gap-0.5 cursor-pointer"
       >
@@ -397,7 +407,10 @@ function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-60 z-50 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xl p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100">
+        <div className={cn(
+          "absolute right-0 w-60 z-50 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xl p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100",
+          openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+        )}>
           <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-default)] mb-1">
             Consignment Documents
           </div>
@@ -1360,12 +1373,12 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
+          <div className="overflow-x-auto relative">
+            <table className="w-full min-w-[1100px] text-left text-sm border-collapse">
               <thead>
                 <tr className="bg-[var(--bg-surface)] text-[var(--text-secondary)] border-b-2 border-[var(--border-default)] text-xs font-bold uppercase tracking-wider select-none">
-                  {/* Select Checkbox Column */}
-                  <th className="py-3 px-3 w-10 text-center">
+                  {/* Select Checkbox Column - Sticky Left */}
+                  <th className="py-3 px-3 w-12 min-w-12 text-center sticky left-0 z-20 bg-[var(--bg-surface)]">
                     <button
                       type="button"
                       onClick={handleToggleSelectAll}
@@ -1380,10 +1393,10 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                     </button>
                   </th>
 
-                  {/* AWB / Booking Number */}
+                  {/* AWB / Booking Number - Sticky Left */}
                   <th
                     onClick={() => handleSort('booking_number')}
-                    className="py-3 px-3 cursor-pointer hover:text-[var(--text-primary)]"
+                    className="py-3 px-3 cursor-pointer hover:text-[var(--text-primary)] sticky left-12 z-20 bg-[var(--bg-surface)] border-r border-[var(--border-default)] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] whitespace-nowrap min-w-[140px]"
                   >
                     <div className="flex items-center gap-1">
                       <span>AWB / Reference</span>
@@ -1487,17 +1500,17 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                   {/* Payment Status */}
                   <th className="py-3 px-3 whitespace-nowrap">Payment</th>
 
-                  {/* Actions */}
-                  <th className="py-3 px-3 text-right">Actions</th>
+                  {/* Actions - Sticky Right */}
+                  <th className="py-3 px-3 text-right sticky right-0 z-20 bg-[var(--bg-surface)] border-l border-[var(--border-default)] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)] whitespace-nowrap">Actions</th>
                 </tr>
 
                 {/* Per-Column Input Filters (Collapsible Header Row) */}
                 {showColFilterRow && (
                   <tr className="bg-[var(--bg-surface)]/70 border-b border-[var(--border-default)]">
-                    <th className="p-1.5 text-center">
+                    <th className="p-1.5 text-center sticky left-0 z-20 bg-[var(--bg-surface)] w-12 min-w-12">
                       <span className="text-[10px] text-[var(--text-muted)]">#</span>
                     </th>
-                    <th className="p-1.5">
+                    <th className="p-1.5 sticky left-12 z-20 bg-[var(--bg-surface)] border-r border-[var(--border-default)] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] min-w-[140px]">
                       <input
                         type="text"
                         placeholder="Filter AWB..."
@@ -1573,7 +1586,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                     <th className="p-1.5">
                       <span className="text-[10px] text-[var(--text-muted)]">—</span>
                     </th>
-                    <th className="p-1.5 text-center">
+                    <th className="p-1.5 text-center sticky right-0 z-20 bg-[var(--bg-surface)] border-l border-[var(--border-default)] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]">
                       <button
                         type="button"
                         onClick={() => setColFilters({ bookingNumber: '', customer: '', route: '', courier: '', weight: '', date: '', total: '', status: '' })}
@@ -1596,12 +1609,17 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                     <tr
                       key={s.id}
                       className={cn(
-                        'border-b border-[var(--border-default)] hover:bg-[var(--bg-hover)] transition-colors',
+                        'group border-b border-[var(--border-default)] hover:bg-[var(--bg-hover)] transition-colors',
                         isSelected && 'bg-[var(--brand-light)]/40 dark:bg-emerald-950/20'
                       )}
                     >
-                      {/* Checkbox */}
-                      <td className="py-2.5 px-3 text-center">
+                      {/* Checkbox - Sticky Left */}
+                      <td className={cn(
+                        "py-2.5 px-3 text-center sticky left-0 z-10 w-12 min-w-12 transition-colors",
+                        isSelected
+                          ? "bg-[var(--brand-light)] dark:bg-emerald-950/40"
+                          : "bg-[var(--bg-card)] group-hover:bg-[var(--bg-hover)]"
+                      )}>
                         <button
                           type="button"
                           onClick={() => handleToggleSelectOne(s.id)}
@@ -1615,8 +1633,13 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                         </button>
                       </td>
 
-                      {/* AWB Number with Quick Copy */}
-                      <td className="py-2.5 px-3 font-mono font-semibold">
+                      {/* AWB Number with Quick Copy - Sticky Left */}
+                      <td className={cn(
+                        "py-2.5 px-3 font-mono font-semibold sticky left-12 z-10 border-r border-[var(--border-default)] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] transition-colors whitespace-nowrap min-w-[140px]",
+                        isSelected
+                          ? "bg-[var(--brand-light)] dark:bg-emerald-950/40"
+                          : "bg-[var(--bg-card)] group-hover:bg-[var(--bg-hover)]"
+                      )}>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -1782,8 +1805,13 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                         )}
                       </td>
 
-                      {/* Actions */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      {/* Actions - Sticky Right */}
+                      <td className={cn(
+                        "py-2.5 px-3 text-right whitespace-nowrap sticky right-0 z-10 border-l border-[var(--border-default)] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)] transition-colors",
+                        isSelected
+                          ? "bg-[var(--brand-light)] dark:bg-emerald-950/40"
+                          : "bg-[var(--bg-card)] group-hover:bg-[var(--bg-hover)]"
+                      )}>
                         <div className="flex items-center justify-end gap-1">
                           {/* View Detail Dossier */}
                           <button

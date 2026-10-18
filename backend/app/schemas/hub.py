@@ -34,6 +34,7 @@ class HubOut(BaseModel):
     operating_hours: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    dispatch_mode: str = "automated"
     is_active: bool
     created_at: Optional[datetime.datetime] = None
     updated_at: Optional[datetime.datetime] = None
@@ -61,6 +62,7 @@ class HubCreate(BaseModel):
     operating_hours: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    dispatch_mode: Optional[str] = "automated"
 
 
 class HubUpdate(BaseModel):
@@ -76,7 +78,24 @@ class HubUpdate(BaseModel):
     operating_hours: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    dispatch_mode: Optional[str] = None
     is_active: Optional[bool] = None
+
+
+class HubRiderAssignIn(BaseModel):
+    shipment_id: Optional[int] = None
+    booking_number: Optional[str] = None
+    rider_id: Optional[int] = None
+    user_id: Optional[int] = None
+
+
+class HubAutoDispatchOut(BaseModel):
+    hub_id: int
+    hub_name: str
+    total_evaluated: int = 0
+    assigned_count: int = 0
+    pending_count: int = 0
+    assigned_shipments: List[ShipmentAdminOut] = []
 
 
 class HubStaffAssign(BaseModel):

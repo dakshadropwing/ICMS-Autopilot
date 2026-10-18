@@ -752,3 +752,25 @@ def _send_branded_notification(phone: str, message: str) -> None:
             logger.warning("SMS delivery failed: %s", exc)
 
     logger.info("STUB branded notification to %s: %s", phone, message)
+
+
+def send_rider_assigned_notification(
+    phone: Optional[str],
+    booking_number: str,
+    rider_name: str,
+    rider_phone: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Send pickup executive assignment alert via SMS and WhatsApp."""
+    if not phone:
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No phone"}
+
+    contact_str = f" ({rider_phone})" if rider_phone else ""
+    sms_text = f"UniEx: Pickup Executive {rider_name}{contact_str} has been assigned to booking {booking_number}."
+    message = (
+        f"🚚 *Pickup Executive Assigned*\n\n"
+        f"Booking: *{booking_number}*\n"
+        f"Rider: *{rider_name}*{contact_str}\n\n"
+        f"Your pickup executive will arrive shortly. Track: https://uniex.in/track/{booking_number}"
+    )
+    return send_multichannel_notification(phone, message, sms_text)
+

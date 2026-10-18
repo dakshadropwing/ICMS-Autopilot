@@ -74,7 +74,14 @@ def get_current_user(
     if user_id is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
 
-    from app.core.cache import user_cache
+    from app.core.cache import user_cache, token_blacklist_cache
+    jti = payload.get("jti")
+    if jti and token_blacklist_cache.get(f"revoked_jti:{jti}"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     cache_key = f"user:{user_id}"
     cached_user = user_cache.get(cache_key)
     if cached_user is not None:

@@ -21,7 +21,9 @@ export declare const authApi: {
         otpauth_uri: string;
         issuer: string;
     }>;
-    mfaEnable: (totp_code: string) => Promise<void>;
+    mfaEnable: (totp_code: string) => Promise<{
+        backup_codes: string[];
+    }>;
     mfaDisable: (totp_code: string) => Promise<void>;
     mfaCompleteLogin: (mfa_token: string, totp_code: string, backup_code?: string) => Promise<TokenResponse>;
     mfaBackupCodesStatus: () => Promise<{
