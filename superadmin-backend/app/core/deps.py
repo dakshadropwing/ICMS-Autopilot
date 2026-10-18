@@ -4,12 +4,16 @@ This service has NO User table and makes NO database/network call to verify
 identity on ordinary requests -- it decodes the monolith-issued JWT
 (signature only) and trusts the `role`/`sub` claims embedded in it.
 """
-from fastapi import Depends, HTTPException, Request, status
+import hmac
+from typing import Optional
+
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core import request_context
 from app.core import auth_cookies, tenant_rate_limit
+from app.core.config import settings
 from app.core.security import decode_access_token
 from app.database import SessionLocal
 
@@ -138,4 +142,32 @@ def get_current_superadmin_claims(
     return payload
 
 
-__all__ = ["get_db", "get_current_claims", "get_current_superadmin_claims", "Session"]
+def verify_lead_webhook_secret(
+    x_lead_secret: Optional[str] = Header(default=None, alias="X-Lead-Secret"),
+) -> None:
+    """Authenticate the ShippySoft website's enquiry webhook.
+
+    Accepts the raw shared secret or "Bearer <secret>" (both forms appear in the integration
+    spec). Fails closed: with no secret configured, every request is refused. The same message
+    is returned in both cases so the response does not reveal configuration.
+    """
+    expected = settings.LEAD_WEBHOOK_SECRET
+    presented = (x_lead_secret or "").strip()
+    if presented.lower().startswith("bearer "):
+        presented = presented[7:].strip()
+    valid = bool(expected) and bool(presented) and hmac.compare_digest(presented.encode(), expected.encode())
+    if not valid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid lead webhook secret",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+__all__ = [
+    "get_db",
+    "get_current_claims",
+    "get_current_superadmin_claims",
+    "verify_lead_webhook_secret",
+    "Session",
+]

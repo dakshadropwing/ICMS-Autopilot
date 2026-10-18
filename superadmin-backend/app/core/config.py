@@ -194,6 +194,12 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_SECRET: str = ""
     RAZORPAY_WEBHOOK_SECRET: str = ""
 
+    # --- Marketing enquiries from the ShippySoft website ---
+    # Shared secret the website sends as X-Lead-Secret. Empty = the intake refuses every request.
+    LEAD_WEBHOOK_SECRET: str = ""
+    # Optional Slack incoming-webhook URL for new-enquiry alerts. Empty = no alert is sent.
+    LEADS_SLACK_WEBHOOK_URL: str = ""
+
     # --- Outbound webhooks (tenant lifecycle events) ---
     WEBHOOK_SIGNING_SECRET: str = ""
     # Webhook targets must be public https:// endpoints; these switches exist for local development and tests only.
