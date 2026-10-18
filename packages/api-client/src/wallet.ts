@@ -31,6 +31,7 @@ export const walletApi = {
     razorpay_order_id: string;
     razorpay_payment_id: string;
     razorpay_signature: string;
+    amount?: number;
   }) =>
     request<WalletSummary>('/api/wallet/topup/verify', {
       method: 'POST',

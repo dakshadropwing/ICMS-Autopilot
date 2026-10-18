@@ -8,6 +8,7 @@ interface LogoProps {
   priority?: boolean;
 }
 
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useTenantConfig } from "@/contexts/TenantConfigContext";
 
@@ -19,16 +20,25 @@ const HEIGHTS = { sm: 32, md: 40, lg: 52 } as const;
 
 export default function Logo({ variant = 'dark', size = 'md', priority = false }: LogoProps) {
   const { config } = useTenantConfig();
+  const [mounted, setMounted] = useState(false);
 
-  const displayName = config?.branding?.white_label_portal_name || config?.company_name || 'Uniex Courier';
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const defaultName = 'UniEx';
+  const displayName = mounted
+    ? (config?.branding?.white_label_portal_name || config?.company_name || defaultName)
+    : defaultName;
 
   // A tenant that has uploaded their own white-label logo always wins.
-  if (config?.branding?.logo_url) {
+  if (mounted && config?.branding?.logo_url) {
     return (
       <img
         src={config.branding.logo_url}
         alt={displayName}
         style={{ height: HEIGHTS[size], objectFit: 'contain' }}
+        suppressHydrationWarning
       />
     );
   }
@@ -44,6 +54,7 @@ export default function Logo({ variant = 'dark', size = 'md', priority = false }
       height={h}
       priority={priority}
       style={{ width: 'auto', height: 'auto', maxHeight: `${h}px`, objectFit: 'contain', display: 'block' }}
+      suppressHydrationWarning
     />
   );
 

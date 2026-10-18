@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
-import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
+import { paymentsApi, shipmentsApi, walletApi, ShipmentOut } from '@/lib/api';
+import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock, Wallet, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 import { fadeUp } from '@/lib/motion';
 
 declare global {
@@ -33,6 +34,9 @@ export default function PaymentPage() {
   // already navigated away from this page.
   const mountedRef = useRef(true);
 
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [payingWallet, setPayingWallet] = useState(false);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
@@ -43,6 +47,10 @@ export default function PaymentPage() {
       .then((s) => { if (mountedRef.current) setShipment(s); })
       .catch(() => { if (mountedRef.current) setErrorMsg('Could not load shipment.'); })
       .finally(() => { if (mountedRef.current) setLoading(false); });
+
+    walletApi.getBalance()
+      .then((w) => { if (mountedRef.current) setWalletBalance(w.balance); })
+      .catch(() => {});
   }, [shipmentId]);
 
   const loadRazorpayScript = (): Promise<boolean> => {
@@ -54,6 +62,27 @@ export default function PaymentPage() {
       script.onerror = () => resolve(false);
       document.head.appendChild(script);
     });
+  };
+
+  const handlePayWallet = async () => {
+    if (!shipment || payingWallet) return;
+    setPayingWallet(true);
+    setErrorMsg('');
+    try {
+      const res = await walletApi.payWithWallet(Number(shipmentId), shipment.total_price || 0);
+      if (!mountedRef.current) return;
+      if (res.success || res.payment_status === 'paid') {
+        setStatus('success');
+        setTimeout(() => router.push(`/confirmation?booking=${shipment.booking_number}&shipment_id=${shipmentId}`), 1500);
+      } else {
+        setErrorMsg('Wallet payment could not be processed. Please try another method.');
+      }
+    } catch (err: any) {
+      if (!mountedRef.current) return;
+      setErrorMsg(err?.message || 'Wallet deduction failed. Please try online payment.');
+    } finally {
+      if (mountedRef.current) setPayingWallet(false);
+    }
   };
 
   const handlePay = async () => {
@@ -308,16 +337,57 @@ export default function PaymentPage() {
               </>
             )}
 
+            {/* Pay with Wallet Option if Balance Available */}
+            {walletBalance !== null && walletBalance > 0 && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-5">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                    <Wallet size={15} className="text-emerald-700" />
+                    <span>UniEx Wallet Credits</span>
+                  </div>
+                  <span className="text-xs font-mono font-bold text-emerald-800">
+                    ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-700 mb-3">
+                  {walletBalance >= (shipment?.total_price || 0)
+                    ? 'You have sufficient wallet credits to pay for this shipment instantly.'
+                    : `Your balance is ₹${walletBalance.toFixed(2)}. You can top up in your wallet.`}
+                </p>
+                {walletBalance >= (shipment?.total_price || 0) ? (
+                  <button
+                    onClick={handlePayWallet}
+                    disabled={payingWallet || paying}
+                    className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-xl text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                  >
+                    {payingWallet ? (
+                      <><Loader2 className="w-4 h-4 animate-spin" /> Debiting Wallet...</>
+                    ) : (
+                      <><Wallet className="w-4 h-4" /> Pay ₹{(shipment?.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} from Wallet</>
+                    )}
+                  </button>
+                ) : (
+                  <Link
+                    href="/wallet"
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950 underline"
+                  >
+                    + Top Up Wallet in New Tab
+                  </Link>
+                )}
+              </div>
+            )}
+
             {/* Pay button */}
             <button
               onClick={handlePay}
-              disabled={paying || !shipment}
+              disabled={paying || payingWallet || !shipment}
               className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-medium py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-emerald-900/30 cursor-pointer"
             >
               {paying ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>
               ) : (
-                <><Lock className="w-5 h-5" /> Pay ₹{((shipment?.total_price || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</>
+                <><Lock className="w-5 h-5" /> Pay ₹{((shipment?.total_price || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })} via Razorpay</>
               )}
             </button>
 
@@ -327,12 +397,32 @@ export default function PaymentPage() {
               <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> PCI-DSS Compliant</span>
               <span>Razorpay Secured</span>
             </div>
+
+            {/* Change Payment Method & Fallbacks (QA Bug #9) */}
+            <div className="mt-6 pt-5 border-t border-slate-100 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium">Need another payment option?</span>
+                <Link href="/dashboard" className="text-emerald-700 font-semibold hover:underline">
+                  Change Payment Method
+                </Link>
+              </div>
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <Link href="/dashboard" className="hover:text-slate-600 transition flex items-center gap-1">
+                  <ArrowLeft size={13} /> Back to Dashboard
+                </Link>
+                <Link href="/support" className="hover:text-slate-600 transition">
+                  Contact Support
+                </Link>
+              </div>
+            </div>
           </div>
         </motion.div>
 
         {/* Back link */}
         <p className="text-center mt-4 text-slate-300 text-sm font-normal">
-          <a href="/dashboard" className="hover:text-white transition">← Back to Dashboard</a>
+          <Link href="/dashboard" className="hover:text-white transition flex items-center justify-center gap-1">
+            <ArrowLeft size={14} /> Back to Dashboard
+          </Link>
         </p>
       </div>
     </div>

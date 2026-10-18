@@ -19,7 +19,7 @@ import {
   Trash2, Upload, FileText, CheckCircle, AlertTriangle,
   Building, Home, Briefcase, FileUp, Loader2, Globe,
   Download, Receipt, FileSpreadsheet, Filter, ExternalLink, Headphones, User,
-  CreditCard,
+  CreditCard, Wallet,
 } from 'lucide-react';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import SavedAddressModal from '@/components/SavedAddressModal';
@@ -2020,6 +2020,13 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href="/wallet"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-800 font-medium text-xs sm:text-sm hover:bg-emerald-100/80 hover:border-emerald-300 shadow-2xs transition-all"
+              >
+                <Wallet size={15} className="text-emerald-700" />
+                <span>My Wallet</span>
+              </Link>
               <Link
                 href="/profile"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-700 font-medium text-xs sm:text-sm hover:bg-gray-50 hover:border-gray-300 shadow-2xs transition-all"
