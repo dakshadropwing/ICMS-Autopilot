@@ -73,6 +73,7 @@ def test_awb_label_endpoint_streaming(client: TestClient, db: Session):
         receiver_name="Consignee Co",
         receiver_country="USA",
         actual_weight=1.5,
+        payment_status="paid",
         awb_number=f"UNX-LBL-{int(time.time())}",
     )
     db.add(shipment)
