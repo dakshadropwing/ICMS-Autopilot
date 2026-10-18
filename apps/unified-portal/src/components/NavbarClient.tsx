@@ -14,7 +14,6 @@ import {
   Phone,
   Search,
   User as UserIcon,
-  Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -315,14 +314,6 @@ export default function NavbarClient() {
                             <span>My Dashboard</span>
                           </Link>
                           <Link
-                            href="/wallet"
-                            onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
-                          >
-                            <Wallet size={14} className="text-emerald-700" />
-                            <span>Wallet &amp; Credits</span>
-                          </Link>
-                          <Link
                             href="/track"
                             onClick={() => setUserDropdownOpen(false)}
                             className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
@@ -434,38 +425,21 @@ export default function NavbarClient() {
                     );
                   })}
                   {isLoggedIn && (
-                    <>
-                      <Link
-                        href="/dashboard"
-                        onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 text-xs font-semibold transition-all ${
-                          isActive('/dashboard')
-                            ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
-                            : 'text-ink-soft hover:bg-gray-50 hover:text-ink'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <LayoutDashboard size={14} />
-                          Dashboard
-                        </span>
-                        {isActive('/dashboard') && <ChevronRight size={14} className="text-brand" />}
-                      </Link>
-                      <Link
-                        href="/wallet"
-                        onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 text-xs font-semibold transition-all ${
-                          isActive('/wallet')
-                            ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
-                            : 'text-ink-soft hover:bg-gray-50 hover:text-ink'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <Wallet size={14} className="text-emerald-700" />
-                          Wallet &amp; Credits
-                        </span>
-                        {isActive('/wallet') && <ChevronRight size={14} className="text-brand" />}
-                      </Link>
-                    </>
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 text-xs font-semibold transition-all ${
+                        isActive('/dashboard')
+                          ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
+                          : 'text-ink-soft hover:bg-gray-50 hover:text-ink'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <LayoutDashboard size={14} />
+                        Dashboard
+                      </span>
+                      {isActive('/dashboard') && <ChevronRight size={14} className="text-brand" />}
+                    </Link>
                   )}
                 </div>
 

@@ -33,13 +33,13 @@ export default function WhatsAppButton({ message }: { message?: string }) {
       href={`https://wa.me/${phone}?text=${encodedMsg}`}
       target="_blank"
       rel="noopener noreferrer"
-      // On mobile: bottom-left so it doesn't overlap the primary CTA buttons
-      // On desktop: bottom-right (conventional position)
-      className="fixed bottom-6 left-4 sm:left-auto sm:right-6 z-50 w-14 h-14 bg-[#25D366] hover:bg-[#1ebe58] rounded-none shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-110 hover:shadow-xl"
+      // On mobile: bottom-20 left-4 so it doesn't overlap bottom action bars or form buttons
+      // On desktop: bottom-6 right-6
+      className="fixed bottom-20 sm:bottom-6 left-4 sm:left-auto sm:right-6 z-40 w-13 h-13 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebe58] rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105 hover:shadow-xl active:scale-95"
       title="Chat on WhatsApp"
       aria-label="Chat on WhatsApp"
     >
-      <WhatsAppIcon size={28} className="text-white" />
+      <WhatsAppIcon size={26} className="text-white sm:w-7 sm:h-7" />
     </a>
   );
 }

@@ -522,12 +522,12 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const [itemType, setItemType] = useState('Document & Parcels');
   const [categories, setCategories] = useState<{code: string, label: string}[]>([]);
   useEffect(() => {
-    fetch('/api/package-categories?active_only=true')
-      .then(res => res.json())
+    fetch(`${API_URL}/api/package-categories?active_only=true`)
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
         if (Array.isArray(data)) setCategories(data);
       })
-      .catch(console.error);
+      .catch(() => {});
   }, []);
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
@@ -800,36 +800,37 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </label>
                 <form
                   onSubmit={handleTrack}
-                  className="flex items-center rounded-2xl p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/14"
+                  className="flex items-center rounded-2xl p-1.5 sm:p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/14"
                   style={{ boxShadow: '0 4px 24px -4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15)' }}
                 >
-                  <Search className="text-emerald-300 ml-3 mr-2 shrink-0" size={22} aria-hidden="true" />
+                  <Search className="text-emerald-300 ml-2 sm:ml-3 mr-1 sm:mr-2 shrink-0" size={18} aria-hidden="true" />
                   <input
                     id="hero-track"
                     type="text"
                     value={trackQuery}
                     onChange={e => { setTrackQuery(e.target.value); setTrackResult(null); setTrackError(''); }}
                     onBlur={() => { if (trackQuery.trim()) setTrackError(validateTrackingNumber(trackQuery) ?? ''); }}
-                    placeholder="Enter tracking or AWB number"
+                    placeholder="AWB or Tracking #"
                     aria-invalid={!!trackError}
                     aria-describedby={trackError ? 'hero-track-error' : undefined}
                     autoComplete="off"
                     spellCheck={false}
                     maxLength={40}
-                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-base w-full focus:outline-none px-2 py-1.5"
+                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-sm sm:text-base w-full min-w-0 focus:outline-none px-1 sm:px-2 py-1.5"
                     required
                   />
                   <button
                     type="submit"
                     disabled={trackLoading}
-                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-5 sm:px-6 min-h-11 rounded-xl font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center gap-2 shrink-0 cursor-pointer shadow-md"
+                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-3.5 sm:px-6 min-h-11 rounded-xl font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-md text-xs sm:text-sm"
                   >
                     {trackLoading ? (
                       <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                     ) : (
                       <Search size={15} className="hidden sm:inline text-emerald-100" aria-hidden="true" />
                     )}
-                    <span>Track Shipment</span>
+                    <span className="hidden sm:inline">Track Shipment</span>
+                    <span className="sm:hidden inline">Track</span>
                   </button>
                 </form>
 
@@ -996,7 +997,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <div className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
+              <div className="glass-strong rounded-2xl p-4 sm:p-8 text-ink relative">
                 
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-6 pb-3 border-b border-hairline">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1352,15 +1353,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           </p>
                         </div>
 
-                        <div className="text-right sm:text-right shrink-0">
-                          <div className="text-3xl sm:text-4xl font-extrabold text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
+                        <div className="w-full sm:w-auto text-left sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-hairline/60">
+                          <div className="text-2xl sm:text-4xl font-extrabold text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
                           <p className="text-xs text-gray-500 font-semibold mt-0.5">All-Inclusive with 18% GST</p>
                         </div>
 
                       </div>
 
-                      <div className="mt-4 pt-4 border-t border-hairline flex items-center justify-between flex-wrap gap-2">
-                        <div className="flex items-center gap-3 text-xs sm:text-sm text-ink-soft font-semibold">
+                      <div className="mt-4 pt-4 border-t border-hairline flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs sm:text-sm text-ink-soft font-semibold">
                           <span>✓ Free Doorstep Pickup</span>
                           <span>✓ Vacuum Packaging</span>
                           <span>✓ Live WhatsApp Track</span>
@@ -1368,7 +1369,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                         <Link
                           href={`/book?service_tier=${encodeURIComponent(opt.service_tier || '')}&courier=${encodeURIComponent(displayTitle)}&service=${encodeURIComponent(displayTitle)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&itemType=${encodeURIComponent(itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
-                          className="bg-brand hover:bg-brand-dark text-white text-xs sm:text-sm font-bold px-6 py-3 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="w-full sm:w-auto justify-center bg-brand hover:bg-brand-dark text-white text-xs sm:text-sm font-bold px-6 py-3 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap min-h-11"
                         >
                           Book {displayTitle} <ArrowRight size={16} className="shrink-0" />
                         </Link>

@@ -19,7 +19,7 @@ import {
   Trash2, Upload, FileText, CheckCircle, AlertTriangle,
   Building, Home, Briefcase, FileUp, Loader2, Globe,
   Download, Receipt, FileSpreadsheet, Filter, ExternalLink, Headphones, User,
-  CreditCard, Wallet,
+  CreditCard,
 } from 'lucide-react';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import SavedAddressModal from '@/components/SavedAddressModal';
@@ -2021,13 +2021,6 @@ export default function DashboardPage() {
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Link
-                href="/wallet"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-800 font-medium text-xs sm:text-sm hover:bg-emerald-100/80 hover:border-emerald-300 shadow-2xs transition-all"
-              >
-                <Wallet size={15} className="text-emerald-700" />
-                <span>My Wallet</span>
-              </Link>
-              <Link
                 href="/profile"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-700 font-medium text-xs sm:text-sm hover:bg-gray-50 hover:border-gray-300 shadow-2xs transition-all"
               >
@@ -2088,7 +2081,61 @@ export default function DashboardPage() {
         {activeTab === 'addresses' && <AddressesSection />}
 
         {activeTab === 'shipments' && (
-          <div className="space-y-10">
+          <div className="space-y-8">
+            {/* HIGH-LEVEL METRICS OVERVIEW */}
+            <motion.section
+              variants={fastStagger}
+              initial="hidden"
+              animate="show"
+              className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+            >
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-ink-muted uppercase tracking-wider">Total Shipments</span>
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-brand flex items-center justify-center">
+                    <Package size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-ink">{shipments.length}</div>
+                <p className="text-[11px] text-ink-soft mt-1">All historical bookings</p>
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">Active In-Flight</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                    <Clock size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-900">{activeShipments.length}</div>
+                <p className="text-[11px] text-amber-700/80 mt-1">Live tracking active</p>
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">Delivered Safely</span>
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                    <CheckCircle2 size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-blue-950">{deliveredShipments.length}</div>
+                <p className="text-[11px] text-blue-700/80 mt-1">100% SLA completion</p>
+              </div>
+
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Total Spend</span>
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-brand flex items-center justify-center">
+                    <CreditCard size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-brand">
+                  ₹{shipments.reduce((sum, s) => sum + (Number(s.total_price) || 0), 0).toLocaleString('en-IN')}
+                </div>
+                <p className="text-[11px] text-emerald-700/80 mt-1">Verified freight payments</p>
+              </div>
+            </motion.section>
+
             {/* PRIMARY ACTIONS */}
             <motion.section
               variants={fastStagger}

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
@@ -6,6 +6,12 @@ import ScrollToTop from "@/components/ScrollToTop";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -73,7 +79,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#1F7A3D" />
       </head>
       <body
-        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-medium text-[16.5px]"
+        className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-normal text-base min-h-screen"
         style={{ fontFamily: "var(--font-outfit), 'Inter', system-ui, sans-serif" }}
       >
         <ThemeProvider>

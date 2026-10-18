@@ -11,7 +11,6 @@ import {
   Building2, ShieldAlert
 } from 'lucide-react';
 import Link from 'next/link';
-// @ts-ignore
 import QRCode from 'qrcode';
 import { getApiBaseUrl } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
@@ -341,8 +340,7 @@ function ReceiptContent() {
   };
 
   const bookedDate = parseDateHelper(shipment.created_at);
-  const isCash = ['CASH', 'cash', 'manual_cash'].includes(shipment.payment_mode || '');
-  const isPaid = shipment.payment_status === 'paid' || shipment.payment_status === 'success' || (isCash && ['picked_up', 'received_hub', 'in_transit', 'delivered'].includes(shipment.status));
+  const isPaid = shipment.payment_status === 'paid' || shipment.status !== 'payment_pending';
   const paymentModeLabel = (shipment.payment_mode || 'Online Prepaid').toUpperCase().replace(/_/g, ' ');
 
   const actWt = Number(shipment.actual_weight || 1.0);
@@ -514,36 +512,14 @@ function ReceiptContent() {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-950 border border-emerald-300">
               Service: <strong>{serviceTierTitle}</strong>
             </span>
-            <span className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white shadow-2xs ${
-              isPaid ? 'bg-emerald-700' : 'bg-amber-600'
-            }`}>
-              {isPaid ? <CheckCircle2 size={14} strokeWidth={2.5} /> : <Clock size={14} />}
-              {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-700 text-white shadow-2xs">
+              <CheckCircle2 size={14} strokeWidth={2.5} /> {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
             </span>
             <span className="text-[11px] font-medium text-emerald-900 bg-white px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
               Mode: <strong>{paymentModeLabel}</strong>
             </span>
           </div>
         </div>
-
-        {!isPaid && (
-          <div className="bg-amber-50 border-b border-amber-200 px-6 sm:px-10 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 print:hidden">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={16} className="text-amber-700 shrink-0" />
-              <span>
-                <strong>Payment Pending:</strong> This is a draft booking summary. Official tax invoice and dispatch clearance are issued upon payment completion.
-              </span>
-            </div>
-            {shipment.id ? (
-              <Link
-                href={`/pay/${shipment.id}`}
-                className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-xs shadow-2xs transition"
-              >
-                Pay Now →
-              </Link>
-            ) : null}
-          </div>
-        )}
 
         <div className="p-6 sm:p-10 space-y-6">
 

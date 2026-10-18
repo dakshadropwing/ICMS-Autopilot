@@ -628,6 +628,41 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
               </SectionCard>
             </div>
 
+            {/* ── Proof of Pickup (if recorded by field executive) ── */}
+            {((shipment as any).pickup_proof_url || (shipment as any).proof_of_pickup || (shipment as any).signature_url) && (
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 sm:p-6">
+                <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 size={17} className="text-brand" />
+                    <h3 className="text-sm font-bold text-ink">Proof of Doorstep Pickup</h3>
+                  </div>
+                  <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                    Verified Consignment Handover
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  {((shipment as any).pickup_proof_url || (shipment as any).proof_of_pickup) && (
+                    <div className="relative w-full sm:w-52 h-40 rounded-xl overflow-hidden border border-gray-200 bg-gray-50 shrink-0">
+                      <img
+                        src={(shipment as any).pickup_proof_url || (shipment as any).proof_of_pickup}
+                        alt="Proof of pickup"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="text-xs text-ink-soft space-y-1.5">
+                    <p className="font-semibold text-ink text-sm">Package Custody Transferred to UniEx</p>
+                    <p className="leading-relaxed">
+                      Handed over from sender location, weight and parcel security verified, and dispatched to international airport logistics hub.
+                    </p>
+                    {(shipment as any).pickup_date && (
+                      <p className="text-ink-muted">Pickup Date: <strong className="text-ink">{fmtDate((shipment as any).pickup_date)}</strong></p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* ── Tracking timeline ── */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
               <h3 className="text-xs font-medium text-ink-muted uppercase tracking-widest mb-5">
