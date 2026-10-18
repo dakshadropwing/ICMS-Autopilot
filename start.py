@@ -275,12 +275,11 @@ def main():
         run_migrations_and_seeds(seed_demo=args.seed_demo)
 
     services = []
-    readiness_endpoints = []
+    backend_endpoints = []
 
     try:
         print("[4/4] Starting Services...")
 
-        # 1. Core Backend (Port 8000)
         if not args.frontend_only:
             print("  -> Starting FastAPI Core Backend (Port 8000)...")
             backend_proc = subprocess.Popen(
@@ -289,7 +288,7 @@ def main():
                 shell=False
             )
             services.append(("Core Backend API (Port 8000)", backend_proc))
-            readiness_endpoints.append(("Core Backend API", "http://127.0.0.1:8000/docs"))
+            backend_endpoints.append(("Core Backend API", "http://127.0.0.1:8000/docs"))
 
         # 2. Superadmin Backend (Port 8100)
         if not args.frontend_only:
@@ -300,24 +299,31 @@ def main():
                 shell=False
             )
             services.append(("Superadmin Backend API (Port 8100)", superadmin_proc))
-            readiness_endpoints.append(("Superadmin Backend API", "http://127.0.0.1:8100/docs"))
+            backend_endpoints.append(("Superadmin Backend API", "http://127.0.0.1:8100/"))
+
+        # Confirm backend readiness before starting frontend portals to avoid cold-start ECONNREFUSED
+        if backend_endpoints:
+            print("\n>> Waiting for Backend APIs to be live...")
+            wait_for_readiness(backend_endpoints, max_seconds=15)
 
         # 3. Frontend Portals (Ports 3000, 3001, 3002)
         if not args.backend_only:
             pnpm_bin = resolve_pnpm()
-            print(f"  -> Starting Frontend Portals via Turborepo ({pnpm_bin} dev)...")
+            print(f"\n  -> Starting Frontend Portals via Turborepo ({pnpm_bin} dev)...")
             frontend_proc = subprocess.Popen(
                 [pnpm_bin, "dev"],
                 cwd=ROOT_DIR,
                 shell=True if os.name == "nt" else False
             )
             services.append(("Frontend Portals (Turborepo)", frontend_proc))
-            readiness_endpoints.append(("Customer Portal", "http://127.0.0.1:3000"))
-            readiness_endpoints.append(("Admin Portal", "http://127.0.0.1:3001"))
-            readiness_endpoints.append(("Super Admin Portal", "http://127.0.0.1:3002"))
+            frontend_endpoints = [
+                ("Customer Portal", "http://127.0.0.1:3000"),
+                ("Admin Portal", "http://127.0.0.1:3001"),
+                ("Super Admin Portal", "http://127.0.0.1:3002"),
+            ]
+            print(">> Checking Frontend Portals readiness...")
+            wait_for_readiness(frontend_endpoints, max_seconds=20)
 
-        print("\n>> All services initiated. Checking readiness...")
-        wait_for_readiness(readiness_endpoints, max_seconds=12)
 
         print("\n" + "=" * 82)
         print("  UNIEX ICMS IS LIVE AND READY!")

@@ -513,13 +513,16 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
         <style>{`
           .portal-content { padding: 28px 32px; }
+          @media (max-width: 1366px) {
+            .portal-content { padding: 22px 24px; }
+          }
           @media (max-width: 1023px) {
             .desktop-sidebar { display: none !important; }
             .mobile-header { display: flex !important; }
-            .portal-content { padding: 20px 20px; }
+            .portal-content { padding: 18px 18px; }
           }
           @media (max-width: 640px) {
-            .portal-content { padding: 16px 14px; }
+            .portal-content { padding: 14px 12px; }
           }
         `}</style>
       </div>

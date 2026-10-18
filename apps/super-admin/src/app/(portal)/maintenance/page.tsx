@@ -81,19 +81,19 @@ function MaintenanceModeToggle() {
     <div
       className="panel p-5 space-y-4"
       style={{
-        borderLeft: enabled ? '4px solid #ef4444' : '4px solid #10b981',
-        background: enabled ? 'rgba(239, 68, 68, 0.04)' : undefined,
+        borderLeft: enabled ? '4px solid var(--error-text)' : '4px solid var(--success-text)',
+        background: enabled ? 'var(--error-bg)' : undefined,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 260, flex: 1 }}>
           {enabled ? (
-            <AlertTriangle size={22} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
+            <AlertTriangle size={22} style={{ color: 'var(--error-text)', flexShrink: 0, marginTop: 2 }} />
           ) : (
-            <Power size={22} style={{ color: '#10b981', flexShrink: 0, marginTop: 2 }} />
+            <Power size={22} style={{ color: 'var(--success-text)', flexShrink: 0, marginTop: 2 }} />
           )}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>
                 Global Platform Maintenance Mode
               </h3>
@@ -114,7 +114,7 @@ function MaintenanceModeToggle() {
           </div>
         </div>
 
-        <div>
+        <div style={{ flexShrink: 0 }}>
           {!showConfirm ? (
             <button
               onClick={() => setShowConfirm(true)}

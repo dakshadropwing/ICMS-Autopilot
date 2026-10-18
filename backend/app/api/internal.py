@@ -206,7 +206,9 @@ def internal_sync_tenant_features(tenant_id: int, body: FeatureBatchSyncIn, db: 
     from app.models.tenant import Tenant, TenantFeature
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
-        raise HTTPException(status_code=404, detail="Tenant not found in core database")
+        tenant = Tenant(id=tenant_id, company_name=f"Tenant {tenant_id}", slug=f"tenant-{tenant_id}")
+        db.add(tenant)
+        db.flush()
 
     for f in body.features:
         tf = db.query(TenantFeature).filter(

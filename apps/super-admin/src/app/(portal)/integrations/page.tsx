@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Network, Edit2, CheckCircle2, XCircle, Key, RefreshCw, Activity, X, Loader2 } from 'lucide-react';
+import { Network, Edit2, CheckCircle2, XCircle, Key, RefreshCw, Activity, X, Loader2, Eye, EyeOff, Copy, Check } from 'lucide-react';
 import { superadminApi, GlobalIntegrationItem } from '@/lib/api';
 import { PageHeader, EmptyState, ErrorState, SkeletonCard } from '@/components/ui';
 
@@ -13,6 +13,12 @@ export default function IntegrationsPage() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string; latency_ms: number } | null>(null);
+  const [revealApiKey, setRevealApiKey] = useState(false);
+  const [revealApiSecret, setRevealApiSecret] = useState(false);
+  const [revealWebhook, setRevealWebhook] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [form, setForm] = useState({
     name: '', is_enabled: true, environment: 'sandbox',
     api_key: '', api_secret: '', account_number: '', meter_number: '',
@@ -150,14 +156,14 @@ export default function IntegrationsPage() {
 
       {/* Config Modal */}
       {selectedInt && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-xl shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+        <div className="modal-overlay">
+          <div className="modal-panel p-6 max-w-xl shadow-xl">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 20 }}>
               <div>
-                <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>Configure {selectedInt.name}</h2>
-                <p style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{selectedInt.provider_code.toUpperCase()}</p>
+                <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>Configure {selectedInt.name}</h2>
+                <p style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{selectedInt.provider_code.toUpperCase()} · B2B Credential Vault</p>
               </div>
-              <button onClick={() => setSelectedInt(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => setSelectedInt(null)} className="btn btn-ghost btn-sm p-1.5"><X size={15} /></button>
             </div>
             <form onSubmit={handleSave} className="space-y-4">
               <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -171,19 +177,98 @@ export default function IntegrationsPage() {
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Environment</label>
                   <select className={inp} value={form.environment} onChange={e => setForm(p => ({ ...p, environment: e.target.value }))}>
-                    <option value="sandbox">Sandbox / Test</option>
+                    <option value="sandbox">Sandbox / Staging</option>
                     <option value="production">Production (Live)</option>
                   </select>
                 </div>
               </div>
+
+              {/* API Key with Reveal & Copy */}
               <div>
-                <label className={lbl} style={{ color: 'var(--text-2)' }}>API Key / Client ID</label>
-                <input className={inp} type="password" maxLength={256} placeholder="Enter API Key" value={form.api_key} onChange={e => setForm(p => ({ ...p, api_key: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label className={lbl} style={{ color: 'var(--text-2)', marginBottom: 0 }}>API Key / Client ID</label>
+                  <span style={{ fontSize: 10, color: 'var(--text-4)' }}>Strictly encrypted in vault</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    className={inp}
+                    type={revealApiKey ? 'text' : 'password'}
+                    maxLength={256}
+                    placeholder="Enter API Key / Client ID"
+                    value={form.api_key}
+                    onChange={e => setForm(p => ({ ...p, api_key: e.target.value }))}
+                    style={{ fontFamily: 'monospace', flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRevealApiKey(!revealApiKey)}
+                    className="btn btn-secondary btn-sm"
+                    title={revealApiKey ? 'Hide Secret' : 'Reveal Secret'}
+                    style={{ padding: '0 10px' }}
+                  >
+                    {revealApiKey ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (form.api_key) {
+                        navigator.clipboard.writeText(form.api_key);
+                        setCopiedKey(true);
+                        setTimeout(() => setCopiedKey(false), 2000);
+                      }
+                    }}
+                    className="btn btn-secondary btn-sm"
+                    title="Copy API Key"
+                    style={{ padding: '0 10px' }}
+                  >
+                    {copiedKey ? <Check size={13} style={{ color: 'var(--success-text)' }} /> : <Copy size={13} />}
+                  </button>
+                </div>
               </div>
+
+              {/* API Secret with Reveal & Copy */}
               <div>
-                <label className={lbl} style={{ color: 'var(--text-2)' }}>API Secret / Password</label>
-                <input className={inp} type="password" maxLength={256} placeholder="Enter API Secret" value={form.api_secret} onChange={e => setForm(p => ({ ...p, api_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label className={lbl} style={{ color: 'var(--text-2)', marginBottom: 0 }}>API Secret / Private Password</label>
+                  <span style={{ fontSize: 10, color: 'var(--text-4)' }}>Carrier HMAC auth token</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    className={inp}
+                    type={revealApiSecret ? 'text' : 'password'}
+                    maxLength={256}
+                    placeholder="Enter API Secret / Password"
+                    value={form.api_secret}
+                    onChange={e => setForm(p => ({ ...p, api_secret: e.target.value }))}
+                    style={{ fontFamily: 'monospace', flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRevealApiSecret(!revealApiSecret)}
+                    className="btn btn-secondary btn-sm"
+                    title={revealApiSecret ? 'Hide Secret' : 'Reveal Secret'}
+                    style={{ padding: '0 10px' }}
+                  >
+                    {revealApiSecret ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (form.api_secret) {
+                        navigator.clipboard.writeText(form.api_secret);
+                        setCopiedSecret(true);
+                        setTimeout(() => setCopiedSecret(false), 2000);
+                      }
+                    }}
+                    className="btn btn-secondary btn-sm"
+                    title="Copy API Secret"
+                    style={{ padding: '0 10px' }}
+                  >
+                    {copiedSecret ? <Check size={13} style={{ color: 'var(--success-text)' }} /> : <Copy size={13} />}
+                  </button>
+                </div>
               </div>
+
               <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Account Number</label>
@@ -194,10 +279,47 @@ export default function IntegrationsPage() {
                   <input className={inp} type="text" maxLength={256} placeholder="e.g. 11904721" value={form.meter_number} onChange={e => setForm(p => ({ ...p, meter_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
                 </div>
               </div>
+
+              {/* Webhook Secret with Reveal & Copy */}
               <div>
-                <label className={lbl} style={{ color: 'var(--text-2)' }}>Webhook Secret</label>
-                <input className={inp} type="password" maxLength={256} placeholder="Used to verify inbound webhook signatures" value={form.webhook_secret} onChange={e => setForm(p => ({ ...p, webhook_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                <label className={lbl} style={{ color: 'var(--text-2)' }}>Inbound Webhook Verification Secret</label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    className={inp}
+                    type={revealWebhook ? 'text' : 'password'}
+                    maxLength={256}
+                    placeholder="Used to cryptographically verify inbound webhook signatures"
+                    value={form.webhook_secret}
+                    onChange={e => setForm(p => ({ ...p, webhook_secret: e.target.value }))}
+                    style={{ fontFamily: 'monospace', flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRevealWebhook(!revealWebhook)}
+                    className="btn btn-secondary btn-sm"
+                    title={revealWebhook ? 'Hide Secret' : 'Reveal Secret'}
+                    style={{ padding: '0 10px' }}
+                  >
+                    {revealWebhook ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (form.webhook_secret) {
+                        navigator.clipboard.writeText(form.webhook_secret);
+                        setCopiedWebhook(true);
+                        setTimeout(() => setCopiedWebhook(false), 2000);
+                      }
+                    }}
+                    className="btn btn-secondary btn-sm"
+                    title="Copy Webhook Secret"
+                    style={{ padding: '0 10px' }}
+                  >
+                    {copiedWebhook ? <Check size={13} style={{ color: 'var(--success-text)' }} /> : <Copy size={13} />}
+                  </button>
+                </div>
               </div>
+
               <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Supported Services</label>

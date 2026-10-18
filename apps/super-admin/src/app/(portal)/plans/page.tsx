@@ -209,7 +209,7 @@ export default function PlansPage() {
       )}
 
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+        <div className="rg-pricing">
           {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
         </div>
       ) : plans.length === 0 ? (
@@ -217,7 +217,7 @@ export default function PlansPage() {
           <EmptyState icon={Layers} title="No plans configured" description="Create the first SaaS plan to get started." />
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+        <div className="rg-pricing">
           {plans.map(p => {
             const parsedFeatureList = parsePlanFeatures(p.features);
             const featureBullets = parsedFeatureList ?? [
@@ -226,12 +226,44 @@ export default function PlansPage() {
               `${p.max_customers} customer records`,
               'Live Tracking & Operations',
             ];
+            const isEnterprise = p.code.includes('enterprise') || p.name.toLowerCase().includes('enterprise');
+            const isPro = p.code.includes('pro') || p.name.toLowerCase().includes('pro');
+
             return (
-            <div key={p.id} className="panel p-5" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div
+              key={p.id}
+              className="panel p-5"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+                borderColor: isEnterprise ? 'var(--info-border)' : isPro ? 'var(--accent-border)' : undefined,
+                position: 'relative',
+              }}
+            >
+              {isPro && (
+                <div style={{
+                  position: 'absolute', top: -10, right: 16,
+                  background: 'var(--accent)', color: '#fff', fontSize: 10, fontWeight: 700,
+                  padding: '2px 8px', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.06em',
+                }}>
+                  Popular Tier
+                </div>
+              )}
+              {isEnterprise && (
+                <div style={{
+                  position: 'absolute', top: -10, right: 16,
+                  background: 'var(--info-text)', color: '#fff', fontSize: 10, fontWeight: 700,
+                  padding: '2px 8px', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.06em',
+                }}>
+                  Enterprise Fleet
+                </div>
+              )}
+
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Layers size={18} style={{ color: 'var(--text-3)' }} />
+                    <Layers size={18} style={{ color: isEnterprise ? 'var(--info-text)' : isPro ? 'var(--accent)' : 'var(--text-3)' }} />
                   </div>
                   <button
                     onClick={() => handleToggleActive(p)}
@@ -267,7 +299,7 @@ export default function PlansPage() {
                 </div>
               </div>
               <div>
-                <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{p.name}</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>{p.name}</h3>
                 <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{p.code}</div>
               </div>
               <div>
@@ -275,7 +307,7 @@ export default function PlansPage() {
                   ₹{p.price_monthly.toLocaleString('en-IN')}
                   <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-3)' }}> / month</span>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>₹{p.price_annual.toLocaleString('en-IN')} annually</div>
+                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>₹{p.price_annual.toLocaleString('en-IN')} billed annually</div>
               </div>
               <div className="space-y-2" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                 {featureBullets.map(feat => (
@@ -306,8 +338,8 @@ export default function PlansPage() {
 
       {/* Edit / Create Modal */}
       {(editingPlan || showCreateModal) && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-xl shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+        <div className="modal-overlay">
+          <div className="modal-panel p-6 max-w-xl shadow-xl">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 20 }}>
               <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
                 {editingPlan ? `Edit Plan: ${editingPlan.name}` : 'Create New Plan'}

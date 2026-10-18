@@ -453,7 +453,8 @@ def _advance_tenant_provisioning(
             _log_provisioning_event(db, tenant.id, STEP_FEATURES_CONFIGURED, "succeeded")
             db.commit()
 
-            # Push features to monolith so operations and customer portal immediately see active flags
+            # Push tenant record and features to monolith so operations and customer portal immediately see active flags
+            _notify_monolith_tenant_sync(tenant)
             try:
                 feats = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant.id).all()
                 monolith_client.sync_tenant_features(tenant.id, [
