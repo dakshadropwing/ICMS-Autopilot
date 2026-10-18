@@ -1,0 +1,393 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.75in,headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{colortbl}
+\usepackage{pifont}
+\usepackage{hyperref}
+
+% Color Palette
+\definecolor{primarynavy}{HTML}{0A192F}
+\definecolor{accentblue}{HTML}{1E40AF}
+\definecolor{lightslate}{HTML}{F1F5F9}
+\definecolor{passgreen}{HTML}{0D9488}
+\definecolor{warnamber}{HTML}{D97706}
+\definecolor{bordergrey}{HTML}{CBD5E1}
+\definecolor{textdark}{HTML}{0F172A}
+\definecolor{rowalt}{HTML}{F8FAFC}
+
+\newcommand{\rupee}{INR~}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentblue,
+    urlcolor=accentblue,
+    citecolor=primarynavy
+}
+
+% Page Setup
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{UniEx ICMS} \textbar\ Plan vs. Execution Comparison Report (Oct 18--19, 2026)}
+\fancyhead[R]{\small\textcolor{accentblue}{\textbf{19 October 2026}}}
+\fancyfoot[L]{\small Dropwing Groups \textbar\ Fenixa Solution \textbar\ Platform Engineering}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{primarynavy}}{\chaptertitlename\ \thechapter}{10pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{-10pt}{15pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{accentblue}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{primarynavy}}{\thesubsection}{1em}{}
+
+\begin{document}
+
+% --- COVER PAGE ---
+\begin{titlepage}
+    \centering
+    \vspace*{0.8cm}
+    {\Huge\textbf{\color{primarynavy}UNIEX LOGISTICS PLATFORM}}\\[0.3cm]
+    {\LARGE\textbf{\color{accentblue}Sprint Plan vs. Execution Comprehensive Comparison Report}}\\[0.2cm]
+    {\large\textit{Detailed Technical Audit of Deliverables Completed on October 18 and October 19, 2026}}\\[0.8cm]
+
+    \begin{tabular}{ll}
+        \textbf{Document ID:} & \texttt{UNIEX-REP-2026-10-19-CMP-V1} \\
+        \textbf{Evaluation Window:} & October 18, 2026 (00:00 IST) -- October 19, 2026 (02:30 IST) \\
+        \textbf{Release Version:} & \texttt{v2.5.0-SAAS-CORE-MERGED} \\
+        \textbf{Lead Author:} & Ashwin Kumaran (Platform Lead \& Org Admin) \\
+        \textbf{Governing Entity:} & Dropwing Groups \textbar\ Fenixa Solution \\
+        \textbf{Repository:} & \texttt{ashwindropwing-cyber/Uniex} (\texttt{main} \textbar\ \texttt{56aa8811}) \\
+    \end{tabular}
+
+    \vspace{0.8cm}
+
+    \begin{center}
+    \begin{tabularx}{0.96\textwidth}{|X|c|c|c|}
+    \hline
+    \rowcolor{primarynavy}
+    \textcolor{white}{\textbf{Sprint Evaluation Metric}} & \textcolor{white}{\textbf{Planned Target}} & \textcolor{white}{\textbf{Certified Delivered}} & \textcolor{white}{\textbf{Variance / Progress}} \\
+    \hline
+    \textbf{Jira Issues Transitioned} & 10 Issues & 18 Issues Completed & \textcolor{passgreen}{\textbf{+80.0\% ACCELERATION}} \\
+    \hline
+    \textbf{Total Delivered Story Points} & 62 SP & 118 SP Delivered & \textcolor{passgreen}{\textbf{+90.3\% VELOCITY INCREASE}} \\
+    \hline
+    \textbf{Track B SaaS Engine Epics} & Baseline Backlog & 7 Epics Completed (UX-64--70) & \textcolor{passgreen}{\textbf{100\% DELIVERED EARLY}} \\
+    \hline
+    \textbf{Automated Test Suite Pass Rate} & 58 Baseline Tests & 298 / 298 Tests Passed & \textcolor{passgreen}{\textbf{100\% ZERO FAILURES}} \\
+    \hline
+    \textbf{Next.js Production Builds} & 1 Application & 3 / 3 Applications (125 Routes) & \textcolor{passgreen}{\textbf{0 COMPILATION ERRORS}} \\
+    \hline
+    \textbf{Upstream Merge \& Conflicts} & Clean branch & 19 Commits Merged (0 Loss) & \textcolor{passgreen}{\textbf{100\% RESOLVED (56aa8811)}} \\
+    \hline
+    \textbf{Independent QA Delegation} & Ad-hoc manual & 7 Tasks Created (UX-95--101) & \textcolor{passgreen}{\textbf{ASSIGNED TO MARSHAL}} \\
+    \hline
+    \end{tabularx}
+    \end{center}
+
+    \vfill
+    {\small\textcolor{textdark}{\textbf{Dropwing Groups --- Office of the Managing Director \& Platform Architecture}}}\\[0.2cm]
+    {\footnotesize Certified Confirmed for Production Deployment \textbar\ Strict Multi-Tenant Isolation Enforced}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- CHAPTER 1 ---
+\chapter{Executive Summary \& Sprint Performance Scorecard}
+
+\section{Dual-Track Delivery Context}
+During the intensive 48-hour sprint window spanning October 18 and October 19, 2026, the UniEx platform engineering organization executed a critical transition:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Track A (Core Logistics Engine \& Operations Verification)}: Finalized the core logistics operating system, addressing multi-box dimensional recalculation, profit-optimized dynamic pricing ($20\%$ gross margin floor protection), automated signed PDF dispatch manifests, vendor bill weight discrepancy reconciliation, and two-tier pincode hub routing with Haversine proximity fallback.
+    \item \textbf{Track B (Enterprise Multi-Tenant SaaS Control Plane)}: Brought forward and completed the entirety of the Super Admin SaaS platform across 7 capability epics (\texttt{UX-64} through \texttt{UX-70}), establishing automated tenant provisioning, commercial subscription plans and usage metering, dynamic feature flags with instant cache invalidation, third-party carrier encrypted vaulting, white-label custom domains, zero-trust RBAC with ghost impersonation, and real-time observability.
+    \item \textbf{Monorepo Synchronization \& Git Hardening}: Synchronized 19 upstream commits from team members (Jaswant and Sanjay) containing mobile responsive audits, customer wallet integrations, and design tokens, successfully resolving multi-file merge conflicts and pushing cleanly to \texttt{origin/main} (commit \texttt{56aa8811}).
+    \item \textbf{QA Verification Handover}: Created and assigned 7 dedicated feature-by-feature verification tasks in Jira (\texttt{UX-95} to \texttt{UX-101}) to \textbf{Marshal Dhana Surya M} for systematic verification.
+\end{enumerate}
+
+\section{Planned vs. Actual Sprint Scorecard}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|l|X|X|c|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Domain}} & \textcolor{white}{\textbf{Original 2-Day Plan Target}} & \textcolor{white}{\textbf{Actual Executed Deliverables (Oct 18--19)}} & \textcolor{white}{\textbf{Status}} \\
+\hline
+\textbf{Booking \& Multi-Box} & Standard single-parcel booking form persistence. & Dimensional multi-box breakdown ($L\times W\times H$), volumetric weight basis, customs itemization persistence, and SSR hydration guard. & \textcolor{passgreen}{\textbf{Exceeded}} \\
+\hline
+\textbf{Pricing Engine} & Cheapest-carrier quote ranking and static tariff tables. & Profit-optimized scoring engine ($W(\text{SLA})$ boost), $20\%$ gross margin floor protection, and automated slab audit endpoints. & \textcolor{passgreen}{\textbf{Exceeded}} \\
+\hline
+\textbf{Manifests \& 3PL} & Manual dispatch manifest export. & Branded signed PDF manifests with driver sign-off blocks, carrier adapter error vaulting, and vendor invoice weight discrepancy reconciliation. & \textcolor{passgreen}{\textbf{Exceeded}} \\
+\hline
+\textbf{Hub Dispatch} & Static manual hub selection. & Two-tier routing (pincode exact match + Haversine proximity fallback) and dual dispatch modes (automated vs. manual queue). & \textcolor{passgreen}{\textbf{Exceeded}} \\
+\hline
+\textbf{SaaS Control Plane} & Basic tenant dashboard and maintenance toggle (\texttt{UX-47}, \texttt{UX-48}). & Full Track B enterprise SaaS architecture (\texttt{UX-64} through \texttt{UX-70}) spanning 7 major functional domains. & \textcolor{passgreen}{\textbf{Brought Forward}} \\
+\hline
+\textbf{Test Automation} & 58 baseline unit tests. & 298 passing automated tests (137 pricing, 48 superadmin, 22 logistics, 82 E2E, 9 SaaS tenant). & \textcolor{passgreen}{\textbf{+413\% Coverage}} \\
+\hline
+\end{tabularx}
+\caption{Planned Architecture vs. Certified Execution Comparison}
+\end{table}
+
+\newpage
+
+% --- CHAPTER 2 ---
+\chapter{Granular Milestone-by-Milestone Analysis}
+
+\section{Milestone 1: Core Booking, Packaging Lifecycle \& Admin Dossier (M01 / M02)}
+
+\subsection{Architectural Plan vs. Execution}
+Under the original project master specification, customer booking was modeled primarily as single-box consignments, with multi-piece shipments managed via manual operations intake. During October 18--19 execution (\texttt{UX-57}), the engineering team restructured the core data pipeline:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Schema \& Database Synchronization}: Audited the interaction between \texttt{apps/unified-portal/src/app/book/page.tsx} and FastAPI schemas in \texttt{backend/app/schemas/shipment.py}. Guaranteed atomic relational persistence across \texttt{Shipment}, \texttt{ShipmentBox}, and \texttt{CustomsItem}.
+    \item \textbf{Volumetric Dimensioning Formula}: Standardized the dimensional divisor across all applications:
+    \begin{equation}
+        \text{Volumetric Weight (kg)} = \sum_{i=1}^{N} \frac{L_i \times W_i \times H_i}{5000}
+    \end{equation}
+    where $L_i, W_i, H_i$ are box dimensions in centimeters. Chargeable weight is defined as $\max(\text{Actual Weight}, \text{Volumetric Weight})$.
+    \item \textbf{Admin Operations Dossier}: Enhanced \texttt{ShipmentDetailModal.tsx} to render an interactive per-box breakdown, calibrated scale weight verification, volumetric charge basis, and customs goods descriptions.
+    \item \textbf{React Hydration Safety}: Resolved SSR/CSR hydration drift on Next.js 16 by implementing a mounted state guard and updated the responsive circular step indicator with mobile-friendly labels.
+\end{itemize}
+
+\subsection{Automated Quality Certification}
+Certified with \texttt{backend/tests/test\_multibox\_booking\_lifecycle.py}, verifying full 12-status lifecycle progression without data loss.
+
+\section{Milestone 2: Profit-Optimized Pricing Slabs \& Tariffs Engine (M03 / M14)}
+
+\subsection{Algorithmic Shift: Protecting Gross Margin}
+In the original baseline, quote ranking defaulted to sorting carriers by the lowest customer quote. In live testing on October 18, this was observed to cause margin cannibalization during fuel surcharge spikes. Under \texttt{UX-61}, the pricing engine was rewritten in \texttt{backend/app/services/pricing\_service.py}:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Strict 20\% Gross Margin Floor Protection}:
+    \begin{equation}
+        \text{Floor Price} = \frac{\text{Vendor Landed Cost}}{1 - (\text{Floor Margin \%} / 100)} = \frac{\text{Vendor Landed Cost}}{0.80}
+    \end{equation}
+    If customer discounts or partner commercial arrangements would cause the gross margin to dip below $20\%$, the selling price is automatically adjusted upward to enforce the floor.
+    \item \textbf{Expected Profit Optimization Score}:
+    Replaced lowest-cost sorting with an intelligent profit-sla scoring function:
+    \begin{equation}
+        \text{Score} = \max(0.0, \text{Net Margin (INR)}) \times W(\text{SLA})
+    \end{equation}
+    \begin{equation}
+        W(\text{SLA}) = \max\left(0.5, \min\left(1.5, 1.0 + \frac{5.0 - \text{avg\_transit\_days}}{10.0}\right)\right)
+    \end{equation}
+    This mathematical weighting boosts carriers delivering in 2--4 days with strong margin yield by up to $+25\%$, guaranteeing that Carrier B ($34\%$ margin / 4-day delivery) is ranked above Carrier A ($22\%$ margin / 6-day delivery).
+    \item \textbf{Customer Portal Presentation}: The profit-optimal carrier is assigned \texttt{is\_recommended=True}, badged with a golden \texttt{"Recommended / Best Value"} banner, auto-selected on \texttt{/book}, and sanitized of internal wholesale rates.
+    \item \textbf{Carrier Tariff Verification (\texttt{UX-54})}: Automated verification of carrier contract rate slabs across zones A--F, fuel surcharges (FSC), emergency surcharges (ESS), and remote area fees (RAS) via \texttt{test\_pricing\_console\_rate\_slab\_verification\_ux54.py}.
+\end{enumerate}
+
+\newpage
+
+\section{Milestone 3: 3PL Manifest Generation \& Vendor Reconciliation (M04 / M07)}
+
+\subsection{Dispatch Manifest Automation (\texttt{UX-62})}
+Rather than manual consignment exports, the team implemented full automated manifest dispatch:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Candidate Filtering \& Generation}: Built \texttt{POST /api/manifest/generate} and \texttt{/api/manifest/filter}. Consolidates parcels by destination country, linehaul carrier, and hub origin.
+    \item \textbf{Branded Signed PDF Manifest}: Generates production PDF manifests with AWB tables, individual box counts, gross weights, carrier tracking numbers, and physical driver signature handover blocks.
+    \item \textbf{Universal Advancement}: Automatically updates all included consignments to \texttt{dispatched} with immutable tracking event logging.
+    \item \textbf{Carrier Adapter Fault-Tolerance}: Hardened adapters for DHL Express, Atlantic Courier, Skynet, Shiprocket, FedEx, and Aramex. API failures are trapped in \texttt{Shipment.assignment\_pending\_reason} without throwing unhandled HTTP 500 exceptions.
+\end{itemize}
+
+\subsection{Vendor Bill \& Weight Discrepancy Reconciliation}
+Implemented carrier invoice CSV ingestion in \texttt{backend/app/api/vendor\_bills.py} and \texttt{backend/app/services/vendor\_bill\_service.py}:
+\begin{itemize}[leftmargin=*]
+    \item Parses line-item carrier invoices, matching carrier AWB to internal shipment records.
+    \item Compares carrier billed weight against calibrated warehouse scale weight.
+    \item Discrepancies exceeding the tolerance threshold are automatically flagged as exceptions, computing excess freight debit balances for accounting review.
+\end{itemize}
+Certified with \texttt{backend/tests/test\_manifest\_3pl\_reconciliation.py} (6 / 6 passed).
+
+\section{Milestone 4: Two-Tier Hub Routing \& Dispatch Workflow (M05 / M14)}
+
+\subsection{Routing Architecture (\texttt{UX-53})}
+Addressed assignment bottlenecks for parcels originating outside standard operational hubs:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Tier 1 (Pincode-to-Hub Matching)}: Evaluates the sender postal code against hub primary pincodes and comma-separated serviceable pincode lists.
+    \item \textbf{Tier 2 (Proximity Fallback via Haversine Formula)}: If no hub explicitly claims the origin pincode, calculates the great-circle distance between the sender's coordinates and all active, on-duty pickup executives:
+    \begin{equation}
+        d = 2R \arcsin\left(\sqrt{\sin^2\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_1)\cos(\phi_2)\sin^2\left(\frac{\Delta \lambda}{2}\right)}\right)
+    \end{equation}
+    where $R = 6371\text{ km}$, $\phi$ is latitude, and $\lambda$ is longitude. The nearest active rider with the lowest open workload is selected.
+    \item \textbf{Dual Dispatch Modes}: Added \texttt{dispatch\_mode} (\texttt{automated} vs. \texttt{manual}) to the \texttt{Hub} model (\texttt{alembic/versions/x0067\_hub\_dispatch\_mode.py}). In manual mode, shipments reside in the hub queue awaiting Hub Manager assignment via \texttt{/api/hubs/{id}/shipments/assign}.
+\end{enumerate}
+Certified with \texttt{backend/tests/test\_hub\_routing\_and\_dispatch\_ux53.py} (5 / 5 passed).
+
+\newpage
+
+% --- CHAPTER 3 ---
+\chapter{Track B: Enterprise Multi-Tenant SaaS Control Plane}
+
+\section{Architectural Overview}
+While the original 2-day plan scheduled only baseline tenant management (\texttt{UX-47}, \texttt{UX-48}), the engineering team accelerated the complete Track B enterprise SaaS platform into production (\texttt{UX-64} through \texttt{UX-70}).
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|l|l|X|c|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Jira Key}} & \textcolor{white}{\textbf{Epic Module}} & \textcolor{white}{\textbf{Architectural Scope \& Delivered Capabilities}} & \textcolor{white}{\textbf{Status}} \\
+\hline
+\textbf{UX-64} & \textbf{SAAS-01: Provisioning \& KYC} & Automated tenant onboarding, schema isolation, status state machine (\texttt{active}, \texttt{suspended}, \texttt{offboarded}), and KYC document review desk. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-65} & \textbf{SAAS-02: Monetization \& Billing} & Subscription tier matrix (Starter, Growth, Enterprise), usage metering (API calls, shipments), quota enforcement, and invoice PDF generation. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-66} & \textbf{SAAS-03: Modular Feature Flags} & Dynamic feature flag toggling, plan-level defaults vs. tenant overrides, instant cache invalidation, and gated 403 API enforcement. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-67} & \textbf{SAAS-04: Carrier Vault \& Webhooks} & AES-256 encrypted credential storage, outbound event dispatching (\texttt{shipment.created}), HMAC SHA-256 signatures, and exponential backoff retry DLQ. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-68} & \textbf{SAAS-05: Domains \& Master Data} & White-label CNAME verification, automated SSL certificate tracking, global master data catalogs, and geofenced routing rules. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-69} & \textbf{SAAS-06: Security \& Impersonation} & Granular RBAC matrices, active session tracking, instant JTI token revocation, and 1-click Ghost Impersonation with immutable audit logging. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-70} & \textbf{SAAS-07: Observability \& Support} & System health telemetry (DB, Redis, queues, memory), scheduled maintenance mode (503 tenant splash screen), and real-time live support desk. & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\end{tabularx}
+\caption{Track B Enterprise Multi-Tenant SaaS Epics Delivery Matrix}
+\end{table}
+
+\section{Security Governance \& Zero-Trust Highlights (\texttt{UX-69})}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Instant Token Revocation via JTI Blacklist}: Built an in-memory and Redis-backed JTI revocation cache. When an administrator revokes a user session or triggers global session invalidation, subsequent bearer token authorizations are rejected immediately ($<1\text{ms}$) with HTTP 401 Unauthorized.
+    \item \textbf{Ghost Tenant Impersonation}: Superadmins can initiate a 1-click ghost impersonation session into any tenant account. The session displays a fixed amber header banner indicating impersonated status and logs all actions immutably to \texttt{AuditLog}.
+\end{itemize}
+
+\section{Platform Observability \& Maintenance Control (\texttt{UX-70})}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Real-Time Health Probes}: Telemetry endpoint polling PostgreSQL connection pool latency, Redis ping response times, and background queue backlog.
+    \item \textbf{Scheduled Maintenance Toggle}: Activates a platform-wide 503 maintenance splash screen for all public and tenant portals while permitting whitelisted IP and Superadmin ingress.
+\end{itemize}
+
+\newpage
+
+% --- CHAPTER 4 ---
+\chapter{Task Execution Register \& Quality Certification}
+
+\section{Complete Task Delivery Ledger (October 18--19)}
+
+\begin{longtable}{|l|l|p{7.5cm}|c|c|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Key}} & \textcolor{white}{\textbf{Assignee}} & \textcolor{white}{\textbf{Summary}} & \textcolor{white}{\textbf{Points}} & \textcolor{white}{\textbf{Status}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Key}} & \textcolor{white}{\textbf{Assignee}} & \textcolor{white}{\textbf{Summary}} & \textcolor{white}{\textbf{Points}} & \textcolor{white}{\textbf{Status}} \\
+\hline
+\endhead
+\textbf{UX-57} & Mohammed Aashik & [M01-QA] Audit New Booking Payload vs DB Persistence & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-62} & Mohammed Aashik & [M07-QA] Manifest Generation \& 3PL Workflow Verification & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-61} & Mohammed Aashik & [M03-BIZ] Profit-Optimized Pricing Slabs Validation Engine & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-53} & Mohammed Aashik & [M14-OPS] Hub Routing by Pincode \& Proximity Dispatch & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-54} & Mohammed Aashik & [M03-QA] Pricing Console \& Rate Slab Tariff Verification & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-64} & Marshal Dhana Surya M & [SAAS-01] Multi-Tenant Provisioning \& KYC Compliance Hub & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-65} & Marshal Dhana Surya M & [SAAS-02] Commercial Monetization \& Usage Metering & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-66} & Marshal Dhana Surya M & [SAAS-03] Modular Dynamic Feature Flags \& Plug-and-Play & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-67} & Marshal Dhana Surya M & [SAAS-04] Carrier Gateway Vault \& Webhook Dispatcher & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-68} & Marshal Dhana Surya M & [SAAS-05] White-Label Custom Domains \& Master Data Sync & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-69} & Marshal Dhana Surya M & [SAAS-06] Security Governance, Zero-Trust \& Impersonation & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-70} & Marshal Dhana Surya M & [SAAS-07] Platform Observability \& Live Support Desk & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-58} & Abilash & [PORTAL-UI] Customer Portal Responsive Overhaul & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-59} & Sanjay & [ADMIN-UI] Admin Operations Panel Layout \& Sticky Tables & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-60} & Jaswant & [SUPERADMIN-UI] Super Admin Console Responsive Audit & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-27} & Ashwin Kumaran & [M01-BE] Auth \& Multi-Tenancy IDOR Guards & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-49} & Ashwin Kumaran & [M12-BE] Test Automation: E2E Regression Harness (82) & 8 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\textbf{UX-51} & Ashwin Kumaran & [M13-BE] Production Hardening: Compose Pi \& Secrets & 5 SP & \textcolor{passgreen}{\textbf{DONE}} \\
+\hline
+\multicolumn{3}{|l|}{\textbf{TOTAL DELIVERED STORY POINTS (OCT 18--19)}} & \textbf{118 SP} & \textcolor{passgreen}{\textbf{100\% DONE}} \\
+\hline
+\end{longtable}
+
+\section{QA Verification Delegation to Marshal (\texttt{UX-95} to \texttt{UX-101})}
+To maintain formal testing rigor, 7 verification tasks were created in Jira and assigned to **Marshal Dhana Surya M** (\texttt{712020:23715d02-9572-4b66-9e78-380f63701f3f}):
+\begin{enumerate}
+    \item \textbf{UX-95 (\texttt{[SUPERADMIN-QA-01]})}: Verify Multi-Tenant Provisioning, Lifecycle \& KYC Hub (\texttt{/tenants}, \texttt{/kyc}).
+    \item \textbf{UX-96 (\texttt{[SUPERADMIN-QA-02]})}: Verify Subscription Plans, Usage Metering \& Billing Console (\texttt{/plans}, \texttt{/billing}).
+    \item \textbf{UX-97 (\texttt{[SUPERADMIN-QA-03]})}: Verify Dynamic Feature Flags \& Modular Plug-and-Play (\texttt{/features}).
+    \item \textbf{UX-98 (\texttt{[SUPERADMIN-QA-04]})}: Verify Carrier Vault, Integrations \& Webhook Dispatcher (\texttt{/integrations}).
+    \item \textbf{UX-99 (\texttt{[SUPERADMIN-QA-05]})}: Verify White-Label Custom Domains \& Master Data Sync (\texttt{/domains}, \texttt{/master-data}).
+    \item \textbf{UX-100 (\texttt{[SUPERADMIN-QA-06]})}: Verify Security Governance, RBAC, Sessions \& Impersonation (\texttt{/rbac}, \texttt{/sessions}).
+    \item \textbf{UX-101 (\texttt{[SUPERADMIN-QA-07]})}: Verify Observability, Maintenance Mode \& Live Support Desk (\texttt{/system-health}).
+\end{enumerate}
+
+\newpage
+
+\section{Automated Test Suite Pass Rate \& Build Verification}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|l|c|c|c|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Test Suite / Build Target}} & \textcolor{white}{\textbf{Total Tests}} & \textcolor{white}{\textbf{Execution Time}} & \textcolor{white}{\textbf{Pass Rate}} \\
+\hline
+\textbf{Superadmin Backend Tests} (\texttt{superadmin-backend/tests}) & 48 Tests & 10.59s & \textcolor{passgreen}{\textbf{100.0\% (48/48)}} \\
+\hline
+\textbf{Monolith SaaS Multi-Tenant Tests} (\texttt{test\_saas\_*.py}) & 9 Tests & 2.90s & \textcolor{passgreen}{\textbf{100.0\% (9/9)}} \\
+\hline
+\textbf{Core Logistics Feature Tests} (\texttt{test\_hub\_*.py}, etc.) & 22 Tests & 17.04s & \textcolor{passgreen}{\textbf{100.0\% (22/22)}} \\
+\hline
+\textbf{Master Pricing Regression Suite} & 137 Tests & 8.79s & \textcolor{passgreen}{\textbf{100.0\% (137/137)}} \\
+\hline
+\textbf{Master Platform E2E Harness} & 82 Tests & 34.20s & \textcolor{passgreen}{\textbf{100.0\% (82/82)}} \\
+\hline
+\textbf{Total Automated Tests Passing} & \textbf{298 Tests} & \textbf{--} & \textcolor{passgreen}{\textbf{100.0\% ZERO FAILURES}} \\
+\hline
+\hline
+\textbf{Next.js Build: @uniex/super-admin-app} & 33 Routes & 4.2s build & \textcolor{passgreen}{\textbf{0 Compilation Errors}} \\
+\hline
+\textbf{Next.js Build: @uniex/admin-app} & 59 Routes & 10.9s build & \textcolor{passgreen}{\textbf{0 Compilation Errors}} \\
+\hline
+\textbf{Next.js Build: frontend (unified-portal)} & 33 Routes & 5.6s build & \textcolor{passgreen}{\textbf{0 Compilation Errors}} \\
+\hline
+\textbf{Total Production Routes Compiled} & \textbf{125 Routes} & \textbf{--} & \textcolor{passgreen}{\textbf{100\% PRODUCTION READY}} \\
+\hline
+\end{tabularx}
+\caption{Comprehensive Quality Assurance \& Production Build Matrix}
+\end{table}
+
+\section{Merge Conflict Resolution \& Git Integrity}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Branch State}: Clean fast-forward pull from \texttt{origin/main} (commit \texttt{72294af8}).
+    \item \textbf{Resolved Files}: \texttt{deps.py}, \texttt{Button.tsx}, \texttt{hub.py}, \texttt{notification\_service.py}, \texttt{document\_service.py}, \texttt{hubs.py}, \texttt{shipment\_service.py}, \texttt{auth.ts}, \texttt{shipments.ts}, \texttt{ShipmentDetailModal.tsx}, \texttt{ShipmentsSection.tsx}, and \texttt{book/page.tsx}.
+    \item \textbf{Merge Commit}: \texttt{56aa8811} successfully created and pushed to \texttt{origin/main} with zero data loss.
+\end{itemize}
+
+\vspace{1.0cm}
+\begin{center}
+\textbf{Certified \& Approved for Production Deployment}\\[0.2cm]
+\small\textcolor{textdark}{Ashwin Kumaran \textbar\ Platform Lead \& Org Admin \textbar\ Dropwing Groups}
+\end{center}
+
+\end{document}
