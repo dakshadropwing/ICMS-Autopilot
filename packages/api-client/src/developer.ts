@@ -121,4 +121,9 @@ export const developerApi = {
     request<WebhookDeliveryLogItem[]>(`/developer/webhooks/${id}/test-ping`, {
       method: 'POST',
     }),
+
+  regenerateWebhookSecret: (id: number) =>
+    request<WebhookItem>(`/developer/webhooks/${id}/regenerate-secret`, {
+      method: 'POST',
+    }),
 };

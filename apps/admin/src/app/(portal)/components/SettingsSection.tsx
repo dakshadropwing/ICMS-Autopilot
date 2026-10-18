@@ -289,6 +289,8 @@ export default function SettingsSection() {
   const [cutoffTime, setCutoffTime] = useState('18:00');
   const [volumetricDivisor, setVolumetricDivisor] = useState('5000');
   const [dispatchStrategy, setDispatchStrategy] = useState('proximity');
+  const [minDriverPayout, setMinDriverPayout] = useState('120');
+  const [autoAllocationEnabled, setAutoAllocationEnabled] = useState(true);
   const [podOtpMandatory, setPodOtpMandatory] = useState(true);
   const [podSignatureMandatory, setPodSignatureMandatory] = useState(true);
   const [podGeofenceEnforced, setPodGeofenceEnforced] = useState(true);
@@ -334,6 +336,8 @@ export default function SettingsSection() {
         if (op.cutoffTime) setCutoffTime(op.cutoffTime);
         if (op.volumetricDivisor) setVolumetricDivisor(op.volumetricDivisor);
         if (op.dispatchStrategy) setDispatchStrategy(op.dispatchStrategy);
+        if (op.minDriverPayout) setMinDriverPayout(op.minDriverPayout);
+        if (typeof op.autoAllocationEnabled === 'boolean') setAutoAllocationEnabled(op.autoAllocationEnabled);
         if (typeof op.podOtpMandatory === 'boolean') setPodOtpMandatory(op.podOtpMandatory);
         if (typeof op.podSignatureMandatory === 'boolean') setPodSignatureMandatory(op.podSignatureMandatory);
         if (typeof op.podGeofenceEnforced === 'boolean') setPodGeofenceEnforced(op.podGeofenceEnforced);
@@ -750,6 +754,7 @@ export default function SettingsSection() {
     setTimeout(() => {
       localStorage.setItem('uniex_admin_ops_defaults', JSON.stringify({
         cutoffTime, volumetricDivisor, dispatchStrategy,
+        minDriverPayout, autoAllocationEnabled,
         podOtpMandatory, podSignatureMandatory, podGeofenceEnforced,
         maxCodLimit, sameDayHandoverEnforced
       }));
@@ -2057,6 +2062,41 @@ export default function SettingsSection() {
                         <option value="round_robin">Round-Robin (Balance daily parcel workload equally)</option>
                         <option value="manual">Manual Dispatch Only (Hub manager manually delegates)</option>
                       </select>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Minimum Driver Payout per Pickup (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="5"
+                        value={minDriverPayout}
+                        onChange={(e) => setMinDriverPayout(e.target.value)}
+                        className={inputCls}
+                        placeholder="120"
+                      />
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        Guaranteed floor payout per successful consignment pickup.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Driver Auto-Allocation Toggle</label>
+                      <div className="flex items-center gap-2 pt-2">
+                        <input
+                          type="checkbox"
+                          id="auto-allocation-toggle"
+                          checked={autoAllocationEnabled}
+                          onChange={(e) => setAutoAllocationEnabled(e.target.checked)}
+                          className="w-4 h-4 rounded text-[var(--brand-primary)] cursor-pointer"
+                        />
+                        <label htmlFor="auto-allocation-toggle" className="text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
+                          Enable Automatic Rider Allocation
+                        </label>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        Automatically dispatch nearest eligible driver on confirmed bookings.
+                      </p>
                     </div>
                   </div>
                 </div>
