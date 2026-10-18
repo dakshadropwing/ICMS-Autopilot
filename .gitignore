@@ -21,7 +21,12 @@ venv/
 *.egg-info/
 
 # Environment & secrets — NEVER commit
-.env.*.local
+.env
+.env.*
+.env*.local
+*.env
+**/.env
+**/.env.*
 !.env.example
 !**/.env.example
 
