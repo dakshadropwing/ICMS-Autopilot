@@ -36,6 +36,7 @@ PRODUCTION_DOMAINS = [
     "pickupuniex.santhoshv.xyz",  # field/delivery portal (long form)
     "pickup.santhoshv.xyz",       # field/delivery portal (short form)
     "apiuniex.santhoshv.xyz",     # backend API host itself (Host header fallback)
+    "44.211.160.191",             # direct public IP access
 ]
 
 

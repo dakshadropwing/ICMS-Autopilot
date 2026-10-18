@@ -847,9 +847,6 @@ def complete_pickup(
     shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
 
-    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
-    check_advancement_prerequisites(db, shipment, "picked_up")
-
     # Idempotency: already picked_up → return success (safe to retry)
     if shipment.status == "picked_up":
         out_data = CompletePickupOut(
@@ -866,7 +863,7 @@ def complete_pickup(
 
     # P1-B fix: post-hub states (received_hub, weight_verified, awb_generated, …) mean
     # the shipment has been processed at the hub — a fresh complete_pickup call is a logic
-    # error, not an idempotent retry.  Raise 409 so the caller gets a visible error instead
+    # error, not an idempotent retry. Raise 409 so the caller gets a visible error instead
     # of a silent "already done" that hides the inconsistency.
     _HUB_PROCESSED = {"received_hub", "weight_verified", "awb_generated", "vendor_allocated",
                       "manifested", "dispatched", "in_transit", "customs_cleared",
@@ -880,7 +877,6 @@ def complete_pickup(
                 "at the hub and is past the pickup stage. complete_pickup cannot be called again."
             ),
         )
-
     # Gate 1: Pickup OTP Verification Check
     if not shipment.is_pickup_otp_verified:
         raise HTTPException(
@@ -895,6 +891,9 @@ def complete_pickup(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cash must be collected and verified via Cash OTP before completing pickup.",
             )
+
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "picked_up")
 
     # Apply submitted details
     if body:

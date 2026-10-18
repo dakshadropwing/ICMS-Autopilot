@@ -40,6 +40,7 @@ export declare const authApi: {
     loginOtpResend: (mfa_token: string) => Promise<{
         message: string;
         dev_otp?: string;
+        mfa_token?: string;
     }>;
     forgotPassword: (email: string) => Promise<{
         message: string;

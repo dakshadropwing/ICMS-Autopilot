@@ -75,12 +75,19 @@ def test_measurements_and_weight_mismatch_exception(client, make_user, db):
         booking_number="ICMS-WEIGHT-001",
         customer_id=driver["user_id"],
         sender_name="Sender Weight",
+        sender_address="101 MG Road, Indiranagar",
+        sender_city="Bangalore",
+        sender_pincode="560038",
         receiver_name="Receiver Weight",
+        receiver_address="10 Downing Street",
+        receiver_city="London",
+        receiver_pincode="SW1A 2AA",
         receiver_country="UK",
         actual_weight=2.0,
         volumetric_weight=2.0,
         chargeable_weight=2.0,
         status="booked",
+        payment_status="paid",
     )
     db.add(shipment)
     db.commit()
@@ -225,10 +232,17 @@ def test_rider_assignment_and_my_shipments(client, make_user, db):
         booking_number="ICMS-ASSIGN-001",
         customer_id=ops["user_id"],
         sender_name="S1",
+        sender_address="101 MG Road, Indiranagar",
+        sender_city="Bangalore",
+        sender_pincode="560038",
         receiver_name="R1",
+        receiver_address="10 Downing Street",
+        receiver_city="Singapore",
+        receiver_pincode="048624",
         receiver_country="Singapore",
         actual_weight=1.0,
         status="booked",
+        payment_status="paid",
     )
     db.add(shipment)
     db.commit()

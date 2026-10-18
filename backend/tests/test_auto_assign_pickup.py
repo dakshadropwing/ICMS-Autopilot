@@ -138,9 +138,27 @@ def seeded_hubs_and_riders(db):
     }
 
 
+def _approve_customer_kyc(db, customer_id: int):
+    from app.models.kyc import KYCDocument
+    doc = db.query(KYCDocument).filter(
+        KYCDocument.user_id == customer_id,
+        KYCDocument.status == "approved",
+    ).first()
+    if not doc:
+        db.add(KYCDocument(
+            user_id=customer_id,
+            doc_type="aadhaar",
+            file_url="https://storage.uniex.test/kyc/test.pdf",
+            status="approved",
+            is_superseded=False,
+        ))
+        db.commit()
+
+
 def test_auto_assign_nearest_hub_and_least_loaded(db, client, make_user, seeded_hubs_and_riders):
     """Verify shipment in Chennai coordinates is assigned to Chennai rider."""
     customer = make_user(role="customer")
+    _approve_customer_kyc(db, customer["user_id"])
     
     resp = client.post(
         "/api/shipments",
@@ -181,6 +199,7 @@ def test_auto_assign_excludes_off_duty_and_inactive(db, client, make_user, seede
     
     try:
         customer = make_user(role="customer")
+        _approve_customer_kyc(db, customer["user_id"])
         resp = client.post(
             "/api/shipments",
             headers=customer["headers"],
@@ -220,6 +239,7 @@ def test_auto_assign_no_eligible_riders_graceful_pending(db, client, make_user, 
     
     try:
         customer = make_user(role="customer")
+        _approve_customer_kyc(db, customer["user_id"])
         resp = client.post(
             "/api/shipments",
             headers=customer["headers"],
@@ -256,6 +276,7 @@ def test_auto_assign_no_eligible_riders_graceful_pending(db, client, make_user, 
 def test_auto_assign_payment_mode_parity(db, client, make_user, seeded_hubs_and_riders):
     """Verify pay_on_pickup and cash_on_pickup trigger auto-assignment on booking."""
     customer = make_user(role="customer")
+    _approve_customer_kyc(db, customer["user_id"])
     
     modes = ["pay_on_pickup", "cash_on_pickup"]
     for mode in modes:
@@ -290,6 +311,7 @@ def test_auto_assign_idempotency_and_admin_reassign(db, client, make_user, seede
     """Repeated auto_assign_pickup without force does not change rider; admin can override."""
     admin = make_user(role="admin")
     customer = make_user(role="customer")
+    _approve_customer_kyc(db, customer["user_id"])
     
     resp = client.post(
         "/api/shipments",
@@ -350,6 +372,7 @@ def test_rider_run_sheet_and_cash_otp_flow(db, client, make_user, seeded_hubs_an
     monkeypatch.setattr(notification_service, "send_cash_otp_notification", spy_cash)
     
     customer = make_user(role="customer")
+    _approve_customer_kyc(db, customer["user_id"])
     resp = client.post(
         "/api/shipments",
         headers=customer["headers"],

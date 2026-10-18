@@ -28,10 +28,17 @@ def test_be0_field_allowed_status_targets_and_hub_inward(client, make_user, db):
         booking_number="ICMS-HUB-001",
         customer_id=rider["user_id"],
         sender_name="Sender Hub",
+        sender_address="101 MG Road, Indiranagar",
+        sender_city="Bangalore",
+        sender_pincode="560038",
         receiver_name="Receiver Hub",
+        receiver_address="10 Downing Street",
+        receiver_city="New York",
+        receiver_pincode="10001",
         receiver_country="USA",
         actual_weight=2.0,
         status="picked_up",
+        payment_status="paid",
     )
     db.add(shipment)
     db.commit()
@@ -63,10 +70,17 @@ def test_be1_first_mile_pickup_exception(client, make_user, db):
         booking_number="ICMS-PEX-001",
         customer_id=rider["user_id"],
         sender_name="Sender Exception",
+        sender_address="101 MG Road, Indiranagar",
+        sender_city="Bangalore",
+        sender_pincode="560038",
         receiver_name="Receiver Exception",
+        receiver_address="10 Downing Street",
+        receiver_city="London",
+        receiver_pincode="SW1A 2AA",
         receiver_country="UK",
         actual_weight=2.0,
         status="pickup_assigned",
+        payment_status="paid",
     )
     db.add(shipment)
     db.commit()

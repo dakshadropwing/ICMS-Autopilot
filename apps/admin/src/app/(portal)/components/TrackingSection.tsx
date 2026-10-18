@@ -48,6 +48,28 @@ function getAdminTrackStepIdx(status: string): number {
   return 0;
 }
 
+const getNextDefaultStatus = (currentStatus?: string): string => {
+  if (!currentStatus) return 'received_hub';
+  const nextMap: Record<string, string> = {
+    booked: 'pickup_assigned',
+    pending: 'pickup_assigned',
+    confirmed: 'pickup_assigned',
+    pickup_assigned: 'picked_up',
+    picked_up: 'received_hub',
+    received_hub: 'weight_verified',
+    weight_verified: 'dispatched',
+    awb_generated: 'dispatched',
+    vendor_allocated: 'dispatched',
+    manifested: 'dispatched',
+    dispatched: 'in_transit',
+    in_transit: 'customs_cleared',
+    arrived_destination: 'customs_cleared',
+    customs_cleared: 'out_for_delivery',
+    out_for_delivery: 'delivered',
+  };
+  return nextMap[currentStatus] || currentStatus;
+};
+
 export default function TrackingSection({ initialQuery = '' }: { initialQuery?: string }) {
   const [awb, setAwb] = useState(initialQuery);
   const [shipment, setShipment] = useState<ShipmentOut | any | null>(null);
@@ -56,7 +78,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
   // Manual Milestone Form State
   const [showAddModal, setShowAddModal] = useState(false);
-  const [eventStatus, setEventStatus] = useState('in_transit');
+  const [eventStatus, setEventStatus] = useState('received_hub');
   const [eventLocation, setEventLocation] = useState('');
   const [eventDesc, setEventDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -112,6 +134,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       setShipment(data);
       if (data) {
         setEventLocation((data as any).receiver_city || (data as any).destination_city || (data as any).receiver_country || '');
+        setEventStatus(getNextDefaultStatus((data as any).status));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Tracking information not found.');
@@ -229,7 +252,12 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <span>AfterShip</span>
               </button>
               <button
-                onClick={() => setShowAddModal(true)}
+                onClick={() => {
+                  if (shipment?.status) {
+                    setEventStatus(getNextDefaultStatus(shipment.status));
+                  }
+                  setShowAddModal(true);
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
               >
                 <Plus size={14} /> Add Milestone
@@ -451,14 +479,25 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                   onChange={e => setEventStatus(e.target.value)}
                   className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
                 >
-                  {[
-                    'booked', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified',
-                    'awb_generated', 'vendor_allocated', 'manifested', 'dispatched', 'in_transit',
-                    'arrived_destination', 'customs_cleared', 'out_for_delivery', 'delivered',
-                    'ndr', 'on_hold', 'return_to_origin', 'cancelled'
-                  ].map(st => (
-                    <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
-                  ))}
+                  <optgroup label="Current Stage Note">
+                    <option value={shipment.status}>
+                      {shipment.status.replace(/_/g, ' ').toUpperCase()} (CURRENT STAGE NOTE)
+                    </option>
+                  </optgroup>
+                  <optgroup label="Lifecycle Milestones">
+                    {[
+                      'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified',
+                      'awb_generated', 'vendor_allocated', 'manifested', 'dispatched', 'in_transit',
+                      'arrived_destination', 'customs_cleared', 'out_for_delivery', 'delivered'
+                    ].filter(st => st !== shipment.status).map(st => (
+                      <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Exceptions / Special States">
+                    {['on_hold', 'ndr', 'return_to_origin', 'cancelled'].filter(st => st !== shipment.status).map(st => (
+                      <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
 

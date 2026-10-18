@@ -5,15 +5,6 @@ const nextConfig: NextConfig = {
   output: "standalone",
   trailingSlash: true,
   typescript: { ignoreBuildErrors: true },
-  experimental: {
-    ...({
-      turbo: {
-        resolveAlias: {
-          "@uniex/turbopack-next": "@vercel/turbopack-next",
-        },
-      },
-    } as any),
-  },
   // Tell Next.js to trace workspace packages from the monorepo root so the
   // standalone output correctly bundles @uniex/* packages.
   outputFileTracingRoot: path.join(__dirname, "../../"),

@@ -336,9 +336,6 @@ def assign_pickup(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
-    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
-    check_advancement_prerequisites(db, shipment, "pickup_assigned")
-
     rider_user = None
     if body.rider_id:
         rider_user = db.query(User).filter(
@@ -352,6 +349,9 @@ def assign_pickup(
         shipment.assigned_at = datetime.datetime.utcnow()
         if shipment.hub_id is None and rider_user.hub_id:
             shipment.hub_id = rider_user.hub_id
+
+    # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
+    check_advancement_prerequisites(db, shipment, "pickup_assigned")
 
     exec_name = (
         (rider_user.full_name or rider_user.email)

@@ -103,6 +103,7 @@ jobs:
           SERVE_UPLOADS=true
 
           # ── OTP config ────────────────────────────────────────────────────
+          ALLOW_DEV_OTP=false
           PICKUP_OTP_LENGTH=6
           PICKUP_OTP_TTL_MINUTES=15
           CASH_OTP_LENGTH=4
@@ -145,23 +146,64 @@ jobs:
           EOF
 
       # -----------------------------------------------------------------------
-      # Remove stale Alembic migration files from EC2 before copying so
-      # previously renamed or deleted revisions do not collide.
+      # Free EC2 disk space, fix permissions, and clean stale migrations before transfer
       # -----------------------------------------------------------------------
-      - name: Clean stale migration files on EC2
+      - name: Prepare EC2 disk and swap
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            echo "=== Ensuring swap space on EC2 ==="
+            if [ ! -f /swapfile ]; then
+              echo "Creating 4G swap file..."
+              sudo fallocate -l 4G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
+              sudo chmod 600 /swapfile
+              sudo mkswap /swapfile
+              sudo swapon /swapfile 2>/dev/null || true
+              if ! grep -q '/swapfile' /etc/fstab; then
+                echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+              fi
+            else
+              sudo swapon /swapfile 2>/dev/null || true
+            fi
+            free -h
+
+            echo "=== Freeing EC2 disk space, stopping stale app containers, & fixing permissions ==="
+            sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
+            sudo journalctl --vacuum-size=20M 2>/dev/null || true
+            sudo find /var/log -type f \( -name "*.gz" -o -name "*.[0-9]" \) -delete 2>/dev/null || true
+            sudo apt-get clean 2>/dev/null || true
+            sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
+
+            if [ -d ~/Client/Uniex ]; then
+              cd ~/Client/Uniex
+              sudo docker compose stop portal admin super-admin backend superadmin-backend 2>/dev/null || true
+              sudo docker compose rm -f portal admin super-admin backend superadmin-backend 2>/dev/null || true
+              rm -rf .git .cache node_modules 2>/dev/null || true
+            fi
+
+            # Clean ONLY dangling untagged images, preserving base images and layer caches
+            sudo docker image prune -f 2>/dev/null || true
+
+            mkdir -p ~/Client/Uniex
+            sudo chown -R $USER:$USER ~/Client/Uniex 2>/dev/null || true
+            sudo chmod -R u+rwX ~/Client/Uniex 2>/dev/null || true
             mkdir -p ~/Client/Uniex/backend/alembic/versions ~/Client/Uniex/superadmin-backend/alembic/versions
             rm -rf ~/Client/Uniex/backend/alembic/versions/*
             rm -rf ~/Client/Uniex/superadmin-backend/alembic/versions/*
+            df -h /
 
       # -----------------------------------------------------------------------
-      # Copy source to EC2 (excludes .env — it's written above from secrets).
-      # Uses tar so large node_modules aren't copied (they're in .dockerignore).
+      # Prune .git and heavy docs before SCP so transfer is lightweight & fast
+      # -----------------------------------------------------------------------
+      - name: Prune repository overhead before SCP transfer
+        run: |
+          rm -rf .git
+
+      # -----------------------------------------------------------------------
+      # Copy source to EC2 (includes .env generated above).
       # -----------------------------------------------------------------------
       - name: Copy files via SCP
         uses: appleboy/scp-action@v0.1.7
@@ -173,23 +215,22 @@ jobs:
           target: "~/Client/Uniex"
           rm: false
           strip_components: 0
-          tar: true
 
       # -----------------------------------------------------------------------
-      # On EC2: migrate DB → rebuild containers → health-check → prune.
-      # If the new backend fails health checks, the old container keeps running.
+      # Step 1: Start DB, widen alembic column, and run migrations
       # -----------------------------------------------------------------------
-      - name: Rebuild, Migrate, and Restart Docker Containers
+      - name: Start Database and Run Migrations
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          timeout: 45m
-          command_timeout: 45m
+          timeout: 20m
+          command_timeout: 20m
           script: |
             set -euo pipefail
             cd ~/Client/Uniex
+            rm -rf .git 2>/dev/null || true
 
             mkdir -p superadmin-backend
             if [ ! -f superadmin-backend/.env ]; then
@@ -213,12 +254,11 @@ jobs:
               echo "DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375" >> superadmin-backend/.env
             fi
 
-            echo "=== Freeing disk space before build ==="
-            sudo journalctl --vacuum-size=50M 2>/dev/null || true
+            echo "=== Freeing disk space before migration ==="
+            sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
+            sudo journalctl --vacuum-size=20M 2>/dev/null || true
             sudo apt-get clean 2>/dev/null || true
             sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
-            sudo docker system prune -af 2>/dev/null || true
-            sudo docker builder prune -af 2>/dev/null || true
             df -h /
 
             echo "=== Starting database services ==="
@@ -234,6 +274,14 @@ jobs:
               sleep 2
             done
 
+            echo "=== Ensuring alembic_version column is VARCHAR(128) ==="
+            sudo docker compose exec -T postgres psql -U uniex -d uniex -c "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128);" 2>/dev/null || true
+            sudo docker compose exec -T postgres-superadmin psql -U uniex -d uniex_superadmin -c "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128);" 2>/dev/null || true
+
+            echo "=== Building backend image for migrations ==="
+            export DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1
+            sudo docker compose build backend
+
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
               sh -c "alembic upgrade heads"
@@ -242,9 +290,26 @@ jobs:
             sudo docker compose run --rm backend \
               sh -c "python seed_tenant_domains.py"
 
-            echo "=== Building services sequentially (prevents RAM/CPU exhaustion) ==="
-            sudo docker compose build backend
+      # -----------------------------------------------------------------------
+      # Step 2: Build services, restart containers, and verify health
+      # -----------------------------------------------------------------------
+      - name: Build, Restart, and Verify Production Containers
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          timeout: 45m
+          command_timeout: 45m
+          script: |
+            set -euo pipefail
+            cd ~/Client/Uniex
+            export DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1
+
+            echo "=== Building superadmin-backend ==="
             sudo docker compose build superadmin-backend
+
+            echo "=== Building frontend services sequentially ==="
             sudo docker compose build admin
             sudo docker compose build super-admin
             sudo docker compose build portal
@@ -278,6 +343,6 @@ jobs:
             sudo docker compose ps
 
             echo "=== Pruning dangling images ==="
-            sudo docker system prune -f
+            sudo docker image prune -f
 
             echo "=== Deploy complete ==="

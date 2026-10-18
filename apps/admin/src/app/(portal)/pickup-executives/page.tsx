@@ -73,8 +73,14 @@ interface Shipment {
   total_price: number | null;
   currency: string;
   payment_mode?: string | null;
+  payment_status?: string | null;
   sender_address?: string | null;
   sender_address_pending?: boolean;
+  is_address_pending?: boolean;
+  is_kyc_completed?: boolean;
+  is_payment_pending?: boolean;
+  can_advance_status?: boolean;
+  advancement_block_reasons?: string[];
   created_at: string;
 }
 
@@ -1399,13 +1405,34 @@ function ExecutiveFullPageView({
                     required
                   >
                     <option value="">Choose pending shipment…</option>
-                    {unassigned.map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.booking_number} — {s.sender_city || s.sender_name} → {s.receiver_country} (₹{s.total_price || 0})
-                      </option>
-                    ))}
+                    {unassigned.map(s => {
+                      const isAddrPending = Boolean(s.is_address_pending);
+                      return (
+                        <option key={s.id} value={s.id} disabled={isAddrPending}>
+                          {s.booking_number} — {s.sender_city || s.sender_name} → {s.receiver_country} (₹{s.total_price || 0}){isAddrPending ? ' ⚠️ [Address Pending]' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
+
+                {selectedShipmentToAssign && (() => {
+                  const s = unassigned.find(item => String(item.id) === selectedShipmentToAssign);
+                  if (s?.is_address_pending) {
+                    return (
+                      <div className="p-2.5 rounded-xl text-xs bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 flex items-start gap-2">
+                        <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-600" />
+                        <div>
+                          <p className="font-bold">Address Incomplete</p>
+                          <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+                            Sender or receiver address details are missing. Please complete the address before assigning a pickup rider.
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1449,7 +1476,7 @@ function ExecutiveFullPageView({
 
                 <button
                   type="submit"
-                  disabled={assigning || !selectedShipmentToAssign}
+                  disabled={assigning || !selectedShipmentToAssign || Boolean(unassigned.find(item => String(item.id) === selectedShipmentToAssign)?.is_address_pending)}
                   className="w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
                 >
                   {assigning ? <RefreshCw size={13} className="animate-spin" /> : <UserCheck size={14} />}
