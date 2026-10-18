@@ -18,6 +18,7 @@ import {
   Loader2, MessageSquare, Plus, Send, Ticket, X,
 } from 'lucide-react';
 import Footer from '@/components/Footer';
+import WhatsAppButton from '@/components/WhatsAppButton';
 
 // ── Status helpers ────────────────────────────────────────────────────────────
 
@@ -911,6 +912,8 @@ function SupportContent() {
           </div>
         </div>
       )}
+
+      <WhatsAppButton />
     </div>
   );
 }

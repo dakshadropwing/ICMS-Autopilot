@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COUNTRY_NAMES, RECOMMENDED_COUNTRIES } from '@/lib/countries';
+import WhatsAppButton from '@/components/WhatsAppButton';
 
 const ITEM_TYPES = [
   'Document & Parcels',
@@ -590,6 +591,7 @@ export default function PricingClient() {
           </div>
         </div>
       </div>
+      <WhatsAppButton />
     </div>
   );
 }

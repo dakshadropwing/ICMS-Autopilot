@@ -19,11 +19,8 @@ export function WhatsAppIcon({ size = 20, className = '' }: { size?: number; cla
 
 export default function WhatsAppButton({ message }: { message?: string }) {
   const { config } = useTenantConfig();
-  const companyName = config?.branding?.white_label_portal_name || config?.company_name || 'us';
-  const phone = config?.phone?.replace(/\D/g, '') || '';
-
-  // Don't render if no tenant phone is configured
-  if (!phone) return null;
+  const companyName = config?.branding?.white_label_portal_name || config?.company_name || 'UniEx';
+  const phone = config?.phone?.replace(/\D/g, '') || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919600879666';
 
   const defaultMessage = `Hi ${companyName}! I'd like to enquire about shipping.`;
   const encodedMsg = encodeURIComponent(message ?? defaultMessage);
@@ -33,13 +30,12 @@ export default function WhatsAppButton({ message }: { message?: string }) {
       href={`https://wa.me/${phone}?text=${encodedMsg}`}
       target="_blank"
       rel="noopener noreferrer"
-      // On mobile: bottom-20 left-4 so it doesn't overlap bottom action bars or form buttons
-      // On desktop: bottom-6 right-6
-      className="fixed bottom-20 sm:bottom-6 left-4 sm:left-auto sm:right-6 z-40 w-13 h-13 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebe58] rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105 hover:shadow-xl active:scale-95"
+      // Docked to bottom-right: bottom-20 on mobile (above bottom nav/steppers) and bottom-6 on desktop
+      className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 w-13 h-13 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebe58] text-white rounded-full shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:shadow-2xl active:scale-95 cursor-pointer ring-4 ring-emerald-500/20"
       title="Chat on WhatsApp"
       aria-label="Chat on WhatsApp"
     >
-      <WhatsAppIcon size={26} className="text-white sm:w-7 sm:h-7" />
+      <WhatsAppIcon size={28} className="text-white sm:w-8 sm:h-8" />
     </a>
   );
 }
