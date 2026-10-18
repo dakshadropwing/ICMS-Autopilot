@@ -879,6 +879,68 @@ export const systemAnnouncementsApi = {
     }),
 };
 
+/** Website enquiries (demo / quote / contact) from the ShippySoft marketing site. */
+export type MarketingLeadStatus =
+  | 'new'
+  | 'contacted'
+  | 'qualified'
+  | 'demo_scheduled'
+  | 'closed_won'
+  | 'closed_lost';
+
+export type MarketingLead = {
+  id: string;
+  source: string;
+  intent: 'demo' | 'quote' | 'contact' | 'waitlist';
+  full_name: string;
+  email: string;
+  company: string;
+  job_title: string | null;
+  website: string | null;
+  country: string;
+  volume_tier: string | null;
+  improvement_notes: string;
+  contact_method: string | null;
+  phone: string | null;
+  consent_given: boolean;
+  status: MarketingLeadStatus;
+  is_priority: boolean;
+  submitted_at: string | null;
+  created_at: string;
+};
+
+export type MarketingLeadFilters = {
+  intent?: MarketingLead['intent'];
+  status?: MarketingLeadStatus;
+  priority_only?: boolean;
+  date_from?: string;
+  date_to?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export const marketingLeadsApi = {
+  list: (filters: MarketingLeadFilters = {}) => {
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value === undefined || value === '' || value === false) continue;
+      qs.set(key, String(value));
+    }
+    const query = qs.toString();
+    return request<MarketingLead[]>(`/api/superadmin/leads${query ? `?${query}` : ''}`);
+  },
+
+  setStatus: (id: string, status: MarketingLeadStatus) =>
+    request<MarketingLead>(`/api/superadmin/leads/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  /** Permanently erase an enquiry (GDPR erasure). Needs leads.manage; audited server-side. */
+  remove: (id: string) =>
+    request<void>(`/api/superadmin/leads/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
 // ── Public branding (no auth) ─────────────────────────────────────────────────
 
 export interface PublicBranding {

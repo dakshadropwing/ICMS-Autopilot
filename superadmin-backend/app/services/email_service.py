@@ -5,9 +5,9 @@ All functions are fire-and-forget; callers should catch exceptions.
 import datetime
 import json
 import logging
+import re
 import smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+from email.message import EmailMessage
 from typing import Optional
 
 import httpx
@@ -50,20 +50,27 @@ def _send_via_msg91(template_id: str, to_email: str, variables: dict) -> bool:
 # SMTP fallback
 # ---------------------------------------------------------------------------
 
+def _header_safe(value: str) -> str:
+    """Collapse CR/LF (and other control chars) so a value cannot break out of its header."""
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]+", " ", str(value)).split())
+
+
 def _send_via_smtp(to_email: str, subject: str, html_body: str) -> bool:
     if not settings.SMTP_HOST or not settings.SMTP_USER:
         return False
     try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        msg["From"] = settings.SMTP_FROM
-        msg["To"] = to_email
-        msg.attach(MIMEText(html_body, "html"))
+        # EmailMessage (modern policy) refuses header values containing CR/LF, and every value is
+        # also stripped of them first, so subject/recipient text can never inject extra headers.
+        msg = EmailMessage()
+        msg["Subject"] = _header_safe(subject)
+        msg["From"] = _header_safe(settings.SMTP_FROM)
+        msg["To"] = _header_safe(to_email)
+        msg.set_content(html_body, subtype="html")
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10.0) as server:
             server.ehlo()
             server.starttls()
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.sendmail(settings.SMTP_FROM, [to_email], msg.as_string())
+            server.send_message(msg)
         return True
     except Exception:
         _log.exception("SMTP send failed for %s", to_email)

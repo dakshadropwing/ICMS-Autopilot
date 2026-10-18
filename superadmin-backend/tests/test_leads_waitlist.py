@@ -65,7 +65,7 @@ def test_other_enquiries_still_require_country_and_notes(client, secret):
         assert client.post("/api/superadmin/leads/inbound", json=missing_country, headers=headers).status_code == 422
         missing_notes = _envelope(intent=intent, country="India")
         assert client.post("/api/superadmin/leads/inbound", json=missing_notes, headers=headers).status_code == 422
-        complete = _envelope(intent=intent, country="India", improve="Something to improve.")
+        complete = _envelope(intent=intent, country="India", improve="Something to improve.", email=f"{intent}@example.com")
         assert client.post("/api/superadmin/leads/inbound", json=complete, headers=headers).status_code == 201
 
 

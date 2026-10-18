@@ -6,7 +6,10 @@ lead id only, so the sales inbox is the one place those details appear.
 import datetime
 import html
 import logging
+import re
+from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -24,8 +27,35 @@ def _as_naive_utc(value: datetime.datetime) -> datetime.datetime:
     return value.astimezone(datetime.timezone.utc).replace(tzinfo=None)
 
 
-def create_lead(db: Session, envelope: LeadEnvelope) -> MarketingLead:
+DEDUPE_WINDOW = datetime.timedelta(minutes=10)
+
+
+def _one_line(value: str) -> str:
+    """Strip CR/LF and control characters, for anything placed in an email subject."""
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]+", " ", value or "").split())
+
+
+def find_recent_duplicate(db: Session, email: str, company: str) -> Optional[MarketingLead]:
+    """An identical email + company submitted within the last 10 minutes (double-click, retry)."""
+    since = datetime.datetime.utcnow() - DEDUPE_WINDOW
+    return (
+        db.query(MarketingLead)
+        .filter(
+            func.lower(MarketingLead.email) == email.strip().lower(),
+            func.lower(MarketingLead.company) == company.strip().lower(),
+            MarketingLead.created_at >= since,
+        )
+        .order_by(MarketingLead.created_at.desc())
+        .first()
+    )
+
+
+def create_lead(db: Session, envelope: LeadEnvelope) -> tuple[MarketingLead, bool]:
+    """(lead, created). created is False when an identical recent submission already exists."""
     lead = envelope.lead
+    existing = find_recent_duplicate(db, lead.email, lead.company)
+    if existing is not None:
+        return existing, False
     row = MarketingLead(
         source=envelope.source,
         intent=lead.intent,
@@ -48,7 +78,7 @@ def create_lead(db: Session, envelope: LeadEnvelope) -> MarketingLead:
     db.add(row)
     db.commit()
     db.refresh(row)
-    return row
+    return row, True
 
 
 def notify_recipients() -> list[str]:
@@ -59,9 +89,9 @@ def build_alert(lead: MarketingLead) -> tuple[str, str]:
     """(subject, HTML body). Every user-supplied value is escaped before it reaches the email."""
     tier = lead.volume_tier or "volume not given"
     if lead.intent == "waitlist":
-        subject = f"New ShippySoft waitlist signup: {lead.company}"
+        subject = f"New ShippySoft waitlist signup: {_one_line(lead.company)}"
     else:
-        subject = f"New ShippySoft enquiry: {lead.company} ({tier})"
+        subject = f"New ShippySoft enquiry: {_one_line(lead.company)} ({_one_line(tier)})"
     priority = "<p><strong>Priority: highest volume band.</strong></p>" if lead.is_priority else ""
     rows = [
         ("Contact person", lead.full_name),

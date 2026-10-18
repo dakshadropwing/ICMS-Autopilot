@@ -1,20 +1,24 @@
 """add marketing enquiries (superadmin_leads) for the ShippySoft website
 
-Revision ID: 0007_marketing_leads
-Revises: 0006_system_announcements_and_rate_limits
+Revision ID: 0009_marketing_leads
+Revises: 0008_tenant_ops_hardening
 Create Date: 2026-10-19 00:00:00.000000
 
 """
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
-revision = '0007_marketing_leads'
-down_revision = '0006_system_announcements_and_rate_limits'
+revision = '0009_marketing_leads'
+down_revision = '0008_tenant_ops_hardening'
 branch_labels = None
 depends_on = None
 
 
 def upgrade():
+    # Idempotent: a database created via Base.metadata.create_all may already have the table.
+    if inspect(op.get_bind()).has_table('superadmin_leads'):
+        return
     op.create_table(
         'superadmin_leads',
         sa.Column('id', sa.String(length=36), nullable=False),
@@ -45,6 +49,8 @@ def upgrade():
 
 
 def downgrade():
+    if not inspect(op.get_bind()).has_table('superadmin_leads'):
+        return
     op.drop_index('ix_superadmin_leads_created_at', table_name='superadmin_leads')
     op.drop_index('ix_superadmin_leads_is_priority', table_name='superadmin_leads')
     op.drop_index('ix_superadmin_leads_status', table_name='superadmin_leads')

@@ -11,7 +11,7 @@ import {
   Radio, Database, History, Activity, LogOut, Zap,
   XCircle, LayoutDashboard, Receipt, Globe, Lock,
   Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
-  ChevronRight as ChevronRightIcon, Loader2, Terminal, BarChart2, UserCog,
+  ChevronRight as ChevronRightIcon, Loader2, Terminal, BarChart2, UserCog, Megaphone,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/ui';
 import { superadminApi } from '@/lib/api';
@@ -45,6 +45,7 @@ const NAV: NavGroup[] = [
       { href: '/plans', label: 'Plans', icon: CreditCard },
       { href: '/billing', label: 'Billing', icon: Receipt },
       { href: '/usage', label: 'Usage', icon: BarChart2 },
+      { href: '/leads', label: 'Marketing Leads', icon: Megaphone },
     ],
   },
   {

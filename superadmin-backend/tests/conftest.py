@@ -93,6 +93,21 @@ def _schema():
                 pass
 
 
+@pytest.fixture(autouse=True)
+def _clean_leads(_schema):
+    """Enquiry intake de-duplicates identical submissions, so start each test without leads."""
+    from app.database import SessionLocal
+    from app.models.lead import MarketingLead
+
+    session = SessionLocal()
+    try:
+        session.query(MarketingLead).delete()
+        session.commit()
+    finally:
+        session.close()
+    yield
+
+
 @pytest.fixture()
 def db(_schema):
     from app.database import SessionLocal
