@@ -39,7 +39,7 @@ export default function Logo({ variant = 'dark', size = 'md', priority = false }
   const logoImg = (
     <Image
       src="/images/uniex-courier-logo.png"
-      alt={displayName}
+      alt="UniEx Courier"
       width={w}
       height={h}
       priority={priority}

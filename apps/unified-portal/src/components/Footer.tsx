@@ -51,7 +51,7 @@ export default function Footer() {
             </div>
             {/* Was text-gray-500, which sat at roughly 2:1 against this dark
                 green. Raised to the footer's own text colour. */}
-            <p className="max-w-xs text-sm leading-relaxed text-emerald-100/70">
+            <p className="max-w-xs text-sm leading-relaxed text-emerald-100/70" suppressHydrationWarning>
               {companyName}. Trusted since 2006 for reliable international shipping from India.
             </p>
 

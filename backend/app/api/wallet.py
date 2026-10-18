@@ -284,7 +284,7 @@ def pay_with_wallet(
         shipment.payment_mode = "wallet"
         if shipment.status in ("payment_pending", "pending"):
             shipment.status = "booked"
-            from app.models.shipment import TrackingEvent
+            from app.models.tracking import TrackingEvent
             event = TrackingEvent(
                 shipment_id=shipment.id,
                 status="booked",
