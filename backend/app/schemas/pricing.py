@@ -126,6 +126,13 @@ class CourierOption(BaseModel):
     requires_ceo_approval: bool = False
     margin_health_badge: str = "GREEN_SAFE"
 
+    # --- Profit-Optimization & Selection (UX-61) ------------------------
+    is_recommended: bool = False
+    badge: Optional[str] = None
+    benefit_callout: Optional[str] = None
+    profit_score: float = 0.0
+    floor_price_applied: bool = False
+
 
 class PricingResponse(BaseModel):
     destination_country: str
@@ -147,4 +154,45 @@ class PricingResponse(BaseModel):
     options: List[CourierOption] = Field(default_factory=list)
     service_tiers: List[CourierOption] = Field(default_factory=list)
     currency_conversions: Optional[dict[str, dict]] = None
+
+    recommended_tier: Optional[str] = None
+    recommended_carrier_id: Optional[str] = None
+
+
+class SurchargeAuditDetail(BaseModel):
+    fuel_surcharge: float = 0.0
+    emergency_surcharge: float = 0.0
+    remote_area_surcharge: float = 0.0
+    category_surcharge: float = 0.0
+    total_surcharges: float = 0.0
+    surcharges_in_taxable_subtotal: bool = True
+
+
+class RateSlabAuditItem(BaseModel):
+    weight_kg: float
+    carrier_code: str
+    courier_name: str
+    service_name: str
+    service_tier: str
+    wholesale_cost: float
+    sell_price_pre_gst: float
+    customer_total_price: float
+    gross_margin_inr: float
+    gross_margin_pct: float
+    min_margin_floor_pct: float
+    floor_price_applied: bool
+    is_compliant: bool
+    surcharges: SurchargeAuditDetail
+
+
+class RateSlabAuditSummary(BaseModel):
+    country: str
+    total_slabs_audited: int
+    compliant_slabs_count: int
+    floor_adjusted_slabs_count: int
+    negative_margin_slabs_count: int
+    min_margin_floor_pct: float
+    audit_status: str
+    slabs: List[RateSlabAuditItem]
+
 

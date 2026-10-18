@@ -9,7 +9,8 @@ import {
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
   Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle, GraduationCap, Zap,
-  ChevronDown, ChevronUp, ClipboardList, Banknote, Ban, MessageSquare, ArrowRight
+  ChevronDown, ChevronUp, ClipboardList, Banknote, Ban, MessageSquare, ArrowRight,
+  Trash2, Plus
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -78,6 +79,14 @@ const COUNTRY_DIAL_CODE: Record<string, string> = {
 interface PackageItem {
   description: string;
   value: number;
+}
+
+interface MultiBoxItem {
+  box_no: number;
+  actual_weight: number | '';
+  length: number | '';
+  width: number | '';
+  height: number | '';
 }
 
 const TIME_SLOTS = [
@@ -665,6 +674,50 @@ function BookContent() {
   const [lengthCm, setLengthCm] = useState<number | ''>(urlLength ?? '');
   const [widthCm, setWidthCm] = useState<number | ''>(urlWidth ?? '');
   const [heightCm, setHeightCm] = useState<number | ''>(urlHeight ?? '');
+  const [isMultiBox, setIsMultiBox] = useState(false);
+  const [multiBoxes, setMultiBoxes] = useState<MultiBoxItem[]>([
+    { box_no: 1, actual_weight: urlWeight || 1, length: urlLength ?? '', width: urlWidth ?? '', height: urlHeight ?? '' },
+    { box_no: 2, actual_weight: 1, length: '', width: '', height: '' },
+  ]);
+
+  const handleToggleMultiBox = (enabled: boolean) => {
+    setIsMultiBox(enabled);
+    if (enabled && multiBoxes.length === 0) {
+      setMultiBoxes([
+        {
+          box_no: 1,
+          actual_weight: actualWeight || 1,
+          length: lengthCm,
+          width: widthCm,
+          height: heightCm,
+        },
+        { box_no: 2, actual_weight: 1, length: '', width: '', height: '' },
+      ]);
+    }
+  };
+
+  const handleAddBox = () => {
+    setMultiBoxes(prev => [
+      ...prev,
+      { box_no: prev.length + 1, actual_weight: 1, length: '', width: '', height: '' },
+    ]);
+  };
+
+  const handleRemoveBox = (index: number) => {
+    setMultiBoxes(prev => {
+      if (prev.length <= 1) return prev;
+      const next = prev.filter((_, i) => i !== index);
+      return next.map((b, i) => ({ ...b, box_no: i + 1 }));
+    });
+  };
+
+  const handleBoxChange = (index: number, field: keyof MultiBoxItem, value: any) => {
+    setMultiBoxes(prev => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
 
   // Step 2: Sender State (Origin India)
   const [sender, setSender] = useState({
@@ -757,19 +810,41 @@ function BookContent() {
 
   // Volumetric calculation (L x W x H / 5000 in cm)
   const volumetricWeight = useMemo(() => {
+    if (isMultiBox) {
+      const totalVol = multiBoxes.reduce((acc, b) => {
+        const l = typeof b.length === 'number' ? b.length : (parseFloat(String(b.length)) || 0);
+        const w = typeof b.width === 'number' ? b.width : (parseFloat(String(b.width)) || 0);
+        const h = typeof b.height === 'number' ? b.height : (parseFloat(String(b.height)) || 0);
+        if (!l || !w || !h) return acc;
+        return acc + (l * w * h) / 5000;
+      }, 0);
+      return Math.round(totalVol * 100) / 100;
+    }
     const l = typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || 0);
     const w = typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || 0);
     const h = typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || 0);
     if (!l || !w || !h) return 0;
     const vol = (l * w * h) / 5000;
     return Math.round(vol * 100) / 100;
-  }, [lengthCm, widthCm, heightCm]);
+  }, [isMultiBox, multiBoxes, lengthCm, widthCm, heightCm]);
+
+  const totalActualWeight = useMemo(() => {
+    if (isMultiBox) {
+      const total = multiBoxes.reduce((acc, b) => {
+        const act = typeof b.actual_weight === 'number' ? b.actual_weight : (parseFloat(String(b.actual_weight)) || 0);
+        return acc + act;
+      }, 0);
+      return Math.round(total * 100) / 100;
+    }
+    const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
+    return Math.round(act * 100) / 100;
+  }, [isMultiBox, multiBoxes, actualWeight]);
 
   const chargeableWeight = useMemo(() => {
     if (weightPending) return MINIMUM_ESTIMATE_WEIGHT_KG;
-    const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
-    return Math.round(act * 100) / 100;
-  }, [actualWeight, weightPending]);
+    const billable = Math.max(totalActualWeight, volumetricWeight);
+    return Math.round(billable * 100) / 100;
+  }, [totalActualWeight, volumetricWeight, weightPending]);
 
   // Live Carrier Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
@@ -851,6 +926,8 @@ function BookContent() {
           if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
           if (d.upiId) setUpiId(d.upiId);
           if (d.useWallet !== undefined) setUseWallet(d.useWallet);
+          if (d.isMultiBox !== undefined) setIsMultiBox(!!d.isMultiBox);
+          if (d.multiBoxes && Array.isArray(d.multiBoxes)) setMultiBoxes(d.multiBoxes);
           if (d.step > 1 || d.itemDescription || (d.packageItems && d.packageItems.length > 0) || d.sender?.full_name || d.receiver?.full_name) {
             setDraftRestored(true);
           }
@@ -880,6 +957,8 @@ function BookContent() {
         lengthCm,
         widthCm,
         heightCm,
+        isMultiBox,
+        multiBoxes,
         selectedCourier,
         selectedService,
         totalPrice,
@@ -901,7 +980,7 @@ function BookContent() {
   }, [
     isHydrated,
     step, destinationCountry, destinationPostal, category, packageItems,
-    actualWeight, lengthCm, widthCm, heightCm, selectedCourier, selectedService,
+    actualWeight, lengthCm, widthCm, heightCm, isMultiBox, multiBoxes, selectedCourier, selectedService,
     totalPrice, days, sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId, useWallet
   ]);
 
@@ -959,13 +1038,21 @@ function BookContent() {
     setLoadingRates(true);
     try {
       const selectedCatObj = CATEGORIES.find(c => c.id === category);
+      const boxesPayload = isMultiBox && !weightPending ? multiBoxes.map(b => ({
+        length: typeof b.length === 'number' ? b.length : (parseFloat(String(b.length)) || undefined),
+        width: typeof b.width === 'number' ? b.width : (parseFloat(String(b.width)) || undefined),
+        height: typeof b.height === 'number' ? b.height : (parseFloat(String(b.height)) || undefined),
+        actual_weight: typeof b.actual_weight === 'number' ? b.actual_weight : (parseFloat(String(b.actual_weight)) || 0),
+      })) : undefined;
+
       const res = await pricingApi.calculate({
         destination_country: destinationCountry,
         destination_postal_code: destinationPostal || '',
-        actual_weight: weightPending ? MINIMUM_ESTIMATE_WEIGHT_KG : (typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0)),
-        length: weightPending ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
-        width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
-        height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
+        actual_weight: weightPending ? MINIMUM_ESTIMATE_WEIGHT_KG : totalActualWeight,
+        length: (weightPending || isMultiBox) ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
+        width: (weightPending || isMultiBox) ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
+        height: (weightPending || isMultiBox) ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
+        boxes: boxesPayload,
         category: category,
         is_medicine: selectedCatObj?.isMed || false,
         is_electronics: selectedCatObj?.isElec || false,
@@ -980,9 +1067,11 @@ function BookContent() {
       const tierList = (res?.service_tiers && res.service_tiers.length > 0) ? res.service_tiers : (res?.options || []);
       if (tierList.length > 0) {
         setCarrierOptions(tierList);
-        const match = tierList.find(o => selectedTier && o.service_tier === selectedTier)
-          || tierList.find(o => o.courier_name === selectedCourier && o.service_name === selectedService)
-          || tierList.find(o => selectedCourier && o.courier_name?.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0]))
+        const match = (selectedTier ? tierList.find(o => o.service_tier === selectedTier) : null)
+          || (selectedCourier ? tierList.find(o => o.courier_name === selectedCourier && o.service_name === selectedService) : null)
+          || (selectedCourier ? tierList.find(o => o.courier_name?.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0])) : null)
+          || (res?.recommended_tier ? tierList.find(o => o.service_tier === res.recommended_tier) : null)
+          || tierList.find(o => (o as any).is_recommended)
           || tierList[0];
 
         if (match) {
@@ -1017,7 +1106,7 @@ function BookContent() {
 
   useEffect(() => {
     fetchRates();
-  }, [destinationCountry, destinationPostal, actualWeight, weightPending, lengthCm, widthCm, heightCm, category]);
+  }, [destinationCountry, destinationPostal, actualWeight, isMultiBox, multiBoxes, totalActualWeight, weightPending, lengthCm, widthCm, heightCm, category]);
 
   // Fetch KYC status, saved addresses, wallet balance on user login
   const fetchKyc = async () => {
@@ -1643,8 +1732,28 @@ function BookContent() {
         errors.declaredValue = 'Total declared value exceeds ₹25,000 maximum limit.';
       }
     }
-    if (!weightPending && (!actualWeight || actualWeight < 0.1 || actualWeight > 30)) {
-      errors.actualWeight = 'Weight must be between 0.1 kg and 30 kg.';
+    if (!weightPending) {
+      if (isMultiBox) {
+        if (!multiBoxes || multiBoxes.length === 0) {
+          errors.actualWeight = 'At least one carton is required.';
+        } else {
+          for (let i = 0; i < multiBoxes.length; i++) {
+            const b = multiBoxes[i];
+            const w = typeof b.actual_weight === 'number' ? b.actual_weight : parseFloat(String(b.actual_weight));
+            if (!w || isNaN(w) || w <= 0) {
+              errors.actualWeight = `Carton #${i + 1} must have a valid actual weight (> 0 kg).`;
+              break;
+            }
+          }
+          if (!errors.actualWeight && (totalActualWeight < 0.1 || totalActualWeight > 100)) {
+            errors.actualWeight = 'Total shipment weight must be between 0.1 kg and 100 kg.';
+          }
+        }
+      } else {
+        if (!actualWeight || actualWeight < 0.1 || actualWeight > 30) {
+          errors.actualWeight = 'Weight must be between 0.1 kg and 30 kg.';
+        }
+      }
     }
     if (!selectedCourier) {
       errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
@@ -1889,10 +1998,24 @@ function BookContent() {
 
         // Package details & Dimensions
         weight_pending: weightPending,
-        actual_weight: weightPending ? undefined : (typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0)),
-        length: weightPending ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
-        width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
-        height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
+        actual_weight: weightPending ? undefined : totalActualWeight,
+        length: (weightPending || isMultiBox) ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
+        width: (weightPending || isMultiBox) ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
+        height: (weightPending || isMultiBox) ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
+        boxes: isMultiBox && !weightPending ? multiBoxes.map(b => ({
+          length: typeof b.length === 'number' ? b.length : (parseFloat(String(b.length)) || 0),
+          width: typeof b.width === 'number' ? b.width : (parseFloat(String(b.width)) || 0),
+          height: typeof b.height === 'number' ? b.height : (parseFloat(String(b.height)) || 0),
+          actual_weight: typeof b.actual_weight === 'number' ? b.actual_weight : (parseFloat(String(b.actual_weight)) || 0),
+        })) : undefined,
+        boxes_detail: isMultiBox && !weightPending ? JSON.stringify(multiBoxes.map((b, idx) => ({
+          box_no: idx + 1,
+          length: typeof b.length === 'number' ? b.length : (parseFloat(String(b.length)) || 0),
+          width: typeof b.width === 'number' ? b.width : (parseFloat(String(b.width)) || 0),
+          height: typeof b.height === 'number' ? b.height : (parseFloat(String(b.height)) || 0),
+          actual_weight: typeof b.actual_weight === 'number' ? b.actual_weight : (parseFloat(String(b.actual_weight)) || 0),
+          volumetric_weight: Math.round((((typeof b.length === 'number' ? b.length : (parseFloat(String(b.length)) || 0)) * (typeof b.width === 'number' ? b.width : (parseFloat(String(b.width)) || 0)) * (typeof b.height === 'number' ? b.height : (parseFloat(String(b.height)) || 0))) / 5000) * 100) / 100,
+        }))) : undefined,
         category: category,
         item_description: shipmentType === 'document' ? 'Documents' : itemDescription,
         declared_value: shipmentType === 'document' ? 0 : (typeof declaredValue === 'number' ? declaredValue : 1000),
@@ -2898,83 +3021,215 @@ function BookContent() {
                             </div>
                           ) : (
                             <>
-                              <div className="space-y-2.5">
-                                <div>
-                                  <label className={LABEL}>Weight (KG) *</label>
-                                  <div className="relative">
-                                    <input
-                                      type="number"
-                                      step="0.01"
-                                      min="0.1"
-                                      max="100"
-                                      value={actualWeight ?? ''}
-                                      onChange={e => {
-                                        const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
-                                        setActualWeight(val);
-                                        setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
-                                      }}
-                                      className={`${fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}`}
-                                      placeholder="e.g. 1.5"
-                                      required
-                                    />
-                                  </div>
-                                  {fieldErrors.actualWeight && <p className="text-xs text-red-600 font-bold mt-1">{fieldErrors.actualWeight}</p>}
-                                </div>
-
-                                <div className="pt-0.5">
-                                  <div className="flex items-center justify-between mb-1.5">
-                                    <label className={LABEL}>Dimensions (Optional)</label>
-                                    <span className="text-[10px] text-gray-500 font-medium">L × W × H (CM)</span>
-                                  </div>
-                                  <div className="grid grid-cols-3 gap-2">
-                                    <div>
-                                      <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Length</label>
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        placeholder="L (cm)"
-                                        value={lengthCm ?? ''}
-                                        onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                        className={INPUT_VALID}
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Width</label>
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        placeholder="W (cm)"
-                                        value={widthCm ?? ''}
-                                        onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                        className={INPUT_VALID}
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Height</label>
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        placeholder="H (cm)"
-                                        value={heightCm ?? ''}
-                                        onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                        className={INPUT_VALID}
-                                      />
-                                    </div>
-                                  </div>
-                                </div>
+                              {/* Shipment Packaging Mode Switcher */}
+                              <div className="flex items-center gap-1.5 p-1 bg-gray-100 rounded-lg">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleMultiBox(false)}
+                                  className={`flex-1 py-1.5 px-3 text-xs sm:text-sm font-bold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+                                    !isMultiBox
+                                      ? 'bg-white text-gray-900 shadow-xs'
+                                      : 'text-gray-500 hover:text-gray-800'
+                                  }`}
+                                >
+                                  <Package size={14} className={!isMultiBox ? 'text-brand' : 'text-gray-400'} /> Single Carton
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleMultiBox(true)}
+                                  className={`flex-1 py-1.5 px-3 text-xs sm:text-sm font-bold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+                                    isMultiBox
+                                      ? 'bg-brand text-white shadow-xs'
+                                      : 'text-gray-500 hover:text-gray-800'
+                                  }`}
+                                >
+                                  <Box size={14} className={isMultiBox ? 'text-white' : 'text-gray-400'} /> Multi-Box ({multiBoxes.length})
+                                </button>
                               </div>
 
-                              {/* Volumetric Weight Formula Breakdown — crystal clear 2-tier breakdown */}
+                              {!isMultiBox ? (
+                                <div className="space-y-2.5">
+                                  <div>
+                                    <label className={LABEL}>Weight (KG) *</label>
+                                    <div className="relative">
+                                      <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0.1"
+                                        max="100"
+                                        value={actualWeight ?? ''}
+                                        onChange={e => {
+                                          const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
+                                          setActualWeight(val);
+                                          setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                                        }}
+                                        className={`${fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}`}
+                                        placeholder="e.g. 1.5"
+                                        required
+                                      />
+                                    </div>
+                                    {fieldErrors.actualWeight && <p className="text-xs text-red-600 font-bold mt-1">{fieldErrors.actualWeight}</p>}
+                                  </div>
+
+                                  <div className="pt-0.5">
+                                    <div className="flex items-center justify-between mb-1.5">
+                                      <label className={LABEL}>Dimensions (Optional)</label>
+                                      <span className="text-[10px] text-gray-500 font-medium">L × W × H (CM)</span>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                      <div>
+                                        <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Length</label>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          placeholder="L (cm)"
+                                          value={lengthCm ?? ''}
+                                          onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                          className={INPUT_VALID}
+                                        />
+                                      </div>
+
+                                      <div>
+                                        <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Width</label>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          placeholder="W (cm)"
+                                          value={widthCm ?? ''}
+                                          onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                          className={INPUT_VALID}
+                                        />
+                                      </div>
+
+                                      <div>
+                                        <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Height</label>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          placeholder="H (cm)"
+                                          value={heightCm ?? ''}
+                                          onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                          className={INPUT_VALID}
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-3">
+                                  {multiBoxes.map((box, index) => {
+                                    const l = typeof box.length === 'number' ? box.length : (parseFloat(String(box.length)) || 0);
+                                    const w = typeof box.width === 'number' ? box.width : (parseFloat(String(box.width)) || 0);
+                                    const h = typeof box.height === 'number' ? box.height : (parseFloat(String(box.height)) || 0);
+                                    const boxVol = (l && w && h) ? Math.round(((l * w * h) / 5000) * 100) / 100 : 0;
+
+                                    return (
+                                      <div key={index} className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2.5">
+                                        <div className="flex items-center justify-between">
+                                          <div className="flex items-center gap-2">
+                                            <span className="w-5 h-5 rounded-full bg-brand text-white text-[10px] font-bold flex items-center justify-center">
+                                              {index + 1}
+                                            </span>
+                                            <span className="text-xs font-bold text-gray-800">Carton #{index + 1}</span>
+                                            {boxVol > 0 && (
+                                              <span className="text-[10px] text-gray-500 font-medium">
+                                                · Vol: <b>{boxVol} kg</b>
+                                              </span>
+                                            )}
+                                          </div>
+                                          {multiBoxes.length > 1 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleRemoveBox(index)}
+                                              className="text-gray-400 hover:text-red-500 p-1 transition-colors"
+                                              title="Remove carton"
+                                            >
+                                              <Trash2 size={14} />
+                                            </button>
+                                          )}
+                                        </div>
+
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                          <div>
+                                            <label className="text-[10px] text-gray-600 font-bold mb-0.5 block">Weight (KG) *</label>
+                                            <input
+                                              type="number"
+                                              step="0.01"
+                                              min="0.1"
+                                              max="50"
+                                              placeholder="e.g. 2.5"
+                                              value={box.actual_weight ?? ''}
+                                              onChange={e => {
+                                                handleBoxChange(index, 'actual_weight', e.target.value === '' ? '' : parseFloat(e.target.value));
+                                                setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                                              }}
+                                              className={INPUT_VALID}
+                                              required
+                                            />
+                                          </div>
+                                          <div>
+                                            <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Length (cm)</label>
+                                            <input
+                                              type="number"
+                                              min="1"
+                                              placeholder="L"
+                                              value={box.length ?? ''}
+                                              onChange={e => handleBoxChange(index, 'length', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                              className={INPUT_VALID}
+                                            />
+                                          </div>
+                                          <div>
+                                            <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Width (cm)</label>
+                                            <input
+                                              type="number"
+                                              min="1"
+                                              placeholder="W"
+                                              value={box.width ?? ''}
+                                              onChange={e => handleBoxChange(index, 'width', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                              className={INPUT_VALID}
+                                            />
+                                          </div>
+                                          <div>
+                                            <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Height (cm)</label>
+                                            <input
+                                              type="number"
+                                              min="1"
+                                              placeholder="H"
+                                              value={box.height ?? ''}
+                                              onChange={e => handleBoxChange(index, 'height', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                              className={INPUT_VALID}
+                                            />
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+
+                                  <button
+                                    type="button"
+                                    onClick={handleAddBox}
+                                    className="w-full py-2 border-2 border-dashed border-gray-300 hover:border-brand text-gray-600 hover:text-brand rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all bg-white hover:bg-brand-light/20 cursor-pointer"
+                                  >
+                                    <Plus size={14} /> Add Another Carton / Box
+                                  </button>
+                                  {fieldErrors.actualWeight && (
+                                    <p className="text-xs text-red-600 font-bold">{fieldErrors.actualWeight}</p>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* Volumetric Weight Formula Breakdown — crystal clear breakdown */}
                               <div className="bg-emerald-50/90 border border-emerald-200 rounded-lg p-2.5 text-xs space-y-1.5">
                                 <div className="flex items-center justify-between gap-1.5">
                                   <div className="flex items-center gap-1.5 text-emerald-950 font-semibold">
                                     <Scale size={14} className="text-emerald-700 shrink-0" />
-                                    <span>Actual: <b>{actualWeight || 0} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
+                                    <span>
+                                      Actual: <b>{totalActualWeight || 0} kg</b> · Vol: <b>{volumetricWeight} kg</b>
+                                      {isMultiBox && <span className="text-[11px] text-emerald-700 ml-1 font-normal">({multiBoxes.length} cartons)</span>}
+                                    </span>
                                   </div>
                                   <span
-                                    title={`Chargeable weight = max(actual, volumetric). Volumetric = L×W×H ÷ 5000. You are billed for ${chargeableWeight} kg${volumetricWeight > (typeof actualWeight === 'number' ? actualWeight : 0) ? ' because the package is light but takes up more space' : ''}.`}
+                                    title={`Chargeable weight = max(actual, volumetric). Volumetric = L×W×H ÷ 5000. You are billed for ${chargeableWeight} kg${volumetricWeight > totalActualWeight ? ' because the package takes up more space' : ''}.`}
                                     className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[9px] font-black flex items-center justify-center cursor-help shrink-0"
                                   >?</span>
                                 </div>
@@ -3049,17 +3304,32 @@ function BookContent() {
                                   ? selectedTier === opt.service_tier
                                   : (selectedCourier === courierName && selectedService === serviceName);
 
-                                  const badge = opt.service_tier === 'EXPRESS' ? (
+                                  const isRecommended = Boolean((opt as any).is_recommended);
+                                  const badgeText = (opt as any).badge || (
+                                    opt.service_tier === 'EXPRESS' ? 'Fastest SLA' :
+                                    opt.service_tier === 'STANDARD' ? 'Recommended' :
+                                    opt.service_tier === 'ECONOMY' ? 'Best Value' : null
+                                  );
+
+                                  const badge = isRecommended ? (
+                                    <span className="text-[10px] font-black text-amber-950 bg-gradient-to-r from-amber-200 to-amber-100 border border-amber-300 shadow-2xs px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+                                      <Sparkles size={11} className="text-amber-700" /> {badgeText || 'Recommended / Best Value'}
+                                    </span>
+                                  ) : opt.service_tier === 'EXPRESS' ? (
                                     <span className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300/60 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Zap size={10} /> Fastest SLA
+                                      <Zap size={10} /> {badgeText || 'Fastest SLA'}
                                     </span>
                                   ) : opt.service_tier === 'STANDARD' ? (
                                     <span className="text-[10px] font-bold text-emerald-900 bg-emerald-100 border border-emerald-300/60 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Sparkles size={10} /> Recommended
+                                      <Sparkles size={10} /> {badgeText || 'Standard Air'}
                                     </span>
                                   ) : opt.service_tier === 'ECONOMY' ? (
                                     <span className="text-[10px] font-bold text-blue-900 bg-blue-100 border border-blue-300/60 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Tag size={10} /> Best Value
+                                      <Tag size={10} /> {badgeText || 'Best Value'}
+                                    </span>
+                                  ) : badgeText ? (
+                                    <span className="text-[10px] font-bold text-gray-700 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+                                      {badgeText}
                                     </span>
                                   ) : null;
 
@@ -3076,6 +3346,8 @@ function BookContent() {
                                       }}
                                       className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col gap-2 ${isSelected
                                           ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
+                                          : isRecommended
+                                          ? 'border-amber-200/80 bg-amber-50/20 hover:border-amber-300'
                                           : 'border-gray-200 bg-white hover:border-gray-300'
                                         }`}
                                     >
@@ -3092,6 +3364,13 @@ function BookContent() {
                                         </div>
                                         {badge}
                                       </div>
+
+                                      {/* Benefit Callout (if present) */}
+                                      {(opt as any).benefit_callout && (
+                                        <p className="text-[11px] text-ink-soft/90 italic leading-snug">
+                                          {(opt as any).benefit_callout}
+                                        </p>
+                                      )}
 
                                       {/* Rate & SLA */}
                                       <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-gray-100/80">
@@ -3120,7 +3399,7 @@ function BookContent() {
                   country={destinationCountry}
                   courier={selectedCourier}
                   itemType={category}
-                  weight={actualWeight}
+                  weight={totalActualWeight}
                   chargeableWeight={chargeableWeight}
                   total={totalPrice}
                   days={days}
@@ -3188,7 +3467,7 @@ function BookContent() {
                     <p className="text-xs font-bold tracking-wider text-ink-soft uppercase mb-1.5">Package Details</p>
                     <div className="bg-gray-50 border border-gray-100 rounded-lg p-3.5 space-y-1.5">
                       <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Carrier:</span> {selectedCourier || '—'}</p>
-                      <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Weight:</span> {actualWeight ? `${actualWeight} kg` : 'Pending weigh-in'}</p>
+                      <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Weight:</span> {weightPending ? 'Pending weigh-in' : (isMultiBox ? `${totalActualWeight} kg (${multiBoxes.length} cartons)` : `${actualWeight} kg`)}</p>
                       <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Items:</span> {packageItems.map(i => i.description).filter(Boolean).join(', ') || '—'}</p>
                       <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Declared Value:</span> ₹{declaredValue.toLocaleString('en-IN')}</p>
                       {days && <p className="text-emerald-800 font-bold">Est. Transit: {days}</p>}
@@ -3232,7 +3511,7 @@ function BookContent() {
                 country={destinationCountry}
                 courier={selectedCourier}
                 itemType={category}
-                weight={actualWeight}
+                weight={totalActualWeight}
                 chargeableWeight={chargeableWeight}
                 total={totalPrice}
                 days={days}
@@ -3568,7 +3847,7 @@ function BookContent() {
               country={destinationCountry}
               courier={selectedCourier}
               itemType={category}
-              weight={actualWeight}
+              weight={totalActualWeight}
               chargeableWeight={chargeableWeight}
               total={totalPrice}
               days={days}

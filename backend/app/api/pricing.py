@@ -4,11 +4,12 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_role, get_current_user, get_current_user_optional, get_tenant_id
-from app.schemas.pricing import PricingRequest, PricingResponse
+from app.schemas.pricing import PricingRequest, PricingResponse, RateSlabAuditSummary
 from app.services.pricing_service import (
     calculate_pricing,
     calculate_pricing_for_customer,
     build_admin_breakdown,
+    audit_rate_slabs_margin_integrity,
 )
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.user import User
@@ -294,5 +295,25 @@ def delete_rate_override(
     db.delete(override)
     db.commit()
     return {"message": "Rate override deleted successfully"}
+
+
+@router.get("/audit/slabs", response_model=RateSlabAuditSummary)
+@router.post("/audit/slabs", response_model=RateSlabAuditSummary)
+def audit_rate_slabs_endpoint(
+    country: str = "United States",
+    min_margin_floor_pct: float = 20.0,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
+):
+    """Staff only: Audit wholesale carrier rate slabs against customer selling rates across weight tiers.
+    Enforces minimum gross margin floor (>= 20%) and validates surcharge markups."""
+    tenant_id = getattr(current_user, "tenant_id", None)
+    return audit_rate_slabs_margin_integrity(
+        db,
+        tenant_id=tenant_id,
+        country=country,
+        min_margin_floor_pct=min_margin_floor_pct,
+    )
+
 
 

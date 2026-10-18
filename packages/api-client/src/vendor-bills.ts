@@ -33,6 +33,45 @@ export interface VendorBillAwbItem {
   service?: string | null;
 }
 
+export interface ReconciliationItem {
+  awb_number: string;
+  carrier_awb?: string | null;
+  booking_number?: string | null;
+  measured_weight: number;
+  billed_weight: number;
+  weight_delta: number;
+  discrepancy_detected: boolean;
+  measured_amount?: number | null;
+  billed_amount?: number | null;
+  rate_per_kg: number;
+  excess_cost: number;
+  reason?: string | null;
+}
+
+export interface VendorBillReconciliationRequest {
+  tolerance_kg?: number;
+  auto_flag_dispute?: boolean;
+  rate_per_kg_default?: number;
+  carrier_data?: Array<Record<string, any>> | null;
+}
+
+export interface VendorBillReconciliationResponse {
+  bill_id: number;
+  bill_number: string;
+  vendor_code: string;
+  total_items: number;
+  matched_items: number;
+  discrepancy_count: number;
+  total_measured_weight: number;
+  total_billed_weight: number;
+  total_weight_delta: number;
+  total_excess_cost: number;
+  tolerance_kg: number;
+  status: string;
+  discrepancies: ReconciliationItem[];
+  all_items: ReconciliationItem[];
+}
+
 export interface VendorBill {
   id: number;
   tenant_id: number;
@@ -281,4 +320,90 @@ export const vendorBillsApi = {
   getBillAwbs: (billId: number): Promise<VendorBillAwbItem[]> => {
     return request<VendorBillAwbItem[]>(`/api/vendor-bills/${billId}/awbs`);
   },
+
+  /**
+   * Audit and reconcile vendor billed weights against warehouse scale weights
+   */
+  reconcile: (billId: number, payload: VendorBillReconciliationRequest): Promise<VendorBillReconciliationResponse> => {
+    return request<VendorBillReconciliationResponse>(`/api/vendor-bills/${billId}/reconcile`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /**
+   * Upload carrier CSV file and directly run weight/cost reconciliation
+   */
+  reconcileCsv: async (
+    billId: number,
+    file: File,
+    tolerance_kg = 0.1,
+    auto_flag_dispute = true,
+    rate_per_kg_default = 400.0,
+  ): Promise<VendorBillReconciliationResponse> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('tolerance_kg', String(tolerance_kg));
+    formData.append('auto_flag_dispute', String(auto_flag_dispute));
+    formData.append('rate_per_kg_default', String(rate_per_kg_default));
+
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
+    const baseUrl = getApiBaseUrl();
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${baseUrl}/api/vendor-bills/${billId}/reconcile-csv`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to reconcile CSV' }));
+      throw new Error(err.detail || 'Failed to reconcile CSV');
+    }
+
+    return res.json();
+  },
+
+  /**
+   * Upload carrier invoice CSV and generate a persistent Vendor Bill
+   */
+  uploadCarrierCsv: async (
+    file: File,
+    vendor_code: string,
+    vendor_name?: string,
+    bill_number?: string,
+  ): Promise<VendorBill> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('vendor_code', vendor_code);
+    if (vendor_name) formData.append('vendor_name', vendor_name);
+    if (bill_number) formData.append('bill_number', bill_number);
+
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
+    const baseUrl = getApiBaseUrl();
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${baseUrl}/api/vendor-bills/upload-carrier-csv`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to upload carrier CSV' }));
+      throw new Error(err.detail || 'Failed to upload carrier CSV');
+    }
+
+    return res.json();
+  },
 };
+

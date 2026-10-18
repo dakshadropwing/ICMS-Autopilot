@@ -231,7 +231,10 @@ def verify_domain(
     try:
         import dns.resolver  # dnspython
         answers = dns.resolver.resolve(txt_name, "TXT")
-        found_values = [str(r).strip('"') for ans in answers for r in ans.strings]
+        found_values = [
+            (r.decode("utf-8", errors="ignore") if isinstance(r, (bytes, bytearray)) else str(r)).strip('"')
+            for ans in answers for r in getattr(ans, "strings", [ans])
+        ]
     except Exception:
         # Fallback: try socket-based lookup (less reliable but no extra dep)
         try:

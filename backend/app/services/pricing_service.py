@@ -7,7 +7,8 @@ and applies the 4-step billing formula:
   Base -> Fuel -> COVID/Emergency + AWB + Remote Area + Special Surcharges -> 18% GST -> Margin -> Discount -> 3% Floor Check.
 """
 import logging
-from typing import Dict, List, Optional, Tuple
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,9 @@ from app.schemas.pricing import (
     CourierOption,
     PricingRequest,
     PricingResponse,
+    RateSlabAuditSummary,
+    RateSlabAuditItem,
+    SurchargeAuditDetail,
 )
 from app.services import partner_rate_service
 from app.services.postal_verification_service import verify_postal_code
@@ -225,6 +229,28 @@ def _is_commercial(req: PricingRequest) -> bool:
     return req.is_commercial or (req.category or "").lower() == "commercial"
 
 
+def compute_sla_conversion_weight(estimated_days: Optional[str], service_tier: Optional[str] = None) -> float:
+    """Calculate SLA conversion weight factor based on delivery speed.
+    Faster transit yields higher conversion probability:
+      2-3 days (avg 2.5) -> 1.25
+      3-5 days (avg 4.0) -> 1.10
+      4-6 days (avg 5.0) -> 1.00
+      6-9 days (avg 7.5) -> 0.75
+    """
+    if estimated_days:
+        nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", str(estimated_days))]
+        if nums:
+            avg_days = sum(nums) / len(nums)
+            weight = 1.0 + (5.0 - avg_days) / 10.0
+            return max(0.5, min(1.5, round(weight, 3)))
+    tier_upper = (service_tier or "").upper()
+    if tier_upper == "EXPRESS":
+        return 1.20
+    elif tier_upper == "ECONOMY":
+        return 0.80
+    return 1.00
+
+
 # ---------------------------------------------------------------------------
 # Step 4: Full Bill Calculation Formula
 # ---------------------------------------------------------------------------
@@ -256,6 +282,8 @@ def calculate_courier_bill(
     zone_match_value: Optional[str] = None,
     zone_country: Optional[str] = None,
     discount_percent_override: Optional[float] = None,
+    enforce_floor: bool = False,
+    min_margin_floor_pct_override: Optional[float] = None,
 ) -> CourierOption:
     """
     Applies the 4-Step Formula from RATE_CALCULATION_GUIDE.md:
@@ -263,7 +291,7 @@ def calculate_courier_bill(
       Step B: Emergency / COVID + Add-on Surcharges (Commercial, Food, Medicine, Remote, Insurance, Percentage Surcharge, Per-KG Surcharge)
       Step C: GST (18%) = Subtotal 2 * 0.18
       Step D: Gross Rate = Subtotal 3 * (1 + margin_percent / 100)
-      Step E: 3% Margin Floor Check
+      Step E: 3% Margin Floor Check (or strict margin floor enforcement if enforce_floor=True)
     """
     # Min Cost Gate Floor Check
     effective_base_rate = max(float(base_rate or 0.0), float(min_cost or 0.0))
@@ -328,7 +356,7 @@ def calculate_courier_bill(
     # Protected price rule explanation
     explanation = f"Base Cost + {margin_percent:.0f}% Margin + 18% GST"
 
-    # Step E: 3% Margin Floor Check
+    # Step E: Margin Floor Check & Enforcement
     # Margin is calculated on the pre-GST portion only — the GST collected
     # is pass-through tax, not company profit margin.
     customer_rate_pre_gst = round(customer_rate / (1.0 + gst_rate), 2) if gst_rate > 0 else customer_rate
@@ -336,6 +364,23 @@ def calculate_courier_bill(
     margin_pct = round((margin_amount / customer_rate_pre_gst) * 100.0, 2) if customer_rate_pre_gst > 0 else 0.0
     floor = _f(config.min_margin_floor_pct, 3.0)
     needs_approval = margin_pct < floor
+    floor_price_applied = False
+
+    # UX-61 Margin Floor Enforcement:
+    # If enforce_floor is enabled, guarantee that customer selling price satisfies the minimum gross margin threshold
+    # (default 20% or min_margin_floor_pct_override/config) without negative or thin margin exposure.
+    if enforce_floor:
+        target_floor_pct = _f(min_margin_floor_pct_override, max(_f(config.min_margin_floor_pct, 20.0), 20.0))
+        if margin_pct < target_floor_pct or customer_rate_pre_gst < subtotal_2:
+            safe_divisor = max(0.0001, 1.0 - (target_floor_pct / 100.0))
+            customer_rate_pre_gst = round(subtotal_2 / safe_divisor, 2)
+            customer_rate = round(customer_rate_pre_gst * (1.0 + gst_rate), 2)
+            gst_amount = round(customer_rate - customer_rate_pre_gst, 2)
+            margin_amount = round(customer_rate_pre_gst - subtotal_2, 2)
+            margin_pct = round((margin_amount / customer_rate_pre_gst) * 100.0, 2) if customer_rate_pre_gst > 0 else 0.0
+            floor_price_applied = True
+            needs_approval = False
+            explanation += f" (Margin Floor Enforced: {target_floor_pct:.0f}%)"
 
     return CourierOption(
         courier_name=courier_name,
@@ -377,6 +422,7 @@ def calculate_courier_bill(
         gross_margin_percentage=margin_pct,
         requires_ceo_approval=needs_approval,
         margin_health_badge="RED_MARGIN_RISK" if needs_approval else "GREEN_SAFE",
+        floor_price_applied=floor_price_applied,
     )
 
 
@@ -433,7 +479,13 @@ def map_to_service_tier(service_name: Optional[str], partner_code: Optional[str]
 # Main Calculation Entrypoint
 # ---------------------------------------------------------------------------
 
-def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
+def calculate_pricing(
+    req: PricingRequest,
+    db: Session,
+    tenant_id: Optional[int] = None,
+    enforce_floor: bool = False,
+    min_margin_floor_pct_override: Optional[float] = None,
+) -> PricingResponse:
     """
     Main rate calculation entry point.
     Resolves country through carrier-specific zones, validates postal codes & remote areas,
@@ -515,6 +567,8 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
             req=req,
             config=config,
             rate_per_kg=override_rate_per_kg,
+            enforce_floor=enforce_floor,
+            min_margin_floor_pct_override=min_margin_floor_pct_override,
         )
         options.append(opt_override)
 
@@ -637,6 +691,8 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
             zone_match_value=quote.get("zone_match_value"),
             zone_country=quote.get("zone_country"),
             discount_percent_override=effective_discount,
+            enforce_floor=enforce_floor,
+            min_margin_floor_pct_override=min_margin_floor_pct_override,
         )
 
     for partner in rate_card_partners:
@@ -727,6 +783,8 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
                         req=req,
                         config=config,
                         rate_per_kg=float(lane_rate.rate_per_kg),
+                        enforce_floor=enforce_floor,
+                        min_margin_floor_pct_override=min_margin_floor_pct_override,
                     )
                     tier_key = map_to_service_tier(opt_legacy.service_name, "UNIEX")
                     tier_meta = SERVICE_TIERS.get(tier_key, SERVICE_TIERS["STANDARD"])
@@ -756,7 +814,7 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
         candidates = tier_groups.get(tier_k, [])
         if not candidates:
             continue
-        # Find least-cost vendor for this service tier
+        # Find least-cost vendor for this service tier (smart carrier routing)
         best = min(candidates, key=lambda c: (c.requires_ceo_approval, c.total))
 
         # Build candidate vendor options summary for internal / staff view
@@ -821,8 +879,56 @@ def calculate_pricing(req: PricingRequest, db: Session, tenant_id: Optional[int]
             gross_margin_percentage=best.gross_margin_percentage,
             requires_ceo_approval=best.requires_ceo_approval,
             margin_health_badge=best.margin_health_badge,
+            floor_price_applied=best.floor_price_applied,
         )
         service_tier_options.append(tier_opt)
+
+    # -----------------------------------------------------------------------
+    # Profit-Maximizing Selection Logic (UX-61)
+    # Score = Net Margin (INR) * Conversion Weight (SLA)
+    # -----------------------------------------------------------------------
+    for tier_opt in service_tier_options:
+        sla_w = compute_sla_conversion_weight(tier_opt.estimated_days, tier_opt.service_tier)
+        tier_opt.profit_score = round(max(0.0, tier_opt.gross_margin_amount) * sla_w, 2)
+
+    viable_tiers = [t for t in service_tier_options if not t.requires_ceo_approval and t.gross_margin_amount > 0]
+    candidate_tiers = viable_tiers if viable_tiers else service_tier_options
+    if candidate_tiers:
+        profit_optimal = max(candidate_tiers, key=lambda t: (t.profit_score, t.gross_margin_amount))
+        profit_optimal.is_recommended = True
+        profit_optimal.badge = "Recommended / Best Value"
+        response.recommended_tier = profit_optimal.service_tier
+        response.recommended_carrier_id = profit_optimal.service_tier or profit_optimal.courier_name
+
+    for tier_opt in service_tier_options:
+        if not tier_opt.is_recommended:
+            if tier_opt.service_tier == "EXPRESS":
+                tier_opt.badge = "Fastest SLA"
+            elif tier_opt.service_tier == "ECONOMY":
+                tier_opt.badge = "Best Value"
+            else:
+                tier_opt.badge = "Standard Air"
+
+        if tier_opt.service_tier == "EXPRESS":
+            tier_opt.benefit_callout = "Guaranteed 2-4 day priority air transit with real-time milestone tracking"
+        elif tier_opt.service_tier == "STANDARD":
+            tier_opt.benefit_callout = "Optimized commercial air clearance with end-to-end tracking"
+        elif tier_opt.service_tier == "ECONOMY":
+            tier_opt.benefit_callout = "Cost-effective consolidated freight delivery for non-urgent shipments"
+
+    # Also compute profit score and recommendations on raw options if service_tier_options empty
+    if not service_tier_options and response.options:
+        for opt in response.options:
+            sla_w = compute_sla_conversion_weight(opt.estimated_days, opt.service_tier)
+            opt.profit_score = round(max(0.0, opt.gross_margin_amount) * sla_w, 2)
+        viable_opts = [o for o in response.options if not o.requires_ceo_approval and o.gross_margin_amount > 0]
+        candidate_opts = viable_opts if viable_opts else response.options
+        if candidate_opts:
+            profit_optimal_opt = max(candidate_opts, key=lambda o: (o.profit_score, o.gross_margin_amount))
+            profit_optimal_opt.is_recommended = True
+            profit_optimal_opt.badge = "Recommended / Best Value"
+            response.recommended_tier = profit_optimal_opt.service_tier
+            response.recommended_carrier_id = profit_optimal_opt.carrier_code or profit_optimal_opt.courier_name
 
     response.service_tiers = service_tier_options
     if response.options:
@@ -908,20 +1014,30 @@ def select_courier_option(
                     continue
                 return opt, True
 
-    # Fallback to cheapest option
+    # Fallback to recommended option if available, otherwise options[0]
+    rec_opt = next((o for o in options if o.is_recommended), None)
+    if rec_opt:
+        return rec_opt, not bool(courier_name or service_tier)
     return options[0], not bool(courier_name or service_tier)
 
 
 def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
     """Public/customer quote: same final prices as `calculate_pricing`, every
     vendor-cost/margin/formula signal stripped to zero and 3PL vendor identities
-    hidden so customers only choose service levels (Express Priority, Economy Saver, etc.)."""
-    response = calculate_pricing(req, db, tenant_id=tenant_id)
+    hidden so customers only choose service levels (Express Priority, Economy Saver, etc.).
+    Enforces minimum gross margin floor (>= 20%) to prevent negative or thin margin bookings."""
+    response = calculate_pricing(req, db, tenant_id=tenant_id, enforce_floor=True)
 
-    # For customer view, present clean Service Tiers instead of raw 3PL vendor cards
+    # For customer view, present clean Service Tiers ranked with profit-optimal tier first
     if response.service_tiers:
-        response.options = [st for st in response.service_tiers]
+        # Re-rank: profit-optimal recommended tier is placed first at options[0]
+        recommended = [st for st in response.service_tiers if st.is_recommended]
+        others = [st for st in response.service_tiers if not st.is_recommended]
+        ranked_tiers = (recommended + others) if recommended else response.service_tiers
+        response.options = [st.model_copy() for st in ranked_tiers]
     else:
+        # If no service tiers, rank raw options by profit_score descending
+        response.options.sort(key=lambda o: (not o.is_recommended, -o.profit_score, o.total))
         for option in response.options:
             option.courier_name = option.service_tier_title or (
                 "Express Priority" if option.service_tier == "EXPRESS" else
@@ -936,6 +1052,7 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
     for option in response.options:
         option.gross_margin_amount = 0.0
         option.gross_margin_percentage = 0.0
+        option.profit_score = 0.0
         option.requires_ceo_approval = False
         option.margin_health_badge = "GREEN_SAFE"
         option.base_rate = 0.0
@@ -963,6 +1080,7 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
     for st in response.service_tiers:
         st.gross_margin_amount = 0.0
         st.gross_margin_percentage = 0.0
+        st.profit_score = 0.0
         st.requires_ceo_approval = False
         st.margin_health_badge = "GREEN_SAFE"
         st.base_rate = 0.0
@@ -1020,3 +1138,86 @@ def build_admin_breakdown(response: PricingResponse, db: Session, tenant_id: Opt
             "margin_health_badge": option.margin_health_badge,
         })
     return rows
+
+
+def audit_rate_slabs_margin_integrity(
+    db: Session,
+    tenant_id: Optional[int] = None,
+    country: str = "United States",
+    weight_tiers: Optional[List[float]] = None,
+    min_margin_floor_pct: float = 20.0,
+) -> RateSlabAuditSummary:
+    """Audit wholesale carrier rate slabs against customer selling rates across weight tiers.
+    Verifies margin floor integrity (>= 20%) and validates surcharge markups."""
+    if weight_tiers is None:
+        weight_tiers = [0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0, 50.0, 70.0]
+
+    slabs: List[RateSlabAuditItem] = []
+    floor_adjusted_count = 0
+    negative_margin_count = 0
+
+    for w in weight_tiers:
+        req = PricingRequest(
+            destination_country=country,
+            actual_weight=w,
+        )
+        # 1. Staff internal quote (unadjusted) to observe raw procurement cost vs margin
+        raw_res = calculate_pricing(req, db, tenant_id=tenant_id, enforce_floor=False)
+
+        for opt in raw_res.options:
+            wholesale_cost = opt.total_before_gst
+            sell_price_pre_gst = round(opt.total / 1.18, 2)
+            margin_inr = round(sell_price_pre_gst - wholesale_cost, 2)
+            margin_pct = round((margin_inr / sell_price_pre_gst) * 100.0, 2) if sell_price_pre_gst > 0 else 0.0
+
+            floor_applied = margin_pct < min_margin_floor_pct or wholesale_cost > sell_price_pre_gst
+            if floor_applied:
+                floor_adjusted_count += 1
+            if wholesale_cost > sell_price_pre_gst:
+                negative_margin_count += 1
+
+            # Surcharges validation
+            fsc = opt.fuel_surcharge
+            surcharges_sum = opt.surcharges
+            surcharges_valid = (opt.taxable_amount >= opt.base_rate + fsc + surcharges_sum - 0.05)
+
+            slab_item = RateSlabAuditItem(
+                weight_kg=w,
+                carrier_code=opt.carrier_code or "CARRIER",
+                courier_name=opt.courier_name,
+                service_name=opt.service_name,
+                service_tier=opt.service_tier or "STANDARD",
+                wholesale_cost=wholesale_cost,
+                sell_price_pre_gst=sell_price_pre_gst,
+                customer_total_price=opt.total,
+                gross_margin_inr=margin_inr,
+                gross_margin_pct=margin_pct,
+                min_margin_floor_pct=min_margin_floor_pct,
+                floor_price_applied=floor_applied,
+                is_compliant=margin_pct >= min_margin_floor_pct and not floor_applied,
+                surcharges=SurchargeAuditDetail(
+                    fuel_surcharge=fsc,
+                    emergency_surcharge=0.0,
+                    remote_area_surcharge=opt.remote_area_surcharge,
+                    category_surcharge=0.0,
+                    total_surcharges=surcharges_sum,
+                    surcharges_in_taxable_subtotal=surcharges_valid,
+                ),
+            )
+            slabs.append(slab_item)
+
+    total_slabs = len(slabs)
+    compliant_count = sum(1 for s in slabs if s.is_compliant)
+    status = "PASSED" if negative_margin_count == 0 else "ACTION_REQUIRED"
+
+    return RateSlabAuditSummary(
+        country=country,
+        total_slabs_audited=total_slabs,
+        compliant_slabs_count=compliant_count,
+        floor_adjusted_slabs_count=floor_adjusted_count,
+        negative_margin_slabs_count=negative_margin_count,
+        min_margin_floor_pct=min_margin_floor_pct,
+        audit_status=status,
+        slabs=slabs,
+    )
+

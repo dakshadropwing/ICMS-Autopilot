@@ -650,6 +650,22 @@ def revoke_session(
     )
 
 
+@router.post("/sessions/{token_jti}/revoke")
+def revoke_session_by_jti(
+    token_jti: str,
+    claims: dict = Depends(require_permission("sessions.manage")),
+    db: Session = Depends(get_db),
+):
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+    return superadmin_service.revoke_superadmin_session_by_jti(
+        token_jti=token_jti, actor_user_id=actor_id, db=db
+    )
+
+
 # ─── Billing ─────────────────────────────────────────────────────────────────
 
 @router.get("/billing/summary", response_model=schemas.BillingSummaryOut)

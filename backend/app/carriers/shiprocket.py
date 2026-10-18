@@ -90,19 +90,19 @@ class ShiprocketAdapter(CarrierAdapter):
                 "order_id": request.booking_number,
                 "order_date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "pickup_location": "Primary",
-                "billing_customer_name": request.recipient_name,
+                "billing_customer_name": getattr(request, "receiver_name", getattr(request, "recipient_name", "Receiver")),
                 "billing_last_name": "",
-                "billing_address": request.destination_address,
-                "billing_city": request.destination_city,
-                "billing_pincode": request.destination_postal_code,
-                "billing_state": request.destination_country,
-                "billing_country": request.destination_country,
+                "billing_address": getattr(request, "receiver_address", getattr(request, "destination_address", "Address")),
+                "billing_city": getattr(request, "receiver_city", getattr(request, "destination_city", "City")),
+                "billing_pincode": getattr(request, "receiver_pincode", getattr(request, "destination_postal_code", "000000")),
+                "billing_state": getattr(request, "receiver_state", getattr(request, "receiver_country", "State")),
+                "billing_country": getattr(request, "receiver_country", "India"),
                 "billing_email": "customer@example.com",
-                "billing_phone": request.recipient_phone or "0000000000",
+                "billing_phone": getattr(request, "receiver_phone", getattr(request, "recipient_phone", "0000000000")),
                 "shipping_is_billing": True,
                 "order_items": [
                     {
-                        "name": request.item_description or "General Goods",
+                        "name": getattr(request, "item_description", "General Goods") or "General Goods",
                         "sku": "ITEM1",
                         "units": 1,
                         "selling_price": 1
@@ -110,10 +110,10 @@ class ShiprocketAdapter(CarrierAdapter):
                 ],
                 "payment_method": "Prepaid",
                 "sub_total": 1,
-                "length": request.length_cm or 10,
-                "breadth": request.width_cm or 10,
-                "height": request.height_cm or 10,
-                "weight": request.weight_kg or 0.5
+                "length": getattr(request, "length_cm", 10),
+                "breadth": getattr(request, "width_cm", 10),
+                "height": getattr(request, "height_cm", 10),
+                "weight": getattr(request, "chargeable_weight", getattr(request, "actual_weight", getattr(request, "weight_kg", 0.5)))
             }
             
             resp = requests.post(f"{self.base_url}/orders/create/addupdate", headers=headers, json=payload, timeout=10)
