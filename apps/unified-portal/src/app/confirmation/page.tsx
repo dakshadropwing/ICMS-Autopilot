@@ -174,6 +174,14 @@ function ConfirmationContent() {
               )}
               {country && <div className="flex justify-between text-sm"><span className="text-ink-soft">Destination</span><span className="font-medium text-ink">{country}</span></div>}
               {total && <div className="flex justify-between text-sm"><span className="text-ink-soft">Amount Paid</span><span className="font-medium text-brand text-base">₹{total}</span></div>}
+              {paymentMode && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-ink-soft">Payment Method</span>
+                  <span className="font-semibold text-ink">
+                    {paymentMode === 'wallet' ? 'UniEx Wallet' : paymentMode === 'cash_on_pickup' ? 'Cash on Pickup' : 'Online / Gateway'}
+                  </span>
+                </div>
+              )}
               {estimatedDays && <div className="flex justify-between text-sm"><span className="text-ink-soft">Est. Transit</span><span className="font-medium text-ink">{estimatedDays}</span></div>}
               {estimatedDeliveryDate && <div className="flex justify-between text-sm"><span className="text-ink-soft">Est. Delivery</span><span className="font-medium text-emerald-700">{new Date(estimatedDeliveryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>}
             </div>
