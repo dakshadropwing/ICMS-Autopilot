@@ -1,5 +1,6 @@
 # ── Stage 1: Install dependencies ──────────────────────────────────────────
 FROM node:20-alpine AS deps
+RUN apk add --no-cache libc6-compat
 RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 WORKDIR /app
 
@@ -14,12 +15,14 @@ RUN pnpm install --frozen-lockfile --filter @uniex/admin-app...
 
 # ── Stage 2: Build ──────────────────────────────────────────────────────────
 FROM node:20-alpine AS builder
+RUN apk add --no-cache libc6-compat
 RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 WORKDIR /app
 
 COPY --from=deps /app ./
 
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_OPTIONS="--max-old-space-size=2048"
 
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_MAIN_URL
@@ -34,6 +37,7 @@ RUN pnpm --filter @uniex/admin-app build
 
 # ── Stage 3: Production runner ──────────────────────────────────────────────
 FROM node:20-alpine AS runner
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 ENV NODE_ENV=production
