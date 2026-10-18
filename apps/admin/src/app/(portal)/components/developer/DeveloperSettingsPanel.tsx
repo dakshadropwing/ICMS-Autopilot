@@ -66,6 +66,7 @@ export default function DeveloperSettingsPanel() {
   const [deliveryLogs, setDeliveryLogs] = useState<WebhookDeliveryLogItem[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [copiedSecretId, setCopiedSecretId] = useState<number | null>(null);
+  const [regeneratingId, setRegeneratingId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -186,6 +187,21 @@ export default function DeveloperSettingsPanel() {
       setError(err?.message || 'Failed to fetch delivery logs');
     } finally {
       setLogsLoading(false);
+    }
+  };
+
+  const handleRegenerateSecret = async (id: number) => {
+    if (!confirm('Are you sure you want to regenerate this webhook HMAC secret? Any active external receiver will fail signature verification until updated.')) {
+      return;
+    }
+    setRegeneratingId(id);
+    try {
+      await developerApi.regenerateWebhookSecret(id);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to regenerate secret');
+    } finally {
+      setRegeneratingId(null);
     }
   };
 
@@ -438,9 +454,20 @@ export default function DeveloperSettingsPanel() {
                       setCopiedSecretId(sub.id);
                       setTimeout(() => setCopiedSecretId(null), 2000);
                     }}
-                    className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    title="Copy Secret"
                   >
                     {copiedSecretId === sub.id ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={regeneratingId === sub.id}
+                    onClick={() => handleRegenerateSecret(sub.id)}
+                    className="inline-flex items-center gap-1 ml-2 px-2.5 py-1 rounded-md border border-[var(--border-soft)] hover:bg-[var(--bg-card)] text-[11px] font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] transition cursor-pointer disabled:opacity-50"
+                    title="Regenerate signing secret"
+                  >
+                    <RefreshCw size={11} className={regeneratingId === sub.id ? 'animate-spin' : ''} />
+                    <span>{regeneratingId === sub.id ? 'Regenerating…' : 'Regenerate Secret'}</span>
                   </button>
                 </div>
 

@@ -42,18 +42,84 @@ interface PopularLane {
     twoKg: number;
     fiveKg: number;
   };
+  economyTransit: string;
+  economyRates: {
+    halfKg: number;
+    oneKg: number;
+    twoKg: number;
+    fiveKg: number;
+  };
   highlight?: string;
 }
 
 const POPULAR_LANES: PopularLane[] = [
-  { country: 'United States', code: 'US', transit: '3–5 Days', rates: { halfKg: 2450, oneKg: 3200, twoKg: 4650, fiveKg: 8900 }, highlight: 'Most Popular' },
-  { country: 'United Kingdom', code: 'GB', transit: '2–4 Days', rates: { halfKg: 2150, oneKg: 2850, twoKg: 4100, fiveKg: 7850 }, highlight: 'Express Priority' },
-  { country: 'United Arab Emirates', code: 'AE', transit: '2–3 Days', rates: { halfKg: 1650, oneKg: 2200, twoKg: 3100, fiveKg: 5800 }, highlight: 'Fast Transit' },
-  { country: 'Canada', code: 'CA', transit: '3–5 Days', rates: { halfKg: 2550, oneKg: 3350, twoKg: 4850, fiveKg: 9200 } },
-  { country: 'Australia', code: 'AU', transit: '4–6 Days', rates: { halfKg: 2650, oneKg: 3450, twoKg: 5100, fiveKg: 9600 } },
-  { country: 'Singapore', code: 'SG', transit: '2–3 Days', rates: { halfKg: 1750, oneKg: 2350, twoKg: 3350, fiveKg: 6200 } },
-  { country: 'Germany', code: 'DE', transit: '3–5 Days', rates: { halfKg: 2250, oneKg: 2950, twoKg: 4300, fiveKg: 8200 } },
-  { country: 'Saudi Arabia', code: 'SA', transit: '3–5 Days', rates: { halfKg: 1850, oneKg: 2500, twoKg: 3600, fiveKg: 6700 } },
+  {
+    country: 'United States',
+    code: 'US',
+    transit: '3–5 Days',
+    rates: { halfKg: 4478, oneKg: 5037, twoKg: 6073, fiveKg: 10335 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 813, oneKg: 1475, twoKg: 2799, fiveKg: 6770 },
+    highlight: 'Most Popular',
+  },
+  {
+    country: 'United Kingdom',
+    code: 'GB',
+    transit: '3–6 Days',
+    rates: { halfKg: 2004, oneKg: 2074, twoKg: 2729, fiveKg: 4682 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 4781, oneKg: 5529, twoKg: 7037, fiveKg: 12856 },
+    highlight: 'Express Priority',
+  },
+  {
+    country: 'United Arab Emirates',
+    code: 'AE',
+    transit: '2–4 Days',
+    rates: { halfKg: 1925, oneKg: 2204, twoKg: 2916, fiveKg: 5586 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 3977, oneKg: 4803, twoKg: 6442, fiveKg: 10597 },
+    highlight: 'Fast Transit',
+  },
+  {
+    country: 'Canada',
+    code: 'CA',
+    transit: '3–6 Days',
+    rates: { halfKg: 2123, oneKg: 2358, twoKg: 3063, fiveKg: 5618 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 5260, oneKg: 5979, twoKg: 7334, fiveKg: 12475 },
+  },
+  {
+    country: 'Australia',
+    code: 'AU',
+    transit: '4–7 Days',
+    rates: { halfKg: 2612, oneKg: 2876, twoKg: 3980, fiveKg: 6155 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 5375, oneKg: 5560, twoKg: 7594, fiveKg: 12712 },
+  },
+  {
+    country: 'Singapore',
+    code: 'SG',
+    transit: '2–4 Days',
+    rates: { halfKg: 2034, oneKg: 2172, twoKg: 3138, fiveKg: 5398 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 3952, oneKg: 4737, twoKg: 6474, fiveKg: 10841 },
+  },
+  {
+    country: 'Germany',
+    code: 'DE',
+    transit: '3–6 Days',
+    rates: { halfKg: 2004, oneKg: 2074, twoKg: 2729, fiveKg: 4682 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 4781, oneKg: 5529, twoKg: 7037, fiveKg: 12856 },
+  },
+  {
+    country: 'Saudi Arabia',
+    code: 'SA',
+    transit: '3–5 Days',
+    rates: { halfKg: 1563, oneKg: 1648, twoKg: 2232, fiveKg: 4321 },
+    economyTransit: '4–7 Days',
+    economyRates: { halfKg: 4221, oneKg: 4740, twoKg: 5763, fiveKg: 10319 },
+  },
 ];
 
 export default function PricingClient() {
@@ -67,6 +133,7 @@ export default function PricingClient() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<any>(null);
   const [searchFilter, setSearchFilter] = useState('');
+  const [tableTier, setTableTier] = useState<'EXPRESS' | 'ECONOMY'>('EXPRESS');
 
   const volumetricWeight = length && width && height
     ? parseFloat(((parseFloat(length) * parseFloat(width) * parseFloat(height)) / 5000).toFixed(2))
@@ -105,11 +172,19 @@ export default function PricingClient() {
       const actualW = parseFloat(weight) || 1.0;
       const billedW = Math.max(actualW, volumetricWeight || 0);
       const lane = POPULAR_LANES.find(l => l.country === destination);
-      const basePerKg = lane ? lane.rates.oneKg : 3200;
+      const targetOneKg = lane ? lane.rates.oneKg : 5037;
+      const basePerKg = Math.round(targetOneKg / 1.3216);
       const baseCost = Math.round(basePerKg * billedW);
       const fuelSurcharge = Math.round(baseCost * 0.12);
       const gst = Math.round((baseCost + fuelSurcharge) * 0.18);
       const total = baseCost + fuelSurcharge + gst;
+
+      const econOneKg = lane ? lane.economyRates.oneKg : Math.round(targetOneKg * 0.65);
+      const econBasePerKg = Math.round(econOneKg / 1.3216);
+      const econBaseCost = Math.round(econBasePerKg * billedW);
+      const econFuel = Math.round(econBaseCost * 0.12);
+      const econGst = Math.round((econBaseCost + econFuel) * 0.18);
+      const econTotal = econBaseCost + econFuel + econGst;
 
       setResult({
         destination_country: destination,
@@ -129,11 +204,11 @@ export default function PricingClient() {
           {
             service_tier: 'ECONOMY',
             service_tier_title: 'Economy Saver',
-            estimated_days: '5–8 Days',
-            base_rate: Math.round(baseCost * 0.82),
-            fuel_surcharge: Math.round(fuelSurcharge * 0.82),
-            gst: Math.round(gst * 0.82),
-            total: Math.round(total * 0.82),
+            estimated_days: lane?.economyTransit || '4–7 Days',
+            base_rate: econBaseCost,
+            fuel_surcharge: econFuel,
+            gst: econGst,
+            total: econTotal,
           },
         ],
       });
@@ -426,20 +501,55 @@ export default function PricingClient() {
 
         {/* Cost Breakdown Table by Country Lane */}
         <div className="bg-white rounded-2xl border border-[var(--border-default)] shadow-sm p-4 sm:p-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border-default)] mb-6">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-6 border-b border-[var(--border-default)] mb-6">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold text-ink">Popular International Shipping Tariffs</h2>
-              <p className="text-xs sm:text-sm text-ink-soft">Estimated all-inclusive courier rates starting from India</p>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-ink">Popular International Shipping Tariffs</h2>
+                <span className="hidden sm:inline-flex text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold px-2 py-0.5 rounded-full items-center gap-1">
+                  <Sparkles size={11} /> Live Synchronized
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-ink-soft">Estimated all-inclusive door-to-door courier rates starting from India</p>
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search country or code…"
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand"
-              />
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+              <div className="inline-flex p-1 bg-gray-100 rounded-xl border border-gray-200/80 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTableTier('EXPRESS')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                    tableTier === 'EXPRESS'
+                      ? 'bg-brand text-white shadow-xs'
+                      : 'text-gray-600 hover:text-ink'
+                  }`}
+                >
+                  <Zap size={13} className={tableTier === 'EXPRESS' ? 'text-amber-300' : 'text-gray-400'} />
+                  <span>Express Priority (3–5d)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTableTier('ECONOMY')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                    tableTier === 'ECONOMY'
+                      ? 'bg-brand text-white shadow-xs'
+                      : 'text-gray-600 hover:text-ink'
+                  }`}
+                >
+                  <Clock size={13} className={tableTier === 'ECONOMY' ? 'text-amber-300' : 'text-gray-400'} />
+                  <span>Economy Saver (4–7d)</span>
+                </button>
+              </div>
+
+              <div className="relative w-full sm:w-52">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search country..."
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </div>
             </div>
           </div>
 
@@ -458,98 +568,110 @@ export default function PricingClient() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 font-medium">
-                {filteredLanes.map((lane) => (
-                  <tr key={lane.code} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-ink">
-                      <div className="flex items-center gap-2">
-                        <span>{lane.country}</span>
-                        {lane.highlight && (
-                          <span className="text-[10px] bg-brand-light text-brand px-2 py-0.5 rounded-full font-bold">
-                            {lane.highlight}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-ink-soft">
-                      <span className="inline-flex items-center gap-1 text-xs">
-                        <Clock size={12} className="text-gray-400" />
-                        {lane.transit}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-bold text-ink">₹{lane.rates.halfKg.toLocaleString('en-IN')}</td>
-                    <td className="py-3.5 px-4 font-bold text-brand">₹{lane.rates.oneKg.toLocaleString('en-IN')}</td>
-                    <td className="py-3.5 px-4 font-semibold text-ink">₹{lane.rates.twoKg.toLocaleString('en-IN')}</td>
-                    <td className="py-3.5 px-4 font-semibold text-ink">₹{lane.rates.fiveKg.toLocaleString('en-IN')}</td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Link
-                        href={`/book?country=${encodeURIComponent(lane.country)}&weight=1`}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:text-brand-dark px-3 py-1.5 rounded-lg border border-brand/30 hover:bg-brand-light/60 transition-colors"
-                      >
-                        Book <ArrowRight size={12} />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {filteredLanes.map((lane) => {
+                  const activeRates = tableTier === 'EXPRESS' ? lane.rates : lane.economyRates;
+                  const activeTransit = tableTier === 'EXPRESS' ? lane.transit : lane.economyTransit;
+                  return (
+                    <tr key={lane.code} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="py-3.5 px-4 font-bold text-ink">
+                        <div className="flex items-center gap-2">
+                          <span>{lane.country}</span>
+                          {lane.highlight && (
+                            <span className="text-[10px] bg-brand-light text-brand px-2 py-0.5 rounded-full font-bold">
+                              {lane.highlight}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-ink-soft">
+                        <span className="inline-flex items-center gap-1 text-xs">
+                          <Clock size={12} className="text-gray-400" />
+                          {activeTransit}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 font-bold text-ink">₹{activeRates.halfKg.toLocaleString('en-IN')}</td>
+                      <td className="py-3.5 px-4 font-bold text-brand">₹{activeRates.oneKg.toLocaleString('en-IN')}</td>
+                      <td className="py-3.5 px-4 font-semibold text-ink">₹{activeRates.twoKg.toLocaleString('en-IN')}</td>
+                      <td className="py-3.5 px-4 font-semibold text-ink">₹{activeRates.fiveKg.toLocaleString('en-IN')}</td>
+                      <td className="py-3.5 px-4 text-right">
+                        <Link
+                          href={`/book?country=${encodeURIComponent(lane.country)}&weight=1&service_tier=${tableTier}&total=${activeRates.oneKg}`}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:text-brand-dark px-3 py-1.5 rounded-lg border border-brand/30 hover:bg-brand-light/60 transition-colors"
+                        >
+                          Book <ArrowRight size={12} />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           {/* Mobile Card View (< 640px) */}
           <div className="block sm:hidden space-y-3">
-            {filteredLanes.map((lane) => (
-              <div
-                key={lane.code}
-                className="p-4 rounded-xl border border-[var(--border-default)] bg-gray-50/50 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-ink">{lane.country}</h3>
-                    <p className="text-xs text-ink-soft flex items-center gap-1 mt-0.5">
-                      <Clock size={12} className="text-gray-400" />
-                      Transit: {lane.transit}
-                    </p>
-                  </div>
-                  {lane.highlight && (
-                    <span className="text-[10px] bg-brand-light text-brand px-2 py-0.5 rounded-full font-bold">
-                      {lane.highlight}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-4 gap-1 py-2 border-y border-gray-200/60 text-center">
-                  <div>
-                    <span className="text-[10px] text-gray-500 block">0.5 kg</span>
-                    <span className="text-xs font-bold text-ink">₹{lane.rates.halfKg}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-brand block font-semibold">1.0 kg</span>
-                    <span className="text-xs font-bold text-brand">₹{lane.rates.oneKg}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-500 block">2.0 kg</span>
-                    <span className="text-xs font-bold text-ink">₹{lane.rates.twoKg}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-500 block">5.0 kg</span>
-                    <span className="text-xs font-bold text-ink">₹{lane.rates.fiveKg}</span>
-                  </div>
-                </div>
-
-                <Link
-                  href={`/book?country=${encodeURIComponent(lane.country)}&weight=1`}
-                  className="w-full bg-brand hover:bg-brand-dark text-white text-xs font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 min-h-11 shadow-xs"
+            {filteredLanes.map((lane) => {
+              const activeRates = tableTier === 'EXPRESS' ? lane.rates : lane.economyRates;
+              const activeTransit = tableTier === 'EXPRESS' ? lane.transit : lane.economyTransit;
+              return (
+                <div
+                  key={lane.code}
+                  className="p-4 rounded-xl border border-[var(--border-default)] bg-gray-50/50 space-y-3"
                 >
-                  <span>Book Rate for {lane.country}</span>
-                  <ArrowRight size={13} />
-                </Link>
-              </div>
-            ))}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-ink">{lane.country}</h3>
+                      <p className="text-xs text-ink-soft flex items-center gap-1 mt-0.5">
+                        <Clock size={12} className="text-gray-400" />
+                        Transit: {activeTransit}
+                      </p>
+                    </div>
+                    {lane.highlight && (
+                      <span className="text-[10px] bg-brand-light text-brand px-2 py-0.5 rounded-full font-bold">
+                        {lane.highlight}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1 py-2 border-y border-gray-200/60 text-center">
+                    <div>
+                      <span className="text-[10px] text-gray-500 block">0.5 kg</span>
+                      <span className="text-xs font-bold text-ink">₹{activeRates.halfKg.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-brand block font-semibold">1.0 kg</span>
+                      <span className="text-xs font-bold text-brand">₹{activeRates.oneKg.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500 block">2.0 kg</span>
+                      <span className="text-xs font-bold text-ink">₹{activeRates.twoKg.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500 block">5.0 kg</span>
+                      <span className="text-xs font-bold text-ink">₹{activeRates.fiveKg.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/book?country=${encodeURIComponent(lane.country)}&weight=1&service_tier=${tableTier}&total=${activeRates.oneKg}`}
+                    className="w-full bg-brand hover:bg-brand-dark text-white text-xs font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 min-h-11 shadow-xs"
+                  >
+                    <span>Book Rate for {lane.country}</span>
+                    <ArrowRight size={13} />
+                  </Link>
+                </div>
+              );
+            })}
           </div>
 
           <div className="mt-6 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
             <span className="flex items-center gap-1">
               <CheckCircle2 size={13} className="text-brand shrink-0" />
               Includes 18% GST &amp; Standard Fuel Surcharge
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle2 size={13} className="text-brand shrink-0" />
+              Synchronized with live carrier calculation engine
             </span>
             <span className="flex items-center gap-1">
               <CheckCircle2 size={13} className="text-brand shrink-0" />

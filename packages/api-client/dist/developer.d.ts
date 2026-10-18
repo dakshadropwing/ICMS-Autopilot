@@ -72,6 +72,7 @@ export declare const developerApi: {
     deleteWebhook: (id: number) => Promise<void>;
     getWebhookLogs: (id: number) => Promise<WebhookDeliveryLogItem[]>;
     testWebhookPing: (id: number) => Promise<WebhookDeliveryLogItem[]>;
+    regenerateWebhookSecret: (id: number) => Promise<WebhookItem>;
 };
 export {};
 //# sourceMappingURL=developer.d.ts.map

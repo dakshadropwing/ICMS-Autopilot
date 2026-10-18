@@ -243,6 +243,28 @@ def delete_webhook(
     return None
 
 
+@router.post("/webhooks/{id}/regenerate-secret", response_model=WebhookSubscriptionOut)
+def regenerate_webhook_secret(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Regenerate the HMAC signing secret for a webhook subscription."""
+    sub = db.query(WebhookSubscription).filter(
+        WebhookSubscription.id == id,
+        WebhookSubscription.tenant_id == tenant_id,
+    ).first()
+
+    if not sub:
+        raise HTTPException(status_code=404, detail="Webhook subscription not found")
+
+    sub.secret = f"whsec_{secrets.token_hex(24)}"
+    db.commit()
+    db.refresh(sub)
+    return WebhookSubscriptionOut.model_validate(sub)
+
+
 @router.get("/webhooks/{id}/logs", response_model=List[WebhookDeliveryLogOut])
 def get_webhook_delivery_logs(
     id: int,
