@@ -21,9 +21,15 @@ venv/
 *.egg-info/
 
 # Environment & secrets — NEVER commit
+.env
+.env.*
+.env.local
 .env.*.local
+*.env
 !.env.example
 !**/.env.example
+!.env*.example
+!**/.env*.example
 
 # SQLite (legacy) — PostgreSQL is now used
 *.db
@@ -80,3 +86,5 @@ archive.tar.gz
 db-backups/
 config.bat
 *%LOCALAPPDATA%*
+
+
