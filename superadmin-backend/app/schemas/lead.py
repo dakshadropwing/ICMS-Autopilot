@@ -2,7 +2,7 @@ import datetime
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # Same rule the website uses, so the two sides agree on what a valid address is.
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
@@ -18,15 +18,15 @@ class LeadPayload(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    intent: Literal["demo", "quote", "contact"]
+    intent: Literal["demo", "quote", "contact", "waitlist"]
     fullName: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=200)
     company: str = Field(min_length=1, max_length=160)
     jobTitle: str = Field(default="", max_length=120)
     website: str = Field(default="", max_length=200)
-    country: str = Field(min_length=1, max_length=100)
+    country: str = Field(default="", max_length=100)
     volume: str = Field(default="", max_length=50)
-    improve: str = Field(min_length=1, max_length=3000)
+    improve: str = Field(default="", max_length=3000)
     contactMethod: str = Field(default="", max_length=20)
     phone: str = Field(default="", max_length=40)
     consent: Literal[True]
@@ -38,6 +38,14 @@ class LeadPayload(BaseModel):
         if not _EMAIL_RE.match(v):
             raise ValueError("Enter an email address like name@company.com")
         return v
+
+    @model_validator(mode="after")
+    def _detail_required_except_waitlist(self):
+        """A waitlist sign-up only needs who and how to reach them. Every other enquiry also
+        needs the country and what the sender wants to improve."""
+        if self.intent != "waitlist" and (not self.country.strip() or not self.improve.strip()):
+            raise ValueError("country and improve are required for demo, quote and contact enquiries")
+        return self
 
 
 class LeadEnvelope(BaseModel):

@@ -46,7 +46,7 @@ def receive_lead(
 
 @router.get("", response_model=List[MarketingLeadOut])
 def list_leads(
-    intent: Optional[Literal["demo", "quote", "contact"]] = Query(None),
+    intent: Optional[Literal["demo", "quote", "contact", "waitlist"]] = Query(None),
     status_filter: Optional[LeadStatus] = Query(None, alias="status"),
     priority_only: bool = Query(False),
     date_from: Optional[datetime.date] = Query(None),

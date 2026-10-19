@@ -58,7 +58,10 @@ def notify_recipients() -> list[str]:
 def build_alert(lead: MarketingLead) -> tuple[str, str]:
     """(subject, HTML body). Every user-supplied value is escaped before it reaches the email."""
     tier = lead.volume_tier or "volume not given"
-    subject = f"New ShippySoft enquiry: {lead.company} ({tier})"
+    if lead.intent == "waitlist":
+        subject = f"New ShippySoft waitlist signup: {lead.company}"
+    else:
+        subject = f"New ShippySoft enquiry: {lead.company} ({tier})"
     priority = "<p><strong>Priority: highest volume band.</strong></p>" if lead.is_priority else ""
     rows = [
         ("Contact person", lead.full_name),
@@ -67,7 +70,10 @@ def build_alert(lead: MarketingLead) -> tuple[str, str]:
         ("Intent", lead.intent),
         ("Improvement notes", lead.improvement_notes),
     ]
-    items = "".join(f"<tr><td><strong>{html.escape(k)}</strong></td><td>{html.escape(v)}</td></tr>" for k, v in rows)
+    # A waitlist sign-up may leave country and notes empty; skip rows with nothing to show.
+    items = "".join(
+        f"<tr><td><strong>{html.escape(k)}</strong></td><td>{html.escape(v)}</td></tr>" for k, v in rows if v
+    )
     body = f"{priority}<table cellpadding='6' cellspacing='0'>{items}</table>"
     return subject, body
 
