@@ -181,7 +181,8 @@ jobs:
               cd ~/Client/Uniex
               sudo docker compose stop portal admin super-admin backend superadmin-backend 2>/dev/null || true
               sudo docker compose rm -f portal admin super-admin backend superadmin-backend 2>/dev/null || true
-              rm -rf .git .cache node_modules 2>/dev/null || true
+              # Purge stale/ghost source directories so deleted files from prior branches do not linger
+              rm -rf .git .cache node_modules apps backend superadmin-backend packages scripts 2>/dev/null || true
             fi
 
             # Clean ONLY dangling untagged images, preserving base images and layer caches
@@ -190,6 +191,7 @@ jobs:
             mkdir -p ~/Client/Uniex
             sudo chown -R $USER:$USER ~/Client/Uniex 2>/dev/null || true
             sudo chmod -R u+rwX ~/Client/Uniex 2>/dev/null || true
+            rm -rf ~/Client/Uniex/apps ~/Client/Uniex/backend ~/Client/Uniex/superadmin-backend ~/Client/Uniex/packages ~/Client/Uniex/scripts 2>/dev/null || true
             mkdir -p ~/Client/Uniex/backend/alembic/versions ~/Client/Uniex/superadmin-backend/alembic/versions
             rm -rf ~/Client/Uniex/backend/alembic/versions/*
             rm -rf ~/Client/Uniex/superadmin-backend/alembic/versions/*

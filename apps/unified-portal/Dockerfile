@@ -36,7 +36,7 @@ ENV NEXT_PUBLIC_ADMIN_URL=$NEXT_PUBLIC_ADMIN_URL
 ENV NEXT_PUBLIC_SUPERADMIN_URL=$NEXT_PUBLIC_SUPERADMIN_URL
 ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 
-RUN pnpm --filter frontend build
+RUN pnpm --filter @uniex/api-client build && pnpm --filter frontend build
 
 # ── Stage 3: Production runner ──────────────────────────────────────────────
 FROM node:20-alpine AS runner

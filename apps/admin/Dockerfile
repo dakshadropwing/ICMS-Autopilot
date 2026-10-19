@@ -33,7 +33,7 @@ ENV NEXT_PUBLIC_MAIN_URL=$NEXT_PUBLIC_MAIN_URL
 ENV NEXT_PUBLIC_SUPERADMIN_URL=$NEXT_PUBLIC_SUPERADMIN_URL
 ENV NEXT_PUBLIC_ADMIN_URL=$NEXT_PUBLIC_ADMIN_URL
 
-RUN pnpm --filter @uniex/admin-app build
+RUN pnpm --filter @uniex/api-client build && pnpm --filter @uniex/admin-app build
 
 # ── Stage 3: Production runner ──────────────────────────────────────────────
 FROM node:20-alpine AS runner
