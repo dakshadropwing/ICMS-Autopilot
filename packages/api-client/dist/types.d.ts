@@ -1462,6 +1462,8 @@ export interface KYCDocOut {
     reviewed_at?: string | null;
     reviewed_by_email?: string | null;
     created_at: string;
+    file_url?: string | null;
+    mime_type?: string | null;
 }
 export interface SuperAdminSessionOut {
     id: number;

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ShieldCheck, CheckCircle2, XCircle, Clock, Search, RefreshCw } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, XCircle, Clock, Search, RefreshCw, Eye, X as XIcon } from 'lucide-react';
 import { superadminApi, TenantInfo, KYCDocOut } from '@/lib/api';
 import { PageHeader, ErrorState, EmptyState, SkeletonTable, ConfirmModal, useToast } from '@/components/ui';
 
@@ -23,6 +23,8 @@ export default function KYCPage() {
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; mimeType: string; docId: number } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState<number | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -79,6 +81,25 @@ export default function KYCPage() {
 
   const openApprove = (row: KYCRow) => { setReviewing(row); setRejectMode(false); setRejectionReason(''); };
   const openReject = (row: KYCRow) => { setReviewing(row); setRejectMode(true); setRejectionReason(''); };
+
+  const openPreview = async (row: KYCRow) => {
+    if (previewLoading === row.id) return;
+    setPreviewLoading(row.id);
+    try {
+      const blob = await superadminApi.fetchKYCDocument(row.id);
+      const url = URL.createObjectURL(blob);
+      setPreview({ url, mimeType: blob.type || row.mime_type || 'application/octet-stream', docId: row.id });
+    } catch (e: unknown) {
+      toast.error('Could not load document', e instanceof Error ? e.message : undefined);
+    } finally {
+      setPreviewLoading(null);
+    }
+  };
+
+  const closePreview = () => {
+    if (preview) URL.revokeObjectURL(preview.url);
+    setPreview(null);
+  };
 
   const submitReview = async () => {
     if (!reviewing) return;
@@ -176,16 +197,27 @@ export default function KYCPage() {
                     </td>
                     <td style={{ fontSize: 12, color: 'var(--text-4)' }}>{new Date(r.created_at).toLocaleDateString()}</td>
                     <td style={{ textAlign: 'right' }}>
-                      {r.status === 'pending' ? (
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
-                          <button onClick={() => openApprove(r)} className="btn btn-sm btn-primary">Approve</button>
-                          <button onClick={() => openReject(r)} className="btn btn-sm btn-danger">Reject</button>
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: 12, color: 'var(--text-4)' }}>
-                          {r.reviewed_by_email ? `by ${r.reviewed_by_email}` : '—'}
-                        </span>
-                      )}
+                      <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                        <button
+                          onClick={() => openPreview(r)}
+                          className="btn btn-sm btn-secondary"
+                          disabled={previewLoading === r.id}
+                          title="View submitted document"
+                        >
+                          <Eye size={12} />
+                          {previewLoading === r.id ? 'Loading…' : 'View'}
+                        </button>
+                        {r.status === 'pending' ? (
+                          <>
+                            <button onClick={() => openApprove(r)} className="btn btn-sm btn-primary">Approve</button>
+                            <button onClick={() => openReject(r)} className="btn btn-sm btn-danger">Reject</button>
+                          </>
+                        ) : (
+                          <span style={{ fontSize: 12, color: 'var(--text-4)' }}>
+                            {r.reviewed_by_email ? `by ${r.reviewed_by_email}` : '—'}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -205,6 +237,19 @@ export default function KYCPage() {
         onConfirm={submitReview}
         onCancel={() => setReviewing(null)}
       >
+        {reviewing && (
+          <div style={{ marginTop: 12 }}>
+            <button
+              className="btn btn-sm btn-secondary"
+              style={{ marginBottom: 8 }}
+              onClick={() => openPreview(reviewing)}
+              disabled={previewLoading === reviewing.id}
+            >
+              <Eye size={12} />
+              {previewLoading === reviewing.id ? 'Loading…' : 'View submitted document'}
+            </button>
+          </div>
+        )}
         {rejectMode && (
           <textarea
             className="input"
@@ -215,6 +260,53 @@ export default function KYCPage() {
           />
         )}
       </ConfirmModal>
+
+      {/* Document preview overlay */}
+      {preview && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, zIndex: 9999,
+            background: 'rgba(0,0,0,0.75)',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            padding: 24,
+          }}
+          onClick={closePreview}
+        >
+          <div
+            style={{
+              background: 'var(--surface-1)', borderRadius: 10,
+              width: '100%', maxWidth: 900, maxHeight: '90vh',
+              display: 'flex', flexDirection: 'column', overflow: 'hidden',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              padding: '12px 16px', borderBottom: '1px solid var(--border-1)',
+            }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>KYC Document Preview</span>
+              <button onClick={closePreview} className="btn btn-sm btn-secondary" aria-label="Close preview">
+                <XIcon size={14} />
+              </button>
+            </div>
+            <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+              {preview.mimeType.startsWith('image/') ? (
+                <img
+                  src={preview.url}
+                  alt="KYC document"
+                  style={{ maxWidth: '100%', display: 'block', margin: '0 auto' }}
+                />
+              ) : (
+                <iframe
+                  src={preview.url}
+                  title="KYC document"
+                  style={{ width: '100%', height: '70vh', border: 'none' }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

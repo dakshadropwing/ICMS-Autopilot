@@ -423,6 +423,18 @@ export const superadminApi = {
       { method: 'POST', body: JSON.stringify(data) }
     ),
 
+  /** Fetch the KYC document binary as a Blob for in-browser preview. */
+  fetchKYCDocument: async (docId: number): Promise<Blob> => {
+    const baseUrl = getSuperadminApiBaseUrl();
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(`${baseUrl}/api/superadmin/kyc/${docId}/document`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.blob();
+  },
+
   // ── Sessions ──────────────────────────────────────────────────────────────
 
   listSessions: () =>

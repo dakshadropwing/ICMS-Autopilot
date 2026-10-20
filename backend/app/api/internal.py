@@ -682,8 +682,50 @@ def internal_list_tenant_kyc(tenant_id: int, db: Session = Depends(get_db)):
             "rejection_reason": doc.rejection_reason, "reviewed_at": doc.reviewed_at,
             "reviewed_by_email": reviewer.email if reviewer else None,
             "created_at": doc.created_at,
+            "file_url": doc.file_url,
+            "mime_type": doc.mime_type,
         })
     return result
+
+
+@router.get("/kyc/{doc_id}/view", dependencies=[Depends(require_internal_secret)])
+def internal_view_kyc_document(doc_id: int, db: Session = Depends(get_db)):
+    """Stream a KYC document binary to the super-admin backend for proxied review."""
+    import base64
+    import mimetypes
+    import os
+    from fastapi.responses import FileResponse, Response, StreamingResponse
+    from app.models.kyc import KYCDocument
+    from app.core.config import settings
+
+    doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="KYC document not found")
+
+    if doc.file_url and doc.file_url.startswith("data:"):
+        try:
+            header, encoded = doc.file_url.split(",", 1)
+            mime = header.split(";")[0].split(":")[1] if ":" in header else "application/pdf"
+            data = base64.b64decode(encoded)
+            return Response(content=data, media_type=mime)
+        except Exception:
+            pass
+
+    file_path = doc.storage_path
+    if not file_path or not os.path.isabs(file_path):
+        clean_url = (doc.file_url or "").lstrip("/").replace("\\", "/")
+        if clean_url.startswith("uploads/"):
+            clean_url = clean_url[len("uploads/"):]
+        file_path = os.path.join(settings.UPLOAD_DIR, clean_url)
+
+    if not os.path.exists(file_path):
+        from app.api.kyc import generate_kyc_pdf
+        pdf_bytes = generate_kyc_pdf(kyc_doc=doc, user=doc.user)
+        return Response(content=pdf_bytes, media_type="application/pdf")
+
+    mime = doc.mime_type or mimetypes.guess_type(file_path)[0] or "application/octet-stream"
+    filename = doc.file_name or os.path.basename(file_path)
+    return FileResponse(path=file_path, media_type=mime, filename=filename, content_disposition_type="inline")
 
 
 @router.get("/stats/global", dependencies=[Depends(require_internal_secret)])

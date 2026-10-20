@@ -137,6 +137,18 @@ def review_kyc_document(doc_id: int, payload: Dict[str, Any]) -> dict:
     return _request("POST", f"/internal/kyc/{doc_id}/review", "reviewing KYC document", json=payload)
 
 
+def stream_kyc_document(doc_id: int) -> httpx.Response:
+    """Return the raw httpx response for the KYC document binary so the caller
+    can stream it directly to the browser without buffering the whole file."""
+    try:
+        client = _client()
+        resp = client.get(f"/internal/kyc/{doc_id}/view")
+        resp.raise_for_status()
+        return resp
+    except Exception as exc:  # noqa: BLE001
+        _raise_for_monolith_error(exc, "fetching KYC document")
+
+
 # ─── Impersonation ───────────────────────────────────────────────────────────
 
 def impersonate(payload: Dict[str, Any]) -> dict:

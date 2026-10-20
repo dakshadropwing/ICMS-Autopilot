@@ -179,6 +179,17 @@ export const superadminApi = {
     // ── KYC ──────────────────────────────────────────────────────────────────
     listTenantKYC: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/kyc`),
     reviewKYCDocument: (docId, data) => request(`/api/superadmin/kyc/${docId}/review`, { method: 'POST', body: JSON.stringify(data) }),
+    /** Fetch the KYC document binary as a Blob for in-browser preview. */
+    fetchKYCDocument: async (docId) => {
+        const baseUrl = getSuperadminApiBaseUrl();
+        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+        const res = await fetch(`${baseUrl}/api/superadmin/kyc/${docId}/document`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok)
+            throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+    },
     // ── Sessions ──────────────────────────────────────────────────────────────
     listSessions: () => request('/api/superadmin/sessions'),
     revokeSession: (sessionId) => request(`/api/superadmin/sessions/${sessionId}`, { method: 'DELETE' }),

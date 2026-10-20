@@ -212,6 +212,8 @@ export declare const superadminApi: {
         doc_id: number;
         status: string;
     }>;
+    /** Fetch the KYC document binary as a Blob for in-browser preview. */
+    fetchKYCDocument: (docId: number) => Promise<Blob>;
     listSessions: () => Promise<SuperAdminSessionOut[]>;
     revokeSession: (sessionId: number) => Promise<{
         success: boolean;

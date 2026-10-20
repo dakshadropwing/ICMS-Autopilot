@@ -523,6 +523,8 @@ class KYCDocOut(BaseModel):
     reviewed_at: Optional[datetime] = None
     reviewed_by_email: Optional[str] = None
     created_at: datetime
+    file_url: Optional[str] = None
+    mime_type: Optional[str] = None
 
     class Config:
         from_attributes = True

@@ -582,6 +582,31 @@ def review_kyc_document(
     )
 
 
+@router.get("/kyc/{doc_id}/document")
+def view_kyc_document(
+    doc_id: int,
+    claims: dict = Depends(require_permission("kyc.review")),
+):
+    """Proxy a KYC document binary from the monolith so the Super Admin browser
+    can preview it without a direct route to the monolith."""
+    from fastapi.responses import StreamingResponse
+    from app.services import monolith_client
+
+    resp = monolith_client.stream_kyc_document(doc_id)
+    content_type = resp.headers.get("content-type", "application/octet-stream")
+    content_disposition = resp.headers.get("content-disposition", "inline")
+    return StreamingResponse(
+        iter([resp.content]),
+        media_type=content_type,
+        headers={
+            "Content-Disposition": content_disposition,
+            "Access-Control-Allow-Origin": "*",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            "Content-Security-Policy": "frame-ancestors *",
+        },
+    )
+
+
 # ─── Operators / Access Control (proxied to the monolith) ──────────────────
 
 @router.get("/operators", response_model=List[schemas.OperatorOut])
