@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import SavedAddressModal from '@/components/SavedAddressModal';
+import CourierLogo from '@/components/CourierLogo';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
@@ -408,28 +409,31 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[#8A928A]">
-            <span className="font-mono text-ink-soft font-medium">{shipment.booking_number}</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-600 font-medium">
+            <span className="font-mono text-slate-800 font-semibold">{shipment.booking_number}</span>
             {shipment.awb_number && (
               <>
                 <span>·</span>
-                <span className="font-mono text-brand">AWB: {shipment.awb_number}</span>
+                <span className="font-mono text-brand font-bold">AWB: {shipment.awb_number}</span>
               </>
             )}
             {shipment.courier_name && (
               <>
                 <span>·</span>
-                <span className="font-normal text-ink-soft">{shipment.courier_name}</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                  <CourierLogo name={shipment.courier_name} size={15} variant="mark" />
+                  {shipment.courier_name}
+                </span>
               </>
             )}
             {price && (
               <>
                 <span>·</span>
-                <span className="font-medium text-ink">{price}</span>
+                <span className="font-bold text-slate-900">{price}</span>
               </>
             )}
             <span>·</span>
-            <span>{fmtDate(shipment.created_at)}</span>
+            <span className="text-slate-500">{fmtDate(shipment.created_at)}</span>
           </div>
         </div>
       </div>
@@ -2139,7 +2143,7 @@ function WalletSection({ onBalanceUpdated }: { onBalanceUpdated?: (balance: numb
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50">
+                <tr className="border-b border-gray-200 text-xs font-bold text-slate-700 uppercase tracking-wider bg-slate-50/70">
                   <th className="py-3 px-4">Transaction</th>
                   <th className="py-3 px-4">Reference ID</th>
                   <th className="py-3 px-4">Date &amp; Time</th>
@@ -2163,7 +2167,7 @@ function WalletSection({ onBalanceUpdated }: { onBalanceUpdated?: (balance: numb
                             <span className="font-bold text-ink block">
                               {tx.description || (isCredit ? 'Wallet Top-Up' : 'Shipment Checkout Payment')}
                             </span>
-                            <span className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold">
+                            <span className="text-xs text-slate-500 uppercase tracking-wide font-semibold">
                               {isCredit ? 'Credit (Inward)' : 'Debit (Outward)'}
                             </span>
                           </div>
@@ -2803,19 +2807,19 @@ export default function DashboardPage() {
                   <div className="flex flex-col sm:flex-row gap-3">
                     {/* Search Input */}
                     <div className="relative flex-1">
-                      <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                      <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         placeholder="Search by AWB Number, Recipient, Country, Courier…"
-                        className="w-full pl-10 pr-9 py-2.5 border-2 border-hairline rounded-xl bg-[#F9FBF9] focus:bg-white text-sm font-medium text-ink placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand transition-all"
+                        className="w-full pl-10 pr-9 py-2.5 border-2 border-hairline rounded-xl bg-[#F9FBF9] focus:bg-white text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 transition-all"
                       />
                       {searchQuery && (
                         <button
                           onClick={() => setSearchQuery('')}
                           aria-label="Clear search"
-                          className="absolute right-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600"
+                          className="absolute right-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-slate-400 hover:text-slate-600"
                         >
                           <X size={14} />
                         </button>

@@ -22,8 +22,13 @@ export default function ParticleBackground() {
     window.addEventListener('resize', resize);
     resize();
 
-    // Brand colors: green variants
-    const colors = ['#2C6E35', '#4ce460', '#1F7A3D', '#E8F5E9'];
+    // Brand colors: refined green ramp, no harsh neon
+    const colors = ['#2C6E35', '#1F7A3D', '#166534', '#86EFAC'];
+
+    // Honor prefers-reduced-motion
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
 
     const initParticles = () => {
       particles = [];

@@ -14,6 +14,7 @@ import {
   Scale, FileCheck, Sparkles, Tag
 } from 'lucide-react';
 import CountryFlag from '@/components/CountryFlag';
+import CourierLogo from '@/components/CourierLogo';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import {
@@ -800,7 +801,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </label>
                 <form
                   onSubmit={handleTrack}
-                  className="flex items-center rounded-2xl p-1.5 sm:p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/14"
+                  className="flex items-center rounded-2xl p-1.5 sm:p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/15 focus-within:ring-2 focus-within:ring-emerald-400/50"
                   style={{ boxShadow: '0 4px 24px -4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15)' }}
                 >
                   <Search className="text-emerald-300 ml-2 sm:ml-3 mr-1 sm:mr-2 shrink-0" size={18} aria-hidden="true" />
@@ -816,13 +817,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     autoComplete="off"
                     spellCheck={false}
                     maxLength={40}
-                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-sm sm:text-base w-full min-w-0 focus:outline-none px-1 sm:px-2 py-1.5"
+                    className="bg-transparent text-white placeholder-emerald-100/70 font-medium text-sm sm:text-base w-full min-w-0 flex-1 focus:outline-none px-1 sm:px-2 py-1.5"
                     required
                   />
                   <button
                     type="submit"
                     disabled={trackLoading}
-                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-3.5 sm:px-6 min-h-11 rounded-xl font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-md text-xs sm:text-sm"
+                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-3.5 sm:px-6 min-h-11 rounded-xl font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-md text-xs sm:text-sm whitespace-nowrap"
                   >
                     {trackLoading ? (
                       <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -901,7 +902,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                               <div className="flex mt-1">
                                 {TRACK_STEPS.map((step, i) => (
                                   <div key={i} className="flex-1 last:flex-none text-center">
-                                    <span className={`text-[9px] font-medium leading-none ${i === stepIdx ? 'text-emerald-300' : i < stepIdx ? 'text-white/50' : 'text-white/25'}`}>
+                                    <span className={`text-[11px] sm:text-xs font-semibold leading-none ${i === stepIdx ? 'text-emerald-300' : i < stepIdx ? 'text-white/80' : 'text-white/50'}`}>
                                       {step.label}
                                     </span>
                                   </div>
@@ -1036,7 +1037,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           ))}
                         </optgroup>
                       </select>
-                      <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
+                      <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     </div>
                     {originCountry !== 'India' && (
                       <p className="mt-1.5 text-xs sm:text-sm text-amber-800 font-bold flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -1076,7 +1077,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           {otherCountries.map((c: string) => <option key={`all-${c}`} value={c}>{c}</option>)}
                         </optgroup>
                       </select>
-                      <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
+                      <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     </div>
                     <AnimatePresence>
                       {fieldErrors.country && (
@@ -1180,7 +1181,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         >
                           {ITEM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
-                        <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
+                        <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       </div>
                     </div>
 
@@ -1334,6 +1335,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2.5 flex-wrap">
+                            <CourierLogo name={displayTitle} size={28} variant="mark" />
                             <span className={`text-xs sm:text-sm font-bold px-3 py-1 rounded-lg border ${tierBadge.bg}`}>
                               {displayTitle}
                             </span>

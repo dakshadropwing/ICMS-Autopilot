@@ -187,7 +187,7 @@ export default function NavbarClient() {
             </Link>
 
             {/* Desktop Center Navigation Pill Strip */}
-            <div className="hidden lg:flex items-center gap-1 bg-gray-50/90 p-1.5 rounded-full border border-gray-200/60 shadow-2xs">
+            <div className="hidden lg:flex items-center gap-1 bg-slate-50/90 p-1.5 rounded-full border border-slate-200/80 shadow-2xs">
               {navLinks.map((link) => {
                 const active = isActive(link.href);
                 return (
@@ -198,12 +198,12 @@ export default function NavbarClient() {
                     className={`relative px-4 py-1.5 rounded-full text-sm transition-all duration-200 ${
                       active
                         ? 'bg-white text-brand font-extrabold shadow-2xs ring-1 ring-black/5'
-                        : 'text-ink-soft hover:text-ink hover:bg-white/60 font-semibold'
+                        : 'text-slate-700 hover:text-slate-900 hover:bg-white/70 font-semibold'
                     }`}
                   >
                     {link.label === 'Track Shipment' ? (
                       <span className="flex items-center gap-1.5">
-                        <Search size={13} className={active ? 'text-brand' : 'text-gray-400'} />
+                        <Search size={13} className={active ? 'text-brand' : 'text-slate-400'} />
                         {link.label}
                       </span>
                     ) : (
@@ -220,10 +220,10 @@ export default function NavbarClient() {
                   className={`relative px-4 py-1.5 rounded-full text-sm transition-all duration-200 flex items-center gap-1.5 ${
                     isActive('/dashboard')
                       ? 'bg-white text-brand font-extrabold shadow-2xs ring-1 ring-black/5'
-                      : 'text-ink-soft hover:text-ink hover:bg-white/60 font-semibold'
+                      : 'text-slate-700 hover:text-slate-900 hover:bg-white/70 font-semibold'
                   }`}
                 >
-                  <LayoutDashboard size={13} className={isActive('/dashboard') ? 'text-brand' : 'text-gray-400'} />
+                  <LayoutDashboard size={13} className={isActive('/dashboard') ? 'text-brand' : 'text-slate-400'} />
                   <span>Dashboard</span>
                 </Link>
               )}
@@ -263,7 +263,7 @@ export default function NavbarClient() {
                     </span>
                     <ChevronDown
                       size={13}
-                      className={`text-gray-400 transition-transform duration-200 ${
+                      className={`text-slate-400 transition-transform duration-200 ${
                         userDropdownOpen ? 'rotate-180 text-brand' : ''
                       }`}
                     />
@@ -277,28 +277,28 @@ export default function NavbarClient() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 8, scale: 0.96 }}
                         transition={{ duration: 0.15, ease: 'easeOut' }}
-                        className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-gray-200 bg-white/95 p-2 shadow-xl backdrop-blur-xl z-50"
+                        className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-xl backdrop-blur-xl z-50"
                       >
                         {/* User Brief */}
-                        <div className="rounded-xl bg-gray-50/90 p-3 mb-1 border border-gray-100">
+                        <div className="rounded-xl bg-slate-50/90 p-3 mb-1 border border-slate-100">
                           <div className="flex items-center gap-2.5">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs">
                               {userInitials}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-bold text-ink">
+                              <p className="truncate text-xs font-bold text-slate-900">
                                 {user?.full_name || 'Customer Account'}
                               </p>
-                              <p className="truncate text-[10px] text-gray-500 font-normal">
+                              <p className="truncate text-xs text-slate-500 font-normal">
                                 {user?.email}
                               </p>
                             </div>
                           </div>
-                          <div className="mt-2 flex items-center justify-between border-t border-gray-200/60 pt-2 text-[10px]">
-                            <span className="font-semibold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md">
+                          <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-2 text-xs">
+                            <span className="font-semibold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md text-[11px]">
                               ✓ Verified Customer
                             </span>
-                            <span className="text-gray-400 font-medium capitalize">
+                            <span className="text-slate-500 font-medium capitalize text-[11px]">
                               {user?.role || 'User'}
                             </span>
                           </div>
@@ -309,38 +309,38 @@ export default function NavbarClient() {
                           <Link
                             href="/dashboard"
                             onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
                           >
-                            <LayoutDashboard size={14} className="text-gray-500" />
+                            <LayoutDashboard size={14} className="text-slate-500" />
                             <span>My Dashboard</span>
                           </Link>
                           <Link
                             href="/wallet"
                             onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
                           >
-                            <Wallet size={14} className="text-gray-500" />
+                            <Wallet size={14} className="text-slate-500" />
                             <span>UniEx Wallet &amp; Top-up</span>
                           </Link>
                           <Link
                             href="/track"
                             onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
                           >
-                            <Search size={14} className="text-gray-500" />
+                            <Search size={14} className="text-slate-500" />
                             <span>Track Shipments</span>
                           </Link>
                           <Link
                             href="/profile"
                             onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
                           >
-                            <UserIcon size={14} className="text-gray-500" />
+                            <UserIcon size={14} className="text-slate-500" />
                             <span>Profile &amp; Address Book</span>
                           </Link>
                         </div>
 
-                        <div className="my-1 border-t border-gray-100" />
+                        <div className="my-1 border-t border-slate-100" />
 
                         {/* Sign Out */}
                         <button
@@ -379,9 +379,9 @@ export default function NavbarClient() {
                 aria-expanded={mobileOpen}
                 aria-controls="mobile-nav"
                 aria-label="Toggle navigation menu"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-ink-soft transition-all hover:bg-gray-100/70 hover:text-ink lg:hidden"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-all hover:bg-slate-100 hover:text-slate-900 shadow-2xs lg:hidden cursor-pointer"
               >
-                {mobileOpen ? <X size={18} strokeWidth={2.5} /> : <Menu size={18} strokeWidth={2.5} />}
+                {mobileOpen ? <X size={20} strokeWidth={2.5} /> : <Menu size={20} strokeWidth={2.5} />}
               </button>
             </div>
           </div>
@@ -396,19 +396,19 @@ export default function NavbarClient() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: 'easeInOut' }}
-              className="lg:hidden border-t border-gray-200/80 bg-white/95 backdrop-blur-2xl shadow-xl overflow-hidden"
+              className="lg:hidden border-t border-slate-200/90 bg-white/95 backdrop-blur-2xl shadow-xl overflow-hidden"
             >
-              <div className="mx-auto max-h-[calc(100dvh-7rem)] space-y-1 overflow-y-auto px-4 py-4">
+              <div className="mx-auto max-h-[calc(100dvh-7rem)] space-y-1.5 overflow-y-auto px-4 py-4">
                 {/* Book Now Button Mobile */}
                 <div className="mb-3">
                   <Link
                     href="/book"
                     onClick={() => setMobileOpen(false)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-xs font-bold text-white shadow-xs hover:bg-brand-dark"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-bold text-white shadow-xs hover:bg-brand-dark active:scale-[0.99] transition-all min-h-12"
                   >
-                    <Package size={14} className="text-emerald-200" />
+                    <Package size={16} className="text-emerald-200" />
                     <span>Book Shipment Now</span>
-                    <ArrowRight size={13} />
+                    <ArrowRight size={15} />
                   </Link>
                 </div>
 
@@ -422,14 +422,14 @@ export default function NavbarClient() {
                         href={link.href}
                         onClick={() => setMobileOpen(false)}
                         aria-current={active ? 'page' : undefined}
-                        className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 text-xs font-semibold transition-all ${
+                        className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-semibold transition-all ${
                           active
                             ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
-                            : 'text-ink-soft hover:bg-gray-50 hover:text-ink'
+                            : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                         }`}
                       >
                         <span>{link.label}</span>
-                        {active && <ChevronRight size={14} className="text-brand" />}
+                        {active && <ChevronRight size={16} className="text-brand" />}
                       </Link>
                     );
                   })}
@@ -438,63 +438,63 @@ export default function NavbarClient() {
                       <Link
                         href="/dashboard"
                         onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 text-xs font-semibold transition-all ${
+                        className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-semibold transition-all ${
                           isActive('/dashboard')
                             ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
-                            : 'text-ink-soft hover:bg-gray-50 hover:text-ink'
+                            : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                         }`}
                       >
-                        <span className="flex items-center gap-2">
-                          <LayoutDashboard size={14} />
+                        <span className="flex items-center gap-2.5">
+                          <LayoutDashboard size={16} className={isActive('/dashboard') ? 'text-brand' : 'text-slate-500'} />
                           Dashboard
                         </span>
-                        {isActive('/dashboard') && <ChevronRight size={14} className="text-brand" />}
+                        {isActive('/dashboard') && <ChevronRight size={16} className="text-brand" />}
                       </Link>
                       <Link
                         href="/wallet"
                         onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 text-xs font-semibold transition-all ${
+                        className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-semibold transition-all ${
                           isActive('/wallet')
                             ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
-                            : 'text-ink-soft hover:bg-gray-50 hover:text-ink'
+                            : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                         }`}
                       >
-                        <span className="flex items-center gap-2">
-                          <Wallet size={14} />
+                        <span className="flex items-center gap-2.5">
+                          <Wallet size={16} className={isActive('/wallet') ? 'text-brand' : 'text-slate-500'} />
                           Wallet &amp; Credits
                         </span>
-                        {isActive('/wallet') && <ChevronRight size={14} className="text-brand" />}
+                        {isActive('/wallet') && <ChevronRight size={16} className="text-brand" />}
                       </Link>
                     </>
                   )}
                 </div>
 
                 {/* User section mobile */}
-                <div className="mt-4 border-t border-gray-100 pt-3">
+                <div className="mt-4 border-t border-slate-150 pt-3">
                   {isLoggedIn ? (
                     <div className="space-y-2">
                       <Link
                         href="/profile"
                         onClick={() => setMobileOpen(false)}
-                        className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-200"
+                        className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs">
                             {userInitials}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-ink">{userDisplayName}</p>
-                            <p className="truncate text-[10px] text-brand font-medium">My Profile &amp; Settings →</p>
+                            <p className="truncate text-xs font-bold text-slate-900">{userDisplayName}</p>
+                            <p className="truncate text-xs text-brand font-medium">My Profile &amp; Settings →</p>
                           </div>
                         </div>
-                        <ChevronRight size={15} className="text-gray-400" />
+                        <ChevronRight size={16} className="text-slate-400" />
                       </Link>
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-red-200 bg-red-50/70 text-xs font-bold text-red-600 hover:bg-red-100"
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-red-200 bg-red-50/70 text-xs font-bold text-red-600 hover:bg-red-100 min-h-11 cursor-pointer"
                       >
-                        <LogOut size={13} />
+                        <LogOut size={14} />
                         <span>Sign Out</span>
                       </button>
                     </div>
@@ -503,14 +503,14 @@ export default function NavbarClient() {
                       <Link
                         href="/login"
                         onClick={() => setMobileOpen(false)}
-                        className="flex items-center justify-center py-2.5 rounded-xl bg-brand text-xs font-bold text-white shadow-xs"
+                        className="flex items-center justify-center py-3 rounded-xl bg-brand text-sm font-bold text-white shadow-xs min-h-11 hover:bg-brand-dark transition-all"
                       >
                         Login
                       </Link>
                       <Link
                         href="/register"
                         onClick={() => setMobileOpen(false)}
-                        className="flex items-center justify-center py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs font-bold text-ink hover:bg-white"
+                        className="flex items-center justify-center py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 hover:bg-white min-h-11 transition-all"
                       >
                         Register
                       </Link>

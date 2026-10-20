@@ -155,8 +155,8 @@ const KYC_DOC_TYPES = [
 
 // ─── Shared Styles ────────────────────────────────────────────────────────────
 const INPUT_BASE = "w-full border-2 border-hairline rounded-xl px-3.5 py-2.5 min-h-11 text-sm sm:text-base font-semibold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-2xs";
-const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand placeholder-gray-500`;
-const INPUT_ERROR = `${INPUT_BASE} border-red-400 bg-red-50/20 focus:ring-2 focus:ring-red-100 focus:border-red-500 placeholder-red-400 text-red-950`;
+const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 placeholder-slate-400`;
+const INPUT_ERROR = `${INPUT_BASE} border-red-500 bg-red-50/20 focus:ring-2 focus:ring-red-400 focus:border-red-600 placeholder-red-400 text-red-950`;
 const LABEL = "block text-xs sm:text-sm font-bold text-ink mb-1.5";
 
 interface PromoStudentState {
@@ -528,25 +528,25 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                       borderColor: done || active ? 'transparent' : '#CBD2CB'
                     }}
                     className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all border-2 ${
-                      done || active ? 'text-white' : 'text-gray-400'
+                      done || active ? 'text-white' : 'text-slate-500'
                     } ${active ? 'shadow-xs shadow-black/20 ring-2 ring-emerald-500/40' : ''}`}
                   >
                     {done ? <Check size={14} strokeWidth={3} /> : num}
                   </motion.div>
                   <div className="hidden sm:block">
                     <span className={`text-sm font-bold tracking-wide block leading-tight ${
-                      active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
+                      active ? 'text-ink' : done ? 'text-brand' : 'text-slate-600'
                     }`}>
                       {step.label}
                     </span>
-                    <span className="text-xs text-gray-500 block font-medium">
+                    <span className="text-xs text-slate-500 block font-medium">
                       {num === 1 ? 'Specs, Sender & Receiver' : num === 2 ? 'Review Booking Summary' : 'Customs KYC & Checkout'}
                     </span>
                   </div>
                 </button>
                 {i < STEPS.length - 1 && (
                   <div className={`flex-1 h-0.5 mx-2 sm:mx-4 rounded-full transition-colors ${
-                    i + 1 < currentStep ? 'bg-brand' : 'bg-gray-200'
+                    i + 1 < currentStep ? 'bg-brand' : 'bg-slate-200'
                   }`} />
                 )}
               </React.Fragment>
@@ -3096,7 +3096,7 @@ function BookContent() {
                                     </div>
                                     <div className="grid grid-cols-3 gap-2">
                                       <div>
-                                        <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Length</label>
+                                        <label className="text-xs text-slate-700 font-semibold mb-1 block">Length (cm)</label>
                                         <input
                                           type="number"
                                           min="1"
@@ -3108,7 +3108,7 @@ function BookContent() {
                                       </div>
 
                                       <div>
-                                        <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Width</label>
+                                        <label className="text-xs text-slate-700 font-semibold mb-1 block">Width (cm)</label>
                                         <input
                                           type="number"
                                           min="1"
@@ -3120,7 +3120,7 @@ function BookContent() {
                                       </div>
 
                                       <div>
-                                        <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Height</label>
+                                        <label className="text-xs text-slate-700 font-semibold mb-1 block">Height (cm)</label>
                                         <input
                                           type="number"
                                           min="1"
@@ -3169,7 +3169,7 @@ function BookContent() {
 
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                           <div>
-                                            <label className="text-[10px] text-gray-600 font-bold mb-0.5 block">Weight (KG) *</label>
+                                            <label className="text-xs text-slate-700 font-bold mb-1 block">Weight (KG) *</label>
                                             <input
                                               type="number"
                                               step="0.01"
@@ -3186,7 +3186,7 @@ function BookContent() {
                                             />
                                           </div>
                                           <div>
-                                            <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Length (cm)</label>
+                                            <label className="text-xs text-slate-700 font-semibold mb-1 block">Length (cm)</label>
                                             <input
                                               type="number"
                                               min="1"
@@ -3197,7 +3197,7 @@ function BookContent() {
                                             />
                                           </div>
                                           <div>
-                                            <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Width (cm)</label>
+                                            <label className="text-xs text-slate-700 font-semibold mb-1 block">Width (cm)</label>
                                             <input
                                               type="number"
                                               min="1"
@@ -3208,7 +3208,7 @@ function BookContent() {
                                             />
                                           </div>
                                           <div>
-                                            <label className="text-[10px] text-gray-500 font-semibold mb-0.5 block">Height (cm)</label>
+                                            <label className="text-xs text-slate-700 font-semibold mb-1 block">Height (cm)</label>
                                             <input
                                               type="number"
                                               min="1"
