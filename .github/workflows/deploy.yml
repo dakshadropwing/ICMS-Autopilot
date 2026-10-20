@@ -200,6 +200,17 @@ jobs:
             df -h /
 
       # -----------------------------------------------------------------------
+      # Build frontend images on runner (4 vCPUs, 16GB RAM) & package for EC2
+      # -----------------------------------------------------------------------
+      - name: Build frontend production images on runner
+        run: |
+          echo "=== Building frontend images with BuildKit on GitHub runner ==="
+          docker compose build admin super-admin portal
+          echo "=== Packaging frontend images ==="
+          docker save uniex_admin:latest uniex_superadmin:latest uniex_portal:latest | gzip -1 > frontend-images.tar.gz
+          ls -lh frontend-images.tar.gz
+
+      # -----------------------------------------------------------------------
       # Prune .git and heavy docs before SCP so transfer is lightweight & fast
       # -----------------------------------------------------------------------
       - name: Prune repository overhead before SCP transfer
@@ -310,13 +321,15 @@ jobs:
             cd ~/Client/Uniex
             export DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1
 
+            echo "=== Loading pre-built frontend images ==="
+            if [ -f frontend-images.tar.gz ]; then
+              sudo docker load < frontend-images.tar.gz
+              rm -f frontend-images.tar.gz
+              echo "  ✓ Frontend images loaded successfully"
+            fi
+
             echo "=== Building superadmin-backend ==="
             sudo docker compose build superadmin-backend
-
-            echo "=== Building frontend services sequentially ==="
-            sudo docker compose build admin
-            sudo docker compose build super-admin
-            sudo docker compose build portal
 
             echo "=== Starting containers ==="
             sudo docker compose up -d --remove-orphans
