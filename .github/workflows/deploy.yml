@@ -91,7 +91,7 @@ jobs:
           ATLANTIC_API_BASE_URL=${{ secrets.ATLANTIC_API_BASE_URL || 'https://cloud.atlanticcourier.net' }}
           ATLANTIC_USERNAME=${{ secrets.ATLANTIC_USERNAME || 'pan050' }}
           ATLANTIC_PASSWORD=${{ secrets.ATLANTIC_PASSWORD || 'TallGate19' }}
-          ATLANTIC_CUSTOMER_CODE=${{ secrets.ATLANTIC_CUSTOMER_CODE || 'CHE' }}
+          ATLANTIC_CUSTOMER_CODE=${{ secrets.ATLANTIC_CUSTOMER_CODE || 'pan050' }}
 
           # ── Carrier webhooks ──────────────────────────────────────────────
           CARRIER_WEBHOOK_SECRETS=${{ secrets.CARRIER_WEBHOOK_SECRETS }}

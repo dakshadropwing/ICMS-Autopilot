@@ -111,7 +111,7 @@ class AtlanticAdapter(CarrierAdapter):
                 or "TallGate19"
             )
         )
-        self.customer_code = (
+        raw_cust = (
             customer_code
             if customer_code is not None
             else (
@@ -121,6 +121,7 @@ class AtlanticAdapter(CarrierAdapter):
                 or "pan050"
             )
         )
+        self.customer_code = self.username if raw_cust == "CHE" and self.username else (raw_cust or "pan050")
         self.company_code = (
             company_code
             if company_code is not None
