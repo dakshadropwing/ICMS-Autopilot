@@ -842,7 +842,7 @@ export default function SettingsSection() {
   ];
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16 animate-in fade-in duration-200">
+    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
       {/* ── Unified Page Intro Header ── */}
       <PageIntro
         icon={Settings}

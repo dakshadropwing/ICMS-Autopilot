@@ -3,6 +3,6 @@ export type BadgeColor = 'blue' | 'green' | 'emerald' | 'red' | 'rose' | 'amber'
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
     color?: BadgeColor;
 }
-/** Wraps the .badge / .badge-{color} classes from globals.css. */
+/** Wraps the .badge / .badge-{color} classes from globals.css with pill radius. */
 export declare function Badge({ color, className, children, ...props }: BadgeProps): React.JSX.Element;
 //# sourceMappingURL=Badge.d.ts.map

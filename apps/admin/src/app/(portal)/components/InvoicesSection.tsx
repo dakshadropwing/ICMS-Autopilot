@@ -349,8 +349,8 @@ export default function InvoicesSection() {
 
           <div className="overflow-x-auto">
 
-            <table className="w-full min-w-[36rem] text-left text-[13px]">
-              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
+            <table className="w-full min-w-[58rem] text-left text-[13px]">
+              <thead className="sticky top-0 bg-[var(--bg-card)] z-10 border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
                 <tr>
                   <th scope="col" onClick={() => handleSort('booking_number')} className="px-4 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors">
                     <div className="flex items-center gap-1.5">
@@ -448,32 +448,32 @@ export default function InvoicesSection() {
                   return (
                     <tr key={s.id}>
                       <td className="whitespace-nowrap px-4 py-3">
-                        <span className="font-medium text-[var(--text-primary)]">{s.booking_number}</span>
+                        <span className="font-mono font-medium text-[var(--text-primary)]">{s.booking_number}</span>
                       </td>
                       <td className="px-3 py-3">
                         <div className="font-medium text-[var(--text-primary)]">{s.sender_name}</div>
                         <div className="text-xs text-[var(--text-muted)]">{s.user_email || 'Guest'}</div>
                       </td>
-                      <td className="px-3 py-3 text-right font-medium text-[var(--text-primary)]">{fmtCurr(inv?.grand_total ?? s.total_price ?? 0)}</td>
-                      <td className="px-3 py-3">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${badgeCls}`}>
+                      <td className="px-3 py-3 text-right font-mono font-medium tabular-nums whitespace-nowrap text-[var(--text-primary)]">{fmtCurr(inv?.grand_total ?? s.total_price ?? 0)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeCls}`}>
                           {s.status.replace(/_/g, ' ')}
                         </span>
                       </td>
-                      <td>
+                      <td className="px-3 py-3 whitespace-nowrap">
                         {isConfirmed ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20">
                             <CheckCircle2 size={12} className="text-emerald-600" />
                             Confirmed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 border-amber-500/20 dark:text-amber-400">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 border-amber-500/20 dark:text-amber-400">
                             <Clock size={12} className="text-amber-600" />
                             Draft — Needs Review
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap min-w-[140px]">
                         <div className="flex items-center justify-end gap-2">
                           {/* In-Place Performa Editor Link */}
                           <Link

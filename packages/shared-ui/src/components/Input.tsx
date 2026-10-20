@@ -15,11 +15,17 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const field = (
       <input
         ref={ref}
-        className={cn('input', icon ? 'pl-9' : undefined, error ? 'border-red-400 focus:border-red-400' : undefined, className)}
+        className={cn(
+          'input h-10 text-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 placeholder:text-slate-400 dark:placeholder:text-slate-500',
+          icon ? 'pl-9' : undefined,
+          error ? 'border-red-400 focus:border-red-400' : undefined,
+          className
+        )}
         aria-invalid={error || undefined}
         {...props}
       />
     );
+
 
     if (!icon) return field;
 

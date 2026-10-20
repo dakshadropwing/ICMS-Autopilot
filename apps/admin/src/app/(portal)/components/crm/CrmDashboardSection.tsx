@@ -94,15 +94,15 @@ export default function CrmDashboardSection({
   const monthly = useMemo(() => (leads ? buildMonthly(leads, 6) : null), [leads]);
 
   return (
-    // The portal shell pads <main> at 24/40/56px; pull back to a uniform 24px so the dashboard uses the workspace.
-    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8">
+    <div className="crm-smooth flex flex-col gap-6 mb-6">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">CRM Operations</h1>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">CRM Operations</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Manage your sales pipeline and customer activity
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" className="btn-compact" onClick={onOpenNewFollowup}>
             Schedule follow-up

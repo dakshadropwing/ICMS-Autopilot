@@ -305,13 +305,13 @@ export default function LeadsSection({
   };
 
   return (
-    <div className="crm-smooth flex min-w-0 flex-col gap-6 sm:-m-4 lg:-m-8">
+    <div className="crm-smooth flex min-w-0 flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Leads & Prospects
           </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Find opportunities, keep conversations moving and turn leads into
             customers.
           </p>

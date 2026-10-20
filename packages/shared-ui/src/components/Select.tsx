@@ -12,9 +12,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     <div className="relative shrink-0">
       <select
         ref={ref}
-        className={cn('input pr-8 appearance-none cursor-pointer font-semibold', className)}
+        className={cn('input h-10 text-sm pr-8 appearance-none cursor-pointer font-semibold focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600', className)}
         {...props}
       >
+
         {children}
       </select>
       <ChevronDown

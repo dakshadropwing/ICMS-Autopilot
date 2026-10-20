@@ -656,7 +656,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="space-y-1.5">
                 {cat.items.map((item, itemIdx) => {
                   const isActive = item.href === activeHref;
-                  const ItemIcon = item.icon;
+                  const ItemIcon = item.icon || Package;
                   return (
                     <Link
                       key={item.href}
