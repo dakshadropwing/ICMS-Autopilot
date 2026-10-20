@@ -20,6 +20,16 @@ logger = logging.getLogger("icms.carrier.api")
 router = APIRouter(prefix="/carriers", tags=["Carriers"])
 
 
+def _get_carrier_shipment_or_404(db: Session, shipment_id: int, current_user: User) -> Shipment:
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if current_user.tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == current_user.tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    return shipment
+
+
 class CarrierAllocateRequest(BaseModel):
     carrier_code: str
     service_code: Optional[str] = None
@@ -30,6 +40,7 @@ class CarrierCreateShipmentRequest(BaseModel):
     carrier_code: Optional[str] = None
     service_code: Optional[str] = None
     idempotency_key: Optional[str] = None
+    force: Optional[bool] = False
 
 
 # ---------------------------------------------------------------------------
@@ -67,9 +78,7 @@ def get_eligible_carrier_options(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieve normalized quotes and capabilities across all eligible carriers for a post-pickup shipment."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
-    if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment = _get_carrier_shipment_or_404(db, shipment_id, current_user)
 
     weight = shipment.actual_weight or 1.0
     req = CarrierQuoteRequest(
@@ -119,9 +128,7 @@ def allocate_carrier(
     if current_user.role not in ("superadmin", "operations", "admin"):
         raise HTTPException(status_code=403, detail="Not authorized to allocate carrier")
 
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
-    if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment = _get_carrier_shipment_or_404(db, shipment_id, current_user)
 
     # The carrier layer starts AFTER pickup
     allowed_pre_statuses = ("picked_up", "received_hub", "weight_verified", "awb_generated", "vendor_allocated")
@@ -165,13 +172,17 @@ def create_carrier_shipment(
     if current_user.role not in ("superadmin", "operations", "admin"):
         raise HTTPException(status_code=403, detail="Not authorized to create carrier shipment")
 
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
-    if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment = _get_carrier_shipment_or_404(db, shipment_id, current_user)
 
     # Verify existing carrier shipment for idempotency
     existing = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
-    if existing:
+    is_placeholder = existing and (
+        ((existing.carrier_tracking_number or "").startswith("ATL") and len(existing.carrier_tracking_number or "") == 10)
+        or (existing.carrier_shipment_id or "").startswith("MANUAL")
+        or (existing.carrier_tracking_number or "").startswith("UNI")
+    )
+    force_booking = bool(body and getattr(body, "force", False))
+    if existing and not is_placeholder and not force_booking:
         return {
             "success": True,
             "message": "Carrier shipment already exists (idempotent reconciliation)",
@@ -295,21 +306,24 @@ def create_carrier_shipment(
     # Update carrier_code to reflect which carrier actually booked it (may differ after fallback)
     carrier_code = resp.carrier_code
 
-    cs = CarrierShipment(
+    cs = existing or CarrierShipment(
         shipment_id=shipment.id,
-        carrier_code=carrier_code,
-        carrier_service=resp.service_name,
-        carrier_shipment_id=resp.carrier_shipment_id,
-        carrier_tracking_number=resp.carrier_awb,
         idempotency_key=idemp_key,
-        status=resp.status,
-        label_format=resp.label_format or "pdf",
-        label_data=resp.label_data,
-        label_url=resp.label_url,
-        raw_response=json.dumps(resp.raw_response),
     )
-    db.add(cs)
+    cs.carrier_code = carrier_code
+    cs.carrier_service = resp.service_name
+    cs.carrier_shipment_id = resp.carrier_shipment_id
+    cs.carrier_tracking_number = resp.carrier_awb
+    cs.status = resp.status
+    cs.label_format = resp.label_format or "pdf"
+    cs.label_data = resp.label_data
+    cs.label_url = resp.label_url
+    cs.raw_response = json.dumps(resp.raw_response)
+    if not existing:
+        db.add(cs)
     shipment.carrier_awb = resp.carrier_awb
+    shipment.carrier_code = carrier_code.upper()
+    shipment.courier_name = adapter.display_name
 
     # Advance status to vendor_allocated if currently at weight_verified / awb_generated / received_hub
     if shipment.status in ("received_hub", "weight_verified", "awb_generated"):
@@ -351,9 +365,7 @@ def get_carrier_label(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieve shipping label in PDF/ZPL/PNG format."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
-    if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment = _get_carrier_shipment_or_404(db, shipment_id, current_user)
 
     cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
     carrier_awb = shipment.carrier_awb or (cs.carrier_tracking_number if cs else shipment.awb_number)
@@ -391,9 +403,7 @@ def sync_carrier_tracking(
     current_user: User = Depends(get_current_user),
 ):
     """Polls external carrier for new tracking checkpoints, normalizes, deduplicates, and updates telemetry."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
-    if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment = _get_carrier_shipment_or_404(db, shipment_id, current_user)
 
     cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
     if not cs:
@@ -411,9 +421,7 @@ def get_carrier_shipment_tracking_status(
     current_user: User = Depends(get_current_user),
 ):
     """Real-time carrier tracking telemetry and state for a single shipment."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
-    if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment = _get_carrier_shipment_or_404(db, shipment_id, current_user)
 
     cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
     events = (
@@ -708,9 +716,11 @@ def bulk_create_carrier_shipment(
     from app.carriers.base import CarrierShipmentRequest
     
     results = []
-    
     for shipment_id in body.shipment_ids:
-        shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
+        q = db.query(Shipment).filter(Shipment.id == shipment_id)
+        if current_user.tenant_id is not None:
+            q = q.filter(Shipment.tenant_id == current_user.tenant_id)
+        shipment = q.first()
         if not shipment:
             results.append({"shipment_id": shipment_id, "success": False, "error": "Not found"})
             continue

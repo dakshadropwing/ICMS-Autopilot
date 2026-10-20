@@ -536,12 +536,39 @@ class AtlanticAdapter(CarrierAdapter):
                             label_data=pdf_data if pdf_data else None,
                             label_url=f"/api/carriers/shipments/{getattr(request, 'shipment_id', 'new')}/label",
                             raw_response=data,
+                            integration_mode="LIVE",
                         )
                     else:
-                        error_msg = res_dict.get("APIError") or res_dict.get("Error") or res_dict.get("ErrorDisc") or "Atlantic booking rejected"
+                        err_list = []
+                        if isinstance(errors, list):
+                            for e in errors:
+                                if isinstance(e, dict):
+                                    err_list.append(e.get("Description") or str(e))
+                                else:
+                                    err_list.append(str(e))
+                        err_summary = "; ".join(err_list) if err_list else ""
+                        error_msg = err_summary or res_dict.get("APIError") or res_dict.get("ErrorDisc") or "Atlantic booking rejected"
+                        if "Credit limit over" in error_msg:
+                            error_msg += " (Atlantic Courier partner account credit balance is insufficient for this shipment weight; please recharge on cloud.atlanticcourier.net)."
                         logger.warning("Atlantic live booking rejected by carrier: %s", error_msg)
+                        return CarrierShipmentResponse(
+                            success=False,
+                            carrier_code="atlantic",
+                            status="failed",
+                            error_message=f"Atlantic Courier rejected booking: {error_msg}",
+                            raw_response=data,
+                            integration_mode="LIVE",
+                        )
                 else:
                     logger.warning("Atlantic live booking returned HTTP %s: %s", resp.status_code, resp.text[:200])
+                    return CarrierShipmentResponse(
+                        success=False,
+                        carrier_code="atlantic",
+                        status="failed",
+                        error_message=f"Atlantic Cloud API error HTTP {resp.status_code}: {resp.text[:200]}",
+                        raw_response={"http_status": resp.status_code},
+                        integration_mode="LIVE",
+                    )
             except Exception as exc:
                 logger.error("Atlantic live shipment creation failed: %s", exc)
 

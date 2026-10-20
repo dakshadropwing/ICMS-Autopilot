@@ -54,6 +54,8 @@ from app.services import notification_service, wallet_service, audit_service
 from app.services.notification_service import send_branded_shipment_notification
 from app.services.status_guard import check_advancement_prerequisites
 
+logger = logging.getLogger("icms.api.shipments")
+
 # Stages at or beyond doorstep pickup — cancelling from here incurs the
 # configured cancellation fee; cancelling before pickup is free.
 POST_PICKUP_STATUSES = {
@@ -793,6 +795,94 @@ def update_measurements(
     return out_data
 
 
+def _auto_book_atlantic_if_needed(db: Session, shipment: Shipment) -> None:
+    """Automatically books consignment with Atlantic Courier Cloud API if assigned to Atlantic and real AWB not yet generated."""
+    try:
+        import json
+        from app.carriers.base import CarrierShipmentRequest, CredentialStatus
+        from app.carriers.registry import carrier_registry
+        from app.models.carrier import CarrierShipment
+
+        c_code = carrier_registry.resolve_carrier_code(shipment.carrier_code or shipment.courier_name)
+        if c_code != "atlantic":
+            return
+
+        adapter = carrier_registry.get("atlantic")
+        if not adapter or adapter.get_credential_status() != CredentialStatus.LIVE:
+            return
+
+        has_real_awb = bool(
+            shipment.carrier_awb
+            and not (shipment.carrier_awb.startswith("ATL") and len(shipment.carrier_awb) == 10)
+            and not shipment.carrier_awb.startswith("MANUAL")
+        )
+        if has_real_awb:
+            return
+
+        boxes = []
+        if shipment.boxes_detail:
+            try:
+                raw_b = json.loads(shipment.boxes_detail) if isinstance(shipment.boxes_detail, str) else shipment.boxes_detail
+                if isinstance(raw_b, list):
+                    boxes = raw_b
+            except Exception:
+                pass
+
+        idemp_key = f"AUTO-ATL-{shipment.id}-{datetime.datetime.utcnow().timestamp()}"
+        req_c = CarrierShipmentRequest(
+            shipment_id=shipment.id,
+            booking_number=shipment.booking_number,
+            master_awb=shipment.awb_number or shipment.booking_number,
+            service_code=shipment.service_name or "FEDEX",
+            sender_name=shipment.sender_name or "UniEx Shipper",
+            sender_phone=shipment.sender_phone or "9840012345",
+            sender_address=shipment.sender_address or "12 Anna Salai",
+            sender_city=shipment.sender_city or "Chennai",
+            sender_pincode=shipment.sender_pincode or "600001",
+            receiver_name=shipment.receiver_name or "Consignee",
+            receiver_phone=shipment.receiver_phone or "9876543210",
+            receiver_address=shipment.receiver_address or "Destination Address",
+            receiver_city=shipment.receiver_city or "Destination City",
+            receiver_country=shipment.receiver_country or "US",
+            receiver_pincode=shipment.receiver_pincode or "10001",
+            actual_weight=float(shipment.actual_weight or 1.0),
+            chargeable_weight=float(shipment.chargeable_weight or shipment.actual_weight or 1.0),
+            category=shipment.category or "parcel",
+            item_description=shipment.item_description or shipment.description or "General Goods",
+            declared_value=float(shipment.declared_value or 500.0),
+            currency=shipment.currency or "INR",
+            boxes=boxes if boxes else None,
+            idempotency_key=idemp_key,
+        )
+        c_resp = adapter.create_shipment(req_c)
+        if c_resp.success and c_resp.carrier_awb:
+            shipment.carrier_awb = c_resp.carrier_awb
+            shipment.carrier_code = "ATLANTIC"
+            shipment.courier_name = adapter.display_name
+            existing_cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment.id).first()
+            cs = existing_cs or CarrierShipment(
+                shipment_id=shipment.id,
+                idempotency_key=idemp_key,
+            )
+            cs.carrier_code = "atlantic"
+            cs.carrier_service = c_resp.service_name
+            cs.carrier_shipment_id = c_resp.carrier_shipment_id
+            cs.carrier_tracking_number = c_resp.carrier_awb
+            cs.status = c_resp.status
+            cs.label_format = c_resp.label_format or "pdf"
+            cs.label_data = c_resp.label_data
+            cs.label_url = c_resp.label_url
+            cs.raw_response = json.dumps(c_resp.raw_response) if c_resp.raw_response else None
+            if not existing_cs:
+                db.add(cs)
+            logger.info("Auto-booked shipment %s with Atlantic. Carrier AWB: %s", shipment.id, c_resp.carrier_awb)
+        elif not c_resp.success:
+            shipment.assignment_pending_reason = c_resp.error_message
+            logger.warning("Atlantic auto-booking failed for shipment %s: %s", shipment.id, c_resp.error_message)
+    except Exception as exc:
+        logger.warning("Exception auto-booking shipment %s with Atlantic: %s", shipment.id, exc)
+
+
 @router.post("/{shipment_id}/assign-carrier", response_model=ShipmentOut)
 def assign_carrier_endpoint(
     shipment_id: int,
@@ -822,14 +912,20 @@ def assign_carrier_endpoint(
     shipment.carrier_assignment_status = "admin_assigned"
     shipment.updated_at = datetime.datetime.utcnow()
 
+    # Automatically book with live carrier (e.g. Atlantic) if assigned
+    _auto_book_atlantic_if_needed(db, shipment)
+
     # Log tracking event
+    desc = f"Carrier assigned to {shipment.courier_name} ({shipment.carrier_code}) by {current_user.full_name or current_user.email}."
+    if shipment.carrier_awb:
+        desc += f" 3PL Tracking: {shipment.carrier_awb}."
     event = TrackingEvent(
         shipment_id=shipment.id,
         status=shipment.status,
         title="Carrier Assigned",
         source="Operations",
         location="Operations Hub",
-        description=f"Carrier assigned to {courier_name} ({carrier_code_clean}) by {current_user.full_name or current_user.email}.",
+        description=desc,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
@@ -902,6 +998,10 @@ def update_shipment_status(
 
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
+
+    # Automatically book with live carrier (e.g. Atlantic) if advancing to carrier allocated/dispatched
+    if status_str in ("vendor_allocated", "carrier_handed_over", "dispatched"):
+        _auto_book_atlantic_if_needed(db, shipment)
 
     # Mark cash-on-pickup shipments as cash_collected upon delivery or pickup.
     _CASH_MODES_DEL = {"cash_on_pickup", "pay_on_pickup"}
