@@ -284,7 +284,7 @@ export default function FeaturesPage() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>Feature Catalog</div>
-              <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
                 The set of feature keys tenants can be toggled on/off for. Add a new one here to make it available below — no code changes needed.
               </div>
             </div>
@@ -300,7 +300,7 @@ export default function FeaturesPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Key {editingCatalogId && '(locked)'}</label>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Key {editingCatalogId && '(locked)'}</label>
                   <input
                     className="input" style={{ fontFamily: 'monospace', opacity: editingCatalogId ? 0.6 : 1 }}
                     disabled={!!editingCatalogId}
@@ -310,20 +310,20 @@ export default function FeaturesPage() {
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Display Name</label>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Display Name</label>
                   <input className="input" placeholder="Bulk CSV Import" value={catalogForm.name} onChange={e => setCatalogForm(f => f && ({ ...f, name: e.target.value }))} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Category</label>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Category</label>
                   <input className="input" placeholder="core" value={catalogForm.category} onChange={e => setCatalogForm(f => f && ({ ...f, category: e.target.value }))} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Badge (optional)</label>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Badge (optional)</label>
                   <input className="input" placeholder="Carrier" value={catalogForm.badge} onChange={e => setCatalogForm(f => f && ({ ...f, badge: e.target.value }))} />
                 </div>
               </div>
               <div style={{ marginTop: 10 }}>
-                <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Description</label>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Description</label>
                 <input className="input" placeholder="What this feature does, in one sentence" value={catalogForm.description} onChange={e => setCatalogForm(f => f && ({ ...f, description: e.target.value }))} />
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--text-2)', cursor: 'pointer' }}>
@@ -354,11 +354,11 @@ export default function FeaturesPage() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-1)' }}>{f.name}</span>
-                      <span className="badge badge-neutral" style={{ fontSize: 9 }}>{categoryLabel(f.category)}</span>
-                      {f.badge && <span className="badge badge-info" style={{ fontSize: 9 }}>{f.badge}</span>}
-                      {!f.is_active && <span className="badge badge-error" style={{ fontSize: 9 }}>Retired</span>}
+                      <span className="badge badge-neutral" style={{ fontSize: 12 }}>{categoryLabel(f.category)}</span>
+                      {f.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{f.badge}</span>}
+                      {!f.is_active && <span className="badge badge-error" style={{ fontSize: 12 }}>Retired</span>}
                     </div>
-                    <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{f.key}</div>
+                    <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{f.key}</div>
                   </div>
                   <button
                     onClick={() => superadminApi.updatePlatformFeature(f.id, { is_active: !f.is_active }).then(updated => setCatalog(prev => prev.map(x => x.id === updated.id ? updated : x)))}
@@ -461,11 +461,11 @@ export default function FeaturesPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <CatIcon size={16} style={{ color: 'var(--text-3)' }} />
                     <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>{categoryLabel(cat.id)}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-4)', fontFamily: 'monospace' }}>{enabledCount}/{cat.items.length} on</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-4)', fontFamily: 'monospace' }}>{enabledCount}/{cat.items.length} on</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, true)} className="btn btn-secondary btn-sm" style={{ fontSize: 11, color: 'var(--success-text)' }}>Enable All</button>
-                    <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, false)} className="btn btn-secondary btn-sm" style={{ fontSize: 11 }}>Disable All</button>
+                    <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, true)} className="btn btn-secondary btn-sm" style={{ fontSize: 12, color: 'var(--success-text)' }}>Enable All</button>
+                    <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, false)} className="btn btn-secondary btn-sm" style={{ fontSize: 12 }}>Disable All</button>
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', padding: 12, gap: 12 }}>
@@ -480,11 +480,11 @@ export default function FeaturesPage() {
                           <div style={{ flex: 1 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                               <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-1)' }}>{item.name}</span>
-                              {item.badge && <span className="badge badge-info" style={{ fontSize: 9 }}>{item.badge}</span>}
-                              {hasCustomConfig && <span className="badge badge-neutral" style={{ fontSize: 9 }}>JSON Configured</span>}
+                              {item.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{item.badge}</span>}
+                              {hasCustomConfig && <span className="badge badge-neutral" style={{ fontSize: 12 }}>JSON Configured</span>}
                             </div>
-                            <p style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.5 }}>{item.description}</p>
-                            <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>{item.key}</div>
+                            <p style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>{item.description}</p>
+                            <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>{item.key}</div>
                           </div>
                           {/* Toggle */}
                           <button
@@ -495,13 +495,13 @@ export default function FeaturesPage() {
                             <span style={{ display: 'inline-block', height: 18, width: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'transform 0.2s', transform: isEnabled ? 'translateX(20px)' : 'translateX(2px)', margin: 2 }} />
                           </button>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 11 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             <span style={{ width: 7, height: 7, borderRadius: '50%', background: isEnabled ? 'var(--success-text)' : 'var(--border-strong)', display: 'inline-block' }} />
                             <span style={{ color: isEnabled ? 'var(--success-text)' : 'var(--text-4)', fontWeight: 600 }}>{isEnabled ? 'Active' : 'Disabled'}</span>
                           </div>
-                          <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, item.key, item.name)} className="btn btn-ghost btn-sm" style={{ fontSize: 11 }}>
-                            <Settings size={11} />JSON Config
+                          <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, item.key, item.name)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>
+                            <Settings size={12} />JSON Config
                           </button>
                         </div>
                       </div>
@@ -530,7 +530,7 @@ export default function FeaturesPage() {
             <div>
               <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>
                 <span>Config Parameters (JSON Object)</span>
-                <span style={{ fontSize: 10, color: 'var(--text-4)', fontWeight: 400 }}>e.g. rate limits, custom credentials, endpoints</span>
+                <span style={{ fontSize: 12, color: 'var(--text-4)', fontWeight: 400 }}>e.g. rate limits, custom credentials, endpoints</span>
               </label>
               <textarea
                 rows={8}

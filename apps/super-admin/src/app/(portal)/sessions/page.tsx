@@ -73,7 +73,7 @@ export default function SessionsPage() {
       ) : (
         <div className="panel overflow-hidden">
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Active Sessions</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Active Sessions</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {activeSessions.map(session => {
@@ -98,9 +98,9 @@ export default function SessionsPage() {
                       <span className="badge badge-success">ACTIVE</span>
                     </div>
                     {session.ip_address && (
-                      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2, fontFamily: 'monospace' }}>{session.ip_address}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2, fontFamily: 'monospace' }}>{session.ip_address}</div>
                     )}
-                    <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>
                       Created {created.toLocaleString()}
                       {minutesAgo !== null && ` · Last active ${minutesAgo < 1 ? 'just now' : minutesAgo < 60 ? `${minutesAgo}m ago` : `${Math.floor(minutesAgo / 60)}h ago`}`}
                     </div>

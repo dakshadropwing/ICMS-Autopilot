@@ -153,7 +153,7 @@ export default function MasterDataPage() {
                         onClick={() => handleDelete(item.id, item.name)}
                         disabled={deletingId === item.id}
                         className="btn btn-danger btn-sm"
-                        style={{ padding: '4px 8px', fontSize: 11 }}
+                        style={{ padding: '4px 8px', fontSize: 12 }}
                         title="Deactivate entry"
                       >
                         {deletingId === item.id ? (
@@ -195,7 +195,7 @@ export default function MasterDataPage() {
                   <option value="currency">Currency</option>
                   <option value="shipment_category">Shipment Category</option>
                 </select>
-                {fieldErrors.category && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.category}</div>}
+                {fieldErrors.category && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.category}</div>}
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Code *</label>
@@ -208,7 +208,7 @@ export default function MasterDataPage() {
                   onChange={e => { setForm(f => ({ ...f, code: e.target.value.toUpperCase() })); setFieldErrors(p => ({ ...p, code: '' })); }}
                   style={{ fontFamily: 'monospace', borderColor: fieldErrors.code ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.code && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>}
+                {fieldErrors.code && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>}
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Standard Name *</label>
@@ -221,7 +221,7 @@ export default function MasterDataPage() {
                   onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFieldErrors(p => ({ ...p, name: '' })); }}
                   style={{ borderColor: fieldErrors.name ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>}
+                {fieldErrors.name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>}
               </div>
               <div style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
                 <button type="button" onClick={() => { setShowAddModal(false); setFieldErrors({}); setFormError(null); }} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>Cancel</button>

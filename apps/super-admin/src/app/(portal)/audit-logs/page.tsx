@@ -60,7 +60,7 @@ export default function AuditLogsPage() {
         <div className="drawer-overlay" onClick={() => setDetail(null)}>
           <div className="drawer-panel" onClick={e => e.stopPropagation()} style={{ maxWidth: 500 }}>
             <div style={{ position: 'sticky', top: 0, background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
-              <h2 style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>Audit Entry #{detail.id}</h2>
+              <h2 style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-1)' }}>Audit Entry #{detail.id}</h2>
               <button onClick={() => setDetail(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <div style={{ padding: 20 }} className="space-y-4">
@@ -75,20 +75,20 @@ export default function AuditLogsPage() {
                 { label: 'Reason',      value: detail.reason || '—' },
               ].map(({ label, value }) => (
                 <div key={label} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>{label}</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', marginBottom: 4 }}>{label}</div>
                   <div style={{ fontSize: 13, color: 'var(--text-1)', wordBreak: 'break-all' }}>{value}</div>
                 </div>
               ))}
               {detail.old_value && (
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>Previous Value</div>
-                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--code-bg, var(--surface-subtle))', padding: '10px 12px', borderRadius: 'var(--r-md)', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid var(--border)' }}>{prettyJson(detail.old_value)}</pre>
+                  <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', marginBottom: 4 }}>Previous Value</div>
+                  <pre className="code-box" style={{ fontSize: 12, color: 'var(--code-text, #F1F5F9)', background: 'var(--code-bg, #0B0E14)', padding: '10px 12px', borderRadius: 'var(--r-md)', overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all', border: '1px solid var(--border)' }}>{prettyJson(detail.old_value)}</pre>
                 </div>
               )}
               {detail.new_value && (
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>New Value</div>
-                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--code-bg, var(--surface-subtle))', padding: '10px 12px', borderRadius: 'var(--r-md)', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid var(--border)' }}>{prettyJson(detail.new_value)}</pre>
+                  <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', marginBottom: 4 }}>New Value</div>
+                  <pre className="code-box" style={{ fontSize: 12, color: 'var(--code-text, #F1F5F9)', background: 'var(--code-bg, #0B0E14)', padding: '10px 12px', borderRadius: 'var(--r-md)', overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all', border: '1px solid var(--border)' }}>{prettyJson(detail.new_value)}</pre>
                 </div>
               )}
               {detail.tenant_id && (
@@ -147,11 +147,11 @@ export default function AuditLogsPage() {
                   <tr key={log.id} style={{ cursor: 'pointer' }} onClick={() => setDetail(log)}>
                     <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{log.actor_email || 'System'}</div>
-                      {log.actor_role && <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase' }}>{log.actor_role}</div>}
+                      <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{log.actor_email || 'System'}</div>
+                      {log.actor_role && <div style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{log.actor_role}</div>}
                     </td>
-                    <td><span className={actionBadge(log.action)} style={{ fontFamily: 'monospace' }}>{log.action}</span></td>
-                    <td style={{ color: 'var(--text-2)' }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
+                    <td><span className={actionBadge(log.action)} style={{ fontFamily: 'monospace', fontSize: 12 }}>{log.action}</span></td>
+                    <td style={{ color: 'var(--text-2)', fontSize: 14 }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
                     <td>
                       {log.tenant_id
                         ? <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--info-text)' }}>#{log.tenant_id}</span>

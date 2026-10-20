@@ -445,8 +445,8 @@ export default function TenantsPage() {
                 ) : filteredTenants.map(t => (
                   <tr key={t.id}>
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--text-1)' }}>{t.company_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{t.slug} · {t.email || 'No email'}</div>
+                      <div className="text-sm font-semibold text-[var(--text-1)]">{t.company_name}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{t.slug} · {t.email || 'No email'}</div>
                     </td>
                     <td>
                       <span className="badge badge-neutral">{t.plan_name || 'Standard'}</span>
@@ -454,13 +454,13 @@ export default function TenantsPage() {
                     <td>
                       {t.subscription_ends_at ? (
                         <div>
-                          <div style={{ fontWeight: 500 }}>{new Date(t.subscription_ends_at).toLocaleDateString()}</div>
+                          <div style={{ fontWeight: 500, fontSize: 13 }}>{new Date(t.subscription_ends_at).toLocaleDateString()}</div>
                           {t.is_expired
-                            ? <span style={{ fontSize: 11, color: 'var(--error-text)' }}>Expired</span>
-                            : <span style={{ fontSize: 11, color: 'var(--warning-text)' }}>{t.days_until_expiration}d remaining</span>
+                            ? <span style={{ fontSize: 12, color: 'var(--error-text)', fontWeight: 600 }}>Expired</span>
+                            : <span style={{ fontSize: 12, color: 'var(--warning-text)', fontWeight: 500 }}>{t.days_until_expiration}d remaining</span>
                           }
                         </div>
-                      ) : <span style={{ color: 'var(--text-4)' }}>Continuous</span>}
+                      ) : <span style={{ color: 'var(--text-4)', fontSize: 13 }}>Continuous</span>}
                     </td>
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
@@ -474,17 +474,17 @@ export default function TenantsPage() {
                             onClick={() => handleRetryProvisioning(t)}
                             disabled={retryingId === t.id}
                             className="btn btn-primary btn-sm"
-                            style={{ padding: '2px 6px', fontSize: 10, height: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            style={{ padding: '3px 8px', fontSize: 12, height: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                             title="Retry failed tenant provisioning"
                           >
-                            <RefreshCw size={10} className={retryingId === t.id ? 'animate-spin' : ''} />
+                            <RefreshCw size={12} className={retryingId === t.id ? 'animate-spin' : ''} />
                             {retryingId === t.id ? 'Retrying…' : 'Retry'}
                           </button>
                         )}
                       </div>
                     </td>
-                    <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.shipments_count}</td>
-                    <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.users_count}</td>
+                    <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }} className="text-sm text-[var(--text-2)]">{t.shipments_count}</td>
+                    <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }} className="text-sm text-[var(--text-2)]">{t.users_count}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
                         <a
@@ -519,6 +519,7 @@ export default function TenantsPage() {
                       </div>
                     </td>
                   </tr>
+
                 ))}
               </tbody>
             </table>
@@ -566,7 +567,7 @@ export default function TenantsPage() {
                       style={{ borderColor: fieldErrors.company_name ? 'var(--error-border, #ef4444)' : undefined }}
                       required
                     />
-                    {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
+                    {fieldErrors.company_name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Tenant Slug *</label>
@@ -579,9 +580,9 @@ export default function TenantsPage() {
                       style={{ fontFamily: 'monospace', borderColor: fieldErrors.slug ? 'var(--error-border, #ef4444)' : undefined }}
                     />
                     {fieldErrors.slug ? (
-                      <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.slug}</div>
+                      <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.slug}</div>
                     ) : (
-                      <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 2 }}>Subdomain & URL path identifier</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>Subdomain & URL path identifier</div>
                     )}
                   </div>
                   <div>
@@ -595,7 +596,7 @@ export default function TenantsPage() {
                       style={{ borderColor: fieldErrors.email ? 'var(--error-border, #ef4444)' : undefined }}
                       required
                     />
-                    {fieldErrors.email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.email}</div>}
+                    {fieldErrors.email && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.email}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Phone Number</label>
@@ -607,7 +608,7 @@ export default function TenantsPage() {
                       onChange={e => updateFormField('phone', e.target.value)}
                       style={{ borderColor: fieldErrors.phone ? 'var(--error-border, #ef4444)' : undefined }}
                     />
-                    {fieldErrors.phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.phone}</div>}
+                    {fieldErrors.phone && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.phone}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>City</label>
@@ -619,7 +620,7 @@ export default function TenantsPage() {
                       onChange={e => updateFormField('city', e.target.value)}
                       style={{ borderColor: fieldErrors.city ? 'var(--error-border, #ef4444)' : undefined }}
                     />
-                    {fieldErrors.city && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.city}</div>}
+                    {fieldErrors.city && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.city}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>GSTIN / Tax ID</label>
@@ -631,7 +632,7 @@ export default function TenantsPage() {
                       onChange={e => updateFormField('gst_number', e.target.value.toUpperCase())}
                       style={{ fontFamily: 'monospace', borderColor: fieldErrors.gst_number ? 'var(--error-border, #ef4444)' : undefined }}
                     />
-                    {fieldErrors.gst_number && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.gst_number}</div>}
+                    {fieldErrors.gst_number && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.gst_number}</div>}
                   </div>
                 </div>
               </div>
@@ -640,7 +641,7 @@ export default function TenantsPage() {
             {/* Step 2 */}
             {wizardStep === 2 && (
               <div className="space-y-4">
-                <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 12 }}>2. Primary Administrator Account</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', marginBottom: 12 }}>2. Primary Administrator Account</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Full Name *</label>
@@ -653,7 +654,7 @@ export default function TenantsPage() {
                       style={{ borderColor: fieldErrors.admin_name ? 'var(--error-border, #ef4444)' : undefined }}
                       required
                     />
-                    {fieldErrors.admin_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_name}</div>}
+                    {fieldErrors.admin_name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_name}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Login Email *</label>
@@ -666,7 +667,7 @@ export default function TenantsPage() {
                       style={{ borderColor: fieldErrors.admin_email ? 'var(--error-border, #ef4444)' : undefined }}
                       required
                     />
-                    {fieldErrors.admin_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_email}</div>}
+                    {fieldErrors.admin_email && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_email}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Password *</label>
@@ -680,9 +681,9 @@ export default function TenantsPage() {
                       required
                     />
                     {fieldErrors.admin_password ? (
-                      <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_password}</div>
+                      <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_password}</div>
                     ) : (
-                      <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 2 }}>Min 8 chars, alphanumeric</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>Min 8 chars, alphanumeric</div>
                     )}
                   </div>
                   <div>
@@ -695,7 +696,7 @@ export default function TenantsPage() {
                       onChange={e => updateFormField('admin_phone', e.target.value)}
                       style={{ borderColor: fieldErrors.admin_phone ? 'var(--error-border, #ef4444)' : undefined }}
                     />
-                    {fieldErrors.admin_phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_phone}</div>}
+                    {fieldErrors.admin_phone && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_phone}</div>}
                   </div>
                 </div>
               </div>
@@ -704,7 +705,7 @@ export default function TenantsPage() {
             {/* Step 3 */}
             {wizardStep === 3 && (
               <div className="space-y-5">
-                <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>3. SaaS Plan & Features</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', marginBottom: 4 }}>3. SaaS Plan & Features</h3>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                   {plans.map(p => (
@@ -721,13 +722,14 @@ export default function TenantsPage() {
                         transition: 'all 120ms ease',
                       }}
                     >
-                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{p.name}</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', margin: '4px 0' }}>₹{p.price_monthly}<span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-3)' }}>/mo</span></div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{p.max_shipments_per_month} shipments/mo</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{p.name}</div>
+                      <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-1)', margin: '4px 0' }}>₹{p.price_monthly}<span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-3)' }}>/mo</span></div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{p.max_shipments_per_month} shipments/mo</div>
                     </div>
                   ))}
                 </div>
-                {fieldErrors.plan_id && <div style={{ fontSize: 11, color: 'var(--error-text)' }}>{fieldErrors.plan_id}</div>}
+                {fieldErrors.plan_id && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{fieldErrors.plan_id}</div>}
+
 
                 <div>
                   <label className={labelCls} style={{ color: 'var(--text-2)' }}>Subscription Duration</label>
@@ -747,7 +749,7 @@ export default function TenantsPage() {
                     ))}
                   </div>
                   {fieldErrors.subscription_duration_months && (
-                    <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.subscription_duration_months}</div>
+                    <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.subscription_duration_months}</div>
                   )}
                 </div>
 
@@ -778,9 +780,10 @@ export default function TenantsPage() {
                     ))}
                   </div>
                   {fieldErrors.initial_features && (
-                    <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.initial_features}</div>
+                    <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.initial_features}</div>
                   )}
                 </div>
+
               </div>
             )}
 

@@ -179,7 +179,7 @@ export default function PlansPage() {
   };
 
   const inp = 'input';
-  const lbl = 'block text-xs font-semibold mb-1.5';
+  const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5';
 
   return (
     <div className="space-y-5">
@@ -244,8 +244,8 @@ export default function PlansPage() {
               {isPro && (
                 <div style={{
                   position: 'absolute', top: -10, right: 16,
-                  background: 'var(--accent)', color: '#fff', fontSize: 10, fontWeight: 700,
-                  padding: '2px 8px', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.06em',
+                  background: 'var(--accent)', color: '#fff', fontSize: 12, fontWeight: 700,
+                  padding: '2px 10px', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.06em',
                 }}>
                   Popular Tier
                 </div>
@@ -253,8 +253,8 @@ export default function PlansPage() {
               {isEnterprise && (
                 <div style={{
                   position: 'absolute', top: -10, right: 16,
-                  background: 'var(--info-text)', color: '#fff', fontSize: 10, fontWeight: 700,
-                  padding: '2px 8px', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.06em',
+                  background: 'var(--info-text)', color: '#fff', fontSize: 12, fontWeight: 700,
+                  padding: '2px 10px', borderRadius: 10, textTransform: 'uppercase', letterSpacing: '0.06em',
                 }}>
                   Enterprise Fleet
                 </div>
@@ -271,7 +271,7 @@ export default function PlansPage() {
                     title={p.is_active ? 'Click to deactivate — hides this plan from new signups' : 'Click to activate — makes this plan selectable again'}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 5,
-                      fontSize: 11, fontWeight: 600, letterSpacing: 0.2,
+                      fontSize: 12, fontWeight: 600, letterSpacing: 0.2,
                       padding: '3px 8px', borderRadius: 99, border: '1px solid',
                       cursor: togglingPlanId === p.id ? 'default' : 'pointer',
                       opacity: togglingPlanId === p.id ? 0.6 : 1,
@@ -300,14 +300,14 @@ export default function PlansPage() {
               </div>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>{p.name}</h3>
-                <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{p.code}</div>
+                <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{p.code}</div>
               </div>
               <div>
                 <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-1)' }}>
                   ₹{p.price_monthly.toLocaleString('en-IN')}
                   <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-3)' }}> / month</span>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>₹{p.price_annual.toLocaleString('en-IN')} billed annually</div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>₹{p.price_annual.toLocaleString('en-IN')} billed annually</div>
               </div>
               <div className="space-y-2" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                 {featureBullets.map(feat => (
@@ -365,7 +365,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, name: e.target.value })); setFieldErrors(p => ({ ...p, name: '' })); }}
                     style={{ borderColor: fieldErrors.name ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>}
+                  {fieldErrors.name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>}
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Plan Code *</label>
@@ -378,7 +378,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, code: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })); setFieldErrors(p => ({ ...p, code: '' })); }}
                     style={{ fontFamily: 'monospace', opacity: editingPlan ? 0.6 : 1, borderColor: fieldErrors.code ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.code && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>}
+                  {fieldErrors.code && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>}
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Price Monthly (₹) *</label>
@@ -391,7 +391,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, price_monthly: parseFloat(e.target.value) || 0 })); setFieldErrors(p => ({ ...p, price_monthly: '' })); }}
                     style={{ borderColor: fieldErrors.price_monthly ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.price_monthly && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.price_monthly}</div>}
+                  {fieldErrors.price_monthly && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.price_monthly}</div>}
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Price Annual (₹) *</label>
@@ -404,7 +404,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, price_annual: parseFloat(e.target.value) || 0 })); setFieldErrors(p => ({ ...p, price_annual: '' })); }}
                     style={{ borderColor: fieldErrors.price_annual ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.price_annual && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.price_annual}</div>}
+                  {fieldErrors.price_annual && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.price_annual}</div>}
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Max Users</label>
@@ -417,7 +417,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, max_users: parseInt(e.target.value) || 1 })); setFieldErrors(p => ({ ...p, max_users: '' })); }}
                     style={{ borderColor: fieldErrors.max_users ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.max_users && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_users}</div>}
+                  {fieldErrors.max_users && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_users}</div>}
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Shipments/Month</label>
@@ -430,7 +430,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, max_shipments_per_month: parseInt(e.target.value) || 1 })); setFieldErrors(p => ({ ...p, max_shipments_per_month: '' })); }}
                     style={{ borderColor: fieldErrors.max_shipments_per_month ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.max_shipments_per_month && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_shipments_per_month}</div>}
+                  {fieldErrors.max_shipments_per_month && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_shipments_per_month}</div>}
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Max Customers</label>
@@ -443,7 +443,7 @@ export default function PlansPage() {
                     onChange={e => { setForm(p => ({ ...p, max_customers: parseInt(e.target.value) || 1 })); setFieldErrors(p => ({ ...p, max_customers: '' })); }}
                     style={{ borderColor: fieldErrors.max_customers ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.max_customers && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_customers}</div>}
+                  {fieldErrors.max_customers && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_customers}</div>}
                 </div>
               </div>
               <div>
@@ -467,7 +467,7 @@ export default function PlansPage() {
                   style={{ width: 15, height: 15 }}
                 />
                 Plan is active
-                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
                   — {form.is_active ? 'selectable for new tenants' : 'hidden from new signups; existing tenants unaffected'}
                 </span>
               </label>

@@ -13,13 +13,14 @@ function statusColor(status: string): string {
   return 'var(--error-text)';
 }
 
-// Very light log-level coloring -- purely visual, based on common
-// substrings backend/uvicorn/postgres logs actually emit.
+// High contrast log-level coloring for terminal background (--code-bg: #0B0E14)
 function lineColor(line: string): string {
   const l = line.toLowerCase();
-  if (l.includes(' error') || l.includes('critical') || l.includes('traceback') || l.includes('exception')) return 'var(--error-text)';
-  if (l.includes(' warn')) return 'var(--warning-text, #b45309)';
-  return 'var(--text-2)';
+  if (l.includes(' error') || l.includes('critical') || l.includes('traceback') || l.includes('exception') || l.includes('failed')) return 'var(--code-error, #F87171)';
+  if (l.includes(' warn')) return 'var(--code-warning, #FBBF24)';
+  if (l.includes(' info') || l.includes('get ') || l.includes('post ')) return 'var(--code-info, #60A5FA)';
+  if (l.includes(' success') || l.includes('200 ok') || l.includes('connected')) return 'var(--code-success, #34D399)';
+  return 'var(--code-text, #F1F5F9)';
 }
 
 export default function LiveLogsPage() {
@@ -161,9 +162,9 @@ export default function LiveLogsPage() {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                   <Circle size={7} fill={statusColor(c.status)} color={statusColor(c.status)} />
-                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-1)', fontFamily: 'monospace' }}>{c.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', fontFamily: 'monospace' }}>{c.name}</span>
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--text-4)', marginTop: 3, marginLeft: 14 }}>{c.status}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3, marginLeft: 14 }}>{c.status}</div>
               </button>
             ))}
           </div>
@@ -173,10 +174,10 @@ export default function LiveLogsPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <Terminal size={14} style={{ color: 'var(--text-3)' }} />
-                <span style={{ fontSize: 12.5, fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-1)' }}>{selected || '—'}</span>
-                {selectedContainer && <span style={{ fontSize: 10.5, color: 'var(--text-4)' }}>{selectedContainer.image}</span>}
+                <span style={{ fontSize: 13, fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-1)' }}>{selected || '—'}</span>
+                {selectedContainer && <span style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{selectedContainer.image}</span>}
                 <span style={{
-                  fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 99,
+                  fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 99,
                   color: connState === 'open' ? 'var(--success-text)' : connState === 'connecting' ? 'var(--text-3)' : 'var(--error-text)',
                   background: connState === 'open' ? 'var(--success-bg)' : connState === 'connecting' ? 'var(--surface-subtle)' : 'var(--error-bg)',
                 }}>
@@ -184,7 +185,7 @@ export default function LiveLogsPage() {
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-3)', marginRight: 4 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text-2)', marginRight: 4, cursor: 'pointer' }}>
                   <input type="checkbox" checked={autoscroll} onChange={e => setAutoscroll(e.target.checked)} style={{ width: 13, height: 13 }} />
                   Autoscroll
                 </label>
@@ -199,7 +200,7 @@ export default function LiveLogsPage() {
               padding: '10px 14px', fontFamily: 'monospace', fontSize: 12, lineHeight: 1.6,
             }}>
               {lines.length === 0 ? (
-                <div style={{ color: 'var(--text-4)' }}>Waiting for log output…</div>
+                <div style={{ color: 'var(--code-muted, #94A3B8)' }}>Waiting for log output…</div>
               ) : lines.map((l, i) => (
                 <div key={i} style={{ color: lineColor(l), whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{l}</div>
               ))}

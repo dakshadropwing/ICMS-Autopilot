@@ -164,7 +164,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
             <form onSubmit={handleSave} className="space-y-3">
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Company Name *</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Company Name *</label>
                   <input
                     type="text"
                     required
@@ -174,7 +174,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Legal / Registered Name</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Legal / Registered Name</label>
                   <input
                     type="text"
                     value={form.legal_name}
@@ -183,7 +183,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Official Email</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Official Email</label>
                   <input
                     type="email"
                     value={form.email}
@@ -192,7 +192,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Phone</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Phone</label>
                   <input
                     type="text"
                     value={form.phone}
@@ -201,7 +201,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>City</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>City</label>
                   <input
                     type="text"
                     value={form.city}
@@ -210,7 +210,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>State / Province</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>State / Province</label>
                   <input
                     type="text"
                     value={form.state}
@@ -219,7 +219,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Country</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Country</label>
                   <input
                     type="text"
                     value={form.country}
@@ -228,7 +228,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>GSTIN / Tax ID</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>GSTIN / Tax ID</label>
                   <input
                     type="text"
                     value={form.gst_number}
@@ -237,7 +237,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Rate Limit (RPM)</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Rate Limit (RPM)</label>
                   <input
                     type="number"
                     min={10}
@@ -249,7 +249,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
                 </div>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Address</label>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', marginBottom: 4 }}>Address</label>
                 <textarea
                   rows={2}
                   value={form.address}
@@ -273,7 +273,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
 
       <div className="panel p-5">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Identity & Contact</h3>
+          <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)' }}>Identity & Contact</h3>
           <button onClick={handleOpenEdit} className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Settings size={12} />Edit Profile
           </button>
@@ -281,8 +281,8 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
         <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
           {rows.map(({ label, value }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-              <dt style={{ fontSize: 11, color: 'var(--text-4)', width: 110, flexShrink: 0 }}>{label}</dt>
-              <dd style={{ fontSize: 12, color: 'var(--text-1)', fontWeight: 500, wordBreak: 'break-all' }}>{value}</dd>
+              <dt style={{ fontSize: 12, color: 'var(--text-3)', width: 110, flexShrink: 0 }}>{label}</dt>
+              <dd style={{ fontSize: 13, color: 'var(--text-1)', fontWeight: 500, wordBreak: 'break-all' }}>{value}</dd>
             </div>
           ))}
         </dl>
@@ -292,7 +292,7 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
       <div className="panel p-5" style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <h3 style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', marginBottom: 4 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', marginBottom: 4 }}>
               Data Portability & GDPR Compliance Export
             </h3>
             <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>
@@ -323,8 +323,8 @@ function OverviewTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
           { label: 'Customers', value: tenant.customers_count ?? 0 },
         ].map(({ label, value }) => (
           <div key={label} className="panel p-5">
-            <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>{label}</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-1)' }}>{value.toLocaleString('en-IN')}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>{label}</div>
+            <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}>{value.toLocaleString('en-IN')}</div>
           </div>
         ))}
       </div>
@@ -417,7 +417,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
   const isExpired = tenant.is_expired;
   const endsAt = tenant.subscription_ends_at;
 
-  const lbl = { display: 'block', fontSize: 10, fontWeight: 600 as const, color: 'var(--text-3)', textTransform: 'uppercase' as const, letterSpacing: '0.07em', marginBottom: 6 };
+  const lbl = { display: 'block', fontSize: 12, fontWeight: 600 as const, color: 'var(--text-3)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginBottom: 6 };
   const inp = 'input';
 
   return (
@@ -454,7 +454,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
               <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Change Subscription Plan</h3>
               <button onClick={() => setPlanModal(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Current plan: <strong style={{ color: 'var(--text-1)' }}>{tenant.plan_name || '—'}</strong></div>
+            <div style={{ fontSize: 13, color: 'var(--text-3)' }}>Current plan: <strong style={{ color: 'var(--text-1)' }}>{tenant.plan_name || '—'}</strong></div>
             <div><label style={lbl}>Select New Plan</label>
               <select value={selectedPlanId ?? ''} onChange={e => setSelectedPlanId(Number(e.target.value))} className={inp}>
                 <option value="">— Choose plan —</option>
@@ -516,7 +516,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
       )}
 
       <div className="panel p-5 space-y-4">
-        <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Subscription Details</h3>
+        <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)' }}>Subscription Details</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
           {[
             { label: 'Current Plan', value: tenant.plan_name || '—' },
@@ -527,7 +527,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
             { label: 'Last Payment', value: tenant.last_payment_date ? new Date(tenant.last_payment_date).toLocaleDateString() : '—' },
           ].map(({ label, value }) => (
             <div key={label} className="panel p-3" style={{ background: 'var(--surface-subtle)' }}>
-              <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>{label}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>{label}</div>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>{value}</div>
             </div>
           ))}
@@ -535,7 +535,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
       </div>
 
       <div className="panel p-5 space-y-3">
-        <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Lifecycle Actions</h3>
+        <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)' }}>Lifecycle Actions</h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button onClick={() => { setError(''); setExtendModal(true); }} className="btn btn-secondary" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
             <Calendar size={13} />Extend Subscription
@@ -553,7 +553,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
       </div>
 
       <div className="panel p-5">
-        <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)', marginBottom: 12 }}>Usage</h3>
+        <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', marginBottom: 12 }}>Usage</h3>
         {[
           { label: 'Shipments', used: tenant.shipments_count },
           { label: 'Team Users', used: tenant.users_count },
@@ -634,7 +634,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
   if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '40px 0' }}><Loader2 size={18} className="animate-spin" style={{ color: 'var(--text-4)' }} /><span style={{ fontSize: 13, color: 'var(--text-3)' }}>Loading branding…</span></div>;
   if (error && !branding) return <ErrorState compact message={error} />;
 
-  const lbl = { display: 'block' as const, fontSize: 10, fontWeight: 600 as const, color: 'var(--text-3)', textTransform: 'uppercase' as const, letterSpacing: '0.07em', marginBottom: 6 };
+  const lbl = { display: 'block' as const, fontSize: 12, fontWeight: 600 as const, color: 'var(--text-3)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginBottom: 6 };
 
   return (
     <div className="space-y-4">
@@ -647,7 +647,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
         <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: 18 }}>
           {/* Form Controls */}
           <div className="panel p-5 space-y-4">
-            <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Brand Identity & Theme Settings</h3>
+            <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)' }}>Brand Identity & Theme Settings</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
               <div>
                 <label style={lbl}>Display Name</label>
@@ -658,7 +658,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                   className="input"
                   style={{ borderColor: fieldErrors.company_name ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
+                {fieldErrors.company_name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
               </div>
               <div>
                 <label style={lbl}>Primary Brand Accent Color</label>
@@ -677,7 +677,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                     style={{ fontFamily: 'monospace', flex: 1, borderColor: fieldErrors.primary_color ? 'var(--error-border, #ef4444)' : undefined }}
                   />
                 </div>
-                {fieldErrors.primary_color && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.primary_color}</div>}
+                {fieldErrors.primary_color && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.primary_color}</div>}
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={lbl}>Logo URL</label>
@@ -689,7 +689,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                   className="input"
                   style={{ borderColor: fieldErrors.logo_url ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.logo_url && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.logo_url}</div>}
+                {fieldErrors.logo_url && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.logo_url}</div>}
               </div>
               <div>
                 <label style={lbl}>Support Email</label>
@@ -700,7 +700,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                   className="input"
                   style={{ borderColor: fieldErrors.support_email ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.support_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_email}</div>}
+                {fieldErrors.support_email && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_email}</div>}
               </div>
               <div>
                 <label style={lbl}>Support Phone</label>
@@ -711,7 +711,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                   className="input"
                   style={{ borderColor: fieldErrors.support_phone ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.support_phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_phone}</div>}
+                {fieldErrors.support_phone && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_phone}</div>}
               </div>
             </div>
 
@@ -727,12 +727,12 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
           <div className="panel p-5 space-y-4" style={{ display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
               <div>
-                <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>
+                <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)' }}>
                   Theme Simulator (Live View)
                 </h3>
-                <p style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Instant multi-device white-label rendering</p>
+                <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 1 }}>Instant multi-device white-label rendering</p>
               </div>
-              <span className="badge badge-success" style={{ fontSize: 10 }}>Active Skin</span>
+              <span className="badge badge-success" style={{ fontSize: 12 }}>Active Skin</span>
             </div>
 
             {/* Simulated Customer Portal Frame */}
@@ -753,7 +753,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#EF4444' }} />
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#F59E0B' }} />
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981' }} />
-                <span style={{ fontSize: 10, color: 'var(--text-4)', fontFamily: 'monospace', marginLeft: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace', marginLeft: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   https://portal.uniex.io/?tenant={form.company_name.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'demo'}
                 </span>
               </div>
@@ -772,7 +772,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={form.logo_url} alt="Logo" style={{ height: 22, maxWidth: 90, objectFit: 'contain' }} onError={e => { (e.target as HTMLElement).style.display = 'none'; }} />
                   ) : (
-                    <div style={{ width: 22, height: 22, borderRadius: 4, background: form.primary_color || 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700 }}>
+                    <div style={{ width: 22, height: 22, borderRadius: 4, background: form.primary_color || 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12, fontWeight: 700 }}>
                       {(form.company_name || 'U').charAt(0)}
                     </div>
                   )}
@@ -784,7 +784,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                   <button
                     type="button"
                     style={{
-                      padding: '3px 8px', borderRadius: 4, fontSize: 10, fontWeight: 600, border: 'none',
+                      padding: '3px 8px', borderRadius: 4, fontSize: 12, fontWeight: 600, border: 'none',
                       background: form.primary_color || 'var(--accent)', color: '#FFFFFF', cursor: 'default',
                     }}
                   >
@@ -799,13 +799,13 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                 <div style={{ display: 'flex', gap: 6 }}>
                   <div style={{
                     flex: 1, padding: '5px 8px', background: 'var(--surface)',
-                    border: '1px solid var(--border)', borderRadius: 4, fontSize: 11, color: 'var(--text-3)',
+                    border: '1px solid var(--border)', borderRadius: 4, fontSize: 12, color: 'var(--text-3)',
                   }}>
                     AWB #UNX-9982410-IN
                   </div>
                   <div style={{
                     padding: '5px 10px', background: form.primary_color || 'var(--accent)',
-                    borderRadius: 4, color: '#fff', fontSize: 10, fontWeight: 600, display: 'flex', alignItems: 'center',
+                    borderRadius: 4, color: '#fff', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center',
                   }}>
                     Search
                   </div>
@@ -814,9 +814,9 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                 {/* Mock Tracking Status Card */}
                 <div style={{ padding: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-1)' }}>Express Linehaul Delivery</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Express Linehaul Delivery</span>
                     <span style={{
-                      fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: 10,
+                      fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 10,
                       background: `${form.primary_color || 'var(--accent)'}15`, color: form.primary_color || 'var(--accent)',
                     }}>
                       Out For Delivery
@@ -825,14 +825,14 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
                   <div style={{ height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
                     <div style={{ width: '75%', height: '100%', background: form.primary_color || 'var(--accent)', borderRadius: 2 }} />
                   </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between' }}>
                     <span>Mumbai HUB → Delhi Center</span>
                     <span>ETA: Today 18:00</span>
                   </div>
                 </div>
 
                 {/* Support footer chip */}
-                <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--border)', fontSize: 10, color: 'var(--text-4)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+                <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
                   <span>Support: {form.support_email || 'support@client.com'}</span>
                   <span>{form.support_phone || '+91 98765 43210'}</span>
                 </div>
@@ -927,7 +927,7 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
       {error && <ErrorState compact message={error} />}
 
       <div className="panel p-5">
-        <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)', marginBottom: 14 }}>Add Custom Domain</h3>
+        <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', marginBottom: 14 }}>Add Custom Domain</h3>
         <form onSubmit={handleAdd}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input type="text" value={newDomain} onChange={e => { setNewDomain(e.target.value); if (domainError) setDomainError(''); }} placeholder="e.g. logistics.example.com" className="input" style={{ flex: 1, fontFamily: 'monospace' }} />
@@ -948,10 +948,10 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
             {dnsChallenge && (
               <div className="alert" style={{ margin: '0 0 12px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
                 <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 12 }}>DNS TXT record to add for {dnsChallenge.domain}</div>
-                <div style={{ fontFamily: 'monospace', fontSize: 11, marginBottom: 4 }}>
+                <div style={{ fontFamily: 'monospace', fontSize: 12, marginBottom: 4 }}>
                   <strong>Name:</strong> {dnsChallenge.record_name}
                 </div>
-                <div style={{ fontFamily: 'monospace', fontSize: 11, marginBottom: 8, wordBreak: 'break-all' }}>
+                <div style={{ fontFamily: 'monospace', fontSize: 12, marginBottom: 8, wordBreak: 'break-all' }}>
                   <strong>Value:</strong> {dnsChallenge.record_value}
                 </div>
                 <button className="btn btn-secondary btn-sm" onClick={() => setDnsChallenge(null)}>
@@ -972,7 +972,7 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
                     <tr key={d.id}>
                       <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{d.domain}</td>
                       <td><span className={statusCls(d.is_verified, d.ssl_status)}>{d.is_verified ? 'Verified' : 'Pending'}</span></td>
-                      <td style={{ fontSize: 11, color: 'var(--text-3)', textTransform: 'capitalize' }}>{d.ssl_status}</td>
+                      <td style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'capitalize' }}>{d.ssl_status}</td>
                       <td>{d.is_primary ? <span className="badge badge-info">Primary</span> : <span style={{ color: 'var(--text-4)' }}>—</span>}</td>
                       <td style={{ textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -1059,7 +1059,7 @@ function FeaturesTab({ tenantId }: { tenantId: number }) {
               Feature enabled for this tenant
             </label>
             <div>
-              <label style={{ display: 'block', fontSize: 10, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>Config JSON</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Config JSON</label>
               <textarea rows={5} value={editingConfig.config} onChange={e => setEditingConfig(p => p ? ({ ...p, config: e.target.value }) : null)} className="input" style={{ fontFamily: 'monospace', fontSize: 12, resize: 'vertical' }} />
             </div>
             {error && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{error}</div>}
@@ -1092,8 +1092,8 @@ function FeaturesTab({ tenantId }: { tenantId: number }) {
             return (
               <div key={key} className="panel p-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', opacity: isEnabled ? 1 : 0.7 }}>
                 <div style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</div>
-                  <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{key}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</div>
+                  <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{key}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                   <button onClick={() => setEditingConfig({ key, is_enabled: isEnabled, config: prettyJson(feat.config) || '{}' })} className="btn btn-ghost btn-sm p-1.5"><Settings size={12} /></button>
@@ -1231,7 +1231,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
   const roleCls = (role: string) =>
     role === 'admin' ? 'badge badge-warning' : role === 'superadmin' ? 'badge badge-error' : 'badge badge-neutral';
 
-  const lbl = { display: 'block' as const, fontSize: 10, fontWeight: 600 as const, color: 'var(--text-3)', textTransform: 'uppercase' as const, letterSpacing: '0.07em', marginBottom: 6 };
+  const lbl = { display: 'block' as const, fontSize: 12, fontWeight: 600 as const, color: 'var(--text-3)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginBottom: 6 };
 
   return (
     <div className="space-y-4">
@@ -1248,7 +1248,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                 <div className="panel p-4" style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)' }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--success-text)', marginBottom: 4 }}>User invited: {inviteResult.email}</div>
                   {inviteResult.temp_password && (
-                    <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Temp password: <code style={{ background: 'var(--surface-subtle)', padding: '1px 4px', borderRadius: 4, fontFamily: 'monospace' }}>{inviteResult.temp_password}</code><div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>Share securely. Not shown again.</div></div>
+                    <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Temp password: <code style={{ background: 'var(--surface-subtle)', padding: '1px 4px', borderRadius: 4, fontFamily: 'monospace' }}>{inviteResult.temp_password}</code><div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>Share securely. Not shown again.</div></div>
                   )}
                 </div>
                 <button onClick={() => { setInviteModal(false); setInviteResult(null); setFieldErrors({}); }} className="btn btn-primary w-full justify-center" style={{ display: 'flex' }}>Done</button>
@@ -1266,7 +1266,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                     className="input"
                     style={{ borderColor: fieldErrors.full_name ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.full_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.full_name}</div>}
+                  {fieldErrors.full_name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.full_name}</div>}
                 </div>
                 <div>
                   <label style={lbl}>Email Address *</label>
@@ -1279,7 +1279,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                     className="input"
                     style={{ borderColor: fieldErrors.email ? 'var(--error-border, #ef4444)' : undefined }}
                   />
-                  {fieldErrors.email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.email}</div>}
+                  {fieldErrors.email && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.email}</div>}
                 </div>
                 <div>
                   <label style={lbl}>Role</label>
@@ -1308,7 +1308,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
               <div>
                 <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Edit Tenant User</h3>
-                <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{editUserTarget.email}</p>
+                <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{editUserTarget.email}</p>
               </div>
               <button onClick={() => setEditUserTarget(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
@@ -1415,13 +1415,13 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{user.full_name || user.email}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)' }}>{user.full_name || user.email}</span>
                     <span className={roleCls(user.role)}>{user.role}</span>
                     {!user.is_active && <span className="badge badge-neutral">Inactive</span>}
                     {user.is_verified && <span className="badge badge-success">Verified</span>}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 3 }}>{user.email}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(user.created_at).toLocaleDateString()}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{user.email}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(user.created_at).toLocaleDateString()}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                   <button
@@ -1506,7 +1506,7 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
 
   if (loading) return <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '40px 0', justifyContent: 'center' }}><Loader2 size={18} className="animate-spin" style={{ color: 'var(--text-4)' }} /></div>;
 
-  const lbl = { fontSize: 11, color: 'var(--text-3)', width: 110, flexShrink: 0 as const };
+  const lbl = { fontSize: 12, color: 'var(--text-3)', width: 110, flexShrink: 0 as const };
 
   return (
     <div className="space-y-4">
@@ -1539,7 +1539,7 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
                   </div>
                 ))}
               </div>
-              <div className="panel p-3" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', fontSize: 11, color: 'var(--warning-text)', marginTop: 16 }}>
+              <div className="panel p-3" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', fontSize: 12, color: 'var(--warning-text)', marginTop: 16 }}>
                 Credentials are stored securely. Leave fields blank to keep existing values.
               </div>
               {error && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 12 }}>{error}</div>}
@@ -1573,7 +1573,7 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', textTransform: 'capitalize' }}>{intg.provider_name || intg.provider_code}</span>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)', textTransform: 'capitalize' }}>{intg.provider_name || intg.provider_code}</span>
                       <span className={intg.is_enabled ? 'badge badge-success' : 'badge badge-neutral'}>{intg.is_enabled ? 'Enabled' : 'Disabled'}</span>
                       <span className={intg.environment === 'production' ? 'badge badge-error' : 'badge badge-info'}>{intg.environment}</span>
                       {intg.has_custom_credentials && <span className="badge badge-warning">Custom Creds</span>}
@@ -1582,19 +1582,19 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
                     {Object.keys(intg.credentials_masked).length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
                         {Object.entries(intg.credentials_masked).map(([k, v]) => (
-                          <span key={k} style={{ fontSize: 10, fontFamily: 'monospace', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 6px', color: 'var(--text-3)' }}>
-                            {k}: <span style={{ color: 'var(--text-4)' }}>{v || '—'}</span>
+                          <span key={k} style={{ fontSize: 12, fontFamily: 'monospace', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 6px', color: 'var(--text-3)' }}>
+                            {k}: <span style={{ color: 'var(--text-2)' }}>{v || '—'}</span>
                           </span>
                         ))}
                       </div>
                     )}
                     {tr && (
-                      <div style={{ fontSize: 11, color: tr.success ? 'var(--success-text)' : 'var(--error-text)', marginTop: 4 }}>
+                      <div style={{ fontSize: 12, color: tr.success ? 'var(--success-text)' : 'var(--error-text)', marginTop: 4 }}>
                         {tr.success ? '✓' : '✗'} {tr.message} {tr.latency_ms ? `(${tr.latency_ms}ms)` : ''}
                       </div>
                     )}
                     {intg.last_tested_at && !tr && (
-                      <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
                         Last tested: {new Date(intg.last_tested_at).toLocaleString()} — {intg.last_test_success ? '✓ passed' : '✗ failed'}
                       </div>
                     )}
@@ -1668,7 +1668,7 @@ function WebhooksTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () 
           {['tenant.activated', 'tenant.suspended', 'tenant.cancelled', 'tenant.plan_changed',
             'subscription.extended', 'subscription.expired', 'payment.captured',
             'domain.verified', 'kyc.approved', 'kyc.rejected'].map(e => (
-            <span key={e} style={{ fontSize: 11, fontFamily: 'monospace', background: 'var(--surface-subtle)',
+            <span key={e} style={{ fontSize: 12, fontFamily: 'monospace', background: 'var(--surface-subtle)',
               padding: '2px 8px', borderRadius: 4, color: 'var(--text-2)' }}>{e}</span>
           ))}
         </div>
@@ -1719,7 +1719,7 @@ function UsageTab({ tenant }: { tenant: TenantInfo }) {
             <div key={metric}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{metric}</span>
-                <span style={{ fontSize: 12, color: over ? 'var(--error-text)' : 'var(--text-3)' }}>
+                <span style={{ fontSize: 12, color: over ? 'var(--error-text)' : 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
                   {used.toLocaleString()} / {limit > 0 ? limit.toLocaleString() : '∞'}
                   {over && ' ⚠ Over limit'}
                 </span>
@@ -1769,14 +1769,14 @@ function ActivityTab({ tenantId }: { tenantId: number }) {
               <tbody>
                 {logs.map(log => (
                   <tr key={log.id}>
-                    <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 11 }}>{new Date(log.created_at).toLocaleString()}</td>
+                    <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{log.actor_email || 'System'}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase' }}>{log.actor_role}</div>
+                      <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{log.actor_email || 'System'}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{log.actor_role}</div>
                     </td>
-                    <td><span style={{ fontFamily: 'monospace', fontSize: 11, background: 'var(--surface-subtle)', padding: '1px 6px', borderRadius: 4, color: 'var(--text-2)' }}>{log.action}</span></td>
-                    <td style={{ color: 'var(--text-2)' }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
-                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 11 }}>{auditCellText(log.reason, log.new_value)}</td>
+                    <td><span style={{ fontFamily: 'monospace', fontSize: 12, background: 'var(--surface-subtle)', padding: '1px 6px', borderRadius: 4, color: 'var(--text-2)' }}>{log.action}</span></td>
+                    <td style={{ color: 'var(--text-2)', fontSize: 14 }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
+                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{auditCellText(log.reason, log.new_value)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2082,11 +2082,11 @@ export default function TenantControlCenterPage() {
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-                <h1 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-1)' }}>{tenant.company_name}</h1>
+                <h1 className="text-xl md:text-2xl font-bold text-gray-900" style={{ color: 'var(--text-1)' }}>{tenant.company_name}</h1>
                 <StatusBadge status={tenant.status} />
                 {tenant.is_expired && <span className="badge badge-error">LOCKED</span>}
               </div>
-              <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', marginBottom: 4 }}>/{tenant.slug} · ID #{tenant.id}</div>
+              <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-3)', marginBottom: 4 }}>/{tenant.slug} · ID #{tenant.id}</div>
               <div style={{ fontSize: 12, color: 'var(--text-3)', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {tenant.email && <span>{tenant.email}</span>}
                 {tenant.phone && <span>{tenant.phone}</span>}

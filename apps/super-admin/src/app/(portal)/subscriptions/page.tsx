@@ -97,7 +97,7 @@ export default function SubscriptionsPage() {
         ].map(({ label, value }) => (
           <div key={label} className="panel p-4" style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-1)' }}>{value}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</div>
           </div>
         ))}
       </div>
@@ -139,8 +139,8 @@ export default function SubscriptionsPage() {
       ) : (
         <div className="panel overflow-hidden">
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-subtle)' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subscriptions</span>
-            <span style={{ fontSize: 11, color: 'var(--text-4)' }}>{filtered.length} records</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subscriptions</span>
+            <span style={{ fontSize: 12, color: 'var(--text-4)' }}>{filtered.length} records</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="data-table">
@@ -160,7 +160,7 @@ export default function SubscriptionsPage() {
                   <tr key={t.id}>
                     <td>
                       <div style={{ fontWeight: 600 }}>{t.company_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{t.slug}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{t.slug}</div>
                     </td>
                     <td>{t.plan_name || '—'}</td>
                     <td><SubStatusBadge tenant={t} /></td>
@@ -188,7 +188,7 @@ export default function SubscriptionsPage() {
         </div>
       )}
 
-      <div style={{ fontSize: 11, color: 'var(--text-4)', textAlign: 'center', padding: '8px 0' }}>
+      <div style={{ fontSize: 12, color: 'var(--text-4)', textAlign: 'center', padding: '8px 0' }}>
         Subscription changes take effect immediately. Contact support for billing queries.
       </div>
     </div>

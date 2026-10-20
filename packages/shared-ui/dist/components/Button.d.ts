@@ -6,6 +6,6 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
     size?: ButtonSize;
     loading?: boolean;
 }
-/** Wraps the .btn-* classes from globals.css so every button in the app shares one shape/motion contract. */
+/** Wraps standard button actions with unified font inheritance, high contrast states, and loading spin. */
 export declare const Button: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<HTMLButtonElement>>;
 //# sourceMappingURL=Button.d.ts.map

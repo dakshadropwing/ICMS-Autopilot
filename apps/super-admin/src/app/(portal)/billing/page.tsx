@@ -129,10 +129,10 @@ export default function BillingPage() {
           ].map(({ label, value, icon: Icon, cls }) => (
             <div key={label} className="panel p-4" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</span>
-                <span className={`badge ${cls}`}><Icon size={11} /></span>
+                <span style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+                <span className={`badge ${cls}`}><Icon size={12} /></span>
               </div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-1)' }}>{value}</div>
+              <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
             </div>
           ))}
         </div>
@@ -172,8 +172,8 @@ export default function BillingPage() {
           {loading ? <SkeletonTable rows={5} /> : (
             <div className="panel overflow-hidden">
               <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-subtle)' }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subscription Ledger</span>
-                <span style={{ fontSize: 11, color: 'var(--text-4)' }}>{filtered.length} records</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Subscription Ledger</span>
+                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{filtered.length} records</span>
               </div>
               <div className="table-container">
                 <table className="data-table">
@@ -196,7 +196,7 @@ export default function BillingPage() {
                       <tr key={i}>
                         <td>
                           <div style={{ fontWeight: 600, color: 'var(--text-1)' }}>{row.company_name}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{row.slug}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{row.slug}</div>
                         </td>
                         <td>{row.plan_name || '—'}</td>
                         <td><span className={statusBadge(row.status)}>{row.status}</span></td>
@@ -237,14 +237,14 @@ export default function BillingPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 16 }}>
               <div>
                 <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>Generate B2B Tax Invoice</h2>
-                <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>Platform SaaS fee & volume overage invoice</p>
+                <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Platform SaaS fee & volume overage invoice</p>
               </div>
               <button onClick={() => setShowInvoiceDrawer(false)} className="btn btn-ghost btn-sm p-1.5"><X size={15} /></button>
             </div>
 
             <form onSubmit={handleGenerateInvoice} className="space-y-4">
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', marginBottom: 4 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
                   Select Tenant *
                 </label>
                 <select
@@ -266,7 +266,7 @@ export default function BillingPage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
                     Invoice #
                   </label>
                   <input
@@ -279,7 +279,7 @@ export default function BillingPage() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
                     Invoice Date
                   </label>
                   <input
@@ -294,13 +294,13 @@ export default function BillingPage() {
 
               {/* Line Items Breakdown */}
               <div className="panel p-4 space-y-3" style={{ background: 'var(--surface-subtle)' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Line Item Breakdown
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Base Subscription ({selectedTenantForInvoice?.plan_name || 'Standard'} Tier)</span>
+                  <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Base Subscription ({selectedTenantForInvoice?.plan_name || 'Standard'} Tier)</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-3)' }}>₹</span>
+                    <span style={{ fontSize: 13, color: 'var(--text-3)' }}>₹</span>
                     <input
                       type="number"
                       value={invoiceForm.basePlanFee}
@@ -312,9 +312,9 @@ export default function BillingPage() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Additional Team User Seats</span>
+                  <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Additional Team User Seats</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-3)' }}>₹</span>
+                    <span style={{ fontSize: 13, color: 'var(--text-3)' }}>₹</span>
                     <input
                       type="number"
                       value={invoiceForm.seatOverageFee}
@@ -326,9 +326,9 @@ export default function BillingPage() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Carrier API Linehaul & Label Quota</span>
+                  <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Carrier API Linehaul & Label Quota</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-3)' }}>₹</span>
+                    <span style={{ fontSize: 13, color: 'var(--text-3)' }}>₹</span>
                     <input
                       type="number"
                       value={invoiceForm.apiVolumeFee}
@@ -341,11 +341,11 @@ export default function BillingPage() {
 
                 {/* Totals computation */}
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, spaceY: 4 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-3)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--text-3)' }}>
                     <span>Subtotal:</span>
                     <span style={{ fontWeight: 600 }}>₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-3)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--text-3)' }}>
                     <span>Integrated GST (18%):</span>
                     <span style={{ fontWeight: 600 }}>₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
@@ -357,7 +357,7 @@ export default function BillingPage() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', marginBottom: 4 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
                   Notes & Remittance Instructions
                 </label>
                 <textarea
@@ -365,7 +365,7 @@ export default function BillingPage() {
                   value={invoiceForm.notes}
                   onChange={e => setInvoiceForm({ ...invoiceForm, notes: e.target.value })}
                   className="input"
-                  style={{ resize: 'vertical', fontSize: 12 }}
+                  style={{ resize: 'vertical', fontSize: 13 }}
                 />
               </div>
 

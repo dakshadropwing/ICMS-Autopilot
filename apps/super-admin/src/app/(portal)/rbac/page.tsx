@@ -179,7 +179,7 @@ export default function RbacPage() {
             </div>
             <form onSubmit={e => { e.preventDefault(); create(); }} className="space-y-4">
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Role Name *</label>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Role Name *</label>
                 <input
                   className="input"
                   value={newName}
@@ -188,13 +188,13 @@ export default function RbacPage() {
                   style={{ borderColor: fieldErrors.name ? 'var(--error-border, #ef4444)' : undefined }}
                 />
                 {fieldErrors.name ? (
-                  <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>
+                  <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>
                 ) : (
-                  <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>Lowercased; spaces become underscores.</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 4 }}>Lowercased; spaces become underscores.</div>
                 )}
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Description</label>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Description</label>
                 <input
                   className="input"
                   value={newDesc}
@@ -202,7 +202,7 @@ export default function RbacPage() {
                   placeholder="First-line support operators"
                   style={{ borderColor: fieldErrors.desc ? 'var(--error-border, #ef4444)' : undefined }}
                 />
-                {fieldErrors.desc && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.desc}</div>}
+                {fieldErrors.desc && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.desc}</div>}
               </div>
               {formError && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{formError}</div>}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -244,7 +244,7 @@ export default function RbacPage() {
         <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 16, alignItems: 'start' }}>
           {/* Roles list */}
           <div className="panel overflow-hidden">
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Roles</div>
+            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Roles</div>
             {roles.map(r => (
               <button
                 key={r.id}
@@ -259,7 +259,7 @@ export default function RbacPage() {
                 <ShieldCheck size={14} style={{ color: r.is_system ? 'var(--accent)' : 'var(--text-3)', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{r.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-4)' }}>{r.permissions.length} permissions</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-4)' }}>{r.permissions.length} permissions</div>
                 </div>
                 {r.is_system && <Lock size={11} style={{ color: 'var(--text-4)', flexShrink: 0 }} />}
               </button>
@@ -302,9 +302,9 @@ export default function RbacPage() {
                   return (
                     <div key={cat} style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--surface-subtle)' }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{cat}</span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{cat}</span>
                         {!isSuperadmin && (
-                          <button onClick={() => toggleCategory(codes, !allOn)} className="btn btn-ghost btn-sm" style={{ fontSize: 11 }}>
+                          <button onClick={() => toggleCategory(codes, !allOn)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>
                             {allOn ? 'Clear all' : 'Select all'}
                           </button>
                         )}
@@ -317,7 +317,7 @@ export default function RbacPage() {
                               <input type="checkbox" checked={on} disabled={isSuperadmin} onChange={() => toggle(p.code)} style={{ marginTop: 2 }} />
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', fontFamily: 'monospace' }}>{p.code}</div>
-                                <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{p.description}</div>
+                                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{p.description}</div>
                               </div>
                             </label>
                           );

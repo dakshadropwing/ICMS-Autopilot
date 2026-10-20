@@ -101,7 +101,7 @@ export default function AccessControlPage() {
                   {inviteResult.temp_password && (
                     <div>
                       Temporary password: <code style={{ background: 'var(--surface)', padding: '1px 6px', borderRadius: 4, fontFamily: 'monospace', color: 'var(--text-1)' }}>{inviteResult.temp_password}</code>
-                      <div style={{ marginTop: 4, fontSize: 11, opacity: 0.8 }}>Share this securely. It will not be shown again.</div>
+                      <div style={{ marginTop: 4, fontSize: 12, opacity: 0.9 }}>Share this securely. It will not be shown again.</div>
                     </div>
                   )}
                 </div>
@@ -110,11 +110,11 @@ export default function AccessControlPage() {
             ) : (
               <form onSubmit={e => { e.preventDefault(); handleInvite(); }} className="space-y-4">
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Full Name</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Full Name</label>
                   <input className="input" type="text" required value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith" />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Email Address</label>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Email Address</label>
                   <input className="input" type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="jane@company.com" />
                 </div>
                 <div className="rounded-md px-3 py-2.5 text-xs" style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', color: 'var(--info-text)' }}>
@@ -208,8 +208,8 @@ export default function AccessControlPage() {
       ) : (
         <div className="panel overflow-hidden">
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-subtle)' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Operators</span>
-            <span style={{ fontSize: 11, color: 'var(--text-4)' }}>{operators.length} total</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Operators</span>
+            <span style={{ fontSize: 12, color: 'var(--text-4)' }}>{operators.length} total</span>
           </div>
           {operators.map(op => (
             <div key={op.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
@@ -218,12 +218,12 @@ export default function AccessControlPage() {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-1)' }}>{op.full_name || op.email}</span>
+                  <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{op.full_name || op.email}</span>
                   <span className="badge badge-error">Super Admin</span>
                   {!op.is_active && <span className="badge badge-neutral">INACTIVE</span>}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{op.email}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(op.created_at).toLocaleDateString()}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(op.created_at).toLocaleDateString()}</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <button

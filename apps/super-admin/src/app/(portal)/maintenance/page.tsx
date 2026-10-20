@@ -107,7 +107,7 @@ function MaintenanceModeToggle() {
                 : 'All portals and customer endpoints are fully online and accepting live bookings.'}
             </p>
             {updatedAt && (
-              <p style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>
+              <p style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 4 }}>
                 Last changed: {new Date(updatedAt).toLocaleString()} {updatedBy ? `by ${updatedBy}` : ''}
               </p>
             )}
@@ -127,7 +127,7 @@ function MaintenanceModeToggle() {
             </button>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-              <span style={{ fontSize: 11, color: 'var(--warning-text)', fontWeight: 600 }}>
+              <span style={{ fontSize: 12, color: 'var(--warning-text)', fontWeight: 600 }}>
                 {enabled ? 'Resume normal traffic?' : 'Intercept all customer traffic?'}
               </span>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -153,7 +153,7 @@ function MaintenanceModeToggle() {
       </div>
 
       <div>
-        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>
+        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>
           Public Maintenance Message (Shown to users):
         </label>
         <input
@@ -216,7 +216,7 @@ function ActionCard({ action }: { action: Action }) {
         <div>
           <h3 style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>{action.title}</h3>
           <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>{action.description}</p>
-          <p style={{ fontSize: 11, color: 'var(--warning-text)', marginTop: 6, fontWeight: 500 }}>
+          <p style={{ fontSize: 12, color: 'var(--warning-text)', marginTop: 6, fontWeight: 500 }}>
             {action.consequences}
           </p>
         </div>
@@ -315,13 +315,13 @@ export default function MaintenancePage() {
       </div>
 
       <div className="panel p-4" style={{ background: 'var(--surface-subtle)' }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Automated Scheduled Operations</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Automated Scheduled Operations</div>
         {[
           'Background Subscription Expiration Scan (Every 4 hours)',
           'Impersonation Code Auto-Purge (Every 30 minutes)',
           'Automated Carrier Tracking Ingestion (Universal Poller)',
         ].map(ep => (
-          <div key={ep} style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>• {ep}</div>
+          <div key={ep} style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>• {ep}</div>
         ))}
       </div>
     </div>

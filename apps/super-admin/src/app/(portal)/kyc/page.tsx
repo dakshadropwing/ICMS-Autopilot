@@ -171,10 +171,10 @@ export default function KYCPage() {
                     <td>
                       {statusBadge(r.status)}
                       {r.status === 'rejected' && r.rejection_reason && (
-                        <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 2 }}>{r.rejection_reason}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>{r.rejection_reason}</div>
                       )}
                     </td>
-                    <td style={{ fontSize: 11, color: 'var(--text-4)' }}>{new Date(r.created_at).toLocaleDateString()}</td>
+                    <td style={{ fontSize: 12, color: 'var(--text-4)' }}>{new Date(r.created_at).toLocaleDateString()}</td>
                     <td style={{ textAlign: 'right' }}>
                       {r.status === 'pending' ? (
                         <div style={{ display: 'inline-flex', gap: 6 }}>
@@ -182,7 +182,7 @@ export default function KYCPage() {
                           <button onClick={() => openReject(r)} className="btn btn-sm btn-danger">Reject</button>
                         </div>
                       ) : (
-                        <span style={{ fontSize: 11, color: 'var(--text-4)' }}>
+                        <span style={{ fontSize: 12, color: 'var(--text-4)' }}>
                           {r.reviewed_by_email ? `by ${r.reviewed_by_email}` : '—'}
                         </span>
                       )}

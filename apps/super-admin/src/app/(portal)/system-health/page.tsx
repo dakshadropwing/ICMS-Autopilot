@@ -85,7 +85,7 @@ export default function SystemHealthPage() {
                 {isHealthy ? <CheckCircle2 size={24} /> : isDegraded ? <AlertCircle size={24} /> : <XCircle size={24} />}
               </div>
               <div>
-                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>
                   {isHealthy ? 'All Systems Operational' : isDegraded ? 'Platform Partially Degraded' : 'Platform Issues Detected'}
                 </h3>
                 <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
@@ -112,7 +112,7 @@ export default function SystemHealthPage() {
             ].map(({ label, icon: Icon, status, detail, extra }) => (
               <div key={label} className="panel p-4 space-y-3">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
                   <Icon size={15} style={{ color: 'var(--text-4)' }} />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -120,7 +120,7 @@ export default function SystemHealthPage() {
                   <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', textTransform: 'capitalize' }}>{status}</span>
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{detail}</div>
-                {extra && <div style={{ fontSize: 11, color: 'var(--text-4)', fontFamily: 'monospace' }}>{extra}</div>}
+                {extra && <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{extra}</div>}
               </div>
             ))}
           </div>
@@ -129,18 +129,18 @@ export default function SystemHealthPage() {
           {health.integrations.length > 0 && (
             <div className="panel overflow-hidden">
               <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Integration Health</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Integration Health</span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 1, padding: 12 }}>
                 {health.integrations.map((item, idx) => (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', margin: 2 }}>
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{item.provider}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', marginTop: 1 }}>{item.category}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{item.provider}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase', marginTop: 1 }}>{item.category}</div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <StatusDot status={item.status} />
-                      <span style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'capitalize' }}>{item.status}</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-2)', textTransform: 'capitalize' }}>{item.status}</span>
                     </div>
                   </div>
                 ))}
@@ -149,9 +149,9 @@ export default function SystemHealthPage() {
           )}
 
           {!isHealthy && (
-            <div className="panel p-4" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <AlertCircle size={14} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: 1 }} />
-              <p style={{ fontSize: 12, color: 'var(--warning-text)' }}>
+            <div className="panel alert-banner p-4" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <AlertCircle size={16} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: 1 }} />
+              <p style={{ fontSize: 13, color: 'var(--warning-text)', lineHeight: 1.5 }}>
                 <strong>Platform degradation detected.</strong> Review the components above and notify on-call engineer if degradation persists beyond 5 minutes.
               </p>
             </div>

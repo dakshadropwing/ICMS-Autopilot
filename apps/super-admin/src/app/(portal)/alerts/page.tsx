@@ -401,7 +401,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
             ].map(({ label, count, style }) => (
               <div key={label} className="panel p-5 text-center" style={style}>
                 <div style={{ fontSize: 28, fontWeight: 700 }}>{count}</div>
-                <div style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{label}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{label}</div>
               </div>
             ))}
           </div>
@@ -425,13 +425,13 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                   <SeverityIcon severity={alert.severity} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)' }}>{alert.title}</span>
+                      <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{alert.title}</span>
                       <span className={`badge ${alert.severity === 'critical' ? 'badge-error' : alert.severity === 'warning' ? 'badge-warning' : 'badge-info'}`}>
                         {alert.severity}
                       </span>
                     </div>
-                    <p style={{ fontSize: 12, color: 'var(--text-2)' }}>{alert.description}</p>
-                    <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>
+                    <p style={{ fontSize: 13, color: 'var(--text-2)' }}>{alert.description}</p>
+                    <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
                       Source: {alert.source}{alert.tenant_name ? ` · ${alert.tenant_name}` : ''}
                     </div>
                   </div>
@@ -509,7 +509,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                       <AnnouncementSeverityBadge severity={announcement.severity} />
                       <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{announcement.title}</span>
                       {!announcement.is_active && (
-                        <span className="badge badge-neutral" style={{ fontSize: 10 }}>Inactive</span>
+                        <span className="badge badge-neutral" style={{ fontSize: 12 }}>Inactive</span>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -536,7 +536,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                     {announcement.message}
                   </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 11, color: 'var(--text-4)', flexWrap: 'wrap', paddingTop: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 12, color: 'var(--text-3)', flexWrap: 'wrap', paddingTop: 4 }}>
                     <div>
                       <strong>Target:</strong>{' '}
                       {announcement.target_tenant_id ? `Tenant #${announcement.target_tenant_id}` : 'All Tenants (Platform-Wide)'}
@@ -618,7 +618,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                       >
                         <IconComp size={16} style={{ color: cfg.color, marginBottom: 4 }} />
                         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{cfg.label}</span>
-                        <span style={{ fontSize: 9.5, color: 'var(--text-4)', marginTop: 2 }}>{cfg.sublabel}</span>
+                        <span style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>{cfg.sublabel}</span>
                       </button>
                     );
                   })}
@@ -656,7 +656,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
 
               {/* Live Preview Simulator */}
               <div>
-                <label className="label" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', display: 'block', marginBottom: 6 }}>
+                <label className="label" style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', display: 'block', marginBottom: 6 }}>
                   Live Tenant Banner Preview
                 </label>
                 <div
@@ -677,7 +677,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                       </span>
                     </div>
                     {form.is_dismissible && (
-                      <span style={{ fontSize: 10, color: 'var(--text-4)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px' }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-4)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px' }}>
                         Dismissible
                       </span>
                     )}
@@ -686,8 +686,8 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                     {form.message.trim() || 'Announcement message will be rendered here for tenant users across portal views.'}
                   </p>
                   {(form.link_label || form.link_url) && (
-                    <div style={{ marginTop: 6, fontSize: 11, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <ExternalLink size={11} /> {form.link_label || form.link_url || 'Link'}
+                    <div style={{ marginTop: 6, fontSize: 12, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <ExternalLink size={12} /> {form.link_label || form.link_url || 'Link'}
                     </div>
                   )}
                 </div>

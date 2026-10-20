@@ -113,11 +113,11 @@ function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: bo
           </span>
           {item.badge && (
             <span style={{
-              fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+              fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
               background: 'rgba(52,211,153,0.15)', color: '#34D399',
-              padding: '2px 6px', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 4,
+              padding: '2px 8px', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 4,
             }}>
-              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#34D399', display: 'inline-block' }} />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#34D399', display: 'inline-block' }} />
               {item.badge}
             </span>
           )}
@@ -125,7 +125,7 @@ function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: bo
       )}
       {collapsed && item.badge && (
         <span style={{
-          position: 'absolute', top: 4, right: 4, width: 6, height: 6,
+          position: 'absolute', top: 4, right: 4, width: 7, height: 7,
           borderRadius: '50%', background: '#34D399',
         }} />
       )}
@@ -157,7 +157,7 @@ function Sidebar({
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
   const initials = ((user?.full_name || user?.email || 'S').charAt(0)).toUpperCase();
-  const w = mobile ? 240 : collapsed ? 60 : 220;
+  const w = mobile ? 240 : collapsed ? 60 : 230;
 
   return (
     <aside style={{
@@ -182,10 +182,10 @@ function Sidebar({
         </div>
         {(!collapsed || mobile) && (
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)', lineHeight: 1 }}>
-              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+            <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', lineHeight: 1.2 }}>
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'}
             </div>
-            <div style={{ fontSize: 10, color: 'var(--nav-text)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            <div style={{ fontSize: 12, color: 'var(--nav-text)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>
               Super Admin
             </div>
           </div>
@@ -217,8 +217,8 @@ function Sidebar({
           <div key={group.label} style={{ marginBottom: 16 }}>
             {(!collapsed || mobile) && (
               <div style={{
-                fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em',
-                color: 'var(--nav-text)', padding: '0 10px', marginBottom: 4, opacity: 0.6,
+                fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
+                color: 'var(--nav-text)', padding: '0 10px', marginBottom: 6, opacity: 0.85,
               }}>
                 {group.label}
               </div>
@@ -263,7 +263,7 @@ function Sidebar({
               style={{
                 width: 40, height: 40, borderRadius: 8,
                 background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
-                color: 'var(--text-1)', fontSize: 12, fontWeight: 700,
+                color: 'var(--text-1)', fontSize: 13, fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >
@@ -277,17 +277,17 @@ function Sidebar({
             borderRadius: 8, border: '1px solid var(--border)',
           }}>
             <div style={{
-              width: 30, height: 30, borderRadius: 8, background: 'var(--border-strong)',
+              width: 32, height: 32, borderRadius: 8, background: 'var(--border-strong)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 12, fontWeight: 700, color: 'var(--text-1)', flexShrink: 0,
+              fontSize: 13, fontWeight: 700, color: 'var(--text-1)', flexShrink: 0,
             }}>
               {initials}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.full_name || 'Super Admin'}
               </div>
-              <div style={{ fontSize: 10, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 12, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.email}
               </div>
             </div>
@@ -313,6 +313,7 @@ function Sidebar({
     </aside>
   );
 }
+
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isLoggedIn, logout } = useAuth();
@@ -423,19 +424,20 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         {impersonatingTenant && (
           <div style={{
             background: 'var(--warning-bg)', borderBottom: '1px solid var(--warning-border)',
-            padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '10px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             gap: 12, flexShrink: 0, zIndex: 50,
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'var(--warning-text)', minWidth: 0 }}>
-              <ShieldAlert size={14} style={{ flexShrink: 0 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--warning-text)', minWidth: 0 }}>
+              <ShieldAlert size={16} style={{ flexShrink: 0 }} />
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 IMPERSONATION ACTIVE — <strong>{impersonatingTenant}</strong> — All actions are audited
               </span>
             </div>
             <button onClick={handleExitImpersonation} className="btn btn-sm btn-secondary" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <XCircle size={12} />Exit
+              <XCircle size={13} />Exit
             </button>
           </div>
+
         )}
 
         {/* Mobile header */}
@@ -455,7 +457,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Zap size={16} style={{ color: 'var(--text-1)' }} />
             <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>
-              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'}
             </span>
           </div>
           <button

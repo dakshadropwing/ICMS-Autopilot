@@ -149,9 +149,9 @@ export default function TrialSignupPage() {
           </button>
         </form>
 
-        <p style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 16, textAlign: 'center' }}>
+        <p style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 16, textAlign: 'center' }}>
           Already have an account?{' '}
-          <Link href="/login" style={{ color: 'var(--brand-primary, #1a56db)' }}>Sign in</Link>
+          <Link href="/login" style={{ color: 'var(--brand-primary, #1a56db)', fontWeight: 600 }}>Sign in</Link>
         </p>
       </div>
     </div>

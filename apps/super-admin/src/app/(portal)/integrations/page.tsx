@@ -83,7 +83,7 @@ export default function IntegrationsPage() {
     'Messaging & Notifications';
 
   const inp = 'input';
-  const lbl = 'block text-xs font-semibold mb-1.5';
+  const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5';
 
   return (
     <div className="space-y-6">
@@ -113,7 +113,7 @@ export default function IntegrationsPage() {
           if (!items.length) return null;
           return (
             <div key={cat} className="space-y-3">
-              <h2 style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>
+              <h2 style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)' }}>
                 {categoryLabel(cat)}
               </h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
@@ -125,8 +125,8 @@ export default function IntegrationsPage() {
                           <Network size={15} style={{ color: 'var(--text-3)' }} />
                         </div>
                         <div>
-                          <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)' }}>{item.name}</div>
-                          <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-4)' }}>{item.provider_code}</div>
+                          <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{item.name}</div>
+                          <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-3)' }}>{item.provider_code}</div>
                         </div>
                       </div>
                       <span className={item.is_enabled ? 'badge badge-success' : 'badge badge-neutral'}>
@@ -161,7 +161,7 @@ export default function IntegrationsPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 20 }}>
               <div>
                 <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>Configure {selectedInt.name}</h2>
-                <p style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{selectedInt.provider_code.toUpperCase()} · B2B Credential Vault</p>
+                <p style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{selectedInt.provider_code.toUpperCase()} · B2B Credential Vault</p>
               </div>
               <button onClick={() => setSelectedInt(null)} className="btn btn-ghost btn-sm p-1.5"><X size={15} /></button>
             </div>
@@ -187,7 +187,7 @@ export default function IntegrationsPage() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <label className={lbl} style={{ color: 'var(--text-2)', marginBottom: 0 }}>API Key / Client ID</label>
-                  <span style={{ fontSize: 10, color: 'var(--text-4)' }}>Strictly encrypted in vault</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Strictly encrypted in vault</span>
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input
@@ -230,7 +230,7 @@ export default function IntegrationsPage() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <label className={lbl} style={{ color: 'var(--text-2)', marginBottom: 0 }}>API Secret / Private Password</label>
-                  <span style={{ fontSize: 10, color: 'var(--text-4)' }}>Carrier HMAC auth token</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Carrier HMAC auth token</span>
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input
@@ -353,7 +353,7 @@ export default function IntegrationsPage() {
                     {testResult.success ? <CheckCircle2 size={14} style={{ flexShrink: 0, marginTop: 1 }} /> : <XCircle size={14} style={{ flexShrink: 0, marginTop: 1 }} />}
                     <div>
                       <div style={{ fontWeight: 600 }}>{testResult.message}</div>
-                      {testResult.latency_ms > 0 && <div style={{ fontSize: 11, marginTop: 2, opacity: 0.8 }}>Latency: {testResult.latency_ms}ms</div>}
+                      {testResult.latency_ms > 0 && <div style={{ fontSize: 12, marginTop: 2, opacity: 0.9 }}>Latency: {testResult.latency_ms}ms</div>}
                     </div>
                   </div>
                 )}

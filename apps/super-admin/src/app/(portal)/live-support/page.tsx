@@ -162,7 +162,7 @@ export default function LiveSupportPage() {
       <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'stretch', minHeight: 560 }}>
         {/* Conversation list */}
         <div className="panel overflow-hidden" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {filter === 'inbox' ? 'Awaiting response' : 'All conversations'} · {conversations.length}
           </div>
           <div style={{ overflowY: 'auto', flex: 1 }}>
@@ -188,16 +188,16 @@ export default function LiveSupportPage() {
                       {c.subject || `Conversation #${c.id}`}
                     </span>
                     {c.unread_count > 0 && (
-                      <span style={{ fontSize: 10, fontWeight: 700, background: 'var(--accent)', color: '#fff', padding: '1px 6px', borderRadius: 10 }}>{c.unread_count}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, background: 'var(--accent)', color: '#fff', padding: '1px 6px', borderRadius: 10 }}>{c.unread_count}</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 5 }}>
                     {c.requester_email || `User #${c.requester_id}`} · {c.last_message_preview || '—'}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10, background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text, textTransform: 'uppercase' }}>{c.status}</span>
-                    {c.priority !== 'normal' && <span style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase' }}>{c.priority}</span>}
-                    <span style={{ fontSize: 10, color: 'var(--text-4)', marginLeft: 'auto' }}>{new Date(c.last_message_at).toLocaleString()}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, padding: '1px 7px', borderRadius: 10, background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text, textTransform: 'uppercase' }}>{c.status}</span>
+                    {c.priority !== 'normal' && <span style={{ fontSize: 12, color: 'var(--text-4)', textTransform: 'uppercase' }}>{c.priority}</span>}
+                    <span style={{ fontSize: 12, color: 'var(--text-4)', marginLeft: 'auto' }}>{new Date(c.last_message_at).toLocaleString()}</span>
                   </div>
                 </button>
               );
@@ -219,9 +219,9 @@ export default function LiveSupportPage() {
                   <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {active.subject || `Conversation #${active.id}`}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{active.requester_email || `User #${active.requester_id}`}{active.tenant_id ? ` · Tenant #${active.tenant_id}` : ''}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{active.requester_email || `User #${active.requester_id}`}{active.tenant_id ? ` · Tenant #${active.tenant_id}` : ''}</div>
                 </div>
-                <span title={connected ? 'Live connection active' : 'Offline — messages sent via REST'} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: connected ? 'var(--success-text)' : 'var(--text-4)' }}>
+                <span title={connected ? 'Live connection active' : 'Offline — messages sent via REST'} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: connected ? 'var(--success-text)' : 'var(--text-4)' }}>
                   {connected ? <Wifi size={13} /> : <WifiOff size={13} />}{connected ? 'Live' : 'Offline'}
                 </span>
                 <select
@@ -254,8 +254,8 @@ export default function LiveSupportPage() {
                       }}>
                         {m.body}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 4 }}>
-                        {m.is_staff ? <Headphones size={9} /> : <UserIcon size={9} />}
+                      <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {m.is_staff ? <Headphones size={11} /> : <UserIcon size={11} />}
                         {m.sender_name || m.sender_email || m.sender_role} · {new Date(m.created_at).toLocaleTimeString()}
                       </div>
                     </div>

@@ -101,7 +101,7 @@ export default function DomainsPage() {
                     <tr key={t.id}>
                       <td>
                         <div style={{ fontWeight: 600, color: 'var(--text-1)' }}>{t.company_name}</div>
-                        <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-4)' }}>/{t.slug}</div>
+                        <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)' }}>/{t.slug}</div>
                       </td>
                       <td style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-2)' }}>
                         {t.slug}.{process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || 'icms.app'}
@@ -110,21 +110,21 @@ export default function DomainsPage() {
                         {loadingDomains ? (
                           <Loader2 size={12} className="animate-spin" style={{ color: 'var(--text-4)' }} />
                         ) : domains.length === 0 ? (
-                          <span style={{ fontSize: 11, color: 'var(--text-4)' }}>None configured</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-4)' }}>None configured</span>
                         ) : (
                           <div className="space-y-1">
                             {domains.slice(0, 3).map(d => (
                               <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                 {statusIcon(d.verification_status || 'pending')}
-                                <span style={{ fontFamily: 'monospace', fontSize: 11, color: statusText(d.verification_status || 'pending') }}>{d.domain}</span>
-                                {d.is_primary && <span className="badge badge-info" style={{ fontSize: 9 }}>Primary</span>}
+                                <span style={{ fontFamily: 'monospace', fontSize: 12, color: statusText(d.verification_status || 'pending') }}>{d.domain}</span>
+                                {d.is_primary && <span className="badge badge-info" style={{ fontSize: 12 }}>Primary</span>}
                               </div>
                             ))}
-                            {domains.length > 3 && <span style={{ fontSize: 11, color: 'var(--text-4)' }}>+{domains.length - 3} more</span>}
+                            {domains.length > 3 && <span style={{ fontSize: 12, color: 'var(--text-4)' }}>+{domains.length - 3} more</span>}
                           </div>
                         )}
                       </td>
-                      <td style={{ fontSize: 11, color: 'var(--text-4)' }}>See Tenant Branding tab</td>
+                      <td style={{ fontSize: 12, color: 'var(--text-4)' }}>See Tenant Branding tab</td>
                       <td style={{ textAlign: 'right' }}>
                         <Link href={`/tenants/${t.id}?tab=domains`} className="btn btn-secondary btn-sm">
                           Domains

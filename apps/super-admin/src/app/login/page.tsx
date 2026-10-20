@@ -35,7 +35,7 @@ function GoogleSSOButton() {
     <div style={{ margin: '1.25rem 0' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '0.875rem' }}>
         <div style={{ flex: 1, height: 1, background: 'var(--border, #e5e7eb)' }} />
-        <span style={{ fontSize: 10, color: 'var(--text-4, #9ca3af)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+        <span style={{ fontSize: 12, color: 'var(--text-3, #6b7280)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
           or continue with
         </span>
         <div style={{ flex: 1, height: 1, background: 'var(--border, #e5e7eb)' }} />
@@ -237,7 +237,7 @@ function LoginContent() {
             </div>
             <div>
               <div className="text-base font-bold leading-none" style={{ color: 'var(--text-1)' }}>
-                {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+                {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'}
               </div>
               <div className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>Super Admin</div>
             </div>
@@ -278,7 +278,7 @@ function LoginContent() {
               <ShieldCheck size={16} style={{ color: 'var(--text-2)' }} />
             </div>
             <span className="font-bold text-base" style={{ color: 'var(--text-1)' }}>
-              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'} Super Admin
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'} Super Admin
             </span>
           </div>
 

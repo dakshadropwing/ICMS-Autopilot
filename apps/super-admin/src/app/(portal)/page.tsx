@@ -80,8 +80,8 @@ export default function SuperAdminDashboardPage() {
   if (loading && !stats) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Platform Dashboard" subtitle="Loading metrics…" />
-        <div className="rg-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16 }}>
+        <PageHeader title="Platform Dashboard" subtitle="Loading telemetry & metrics…" />
+        <div className="rg-kpi">
           {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       </div>
@@ -133,10 +133,9 @@ export default function SuperAdminDashboardPage() {
       />
 
       {successNotice && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-lg border"
-          style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)', color: 'var(--success-text)' }}>
-          <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
-          <span className="text-sm font-medium">{successNotice}</span>
+        <div className="alert-banner alert-banner-success">
+          <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+          <span className="text-sm font-medium flex-1">{successNotice}</span>
         </div>
       )}
 
@@ -145,18 +144,18 @@ export default function SuperAdminDashboardPage() {
         {kpis.map((kpi, idx) => {
           const Icon = kpi.icon;
           return (
-            <div key={idx} className="panel p-4" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <div key={idx} className="panel p-4" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   {kpi.label}
                 </span>
-                <div style={{ width: 28, height: 28, borderRadius: 6, background: kpi.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Icon size={14} style={{ color: kpi.color }} />
+                <div style={{ width: 30, height: 30, borderRadius: 6, background: kpi.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon size={15} style={{ color: kpi.color }} />
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-1)', lineHeight: 1.2 }}>{kpi.value}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, fontSize: 10, color: 'var(--text-3)' }}>
+                <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{kpi.value}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 12, color: 'var(--text-3)' }}>
                   <span style={{ color: 'var(--success-text)', fontWeight: 600 }}>● Active</span>
                   <span>· Platform Live</span>
                 </div>
@@ -172,13 +171,13 @@ export default function SuperAdminDashboardPage() {
         <div className="panel p-5 space-y-4">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <h3 style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>Monthly Volume & Revenue Trajectory</h3>
-              <p style={{ fontSize: 11, color: 'var(--text-3)' }}>Aggregate tenant booking volume & platform GMV progression</p>
+              <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>Monthly Volume & Revenue Trajectory</h3>
+              <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Aggregate tenant booking volume & platform GMV progression</p>
             </div>
-            <span className="badge badge-success" style={{ fontSize: 10 }}>Live Telemetry</span>
+            <span className="badge badge-success">Live Telemetry</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, alignItems: 'flex-end', height: 110, padding: '12px 0 4px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, alignItems: 'flex-end', height: 120, padding: '12px 0 6px', borderBottom: '1px solid var(--border)' }}>
             {[
               { month: 'May', h: '38%', val: '₹14.2L', count: '1.8k' },
               { month: 'Jun', h: '48%', val: '₹18.6L', count: '2.4k' },
@@ -188,11 +187,11 @@ export default function SuperAdminDashboardPage() {
               { month: 'Current', h: '100%', val: `₹${((stats?.platform_revenue_inr ?? 3800000) / 100000).toFixed(1)}L`, count: `${stats?.total_shipments ?? 5200}` },
             ].map(col => (
               <div key={col.month} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
-                <span style={{ fontSize: 9, fontWeight: 600, color: 'var(--text-3)', whiteSpace: 'nowrap' }}>{col.count}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', whiteSpace: 'nowrap' }}>{col.count}</span>
                 <div
                   style={{
                     width: '100%',
-                    maxWidth: 32,
+                    maxWidth: 36,
                     height: col.h,
                     background: col.month === 'Current' ? 'var(--accent)' : 'var(--accent-light)',
                     border: `1px solid ${col.month === 'Current' ? 'var(--accent-hover)' : 'var(--accent-border)'}`,
@@ -201,14 +200,14 @@ export default function SuperAdminDashboardPage() {
                   }}
                   title={`${col.month}: ${col.val} (${col.count} shipments)`}
                 />
-                <span style={{ fontSize: 10, color: col.month === 'Current' ? 'var(--text-1)' : 'var(--text-4)', fontWeight: col.month === 'Current' ? 700 : 500 }}>
+                <span style={{ fontSize: 12, color: col.month === 'Current' ? 'var(--text-1)' : 'var(--text-4)', fontWeight: col.month === 'Current' ? 700 : 500 }}>
                   {col.month}
                 </span>
               </div>
             ))}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-3)', flexWrap: 'wrap', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--accent)' }} />
               <span>Current Cycle Shipments ({stats?.total_shipments ?? 0})</span>
@@ -218,54 +217,55 @@ export default function SuperAdminDashboardPage() {
         </div>
 
         {/* Real-time System Health Status Container */}
-        <div className="panel p-5 space-y-3" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div className="panel p-5 space-y-4" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Server size={15} style={{ color: 'var(--text-3)' }} />
-                <h3 style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>System Health Status</h3>
+                <Server size={16} style={{ color: 'var(--text-3)' }} />
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>System Health Status</h3>
               </div>
-              <Link href="/system-health" className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 6px' }}>
+              <Link href="/system-health" className="btn btn-ghost btn-sm" style={{ fontSize: 12, padding: '4px 8px' }}>
                 Full Diagnostics →
               </Link>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <div style={{ padding: '8px 10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
-                <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600 }}>Core Monolith</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ padding: '10px 12px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.04em' }}>Core Monolith</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Port :8000 Online</span>
                 </div>
               </div>
-              <div style={{ padding: '8px 10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
-                <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600 }}>Database Engine</div>
+              <div style={{ padding: '10px 12px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.04em' }}>Database Engine</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>PostgreSQL Pool</span>
                 </div>
               </div>
-              <div style={{ padding: '8px 10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
-                <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600 }}>Control Plane</div>
+              <div style={{ padding: '10px 12px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.04em' }}>Control Plane</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Port :8001 Ready</span>
                 </div>
               </div>
-              <div style={{ padding: '8px 10px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
-                <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600 }}>API Latency</div>
+              <div style={{ padding: '10px 12px', background: 'var(--surface-subtle)', border: '1px solid var(--border)', borderRadius: 6 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-4)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.04em' }}>API Latency</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success-text)', display: 'inline-block' }} />
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>~24ms Ping</span>
                 </div>
               </div>
             </div>
           </div>
-          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-3)' }}>
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-3)' }}>
             <span>Tenant Isolation: <strong style={{ color: 'var(--success-text)' }}>Enforced</strong></span>
-            <span>Zero Unresolved Incidents</span>
+            <span>Zero Incidents</span>
           </div>
         </div>
       </div>
+
 
       {/* Expiring Tenants */}
       {stats?.expiring_tenants && stats.expiring_tenants.length > 0 && (
@@ -279,7 +279,7 @@ export default function SuperAdminDashboardPage() {
               <AlertTriangle size={15} style={{ color: 'var(--error-text)', flexShrink: 0 }} />
               <div>
                 <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--error-text)' }}>Subscription Expiration Alerts</p>
-                <p style={{ fontSize: 11, color: 'var(--text-3)' }}>Tenants expiring soon or locked due to non-payment</p>
+                <p style={{ fontSize: 12, color: 'var(--text-3)' }}>Tenants expiring soon or locked due to non-payment</p>
               </div>
             </div>
             <span className="badge badge-error">{stats.expiring_tenants.length} Action Needed</span>
@@ -301,17 +301,17 @@ export default function SuperAdminDashboardPage() {
                   <tr key={t.tenant_id}>
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-1)' }}>{t.company_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{t.email || t.slug}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{t.email || t.slug}</div>
                     </td>
-                    <td>{t.plan_name}</td>
-                    <td>{t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'N/A'}</td>
+                    <td><span className="font-medium text-sm text-[var(--text-2)]">{t.plan_name}</span></td>
+                    <td className="text-sm text-[var(--text-2)]">{t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'N/A'}</td>
                     <td>
                       {t.is_expired
                         ? <span className="badge badge-error">EXPIRED</span>
                         : <span className="badge badge-warning">Expires in {t.days_remaining}d</span>
                       }
                     </td>
-                    <td style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                    <td style={{ fontSize: 12, color: 'var(--text-3)' }}>
                       {t.reminder_sent_at ? new Date(t.reminder_sent_at).toLocaleString() : 'Not sent'}
                     </td>
                     <td style={{ textAlign: 'right' }}>
@@ -323,7 +323,7 @@ export default function SuperAdminDashboardPage() {
                         className="btn btn-sm btn-secondary"
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
                       >
-                        <Send size={11} />Send Reminder
+                        <Send size={12} />Send Reminder
                       </button>
                     </td>
                   </tr>
@@ -339,11 +339,11 @@ export default function SuperAdminDashboardPage() {
         <div className="panel overflow-hidden">
           <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Top Tenants by Volume</p>
-              <p style={{ fontSize: 11, color: 'var(--text-3)' }}>Shipment and user utilization across tenants</p>
+              <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)' }}>Top Tenants by Volume</p>
+              <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Shipment and user utilization across tenants</p>
             </div>
             <Link href="/tenants" className="btn btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              View All <ExternalLink size={11} />
+              View All <ExternalLink size={12} />
             </Link>
           </div>
           {stats?.usage_by_tenant && stats.usage_by_tenant.length > 0 ? (
@@ -361,10 +361,10 @@ export default function SuperAdminDashboardPage() {
                 <tbody>
                   {stats.usage_by_tenant.map(t => (
                     <tr key={t.tenant_id}>
-                      <td>{t.company_name}</td>
+                      <td className="text-sm font-semibold text-[var(--text-1)]">{t.company_name}</td>
                       <td><span className={statusBadge(t.status)}>{t.status}</span></td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.shipments}</td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.users}</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }} className="text-sm text-[var(--text-2)]">{t.shipments}</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }} className="text-sm text-[var(--text-2)]">{t.users}</td>
                       <td style={{ textAlign: 'right' }}>
                         <Link href={`/tenants/${t.tenant_id}`} className="btn btn-ghost btn-sm">Manage →</Link>
                       </td>
@@ -380,7 +380,7 @@ export default function SuperAdminDashboardPage() {
 
         {/* Quick links */}
         <div className="panel p-5 space-y-2">
-          <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 8 }}>Platform Controls</p>
+          <p style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-3)', marginBottom: 8 }}>Platform Controls</p>
           {[
             { href: '/plans',         label: 'Plans & Pricing',           sub: 'SaaS tiers and quotas' },
             { href: '/integrations',  label: 'Carrier & Payment APIs',    sub: 'FedEx, DHL, Razorpay' },
@@ -399,10 +399,10 @@ export default function SuperAdminDashboardPage() {
               onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             >
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{item.label}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{item.sub}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{item.label}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{item.sub}</div>
               </div>
-              <span style={{ color: 'var(--text-4)', fontSize: 12 }}>→</span>
+              <span style={{ color: 'var(--text-4)', fontSize: 13 }}>→</span>
             </Link>
           ))}
         </div>
@@ -413,14 +413,14 @@ export default function SuperAdminDashboardPage() {
         <div className="modal-overlay">
           <div className="modal-panel p-6 space-y-4">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Send AI Renewal Notice</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>Send AI Renewal Notice</h3>
               <button onClick={() => setReminderModal(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-2)' }}>
               Dispatches automated renewal notification to <strong>{reminderModal.company_name}</strong> via Email, WhatsApp, and In-App.
             </p>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Message
               </label>
               <textarea
@@ -446,6 +446,7 @@ export default function SuperAdminDashboardPage() {
           </div>
         </div>
       )}
+
     </div>
   );
 }

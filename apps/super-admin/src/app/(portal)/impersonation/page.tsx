@@ -173,17 +173,17 @@ export default function ImpersonationPage() {
                   <tr key={t.id}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700 }}>
+                        <div style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
                           {t.company_name.charAt(0)}
                         </div>
                         <div>
                           <div style={{ fontWeight: 600, fontSize: 12 }}>{t.company_name}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-4)' }}>ID #{t.id}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-4)' }}>ID #{t.id}</div>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <code style={{ fontSize: 11, background: 'var(--surface-subtle)', padding: '2px 6px', borderRadius: 4 }}>
+                      <code style={{ fontSize: 12, background: 'var(--surface-subtle)', padding: '2px 6px', borderRadius: 4 }}>
                         /{t.slug}
                       </code>
                     </td>
@@ -266,7 +266,7 @@ export default function ImpersonationPage() {
                       </td>
                       <td>
                         <div style={{ fontWeight: 600 }}>{log.actor_email || 'System'}</div>
-                        <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase' }}>{log.actor_role}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-4)', textTransform: 'uppercase' }}>{log.actor_role}</div>
                       </td>
                       <td>
                         <span className="badge badge-warning" style={{ fontFamily: 'monospace' }}>{log.action}</span>
