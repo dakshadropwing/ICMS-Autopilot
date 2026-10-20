@@ -173,8 +173,6 @@ jobs:
             free -h
 
             echo "=== Freeing EC2 disk space, stopping stale app containers, & fixing permissions ==="
-            sudo pkill -9 -f next-build 2>/dev/null || true
-            sudo pkill -9 -f docker-buildx 2>/dev/null || true
             sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
             sudo journalctl --vacuum-size=20M 2>/dev/null || true
             sudo find /var/log -type f \( -name "*.gz" -o -name "*.[0-9]" \) -delete 2>/dev/null || true
