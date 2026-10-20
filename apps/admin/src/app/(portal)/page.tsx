@@ -2792,29 +2792,29 @@ export function StaffSection() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left text-[13px]">
-              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
+            <table className="w-full min-w-[56rem] text-left text-[13px]">
+              <thead className="sticky top-0 z-10 border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]">
                 <tr>
-                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('name')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('phone')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('role')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('role')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th className="px-3 py-3 font-medium">Assigned Hub</th>
-                  <th onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th className="px-3 py-3 font-medium whitespace-nowrap">Assigned Hub</th>
+                  <th onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('created_at')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th className="px-4 py-3 font-medium text-right">Actions</th>
+                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap min-w-[100px]">Actions</th>
                 </tr>
 
                 {/* Inline filter inputs */}
@@ -2876,12 +2876,12 @@ export function StaffSection() {
                 {sortedStaff.map((u) => (
                   <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
                     <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)] text-xs font-mono">{u.phone ?? '—'}</td>
-                    <td className="px-3 py-3"><RoleBadge role={u.role} /></td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3 text-[var(--text-secondary)] whitespace-nowrap">{u.full_name ?? '—'}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)] text-xs font-mono whitespace-nowrap">{u.phone ?? '—'}</td>
+                    <td className="px-3 py-3 whitespace-nowrap"><RoleBadge role={u.role} /></td>
+                    <td className="px-3 py-3 whitespace-nowrap">
                       {u.hub_name ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20 px-2 py-0.5 rounded-md">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20 px-2.5 py-0.5 rounded-full">
                           <Building2 size={11} className="text-sky-600 dark:text-sky-400 shrink-0" />
                           <span>{u.hub_name}</span>
                           <span className="text-[10px] text-sky-500 font-mono">({u.hub_code})</span>
@@ -2890,8 +2890,8 @@ export function StaffSection() {
                         <span className="text-xs text-[var(--text-muted)]">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-3">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                         u.is_active
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
                           : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20'
@@ -2899,8 +2899,8 @@ export function StaffSection() {
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-xs text-[var(--text-muted)] tabular-nums">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-3 text-xs text-[var(--text-muted)] font-mono whitespace-nowrap tabular-nums">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap min-w-[100px]">
                       <button
                         onClick={() => setEditUser(u)}
                         className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
@@ -3161,26 +3161,26 @@ export function CustomersSection() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[38rem] text-left text-[13px]">
-              <thead className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]/40">
+            <table className="w-full min-w-[54rem] text-left text-[13px]">
+              <thead className="sticky top-0 z-10 border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]">
                 <tr>
                   <th className="px-4 py-3 font-medium w-12 text-center">#</th>
-                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('name')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('phone')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('status')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('status')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors">
+                  <th onClick={() => handleSort('created_at')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
                     Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th className="px-4 py-3 font-medium text-right">Actions</th>
+                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap min-w-[150px]">Actions</th>
                 </tr>
                 {/* Column Filter row */}
                 <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)]/60">
@@ -3233,9 +3233,9 @@ export function CustomersSection() {
                     <td className="px-4 py-3 text-xs text-[var(--text-muted)] font-mono text-center">{idx + 1}</td>
                     <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
                     <td className="px-4 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
-                    <td className="px-4 py-3 text-[var(--text-secondary)]">{u.phone ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                    <td className="px-4 py-3 text-[var(--text-secondary)] font-mono whitespace-nowrap">{u.phone ?? '—'}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                         u.is_active
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
                           : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'
@@ -3243,10 +3243,10 @@ export function CustomersSection() {
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] tabular-nums">
+                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] font-mono whitespace-nowrap tabular-nums">
                       {new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap min-w-[150px]">
                       <div className="inline-flex items-center gap-2">
                         <button
                           onClick={() => setSelectedCustomerId(u.id)}

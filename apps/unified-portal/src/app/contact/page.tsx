@@ -217,48 +217,48 @@ export default function ContactPage() {
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Your Name *</label>
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Your Name *</label>
                     <input
                       required
                       type="text"
                       value={form.name}
                       onChange={e => set('name', e.target.value)}
                       placeholder="e.g. Rahul Sharma"
-                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-sm transition-all focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600 min-h-11"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Email Address *</label>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Email Address *</label>
                       <input
                         required
                         type="email"
                         value={form.email}
                         onChange={e => set('email', e.target.value)}
                         placeholder="rahul@example.com"
-                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-sm transition-all focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600 min-h-11"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Phone Number</label>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Phone Number</label>
                       <input
                         type="tel"
                         value={form.phone}
                         onChange={e => set('phone', e.target.value)}
                         placeholder="+91 98765 43210"
-                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                        className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-sm transition-all focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600 min-h-11"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-ink-soft">Message *</label>
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Message *</label>
                     <textarea
                       required
                       rows={4}
                       value={form.message}
                       onChange={e => set('message', e.target.value)}
                       placeholder="Tell us your shipment weight, destination, or query…"
-                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-xs font-medium text-ink shadow-sm transition-all focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                      className="w-full rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-sm transition-all focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                     />
                   </div>
                   {submitError && (

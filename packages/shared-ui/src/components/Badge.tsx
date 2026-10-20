@@ -42,12 +42,12 @@ const COLOR_CLASSES: Record<BadgeColor, string> = {
   neutral: 'badge-neutral text-gray-800 bg-gray-100 border-gray-200 dark:text-gray-200 dark:bg-gray-800/60 dark:border-gray-700',
 };
 
-/** High-contrast WCAG AA accessible Badge component. Inherits font family and ensures >=12px font size. */
+/** High-contrast WCAG AA accessible Badge component with pill styling. */
 export function Badge({ color = 'gray', className, children, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        'badge inline-flex items-center gap-1 px-2.5 py-0.5 rounded font-semibold text-xs leading-normal tracking-wide whitespace-nowrap border font-inherit',
+        'badge inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold text-xs leading-normal tracking-wide whitespace-nowrap border font-inherit',
         COLOR_CLASSES[color] ?? COLOR_CLASSES.neutral,
         `badge-${color}`,
         className

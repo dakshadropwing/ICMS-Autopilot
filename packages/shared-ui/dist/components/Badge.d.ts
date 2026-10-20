@@ -3,6 +3,6 @@ export type BadgeColor = 'blue' | 'green' | 'emerald' | 'red' | 'rose' | 'amber'
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
     color?: BadgeColor;
 }
-/** High-contrast WCAG AA accessible Badge component. Inherits font family and ensures >=12px font size. */
+/** High-contrast WCAG AA accessible Badge component with pill styling. */
 export declare function Badge({ color, className, children, ...props }: BadgeProps): React.JSX.Element;
 //# sourceMappingURL=Badge.d.ts.map

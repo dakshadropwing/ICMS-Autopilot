@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/apiFetch';
-import { LayoutTemplate } from 'lucide-react';
+import { LayoutTemplate, ChevronUp, ChevronDown, Trash2, Edit3, Plus } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 
 type CMSSection = {
@@ -185,7 +185,7 @@ export default function CmsAdminPage() {
               className="btn-primary"
               style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <Plus size={12} strokeWidth={2.5} />
               Add Section
             </button>
             {addOpen && (
@@ -245,18 +245,18 @@ export default function CmsAdminPage() {
                   <button onClick={e => { e.stopPropagation(); handleMoveSection(sec.id, 'up'); }}
                     disabled={idx === 0}
                     style={{ background: 'none', border: 'none', cursor: idx === 0 ? 'not-allowed' : 'pointer', color: idx === 0 ? '#d1d5db' : 'var(--text-muted)', padding: '1px' }}>
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+                    <ChevronUp size={12} strokeWidth={2.5} />
                   </button>
                   <button onClick={e => { e.stopPropagation(); handleMoveSection(sec.id, 'down'); }}
                     disabled={idx === sections.length - 1}
                     style={{ background: 'none', border: 'none', cursor: idx === sections.length - 1 ? 'not-allowed' : 'pointer', color: idx === sections.length - 1 ? '#d1d5db' : 'var(--text-muted)', padding: '1px' }}>
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                    <ChevronDown size={12} strokeWidth={2.5} />
                   </button>
                   <button onClick={e => { e.stopPropagation(); handleDeleteSection(sec.id); }}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '1px' }}
                     onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#dc2626')}
                     onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-muted)')}>
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    <Trash2 size={12} strokeWidth={2} />
                   </button>
                 </div>
               </div>
@@ -268,9 +268,7 @@ export default function CmsAdminPage() {
         <div className="card" style={{ padding: '1.25rem', minHeight: 480 }}>
           {!activeSection ? (
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', gap: '0.5rem', minHeight: 400 }}>
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-              </svg>
+              <Edit3 size={32} strokeWidth={1.5} />
               <p style={{ fontSize: '0.875rem' }}>Select a section to edit</p>
             </div>
           ) : (

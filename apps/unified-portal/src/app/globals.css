@@ -18,6 +18,9 @@
    ========================================================================== */
 
 @theme {
+  --font-sans: var(--font-outfit), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
   /* Clean standard font scale for high-density & responsive readability */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -233,18 +236,18 @@ input, select, textarea {
   font-family: inherit;
   font-size: 0.9375rem;
   font-weight: 550;
-  color: var(--text-primary);
+  color: #0f172a;
 }
 
 input::placeholder, textarea::placeholder {
-  color: #636D64;
+  color: #64748b;
   font-weight: 450;
-  opacity: 0.9;
+  opacity: 1;
 }
 
 label {
   font-weight: 600;
-  color: var(--text-primary);
+  color: #0f172a;
 }
 
 /*
@@ -526,19 +529,38 @@ button.card:hover,
    at the widths between those breakpoints. min/max match the old endpoints,
    so nothing gets smaller on mobile or larger on desktop than before. */
 .h1-hero {
-  font-size: clamp(2.25rem, 1.30rem + 3.6vw, 3.75rem);
-  line-height: 1.06;
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.25rem, 1.30rem + 3.6vw, 3.5rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 .h2-section {
-  font-size: clamp(1.875rem, 1.50rem + 1.4vw, 2.5rem);
-  line-height: 1.14;
-  font-weight: 500;
+  font-size: clamp(1.75rem, 1.30rem + 1.8vw, 2.25rem);
+  line-height: 1.2;
+  font-weight: 700;
   letter-spacing: -0.025em;
   text-wrap: balance;
+}
+
+.card-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.body-text {
+  font-size: 0.9375rem;
+  line-height: 1.625;
+  color: #334155;
+}
+
+.helper-caption {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #64748b;
 }
 
 /* Standing lead paragraph under a hero or section heading. Wider measure and

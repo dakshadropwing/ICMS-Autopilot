@@ -584,7 +584,7 @@ export default function VendorBillsPage() {
   };
 
   return (
-    <div className="crm-smooth flex flex-col gap-6 sm:-m-4 lg:-m-8 pb-16 animate-in fade-in duration-300">
+    <div className="crm-smooth flex flex-col gap-6 pb-16 animate-in fade-in duration-300">
       
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1478,9 +1478,9 @@ export default function VendorBillsPage() {
       {/* ── BILL DETAILS & PAYMENT LEDGER SLIDE-OVER DRAWER ─────────────── */}
       {mounted && showDetailDrawer && activeBill && createPortal(
         <div data-app-theme={appTheme} className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
-          <div className="bg-[var(--bg-card)] w-full max-w-xl h-full shadow-2xl p-6 sm:p-8 flex flex-col justify-between overflow-y-auto space-y-6">
+          <div className="bg-[var(--bg-card)] w-full max-w-xl h-full shadow-2xl flex flex-col overflow-hidden">
             
-            <div className="space-y-6">
+            <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
               
               {/* Header */}
               <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
@@ -1752,7 +1752,7 @@ export default function VendorBillsPage() {
             </div>
 
             {/* Bottom Actions */}
-            <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+            <div className="p-4 sm:px-8 border-t border-slate-100 dark:border-white/10 flex items-center justify-between bg-[var(--bg-card)] shrink-0 z-10">
               <button
                 type="button"
                 onClick={() => handleDeleteBill(activeBill.id)}

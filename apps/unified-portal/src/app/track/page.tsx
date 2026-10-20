@@ -11,6 +11,7 @@ import {
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
+import CourierLogo from '@/components/CourierLogo';
 import { getApiBaseUrl } from '@/lib/api';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -262,34 +263,35 @@ function TrackContent() {
             </div>
 
             {/* Supported carriers */}
-            <div className="bg-white rounded-2xl border border-[#E1E6E1] p-6 mb-6">
-              <p className="text-[11px] font-medium text-[#565C56] uppercase tracking-widest text-center mb-5">Supported Courier Partners</p>
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 mb-6 shadow-xs">
+              <p className="text-xs font-bold text-slate-600 uppercase tracking-wider text-center mb-5">Supported Courier Partners</p>
               <div className="flex flex-wrap justify-center gap-3">
-                {['DHL Express', 'FedEx', 'UPS', 'Aramex', 'Atlantic'].map((carrier) => (
-                  <span key={carrier} className="px-4 py-2 rounded-lg border border-[#CBD2CB] bg-[#F9FBF9] text-xs font-medium text-[#171A17]">
-                    {carrier}
-                  </span>
+                {['DHL Express', 'FedEx Priority', 'UPS Saver', 'Aramex', 'Atlantic Economy'].map((carrier) => (
+                  <div key={carrier} className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white shadow-2xs transition-all">
+                    <CourierLogo name={carrier} size={28} />
+                    <span className="text-xs font-bold text-slate-800">{carrier}</span>
+                  </div>
                 ))}
               </div>
             </div>
 
             {/* Support CTA */}
             <div className="bg-[#0A1D0D] rounded-2xl p-7 text-center">
-              <p className="text-xs font-medium text-[#84E184] uppercase tracking-widest mb-2">Need Help?</p>
-              <h3 className="text-lg font-medium text-white mb-1 tracking-tight">Can&apos;t find your shipment?</h3>
-              <p className="text-sm text-white/70 mb-5 font-normal">Our support team is ready to help within minutes.</p>
+              <p className="text-xs font-medium text-emerald-400 uppercase tracking-widest mb-2">Need Help?</p>
+              <h3 className="text-lg font-bold text-white mb-1 tracking-tight">Can&apos;t find your shipment?</h3>
+              <p className="text-sm text-emerald-100/80 mb-5 font-normal">Our support team is ready to help within minutes.</p>
               <div className="flex flex-wrap justify-center gap-3">
                 <a
                   href="https://wa.me/919600879666"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-xs"
                 >
                   <WhatsAppIcon size={16} /> WhatsApp Us
                 </a>
                 <a
                   href="tel:+919600879666"
-                  className="inline-flex items-center gap-2 border border-white/25 hover:border-white/50 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-all bg-white/5 hover:bg-white/10"
+                  className="inline-flex items-center gap-2 border border-white/25 hover:border-white/50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all bg-white/5 hover:bg-white/10"
                 >
                   <Phone size={15} /> Call Us
                 </a>
@@ -302,20 +304,20 @@ function TrackContent() {
 
       {/* ── SHIPMENT RESULT CARD ───────────────────────────────────────────── */}
       {result && (
-        <section className="py-12 sm:py-16 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1 relative fx fx-mesh-alt fx-edge-top">
+        <section className="py-12 sm:py-16 bg-[#F9FBF9] border-b border-slate-200 flex-1 relative fx fx-mesh-alt fx-edge-top">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
 
             {/* 1. Summary card (Public Overview) */}
             <div className="card rounded-2xl p-6 sm:p-10 mb-8 relative overflow-hidden shadow-sm">
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#2C6E35] to-[#84E184]" />
               
-              <div className="flex items-start justify-between flex-wrap gap-4 mb-6 border-b border-gray-100 pb-6">
+              <div className="flex items-start justify-between flex-wrap gap-4 mb-6 border-b border-slate-100 pb-6">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#565C56] uppercase tracking-[0.2em] mb-1.5">Air Waybill (AWB) Number</p>
-                  <p className="font-mono font-medium text-[#171A17] text-2xl sm:text-3xl tracking-tight break-all">{result.awb_number || result.booking_number}</p>
+                  <p className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Air Waybill (AWB) Number</p>
+                  <p className="font-mono font-bold text-slate-900 text-2xl sm:text-3xl tracking-tight break-all">{result.awb_number || result.booking_number}</p>
                 </div>
                 {statusCfg && (
-                  <span className={`px-4 py-1.5 rounded-full text-xs font-medium ${statusCfg.cls}`}>
+                  <span className={`px-4 py-1.5 rounded-full text-xs font-bold ${statusCfg.cls}`}>
                     {statusCfg.label}
                   </span>
                 )}
@@ -324,16 +326,19 @@ function TrackContent() {
               {/* High-level route & carrier summary */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs sm:text-sm [&>*]:min-w-0">
                 <div>
-                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Carrier</p>
-                  <p className="font-bold text-sm sm:text-base text-[#171A17] break-words">{result.courier_name ?? 'Direct Express'}</p>
+                  <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">Carrier</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <CourierLogo name={result.courier_name ?? 'Direct Express'} size={24} />
+                    <p className="font-bold text-sm sm:text-base text-slate-900 break-words">{result.courier_name ?? 'Direct Express'}</p>
+                  </div>
                 </div>
                 <div>
-                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">AWB Tracking Code</p>
-                  <p className="font-mono font-bold text-sm sm:text-base text-[#2C6E35] break-all">{result.awb_number || result.booking_number}</p>
+                  <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">AWB Tracking Code</p>
+                  <p className="font-mono font-bold text-sm sm:text-base text-brand break-all mt-1">{result.awb_number || result.booking_number}</p>
                 </div>
                 <div>
-                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Route</p>
-                  <p className="font-bold text-sm sm:text-base text-[#171A17] break-words">
+                  <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">Route</p>
+                  <p className="font-bold text-sm sm:text-base text-slate-900 break-words mt-1">
                     {(() => {
                       const PLACEHOLDER_FRAGS = ['pending ops', 'to be filled', 'ops entry', 'admin/ops'];
                       const city = result.origin_city || '';
@@ -343,8 +348,8 @@ function TrackContent() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Recipient</p>
-                  <p className="font-bold text-sm sm:text-base text-[#171A17]">
+                  <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">Recipient</p>
+                  <p className="font-bold text-sm sm:text-base text-slate-900 mt-1">
                     {(() => {
                       const name = result.receiver_name_masked || '';
                       const PLACEHOLDER_FRAGS = ['to be', 'filled', 'admin', 'ops', 'confirmed'];
@@ -427,17 +432,17 @@ function TrackContent() {
                                 key={st.label}
                                 className={`p-3 rounded-xl border text-center transition-all ${
                                   isCurrent
-                                    ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold shadow-xs ring-1 ring-[#2C6E35]'
+                                    ? 'border-brand bg-brand-light text-brand font-bold shadow-xs ring-1 ring-brand'
                                     : isDone
-                                    ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-bold'
-                                    : 'border-gray-200 text-gray-400 font-medium opacity-60'
+                                    ? 'border-emerald-200 bg-emerald-50/60 text-slate-900 font-bold'
+                                    : 'border-slate-200 text-slate-500 font-semibold bg-slate-50/60'
                                 }`}
                               >
                                 <div className="flex justify-center mb-1.5">
                                   {isDone ? (
-                                    <CheckCircle2 size={18} className="text-[#2C6E35]" />
+                                    <CheckCircle2 size={18} className="text-brand" />
                                   ) : (
-                                    <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
+                                    <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-brand bg-white ring-2 ring-brand/30' : 'border-slate-300'}`} />
                                   )}
                                 </div>
                                 <p className="text-xs leading-tight font-semibold">{st.label}</p>
@@ -455,24 +460,24 @@ function TrackContent() {
                               <div key={st.label} className="relative flex items-center gap-3">
                                 <div className={`absolute -left-[33px] w-6 h-6 rounded-full flex items-center justify-center ${
                                   isDone
-                                    ? 'bg-[#2C6E35] text-white shadow-xs'
+                                    ? 'bg-brand text-white shadow-xs'
                                     : isCurrent
-                                    ? 'bg-[#2C6E35] text-white ring-4 ring-[#EAF5EB] shadow-xs'
-                                    : 'bg-gray-200 text-gray-500'
+                                    ? 'bg-brand text-white ring-4 ring-brand-light shadow-xs'
+                                    : 'bg-slate-200 text-slate-600'
                                 }`}>
                                   {isDone ? <CheckCircle2 size={14} /> : <div className="w-2 h-2 rounded-full bg-white" />}
                                 </div>
                                 <div className={`flex-1 p-3 rounded-xl border text-xs ${
                                   isCurrent
-                                    ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold'
+                                    ? 'border-brand bg-brand-light text-brand font-bold'
                                     : isDone
-                                    ? 'border-emerald-200 bg-emerald-50/40 text-[#171A17] font-medium'
-                                    : 'border-gray-200 text-gray-400 font-medium opacity-70'
+                                    ? 'border-emerald-200 bg-emerald-50/60 text-slate-900 font-semibold'
+                                    : 'border-slate-200 text-slate-500 font-semibold bg-slate-50/60'
                                 }`}>
                                   <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold">{st.label}</span>
-                                    {isCurrent && <span className="text-[10px] uppercase font-bold text-brand bg-white px-2 py-0.5 rounded shadow-2xs">Active</span>}
-                                    {isDone && <span className="text-[10px] text-emerald-700 font-semibold">Completed</span>}
+                                    {isCurrent && <span className="text-xs uppercase font-bold text-brand bg-white px-2 py-0.5 rounded shadow-2xs">Active</span>}
+                                    {isDone && <span className="text-xs text-emerald-800 font-bold">Completed</span>}
                                   </div>
                                 </div>
                               </div>
@@ -481,18 +486,18 @@ function TrackContent() {
                         </div>
 
                       {/* Additional verified specs */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs sm:text-sm">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-slate-100 text-xs sm:text-sm">
                         <div>
-                          <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Billed Chargeable Weight</p>
-                          <p className="font-bold text-sm sm:text-base text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
+                          <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">Billed Chargeable Weight</p>
+                          <p className="font-bold text-sm sm:text-base text-slate-900">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
                         </div>
                         <div>
-                          <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Actual Scale Weight</p>
-                          <p className="font-bold text-sm sm:text-base text-[#171A17]">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
+                          <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">Actual Scale Weight</p>
+                          <p className="font-bold text-sm sm:text-base text-slate-900">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
                         </div>
                         <div>
-                          <p className="text-gray-500 font-semibold mb-1 text-[11px] uppercase tracking-wider">Destination City / State</p>
-                          <p className="font-bold text-sm sm:text-base text-[#171A17]">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
+                          <p className="text-slate-500 font-semibold mb-1 text-xs uppercase tracking-wider">Destination City / State</p>
+                          <p className="font-bold text-sm sm:text-base text-slate-900">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
                         </div>
                       </div>
                     </div>

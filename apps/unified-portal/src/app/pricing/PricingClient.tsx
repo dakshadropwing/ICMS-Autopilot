@@ -22,6 +22,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { COUNTRY_NAMES, RECOMMENDED_COUNTRIES } from '@/lib/countries';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import CourierLogo from '@/components/CourierLogo';
 
 const ITEM_TYPES = [
   'Document & Parcels',
@@ -273,7 +274,7 @@ export default function PricingClient() {
                       setDestination(e.target.value);
                       setResult(null);
                     }}
-                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand min-h-11"
+                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 min-h-11"
                   >
                     <optgroup label="Popular Lanes">
                       {RECOMMENDED_COUNTRIES.map((name) => (
@@ -286,7 +287,7 @@ export default function PricingClient() {
                       ))}
                     </optgroup>
                   </select>
-                  <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                  <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
               </div>
 
@@ -338,13 +339,13 @@ export default function PricingClient() {
                   <select
                     value={itemType}
                     onChange={(e) => setItemType(e.target.value)}
-                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand min-h-11"
+                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 min-h-11"
                   >
                     {ITEM_TYPES.map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
-                  <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                  <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -451,14 +452,17 @@ export default function PricingClient() {
                     >
                       <div className="flex items-start justify-between gap-2 mb-3">
                         <div>
-                          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full inline-block mb-1.5 ${
-                            isExpress ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'
-                          }`}>
-                            {opt.service_tier_title || (isExpress ? 'Express Priority' : 'Economy Saver')}
-                          </span>
+                          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <CourierLogo name={opt.service_tier_title || (isExpress ? 'Express Priority' : 'Economy Saver')} size={24} variant="mark" />
+                            <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full inline-block ${
+                              isExpress ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-blue-100 text-blue-900 border border-blue-300'
+                            }`}>
+                              {opt.service_tier_title || (isExpress ? 'Express Priority' : 'Economy Saver')}
+                            </span>
+                          </div>
                           <p className="text-xs text-ink-soft flex items-center gap-1.5 font-medium">
                             <Clock size={13} className="text-brand" />
-                            <span>Transit: <strong>{opt.estimated_days}</strong></span>
+                            <span>Transit: <strong className="text-slate-800">{opt.estimated_days}</strong></span>
                           </p>
                         </div>
                         <div className="text-right">

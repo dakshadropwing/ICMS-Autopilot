@@ -17,7 +17,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         disabled={disabled}
         className={cn(
-          'input w-full px-3 py-2 text-sm text-[var(--text-1,#111827)] bg-[var(--surface,#ffffff)] border border-[var(--border-strong,#d1d5db)] rounded-md outline-none transition-colors font-inherit placeholder:text-[var(--text-4,#9ca3af)] focus:border-[var(--accent,#2c6e35)] focus:ring-2 focus:ring-[var(--accent-light,rgba(44,110,53,0.15))] disabled:opacity-50 disabled:cursor-not-allowed',
+          'input h-10 text-sm w-full px-3 py-2 text-[var(--text-1,#111827)] bg-[var(--surface,#ffffff)] border border-[var(--border-strong,#d1d5db)] rounded-md outline-none transition-colors font-inherit placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed',
           icon ? 'pl-9' : undefined,
           error ? 'border-red-500 focus:border-red-500 focus:ring-red-100 dark:border-red-400' : undefined,
           className
@@ -26,6 +26,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {...props}
       />
     );
+
 
     if (!icon) return field;
 

@@ -6,6 +6,8 @@
 @custom-variant dark (&:where([data-app-theme="dark"], [data-app-theme="dark"] *));
 
 @theme {
+  --font-sans: var(--font-plus-jakarta), 'Plus Jakarta Sans', var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --text-xs:   0.8125rem;
   --text-sm:   0.9375rem;
   --text-base: 1.0625rem;
@@ -15,6 +17,7 @@
   --text-3xl:  1.9375rem;
   --text-4xl:  2.375rem;
 }
+
 
 /* ── Design Tokens ─────────────────────────────────────────────────────── */
 /* Neutral near-black brand (was a flat green, #2C6E35) with a blue accent
@@ -282,7 +285,7 @@ html {
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.55;
@@ -290,12 +293,55 @@ body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', var(--font-space), sans-serif;
-  letter-spacing: -0.028em;
-  font-weight: 750;
+  font-family: var(--font-sans);
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+code, kbd, samp, pre, .font-mono, [data-mono="true"], .awb-code, .tracking-code {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Uniform Page & Section Headers ────────────────────────────────────── */
+.page-title,
+.page-header-title {
+  font-size: 1.5rem !important; /* text-2xl */
+  line-height: 2rem !important;
+  font-weight: 700 !important; /* font-bold */
+  letter-spacing: -0.025em !important; /* tracking-tight */
+  color: #0f172a !important; /* text-slate-900 */
+}
+[data-app-theme="dark"] .page-title,
+[data-app-theme="dark"] .page-header-title {
+  color: #f8fafc !important; /* dark:text-slate-100 */
+}
+
+.page-subtitle,
+.page-header-subtitle {
+  font-size: 0.875rem !important; /* text-sm */
+  line-height: 1.25rem !important;
+  color: #64748b !important; /* text-slate-500 */
+}
+[data-app-theme="dark"] .page-subtitle,
+[data-app-theme="dark"] .page-header-subtitle {
+  color: #94a3b8 !important; /* dark:text-slate-400 */
+}
+
+.section-header,
+.section-header-title {
+  font-size: 1rem !important; /* text-base */
+  line-height: 1.5rem !important;
+  font-weight: 600 !important; /* font-semibold */
+  color: #1e293b !important; /* text-slate-800 */
+}
+[data-app-theme="dark"] .section-header,
+[data-app-theme="dark"] .section-header-title {
+  color: #e2e8f0 !important; /* dark:text-slate-200 */
 }
 
 a { color: inherit; text-decoration: none; }
+
 
 /* ── Scrollbar ─────────────────────────────────────────────────────────── */
 * {
@@ -484,123 +530,209 @@ a { color: inherit; text-decoration: none; }
 .btn-md { height: 2.5rem; padding: 0 1rem; font-size: 0.875rem; border-radius: var(--radius-md); }
 .btn-lg { height: 2.875rem; padding: 0 1.25rem; font-size: 1rem; border-radius: var(--radius-lg); }
 
-/* ── Unified Semantic Badges & Status Indicators ───────────────────────── */
-.badge {
+/* ── Unified Semantic Badges & Status Indicators (Harmonized Pill Radius) ─ */
+.badge,
+[class*="badge-"] {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--radius-md);
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px !important; /* Standardized pill radius (rounded-full) */
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
-  line-height: 1.2;
+  line-height: 1.25;
   border-width: 1px;
   border-style: solid;
   transition: all var(--t-fast);
 }
 
-/* Green / Emerald / Delivered */
+/* 1. Emerald / Delivered / Completed / Verified / Success */
 .badge-green,
 .badge-emerald,
 .badge-delivered,
-.badge-success {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #a7f3d0;
+.badge-success,
+.badge-verified,
+.badge-approved,
+.badge-completed,
+.badge-active {
+  background: #ecfdf5 !important;
+  color: #047857 !important; /* emerald-700 */
+  border-color: #a7f3d0 !important; /* emerald-200 */
 }
 [data-app-theme="dark"] .badge-green,
 [data-app-theme="dark"] .badge-emerald,
 [data-app-theme="dark"] .badge-delivered,
-[data-app-theme="dark"] .badge-success {
-  background: rgba(16, 185, 129, 0.15);
-  color: #6ee7b7;
-  border-color: rgba(16, 185, 129, 0.35);
+[data-app-theme="dark"] .badge-success,
+[data-app-theme="dark"] .badge-verified,
+[data-app-theme="dark"] .badge-approved,
+[data-app-theme="dark"] .badge-completed,
+[data-app-theme="dark"] .badge-active {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important; /* emerald-400 */
+  border-color: rgba(16, 185, 129, 0.35) !important;
 }
 
-/* Blue / Indigo / Assigned / Picked Up */
+/* 2. Blue / In-Transit / Dispatched / Assigned / Picked Up / Info */
 .badge-blue,
 .badge-indigo,
+.badge-sky,
 .badge-assigned,
+.badge-picked_up,
+.badge-in_transit,
+.badge-intransit,
+.badge-in-transit,
+.badge-dispatched,
 .badge-info {
-  background: #eff6ff;
-  color: #1e40af;
-  border-color: #bfdbfe;
+  background: #eff6ff !important;
+  color: #1d4ed8 !important; /* blue-700 */
+  border-color: #bfdbfe !important; /* blue-200 */
 }
 [data-app-theme="dark"] .badge-blue,
 [data-app-theme="dark"] .badge-indigo,
+[data-app-theme="dark"] .badge-sky,
 [data-app-theme="dark"] .badge-assigned,
+[data-app-theme="dark"] .badge-picked_up,
+[data-app-theme="dark"] .badge-in_transit,
+[data-app-theme="dark"] .badge-intransit,
+[data-app-theme="dark"] .badge-in-transit,
+[data-app-theme="dark"] .badge-dispatched,
 [data-app-theme="dark"] .badge-info {
-  background: rgba(59, 130, 246, 0.15);
-  color: #93c5fd;
-  border-color: rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.15) !important;
+  color: #60a5fa !important; /* blue-400 */
+  border-color: rgba(59, 130, 246, 0.35) !important;
 }
 
-/* Amber / Warm Gold / Pending / Verification */
+/* 3. Amber / Warm Gold / Pending / Verification / Draft / Review */
 .badge-amber,
 .badge-orange,
+.badge-yellow,
 .badge-pending,
+.badge-draft,
+.badge-under_review,
+.badge-in_review,
 .badge-warning {
-  background: #fffbeb;
-  color: #92400e;
-  border-color: #fde68a;
+  background: #fffbeb !important;
+  color: #b45309 !important; /* amber-700 */
+  border-color: #fde68a !important; /* amber-200 */
 }
 [data-app-theme="dark"] .badge-amber,
 [data-app-theme="dark"] .badge-orange,
+[data-app-theme="dark"] .badge-yellow,
 [data-app-theme="dark"] .badge-pending,
+[data-app-theme="dark"] .badge-draft,
+[data-app-theme="dark"] .badge-under_review,
+[data-app-theme="dark"] .badge-in_review,
 [data-app-theme="dark"] .badge-warning {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fcd34d;
-  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.15) !important;
+  color: #fbbf24 !important; /* amber-400 */
+  border-color: rgba(245, 158, 11, 0.35) !important;
 }
 
-/* Red / Rose / Failed / Cancelled / NDR / Exception */
+/* 4. Rose / Red / Cancelled / Failed / Rejected / Error / Exception / NDR */
 .badge-red,
 .badge-rose,
+.badge-cancelled,
+.badge-canceled,
 .badge-failed,
+.badge-rejected,
+.badge-ndr,
+.badge-rto,
+.badge-exception,
 .badge-error,
 .badge-danger {
-  background: #fef2f2;
-  color: #991b1b;
-  border-color: #fecaca;
+  background: #fff1f2 !important;
+  color: #be123c !important; /* rose-700 */
+  border-color: #fecdd3 !important; /* rose-200 */
 }
 [data-app-theme="dark"] .badge-red,
 [data-app-theme="dark"] .badge-rose,
+[data-app-theme="dark"] .badge-cancelled,
+[data-app-theme="dark"] .badge-canceled,
 [data-app-theme="dark"] .badge-failed,
+[data-app-theme="dark"] .badge-rejected,
+[data-app-theme="dark"] .badge-ndr,
+[data-app-theme="dark"] .badge-rto,
+[data-app-theme="dark"] .badge-exception,
 [data-app-theme="dark"] .badge-error,
 [data-app-theme="dark"] .badge-danger {
-  background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
-  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(244, 63, 94, 0.15) !important;
+  color: #fb7185 !important; /* rose-400 */
+  border-color: rgba(244, 63, 94, 0.35) !important;
 }
 
 /* Gray / Slate / Neutral / Draft */
 .badge-gray,
 .badge-slate,
 .badge-neutral {
-  background: #f8fafc;
-  color: #334155;
-  border-color: #e2e8f0;
+  background: #f8fafc !important;
+  color: #334155 !important;
+  border-color: #e2e8f0 !important;
 }
 [data-app-theme="dark"] .badge-gray,
 [data-app-theme="dark"] .badge-slate,
 [data-app-theme="dark"] .badge-neutral {
-  background: rgba(148, 163, 184, 0.12);
-  color: #cbd5e1;
-  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.12) !important;
+  color: #cbd5e1 !important;
+  border-color: rgba(148, 163, 184, 0.25) !important;
 }
 
 /* Purple / VIP / Manifested */
 .badge-purple {
-  background: #faf5ff;
-  color: #6b21a8;
-  border-color: #e9d5ff;
+  background: #faf5ff !important;
+  color: #6b21a8 !important;
+  border-color: #e9d5ff !important;
 }
 [data-app-theme="dark"] .badge-purple {
-  background: rgba(168, 85, 247, 0.15);
-  color: #d8b4fe;
-  border-color: rgba(168, 85, 247, 0.35);
+  background: rgba(168, 85, 247, 0.15) !important;
+  color: #d8b4fe !important;
+  border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+/* ── Uniform Form Controls (h-10, Emerald Focus Ring, High-Contrast Placeholders) ─ */
+.input,
+input.input,
+select.input,
+.form-input,
+.form-select {
+  height: 2.5rem !important; /* h-10 standard height */
+  padding: 0.5rem 0.875rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  outline: none;
+}
+
+.input:focus,
+.form-input:focus,
+.form-select:focus,
+input[type="text"]:focus:not(.no-custom-focus),
+input[type="search"]:focus:not(.no-custom-focus),
+input[type="number"]:focus:not(.no-custom-focus),
+select:focus:not(.no-custom-focus) {
+  border-color: #059669 !important; /* emerald-600 */
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25) !important; /* focus:ring-2 focus:ring-emerald-600 */
+  outline: none !important;
+}
+
+::placeholder,
+.input::placeholder,
+.form-input::placeholder,
+input::placeholder {
+  color: #64748b !important; /* slate-500 high contrast */
+  opacity: 1 !important;
+}
+[data-app-theme="dark"] ::placeholder,
+[data-app-theme="dark"] .input::placeholder,
+[data-app-theme="dark"] .form-input::placeholder,
+[data-app-theme="dark"] input::placeholder {
+  color: #94a3b8 !important; /* slate-400 high contrast */
+  opacity: 1 !important;
 }
 
 /* ── High-Density Data Table Sticky Columns ────────────────────────────── */
@@ -825,14 +957,20 @@ div[class*="border "][class*="rounded"] > .overflow-x-auto:has(> table) {
   box-shadow: none;
 }
 
-/* Universal Table Header */
+/* Universal Table Header with Sticky Pinned Support */
+table:not(.print-sheet table) thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
 table:not(.print-sheet table) thead tr {
   background: var(--bg-surface);
   border-bottom: 2px solid var(--border-default) !important;
 }
 
 table:not(.print-sheet table) thead th {
-  padding: 0.875rem 1rem;
+  padding: 0.75rem 1rem;
   text-align: left;
   font-size: 0.75rem;
   font-weight: 700;
@@ -851,7 +989,7 @@ table:not(.print-sheet table) tbody tr {
 }
 
 table:not(.print-sheet table) tbody tr td {
-  padding: 0.9375rem 1rem;
+  padding: 0.8125rem 1rem;
   border-bottom: 1px solid var(--border-soft);
   color: var(--text-primary);
   font-weight: 500;
@@ -867,6 +1005,31 @@ table:not(.print-sheet table) tbody tr:hover td {
   background: var(--bg-surface-hover);
 }
 
+/* Prevent text clipping and awkward word breaks in table cells */
+td.cell-nowrap,
+th.cell-nowrap,
+.table-nowrap td,
+.table-nowrap th {
+  white-space: nowrap !important;
+}
+
+/* Monospace font & tabular-nums for AWBs, dates, tracking, amounts */
+td.cell-mono,
+.cell-mono {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Action button column width guard to prevent collision */
+th.col-actions,
+td.col-actions,
+th:last-child:has(button),
+td:last-child:has(button) {
+  min-width: 120px;
+  white-space: nowrap;
+}
+
 /* ── Data Tables (CRM & Operations Unified Style) ────────────────────────── */
 .data-table {
   width: 100%;
@@ -878,7 +1041,7 @@ table:not(.print-sheet table) tbody tr:hover td {
 .data-table thead {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 10;
 }
 .data-table thead tr {
   background: var(--bg-surface);

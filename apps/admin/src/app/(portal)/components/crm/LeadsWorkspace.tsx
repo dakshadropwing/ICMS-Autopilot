@@ -499,11 +499,11 @@ export function LeadsWorkspace(props: LeadsWorkspaceProps) {
             </Button>
           </label>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[16rem] text-left text-[13px]">
+            <table className="w-full min-w-[56rem] text-left text-[13px]">
               <caption className="sr-only">
                 Sales leads; select a lead to view its details and activities.
               </caption>
-              <thead>
+              <thead className="sticky top-0 bg-[var(--bg-card)] z-10">
                 <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
                   {HEADERS.map((header) => (
                     <th
@@ -541,7 +541,7 @@ export function LeadsWorkspace(props: LeadsWorkspaceProps) {
                       </button>
                     </th>
                   ))}
-                  <th scope="col" className="px-2 py-2 text-right font-medium">
+                  <th scope="col" className="px-2 py-2 text-right font-medium min-w-[130px] whitespace-nowrap">
                     Actions
                   </th>
                 </tr>
@@ -619,10 +619,10 @@ export function LeadsWorkspace(props: LeadsWorkspaceProps) {
                         ))}
                       </select>
                     </td>
-                    <td className="hidden whitespace-nowrap px-2 py-2.5 text-right font-medium tabular-nums text-[var(--text-primary)] @xl:table-cell">
+                    <td className="hidden whitespace-nowrap px-2 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--text-primary)] @xl:table-cell">
                       {formatInr(lead.estimated_monthly_value)}
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td className="px-2 py-2.5 whitespace-nowrap min-w-[130px]">
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"

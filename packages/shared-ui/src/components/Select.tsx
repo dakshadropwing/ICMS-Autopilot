@@ -15,6 +15,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         className={cn('input h-10 text-sm pr-8 appearance-none cursor-pointer font-semibold focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600', className)}
         {...props}
       >
+
         {children}
       </select>
       <ChevronDown

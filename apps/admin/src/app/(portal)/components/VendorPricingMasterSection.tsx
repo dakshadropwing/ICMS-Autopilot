@@ -357,7 +357,7 @@ export default function VendorPricingMasterSection({
   }, [partners, zones, slabs, globalConfig, activePartner]);
 
   return (
-    <div className="crm-smooth flex flex-col gap-6 w-full sm:-m-4 lg:-m-8 pb-16">
+    <div className="crm-smooth flex flex-col gap-6 w-full pb-16">
       {/* ── CRM-Style Header Row ── */}
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
@@ -365,11 +365,11 @@ export default function VendorPricingMasterSection({
             <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#1d5a28] to-[#2a7c39] text-white flex items-center justify-center font-bold text-sm shadow-xs">
               %
             </span>
-            <h1 className="text-[22px] font-semibold leading-tight text-[var(--text-primary)] md:text-2xl">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Pricing Console
             </h1>
           </div>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)] md:text-sm">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Enterprise tariff matrix management, automated margin protection & rate card intelligence
           </p>
         </div>

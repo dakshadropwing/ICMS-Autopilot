@@ -1361,8 +1361,8 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
+            <table className="w-full min-w-[72rem] text-left text-sm border-collapse">
+              <thead className="sticky top-0 z-20 bg-[var(--bg-surface)]">
                 <tr className="bg-[var(--bg-surface)] text-[var(--text-secondary)] border-b-2 border-[var(--border-default)] text-xs font-bold uppercase tracking-wider select-none">
                   {/* Select Checkbox Column */}
                   <th className="py-3 px-3 w-12 text-center sticky left-0 z-20 bg-[var(--bg-surface)]">
@@ -1703,17 +1703,17 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                       </td>
 
                       {/* Billable Weight */}
-                      <td className="py-2.5 px-3 text-right font-mono font-medium">
+                      <td className="py-2.5 px-3 text-right font-mono font-medium whitespace-nowrap tabular-nums">
                         <span>{s.chargeable_weight ?? s.actual_weight ?? 0} Kg</span>
                       </td>
 
                       {/* Date */}
-                      <td className="py-2.5 px-3 whitespace-nowrap text-[var(--text-muted)]">
+                      <td className="py-2.5 px-3 whitespace-nowrap text-[var(--text-muted)] text-xs tabular-nums">
                         {new Date(s.created_at).toLocaleDateString('en-IN')}
                       </td>
 
                       {/* Total Amount */}
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--text-primary)]">
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
                         {s.total_price != null ? `₹${Number(s.total_price).toLocaleString('en-IN')}` : '—'}
                       </td>
 

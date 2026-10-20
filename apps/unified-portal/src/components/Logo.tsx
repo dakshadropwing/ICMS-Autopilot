@@ -6,66 +6,131 @@ interface LogoProps {
   variant?: 'dark' | 'light';
   size?: 'sm' | 'md' | 'lg';
   priority?: boolean;
+  className?: string;
 }
 
-import Image from 'next/image';
+import React from 'react';
 import { useTenantConfig } from "@/contexts/TenantConfigContext";
 
-// The lockup image is 577x204 (~2.83:1). Heights below are chosen to match
-// the previous SVG wordmark's footprint at each size so surrounding layout
-// (navbar height, footer spacing) doesn't shift.
-const ASPECT = 577 / 204;
-const HEIGHTS = { sm: 32, md: 40, lg: 52 } as const;
+const DIMS = {
+  sm: { h: 32, icon: 28, titleSize: 'text-lg', subSize: 'text-[8.5px]' },
+  md: { h: 40, icon: 34, titleSize: 'text-xl', subSize: 'text-[9.5px]' },
+  lg: { h: 50, icon: 42, titleSize: 'text-2xl', subSize: 'text-[11px]' },
+} as const;
 
-export default function Logo({ variant = 'dark', size = 'md', priority = false }: LogoProps) {
+export default function Logo({
+  variant = 'dark',
+  size = 'md',
+  priority = false,
+  className = '',
+}: LogoProps) {
   const { config } = useTenantConfig();
+  const displayName = config?.branding?.white_label_portal_name || config?.company_name || 'UniEx Courier';
 
-  const displayName = config?.branding?.white_label_portal_name || config?.company_name || 'Uniex Courier';
-
-  // A tenant that has uploaded their own white-label logo always wins.
+  // White-label tenant uploaded logo always takes precedence
   if (config?.branding?.logo_url) {
     return (
       <img
         src={config.branding.logo_url}
         alt={displayName}
-        style={{ height: HEIGHTS[size], objectFit: 'contain' }}
+        className={`object-contain ${className}`}
+        style={{ height: DIMS[size].h }}
       />
     );
   }
 
-  const h = HEIGHTS[size];
-  const w = Math.round(h * ASPECT);
+  const isLight = variant === 'light';
+  const { h, icon, titleSize, subSize } = DIMS[size];
 
-  const logoImg = (
-    <Image
-      src="/images/uniex-courier-logo.png"
-      alt="UniEx Courier"
-      width={w}
-      height={h}
-      priority={priority}
-      style={{ width: 'auto', height: 'auto', maxHeight: `${h}px`, objectFit: 'contain', display: 'block' }}
-    />
-  );
-
-  // On dark surfaces (the green footer) the logo's own green wordmark loses
-  // contrast, so it sits on a small white plate — the same fix real brand
-  // guidelines use for a lockup that isn't available in a reversed colourway.
-  if (variant === 'light') {
-    return (
-      <span
+  return (
+    <div
+      className={`inline-flex items-center gap-2.5 select-none ${className}`}
+      style={{ height: h }}
+      aria-label="UniEx Courier — International Express & Cargo"
+    >
+      {/* High-Resolution Dynamic Express Emblem Icon */}
+      <div
+        className="relative flex shrink-0 items-center justify-center rounded-xl overflow-hidden shadow-xs"
         style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          background: '#FFFFFF',
-          borderRadius: 0,
-          padding: '6px 12px',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.15)',
+          width: icon,
+          height: icon,
+          background: isLight
+            ? 'linear-gradient(135deg, #22C55E 0%, #15803D 100%)'
+            : 'linear-gradient(135deg, #2C6E35 0%, #166534 100%)',
+          boxShadow: isLight
+            ? '0 2px 8px rgba(34, 197, 94, 0.35)'
+            : '0 2px 6px rgba(44, 110, 53, 0.25)',
         }}
+        aria-hidden="true"
       >
-        {logoImg}
-      </span>
-    );
-  }
+        <svg
+          viewBox="0 0 32 32"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="w-3/5 h-3/5 text-white"
+        >
+          {/* Isometric parcel shape with aerodynamic lines */}
+          <path
+            d="M16 3L28 9V23L16 29L4 23V9L16 3Z"
+            stroke="white"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M16 15L27 9"
+            stroke="white"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 15L5 9"
+            stroke="white"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 15V28"
+            stroke="white"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          {/* Speed chevron arrow in gold accent */}
+          <path
+            d="M11 19L16 16L21 19"
+            stroke="#FDE047"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
 
-  return logoImg;
+      {/* Corporate Brand Typography */}
+      <div className="flex flex-col justify-center text-left">
+        <div className="flex items-baseline gap-1 leading-none">
+          <span
+            className={`font-extrabold tracking-tight font-sans ${titleSize} ${
+              isLight ? 'text-white' : 'text-slate-900'
+            }`}
+          >
+            UniEx
+          </span>
+          <span
+            className={`font-bold tracking-tight font-sans ${titleSize} ${
+              isLight ? 'text-emerald-400' : 'text-emerald-700'
+            }`}
+          >
+            Courier
+          </span>
+        </div>
+        <span
+          className={`font-bold tracking-widest uppercase font-sans mt-0.5 leading-tight ${subSize} ${
+            isLight ? 'text-emerald-200/80' : 'text-slate-500'
+          }`}
+        >
+          International Express
+        </span>
+      </div>
+    </div>
+  );
 }

@@ -177,14 +177,14 @@ export default function FAQPage() {
                     }
                   }}
                   placeholder="Search for an answer..."
-                  className="w-full rounded-xl border-2 border-white/20 bg-white py-4 pl-6 pr-12 text-base font-normal text-ink shadow-lg transition-all placeholder-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                  className="w-full rounded-xl border-2 border-white/30 bg-white py-4 pl-6 pr-12 text-base font-semibold text-slate-900 shadow-lg transition-all placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
                 {searchQ ? (
-                  <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-ink-soft transition-colors">
+                  <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-ink-soft transition-colors cursor-pointer">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 ) : (
-                  <div className="absolute right-5 top-1/2 -translate-y-1/2 text-ink-muted">
+                  <div className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                   </div>
                 )}
@@ -201,10 +201,10 @@ export default function FAQPage() {
             <button
               key={cat}
               onClick={() => { setActiveCategory(cat); setOpenIdx(null); setVisibleCount(6); }}
-              className={`px-5 py-2.5 rounded-full text-[11px] font-medium uppercase tracking-wide transition-all ${
+              className={`px-5 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 activeCategory === cat
                   ? 'bg-[var(--ink-deep)] text-white shadow-md'
-                  : 'bg-gray-50 text-ink-soft border border-transparent hover:border-gray-200 hover:bg-gray-100'
+                  : 'bg-gray-50 text-slate-700 border border-transparent hover:border-gray-200 hover:bg-gray-100'
               }`}
             >
               {cat}

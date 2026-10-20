@@ -1564,18 +1564,18 @@ export default function HubsPage() {
         /* ── Table View ─────────────────────────────────────────────────── */
         <div className="crm-card border border-[var(--border-default)] rounded-2xl overflow-hidden shadow-xs bg-[var(--bg-card)]">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="border-b-2 border-[var(--border-default)] bg-slate-100/90 dark:bg-slate-900/80 text-[var(--text-secondary)] font-bold text-xs uppercase tracking-wider">
+            <table className="w-full min-w-[58rem] text-left text-sm border-collapse">
+              <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-xs">
+                <tr className="border-b-2 border-[var(--border-default)] text-[var(--text-secondary)] font-bold text-xs uppercase tracking-wider">
                   <th className="py-3.5 px-4.5">Hub Facility</th>
-                  <th className="py-3.5 px-4.5">Code</th>
-                  <th className="py-3.5 px-4.5">City / State</th>
-                  <th className="py-3.5 px-4.5 text-center">Staff Roster</th>
-                  <th className="py-3.5 px-4.5 text-center">In Hub</th>
-                  <th className="py-3.5 px-4.5">Daily Capacity</th>
-                  <th className="py-3.5 px-4.5">Operating Hours</th>
-                  <th className="py-3.5 px-4.5">Status</th>
-                  <th className="py-3.5 px-4.5 text-right">Actions</th>
+                  <th className="py-3.5 px-4.5 whitespace-nowrap">Code</th>
+                  <th className="py-3.5 px-4.5 whitespace-nowrap">City / State</th>
+                  <th className="py-3.5 px-4.5 text-center whitespace-nowrap">Staff Roster</th>
+                  <th className="py-3.5 px-4.5 text-center whitespace-nowrap">In Hub</th>
+                  <th className="py-3.5 px-4.5 whitespace-nowrap">Daily Capacity</th>
+                  <th className="py-3.5 px-4.5 whitespace-nowrap">Operating Hours</th>
+                  <th className="py-3.5 px-4.5 whitespace-nowrap">Status</th>
+                  <th className="py-3.5 px-4.5 text-right whitespace-nowrap min-w-[120px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
@@ -1598,15 +1598,15 @@ export default function HubsPage() {
                           <div className="text-xs text-[var(--text-muted)] font-mono font-medium mt-0.5">PIN: {hub.pincode}</div>
                         )}
                       </td>
-                      <td className="py-3.5 px-4.5">
+                      <td className="py-3.5 px-4.5 whitespace-nowrap">
                         <span className="font-mono text-xs font-bold text-[var(--text-primary)] px-2.5 py-1 rounded-md border border-[var(--border-soft)] bg-slate-100 dark:bg-slate-800">
                           {hub.code || '—'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4.5 text-sm font-medium text-[var(--text-secondary)]">
+                      <td className="py-3.5 px-4.5 text-sm font-medium text-[var(--text-secondary)] whitespace-nowrap">
                         {[hub.city, hub.state].filter(Boolean).join(', ') || '—'}
                       </td>
-                      <td className="py-3.5 px-4.5 text-center">
+                      <td className="py-3.5 px-4.5 text-center whitespace-nowrap">
                         <span
                           className={cn(
                             'inline-flex items-center gap-1.5 font-bold px-2.5 py-1 rounded-full text-xs',
@@ -1618,21 +1618,21 @@ export default function HubsPage() {
                           <Users size={12} /> {staffCount} Staff
                         </span>
                       </td>
-                      <td className="py-3.5 px-4.5 text-center font-bold text-sm text-[var(--text-primary)]">
+                      <td className="py-3.5 px-4.5 text-center font-mono font-bold text-sm tabular-nums whitespace-nowrap text-[var(--text-primary)]">
                         {inHub}
                       </td>
-                      <td className="py-3.5 px-4.5 text-sm font-semibold text-[var(--text-secondary)]">
+                      <td className="py-3.5 px-4.5 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap">
                         {hub.daily_capacity ? `${hub.daily_capacity.toLocaleString()} / day` : 'Flexible'}
                       </td>
-                      <td className="py-3.5 px-4.5 text-xs font-medium text-[var(--text-muted)]">
+                      <td className="py-3.5 px-4.5 text-xs font-medium text-[var(--text-muted)] whitespace-nowrap">
                         {hub.operating_hours || '08:00 AM - 08:00 PM'}
                       </td>
-                      <td className="py-3.5 px-4.5">
+                      <td className="py-3.5 px-4.5 whitespace-nowrap">
                         <Tag tone={hub.is_active ? 'brand' : 'slate'}>
                           {hub.is_active ? 'Active' : 'Inactive'}
                         </Tag>
                       </td>
-                      <td className="py-3.5 px-4.5 text-right">
+                      <td className="py-3.5 px-4.5 text-right whitespace-nowrap min-w-[120px]">
                         <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           {canManage && (
                             <button
