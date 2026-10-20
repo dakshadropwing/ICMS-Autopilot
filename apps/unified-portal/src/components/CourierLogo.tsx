@@ -97,6 +97,10 @@ export default function CourierLogo({
   className = '',
 }: CourierLogoProps) {
   const brand = resolveCourierBrand(name);
+  const text = brand.shortName;
+  const isLong = text.length > 3;
+  const hPad = isLong ? Math.max(8, Math.round(size * 0.28)) : 0;
+  const fontSize = Math.max(10, Math.round(size * (text.length > 6 ? 0.33 : 0.36)));
 
   if (variant === 'badge') {
     return (
@@ -104,17 +108,21 @@ export default function CourierLogo({
         className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white shadow-2xs ${className}`}
       >
         <span
-          className="flex shrink-0 items-center justify-center rounded-lg font-extrabold tracking-tight shadow-xs select-none"
+          className="inline-flex shrink-0 items-center justify-center font-extrabold tracking-tight shadow-xs select-none whitespace-nowrap"
           style={{
-            width: size,
             height: size,
+            minWidth: size,
+            width: isLong ? 'auto' : size,
+            paddingLeft: hPad,
+            paddingRight: hPad,
+            borderRadius: Math.round(size / 2),
             backgroundColor: brand.bg,
             color: brand.fg,
-            fontSize: Math.max(11, Math.round(size * 0.36)),
+            fontSize,
           }}
           aria-hidden="true"
         >
-          {brand.shortName}
+          {text}
         </span>
         <div className="flex flex-col text-left">
           <span className="text-xs font-bold text-slate-900 leading-tight">
@@ -130,17 +138,21 @@ export default function CourierLogo({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center rounded-lg font-extrabold tracking-tight shadow-xs select-none ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center font-extrabold tracking-tight shadow-xs select-none whitespace-nowrap ${className}`}
       style={{
-        width: size,
         height: size,
+        minWidth: size,
+        width: isLong ? 'auto' : size,
+        paddingLeft: hPad,
+        paddingRight: hPad,
+        borderRadius: Math.round(size / 2),
         backgroundColor: brand.bg,
         color: brand.fg,
-        fontSize: Math.max(10, Math.round(size * 0.34)),
+        fontSize,
       }}
       aria-label={`${brand.name} logo`}
     >
-      {brand.shortName}
+      {text}
     </div>
   );
 }
