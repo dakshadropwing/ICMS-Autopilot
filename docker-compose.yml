@@ -138,8 +138,6 @@ services:
       DATABASE_URL: postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
       ENV: production
       MONOLITH_INTERNAL_URL: http://backend:8000
-      JWT_SECRET: ${JWT_SECRET}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
       # Read-only container list/logs, via the docker-log-proxy sidecar below --
       # this service is never handed the raw host docker.sock.
       DOCKER_LOG_PROXY_URL: http://docker-log-proxy:2375

@@ -145,6 +145,8 @@ jobs:
           DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375
           EOF
 
+          cp superadmin-backend/.env .env
+
       # -----------------------------------------------------------------------
       # Free EC2 disk space, fix permissions, and clean stale migrations before transfer
       # -----------------------------------------------------------------------
@@ -268,6 +270,7 @@ jobs:
               echo "ENABLE_DOCS=false" >> superadmin-backend/.env
               echo "DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375" >> superadmin-backend/.env
             fi
+            cp superadmin-backend/.env .env 2>/dev/null || true
 
             echo "=== Freeing disk space before migration ==="
             sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
