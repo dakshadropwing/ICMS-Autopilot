@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { superadminApi } from '@/lib/api';
-import { Wrench, Play, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert, Loader2, Power, AlertTriangle } from 'lucide-react';
+import { superadminApi, MaintenanceSchedule, MaintenanceIpBypass } from '@/lib/api';
+import { Wrench, Play, CheckCircle2, AlertCircle, ShieldAlert, Loader2, Power, AlertTriangle, Calendar, Shield, X, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui';
 
 type Action = {
@@ -192,6 +192,204 @@ function MaintenanceModeToggle() {
   );
 }
 
+function ScheduledMaintenancePanel() {
+  const [schedule, setSchedule] = useState<MaintenanceSchedule>({ start: null, end: null, note: '' });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
+
+  useEffect(() => {
+    superadminApi.getMaintenanceSchedule()
+      .then(s => setSchedule(s))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true); setMsg(null);
+    try {
+      const updated = await superadminApi.setMaintenanceSchedule(schedule);
+      setSchedule(updated);
+      setMsg({ text: 'Scheduled maintenance window saved.', err: false });
+    } catch (e: unknown) {
+      setMsg({ text: e instanceof Error ? e.message : 'Save failed', err: true });
+    } finally { setSaving(false); }
+  };
+
+  const handleClear = async () => {
+    setSaving(true); setMsg(null);
+    try {
+      const updated = await superadminApi.setMaintenanceSchedule({ start: null, end: null, note: '' });
+      setSchedule(updated);
+      setMsg({ text: 'Schedule cleared.', err: false });
+    } catch (e: unknown) {
+      setMsg({ text: e instanceof Error ? e.message : 'Clear failed', err: true });
+    } finally { setSaving(false); }
+  };
+
+  if (loading) return (
+    <div className="panel p-5 flex items-center justify-center">
+      <Loader2 size={16} className="animate-spin" style={{ color: 'var(--text-4)' }} />
+      <span style={{ fontSize: 12, color: 'var(--text-4)', marginLeft: 8 }}>Loading schedule…</span>
+    </div>
+  );
+
+  return (
+    <div className="panel p-5 space-y-4">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Calendar size={18} style={{ color: 'var(--text-3)' }} />
+        <div>
+          <h3 style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>Scheduled Maintenance Window</h3>
+          <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Announce a planned downtime period. Customers can see this window in advance.</p>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>Start (UTC)</label>
+          <input
+            type="datetime-local"
+            className="input"
+            value={schedule.start ? schedule.start.slice(0, 16) : ''}
+            onChange={e => setSchedule((s: MaintenanceSchedule) => ({ ...s, start: e.target.value ? e.target.value + ':00Z' : null }))}
+            style={{ fontSize: 12 }}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>End (UTC)</label>
+          <input
+            type="datetime-local"
+            className="input"
+            value={schedule.end ? schedule.end.slice(0, 16) : ''}
+            onChange={e => setSchedule((s: MaintenanceSchedule) => ({ ...s, end: e.target.value ? e.target.value + ':00Z' : null }))}
+            style={{ fontSize: 12 }}
+          />
+        </div>
+      </div>
+      <div>
+        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>Announcement Note</label>
+        <input
+          type="text"
+          className="input"
+          value={schedule.note}
+          onChange={e => setSchedule((s: MaintenanceSchedule) => ({ ...s, note: e.target.value }))}
+          placeholder="e.g. Database migration — customer portals will be unavailable."
+          style={{ fontSize: 12 }}
+        />
+      </div>
+
+      {msg && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 6, background: msg.err ? 'var(--error-bg)' : 'var(--success-bg)', border: `1px solid ${msg.err ? 'var(--error-border)' : 'var(--success-border)'}` }}>
+          {msg.err ? <AlertCircle size={13} style={{ color: 'var(--error-text)' }} /> : <CheckCircle2 size={13} style={{ color: 'var(--success-text)' }} />}
+          <span style={{ fontSize: 12, color: msg.err ? 'var(--error-text)' : 'var(--success-text)', fontWeight: 600 }}>{msg.text}</span>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={handleSave} disabled={saving} className="btn btn-primary btn-sm">
+          {saving && <Loader2 size={12} className="animate-spin" />}Save Schedule
+        </button>
+        {(schedule.start || schedule.end) && (
+          <button onClick={handleClear} disabled={saving} className="btn btn-ghost btn-sm" style={{ color: 'var(--error-text)' }}>
+            <X size={12} />Clear
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function IpBypassPanel() {
+  const [ips, setIps] = useState<string[]>([]);
+  const [newIp, setNewIp] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
+
+  useEffect(() => {
+    superadminApi.getMaintenanceIpBypass()
+      .then(r => setIps(r.ip_list || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const save = async (updated: string[]) => {
+    setSaving(true); setMsg(null);
+    try {
+      const r = await superadminApi.setMaintenanceIpBypass(updated);
+      setIps(r.ip_list || []);
+      setMsg({ text: 'Bypass list saved.', err: false });
+    } catch (e: unknown) {
+      setMsg({ text: e instanceof Error ? e.message : 'Save failed', err: true });
+    } finally { setSaving(false); }
+  };
+
+  const handleAdd = () => {
+    const ip = newIp.trim();
+    if (!ip || ips.includes(ip)) return;
+    setNewIp('');
+    save([...ips, ip]);
+  };
+
+  const handleRemove = (ip: string) => save(ips.filter(x => x !== ip));
+
+  if (loading) return (
+    <div className="panel p-5 flex items-center justify-center">
+      <Loader2 size={16} className="animate-spin" style={{ color: 'var(--text-4)' }} />
+      <span style={{ fontSize: 12, color: 'var(--text-4)', marginLeft: 8 }}>Loading bypass list…</span>
+    </div>
+  );
+
+  return (
+    <div className="panel p-5 space-y-4">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Shield size={18} style={{ color: 'var(--text-3)' }} />
+        <div>
+          <h3 style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>Maintenance IP Bypass</h3>
+          <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>IPs listed here bypass the maintenance 503 page — useful for QA and internal teams.</p>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input
+          type="text"
+          className="input"
+          value={newIp}
+          onChange={e => setNewIp(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleAdd()}
+          placeholder="e.g. 192.168.1.1 or 203.0.113.0/24"
+          style={{ flex: 1, fontSize: 12, fontFamily: 'monospace' }}
+        />
+        <button onClick={handleAdd} disabled={saving || !newIp.trim()} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <Plus size={12} />Add
+        </button>
+      </div>
+
+      {ips.length === 0 ? (
+        <div style={{ fontSize: 12, color: 'var(--text-4)', textAlign: 'center', padding: '12px 0' }}>No bypass IPs configured — all traffic sees maintenance page.</div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {ips.map(ip => (
+            <div key={ip} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, background: 'var(--surface-subtle)', border: '1px solid var(--border)', fontSize: 12, fontFamily: 'monospace' }}>
+              {ip}
+              <button onClick={() => handleRemove(ip)} disabled={saving} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--text-4)', display: 'flex', alignItems: 'center' }}>
+                <X size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {msg && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 6, background: msg.err ? 'var(--error-bg)' : 'var(--success-bg)', border: `1px solid ${msg.err ? 'var(--error-border)' : 'var(--success-border)'}` }}>
+          {msg.err ? <AlertCircle size={13} style={{ color: 'var(--error-text)' }} /> : <CheckCircle2 size={13} style={{ color: 'var(--success-text)' }} />}
+          <span style={{ fontSize: 12, color: msg.err ? 'var(--error-text)' : 'var(--success-text)', fontWeight: 600 }}>{msg.text}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ActionCard({ action }: { action: Action }) {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState('');
@@ -302,6 +500,12 @@ export default function MaintenancePage() {
 
       {/* Interactive Maintenance Mode Control */}
       <MaintenanceModeToggle />
+
+      {/* Scheduled window + IP bypass */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 12 }}>
+        <ScheduledMaintenancePanel />
+        <IpBypassPanel />
+      </div>
 
       <div className="panel p-4" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--warning-bg)', borderColor: 'var(--warning-border)' }}>
         <ShieldAlert size={16} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: 1 }} />

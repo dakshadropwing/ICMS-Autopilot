@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult } from './types';
+import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult, MaintenanceSchedule, MaintenanceIpBypass } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -219,6 +219,16 @@ export declare const superadminApi: {
         success: boolean;
         message: string;
     }>;
+    /** Log the explicit end of an impersonation session in the audit trail. */
+    logImpersonationEnd: (tenantId: number, auditRef: string) => Promise<{
+        success: boolean;
+        action: string;
+        audit_ref: string;
+    }>;
+    getMaintenanceSchedule: () => Promise<MaintenanceSchedule>;
+    setMaintenanceSchedule: (data: Partial<MaintenanceSchedule>) => Promise<MaintenanceSchedule>;
+    getMaintenanceIpBypass: () => Promise<MaintenanceIpBypass>;
+    setMaintenanceIpBypass: (ipList: string[]) => Promise<MaintenanceIpBypass>;
     listOperators: () => Promise<OperatorOut[]>;
     inviteOperator: (data: {
         email: string;

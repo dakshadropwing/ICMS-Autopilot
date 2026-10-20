@@ -112,6 +112,8 @@ export type {
   AnnouncementSeverity,
   TenantExportBundle,
   SessionRevocationResult,
+  MaintenanceSchedule,
+  MaintenanceIpBypass,
 } from '@uniex/api-client';
 
 // Re-export all API namespaces

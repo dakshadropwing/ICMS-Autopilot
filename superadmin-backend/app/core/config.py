@@ -163,6 +163,10 @@ class Settings(BaseSettings):
     MUTATION_RATE_LIMIT: str = "30/minute"
     RATE_LIMITS_ENABLED: bool = True
 
+    # Optional Redis URL for health-check probe (redis://host:port/0).
+    # Leave empty to report Redis as "Not configured" on the health page.
+    REDIS_URL: str = ""
+
     # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
     ENABLE_DOCS: bool = False
 

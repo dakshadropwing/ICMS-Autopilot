@@ -442,6 +442,121 @@ def impersonate_tenant(
     )
 
 
+@router.post("/impersonation/end")
+def log_impersonation_end(
+    payload: Dict[str, Any],
+    claims: dict = Depends(require_permission("tenants.impersonate")),
+    db: Session = Depends(get_db),
+):
+    """Record that a super admin has explicitly ended an impersonation session.
+    Called by the frontend when the operator clicks 'End session' after returning
+    from the tenant admin portal."""
+    import datetime as _dt
+    from app.models.audit_log import AuditLog
+    tenant_id = payload.get("tenant_id")
+    audit_ref = payload.get("audit_ref", "")
+    actor_email = claims.get("email") or claims.get("sub") or "superadmin"
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+
+    db.add(AuditLog(
+        tenant_id=tenant_id,
+        actor_id=actor_id,
+        actor_email=actor_email,
+        actor_role=claims.get("role", "superadmin"),
+        action="SUPERADMIN_IMPERSONATION_ENDED",
+        entity_type="tenant",
+        entity_id=str(tenant_id) if tenant_id else None,
+        reason=f"Superadmin {actor_email} ended impersonation session [audit_ref={audit_ref}]",
+        created_at=_dt.datetime.utcnow(),
+    ))
+    db.commit()
+    return {"success": True, "action": "SUPERADMIN_IMPERSONATION_ENDED", "audit_ref": audit_ref}
+
+
+# --- Maintenance: scheduled window & IP bypass ---
+@router.get("/maintenance/scheduled")
+def get_maintenance_scheduled(
+    claims: dict = Depends(require_permission("maintenance.run")),
+):
+    from app.services.maintenance_config import get_scheduled
+    return get_scheduled()
+
+
+@router.post("/maintenance/scheduled")
+def set_maintenance_scheduled(
+    payload: Dict[str, Any],
+    claims: dict = Depends(require_permission("maintenance.run")),
+    db: Session = Depends(get_db),
+):
+    from app.services.maintenance_config import set_scheduled
+    import datetime as _dt, json as _json
+    from app.models.audit_log import AuditLog
+    result = set_scheduled(
+        start=payload.get("start"),
+        end=payload.get("end"),
+        note=payload.get("note", ""),
+    )
+    actor_email = claims.get("email") or "superadmin"
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+    db.add(AuditLog(
+        actor_id=actor_id, actor_email=actor_email,
+        actor_role=claims.get("role", "superadmin"),
+        action="maintenance_scheduled_updated",
+        entity_type="system",
+        new_value=_json.dumps(result),
+        created_at=_dt.datetime.utcnow(),
+    ))
+    db.commit()
+    return result
+
+
+@router.get("/maintenance/ip-bypass")
+def get_maintenance_ip_bypass(
+    claims: dict = Depends(require_permission("maintenance.run")),
+):
+    from app.services.maintenance_config import get_ip_bypass
+    return {"ip_list": get_ip_bypass()}
+
+
+@router.post("/maintenance/ip-bypass")
+def set_maintenance_ip_bypass(
+    payload: Dict[str, Any],
+    claims: dict = Depends(require_permission("maintenance.run")),
+    db: Session = Depends(get_db),
+):
+    from app.services.maintenance_config import set_ip_bypass
+    import datetime as _dt, json as _json
+    from app.models.audit_log import AuditLog
+    ips = payload.get("ip_list", [])
+    if not isinstance(ips, list):
+        raise HTTPException(status_code=422, detail="ip_list must be a list of strings")
+    result = set_ip_bypass(ips)
+    actor_email = claims.get("email") or "superadmin"
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+    db.add(AuditLog(
+        actor_id=actor_id, actor_email=actor_email,
+        actor_role=claims.get("role", "superadmin"),
+        action="maintenance_ip_bypass_updated",
+        entity_type="system",
+        new_value=_json.dumps({"ip_list": result}),
+        created_at=_dt.datetime.utcnow(),
+    ))
+    db.commit()
+    return {"ip_list": result}
+
+
 # ─── Tenant Users (proxied to the monolith) ─────────────────────────────────
 
 @router.get("/tenants/{tenant_id}/users", response_model=List[schemas.TenantUserOut])

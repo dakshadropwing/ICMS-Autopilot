@@ -279,6 +279,8 @@ export type {
   AnnouncementPatch,
   TenantExportBundle,
   SessionRevocationResult,
+  MaintenanceSchedule,
+  MaintenanceIpBypass,
 } from './types';
 
 // Constants

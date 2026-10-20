@@ -193,6 +193,17 @@ export const superadminApi = {
     // ── Sessions ──────────────────────────────────────────────────────────────
     listSessions: () => request('/api/superadmin/sessions'),
     revokeSession: (sessionId) => request(`/api/superadmin/sessions/${sessionId}`, { method: 'DELETE' }),
+    /** Log the explicit end of an impersonation session in the audit trail. */
+    logImpersonationEnd: (tenantId, auditRef) => request('/api/superadmin/impersonation/end', { method: 'POST', body: JSON.stringify({ tenant_id: tenantId, audit_ref: auditRef }) }),
+    // ── Maintenance: schedule & IP bypass ────────────────────────────────────
+    getMaintenanceSchedule: () => request('/api/superadmin/maintenance/scheduled'),
+    setMaintenanceSchedule: (data) => request('/api/superadmin/maintenance/scheduled', {
+        method: 'POST', body: JSON.stringify(data),
+    }),
+    getMaintenanceIpBypass: () => request('/api/superadmin/maintenance/ip-bypass'),
+    setMaintenanceIpBypass: (ipList) => request('/api/superadmin/maintenance/ip-bypass', {
+        method: 'POST', body: JSON.stringify({ ip_list: ipList }),
+    }),
     // ── Operators / Access Control ────────────────────────────────────────────
     listOperators: () => request('/api/superadmin/operators'),
     inviteOperator: (data) => request('/api/superadmin/operators/invite', { method: 'POST', body: JSON.stringify(data) }),

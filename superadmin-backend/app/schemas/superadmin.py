@@ -383,6 +383,10 @@ class SystemHealthResponse(BaseModel):
     database: Dict[str, Any]
     api_server: Dict[str, Any]
     monolith_service: Optional[Dict[str, Any]] = None
+    redis: Dict[str, Any]
+    disk: Dict[str, Any]
+    workers: Dict[str, Any]
+    latency_ms: float
     integrations: List[Dict[str, Any]]
     memory_usage_mb: float
     timestamp: datetime

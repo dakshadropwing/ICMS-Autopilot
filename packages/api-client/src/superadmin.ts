@@ -65,6 +65,8 @@ import type {
   AnnouncementPatch,
   TenantExportBundle,
   SessionRevocationResult,
+  MaintenanceSchedule,
+  MaintenanceIpBypass,
 } from './types';
 
 export const superadminApi = {
@@ -445,6 +447,31 @@ export const superadminApi = {
       `/api/superadmin/sessions/${sessionId}`,
       { method: 'DELETE' }
     ),
+
+  /** Log the explicit end of an impersonation session in the audit trail. */
+  logImpersonationEnd: (tenantId: number, auditRef: string) =>
+    request<{ success: boolean; action: string; audit_ref: string }>(
+      '/api/superadmin/impersonation/end',
+      { method: 'POST', body: JSON.stringify({ tenant_id: tenantId, audit_ref: auditRef }) }
+    ),
+
+  // ── Maintenance: schedule & IP bypass ────────────────────────────────────
+
+  getMaintenanceSchedule: () =>
+    request<MaintenanceSchedule>('/api/superadmin/maintenance/scheduled'),
+
+  setMaintenanceSchedule: (data: Partial<MaintenanceSchedule>) =>
+    request<MaintenanceSchedule>('/api/superadmin/maintenance/scheduled', {
+      method: 'POST', body: JSON.stringify(data),
+    }),
+
+  getMaintenanceIpBypass: () =>
+    request<MaintenanceIpBypass>('/api/superadmin/maintenance/ip-bypass'),
+
+  setMaintenanceIpBypass: (ipList: string[]) =>
+    request<MaintenanceIpBypass>('/api/superadmin/maintenance/ip-bypass', {
+      method: 'POST', body: JSON.stringify({ ip_list: ipList }),
+    }),
 
   // ── Operators / Access Control ────────────────────────────────────────────
 

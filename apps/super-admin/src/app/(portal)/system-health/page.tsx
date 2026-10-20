@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, SystemHealthData } from '@/lib/api';
-import { Activity, Server, Database, RefreshCw, CheckCircle2, AlertCircle, Cpu, XCircle, Loader2 } from 'lucide-react';
+import { Activity, Server, Database, RefreshCw, CheckCircle2, AlertCircle, Cpu, XCircle, Loader2, HardDrive, Zap, Clock, Layers } from 'lucide-react';
 import { PageHeader, ErrorState } from '@/components/ui';
 
 function statusBadge(status: string) {
@@ -99,7 +99,7 @@ export default function SystemHealthPage() {
           {/* Core Infrastructure */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             {[
-              { label: 'Database', icon: Database, status: health.database.status, detail: health.database.type, extra: health.database.pool ? `Pool: ${health.database.pool}` : '' },
+              { label: 'Database', icon: Database, status: health.database.status, detail: health.database.type, extra: health.database.pool ? `Pool: ${health.database.pool}` : (health.database.latency_ms != null ? `Latency: ${health.database.latency_ms.toFixed(1)} ms` : '') },
               { label: 'Control Plane API', icon: Server, status: health.api_server.status, detail: health.api_server.framework, extra: health.api_server.version ? `v${health.api_server.version}` : '' },
               {
                 label: 'Core Monolith Backend',
@@ -123,6 +123,81 @@ export default function SystemHealthPage() {
                 {extra && <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>{extra}</div>}
               </div>
             ))}
+          </div>
+
+          {/* Extended telemetry: Redis, Disk, Workers, Latency */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+            {/* Redis */}
+            <div className="panel p-4 space-y-3">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Redis Cache</span>
+                <Zap size={15} style={{ color: 'var(--text-4)' }} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <StatusDot status={health.redis?.status || 'unknown'} />
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', textTransform: 'capitalize' }}>{health.redis?.status || 'unknown'}</span>
+              </div>
+              {health.redis?.latency_ms != null && (
+                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Ping: {health.redis.latency_ms.toFixed(1)} ms</div>
+              )}
+              {health.redis?.url && (
+                <div style={{ fontSize: 11, color: 'var(--text-4)', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{health.redis.url}</div>
+              )}
+              {health.redis?.error && (
+                <div style={{ fontSize: 11, color: 'var(--error-text)' }}>{health.redis.error}</div>
+              )}
+            </div>
+
+            {/* Disk */}
+            <div className="panel p-4 space-y-3">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Disk</span>
+                <HardDrive size={15} style={{ color: 'var(--text-4)' }} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <StatusDot status={health.disk?.status || 'unknown'} />
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', textTransform: 'capitalize' }}>{health.disk?.status || 'unknown'}</span>
+              </div>
+              {health.disk?.used_pct != null && (
+                <>
+                  <div style={{ height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${Math.min(health.disk.used_pct, 100)}%`, background: health.disk.used_pct > 85 ? 'var(--error-text)' : health.disk.used_pct > 70 ? 'var(--warning-text)' : 'var(--success-text)', borderRadius: 2 }} />
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{health.disk.used_pct.toFixed(1)}% used · {health.disk.free_gb?.toFixed(1)} GB free of {health.disk.total_gb?.toFixed(1)} GB</div>
+                </>
+              )}
+              {health.disk?.error && <div style={{ fontSize: 11, color: 'var(--error-text)' }}>{health.disk.error}</div>}
+            </div>
+
+            {/* Workers */}
+            <div className="panel p-4 space-y-3">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Background Workers</span>
+                <Layers size={15} style={{ color: 'var(--text-4)' }} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <StatusDot status={health.workers?.status || 'unknown'} />
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', textTransform: 'capitalize' }}>{health.workers?.status || 'unknown'}</span>
+              </div>
+              {health.workers?.backend && (
+                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{health.workers.backend}</div>
+              )}
+            </div>
+
+            {/* Latency heartbeat */}
+            <div className="panel p-4 space-y-3">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Response Latency</span>
+                <Clock size={15} style={{ color: 'var(--text-4)' }} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <StatusDot status={health.latency_ms > 500 ? 'degraded' : 'healthy'} />
+                <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}>{health.latency_ms.toFixed(0)}<span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)', marginLeft: 4 }}>ms</span></span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                {health.latency_ms < 100 ? 'Excellent' : health.latency_ms < 300 ? 'Good' : health.latency_ms < 500 ? 'Moderate' : 'Elevated'} — superadmin health check roundtrip
+              </div>
+            </div>
           </div>
 
           {/* Integration health */}

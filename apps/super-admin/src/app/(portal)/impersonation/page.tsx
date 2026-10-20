@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { superadminApi, PlatformAuditLog, TenantInfo } from '@/lib/api';
 import {
   KeyRound, RefreshCw, ShieldAlert, Eye, Loader2, Search,
-  ExternalLink, Building2, Globe, Shield, ArrowUpRight,
+  ExternalLink, Building2, Globe, Shield, ArrowUpRight, LogOut,
 } from 'lucide-react';
 import { PageHeader, ErrorState, EmptyState, ConfirmModal, useToast } from '@/components/ui';
 import { auditCellText } from '@/lib/audit-format';
@@ -31,6 +31,7 @@ export default function ImpersonationPage() {
 
   const [targetTenant, setTargetTenant] = useState<TenantInfo | null>(null);
   const [impersonating, setImpersonating] = useState(false);
+  const [endingSession, setEndingSession] = useState<number | null>(null);
 
   const loadLogs = () => {
     setLoading(true);
@@ -56,6 +57,19 @@ export default function ImpersonationPage() {
   const handleRefresh = () => {
     loadLogs();
     loadTenants();
+  };
+
+  const handleLogSessionEnd = async (log: PlatformAuditLog) => {
+    setEndingSession(log.id);
+    try {
+      await superadminApi.logImpersonationEnd(log.tenant_id ?? 0, `audit-ref-${log.id}`);
+      toast.success('Session end recorded', 'Impersonation session end logged in audit trail.');
+      loadLogs();
+    } catch (err: unknown) {
+      toast.error('Failed to log session end', err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setEndingSession(null);
+    }
   };
 
   const handleStartImpersonate = async () => {
@@ -255,11 +269,13 @@ export default function ImpersonationPage() {
                     <th>Action</th>
                     <th>Tenant</th>
                     <th>Reason / Reference</th>
-                    <th style={{ textAlign: 'right' }}>Audit</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {logs.map(log => (
+                  {logs.map(log => {
+                    const isStart = log.action?.toLowerCase().includes('start') || log.action?.toLowerCase().includes('initiated');
+                    return (
                     <tr key={log.id}>
                       <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>
                         {new Date(log.created_at).toLocaleString()}
@@ -284,12 +300,27 @@ export default function ImpersonationPage() {
                         {auditCellText(log.reason, log.new_value)}
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <Link href="/audit-logs" className="btn btn-ghost btn-sm p-1.5" title="View Full Audit Log">
-                          <Eye size={13} />
-                        </Link>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                          {isStart && (
+                            <button
+                              className="btn btn-ghost btn-sm"
+                              style={{ fontSize: 11, padding: '2px 8px', display: 'flex', alignItems: 'center', gap: 4 }}
+                              disabled={endingSession === log.id}
+                              onClick={() => handleLogSessionEnd(log)}
+                              title="Log impersonation session end"
+                            >
+                              {endingSession === log.id ? <Loader2 size={11} className="animate-spin" /> : <LogOut size={11} />}
+                              Log End
+                            </button>
+                          )}
+                          <Link href="/audit-logs" className="btn btn-ghost btn-sm p-1.5" title="View Full Audit Log">
+                            <Eye size={13} />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

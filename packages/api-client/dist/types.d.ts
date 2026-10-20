@@ -1337,6 +1337,7 @@ export interface PlatformAuditLog {
     old_value?: string | null;
     new_value?: string | null;
     reason?: string | null;
+    ip_address?: string | null;
     created_at: string;
 }
 export interface ExpiringTenantInfo {
@@ -1386,6 +1387,7 @@ export interface SystemHealthData {
         status: string;
         type: string;
         pool?: string;
+        latency_ms?: number;
     };
     api_server: {
         status: string;
@@ -1398,6 +1400,24 @@ export interface SystemHealthData {
         detail?: any;
         error?: string;
     };
+    redis: {
+        status: string;
+        latency_ms?: number | null;
+        url?: string;
+        error?: string;
+    };
+    disk: {
+        status: string;
+        used_pct?: number;
+        free_gb?: number;
+        total_gb?: number;
+        error?: string;
+    };
+    workers: {
+        status: string;
+        backend?: string;
+    };
+    latency_ms: number;
     integrations: {
         provider: string;
         category: string;
@@ -1406,6 +1426,14 @@ export interface SystemHealthData {
     }[];
     memory_usage_mb: number;
     timestamp: string;
+}
+export interface MaintenanceSchedule {
+    start: string | null;
+    end: string | null;
+    note: string;
+}
+export interface MaintenanceIpBypass {
+    ip_list: string[];
 }
 export interface TenantUserOut {
     id: number;

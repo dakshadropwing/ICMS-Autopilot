@@ -1671,8 +1671,51 @@ def list_platform_audit_logs(db: Session, tenant_id: Optional[int] = None) -> Li
 
 
 # --- System Health ---
+def _check_redis_health() -> dict:
+    from app.core.config import settings
+    url = (settings.REDIS_URL or "").strip()
+    if not url:
+        return {"status": "Not configured", "latency_ms": None}
+    try:
+        import time
+        import redis as _redis
+        t0 = time.monotonic()
+        r = _redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
+        r.ping()
+        latency = round((time.monotonic() - t0) * 1000, 1)
+        return {"status": "Connected", "latency_ms": latency, "url": url.split("@")[-1]}
+    except ImportError:
+        return {"status": "Client not installed", "latency_ms": None}
+    except Exception as exc:
+        return {"status": "Unreachable", "error": str(exc)[:120]}
+
+
+def _check_disk_health() -> dict:
+    try:
+        usage = psutil.disk_usage("/")
+        pct = usage.percent
+        free_gb = round(usage.free / (1024 ** 3), 2)
+        total_gb = round(usage.total / (1024 ** 3), 2)
+        status = "Critical" if pct >= 90 else "Warning" if pct >= 75 else "OK"
+        return {"status": status, "used_pct": pct, "free_gb": free_gb, "total_gb": total_gb}
+    except Exception as exc:
+        return {"status": "Unknown", "error": str(exc)[:80]}
+
+
+def _check_workers_health() -> dict:
+    try:
+        from app.core import scheduler
+        running = getattr(scheduler, "_scheduler_started", False)
+        return {"status": "Running" if running else "Idle", "backend": "APScheduler (in-process)"}
+    except Exception:
+        return {"status": "Unknown", "backend": "APScheduler (in-process)"}
+
+
 def get_system_health(db: Session) -> SystemHealthResponse:
+    import time
+    t0 = time.monotonic()
     db_status = _check_db_health(db)
+    db_latency_ms = round((time.monotonic() - t0) * 1000, 1)
 
     try:
         mem = psutil.virtual_memory().used / (1024 * 1024)
@@ -1692,14 +1735,40 @@ def get_system_health(db: Session) -> SystemHealthResponse:
 
     monolith_health = monolith_client.check_monolith_health()
     monolith_reachable = monolith_health.get("reachable", False)
+    redis_health = _check_redis_health()
+    disk_health = _check_disk_health()
+    workers_health = _check_workers_health()
 
-    overall = "Healthy" if (db_status == "Connected" and monolith_reachable) else "Degraded" if (db_status == "Connected" or monolith_reachable) else "Down"
+    unhealthy = []
+    if db_status != "Connected":
+        unhealthy.append("database")
+    if not monolith_reachable:
+        unhealthy.append("monolith")
+    if disk_health.get("status") == "Critical":
+        unhealthy.append("disk")
+
+    degraded = []
+    if disk_health.get("status") == "Warning":
+        degraded.append("disk")
+    if redis_health.get("status") not in ("Connected", "Not configured"):
+        degraded.append("redis")
+
+    if unhealthy:
+        overall = "Degraded" if len(unhealthy) < 2 else "Down"
+    elif degraded:
+        overall = "Warning"
+    else:
+        overall = "Healthy"
 
     return SystemHealthResponse(
         overall_status=overall,
-        database={"status": db_status, "type": "PostgreSQL", "pool": "Active"},
+        database={"status": db_status, "type": "PostgreSQL", "pool": "Active", "latency_ms": db_latency_ms},
         api_server={"status": "Online", "framework": "FastAPI (Async)", "version": "1.0.0"},
         monolith_service=monolith_health,
+        redis=redis_health,
+        disk=disk_health,
+        workers=workers_health,
+        latency_ms=db_latency_ms,
         integrations=int_list,
         memory_usage_mb=round(mem, 1),
         timestamp=datetime.datetime.utcnow(),

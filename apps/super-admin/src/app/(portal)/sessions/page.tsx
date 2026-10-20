@@ -2,8 +2,39 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { superadminApi, SuperAdminSessionOut } from '@/lib/api';
-import { Monitor, RefreshCw, ShieldOff, Loader2 } from 'lucide-react';
+import { Monitor, RefreshCw, ShieldOff, Loader2, Smartphone, Laptop, Globe } from 'lucide-react';
 import { PageHeader, ErrorState, EmptyState, ConfirmModal } from '@/components/ui';
+
+/** Parse a raw User-Agent string into human-readable browser + OS labels. */
+function parseUserAgent(ua: string | null | undefined): { browser: string; os: string; device: string } {
+  if (!ua) return { browser: 'Unknown', os: 'Unknown', device: 'Desktop' };
+  const s = ua;
+
+  // Device
+  const isMobile = /Mobile|Android|iPhone|iPad/.test(s);
+  const isTablet = /iPad|Tablet/.test(s);
+  const device = isTablet ? 'Tablet' : isMobile ? 'Mobile' : 'Desktop';
+
+  // OS
+  let os = 'Unknown';
+  if (/Windows NT 10/.test(s)) os = 'Windows 10/11';
+  else if (/Windows NT 6\.3/.test(s)) os = 'Windows 8.1';
+  else if (/Windows/.test(s)) os = 'Windows';
+  else if (/Mac OS X/.test(s)) os = 'macOS';
+  else if (/Android/.test(s)) { const m = s.match(/Android ([0-9.]+)/); os = m ? `Android ${m[1]}` : 'Android'; }
+  else if (/iPhone OS|iOS/.test(s)) { const m = s.match(/OS ([0-9_]+)/); os = m ? `iOS ${m[1].replace(/_/g, '.')}` : 'iOS'; }
+  else if (/Linux/.test(s)) os = 'Linux';
+
+  // Browser
+  let browser = 'Unknown';
+  if (/Edg\//.test(s)) { const m = s.match(/Edg\/([0-9.]+)/); browser = `Edge ${m ? m[1].split('.')[0] : ''}`; }
+  else if (/OPR\/|Opera/.test(s)) browser = 'Opera';
+  else if (/Chrome\/([0-9]+)/.test(s)) { const m = s.match(/Chrome\/([0-9]+)/); browser = `Chrome ${m ? m[1] : ''}`; }
+  else if (/Firefox\/([0-9]+)/.test(s)) { const m = s.match(/Firefox\/([0-9]+)/); browser = `Firefox ${m ? m[1] : ''}`; }
+  else if (/Safari\//.test(s) && /Version\//.test(s)) { const m = s.match(/Version\/([0-9.]+)/); browser = `Safari ${m ? m[1].split('.')[0] : ''}`; }
+
+  return { browser, os, device };
+}
 
 export default function SessionsPage() {
   const [sessions, setSessions] = useState<SuperAdminSessionOut[]>([]);
@@ -85,21 +116,40 @@ export default function SessionsPage() {
                   display: 'flex', alignItems: 'center', gap: 14,
                   padding: '14px 16px', borderBottom: '1px solid var(--border)',
                 }}>
-                  <div style={{
-                    width: 36, height: 36, borderRadius: 8, flexShrink: 0,
-                    background: 'var(--info-bg)', border: '1px solid var(--info-border)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Monitor size={16} style={{ color: 'var(--info-text)' }} />
-                  </div>
+                  {(() => {
+                    const ua = parseUserAgent(session.user_agent);
+                    const DeviceIcon = ua.device === 'Mobile' ? Smartphone : ua.device === 'Tablet' ? Smartphone : Laptop;
+                    return (
+                      <div style={{
+                        width: 36, height: 36, borderRadius: 8, flexShrink: 0,
+                        background: 'var(--info-bg)', border: '1px solid var(--info-border)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}>
+                        <DeviceIcon size={16} style={{ color: 'var(--info-text)' }} />
+                      </div>
+                    );
+                  })()}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: 600, color: 'var(--text-1)' }}>{session.user_email}</span>
                       <span className="badge badge-success">ACTIVE</span>
                     </div>
-                    {session.ip_address && (
-                      <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2, fontFamily: 'monospace' }}>{session.ip_address}</div>
-                    )}
+                    {(() => {
+                      const ua = parseUserAgent(session.user_agent);
+                      return (
+                        <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <Globe size={10} style={{ opacity: 0.6 }} />
+                          <span>{ua.browser}</span>
+                          <span style={{ opacity: 0.5 }}>·</span>
+                          <span>{ua.os}</span>
+                          <span style={{ opacity: 0.5 }}>·</span>
+                          <span>{ua.device}</span>
+                          {session.ip_address && (
+                            <><span style={{ opacity: 0.5 }}>·</span><code style={{ fontSize: 11 }}>{session.ip_address}</code></>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>
                       Created {created.toLocaleString()}
                       {minutesAgo !== null && ` · Last active ${minutesAgo < 1 ? 'just now' : minutesAgo < 60 ? `${minutesAgo}m ago` : `${Math.floor(minutesAgo / 60)}h ago`}`}

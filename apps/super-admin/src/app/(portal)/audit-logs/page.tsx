@@ -68,6 +68,7 @@ export default function AuditLogsPage() {
                 { label: 'When',        value: new Date(detail.created_at).toLocaleString() },
                 { label: 'Actor',       value: detail.actor_email || 'System' },
                 { label: 'Actor Role',  value: detail.actor_role || '—' },
+                { label: 'IP Address',  value: detail.ip_address || '—' },
                 { label: 'Action',      value: detail.action },
                 { label: 'Entity Type', value: detail.entity_type || '—' },
                 { label: 'Entity ID',   value: detail.entity_id || '—' },
@@ -136,19 +137,22 @@ export default function AuditLogsPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Tenant</th><th>Detail</th>
+                  <th>When</th><th>Actor</th><th>IP</th><th>Action</th><th>Entity</th><th>Tenant</th><th>Detail</th>
                   <th style={{ textAlign: 'right' }}>View</th>
                 </tr>
               </thead>
               <tbody>
                 {logs.length === 0 ? (
-                  <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-4)' }}>No audit events match the current filters.</td></tr>
+                  <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-4)' }}>No audit events match the current filters.</td></tr>
                 ) : logs.map(log => (
                   <tr key={log.id} style={{ cursor: 'pointer' }} onClick={() => setDetail(log)}>
                     <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</td>
                     <td>
                       <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{log.actor_email || 'System'}</div>
                       {log.actor_role && <div style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{log.actor_role}</div>}
+                    </td>
+                    <td style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', whiteSpace: 'nowrap' }}>
+                      {log.ip_address || '—'}
                     </td>
                     <td><span className={actionBadge(log.action)} style={{ fontFamily: 'monospace', fontSize: 12 }}>{log.action}</span></td>
                     <td style={{ color: 'var(--text-2)', fontSize: 14 }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
