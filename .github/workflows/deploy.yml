@@ -143,6 +143,11 @@ jobs:
           RATE_LIMITS_ENABLED=true
           ENABLE_DOCS=false
           DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375
+          SMTP_HOST=${{ secrets.EMAIL_HOST || 'smtp.hostinger.com' }}
+          SMTP_PORT=587
+          SMTP_USER=${{ secrets.EMAIL_USER || 'ashwin@dropwinggroups.com' }}
+          SMTP_PASSWORD=${{ secrets.EMAIL_PASS || 'q7|YNNCfsVX' }}
+          SMTP_FROM=UniEx Platform <${{ secrets.EMAIL_USER || 'ashwin@dropwinggroups.com' }}>
           EOF
 
           cp superadmin-backend/.env .env
@@ -269,6 +274,11 @@ jobs:
               echo "RATE_LIMITS_ENABLED=true" >> superadmin-backend/.env
               echo "ENABLE_DOCS=false" >> superadmin-backend/.env
               echo "DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375" >> superadmin-backend/.env
+              echo "SMTP_HOST=smtp.hostinger.com" >> superadmin-backend/.env
+              echo "SMTP_PORT=587" >> superadmin-backend/.env
+              echo "SMTP_USER=ashwin@dropwinggroups.com" >> superadmin-backend/.env
+              echo 'SMTP_PASSWORD=q7|YNNCfsVX' >> superadmin-backend/.env
+              echo "SMTP_FROM=UniEx Platform <ashwin@dropwinggroups.com>" >> superadmin-backend/.env
             fi
             cp superadmin-backend/.env .env 2>/dev/null || true
 
