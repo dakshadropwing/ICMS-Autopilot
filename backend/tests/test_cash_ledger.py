@@ -12,7 +12,7 @@ def _shipment(client, headers):
         "receiver_address": "456 Broadway Ave", "receiver_city": "New York",
         "receiver_state": "NY", "receiver_pincode": "10001", "receiver_country": "US",
         "box_count": 1, "actual_weight": 2.0, "is_documents": False,
-        "declared_value": 5000, "courier_name": "TestCarrier",
+        "declared_value": 5000,
     }, headers=headers)
     assert res.status_code == 201, res.text
     return res.json()["id"]

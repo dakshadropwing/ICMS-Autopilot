@@ -767,6 +767,8 @@ def list_plans(db: Session) -> List[Plan]:
 
 
 def create_plan(plan_in: PlanCreate, admin_claims: dict, db: Session) -> Plan:
+    if db.query(Plan).filter(Plan.code == plan_in.code).first():
+        raise HTTPException(status_code=409, detail=f"A plan with code '{plan_in.code}' already exists")
     plan = Plan(**plan_in.dict())
     db.add(plan)
     db.commit()
@@ -779,7 +781,13 @@ def update_plan(plan_id: int, plan_in: PlanUpdate, admin_claims: dict, db: Sessi
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
 
-    for k, v in plan_in.dict(exclude_unset=True).items():
+    changes = plan_in.dict(exclude_unset=True)
+    monthly = changes.get("price_monthly", plan.price_monthly)
+    annual = changes.get("price_annual", plan.price_annual)
+    if ("price_monthly" in changes or "price_annual" in changes) and annual < monthly:
+        raise HTTPException(status_code=422, detail="Annual price cannot be lower than one month's price")
+
+    for k, v in changes.items():
         setattr(plan, k, v)
 
     db.commit()

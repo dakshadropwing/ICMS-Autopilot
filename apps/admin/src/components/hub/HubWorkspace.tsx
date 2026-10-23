@@ -73,6 +73,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import PortalModal from '@/app/(portal)/components/PortalModal';
+import { useCameraScanner } from '@/hooks/useCameraScanner';
 
 const HUB_STAFF_ROLES = ['pickup_executive', 'driver'];
 
@@ -394,47 +395,28 @@ function CameraBagScannerModal({
   onClose: () => void;
 }) {
   const [awbInput, setAwbInput] = useState('');
-  const [cameraNotice, setCameraNotice] = useState('');
-  const [cameraActive, setCameraActive] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const [notice, setNotice] = useState('');
+  const lastScan = useRef<{ code: string; at: number }>({ code: '', at: 0 });
 
-  useEffect(() => {
-    let isMounted = true;
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      navigator.mediaDevices
-        .getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        })
-        .then((s) => {
-          if (!isMounted) {
-            s.getTracks().forEach((t) => t.stop());
-            return;
-          }
-          streamRef.current = s;
-          if (videoRef.current) {
-            videoRef.current.srcObject = s;
-            videoRef.current.play().catch(() => {});
-          }
-          setCameraActive(true);
-        })
-        .catch((err) => {
-          console.warn('Camera stream inaccessible:', err);
-          if (isMounted) {
-            setCameraNotice('Webcam stream not accessible or permission denied. Using optical simulation & manual AWB queue.');
-          }
-        });
+  const handleDetected = (raw: string) => {
+    const q = raw.trim().toUpperCase();
+    const now = Date.now();
+    // The camera sees the same label many times a second; react to it once.
+    if (!q || (lastScan.current.code === q && now - lastScan.current.at < 3000)) return;
+    lastScan.current = { code: q, at: now };
+    const found = handoverQueue.find(
+      (s) => s.awb_number?.toUpperCase() === q || s.booking_number?.toUpperCase() === q,
+    );
+    if (found) {
+      triggerSelect(found);
     } else {
-      setCameraNotice('Camera API not supported in this browser. Use manual AWB input or inbound bag list.');
+      playScanBeep(320, 220, 'sawtooth');
+      setNotice(`Scanned "${q}" — not in this hub's inbound queue.`);
     }
+  };
 
-    return () => {
-      isMounted = false;
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, []);
+  const camera = useCameraScanner(handleDetected, { autoStart: true });
+  const cameraNotice = notice || camera.error || '';
 
   const triggerSelect = (shipment: ShipmentAdminOut) => {
     playScanBeep(1046, 120);
@@ -460,7 +442,7 @@ function CameraBagScannerModal({
       triggerSelect(found);
     } else {
       playScanBeep(320, 220, 'sawtooth');
-      setCameraNotice(`No arriving shipment matching "${q}" found in this hub's inbound queue.`);
+      setNotice(`No arriving shipment matching "${q}" found in this hub's inbound queue.`);
     }
   };
 
@@ -469,17 +451,24 @@ function CameraBagScannerModal({
       <div className="space-y-4">
         {/* Scanner Viewfinder */}
         <div className="relative aspect-video sm:aspect-21/9 bg-slate-950 rounded-2xl overflow-hidden border-2 border-[var(--border-default)] shadow-inner flex items-center justify-center">
-          {cameraActive ? (
-            <video ref={videoRef} playsInline autoPlay muted className="w-full h-full object-cover" />
+          {camera.live ? (
+            <video ref={camera.videoRef} playsInline autoPlay muted className="w-full h-full object-cover" />
           ) : (
             <div className="text-center p-6 space-y-2">
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/20">
                 <ScanBarcode size={26} className="animate-pulse" />
               </div>
-              <p className="text-xs font-bold text-slate-300">Optical Scanner Viewfinder Active</p>
-              <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                {cameraNotice || 'Point camera at parcel AWB bag barcode, or enter/tap from arriving queue below.'}
+              <p className="text-xs font-bold text-slate-300">{camera.starting ? 'Starting camera…' : camera.error ? 'Camera unavailable' : 'Optical Scanner Viewfinder'}</p>
+              <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                {camera.starting
+                  ? 'Allow camera access if your browser asks.'
+                  : camera.error || 'Point the camera at the AWB bag barcode, or enter / tap from the arriving queue below.'}
               </p>
+              {camera.error && !camera.starting && (
+                <button type="button" onClick={camera.start} className="mt-1 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold hover:bg-emerald-500/25 cursor-pointer">
+                  Retry camera
+                </button>
+              )}
             </div>
           )}
 
@@ -503,7 +492,7 @@ function CameraBagScannerModal({
           {/* Telemetry Badge */}
           <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1.5 border border-white/10">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>BARCODE HUD • AUTO-DETECT 1D/2D</span>
+            <span>{camera.live ? (camera.canDetect ? 'LIVE • AUTO-DETECT ON' : 'LIVE PREVIEW • TYPE OR SCAN AWB BELOW') : 'CAMERA OFF'}</span>
           </div>
 
           <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-mono text-slate-300 border border-white/10">
@@ -529,10 +518,10 @@ function CameraBagScannerModal({
           </button>
         </form>
 
-        {cameraNotice && (
+        {(notice || (camera.live && !camera.canDetect)) && (
           <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
             <AlertCircle size={14} className="text-amber-500 shrink-0" />
-            <span>{cameraNotice}</span>
+            <span>{notice || 'This browser cannot read barcodes from the camera. Use a handheld scanner or type the AWB above.'}</span>
           </div>
         )}
 

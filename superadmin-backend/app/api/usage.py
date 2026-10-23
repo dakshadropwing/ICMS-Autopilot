@@ -8,6 +8,7 @@ to see per-tenant consumption vs. plan limits.
 import datetime
 import hmac
 import logging
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -20,6 +21,7 @@ from app.core.deps import get_db
 from app.core.rbac import require_permission
 from app.models.usage import TenantUsage
 from app.models.tenant import Tenant, Plan
+from app.services import monolith_client
 
 _log = logging.getLogger(__name__)
 
@@ -176,22 +178,25 @@ def list_tenant_usage(
     if not month_key:
         month_key = datetime.datetime.utcnow().strftime("%Y-%m")
 
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month_key):
+        raise HTTPException(status_code=422, detail="month_key must be YYYY-MM")
+
     tenants = db.query(Tenant).filter(Tenant.is_active == True).all()
+    if not tenants:
+        return []
+
+    # Usage is read from the monolith's own shipment / user tables. The push counters in
+    # TenantUsage depend on the monolith reporting every booking, which it does not, so
+    # they stay at zero. A failure here surfaces as a clear error rather than fake zeros.
+    live = monolith_client.get_monthly_usage(month_key, [t.id for t in tenants]) or {}
+
     result = []
     for tenant in tenants:
         plan = db.query(Plan).filter(Plan.id == tenant.plan_id).first() if tenant.plan_id else None
+        counts = live.get(str(tenant.id), {})
 
         def _used(metric: str) -> int:
-            row = (
-                db.query(TenantUsage)
-                .filter(
-                    TenantUsage.tenant_id == tenant.id,
-                    TenantUsage.month_key == month_key,
-                    TenantUsage.metric == metric,
-                )
-                .first()
-            )
-            return row.count if row else 0
+            return int(counts.get(metric, 0) or 0)
 
         result.append({
             "tenant_id": tenant.id,

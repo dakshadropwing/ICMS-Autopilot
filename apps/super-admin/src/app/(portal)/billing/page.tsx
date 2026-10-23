@@ -8,6 +8,7 @@ import {
   Loader2, FileText, Plus, X, Download, Send, Printer
 } from 'lucide-react';
 import { PageHeader, ErrorState, SkeletonTable, InlineErrorPanel } from '@/components/ui';
+import BillingDetailsForm from './BillingDetailsForm';
 
 const MISSING_FIELD_LABEL: Record<string, string> = {
   'seller.legal_name': 'Seller legal name (Billing Seller Profile)',
@@ -52,6 +53,7 @@ export default function BillingPage() {
   const [invoiceSuccess, setInvoiceSuccess] = useState('');
   const [invoiceError, setInvoiceError] = useState<{ message: string; missing: string[] } | null>(null);
   const [issuedInvoice, setIssuedInvoice] = useState<{ id: number; invoice_number: string } | null>(null);
+  const [detailsReady, setDetailsReady] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -301,6 +303,13 @@ export default function BillingPage() {
                 The invoice number and issue date are assigned by the server when the invoice is issued.
               </p>
 
+              <BillingDetailsForm
+                key={selectedTenantForInvoice?.tenant_id ?? 'none'}
+                tenantId={selectedTenantForInvoice?.tenant_id ?? null}
+                onReadyChange={setDetailsReady}
+                onSaved={() => setInvoiceError(null)}
+              />
+
               {/* Line Items Breakdown */}
               <div className="panel p-4 space-y-3" style={{ background: 'var(--surface-subtle)' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -374,6 +383,9 @@ export default function BillingPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <InlineErrorPanel message={invoiceError.message} onDismiss={() => setInvoiceError(null)} />
                   {invoiceError.missing.length > 0 && (
+                    <p style={{ fontSize: 12, color: 'var(--text-2)', margin: 0 }}>Fill these in under <strong>Billing details</strong> above, save, then issue the invoice again.</p>
+                  )}
+                  {invoiceError.missing.length > 0 && (
                     <ul style={{ fontSize: 12, color: 'var(--error-text)', margin: 0, paddingLeft: 18 }}>
                       {invoiceError.missing.map(field => (
                         <li key={field}>{MISSING_FIELD_LABEL[field] ?? field}</li>
@@ -407,7 +419,8 @@ export default function BillingPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={generatingInvoice}
+                  disabled={generatingInvoice || !detailsReady}
+                  title={detailsReady ? undefined : 'Complete and save the billing details above first'}
                   className="btn btn-primary flex-1 justify-center"
                 >
                   {generatingInvoice ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}

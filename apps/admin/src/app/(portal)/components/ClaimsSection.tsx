@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import PortalModal from './PortalModal';
 import {
   claimsApi,
   type ClaimItem,
@@ -166,7 +167,7 @@ export default function ClaimsSection() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-main)] flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
             <ShieldAlert className="w-6 h-6 text-rose-500" />
             Claims & Transit Disputes
           </h1>
@@ -177,7 +178,7 @@ export default function ClaimsSection() {
         <button
           onClick={fetchClaims}
           disabled={loading}
-          className="inline-flex items-center px-3 py-2 text-sm font-medium rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] text-[var(--text-main)] hover:bg-[var(--hover-bg)] transition-colors shadow-sm self-start sm:self-auto"
+          className="inline-flex items-center px-3 py-2 text-sm font-medium rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors shadow-sm self-start sm:self-auto"
         >
           <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -186,12 +187,12 @@ export default function ClaimsSection() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] shadow-sm">
+        <div className="p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-sm">
           <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold uppercase tracking-wider">Total Claims</span>
             <FileText className="w-4 h-4 text-blue-500" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-[var(--text-main)]">
+          <div className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
             {data?.total_claims ?? 0}
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-1">Recorded incidents across all shipments</p>
@@ -232,9 +233,9 @@ export default function ClaimsSection() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between p-4 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] shadow-sm">
+      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-sm">
         {/* Status Tabs */}
-        <div className="flex flex-wrap gap-1 p-1 bg-[var(--surface-bg)] rounded-lg border border-[var(--card-border)]">
+        <div className="flex flex-wrap gap-1 p-1 bg-[var(--bg-surface)] rounded-lg border border-[var(--border-default)]">
           {[
             { id: 'ALL', label: 'All' },
             { id: 'SUBMITTED', label: 'Pending' },
@@ -249,7 +250,7 @@ export default function ClaimsSection() {
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
                 selectedStatusTab === tab.id
                   ? 'bg-[var(--brand-primary)] text-white shadow-sm'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--hover-bg)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               {tab.label}
@@ -266,14 +267,14 @@ export default function ClaimsSection() {
               placeholder="Search Claim #, Booking #, Consignee..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:w-64 pl-9 pr-3 py-1.5 text-xs rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+              className="w-full sm:w-64 pl-9 pr-3 py-1.5 text-xs rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
             />
           </div>
 
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+            className="px-3 py-1.5 text-xs rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
           >
             {CLAIM_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
@@ -285,7 +286,7 @@ export default function ClaimsSection() {
       </div>
 
       {/* Main Table */}
-      <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] shadow-sm overflow-hidden">
+      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-[var(--text-muted)]">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--brand-primary)]" />
@@ -305,13 +306,13 @@ export default function ClaimsSection() {
         ) : !data?.claims || data.claims.length === 0 ? (
           <div className="p-12 text-center text-[var(--text-muted)]">
             <CheckCircle2 className="w-10 h-10 text-emerald-500/40 mx-auto mb-3" />
-            <p className="text-base font-medium text-[var(--text-main)]">No claims matching current filters</p>
+            <p className="text-base font-medium text-[var(--text-primary)]">No claims matching current filters</p>
             <p className="text-xs mt-1 text-[var(--text-muted)]">All shipments are currently in good standing.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[var(--surface-bg)] border-b border-[var(--card-border)] text-[var(--text-muted)] text-[11px] uppercase tracking-wider font-semibold">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-muted)] text-[11px] uppercase tracking-wider font-semibold">
                 <tr>
                   <th className="py-3 px-4">Claim # & Date</th>
                   <th className="py-3 px-4">Shipment Booking</th>
@@ -322,11 +323,11 @@ export default function ClaimsSection() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--card-border)] text-xs">
+              <tbody className="divide-y divide-[var(--border-default)] text-xs">
                 {data.claims.map((claim) => (
-                  <tr key={claim.id} className="hover:bg-[var(--hover-bg)] transition-colors">
+                  <tr key={claim.id} className="hover:bg-[var(--bg-hover)] transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-[var(--text-main)] font-mono">{claim.claim_number}</div>
+                      <div className="font-semibold text-[var(--text-primary)] font-mono">{claim.claim_number}</div>
                       <div className="text-[11px] text-[var(--text-muted)]">
                         {new Date(claim.created_at).toLocaleDateString('en-IN', {
                           day: '2-digit',
@@ -343,7 +344,7 @@ export default function ClaimsSection() {
                     </td>
 
                     <td className="py-3 px-4">
-                      <div className="text-[var(--text-main)] font-medium">{claim.customer_name || 'Customer'}</div>
+                      <div className="text-[var(--text-primary)] font-medium">{claim.customer_name || 'Customer'}</div>
                       <div className="text-[11px] text-[var(--text-muted)] font-mono">
                         {claim.customer_phone || claim.customer_email || '—'}
                       </div>
@@ -352,7 +353,7 @@ export default function ClaimsSection() {
                     <td className="py-3 px-4">{getTypeChip(claim.claim_type)}</td>
 
                     <td className="py-3 px-4">
-                      <div className="text-[var(--text-main)] font-semibold font-mono">
+                      <div className="text-[var(--text-primary)] font-semibold font-mono">
                         ₹{claim.amount_claimed.toFixed(2)}
                       </div>
                       {claim.amount_approved !== null && claim.amount_approved !== undefined ? (
@@ -369,7 +370,7 @@ export default function ClaimsSection() {
                     <td className="py-3 px-4 text-right">
                       <button
                         onClick={() => handleOpenAdjudication(claim)}
-                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--surface-bg)] hover:bg-[var(--brand-primary)] hover:text-white border border-[var(--card-border)] transition-all shadow-sm"
+                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] hover:bg-[var(--brand-primary)] hover:text-white border border-[var(--border-default)] transition-all shadow-sm"
                       >
                         Review
                         <ChevronRight className="w-3.5 h-3.5 ml-1" />
@@ -385,22 +386,22 @@ export default function ClaimsSection() {
 
       {/* Adjudication & Detail Modal */}
       {activeClaim && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] shadow-2xl p-6 text-[var(--text-main)]">
+        <PortalModal onClose={() => setActiveClaim(null)} ariaLabel="Claim investigation and adjudication">
+          <div role="dialog" aria-modal="true" className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl p-6 text-[var(--text-primary)]">
             {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-[var(--card-border)] pb-4">
+            <div className="flex items-start justify-between border-b border-[var(--border-default)] pb-4">
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-bold">Claim Investigation & Adjudication</h2>
                   {getStatusBadge(activeClaim.status)}
                 </div>
-                <p className="text-xs text-[var(--text-muted)] mt-1 font-mono">
+                <p className="text-xs text-[var(--text-secondary)] mt-1 font-mono">
                   Claim: {activeClaim.claim_number} • Booking: {activeClaim.booking_number}
                 </p>
               </div>
               <button
                 onClick={() => setActiveClaim(null)}
-                className="p-1 rounded-lg hover:bg-[var(--hover-bg)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                className="p-1 rounded-lg hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <XCircle className="w-5 h-5" />
               </button>
@@ -424,18 +425,18 @@ export default function ClaimsSection() {
             {/* Modal Body */}
             <div className="mt-4 space-y-4">
               {/* Claim Summary Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[var(--surface-bg)] border border-[var(--card-border)] text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs">
                 <div>
-                  <span className="text-[var(--text-muted)] block">Customer</span>
+                  <span className="text-[var(--text-secondary)] block">Customer</span>
                   <span className="font-semibold mt-0.5 block">{activeClaim.customer_name || 'Customer'}</span>
-                  <span className="text-[11px] text-[var(--text-muted)] font-mono">{activeClaim.customer_phone || activeClaim.customer_email}</span>
+                  <span className="text-[11px] text-[var(--text-secondary)] font-mono">{activeClaim.customer_phone || activeClaim.customer_email}</span>
                 </div>
                 <div>
-                  <span className="text-[var(--text-muted)] block">Claim Type</span>
+                  <span className="text-[var(--text-secondary)] block">Claim Type</span>
                   <span className="mt-1 block">{getTypeChip(activeClaim.claim_type)}</span>
                 </div>
                 <div>
-                  <span className="text-[var(--text-muted)] block">Amount Claimed</span>
+                  <span className="text-[var(--text-secondary)] block">Amount Claimed</span>
                   <span className="font-semibold text-rose-500 font-mono text-sm block mt-0.5">
                     ₹{activeClaim.amount_claimed.toFixed(2)}
                   </span>
@@ -444,10 +445,10 @@ export default function ClaimsSection() {
 
               {/* Description */}
               <div>
-                <label className="text-xs font-semibold text-[var(--text-muted)] block mb-1">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                   Incident Description (Customer Statement)
                 </label>
-                <div className="p-3 rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-xs text-[var(--text-main)] whitespace-pre-wrap leading-relaxed">
+                <div className="p-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
                   {activeClaim.description}
                 </div>
               </div>
@@ -455,7 +456,7 @@ export default function ClaimsSection() {
               {/* Photo Evidence */}
               {activeClaim.evidence_urls && activeClaim.evidence_urls.length > 0 && (
                 <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)] block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     Photo & Document Evidence ({activeClaim.evidence_urls.length})
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -465,7 +466,7 @@ export default function ClaimsSection() {
                         href={url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] hover:bg-[var(--hover-bg)] text-xs text-[var(--brand-primary)] font-medium transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-xs text-[var(--brand-primary)] font-medium transition-colors"
                       >
                         <ImageIcon className="w-3.5 h-3.5" />
                         Evidence #{i + 1}
@@ -488,7 +489,7 @@ export default function ClaimsSection() {
               )}
 
               {/* Adjudication Form */}
-              <form onSubmit={handleAdjudicateSubmit} className="mt-4 pt-4 border-t border-[var(--card-border)] space-y-4">
+              <form onSubmit={handleAdjudicateSubmit} className="mt-4 pt-4 border-t border-[var(--border-default)] space-y-4">
                 <h3 className="text-sm font-bold flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 text-[var(--brand-primary)]" />
                   Staff Adjudication Decision
@@ -497,13 +498,13 @@ export default function ClaimsSection() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Status Selection */}
                   <div>
-                    <label className="text-xs font-medium text-[var(--text-muted)] block mb-1">
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                       Decision Status *
                     </label>
                     <select
                       value={adjStatus}
                       onChange={(e) => setAdjStatus(e.target.value as any)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                     >
                       <option value="APPROVED">Approve Claim</option>
                       <option value="UNDER_REVIEW">Hold Under Review (Request 3PL investigation)</option>
@@ -514,7 +515,7 @@ export default function ClaimsSection() {
 
                   {/* Approved Amount */}
                   <div>
-                    <label className="text-xs font-medium text-[var(--text-muted)] block mb-1">
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                       Approved Payout Amount (₹)
                     </label>
                     <input
@@ -524,20 +525,20 @@ export default function ClaimsSection() {
                       value={adjAmount}
                       onChange={(e) => setAdjAmount(e.target.value)}
                       placeholder={String(activeClaim.amount_claimed)}
-                      className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] disabled:opacity-50"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] disabled:opacity-50"
                     />
                   </div>
 
                   {/* Settlement Channel */}
                   <div>
-                    <label className="text-xs font-medium text-[var(--text-muted)] block mb-1">
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                       Settlement Channel
                     </label>
                     <select
                       disabled={adjStatus === 'REJECTED' || adjStatus === 'UNDER_REVIEW'}
                       value={adjSettlementType}
                       onChange={(e) => setAdjSettlementType(e.target.value as any)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] disabled:opacity-50"
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] disabled:opacity-50"
                     >
                       <option value="WALLET_REFUND">UniEx Customer Wallet (Instant Credit)</option>
                       <option value="DIRECT_BANK">Direct Bank Transfer / NEFT</option>
@@ -547,7 +548,7 @@ export default function ClaimsSection() {
 
                   {/* Insurer / 3PL Reference */}
                   <div>
-                    <label className="text-xs font-medium text-[var(--text-muted)] block mb-1">
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                       Insurer / Carrier Ticket ID
                     </label>
                     <input
@@ -555,14 +556,14 @@ export default function ClaimsSection() {
                       value={adjInsurerRef}
                       onChange={(e) => setAdjInsurerRef(e.target.value)}
                       placeholder="e.g. DHL-CLM-9921 / ICICI-LOMB-821"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                     />
                   </div>
                 </div>
 
                 {/* Resolution Notes */}
                 <div>
-                  <label className="text-xs font-medium text-[var(--text-muted)] block mb-1">
+                  <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                     Resolution Remarks & Notice to Customer
                   </label>
                   <textarea
@@ -570,7 +571,7 @@ export default function ClaimsSection() {
                     value={adjNotes}
                     onChange={(e) => setAdjNotes(e.target.value)}
                     placeholder="Provide details of findings, deductions, or explanation of rejection..."
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--card-border)] bg-[var(--surface-bg)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] resize-none"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] resize-none"
                   />
                 </div>
 
@@ -586,7 +587,7 @@ export default function ClaimsSection() {
                   <button
                     type="button"
                     onClick={() => setActiveClaim(null)}
-                    className="px-4 py-2 text-xs font-medium rounded-lg border border-[var(--card-border)] hover:bg-[var(--hover-bg)]"
+                    className="px-4 py-2 text-xs font-medium rounded-lg border border-[var(--border-default)] hover:bg-[var(--bg-hover)]"
                   >
                     Cancel
                   </button>
@@ -608,7 +609,7 @@ export default function ClaimsSection() {
               </form>
             </div>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

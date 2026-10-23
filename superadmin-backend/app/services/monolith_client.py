@@ -200,6 +200,16 @@ def get_tenant_stats_batch(tenant_ids: List[int]) -> Dict[str, dict]:
     )
 
 
+def get_monthly_usage(month_key: str, tenant_ids: List[int]) -> Dict[str, dict]:
+    """Shipments / customers / staff seats per tenant for one ``YYYY-MM`` month, from the
+    monolith's own data (one batched call)."""
+    ids_param = ",".join(str(i) for i in tenant_ids)
+    return _request(
+        "GET", "/internal/usage/monthly",
+        "fetching monthly usage", params={"month": month_key, "tenant_ids": ids_param},
+    )
+
+
 # ─── Maintenance mode ────────────────────────────────────────────────────────
 
 def get_maintenance_mode() -> dict:

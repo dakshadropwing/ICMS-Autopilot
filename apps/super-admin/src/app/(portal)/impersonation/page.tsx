@@ -1,4 +1,5 @@
 'use client';
+import { markImpersonationStarted } from '@/lib/impersonation';
 
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
@@ -77,9 +78,7 @@ export default function ImpersonationPage() {
     setImpersonating(true);
     try {
       const res = await superadminApi.impersonateTenant(targetTenant.id);
-      localStorage.setItem('icms_impersonating_tenant', targetTenant.company_name);
-      localStorage.setItem('icms_impersonating_tenant_id', String(res.tenant_id));
-      localStorage.setItem('icms_impersonating_audit_ref', res.audit_ref || '');
+      markImpersonationStarted(targetTenant.company_name, res.tenant_id, res.audit_ref);
       const adminBase = process.env.NEXT_PUBLIC_ADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
       window.location.href = `${adminBase}#imp=${res.exchange_code}`;
     } catch (err: unknown) {

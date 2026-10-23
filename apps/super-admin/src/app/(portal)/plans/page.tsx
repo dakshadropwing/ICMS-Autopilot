@@ -5,25 +5,89 @@ import { Layers, Plus, Edit2, Check, X, Loader2, Trash2 } from 'lucide-react';
 import { superadminApi, SaaSPlan } from '@/lib/api';
 import { PageHeader, EmptyState, SkeletonCard, ConfirmModal } from '@/components/ui';
 
-function parsePlanFeatures(features?: string | null): string[] | null {
-  if (!features) return null;
+/** Minimums every plan must meet (the server enforces the same). */
+const MIN_PRICE = 1;
+const MIN_USERS = 1;
+const MIN_SHIPMENTS = 1;
+const MIN_CUSTOMERS = 1;
+
+/** The features a plan can include, grouped so they are easy to scan and tick. */
+const FEATURE_GROUPS: { title: string; items: { key: string; label: string; hint: string }[] }[] = [
+  {
+    title: 'Operations',
+    items: [
+      { key: 'shipment_booking', label: 'Shipment booking', hint: 'Create and manage bookings' },
+      { key: 'tracking', label: 'Live tracking', hint: 'Tracking and status updates' },
+      { key: 'multi_carrier', label: 'Multi-carrier rates', hint: 'Compare and book across carriers' },
+      { key: 'customer_portal', label: 'Customer portal', hint: 'Self-service portal for shippers' },
+    ],
+  },
+  {
+    title: 'Sales & finance',
+    items: [
+      { key: 'crm', label: 'CRM', hint: 'Leads, pipeline and quotations' },
+      { key: 'invoicing', label: 'Invoicing', hint: 'Proforma and tax invoices' },
+      { key: 'basic_reports', label: 'Reports & analytics', hint: 'Operational and financial reports' },
+    ],
+  },
+  {
+    title: 'Messaging',
+    items: [
+      { key: 'whatsapp_alerts', label: 'WhatsApp alerts', hint: 'Shipment updates over WhatsApp' },
+    ],
+  },
+  {
+    title: 'Branding & integration',
+    items: [
+      { key: 'white_label', label: 'White label', hint: 'Tenant branding on all screens' },
+      { key: 'custom_domain', label: 'Custom domain', hint: 'Serve the app on the tenant\u2019s own domain' },
+      { key: 'api_access', label: 'API access', hint: 'API keys and webhooks' },
+      { key: 'sso', label: 'Single sign-on', hint: 'SSO for the tenant\u2019s staff' },
+    ],
+  },
+  {
+    title: 'Support',
+    items: [
+      { key: 'priority_support', label: 'Priority support', hint: 'Faster response from the platform team' },
+    ],
+  },
+];
+const KNOWN_FEATURES = new Map(FEATURE_GROUPS.flatMap(g => g.items.map(i => [i.key, i] as const)));
+
+const prettyKey = (key: string) => key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const featureLabel = (key: string) => KNOWN_FEATURES.get(key)?.label ?? prettyKey(key);
+
+/** Plans store features either as {"key": true} or (older ones) as a list of keys. */
+function featuresToMap(features?: string | null): Record<string, boolean> {
+  if (!features) return {};
   try {
     const parsed = JSON.parse(features);
     if (Array.isArray(parsed)) {
-      const list = parsed.filter((f): f is string => typeof f === 'string' && f.trim().length > 0);
-      return list.length > 0 ? list : null;
+      return Object.fromEntries(parsed.filter((f): f is string => typeof f === 'string' && f.trim().length > 0).map(f => [f, true]));
     }
     if (parsed && typeof parsed === 'object') {
-      const list = Object.entries(parsed)
-        .filter(([, v]) => !!v)
-        .map(([k]) => k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
-      return list.length > 0 ? list : null;
+      return Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, !!v]));
     }
-    return null;
-  } catch {
-    return null;
-  }
+  } catch { /* fall through */ }
+  return {};
 }
+
+function parsePlanFeatures(features?: string | null): string[] | null {
+  const enabled = Object.entries(featuresToMap(features)).filter(([, on]) => on).map(([k]) => featureLabel(k));
+  return enabled.length > 0 ? enabled : null;
+}
+
+type PlanForm = {
+  name: string; code: string; price_monthly: string; price_annual: string;
+  max_users: string; max_shipments_per_month: string; max_customers: string;
+  features: Record<string, boolean>; is_active: boolean;
+};
+
+const blankForm = (): PlanForm => ({
+  name: '', code: '', price_monthly: '1999', price_annual: '19999',
+  max_users: '5', max_shipments_per_month: '250', max_customers: '500',
+  features: { crm: true, operations: true, tracking: true }, is_active: true,
+});
 
 export default function PlansPage() {
   const [plans, setPlans] = useState<SaaSPlan[]>([]);
@@ -31,12 +95,7 @@ export default function PlansPage() {
   const [editingPlan, setEditingPlan] = useState<SaaSPlan | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [featuresError, setFeaturesError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: '', code: '', price_monthly: 0, price_annual: 0,
-    max_users: 10, max_shipments_per_month: 500, max_customers: 1000,
-    features: '{}', is_active: true,
-  });
+  const [form, setForm] = useState<PlanForm>(blankForm);
 
   const loadPlans = () => {
     setLoading(true);
@@ -89,56 +148,39 @@ export default function PlansPage() {
   const handleEditPlan = (p: SaaSPlan) => {
     setEditingPlan(p);
     setShowCreateModal(false);
-    setFeaturesError(null);
     setFieldErrors({});
     setFormError(null);
-    setForm({ name: p.name, code: p.code, price_monthly: p.price_monthly, price_annual: p.price_annual, max_users: p.max_users, max_shipments_per_month: p.max_shipments_per_month, max_customers: p.max_customers, features: p.features || '{}', is_active: p.is_active });
+    setForm({
+      name: p.name, code: p.code,
+      price_monthly: String(p.price_monthly), price_annual: String(p.price_annual),
+      max_users: String(p.max_users), max_shipments_per_month: String(p.max_shipments_per_month), max_customers: String(p.max_customers),
+      features: featuresToMap(p.features), is_active: p.is_active,
+    });
   };
 
   const validatePlanForm = () => {
     const errs: Record<string, string> = {};
     const name = form.name.trim();
-    if (!name) {
-      errs.name = 'Plan name is required';
-    } else if (name.length < 2) {
-      errs.name = 'Plan name must be at least 2 characters';
-    }
+    if (!name) errs.name = 'Plan name is required';
+    else if (name.length < 2) errs.name = 'Plan name must be at least 2 characters';
 
     const code = form.code.trim();
-    if (!code) {
-      errs.code = 'Plan code is required';
-    } else if (!/^[a-z0-9_]{2,30}$/.test(code)) {
-      errs.code = 'Plan code must be 2–30 lowercase alphanumeric characters or underscores';
-    }
+    if (!code) errs.code = 'Plan code is required';
+    else if (!/^[a-z0-9][a-z0-9_-]{1,29}$/.test(code)) errs.code = 'Plan code must be 2–30 characters: lowercase letters, digits, hyphens or underscores';
 
-    if (isNaN(form.price_monthly) || form.price_monthly < 0) {
-      errs.price_monthly = 'Monthly price must be 0 or greater';
-    }
+    const monthly = Number(form.price_monthly);
+    const annual = Number(form.price_annual);
+    if (form.price_monthly.trim() === '' || Number.isNaN(monthly) || monthly < MIN_PRICE) errs.price_monthly = `Monthly price must be at least ₹${MIN_PRICE}`;
+    if (form.price_annual.trim() === '' || Number.isNaN(annual) || annual < MIN_PRICE) errs.price_annual = `Annual price must be at least ₹${MIN_PRICE}`;
+    else if (!errs.price_monthly && annual < monthly) errs.price_annual = 'Annual price cannot be lower than one month\u2019s price';
 
-    if (isNaN(form.price_annual) || form.price_annual < 0) {
-      errs.price_annual = 'Annual price must be 0 or greater';
-    }
-
-    if (isNaN(form.max_users) || form.max_users < 1) {
-      errs.max_users = 'Max users must be at least 1';
-    }
-
-    if (isNaN(form.max_shipments_per_month) || form.max_shipments_per_month < 1) {
-      errs.max_shipments_per_month = 'Shipments per month must be at least 1';
-    }
-
-    if (isNaN(form.max_customers) || form.max_customers < 1) {
-      errs.max_customers = 'Max customers must be at least 1';
-    }
-
-    try {
-      const parsed = JSON.parse(form.features || '{}');
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        errs.features = 'Features must be a JSON object, e.g. {"crm": true}';
-      }
-    } catch {
-      errs.features = 'Invalid JSON syntax';
-    }
+    const whole = (v: string, min: number, label: string, key: string) => {
+      const n = Number(v);
+      if (v.trim() === '' || !Number.isInteger(n) || n < min) errs[key] = `${label} must be a whole number, at least ${min}`;
+    };
+    whole(form.max_users, MIN_USERS, 'Max users', 'max_users');
+    whole(form.max_shipments_per_month, MIN_SHIPMENTS, 'Shipments per month', 'max_shipments_per_month');
+    whole(form.max_customers, MIN_CUSTOMERS, 'Max customers', 'max_customers');
 
     return errs;
   };
@@ -147,28 +189,27 @@ export default function PlansPage() {
     e.preventDefault();
     const errs = validatePlanForm();
     setFieldErrors(errs);
-    if (errs.features) {
-      setFeaturesError(errs.features);
-    } else {
-      setFeaturesError(null);
-    }
     if (Object.keys(errs).length > 0) return;
 
     setFormError(null);
     setSubmitting(true);
     try {
+      const payload = {
+        name: form.name.trim(),
+        code: form.code.trim(),
+        price_monthly: Number(form.price_monthly),
+        price_annual: Number(form.price_annual),
+        max_users: Number(form.max_users),
+        max_shipments_per_month: Number(form.max_shipments_per_month),
+        max_customers: Number(form.max_customers),
+        // Only the ticked features are stored, as {"key": true}.
+        features: JSON.stringify(Object.fromEntries(Object.entries(form.features).filter(([, on]) => on))),
+        is_active: form.is_active,
+      };
       if (editingPlan) {
-        await superadminApi.updatePlan(editingPlan.id, {
-          ...form,
-          name: form.name.trim(),
-          code: form.code.trim(),
-        });
+        await superadminApi.updatePlan(editingPlan.id, payload);
       } else {
-        await superadminApi.createPlan({
-          ...form,
-          name: form.name.trim(),
-          code: form.code.trim(),
-        });
+        await superadminApi.createPlan(payload);
       }
       setEditingPlan(null);
       setShowCreateModal(false);
@@ -179,7 +220,7 @@ export default function PlansPage() {
   };
 
   const inp = 'input';
-  const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5';
+  const lbl = 'block text-xs font-semibold uppercase tracking-wider text-[var(--text-3)] mb-1.5';
 
   return (
     <div className="space-y-5">
@@ -190,8 +231,9 @@ export default function PlansPage() {
           <button
             onClick={() => {
               setEditingPlan(null);
-              setFeaturesError(null);
-              setForm({ name: '', code: '', price_monthly: 1999, price_annual: 19999, max_users: 5, max_shipments_per_month: 250, max_customers: 500, features: '{"crm": true, "operations": true, "tracking": true}', is_active: true });
+              setFieldErrors({});
+              setFormError(null);
+              setForm(blankForm());
               setShowCreateModal(true);
             }}
             className="btn btn-primary"
@@ -344,7 +386,7 @@ export default function PlansPage() {
               <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
                 {editingPlan ? `Edit Plan: ${editingPlan.name}` : 'Create New Plan'}
               </h2>
-              <button onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); setFieldErrors({}); setFormError(null); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFieldErrors({}); setFormError(null); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
 
             {formError && (
@@ -356,108 +398,101 @@ export default function PlansPage() {
             <form onSubmit={handleSavePlan} className="space-y-4">
               <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Plan Name *</label>
+                  <label className={lbl} style={{ color: 'var(--text-2)' }} htmlFor="plan-name">Plan Name *</label>
                   <input
-                    className={inp}
-                    type="text"
-                    required
+                    id="plan-name" className={inp} type="text" required minLength={2} maxLength={60}
                     value={form.name}
                     onChange={e => { setForm(p => ({ ...p, name: e.target.value })); setFieldErrors(p => ({ ...p, name: '' })); }}
-                    style={{ borderColor: fieldErrors.name ? 'var(--error-border, #ef4444)' : undefined }}
+                    style={{ borderColor: fieldErrors.name ? 'var(--error-text)' : undefined }}
                   />
                   {fieldErrors.name && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>}
                 </div>
                 <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Plan Code *</label>
+                  <label className={lbl} style={{ color: 'var(--text-2)' }} htmlFor="plan-code">Plan Code *</label>
                   <input
-                    className={inp}
-                    type="text"
-                    required
-                    disabled={!!editingPlan}
+                    id="plan-code" className={inp} type="text" required disabled={!!editingPlan} maxLength={30}
                     value={form.code}
-                    onChange={e => { setForm(p => ({ ...p, code: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })); setFieldErrors(p => ({ ...p, code: '' })); }}
-                    style={{ fontFamily: 'monospace', opacity: editingPlan ? 0.6 : 1, borderColor: fieldErrors.code ? 'var(--error-border, #ef4444)' : undefined }}
+                    onChange={e => { setForm(p => ({ ...p, code: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '') })); setFieldErrors(p => ({ ...p, code: '' })); }}
+                    style={{ fontFamily: 'monospace', opacity: editingPlan ? 0.6 : 1, borderColor: fieldErrors.code ? 'var(--error-text)' : undefined }}
                   />
-                  {fieldErrors.code && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>}
+                  {fieldErrors.code
+                    ? <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>
+                    : <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>{editingPlan ? 'Cannot be changed' : '2–30 characters; letters, digits, - and _'}</div>}
                 </div>
-                <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Price Monthly (₹) *</label>
-                  <input
-                    className={inp}
-                    type="number"
-                    required
-                    min={0}
-                    value={form.price_monthly}
-                    onChange={e => { setForm(p => ({ ...p, price_monthly: parseFloat(e.target.value) || 0 })); setFieldErrors(p => ({ ...p, price_monthly: '' })); }}
-                    style={{ borderColor: fieldErrors.price_monthly ? 'var(--error-border, #ef4444)' : undefined }}
-                  />
-                  {fieldErrors.price_monthly && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.price_monthly}</div>}
-                </div>
-                <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Price Annual (₹) *</label>
-                  <input
-                    className={inp}
-                    type="number"
-                    required
-                    min={0}
-                    value={form.price_annual}
-                    onChange={e => { setForm(p => ({ ...p, price_annual: parseFloat(e.target.value) || 0 })); setFieldErrors(p => ({ ...p, price_annual: '' })); }}
-                    style={{ borderColor: fieldErrors.price_annual ? 'var(--error-border, #ef4444)' : undefined }}
-                  />
-                  {fieldErrors.price_annual && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.price_annual}</div>}
-                </div>
-                <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Max Users</label>
-                  <input
-                    className={inp}
-                    type="number"
-                    required
-                    min={1}
-                    value={form.max_users}
-                    onChange={e => { setForm(p => ({ ...p, max_users: parseInt(e.target.value) || 1 })); setFieldErrors(p => ({ ...p, max_users: '' })); }}
-                    style={{ borderColor: fieldErrors.max_users ? 'var(--error-border, #ef4444)' : undefined }}
-                  />
-                  {fieldErrors.max_users && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_users}</div>}
-                </div>
-                <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Shipments/Month</label>
-                  <input
-                    className={inp}
-                    type="number"
-                    required
-                    min={1}
-                    value={form.max_shipments_per_month}
-                    onChange={e => { setForm(p => ({ ...p, max_shipments_per_month: parseInt(e.target.value) || 1 })); setFieldErrors(p => ({ ...p, max_shipments_per_month: '' })); }}
-                    style={{ borderColor: fieldErrors.max_shipments_per_month ? 'var(--error-border, #ef4444)' : undefined }}
-                  />
-                  {fieldErrors.max_shipments_per_month && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_shipments_per_month}</div>}
-                </div>
-                <div>
-                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Max Customers</label>
-                  <input
-                    className={inp}
-                    type="number"
-                    required
-                    min={1}
-                    value={form.max_customers}
-                    onChange={e => { setForm(p => ({ ...p, max_customers: parseInt(e.target.value) || 1 })); setFieldErrors(p => ({ ...p, max_customers: '' })); }}
-                    style={{ borderColor: fieldErrors.max_customers ? 'var(--error-border, #ef4444)' : undefined }}
-                  />
-                  {fieldErrors.max_customers && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.max_customers}</div>}
-                </div>
+
+                {([
+                  { key: 'price_monthly', label: 'Price Monthly (₹) *', min: MIN_PRICE, step: '0.01', hint: `Min ₹${MIN_PRICE}` },
+                  { key: 'price_annual', label: 'Price Annual (₹) *', min: MIN_PRICE, step: '0.01', hint: `Min ₹${MIN_PRICE}, not below the monthly price` },
+                  { key: 'max_users', label: 'Max Users *', min: MIN_USERS, step: '1', hint: `Min ${MIN_USERS} seat` },
+                  { key: 'max_shipments_per_month', label: 'Shipments / Month *', min: MIN_SHIPMENTS, step: '1', hint: `Min ${MIN_SHIPMENTS}` },
+                  { key: 'max_customers', label: 'Max Customers *', min: MIN_CUSTOMERS, step: '1', hint: `Min ${MIN_CUSTOMERS}` },
+                ] as const).map(f => (
+                  <div key={f.key}>
+                    <label className={lbl} style={{ color: 'var(--text-2)' }} htmlFor={`plan-${f.key}`}>{f.label}</label>
+                    <input
+                      id={`plan-${f.key}`} className={inp} type="number" required inputMode="decimal"
+                      min={f.min} step={f.step}
+                      value={form[f.key]}
+                      onChange={e => { const v = e.target.value; setForm(p => ({ ...p, [f.key]: v })); setFieldErrors(p => ({ ...p, [f.key]: '' })); }}
+                      style={{ borderColor: fieldErrors[f.key] ? 'var(--error-text)' : undefined }}
+                    />
+                    {fieldErrors[f.key]
+                      ? <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors[f.key]}</div>
+                      : <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>{f.hint}</div>}
+                  </div>
+                ))}
               </div>
+
               <div>
-                <label className={lbl} style={{ color: 'var(--text-2)' }}>Feature Configuration (JSON)</label>
-                <textarea
-                  className={inp}
-                  rows={3}
-                  value={form.features}
-                  onChange={e => { setForm(p => ({ ...p, features: e.target.value })); setFeaturesError(null); }}
-                  style={{ fontFamily: 'monospace', resize: 'vertical', borderColor: featuresError ? 'var(--error-border, #ef4444)' : undefined }}
-                />
-                {featuresError && (
-                  <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 6 }}>{featuresError}</div>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span className={lbl} style={{ color: 'var(--text-2)', marginBottom: 0 }}>
+                    Included Features <span style={{ textTransform: 'none', fontWeight: 500, color: 'var(--text-3)' }}>
+                      ({Object.values(form.features).filter(Boolean).length} selected)
+                    </span>
+                  </span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm(p => ({ ...p, features: { ...p.features, ...Object.fromEntries([...KNOWN_FEATURES.keys()].map(k => [k, true])) } }))}>Select all</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm(p => ({ ...p, features: Object.fromEntries(Object.entries(p.features).filter(([k]) => !KNOWN_FEATURES.has(k)).map(([k, v]) => [k, v])) }))}>Clear</button>
+                  </div>
+                </div>
+                <div style={{ border: '1px solid var(--border-strong)', borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 260, overflowY: 'auto', background: 'var(--surface)' }}>
+                  {FEATURE_GROUPS.map(group => (
+                    <fieldset key={group.title} style={{ border: 'none', margin: 0, padding: 0 }}>
+                      <legend style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>{group.title}</legend>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 6 }}>
+                        {group.items.map(item => {
+                          const on = !!form.features[item.key];
+                          return (
+                            <label key={item.key} style={{
+                              display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', padding: '8px 10px', borderRadius: 8,
+                              border: `1px solid ${on ? 'var(--accent-border)' : 'var(--border)'}`, background: on ? 'var(--accent-light)' : 'transparent',
+                            }}>
+                              <input type="checkbox" checked={on} onChange={e => setForm(p => ({ ...p, features: { ...p.features, [item.key]: e.target.checked } }))} style={{ width: 15, height: 15, marginTop: 2 }} />
+                              <span style={{ minWidth: 0 }}>
+                                <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{item.label}</span>
+                                <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>{item.hint}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ))}
+                  {/* Features already on the plan that this list does not know about are kept, not dropped. */}
+                  {Object.keys(form.features).some(k => !KNOWN_FEATURES.has(k)) && (
+                    <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
+                      <legend style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Other</legend>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 6 }}>
+                        {Object.keys(form.features).filter(k => !KNOWN_FEATURES.has(k)).map(k => (
+                          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)' }}>
+                            <input type="checkbox" checked={!!form.features[k]} onChange={e => setForm(p => ({ ...p, features: { ...p.features, [k]: e.target.checked } }))} style={{ width: 15, height: 15 }} />
+                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{prettyKey(k)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
+                </div>
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--text-2)' }}>
                 <input
@@ -488,7 +523,7 @@ export default function PlansPage() {
                   </button>
                 ) : <div />}
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); setFieldErrors({}); setFormError(null); }} className="btn btn-secondary">Cancel</button>
+                  <button type="button" onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFieldErrors({}); setFormError(null); }} className="btn btn-secondary">Cancel</button>
                   <button type="submit" disabled={submitting} className="btn btn-primary">
                     {submitting && <Loader2 size={13} className="animate-spin" />}
                     {submitting ? 'Saving…' : 'Save Plan'}

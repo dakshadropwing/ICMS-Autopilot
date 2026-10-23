@@ -312,7 +312,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       })
       .catch(() => {
         const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
-        window.location.href = `${saUrl}/impersonation`;
+        window.location.href = `${saUrl}/impersonation#imp_exit=1`;
       })
       .finally(() => setImpersonationPending(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -494,7 +494,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
     const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
-    window.location.href = `${saUrl}/impersonation`;
+    // The marker tells the Super Admin app (another origin) the impersonation has ended, so it
+    // clears its own "impersonation active" state.
+    window.location.href = `${saUrl}/impersonation#imp_exit=1`;
   };
 
   if (loading || impersonationPending || !isLoggedIn) return null;
@@ -548,22 +550,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-[var(--text-primary)] antialiased">
       <CommandPalette />
 
-      {/* Impersonation banner */}
-      {impersonatingTenant && (
-        <div className="bg-[var(--accent-primary)] text-white px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 shadow-sm">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[var(--bg-card)] animate-ping" />
-            <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
-          </div>
-          <button
-            onClick={handleExitImpersonation}
-            className="bg-[var(--bg-card)]/15 hover:bg-[var(--bg-card)]/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-          >
-            Exit impersonation
-          </button>
-        </div>
-      )}
-
+      {/* Impersonation banner — a top bar of the content column (it used to be a child of the
+          row-flex shell, which laid it out as a tall block beside the sidebar). */}
       {/* Mobile sidebar overlay backdrop */}
       <div
         onClick={() => setNavOpen(false)}
@@ -789,6 +777,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main content wrapper */}
       <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
+        {impersonatingTenant && (
+          <div role="status" className="bg-[var(--accent-primary)] text-white px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs font-semibold sticky top-0 z-50 shadow-sm shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
+              <span className="min-w-0">Impersonation mode active — acting on behalf of <strong className="text-white underline underline-offset-2 break-words">{impersonatingTenant}</strong></span>
+            </div>
+            <button
+              type="button"
+              onClick={handleExitImpersonation}
+              className="bg-white/15 hover:bg-white/25 border border-white/40 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0"
+            >
+              Exit impersonation
+            </button>
+          </div>
+        )}
+
 
         {/* Sticky topbar */}
         <header className="h-16 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">

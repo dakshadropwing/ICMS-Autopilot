@@ -12,28 +12,28 @@
 /* Design tokens */
 :root {
   /* Surfaces */
-  --bg:             #FFFFFF;
+  --bg:             #F3F4F6;   /* tinted so white panels stand apart from the page */
   --surface:        #FFFFFF;
   --surface-raised: #FFFFFF;
-  --surface-subtle: #F9FAFB;
+  --surface-subtle: #EEF0F3;
 
   /* Borders */
-  --border:         #E5E7EB;
-  --border-strong:  #D1D5DB;
+  --border:         #CBD2DB;
+  --border-strong:  #8D97A6;
 
   /* Text */
-  --text-1:         #111827;
-  --text-2:         #374151;
-  --text-3:         #6B7280;
-  --text-4:         #9CA3AF;
+  --text-1:         #0B1220;
+  --text-2:         #1F2937;
+  --text-3:         #3F4A5A;   /* >= 8:1 on white */
+  --text-4:         #5B6678;   /* placeholders / hints, >= 5.5:1 on white */
 
   /* Navigation — light sidebar, green active */
   --nav-bg:           #FFFFFF;
-  --nav-border:       #E5E7EB;
-  --nav-text:         #6B7280;
+  --nav-border:       #CBD2DB;
+  --nav-text:         #374151;
   --nav-text-hover:   #111827;
   --nav-text-active:  #1A4A22;
-  --nav-item-hover:   #F3F4F6;
+  --nav-item-hover:   #E5E8ED;
   --nav-item-active:  #EAF5EB;
   --nav-active-accent:#2C6E35;
 
@@ -74,7 +74,7 @@
   --info-border:   #BFDBFE;
   --neutral-text:  #374151;
   --neutral-bg:    #F3F4F6;
-  --neutral-border:#D1D5DB;
+  --neutral-border:#9CA3AF;
 
   /* Radius */
   --r-sm: 4px;

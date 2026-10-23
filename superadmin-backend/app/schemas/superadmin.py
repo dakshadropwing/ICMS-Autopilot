@@ -2,7 +2,7 @@ import json
 import re
 from typing import Optional, List, Any, Dict, Literal
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 PHONE_RE = re.compile(r'^\+?[\d\s\-()]{7,20}$')
@@ -146,31 +146,112 @@ class TenantOut(TenantBase):
         from_attributes = True
 
 
+# Minimums every plan must meet. Prices must be a real, positive amount; a plan
+# with no seats, shipments or customers could never be used.
+PLAN_MIN_PRICE = 1.0
+PLAN_MIN_USERS = 1
+PLAN_MIN_SHIPMENTS = 1
+PLAN_MIN_CUSTOMERS = 1
+_PLAN_FEATURE_KEY = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
+
+
+def canonical_plan_features(raw: Optional[str]) -> str:
+    """Normalise a plan's feature entitlements to a JSON object ``{"key": true}``.
+
+    Older plans stored a bare list of keys; both shapes are accepted so editing
+    them does not require hand-writing JSON, and the result is always an object.
+    """
+    if raw is None or not str(raw).strip():
+        return "{}"
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        raise ValueError("features must be valid JSON")
+    if isinstance(parsed, list):
+        parsed = {k: True for k in parsed}
+    if not isinstance(parsed, dict):
+        raise ValueError("features must be an object or a list of feature keys")
+    if len(parsed) > 60:
+        raise ValueError("too many features")
+    out: Dict[str, bool] = {}
+    for key, value in parsed.items():
+        if not isinstance(key, str) or not _PLAN_FEATURE_KEY.match(key):
+            raise ValueError(f"invalid feature key {key!r}")
+        if not isinstance(value, bool):
+            raise ValueError(f"feature {key!r} must be true or false")
+        out[key] = value
+    return json.dumps(out)
+
+
 class PlanCreate(BaseModel):
-    name: str
-    code: str
-    price_monthly: float = Field(..., ge=0)
-    price_annual: float = Field(..., ge=0)
-    max_users: int = Field(10, ge=0)
-    max_shipments_per_month: int = Field(500, ge=0)
-    max_customers: int = Field(1000, ge=0)
+    name: str = Field(..., min_length=2, max_length=60)
+    code: str = Field(..., pattern=r"^[a-z0-9][a-z0-9_-]{1,29}$")
+    price_monthly: float = Field(..., ge=PLAN_MIN_PRICE)
+    price_annual: float = Field(..., ge=PLAN_MIN_PRICE)
+    max_users: int = Field(10, ge=PLAN_MIN_USERS)
+    max_shipments_per_month: int = Field(500, ge=PLAN_MIN_SHIPMENTS)
+    max_customers: int = Field(1000, ge=PLAN_MIN_CUSTOMERS)
     features: Optional[str] = "{}"
     is_active: Optional[bool] = True
 
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("Plan name must be at least 2 characters")
+        return v
+
+    @field_validator("features")
+    @classmethod
+    def _features_shape(cls, v: Optional[str]) -> str:
+        return canonical_plan_features(v)
+
+    @model_validator(mode="after")
+    def _annual_not_below_monthly(self):
+        if self.price_annual < self.price_monthly:
+            raise ValueError("Annual price cannot be lower than one month's price")
+        return self
+
 
 class PlanUpdate(BaseModel):
-    name: Optional[str] = None
-    price_monthly: Optional[float] = Field(None, ge=0)
-    price_annual: Optional[float] = Field(None, ge=0)
-    max_users: Optional[int] = Field(None, ge=0)
-    max_shipments_per_month: Optional[int] = Field(None, ge=0)
-    max_customers: Optional[int] = Field(None, ge=0)
+    name: Optional[str] = Field(None, min_length=2, max_length=60)
+    price_monthly: Optional[float] = Field(None, ge=PLAN_MIN_PRICE)
+    price_annual: Optional[float] = Field(None, ge=PLAN_MIN_PRICE)
+    max_users: Optional[int] = Field(None, ge=PLAN_MIN_USERS)
+    max_shipments_per_month: Optional[int] = Field(None, ge=PLAN_MIN_SHIPMENTS)
+    max_customers: Optional[int] = Field(None, ge=PLAN_MIN_CUSTOMERS)
     features: Optional[str] = None
     is_active: Optional[bool] = None
 
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("Plan name must be at least 2 characters")
+        return v
 
-class PlanOut(PlanCreate):
+    @field_validator("features")
+    @classmethod
+    def _features_shape(cls, v: Optional[str]) -> Optional[str]:
+        return None if v is None else canonical_plan_features(v)
+
+
+class PlanOut(BaseModel):
+    """What is stored, as-is. Deliberately not bound by the creation rules, so plans
+    saved before those rules existed (e.g. a free tier) still load and can be fixed."""
     id: int
+    name: str
+    code: str
+    price_monthly: float
+    price_annual: float
+    max_users: int
+    max_shipments_per_month: int
+    max_customers: int
+    features: Optional[str] = "{}"
     is_active: bool
     created_at: datetime
 
