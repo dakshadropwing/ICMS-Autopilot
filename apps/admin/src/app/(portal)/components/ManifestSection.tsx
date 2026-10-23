@@ -1505,7 +1505,7 @@ export default function ManifestSection() {
         <div
           ref={sheetFit.contentRef}
           id="uniex-dispatch-manifest-sheet"
-          className="bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          className="print-sheet box-border bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             width: SHEET_DESIGN_WIDTH,
             margin: '0 auto',
@@ -1542,14 +1542,26 @@ export default function ManifestSection() {
           </div>
 
           {/* Consignments Sheet Table */}
-          <table className="w-full border-collapse border border-black text-[10px] mb-4">
+          <table className="w-full max-w-full table-fixed border-collapse border border-black text-[10px] mb-4">
+            <colgroup>
+              <col style={{ width: '4%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '9%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '5%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '10%' }} />
+            </colgroup>
             <thead>
               <tr className="bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
                 <th className="border border-black p-1 text-center w-8">#</th>
-                <th className="border border-black p-1 text-left">Master AWB</th>
-                <th className="border border-black p-1 text-left">Consignee Name & Destination</th>
+                <th className="border border-black p-1 text-left break-words">Master AWB</th>
+                <th className="border border-black p-1 text-left break-words">Consignee Name & Destination</th>
                 <th className="border border-black p-1 text-center w-12">Country</th>
-                <th className="border border-black p-1 text-left">Service</th>
+                <th className="border border-black p-1 text-left break-words">Service</th>
                 <th className="border border-black p-1 text-right w-14">Act Wt</th>
                 <th className="border border-black p-1 text-right w-14">Chg Wt</th>
                 <th className="border border-black p-1 text-center w-8">Pcs</th>
@@ -1568,18 +1580,18 @@ export default function ManifestSection() {
                 selectedShipments.map((s, idx) => (
                   <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                     <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
-                    <td className="border border-black p-1 font-mono font-bold text-blue-900">
+                    <td className="border border-black p-1 font-mono font-bold text-blue-900 break-all">
                       <div>{s.awb}</div>
                       {s.carrier_awb && s.carrier_awb !== s.awb && (
                         <div className="text-[9px] text-gray-600 dark:text-slate-400 font-mono">3PL: {s.carrier_awb}</div>
                       )}
                     </td>
-                    <td className="border border-black p-1">
+                    <td className="border border-black p-1 break-words">
                       <div className="font-bold">{s.consignee}</div>
                       <div className="text-[9px] text-gray-600 dark:text-slate-400">{s.city} {s.postal_code}</div>
                     </td>
-                    <td className="border border-black p-1 text-center font-bold">{s.destination}</td>
-                    <td className="border border-black p-1 font-medium">{s.service}</td>
+                    <td className="border border-black p-1 text-center font-bold break-words">{s.destination}</td>
+                    <td className="border border-black p-1 font-medium break-words">{s.service}</td>
                     <td className="border border-black p-1 text-right font-mono tabular-nums">{s.actual_weight.toFixed(3)}</td>
                     <td className="border border-black p-1 text-right font-mono font-bold tabular-nums">{s.chargeable_weight.toFixed(3)}</td>
                     <td className="border border-black p-1 text-center font-bold tabular-nums">{s.pcs}</td>
