@@ -26,7 +26,7 @@
  *    - Detailed consignment breakdown modal with individual 3PL tracking AWBs.
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
@@ -101,6 +101,34 @@ const STATUS_OPTIONS = [
   { value: 'in_transit', label: 'In Transit' },
 ];
 
+function useSheetFit(active: boolean) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(1);
+  const [height, setHeight] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    const content = contentRef.current;
+    if (!active || !frame || !content || typeof ResizeObserver === 'undefined') return;
+
+    const update = () => {
+      const renderedWidth = Math.max(content.scrollWidth, content.offsetWidth, 1);
+      const nextScale = Math.min(1, frame.clientWidth / renderedWidth);
+      setScale(nextScale);
+      setHeight(content.offsetHeight * nextScale);
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [active]);
+
+  return { frameRef, contentRef, scale, height };
+}
+
 export default function ManifestSection() {
   const { user } = useAuth();
 
@@ -143,6 +171,7 @@ export default function ManifestSection() {
   const [showSettings, setShowSettings] = useState(false);
   const [viewMode, setViewMode] = useState<'both' | 'table' | 'sheet'>('both');
   const sheetVisible = manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet');
+  const sheetFit = useSheetFit(sheetVisible);
 
   // Manifest Archive & History State
   const [historyList, setHistoryList] = useState<ManifestHistoryItem[]>([]);
@@ -1469,15 +1498,20 @@ export default function ManifestSection() {
       {/* ══════════════════════════════════════════════════════════════ */}
       {sheetVisible && (
         <div
+          ref={sheetFit.frameRef}
           id="uniex-sheet-frame"
           className="w-full min-w-0 overflow-hidden print:overflow-visible"
+          style={sheetFit.height !== undefined ? { height: sheetFit.height } : undefined}
         >
         <div
+          ref={sheetFit.contentRef}
           id="uniex-dispatch-manifest-sheet"
           className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             maxWidth: 1050,
             margin: '0 auto',
+            transform: `scale(${sheetFit.scale})`,
+            transformOrigin: 'top left',
           }}
         >
           {/* Header Grid */}
