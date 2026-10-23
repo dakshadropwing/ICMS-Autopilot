@@ -2068,6 +2068,7 @@ function BookContent() {
         courier_name: selectedCourier || 'Standard Air',
         service_name: selectedService || selectedCourier || 'Standard Air',
         service_tier: selectedTier || undefined,
+        carrier_code: selectedVendorCode || undefined,
         coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
         payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : paymentMethod === 'WALLET' ? 'wallet' : 'prepaid_online',
       };

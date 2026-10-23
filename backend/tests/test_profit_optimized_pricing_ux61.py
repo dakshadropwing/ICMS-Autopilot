@@ -16,6 +16,8 @@ Scenario 2: Margin floor enforcement prevents negative margin booking
   Then the system enforces the minimum gross margin threshold
   And customer price is adjusted automatically without negative margin exposure
 """
+import datetime
+
 import pytest
 from sqlalchemy.orm import Session
 
@@ -349,7 +351,7 @@ def test_rate_slab_margin_integrity_audit(db: Session):
 
 
 def test_customer_view_sanitization_preserves_badges_and_hides_margins(db: Session):
-    """Verify customer response keeps recommendation badges but scrubs cost & margin signals."""
+    """Verify customer response keeps vendor choices but scrubs cost & margin signals."""
     cfg = PricingConfig(margin_percentage=22.0, gst_percentage=18.0)
     db.add(cfg)
 
@@ -373,10 +375,13 @@ def test_customer_view_sanitization_preserves_badges_and_hides_margins(db: Sessi
         assert opt.base_rate == 0.0
         assert opt.fuel_surcharge == 0.0
         assert opt.gross_margin_amount == 0.0
+        assert opt.margin_amount == 0.0
         assert opt.gross_margin_percentage == 0.0
         assert opt.vendor_options is None
-        assert opt.carrier_code is None
+        assert opt.carrier_code == "CARRIER_TEST"
+        assert opt.courier_code == "CARRIER_TEST"
         assert opt.recommended_vendor_code is None
+        assert opt.recommended_vendor_name is None
 
         # Customer-facing presentation signals must be present
         assert opt.total > 0.0
@@ -385,6 +390,62 @@ def test_customer_view_sanitization_preserves_badges_and_hides_margins(db: Sessi
         assert opt.service_tier is not None
         assert opt.badge is not None
         assert opt.benefit_callout is not None
+
+
+def test_public_quote_exposes_active_vendor_services_and_selection_is_exact(db: Session):
+    """Customer choices follow active rate-card services and bind to that exact vendor."""
+    cfg = PricingConfig(margin_percentage=22.0, gst_percentage=18.0)
+    vendor_a = DeliveryPartner(code="VENDOR_A", name="Vendor A", pricing_mode="RATE_CARD", is_active=True)
+    vendor_b = DeliveryPartner(code="VENDOR_B", name="Vendor B", pricing_mode="RATE_CARD", is_active=True)
+    db.add_all([cfg, vendor_a, vendor_b])
+    db.commit()
+
+    db.add_all([
+        PartnerZone(partner_code="VENDOR_A", match_type="COUNTRY", match_value="united states", zone="5", is_active=True),
+        PartnerZone(partner_code="VENDOR_B", match_type="COUNTRY", match_value="united states", zone="5", is_active=True),
+    ])
+    now = datetime.datetime.utcnow()
+    db.add_all([
+        PartnerRateSlab(partner_code="VENDOR_A", zone="5", category="PARCEL", service="Economy Saver", upto_weight_kg=5.0, rate=1000.0, rate_basis="FLAT", is_active=True),
+        PartnerRateSlab(partner_code="VENDOR_B", zone="5", category="PARCEL", service="Economy Freight", upto_weight_kg=5.0, rate=1100.0, rate_basis="FLAT", is_active=True),
+        PartnerRateSlab(partner_code="VENDOR_B", zone="5", category="PARCEL", service="Expired Service", upto_weight_kg=5.0, rate=900.0, rate_basis="FLAT", is_active=True, effective_to=now - datetime.timedelta(days=1)),
+        PartnerRateSlab(partner_code="VENDOR_B", zone="5", category="PARCEL", service="Future Service", upto_weight_kg=5.0, rate=950.0, rate_basis="FLAT", is_active=True, effective_from=now + datetime.timedelta(days=1)),
+    ])
+    db.commit()
+
+    quote = calculate_pricing_for_customer(
+        PricingRequest(destination_country="United States", actual_weight=2.0, category="PARCEL"),
+        db,
+    )
+    options = {(option.carrier_code, option.courier_name, option.service_name): option for option in quote.options}
+
+    assert set(options) == {
+        ("VENDOR_A", "Vendor A", "Economy Saver"),
+        ("VENDOR_B", "Vendor B", "Economy Freight"),
+    }
+    assert all(option.base_rate == 0.0 and option.margin_amount == 0.0 for option in options.values())
+
+    selected, matched = select_courier_option(
+        quote.options,
+        courier_name="Vendor B",
+        service_name="Economy Freight",
+        service_tier="ECONOMY",
+        carrier_code="VENDOR_B",
+    )
+    assert matched is True
+    assert selected is not None
+    assert selected.carrier_code == "VENDOR_B"
+    assert selected.service_name == "Economy Freight"
+
+    missing, matched = select_courier_option(
+        quote.options,
+        courier_name="Vendor B",
+        service_name="Economy Saver",
+        service_tier="ECONOMY",
+        carrier_code="VENDOR_B",
+    )
+    assert matched is False
+    assert missing is None
 
 
 def test_api_public_calculate_returns_recommended_tier(client, db: Session):

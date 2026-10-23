@@ -6,6 +6,7 @@ Calculates weights, resolves carrier-specific zones, performs exact/range slab l
 and applies the 4-step billing formula:
   Base -> Fuel -> COVID/Emergency + AWB + Remote Area + Special Surcharges -> 18% GST -> Margin -> Discount -> 3% Floor Check.
 """
+import datetime
 import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -730,12 +731,27 @@ def calculate_pricing(
         partner_min_weight = _f(getattr(partner, "min_chargeable_weight_kg", None), 0.0)
         partner_weight = max(chargeable, partner_min_weight)
 
-        # Check for distinct services configured in partner rate slabs
+        # Build service choices from currently active rate-card revisions that
+        # apply to this shipment category (including the same category fallback
+        # order used by get_vendor_cost). Expired/future/inactive service rows
+        # must not keep appearing in the customer booking flow.
+        requested_category = (req.category or "PARCEL").strip().upper()
+        if is_doc or requested_category in {"DOC", "DOCS", "DOCUMENT", "DOCUMENTS", "PAPER", "PAPERS", "LETTER"}:
+            slab_categories = ["DOC", "PARCEL", "NON_DOC"]
+        elif requested_category in {"PARCEL", "NON_DOC"}:
+            slab_categories = [requested_category, "NON_DOC" if requested_category == "PARCEL" else "PARCEL"]
+        else:
+            slab_categories = [requested_category, "PARCEL", "NON_DOC"]
+
+        now = datetime.datetime.utcnow()
         configured_services = [
             r[0] for r in db.query(PartnerRateSlab.service).filter(
                 PartnerRateSlab.partner_code == partner.code,
                 PartnerRateSlab.is_active.is_(True),
                 PartnerRateSlab.service != "",
+                PartnerRateSlab.category.in_(slab_categories),
+                (PartnerRateSlab.effective_from.is_(None) | (PartnerRateSlab.effective_from <= now)),
+                (PartnerRateSlab.effective_to.is_(None) | (PartnerRateSlab.effective_to >= now)),
             ).distinct().all()
         ]
         service_queries = configured_services if configured_services else [None]
@@ -992,92 +1008,132 @@ def select_courier_option(
     courier_name: Optional[str] = None,
     service_name: Optional[str] = None,
     service_tier: Optional[str] = None,
+    carrier_code: Optional[str] = None,
 ) -> Tuple[Optional[CourierOption], bool]:
-    """Pick the courier option matching the customer's selection.
+    """Resolve a quote selection without substituting a different vendor/service.
 
-    Supports:
-    1. Direct service_tier (e.g. 'EXPRESS', 'STANDARD', 'ECONOMY') -> picks least-cost vendor in that tier.
-    2. Service tier title passed as courier_name or service_name (e.g. 'Express Priority', 'Standard Air').
-    3. Legacy courier_name (e.g. 'DHL', 'Atlantic') + optional service_name.
-
-    Returns `(option, matched)`. `matched` is False when the requested courier
-    could not be found and the cheapest option was substituted — callers must
-    not silently charge for a different courier than the customer picked.
+    New booking flows pass the vendor code and its configured service. Legacy
+    clients may still submit only a service tier, which keeps least-cost tier
+    selection behavior.
     """
     if not options:
         return None, False
 
-    # 1. Match by explicit service_tier
+    wanted_code = (carrier_code or "").strip().upper()
+    wanted_courier = (courier_name or "").strip().casefold()
+    wanted_service = (service_name or "").strip().casefold()
+
+    # A vendor code is authoritative. If that vendor no longer offers the
+    # selected service, report no match instead of quoting another vendor.
+    if wanted_code:
+        vendor_options = [
+            option for option in options
+            if (option.carrier_code or option.courier_code or "").strip().upper() == wanted_code
+        ]
+        if wanted_service:
+            exact = next((o for o in vendor_options if (o.service_name or "").strip().casefold() == wanted_service), None)
+            return (exact, True) if exact else (None, False)
+        if vendor_options:
+            return min(vendor_options, key=lambda o: (o.requires_ceo_approval, o.total)), True
+        return None, False
+
+    # A concrete vendor/service pair must win over its broad EXPRESS/STANDARD/
+    # ECONOMY tier. This also preserves the legacy tier-only request below.
+    if wanted_courier and wanted_service:
+        exact = next((o for o in options if
+            (o.courier_name or "").strip().casefold() == wanted_courier and
+            (o.service_name or "").strip().casefold() == wanted_service), None)
+        if exact:
+            return exact, True
+
+    candidate_names = [name for name in (wanted_courier, wanted_service) if name]
+    tier_alias = next((tier for tier, meta in SERVICE_TIERS.items()
+                       if any(name in {tier.casefold(), meta["title"].casefold()} for name in candidate_names)), None)
+
+    # A vendor-only request may also carry its tier as a secondary hint. Keep
+    # the vendor constraint in that case instead of selecting another partner
+    # that happens to offer the same tier.
+    if wanted_courier and not wanted_service and not tier_alias:
+        vendor_matches = [o for o in options if
+            wanted_courier == (o.courier_name or "").strip().casefold() or
+            wanted_courier == (o.carrier_code or "").strip().casefold()]
+        if service_tier:
+            vendor_matches = [o for o in vendor_matches if (o.service_tier or "").strip().upper() == service_tier.strip().upper()]
+        if vendor_matches:
+            return min(vendor_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
+        return None, False
+
+    # Service-only clients still get the configured service, optionally narrowed
+    # by tier, rather than a different service in that tier.
+    if wanted_service and not wanted_courier and not tier_alias:
+        service_matches = [o for o in options if (o.service_name or "").strip().casefold() == wanted_service]
+        if service_tier:
+            service_matches = [o for o in service_matches if (o.service_tier or "").strip().upper() == service_tier.strip().upper()]
+        if service_matches:
+            return min(service_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
+        return None, False
+
+    # Old clients submit the tier title in both name fields. Keep that path,
+    # but never let a failed concrete vendor/service pair fall through to it.
+    if wanted_courier and wanted_service and not tier_alias:
+        return None, False
+
+    if tier_alias:
+        service_tier = service_tier or tier_alias
+
     if service_tier:
         wanted_tier = service_tier.strip().upper()
-        tier_matches = [o for o in options if (o.service_tier or "").upper() == wanted_tier]
+        tier_matches = [o for o in options if (o.service_tier or "").strip().upper() == wanted_tier]
         if tier_matches:
-            best = min(tier_matches, key=lambda o: (o.requires_ceo_approval, o.total))
-            return best, True
+            return min(tier_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
+        return None, False
 
-    # 2. Check if courier_name or service_name matches a standardized Service Tier title or code
-    candidate_names = [s.strip().lower() for s in (courier_name, service_name) if s]
-    for tier_k, meta in SERVICE_TIERS.items():
-        tier_tokens = {tier_k.lower(), meta["title"].lower()}
-        if any(cn in tier_tokens for cn in candidate_names):
-            tier_matches = [o for o in options if (o.service_tier or "").upper() == tier_k]
-            if tier_matches:
-                best = min(tier_matches, key=lambda o: (o.requires_ceo_approval, o.total))
-                return best, True
+    if wanted_courier:
+        vendor_matches = [o for o in options if
+            wanted_courier in (o.courier_name or "").strip().casefold() or
+            wanted_courier == (o.carrier_code or "").strip().casefold()]
+        if wanted_service:
+            vendor_matches = [o for o in vendor_matches if (o.service_name or "").strip().casefold() == wanted_service]
+        if vendor_matches:
+            return min(vendor_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
+        return None, False
 
-    # 3. Legacy courier_name and service_name match
-    if courier_name:
-        wanted_cn = courier_name.strip().lower()
-        wanted_svc = (service_name or "").strip().lower()
-        for opt in options:
-            if opt.courier_name.strip().lower() != wanted_cn:
-                continue
-            if wanted_svc and opt.service_name.strip().lower() != wanted_svc:
-                continue
-            return opt, True
+    if wanted_service:
+        exact = next((o for o in options if (o.service_name or "").strip().casefold() == wanted_service), None)
+        if exact:
+            return exact, True
+        return None, False
 
-        # Check partial/contains match for courier name (e.g. "DHL" matches "DHL Express")
-        for opt in options:
-            if wanted_cn in opt.courier_name.strip().lower() or (opt.carrier_code and wanted_cn == opt.carrier_code.lower()):
-                if wanted_svc and opt.service_name.strip().lower() != wanted_svc:
-                    continue
-                return opt, True
-
-    # Fallback to recommended option if available, otherwise options[0]
+    # No selection supplied: keep the existing cheapest/recommended default.
     rec_opt = next((o for o in options if o.is_recommended), None)
     if rec_opt:
-        return rec_opt, not bool(courier_name or service_tier)
-    return options[0], not bool(courier_name or service_tier)
+        return rec_opt, True
+    return options[0], True
 
 
 def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: Optional[int] = None) -> PricingResponse:
-    """Public/customer quote: same final prices as `calculate_pricing`, every
-    vendor-cost/margin/formula signal stripped to zero and 3PL vendor identities
-    hidden so customers only choose service levels (Express Priority, Economy Saver, etc.).
+    """Public/customer quote with vendor and configured service choices visible.
+
+    Wholesale costs, margin/formula signals, and internal vendor comparisons
+    are stripped. The actual vendor and service names/codes remain available so
+    the customer can select a rate-card option explicitly.
     Enforces minimum gross margin floor (>= 20%) to prevent negative or thin margin bookings."""
     response = calculate_pricing(req, db, tenant_id=tenant_id, enforce_floor=True)
 
-    # Customers see the same cheapest-first order and badges as staff (see _rank_options).
-    if response.service_tiers:
-        response.options = [st.model_copy() for st in response.service_tiers]
-    else:
-        response.options = _rank_options(response.options)
-        for option in response.options:
-            option.courier_name = option.service_tier_title or (
-                "Express Priority" if option.service_tier == "EXPRESS" else
-                "Economy Saver" if option.service_tier == "ECONOMY" else
-                "Standard Air"
-            )
-            option.service_name = option.courier_name
-            option.carrier_code = None
-            option.recommended_vendor_code = None
-            option.recommended_vendor_name = None
+    # Preserve vendor-specific options so the UI can present vendor → service.
+    # Continue ranking and marking only the best overall customer-facing quote.
+    response.options = _rank_options(response.options)
+    for option in response.options:
+        tier_meta = SERVICE_TIERS.get(option.service_tier or "STANDARD", SERVICE_TIERS["STANDARD"])
+        option.service_tier_title = tier_meta["title"]
+        option.benefit_callout = tier_meta["description"]
 
     response.internal_recommended_tier = None
     for option in response.options:
         option.internal_recommended = False
         option.profit_score = 0.0
         option.gross_margin_amount = 0.0
+        option.margin_amount = 0.0
         option.gross_margin_percentage = 0.0
         option.profit_score = 0.0
         option.requires_ceo_approval = False
@@ -1099,13 +1155,12 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
         option.taxable_amount = 0.0
         option.total_before_gst = 0.0
         option.vendor_options = None
-        option.carrier_code = None
-        option.courier_code = "UNIEX"
         option.recommended_vendor_code = None
         option.recommended_vendor_name = None
 
     for st in response.service_tiers:
         st.gross_margin_amount = 0.0
+        st.margin_amount = 0.0
         st.gross_margin_percentage = 0.0
         st.profit_score = 0.0
         st.requires_ceo_approval = False
