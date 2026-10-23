@@ -18,7 +18,6 @@ venv/
 .mypy_cache/
 
 # Dev-only tooling
-seed_*.py
 test_*.py
 
 # VCS / editors
