@@ -207,7 +207,13 @@ def release_coupon_for_shipment(db: Session, shipment) -> None:
     db.delete(red)
 
 
-def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None, tenant_id: Optional[int] = None):
+def _resolve_pricing(
+    req: ShipmentCreate,
+    db: Session,
+    customer_id: int = None,
+    tenant_id: Optional[int] = None,
+    allow_admin_carrier_override: bool = False,
+):
     """Compute the authoritative price for a booking, server-side.
 
     Enforces mandatory postal code validation and calculates volumetric/chargeable
@@ -245,19 +251,22 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None, 
             ),
         )
 
-    # Shared selector, so the quote endpoint and the booking pick the courier the
-    # same way. Supports explicit service_tier selection, service_tier_title, or legacy courier_name.
+    # Resolve exactly the vendor/service shown by the quote. Tier-only selection
+    # remains supported for legacy clients.
     chosen, matched = select_courier_option(
         quote.options,
         courier_name=req.courier_name,
         service_name=req.service_name,
         service_tier=req.service_tier,
+        carrier_code=req.carrier_code,
     )
-    if (req.courier_name or req.service_tier) and not matched:
-        logging.getLogger("icms.shipment").warning(
-            "COURIER_SUBSTITUTED requested=%r tier=%r -> %r (not available for %s @ %skg)",
-            req.courier_name, req.service_tier, chosen.courier_name,
-            req.receiver_country, req.actual_weight,
+    if not matched or chosen is None:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "The selected vendor and service are no longer available for this route and weight. "
+                "Refresh the quote and choose an available option."
+            ),
         )
 
     # 3PL Carrier Assignment Policy
@@ -268,8 +277,8 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None, 
     recommended_carrier_code = chosen.carrier_code
     recommended_courier_name = chosen.courier_name
 
-    if req.carrier_code:
-        # Explicit admin assignment
+    if req.carrier_code and allow_admin_carrier_override:
+        # Staff explicitly assigned this vendor in the admin booking flow.
         carrier_code = req.carrier_code
         courier_name = chosen.courier_name
         assignment_status = "admin_assigned"
@@ -850,12 +859,24 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
         return assign_rider_proximity_fallback(db, shipment, force=force)
 
 
-def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
+def create_shipment(
+    db: Session,
+    req: ShipmentCreate,
+    customer_id: int,
+    tenant_id: int,
+    allow_admin_carrier_override: bool = False,
+) -> ShipmentOut:
     # Price, surcharges, and weights are computed server-side — never taken from
     # the client. `build_pricing_request` (used by _resolve_pricing) is the single
     # place the booking's pricing inputs are derived, so this re-price matches the
     # quote the customer was shown as long as the same inputs were quoted.
-    p_info = _resolve_pricing(req, db, customer_id=customer_id, tenant_id=tenant_id)
+    p_info = _resolve_pricing(
+        req,
+        db,
+        customer_id=customer_id,
+        tenant_id=tenant_id,
+        allow_admin_carrier_override=allow_admin_carrier_override,
+    )
     courier_name = p_info["courier_name"]
     service_name = p_info["service_name"]
     service_tier = p_info["service_tier"]
@@ -1410,7 +1431,9 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             chosen, _matched = select_courier_option(
                 reprice_resp.options,
                 courier_name=shipment.courier_name,
+                service_name=shipment.service_name,
                 service_tier=shipment.service_tier,
+                carrier_code=shipment.carrier_code or shipment.recommended_carrier_code,
             )
             if chosen:
                 new_total = chosen.total

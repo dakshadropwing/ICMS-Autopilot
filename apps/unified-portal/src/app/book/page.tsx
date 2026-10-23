@@ -596,11 +596,7 @@ function BookContent() {
 
   // Query Params with clean fallbacks
   const urlCountry = params.get('country') || '';
-  const urlCourier = params.get('courier') || '';
-  const urlService = params.get('service') || '';
   const urlWeight = parseFloat(params.get('weight') || '') || 1.0;
-  const urlTotal = parseFloat(params.get('total') || '') || 0;
-  const urlDays = params.get('days') || '';
   const urlItemType = normalizeItemType(params.get('itemType') || 'Document & Parcels');
   // Dimensions from the homepage rate calculator, if the visitor entered
   // them there — without these, this page used to seed actualWeight from
@@ -862,10 +858,13 @@ function BookContent() {
   ), [carrierOptions, selectedVendorCode]);
   const [loadingRates, setLoadingRates] = useState(false);
   const [selectedTier, setSelectedTier] = useState<string>('');
-  const [selectedCourier, setSelectedCourier] = useState<string>(urlCourier);
-  const [selectedService, setSelectedService] = useState<string>(urlService);
-  const [totalPrice, setTotalPrice] = useState<number>(urlTotal);
-  const [days, setDays] = useState<string>(urlDays);
+  // Customers choose a carrier first and then one of that carrier's services.
+  // Do not carry a carrier/service/price across from a URL quote or old draft:
+  // rates are recalculated for this booking and the user must explicitly pick.
+  const [selectedCourier, setSelectedCourier] = useState<string>('');
+  const [selectedService, setSelectedService] = useState<string>('');
+  const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [days, setDays] = useState<string>('');
   const [isRemote, setIsRemote] = useState(false);
   const [remoteSurcharge, setRemoteSurcharge] = useState(0);
   const [postalStatusMsg, setPostalStatusMsg] = useState('');
@@ -913,10 +912,6 @@ function BookContent() {
           if (!params.has('length') && d.lengthCm !== undefined && d.lengthCm !== '') setLengthCm(d.lengthCm);
           if (!params.has('width') && d.widthCm !== undefined && d.widthCm !== '') setWidthCm(d.widthCm);
           if (!params.has('height') && d.heightCm !== undefined && d.heightCm !== '') setHeightCm(d.heightCm);
-          if (!params.has('courier') && d.selectedCourier) setSelectedCourier(d.selectedCourier);
-          if (!params.has('service') && d.selectedService) setSelectedService(d.selectedService);
-          if (!params.has('total') && d.totalPrice) setTotalPrice(d.totalPrice);
-          if (!params.has('days') && d.days) setDays(d.days);
           if (d.sender && typeof d.sender === 'object') {
             setSender(prev => ({ ...prev, ...d.sender, phone: cleanIndianMobile(d.sender.phone || prev.phone) }));
             if (d.sender.pincode && d.sender.pincode.length === 6 && d.sender.city) {
@@ -970,10 +965,6 @@ function BookContent() {
         heightCm,
         isMultiBox,
         multiBoxes,
-        selectedCourier,
-        selectedService,
-        totalPrice,
-        days,
         sender,
         receiver,
         receiverAddressPending,
@@ -990,8 +981,8 @@ function BookContent() {
   }, [
     isHydrated,
     step, destinationCountry, destinationPostal, category, packageItems,
-    actualWeight, lengthCm, widthCm, heightCm, isMultiBox, multiBoxes, selectedCourier, selectedService,
-    totalPrice, days, sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId
+    actualWeight, lengthCm, widthCm, heightCm, isMultiBox, multiBoxes,
+    sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId
   ]);
 
   const handleResetDraft = () => {
@@ -1007,6 +998,7 @@ function BookContent() {
     setLengthCm('');
     setWidthCm('');
     setHeightCm('');
+    setSelectedVendorCode('');
     setSelectedCourier('');
     setSelectedService('');
     setTotalPrice(0);
@@ -1077,27 +1069,32 @@ function BookContent() {
       const offers = (res?.options?.length ? res.options : res?.service_tiers || []) as CourierOption[];
       if (offers.length > 0) {
         setCarrierOptions(offers);
-        const match = offers.find(o => o.courier_name === selectedCourier && o.service_name === selectedService)
-          || (selectedVendorCode ? offers.find(o => (o.carrier_code || o.courier_code || o.courier_name || '').toUpperCase() === selectedVendorCode) : null)
-          || (urlCourier ? offers.find(o => o.courier_name === urlCourier) : null);
+        const vendorCode = (option: CourierOption) =>
+          (option.carrier_code || option.courier_code || option.courier_name || '').toUpperCase();
+        const vendorStillAvailable = Boolean(selectedVendorCode && offers.some(o => vendorCode(o) === selectedVendorCode));
+        const match = vendorStillAvailable && selectedService
+          ? offers.find(o => vendorCode(o) === selectedVendorCode
+            && o.courier_name === selectedCourier
+            && o.service_name === selectedService)
+          : undefined;
 
         if (match) {
           setSelectedTier(match.service_tier || '');
           setSelectedCourier(match.courier_name);
           setSelectedService(match.service_name);
-          setSelectedVendorCode((match.carrier_code || match.courier_code || match.courier_name || '').toUpperCase());
           setTotalPrice(match.total);
           setDays(match.estimated_days);
         } else {
           setSelectedTier('');
           setSelectedCourier('');
           setSelectedService('');
-          setSelectedVendorCode('');
           setTotalPrice(0);
           setDays('');
         }
+        if (!vendorStillAvailable) setSelectedVendorCode('');
       } else {
         setCarrierOptions([]);
+        setSelectedVendorCode('');
         setSelectedTier('');
         setSelectedCourier('');
         setSelectedService('');
@@ -1107,6 +1104,7 @@ function BookContent() {
     } catch {
       if (reqId !== latestReqIdRef.current) return;
       setCarrierOptions([]);
+      setSelectedVendorCode('');
       setSelectedTier('');
       setSelectedCourier('');
       setSelectedService('');
@@ -2068,6 +2066,7 @@ function BookContent() {
         courier_name: selectedCourier || 'Standard Air',
         service_name: selectedService || selectedCourier || 'Standard Air',
         service_tier: selectedTier || undefined,
+        carrier_code: selectedVendorCode || undefined,
         coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
         payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : paymentMethod === 'WALLET' ? 'wallet' : 'prepaid_online',
       };
@@ -3341,7 +3340,7 @@ function BookContent() {
                         {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
                         <div className="pt-2 border-t border-gray-100">
                           <div className="flex items-center justify-between mb-1.5">
-                            <label className={LABEL}>2. Select Vendor *</label>
+                            <label className={LABEL}>1. Choose a courier company *</label>
                             {loadingRates && (
                               <span className="text-[11px] font-medium text-emerald-700 flex items-center gap-1 animate-pulse">
                                 <Loader2 size={11} className="animate-spin" /> Fetching rates…
@@ -3386,6 +3385,7 @@ function BookContent() {
                             </div>
                           ) : (
                             <div className="space-y-2.5">
+                              <label className={`${LABEL} block`}>2. Choose a service *</label>
                               {vendorServices.map((opt, idx) => {
                                 if (!opt) return null;
                                 const displayName = opt.service_name || opt.service_tier_title || opt.courier_name || 'Courier service';

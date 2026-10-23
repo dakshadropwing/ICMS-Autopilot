@@ -293,7 +293,13 @@ def book_shipment(
                 db.refresh(new_cust)
                 target_customer_id = new_cust.id
 
-    shipment = create_shipment(db, req, target_customer_id, tenant_id=tenant_id)
+    shipment = create_shipment(
+        db,
+        req,
+        target_customer_id,
+        tenant_id=tenant_id,
+        allow_admin_carrier_override=current_user.role in ("admin", "superadmin", "operations", "hub_manager"),
+    )
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
         send_booking_confirmation(
@@ -472,7 +478,13 @@ async def bulk_import_shipments(
                 if existing:
                     target_customer_id = existing.id
 
-            created = create_shipment(db, shipment_in, target_customer_id, tenant_id=tenant_id)
+            created = create_shipment(
+                db,
+                shipment_in,
+                target_customer_id,
+                tenant_id=tenant_id,
+                allow_admin_carrier_override=current_user.role in ("admin", "superadmin", "operations", "hub_manager"),
+            )
             successes.append(BulkImportItemOut(
                 row=idx,
                 id=created.id,
@@ -604,12 +616,19 @@ def clone_shipment(
         special_instructions=original.special_instructions,
         insurance=bool(original.insurance),
         insurance_value=original.insurance_value,
-        courier_name=original.courier_name,
+        courier_name=original.recommended_courier_name or original.courier_name,
         service_name=original.service_name,
+        carrier_code=original.carrier_code or original.recommended_carrier_code,
         payment_mode=original.payment_mode or "prepaid_online",
     )
 
-    return create_shipment(db, cloned_req, original.customer_id, tenant_id=tenant_id)
+    return create_shipment(
+        db,
+        cloned_req,
+        original.customer_id,
+        tenant_id=tenant_id,
+        allow_admin_carrier_override=False,
+    )
 
 
 @router.get("", response_model=List[ShipmentOut])
