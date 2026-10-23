@@ -104,19 +104,6 @@ const TIME_SLOTS = [
 // valid booking destinations like Vietnam or Ireland).
 const BOOKING_COUNTRIES = COUNTRY_NAMES;
 
-// Alphabetical by label, so a shipper scanning the dropdown for their item
-// type finds it by name rather than by scrolling every option.
-const CATEGORIES = [
-  { id: 'Apparel & Textiles', label: 'Apparel & Garments', desc: 'Fabrics, clothing, fashion wear', isMed: false, isElec: false },
-  { id: 'Commercial Goods', label: 'Commercial Cargo & Samples', desc: 'B2B export samples, trade goods', isMed: false, isElec: false },
-  { id: 'Document & Parcels', label: 'Documents & Letters', desc: 'Passports, legal contracts, certificates', isMed: false, isElec: false },
-  { id: 'Spices & Foodstuffs', label: 'Dry Foodstuffs & Spices', desc: 'Packaged spices, tea, dry snacks', isMed: false, isElec: false },
-  { id: 'Electronics & Spares', label: 'Electronics & Spare Parts (+₹350)', desc: 'Hardware, PCBs, battery devices', isMed: false, isElec: true },
-  { id: 'Handicrafts & Gifts', label: 'Handicrafts & Gifts', desc: 'Artisanal crafts, gift hampers', isMed: false, isElec: false },
-  { id: 'Pharmaceuticals', label: 'Medicines & Health Samples (+₹450)', desc: 'Prescription medicines, health supplies', isMed: true, isElec: false },
-  { id: 'Personal Effects', label: 'Personal & Household Goods', desc: 'Relocation items, books, personal belongings', isMed: false, isElec: false },
-].sort((a, b) => a.label.localeCompare(b.label));
-
 // The homepage rate calculator and /pricing page each hand off to this page
 // with their own `itemType` id scheme (the homepage already normalises to
 // these exact ids before linking here; /pricing's are short lowercase ids
@@ -134,7 +121,6 @@ const ITEM_TYPE_ALIASES: Record<string, string> = {
 };
 
 function normalizeItemType(raw: string): string {
-  if (CATEGORIES.some(c => c.id === raw)) return raw;
   return ITEM_TYPE_ALIASES[raw] || raw;
 }
 
@@ -645,23 +631,35 @@ function BookContent() {
   const [shipmentType, setShipmentType] = useState<'document' | 'parcel'>(
     urlItemType === 'Document & Parcels' ? 'document' : 'parcel'
   );
-  const [categories, setCategories] = useState<{ code: string; label: string }[]>(() =>
-    CATEGORIES.map(c => ({ code: c.id, label: c.label }))
-  );
+  const [categories, setCategories] = useState<{ code: string; label: string; description?: string; is_med?: boolean; is_elec?: boolean }[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     fetch(`${getApiBaseUrl()}/api/package-categories?active_only=true`)
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (Array.isArray(data) && data.length > 0) {
-          setCategories(data.map((d: any) => ({
+        if (!active) return;
+        if (Array.isArray(data)) {
+          const next = data.map((d: any) => ({
             code: d.code || d.id || d.name,
             label: d.label || d.name || d.code,
-          })));
+            description: d.description || '',
+            is_med: Boolean(d.is_med),
+            is_elec: Boolean(d.is_elec),
+          }));
+          setCategories(next);
+          const preferred = next.find((c: any) => c.code === urlItemType)
+            || next.find((c: any) => c.code === normalizeItemType(urlItemType))
+            || (/document/i.test(urlItemType) ? next.find((c: any) => /document/i.test(`${c.code} ${c.label}`)) : undefined)
+            || next[0];
+          setCategory(current => next.some((c: any) => c.code === current) ? current : (preferred?.code || ''));
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => { if (active) setCategories([]); })
+      .finally(() => { if (active) setCategoriesLoading(false); });
+    return () => { active = false; };
+  }, [urlItemType]);
 
   const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
   const itemDescription = useMemo(() => packageItems.map(i => i.description).filter(Boolean).join(', '), [packageItems]);
@@ -850,6 +848,18 @@ function BookContent() {
 
   // Live Carrier Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
+  const [selectedVendorCode, setSelectedVendorCode] = useState('');
+  const availableVendors = useMemo(() => {
+    const vendors = new Map<string, string>();
+    carrierOptions.forEach(option => {
+      const code = (option.carrier_code || option.courier_code || option.courier_name || '').toUpperCase();
+      if (code && !vendors.has(code)) vendors.set(code, option.courier_name || code);
+    });
+    return Array.from(vendors, ([code, name]) => ({ code, name }));
+  }, [carrierOptions]);
+  const vendorServices = useMemo(() => carrierOptions.filter(option =>
+    (option.carrier_code || option.courier_code || option.courier_name || '').toUpperCase() === selectedVendorCode
+  ), [carrierOptions, selectedVendorCode]);
   const [loadingRates, setLoadingRates] = useState(false);
   const [selectedTier, setSelectedTier] = useState<string>('');
   const [selectedCourier, setSelectedCourier] = useState<string>(urlCourier);
@@ -1037,7 +1047,7 @@ function BookContent() {
     const reqId = ++latestReqIdRef.current;
     setLoadingRates(true);
     try {
-      const selectedCatObj = CATEGORIES.find(c => c.id === category);
+      const selectedCatObj = categories.find(c => c.code === category);
       const boxesPayload = isMultiBox && !weightPending ? multiBoxes.map(b => ({
         length: typeof b.length === 'number' ? b.length : (parseFloat(String(b.length)) || undefined),
         width: typeof b.width === 'number' ? b.width : (parseFloat(String(b.width)) || undefined),
@@ -1054,8 +1064,8 @@ function BookContent() {
         height: (weightPending || isMultiBox) ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
         boxes: boxesPayload,
         category: category,
-        is_medicine: selectedCatObj?.isMed || false,
-        is_electronics: selectedCatObj?.isElec || false,
+        is_medicine: selectedCatObj?.is_med || false,
+        is_electronics: selectedCatObj?.is_elec || false,
       } as any);
 
       if (reqId !== latestReqIdRef.current) return;
@@ -1064,22 +1074,27 @@ function BookContent() {
       setRemoteSurcharge(res?.remote_area_surcharge || 0);
       setPostalStatusMsg(res?.postal_verification_message || '');
 
-      const tierList = (res?.service_tiers && res.service_tiers.length > 0) ? res.service_tiers : (res?.options || []);
-      if (tierList.length > 0) {
-        setCarrierOptions(tierList);
-        const match = (selectedTier ? tierList.find(o => o.service_tier === selectedTier) : null)
-          || (selectedCourier ? tierList.find(o => o.courier_name === selectedCourier && o.service_name === selectedService) : null)
-          || (selectedCourier ? tierList.find(o => o.courier_name?.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0])) : null)
-          || (res?.recommended_tier ? tierList.find(o => o.service_tier === res.recommended_tier) : null)
-          || tierList.find(o => (o as any).is_recommended)
-          || tierList[0];
+      const offers = (res?.options?.length ? res.options : res?.service_tiers || []) as CourierOption[];
+      if (offers.length > 0) {
+        setCarrierOptions(offers);
+        const match = offers.find(o => o.courier_name === selectedCourier && o.service_name === selectedService)
+          || (selectedVendorCode ? offers.find(o => (o.carrier_code || o.courier_code || o.courier_name || '').toUpperCase() === selectedVendorCode) : null)
+          || (urlCourier ? offers.find(o => o.courier_name === urlCourier) : null);
 
         if (match) {
           setSelectedTier(match.service_tier || '');
           setSelectedCourier(match.courier_name);
           setSelectedService(match.service_name);
+          setSelectedVendorCode((match.carrier_code || match.courier_code || match.courier_name || '').toUpperCase());
           setTotalPrice(match.total);
           setDays(match.estimated_days);
+        } else {
+          setSelectedTier('');
+          setSelectedCourier('');
+          setSelectedService('');
+          setSelectedVendorCode('');
+          setTotalPrice(0);
+          setDays('');
         }
       } else {
         setCarrierOptions([]);
@@ -1106,7 +1121,7 @@ function BookContent() {
 
   useEffect(() => {
     fetchRates();
-  }, [destinationCountry, destinationPostal, actualWeight, isMultiBox, multiBoxes, totalActualWeight, weightPending, lengthCm, widthCm, heightCm, category]);
+  }, [destinationCountry, destinationPostal, actualWeight, isMultiBox, multiBoxes, totalActualWeight, weightPending, lengthCm, widthCm, heightCm, category, categories]);
 
   // Fetch KYC status and saved addresses on user login
   const fetchKyc = async () => {
@@ -1726,6 +1741,9 @@ function BookContent() {
     }
 
     const errors: Record<string, string> = {};
+    if (!category || !categories.some(option => option.code === category)) {
+      errors.category = 'Please choose an active product category.';
+    }
 
     // 1. Package & Carrier Specifications
     if (!destinationCountry) {
@@ -2930,10 +2948,23 @@ function BookContent() {
                                   type="button"
                                   onClick={() => {
                                     setShipmentType(opt.type);
+                                    let nextCategory = category;
                                     if (opt.type === 'document') {
-                                      setCategory('Document & Parcels');
-                                    } else if (category === 'Document & Parcels') {
-                                      setCategory(categories.find(c => c.code !== 'Document & Parcels')?.code || 'Apparel & Textiles');
+                                      const documentCategory = categories.find(c => /document/i.test(`${c.code} ${c.label}`));
+                                      if (documentCategory) nextCategory = documentCategory.code;
+                                    } else if (categories.find(c => c.code === category && /document/i.test(`${c.code} ${c.label}`))) {
+                                      const parcelCategory = categories.find(c => !/document/i.test(`${c.code} ${c.label}`));
+                                      if (parcelCategory) nextCategory = parcelCategory.code;
+                                    }
+                                    if (nextCategory !== category) {
+                                      setCategory(nextCategory);
+                                      setCarrierOptions([]);
+                                      setSelectedCourier('');
+                                      setSelectedService('');
+                                      setSelectedTier('');
+                                      setSelectedVendorCode('');
+                                      setTotalPrice(0);
+                                      setDays('');
                                     }
                                   }}
                                   className={`flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl border-2 text-center transition-all ${
@@ -2958,13 +2989,25 @@ function BookContent() {
                         {/* Category Dropdown — hidden for documents */}
                         {shipmentType === 'parcel' && (
                         <div>
-                          <label className={LABEL}>Package Category *</label>
+                          <label className={LABEL}>1. Product Category *</label>
                           <select
                             value={category}
-                            onChange={e => setCategory(e.target.value)}
+                            onChange={e => {
+                              setCategory(e.target.value);
+                              setSelectedCourier('');
+                              setSelectedService('');
+                              setSelectedTier('');
+                              setSelectedVendorCode('');
+                              setCarrierOptions([]);
+                              setTotalPrice(0);
+                              setDays('');
+                            }}
                             className={INPUT_VALID}
                             required
+                            disabled={categoriesLoading || categories.length === 0}
                           >
+                            {categoriesLoading && <option value="">Loading categories…</option>}
+                            {!categoriesLoading && categories.length === 0 && <option value="">No active categories available</option>}
                             {categories.map(cat => (
                               <option key={cat.code} value={cat.code}>
                                 {cat.label}
@@ -3298,7 +3341,7 @@ function BookContent() {
                         {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
                         <div className="pt-2 border-t border-gray-100">
                           <div className="flex items-center justify-between mb-1.5">
-                            <label className={LABEL}>Select Courier Partner *</label>
+                            <label className={LABEL}>2. Select Vendor *</label>
                             {loadingRates && (
                               <span className="text-[11px] font-medium text-emerald-700 flex items-center gap-1 animate-pulse">
                                 <Loader2 size={11} className="animate-spin" /> Fetching rates…
@@ -3310,24 +3353,45 @@ function BookContent() {
                             <p className="text-[11px] text-red-600 font-medium mb-2">{fieldErrors.selectedCourier}</p>
                           )}
 
+                          <select
+                            value={selectedVendorCode}
+                            onChange={e => {
+                              const code = e.target.value;
+                              setSelectedVendorCode(code);
+                              setSelectedCourier('');
+                              setSelectedService('');
+                              setSelectedTier('');
+                              setTotalPrice(0);
+                              setDays('');
+                            }}
+                            className={INPUT_VALID}
+                            disabled={availableVendors.length === 0}
+                            aria-label="Select vendor"
+                          >
+                            <option value="">{availableVendors.length ? 'Choose a vendor' : 'Enter destination details to see vendors'}</option>
+                            {availableVendors.map(vendor => <option key={vendor.code} value={vendor.code}>{vendor.name}</option>)}
+                          </select>
+
                           {carrierOptions.length === 0 && !loadingRates ? (
                             <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-lg text-[11px] text-ink-soft font-normal">
                               {!destinationCountry
                                 ? 'Select destination country to view rates.'
                                 : !destinationPostal
                                   ? 'Enter destination postal code to view available carrier quotes.'
-                                  : 'No carrier quotes currently available for this destination.'}
+                                : 'No carrier quotes currently available for this destination.'}
+                            </div>
+                          ) : !selectedVendorCode ? (
+                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-lg text-[11px] text-ink-soft font-normal">
+                              Choose a vendor to see its available services.
                             </div>
                           ) : (
                             <div className="space-y-2.5">
-                              {carrierOptions.map((opt, idx) => {
+                              {vendorServices.map((opt, idx) => {
                                 if (!opt) return null;
-                                const displayName = opt.service_tier_title || opt.courier_name || 'Courier';
+                                const displayName = opt.service_name || opt.service_tier_title || opt.courier_name || 'Courier service';
                                 const courierName = opt.courier_name || displayName;
                                 const serviceName = opt.service_name || '';
-                                const isSelected = selectedTier
-                                  ? selectedTier === opt.service_tier
-                                  : (selectedCourier === courierName && selectedService === serviceName);
+                                const isSelected = Boolean(selectedService && selectedCourier === courierName && selectedService === serviceName);
 
                                   const isRecommended = Boolean(opt.is_recommended);
                                   const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
@@ -3351,6 +3415,7 @@ function BookContent() {
                                       key={`${courierName}-${opt.service_tier || serviceName || idx}`}
                                       onClick={() => {
                                         setSelectedTier(opt.service_tier || '');
+                                        setSelectedVendorCode((opt.carrier_code || opt.courier_code || courierName).toUpperCase());
                                         setSelectedCourier(courierName);
                                         setSelectedService(serviceName);
                                         setTotalPrice(opt.total || 0);

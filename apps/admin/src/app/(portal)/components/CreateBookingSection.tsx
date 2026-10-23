@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { shipmentsApi, pricingApi, adminApi, deliveryPartnersApi, CourierOption, ShipmentCreate, UserOut, DeliveryPartner } from '@/lib/api';
+import { shipmentsApi, pricingApi, adminApi, CourierOption, ShipmentCreate, UserOut } from '@/lib/api';
 import {
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail,
   Globe, AlertCircle, Check, RefreshCw, Copy, PlusCircle, ArrowRight,
@@ -32,17 +32,6 @@ import {
 } from '@/lib/validation';
 import SearchableCountrySelect from './SearchableCountrySelect';
 import PageIntro from './PageIntro';
-
-const CARGO_CATEGORIES = [
-  { value: 'documents', label: 'Documents & Printed Papers', desc: 'Passports, legal contracts, certificates' },
-  { value: 'parcel', label: 'Commercial Sample / Parcel', desc: 'B2B export samples, trade goods' },
-  { value: 'food', label: 'Homemade Food Items & Sweets', desc: 'Packaged dry snacks, spices, sweets' },
-  { value: 'medicines', label: 'Prescription Medicines (Form 12B)', desc: 'Doctor Rx certified medicines' },
-  { value: 'electronics', label: 'Electronics & Batteries', desc: 'Hardware, battery devices' },
-  { value: 'cosmetics', label: 'Cosmetics, Powders & Liquids', desc: 'Personal care, powders, toiletries' },
-  { value: 'garments', label: 'Readymade Garments & Textiles', desc: 'Fabrics, clothing, fashion wear' },
-  { value: 'excess_baggage', label: 'Personal Effects & Baggage', desc: 'Relocation items, personal belongings' },
-];
 
 export interface PieceItem {
   childAwb: string;
@@ -125,7 +114,7 @@ function CreateBookingInner() {
     receiver_document_no: '',
 
     // Services details
-    category: searchParams?.get('category') || 'documents',
+    category: searchParams?.get('category') || '',
     shipment_value: searchParams?.get('shipment_value') || '',
     shipment_currency: 'INR',
     pieces: searchParams?.get('pieces') || '1',
@@ -212,6 +201,26 @@ function CreateBookingInner() {
 
   // Registered Customer Roster for quick account linking
   const [registeredCustomers, setRegisteredCustomers] = useState<UserOut[]>([]);
+  const [packageCategories, setPackageCategories] = useState<Array<{ id: number; code: string; label: string; description?: string | null; is_med?: boolean; is_elec?: boolean; is_active?: boolean }>>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    adminApi.getPackageCategories(false)
+      .then(categories => {
+        if (!active || !Array.isArray(categories)) return;
+        const activeCategories = categories.filter((item: any) => item.is_active !== false);
+        setPackageCategories(activeCategories);
+        setFormData(prev => ({
+          ...prev,
+          category: activeCategories.some((item: any) => item.code === prev.category)
+            ? prev.category
+            : activeCategories[0]?.code || '',
+        }));
+      })
+      .catch(() => { if (active) setPackageCategories([]); })
+      .finally(() => { if (active) setCategoriesLoading(false); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     let active = true;
     adminApi.getUsers(0, 100)
@@ -226,27 +235,11 @@ function CreateBookingInner() {
 
   // Courier Rates & Vendor Selection
   const [options, setOptions] = useState<CourierOption[]>([]);
-  const [serviceTiers, setServiceTiers] = useState<CourierOption[]>([]);
-  const [deliveryPartners, setDeliveryPartners] = useState<DeliveryPartner[]>([]);
-  const [selectedServiceTier, setSelectedServiceTier] = useState<string>('ALL');
-  const [selectedVendorCode, setSelectedVendorCode] = useState<string>('AUTO');
+  const [selectedVendorCode, setSelectedVendorCode] = useState<string>('');
   const [selectedOption, setSelectedOption] = useState<CourierOption | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState('');
 
-  // Fetch Delivery Partners
-  useEffect(() => {
-    let active = true;
-    deliveryPartnersApi.list()
-      .then(partners => {
-        if (active && Array.isArray(partners)) {
-          setDeliveryPartners(partners);
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
-
-  // Derived available vendor list from active quotes & registered partners
+  // Vendors are derived from live quotes for the selected product and route.
   const availableVendors = useMemo(() => {
     const map = new Map<string, string>();
     options.forEach(opt => {
@@ -254,13 +247,8 @@ function CreateBookingInner() {
       const name = opt.courier_name || code;
       if (code && !map.has(code)) map.set(code, name);
     });
-    deliveryPartners.forEach(dp => {
-      const code = ((dp as any).carrier_code || dp.code || '').toUpperCase();
-      const name = dp.name || code;
-      if (code && !map.has(code)) map.set(code, name);
-    });
     return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
-  }, [options, deliveryPartners]);
+  }, [options]);
 
   // One entry per distinct offer (the rate engine can return the same quote more than once).
   const uniqueOptions = useMemo(() => {
@@ -273,24 +261,24 @@ function CreateBookingInner() {
     });
   }, [options]);
 
-  // Filter options based on chosen service tier and chosen vendor
+  // Show only services belonging to the selected vendor.
   const filteredOptions = useMemo(() => {
     return uniqueOptions.filter(opt => {
-      if (selectedServiceTier !== 'ALL') {
-        const tier = (opt.service_tier || '').toUpperCase();
-        if (tier !== selectedServiceTier) return false;
-      }
-      if (selectedVendorCode !== 'AUTO') {
-        const cCode = (opt.carrier_code || opt.courier_name || '').toUpperCase();
-        if (cCode !== selectedVendorCode.toUpperCase()) return false;
-      }
+      if (!selectedVendorCode) return false;
+      const cCode = (opt.carrier_code || opt.courier_name || '').toUpperCase();
+      if (cCode !== selectedVendorCode.toUpperCase()) return false;
       return true;
     });
-  }, [uniqueOptions, selectedServiceTier, selectedVendorCode]);
+  }, [uniqueOptions, selectedVendorCode]);
 
   // Update Field Handler
   const updateField = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    if (field === 'category') {
+      setSelectedOption(null);
+      setSelectedVendorCode('');
+      setOptions([]);
+    }
     if (fieldErrors[field]) {
       setFieldErrors(prev => {
         const next = { ...prev };
@@ -448,7 +436,7 @@ function CreateBookingInner() {
   // Calculate Rates from API
   const calculateRates = useCallback(async (silent = false) => {
     const weightNum = Number(formData.actual_weight);
-    if (!formData.receiver_country || !weightNum || weightNum <= 0) {
+    if (!formData.category || !formData.receiver_country || !weightNum || weightNum <= 0) {
       if (!silent) {
         setValidationError('Please enter a destination country and actual weight (> 0) to calculate rates.');
       }
@@ -482,17 +470,9 @@ function CreateBookingInner() {
         boxes: boxesPayload,
       });
       setOptions(res.options || []);
-      setServiceTiers(res.service_tiers || []);
+      setSelectedOption(null);
+      setSelectedVendorCode('');
       if (res.options && res.options.length > 0) {
-        setSelectedOption(prev => {
-          if (prev) {
-            const match = res.options.find(
-              o => courierOptionKey(o) === courierOptionKey(prev)
-            );
-            if (match) return match;
-          }
-          return res.options[0];
-        });
         if (fieldErrors['selectedOption']) {
           setFieldErrors(prev => {
             const next = { ...prev };
@@ -502,6 +482,7 @@ function CreateBookingInner() {
         }
       } else {
         setSelectedOption(null);
+        setSelectedVendorCode('');
       }
     } catch (err: any) {
       if (!silent) {
@@ -853,8 +834,8 @@ function CreateBookingInner() {
         category: formData.category,
         courier_name: selectedOption.courier_name,
         service_name: selectedOption.service_name,
-        service_tier: selectedOption.service_tier || (selectedServiceTier !== 'ALL' ? selectedServiceTier : undefined),
-        carrier_code: selectedOption.carrier_code || (selectedVendorCode !== 'AUTO' ? selectedVendorCode : undefined),
+        service_tier: selectedOption.service_tier || undefined,
+        carrier_code: selectedOption.carrier_code || selectedVendorCode || undefined,
         total_price: selectedOption.total,
         estimated_days: selectedOption.estimated_days,
         payment_mode: formData.payment_type.toLowerCase().includes('cash') ? 'cash_on_pickup' : 'prepaid_online',
@@ -1927,16 +1908,19 @@ function CreateBookingInner() {
             {/* Cargo Product / Category */}
             <div>
               <label htmlFor="field-category" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Product Category <span className="text-rose-500 font-bold">*</span>
+                1. Product Category <span className="text-rose-500 font-bold">*</span>
               </label>
               <select
                 id="field-category"
                 value={formData.category}
                 onChange={e => updateField('category', e.target.value)}
                 className={inputClass()}
+                disabled={categoriesLoading || packageCategories.length === 0}
               >
-                {CARGO_CATEGORIES.map(cat => (
-                  <option key={cat.value} value={cat.value}>
+                {categoriesLoading && <option value="">Loading categories…</option>}
+                {!categoriesLoading && packageCategories.length === 0 && <option value="">No active categories configured</option>}
+                {packageCategories.map(cat => (
+                  <option key={cat.id} value={cat.code}>
                     {cat.label}
                   </option>
                 ))}
@@ -1961,48 +1945,10 @@ function CreateBookingInner() {
                 </button>
               </div>
 
-              {/* Courier Service Tier Selector */}
-              <div>
-                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1.5">
-                  1. Filter by Service Level / Tier
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
-                  {[
-                    { key: 'ALL', label: 'All Services', icon: Globe },
-                    { key: 'EXPRESS', label: 'Express Priority', icon: Zap },
-                    { key: 'STANDARD', label: 'Standard Air', icon: Plane },
-                    { key: 'ECONOMY', label: 'Economy Saver', icon: TagIcon },
-                  ].map(t => {
-                    const IconComp = t.icon;
-                    const isActive = selectedServiceTier === t.key;
-                    return (
-                      <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => {
-                          setSelectedServiceTier(t.key);
-                          const match = uniqueOptions.find(o => t.key === 'ALL' || (o.service_tier || '').toUpperCase() === t.key);
-                          if (match) setSelectedOption(match);
-                        }}
-                        className={cn(
-                          "px-2.5 py-2 rounded-lg border text-left text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
-                          isActive
-                            ? "border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-primary)] font-semibold shadow-2xs ring-1 ring-[var(--brand-primary)]/20"
-                            : "border-[var(--border-default)] hover:border-slate-300 dark:hover:border-slate-600 bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                        )}
-                      >
-                        <IconComp size={13} className={isActive ? "text-[var(--brand-primary)]" : "text-slate-400"} />
-                        <span className="truncate">{t.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Vendor Choice Selector */}
               <div>
                 <label htmlFor="field-vendor-choice" className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                  2. 3PL Courier Vendor / Carrier Partner
+                  2. Select vendor / carrier partner
                 </label>
                 <select
                   id="field-vendor-choice"
@@ -2010,17 +1956,12 @@ function CreateBookingInner() {
                   onChange={e => {
                     const code = e.target.value;
                     setSelectedVendorCode(code);
-                    if (code === 'AUTO') {
-                      const match = (filteredOptions.length > 0 ? filteredOptions : uniqueOptions)[0];
-                      if (match) setSelectedOption(match);
-                    } else {
-                      const match = uniqueOptions.find(o => (o.carrier_code || o.courier_name || '').toUpperCase() === code.toUpperCase());
-                      if (match) setSelectedOption(match);
-                    }
+                    setSelectedOption(null);
                   }}
                   className={inputClass()}
+                  disabled={availableVendors.length === 0}
                 >
-                  <option value="AUTO">Auto-Assign Least Cost Vendor (Recommended)</option>
+                  <option value="">{availableVendors.length ? 'Choose a vendor' : 'Calculate rates to see vendors'}</option>
                   {availableVendors.map(v => (
                     <option key={v.code} value={v.code}>
                       {v.name} ({v.code})
@@ -2033,11 +1974,11 @@ function CreateBookingInner() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
-                    3. Available Courier Services &amp; Tariffs
+                    3. Select a service offered by this vendor
                   </label>
-                  {uniqueOptions.length > 0 && (
+                  {filteredOptions.length > 0 && (
                     <span className="text-[10px] text-slate-500 font-medium">
-                      {(filteredOptions.length === 0 ? uniqueOptions : filteredOptions).length} option(s) available
+                      {filteredOptions.length} option(s) available
                     </span>
                   )}
                 </div>
@@ -2067,15 +2008,21 @@ function CreateBookingInner() {
                       <RefreshCw size={11} /> Calculate Rates Now
                     </button>
                   </div>
+                ) : !selectedVendorCode ? (
+                  <div className="p-4 text-center rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)]">
+                    Choose a vendor to see its available services.
+                  </div>
+                ) : filteredOptions.length === 0 ? (
+                  <div className="p-4 text-center rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)]">
+                    No services are available for this vendor and route.
+                  </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
-                    {(filteredOptions.length === 0 ? uniqueOptions : filteredOptions).map((opt, i) => {
+                    {filteredOptions.map((opt, i) => {
                       // Exactly one card is selected: the chosen offer, or the first when none is chosen yet.
-                      const isSelected = selectedOption
-                        ? courierOptionKey(selectedOption) === courierOptionKey(opt)
-                        : i === 0;
+                      const isSelected = Boolean(selectedOption && courierOptionKey(selectedOption) === courierOptionKey(opt));
 
-                      const displayName = opt.service_tier_title || opt.service_name || opt.courier_name;
+                      const displayName = opt.service_name || opt.service_tier_title || opt.courier_name;
 
                       const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
                       const badge = optionBadges.length > 0 ? (
@@ -2097,9 +2044,9 @@ function CreateBookingInner() {
                         <div
                           key={courierOptionKey(opt)}
                           onClick={() => {
-                            // Picking a card only selects it; the tier / vendor filters stay as the
-                            // user set them so every other eligible option remains visible.
+                            // Picking a service keeps the selected vendor in place.
                             setSelectedOption(opt);
+                            setSelectedVendorCode((opt.carrier_code || opt.courier_name || '').toUpperCase());
                             if (fieldErrors.selectedOption) {
                               setFieldErrors(prev => {
                                 const next = { ...prev };
@@ -2169,7 +2116,6 @@ function CreateBookingInner() {
                     const opt = options.find(o => o.courier_name === c && o.service_name === s);
                     if (opt) {
                       setSelectedOption(opt);
-                      if (opt.service_tier) setSelectedServiceTier(opt.service_tier.toUpperCase());
                       if (opt.carrier_code) setSelectedVendorCode(opt.carrier_code.toUpperCase());
                     }
                   }}
