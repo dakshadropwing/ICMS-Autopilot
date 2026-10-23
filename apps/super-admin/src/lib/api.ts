@@ -88,6 +88,7 @@ export type {
   SuperAdminSessionOut,
   OperatorOut,
   BillingSummaryOut,
+  BillingSellerProfile,
   BillingSubscriptionRow,
   CarrierCapabilities,
   CarrierRegistryItem,

@@ -5,6 +5,15 @@ import { superadminApi, MasterDataItem } from '@/lib/api';
 import { Database, Plus, X, Loader2, Trash2, ShieldAlert } from 'lucide-react';
 import { PageHeader, EmptyState, SkeletonTable, InlineErrorPanel } from '@/components/ui';
 
+/** The master-data categories, shared by the filter and the Add Entry form. */
+const MASTER_CATEGORIES = [
+  { value: 'carrier', label: 'Carrier', filterLabel: 'Carriers' },
+  { value: 'country', label: 'Country', filterLabel: 'Countries' },
+  { value: 'destination_country', label: 'Destination Country', filterLabel: 'Destination Countries' },
+  { value: 'currency', label: 'Currency', filterLabel: 'Currencies' },
+  { value: 'shipment_category', label: 'Shipment Category', filterLabel: 'Shipment Categories' },
+] as const;
+
 export default function MasterDataPage() {
   const [data, setData] = useState<MasterDataItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,14 +115,12 @@ export default function MasterDataPage() {
       <InlineErrorPanel message={actionError} onDismiss={() => setActionError(null)} />
       <PageHeader
         title="Master Data"
-        subtitle="Platform-wide standard lookup dictionaries for destinations, currencies and categories"
+        subtitle="Platform-wide standard lookup dictionaries for carriers, countries, destinations, currencies and categories"
         actions={
           <>
             <select className="input" style={{ width: 'auto' }} value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
               <option value="">All Categories</option>
-              <option value="destination_country">Destination Countries</option>
-              <option value="currency">Currencies</option>
-              <option value="shipment_category">Shipment Categories</option>
+              {MASTER_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.filterLabel}</option>)}
             </select>
             <button onClick={() => setShowAddModal(true)} className="btn btn-primary">
               <Plus size={14} />Add Entry
@@ -193,9 +200,7 @@ export default function MasterDataPage() {
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Category *</label>
                 <select className="input" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-                  <option value="destination_country">Destination Country</option>
-                  <option value="currency">Currency</option>
-                  <option value="shipment_category">Shipment Category</option>
+                  {MASTER_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
                 {fieldErrors.category && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.category}</div>}
               </div>

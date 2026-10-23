@@ -84,7 +84,7 @@ export default function IntegrationsPage() {
     'Messaging & Notifications';
 
   const inp = 'input';
-  const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5';
+  const lbl = 'block text-xs font-semibold uppercase tracking-wider text-[var(--text-3)] mb-1.5';
 
   return (
     <div className="space-y-6">

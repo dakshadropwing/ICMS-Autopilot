@@ -1,4 +1,5 @@
 'use client';
+import { readImpersonation, isImpersonationStale, clearImpersonation } from '@/lib/impersonation';
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -355,8 +356,23 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     if (loading) return;
     if (!isLoggedIn) { router.replace('/login'); return; }
     if (user && user.role !== 'superadmin') { return; }
-    const imp = localStorage.getItem('icms_impersonating_tenant');
-    if (imp) setImpersonatingTenant(imp);
+    // Coming back from the tenant app after "Exit impersonation" (it leaves a marker in the
+    // URL hash), or holding flags older than the 30-minute impersonation session: the
+    // impersonation is over, so end it here too instead of showing a stale banner.
+    const exitedFromTenant = new URLSearchParams(window.location.hash.slice(1)).get('imp_exit') === '1';
+    const info = readImpersonation();
+    if (exitedFromTenant || (info && isImpersonationStale(info))) {
+      if (exitedFromTenant && info?.tenantId) {
+        superadminApi.logImpersonationEnd(info.tenantId, info.auditRef).catch(() => { /* audit gap shows on the impersonation log */ });
+      }
+      clearImpersonation();
+      setImpersonatingTenant(null);
+      if (exitedFromTenant) {
+        window.history.replaceState({}, '', window.location.pathname + window.location.search);
+      }
+      return;
+    }
+    if (info) setImpersonatingTenant(info.tenant);
   }, [loading, isLoggedIn, user, router]);
 
   const handleAccessDeniedLogout = useCallback(() => {
@@ -381,17 +397,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   }, []);
 
   const handleExitImpersonation = useCallback(async () => {
-    const tenantId = Number(localStorage.getItem('icms_impersonating_tenant_id') || 0);
-    const auditRef = localStorage.getItem('icms_impersonating_audit_ref') || '';
+    const info = readImpersonation();
     try {
-      await superadminApi.logImpersonationEnd(tenantId, auditRef);
+      await superadminApi.logImpersonationEnd(info?.tenantId ?? 0, info?.auditRef ?? '');
     } catch {
       // Exiting must always succeed; the audit gap is surfaced by the impersonation log page.
     }
     // Only remove the impersonation keys — never remove the super-admin's own JWT
-    localStorage.removeItem('icms_impersonating_tenant');
-    localStorage.removeItem('icms_impersonating_tenant_id');
-    localStorage.removeItem('icms_impersonating_audit_ref');
+    clearImpersonation();
     setImpersonatingTenant(null);
     window.location.href = '/';
   }, []);

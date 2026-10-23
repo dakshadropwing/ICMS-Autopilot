@@ -58,6 +58,7 @@ export { blogApi } from './blog';
 export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
+export type { BillingSellerProfile, BillingSellerProfileInput } from './superadmin';
 export { superadminApi, systemAnnouncementsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export type { TenantUsageRow, PublicBranding } from './superadmin';
 export type { RbacPermission, RbacRole, LoggableContainer } from './superadmin';

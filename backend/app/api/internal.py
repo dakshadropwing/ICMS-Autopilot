@@ -797,6 +797,56 @@ def internal_tenants_stats(tenant_ids: str, db: Session = Depends(get_db)):
     }
 
 
+@router.get("/usage/monthly", dependencies=[Depends(require_internal_secret)])
+def internal_monthly_usage(month: str, tenant_ids: str, db: Session = Depends(get_db)):
+    """Per-tenant plan-quota consumption for one calendar month (``YYYY-MM``, UTC), computed
+    from the source data so it can never drift from reality.
+
+    * shipments — bookings created within the month;
+    * customers — customer accounts that existed by the end of the month;
+    * users — active staff seats (everyone except customers and platform superadmins)
+      that existed by the end of the month.
+    """
+    from app.models.shipment import Shipment
+    from sqlalchemy import func as _func
+    try:
+        start = datetime.datetime.strptime(month, "%Y-%m")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="month must be YYYY-MM")
+    end = datetime.datetime(start.year + (start.month == 12), start.month % 12 + 1, 1)
+    try:
+        ids = [int(x) for x in tenant_ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="tenant_ids must be a comma-separated list of integers")
+    if not ids:
+        return {}
+
+    shipments = dict(
+        db.query(Shipment.tenant_id, _func.count(Shipment.id))
+        .filter(Shipment.tenant_id.in_(ids), Shipment.created_at >= start, Shipment.created_at < end)
+        .group_by(Shipment.tenant_id).all()
+    )
+    customers = dict(
+        db.query(User.tenant_id, _func.count(User.id))
+        .filter(User.tenant_id.in_(ids), User.role == "customer", User.created_at < end)
+        .group_by(User.tenant_id).all()
+    )
+    staff = dict(
+        db.query(User.tenant_id, _func.count(User.id))
+        .filter(User.tenant_id.in_(ids), User.role.notin_(["customer", "superadmin"]),
+                User.is_active.is_(True), User.created_at < end)
+        .group_by(User.tenant_id).all()
+    )
+    return {
+        str(tid): {
+            "shipments": shipments.get(tid, 0),
+            "customers": customers.get(tid, 0),
+            "users": staff.get(tid, 0),
+        }
+        for tid in ids
+    }
+
+
 @router.get("/sessions", dependencies=[Depends(require_internal_secret)])
 def internal_list_superadmin_sessions(db: Session = Depends(get_db)):
     """Superadmin login-session tracking stays here: it's rows about this

@@ -357,8 +357,13 @@ class TestUsageMeteringAndQuotaEnforcement:
         assert chk2_data["has_quota"] is False
         assert chk2_data["remaining"] == 0
 
-        # 5. Superadmin reads multi-tenant usage table
-        r_usage = client.get("/api/superadmin/usage", headers=sa_headers())
+        # 5. Superadmin reads the multi-tenant usage table. Usage is reported from the monolith's
+        #    own data (the push counters above only drive the pre-action quota check).
+        with patch(
+            "app.services.monolith_client.get_monthly_usage",
+            return_value={str(tenant.id): {"shipments": 6, "customers": 0, "users": 0}},
+        ):
+            r_usage = client.get("/api/superadmin/usage", headers=sa_headers())
         assert r_usage.status_code == 200
         usage_rows = r_usage.json()
         t_row = next((row for row in usage_rows if row["tenant_id"] == tenant.id), None)

@@ -9,23 +9,12 @@
  * universal across browsers.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Camera, Search, ShieldAlert, X, ZoomIn } from 'lucide-react';
 import { RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
 import FullScreenPortal from '@/components/FullScreenPortal';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-
-interface BarcodeDetectorResult {
-  rawValue: string;
-}
-interface BarcodeDetectorInstance {
-  detect: (source: CanvasImageSource) => Promise<BarcodeDetectorResult[]>;
-}
-declare global {
-  interface Window {
-    BarcodeDetector?: new (options?: { formats?: string[] }) => BarcodeDetectorInstance;
-  }
-}
+import { useCameraScanner } from '@/hooks/useCameraScanner';
 
 interface ScanJumpModalProps {
   runSheet: RunSheet | null;
@@ -60,63 +49,22 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
   const appTheme = useAppTheme();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [scanUnsupported, setScanUnsupported] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const detectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stopScan = () => {
-    if (detectTimerRef.current) clearInterval(detectTimerRef.current);
-    detectTimerRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    setScanning(false);
-  };
-
-  useEffect(() => () => stopScan(), []);
-
   const submit = (raw: string) => {
     const hit = findJob(runSheet, raw);
     if (!hit) {
       setError(`No matching job found in your run sheet for "${raw.trim()}".`);
       return;
     }
-    stopScan();
+    camera.stop();
     onJump(hit.leg, hit.job);
   };
 
-  const startScan = async () => {
-    setError(null);
-    if (typeof window === 'undefined' || !window.BarcodeDetector) {
-      setScanUnsupported(true);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      const detector = new window.BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'qr_code'] });
-      setScanning(true);
-      detectTimerRef.current = setInterval(async () => {
-        if (!videoRef.current) return;
-        try {
-          const results = await detector.detect(videoRef.current);
-          if (results.length > 0) {
-            submit(results[0].rawValue);
-          }
-        } catch {
-          // transient decode error on a mid-motion frame — just retry next tick
-        }
-      }, 400);
-    } catch {
-      setScanUnsupported(true);
-      setError('Could not access the camera. Enter the AWB / booking number manually below.');
-    }
-  };
+  const camera = useCameraScanner(submit);
+  const scanning = camera.live;
+  // Offer the camera button unless the browser cannot read barcodes at all.
+  const scanUnsupported = !camera.canDetect;
+  const startScan = () => { setError(null); camera.start(); };
+  const stopScan = camera.stop;
 
   return (
     <FullScreenPortal>
@@ -140,7 +88,7 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
           <div className="p-5 space-y-4">
             {scanning ? (
               <div className="relative rounded-2xl overflow-hidden bg-black aspect-square">
-                <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
+                <video ref={camera.videoRef} className="w-full h-full object-cover" muted playsInline />
                 <div className="absolute inset-6 border-2 border-emerald-400/80 rounded-xl pointer-events-none" />
                 <button
                   type="button"
@@ -183,6 +131,13 @@ export default function ScanJumpModal({ runSheet, onClose, onJump }: ScanJumpMod
                 Find
               </button>
             </div>
+
+            {camera.error && (
+              <div className="p-2.5 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
+                <ShieldAlert size={14} className="mt-0.5 flex-shrink-0" />
+                <span>{camera.error}</span>
+              </div>
+            )}
 
             {error && (
               <div className="p-2.5 bg-red-50 dark:bg-red-500/15 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-start gap-1.5">
