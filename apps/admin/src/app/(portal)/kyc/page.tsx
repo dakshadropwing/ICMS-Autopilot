@@ -604,7 +604,7 @@ export default function KYCPage() {
             </div>
 
             {/* Status Segmented Control */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-[var(--text-subtle)] font-medium">Status:</span>
               <div className="seg-control">
                 {FILTERS.map(f => (

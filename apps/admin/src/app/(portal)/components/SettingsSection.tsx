@@ -1270,7 +1270,7 @@ export default function SettingsSection() {
                 <Banner feedback={securityPrefsMsg} onDismiss={() => setSecurityPrefsMsg(null)} />
 
                 <div className="space-y-4 divide-y divide-[var(--border-soft)]">
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div>
                       <div className="text-xs font-bold text-[var(--text-primary)]">Inactivity Session Timeout</div>
                       <div className="text-xs text-[var(--text-muted)] mt-0.5">Automatically lock portal session when idle.</div>
