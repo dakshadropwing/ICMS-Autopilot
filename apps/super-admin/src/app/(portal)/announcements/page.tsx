@@ -1,7 +1,5 @@
-'use client';
-
-import AlertsPage from '../alerts/page';
+import AlertsDashboard from '@/components/AlertsDashboard';
 
 export default function AnnouncementsPage() {
-  return <AlertsPage defaultTab="announcements" />;
+  return <AlertsDashboard defaultTab="announcements" />;
 }
