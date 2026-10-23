@@ -301,7 +301,7 @@ export default function DayEndReportSection() {
   };
 
   return (
-    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none overflow-x-auto print:overflow-x-visible">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none overflow-x-hidden print:overflow-x-visible">
       {/* ── SCREEN ONLY: Toolbar & Configuration Controls ── */}
       <div className="print:hidden flex flex-col gap-4">
         <PageIntro
@@ -674,6 +674,7 @@ export default function DayEndReportSection() {
       {/* ══════════════════════════════════════════════════════════════
           OFFICIAL UNIEX DAILY REPORT SHEET (EXACT MATCH TO REFERENCE PHOTO)
       ══════════════════════════════════════════════════════════════ */}
+      <div className="overflow-x-auto print:overflow-visible w-full">
       <div
         id="uniex-daily-report-sheet"
         className="bg-[var(--bg-card)] border-2 border-[var(--border-strong)] rounded-xl p-4 shadow-md max-w-[1360px] mx-auto text-[var(--text-primary)] font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
@@ -1075,6 +1076,7 @@ export default function DayEndReportSection() {
           </table>
         </div>
       </div>
+      </div>{/* end overflow-x-auto report wrapper */}
 
       {/* ══════════════════════════════════════════════════════════════
           PRINT SPECIFIC STYLES (A4 Landscape, pixel-perfect printout)
