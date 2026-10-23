@@ -1009,18 +1009,20 @@ export default function ManifestSection() {
                                   </div>
                                 )}
                               </td>
-                              <td className="font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                                {s.consignee}
+                              <td className="font-semibold text-[var(--text-primary)]">
+                                <div className="max-w-[160px] truncate">{s.consignee}</div>
                               </td>
-                              <td className="text-[var(--text-secondary)] whitespace-nowrap">
-                                {s.city} {s.postal_code ? `- ${s.postal_code}` : ''}
+                              <td className="text-[var(--text-secondary)]">
+                                <div className="max-w-[130px] truncate">{s.city}{s.postal_code ? ` - ${s.postal_code}` : ''}</div>
                               </td>
                               <td className="text-center whitespace-nowrap">
                                 <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
                                   {s.destination}
                                 </span>
                               </td>
-                              <td className="font-medium text-[var(--text-secondary)] whitespace-nowrap">{s.service}</td>
+                              <td className="font-medium text-[var(--text-secondary)]">
+                                <div className="max-w-[120px] truncate">{s.service}</div>
+                              </td>
                               <td className="text-right font-medium text-[var(--text-primary)] tabular-nums font-mono whitespace-nowrap">
                                 {s.actual_weight.toFixed(3)}
                               </td>
@@ -1196,11 +1198,11 @@ export default function ManifestSection() {
                               {m.status}
                             </span>
                           </td>
-                          <td className="text-xs text-[var(--text-muted)] whitespace-nowrap">
-                            {m.created_by || 'Operations'}
+                          <td className="text-xs text-[var(--text-muted)]">
+                            <div className="max-w-[120px] truncate">{m.created_by || 'Operations'}</div>
                           </td>
                           <td className="text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex flex-wrap items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => handleOpenHistoryDetail(m.id)}
