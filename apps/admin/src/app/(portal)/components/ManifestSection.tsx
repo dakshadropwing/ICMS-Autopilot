@@ -26,7 +26,7 @@
  *    - Detailed consignment breakdown modal with individual 3PL tracking AWBs.
  */
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
@@ -101,34 +101,6 @@ const STATUS_OPTIONS = [
   { value: 'in_transit', label: 'In Transit' },
 ];
 
-function useSheetFit(active: boolean) {
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const [scale, setScale] = useState(1);
-  const [height, setHeight] = useState<number | undefined>(undefined);
-
-  useEffect(() => {
-    const frame = frameRef.current;
-    const content = contentRef.current;
-    if (!active || !frame || !content || typeof ResizeObserver === 'undefined') return;
-
-    const update = () => {
-      const renderedWidth = Math.max(content.scrollWidth, content.offsetWidth, 1);
-      const nextScale = Math.min(1, frame.clientWidth / renderedWidth);
-      setScale(nextScale);
-      setHeight(content.offsetHeight * nextScale);
-    };
-
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(frame);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [active]);
-
-  return { frameRef, contentRef, scale, height };
-}
-
 export default function ManifestSection() {
   const { user } = useAuth();
 
@@ -171,7 +143,6 @@ export default function ManifestSection() {
   const [showSettings, setShowSettings] = useState(false);
   const [viewMode, setViewMode] = useState<'both' | 'table' | 'sheet'>('both');
   const sheetVisible = manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet');
-  const sheetFit = useSheetFit(sheetVisible);
 
   // Manifest Archive & History State
   const [historyList, setHistoryList] = useState<ManifestHistoryItem[]>([]);
@@ -1497,21 +1468,13 @@ export default function ManifestSection() {
       {/* OFFICIAL DISPATCH MANIFEST A4 PRINT SHEET (Print & View)       */}
       {/* ══════════════════════════════════════════════════════════════ */}
       {sheetVisible && (
+        <div id="uniex-sheet-frame" className="w-full min-w-0 flex justify-center print:overflow-visible">
         <div
-          ref={sheetFit.frameRef}
-          id="uniex-sheet-frame"
-          className="w-full min-w-0 overflow-hidden print:overflow-visible"
-          style={sheetFit.height !== undefined ? { height: sheetFit.height } : undefined}
-        >
-        <div
-          ref={sheetFit.contentRef}
           id="uniex-dispatch-manifest-sheet"
           className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             maxWidth: 1050,
             margin: '0 auto',
-            transform: `scale(${sheetFit.scale})`,
-            transformOrigin: 'top left',
           }}
         >
           {/* Header Grid */}
@@ -1543,7 +1506,7 @@ export default function ManifestSection() {
           </div>
 
           {/* Consignments Sheet Table */}
-          <table className="manifest-sheet-table w-full min-w-0 max-w-full table-fixed border-collapse border border-black text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0, tableLayout: 'fixed', boxSizing: 'border-box' }}>
+          <table className="manifest-sheet-table w-full min-w-0 max-w-full table-fixed border-collapse border border-black text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0, tableLayout: 'fixed', borderCollapse: 'collapse', boxSizing: 'border-box' }}>
             <colgroup>
               <col style={{ width: '4%' }} />
               <col style={{ width: '13%' }} />
@@ -1670,14 +1633,18 @@ export default function ManifestSection() {
           min-width: 0 !important;
           max-width: 100% !important;
           table-layout: fixed !important;
+          border-collapse: collapse !important;
+          border-spacing: 0 !important;
           box-sizing: border-box !important;
         }
         #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
         #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
           box-sizing: border-box !important;
           min-width: 0 !important;
+          max-width: 0 !important;
+          white-space: normal !important;
           overflow-wrap: anywhere !important;
-          word-break: normal !important;
+          word-break: break-word !important;
         }
         @media print {
           @page {
@@ -1704,12 +1671,7 @@ export default function ManifestSection() {
             max-width: 100% !important;
             width: 100% !important;
           }
-          #uniex-sheet-frame {
-            height: auto !important;
-            overflow: visible !important;
-          }
           #uniex-dispatch-manifest-sheet {
-            transform: none !important;
             box-shadow: none !important;
             border: 1px solid #000 !important;
             width: 100% !important;
