@@ -631,7 +631,7 @@ function ShipmentTrackingDetailModal({
           </button>
         </div>
 
-        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+        <div className="p-6 space-y-6 max-h-[75dvh] overflow-y-auto">
           {updateMsg && (
             <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
               updateMsg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
@@ -1900,7 +1900,7 @@ export default function PickupExecutivesPage() {
         <input
           type="search" placeholder="Search by name, email, phone…"
           value={search} onChange={e => setSearch(e.target.value)}
-          className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 w-64 bg-white dark:bg-[var(--bg-card)] text-slate-800 dark:text-white placeholder:text-slate-400 font-medium"
+          className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 w-64 max-sm:w-full bg-white dark:bg-[var(--bg-card)] text-slate-800 dark:text-white placeholder:text-slate-400 font-medium"
         />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
           className="border border-slate-200 dark:border-white/10 rounded-lg shadow-sm px-3 py-2 text-sm focus:outline-none bg-white dark:bg-[var(--bg-card)] font-medium text-slate-700 dark:text-slate-300">

@@ -62,7 +62,7 @@ export default function PageIntro({
 
         {/* Right: action buttons */}
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full [&>div]:flex-wrap [&>div]:min-w-0 [&>div]:max-w-full">
             {actions}
           </div>
         )}

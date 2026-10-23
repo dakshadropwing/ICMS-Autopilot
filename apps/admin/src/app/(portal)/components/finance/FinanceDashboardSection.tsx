@@ -551,7 +551,7 @@ export default function FinanceDashboardSection() {
                 </div>
 
                 {/* Instant Search Input */}
-                <div className="relative min-w-[160px]">
+                <div className="relative min-w-[min(160px,100%)]">
                   <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     type="text"

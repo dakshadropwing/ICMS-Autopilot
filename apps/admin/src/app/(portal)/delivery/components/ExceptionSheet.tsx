@@ -401,7 +401,7 @@ export default function ExceptionSheet({
   return (
     <FullScreenPortal>
     <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-[#F4F6F8] dark:bg-[var(--bg-card)] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
+      <div className="bg-[#F4F6F8] dark:bg-[var(--bg-card)] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92dvh] flex flex-col shadow-2xl">
         <div className="px-5 py-4 bg-[var(--bg-card)] border-b border-gray-200 dark:border-white/10 flex items-center justify-between rounded-t-3xl flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {mode === 'cash' ? (

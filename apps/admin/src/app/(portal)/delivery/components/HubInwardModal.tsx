@@ -122,7 +122,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
   return (
     <FullScreenPortal>
       <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-        <div className="bg-[#F8FAFC] dark:bg-[var(--bg-card)] relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="bg-[#F8FAFC] dark:bg-[var(--bg-card)] relative w-full max-w-xl max-h-[92dvh] flex flex-col rounded-3xl shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-white/10 bg-[var(--bg-card)] flex-shrink-0">
@@ -447,9 +447,9 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                     <X size={16} />
                   </button>
                 </div>
-                <div className="p-2 flex items-center justify-center max-h-[75vh]">
+                <div className="p-2 flex items-center justify-center max-h-[75dvh]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={previewingPhoto.url} alt="Preview" className="max-h-[70vh] object-contain rounded-lg" />
+                  <img src={previewingPhoto.url} alt="Preview" className="max-h-[70dvh] object-contain rounded-lg" />
                 </div>
               </div>
             </div>

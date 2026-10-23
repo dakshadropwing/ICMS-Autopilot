@@ -260,7 +260,7 @@ export function AddTrackingScanModal({
 
   return (
     <PortalModal onClose={onClose} ariaLabel="Add Tracking Milestone">
-      <div role="dialog" aria-modal="true" aria-labelledby="tracking-milestone-title" className="crm-smooth rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="tracking-milestone-title" className="crm-smooth rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)]">
           <div className="flex items-center gap-2">
             <IconChip icon={Truck} tone="sky" size="md" />
@@ -1188,7 +1188,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
             </div>
 
             {/* Status Dropdown */}
-            <div className="min-w-[160px]">
+            <div className="min-w-[min(160px,100%)]">
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
@@ -1206,7 +1206,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
 
             {/* Carrier Dropdown */}
             {availableCarriers.length > 0 && (
-              <div className="min-w-[140px]">
+              <div className="min-w-[min(140px,100%)]">
                 <select
                   value={carrierFilter}
                   onChange={(e) => setCarrierFilter(e.target.value)}
@@ -1224,13 +1224,13 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
           {/* Right: Date Range & Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Date Range Inputs */}
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
+            <div className="flex w-full sm:w-auto items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
               <Calendar size={13} />
               <input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="bg-transparent text-xs font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer"
+                className="min-w-0 flex-1 sm:flex-none bg-transparent text-xs font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer"
                 title="Filter by start date"
               />
               <span>→</span>
@@ -1238,7 +1238,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="bg-transparent text-xs font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer"
+                className="min-w-0 flex-1 sm:flex-none bg-transparent text-xs font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer"
                 title="Filter by end date"
               />
               {(fromDate || toDate) && (
@@ -1699,7 +1699,7 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
                           </button>
                         </div>
                         {s.carrier_awb && (
-                          <div className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-medium mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-400 font-mono font-medium mt-0.5 max-w-full">
                             <span className="bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold">
                               3PL: {s.carrier_awb}
                             </span>

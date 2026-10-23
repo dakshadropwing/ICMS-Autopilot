@@ -210,7 +210,7 @@ export default function CmsAdminPage() {
 
       {error && <div className="alert alert-danger" style={{ marginBottom: '1rem' }}>{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '1rem', alignItems: 'start' }}>
+      <div className="cms-split" style={{ gap: '1rem', alignItems: 'start' }}>
         {/* Section list */}
         <div>
           <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.625rem' }}>

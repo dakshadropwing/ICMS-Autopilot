@@ -34,7 +34,7 @@ export default function CrmDialogFrame({
     >
       <section
         className={cn(
-          "@container flex max-h-[90vh] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-sm",
+          "@container flex max-h-[90dvh] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-sm",
           wide ? "max-w-3xl" : "max-w-xl",
         )}
       >

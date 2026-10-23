@@ -409,7 +409,7 @@ export default function InvoiceEditorPage() {
 
   if (loading) {
     return (
-      <div className="crm-smooth min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 flex flex-col items-center justify-center text-gray-500 dark:text-slate-400 gap-4">
+      <div className="crm-smooth min-h-dvh bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 flex flex-col items-center justify-center text-gray-500 dark:text-slate-400 gap-4">
         <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={32} />
         <p className="text-xs font-semibold tracking-wide text-gray-600 dark:text-slate-400">Loading Performa Invoice Editor...</p>
       </div>
@@ -418,7 +418,7 @@ export default function InvoiceEditorPage() {
 
   if (error || !invoice) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 p-8 flex flex-col items-center justify-center">
+      <div className="min-h-dvh bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 p-8 flex flex-col items-center justify-center">
         <div className="bg-[var(--bg-card)] border border-gray-200 dark:border-white/10 rounded-2xl p-8 max-w-lg w-full text-center space-y-4 shadow-sm">
           <AlertCircle className="mx-auto text-rose-500" size={44} />
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">Invoice Not Found</h2>
@@ -440,7 +440,7 @@ export default function InvoiceEditorPage() {
   const isDraft = !isConfirmed;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-900 dark:text-white pb-20">
+    <div className="min-h-dvh bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 text-gray-900 dark:text-white pb-20">
       {/* Toast Notification */}
       {toastMessage && (
         <div 

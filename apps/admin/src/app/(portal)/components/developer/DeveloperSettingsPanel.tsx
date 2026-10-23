@@ -724,7 +724,7 @@ hash = crypto.createHmac('sha256', secret)
       {/* ── Modal: Webhook Delivery Logs ── */}
       {activeLogSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col bg-[var(--bg-card)] rounded-2xl border border-[var(--border-soft)] p-6 shadow-2xl text-[var(--text-primary)]">
+          <div className="w-full max-w-2xl max-h-[85dvh] flex flex-col bg-[var(--bg-card)] rounded-2xl border border-[var(--border-soft)] p-4 sm:p-6 shadow-2xl text-[var(--text-primary)]">
             <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-3">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">

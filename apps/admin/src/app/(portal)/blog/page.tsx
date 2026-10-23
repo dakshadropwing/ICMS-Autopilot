@@ -299,7 +299,7 @@ export default function BlogAdminPage() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90dvh] overflow-y-auto">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
               <X size={18} />
             </button>
