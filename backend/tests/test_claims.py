@@ -24,7 +24,7 @@ def _create_sample_shipment(client, auth_headers, customer_id, tenant_id=1):
         "actual_weight": 2.0,
         "is_documents": False,
         "declared_value": 5000,
-        "courier_name": "TestCarrier",
+
     }, headers=auth_headers)
     assert res.status_code == 201, res.text
     return res.json()["id"]
