@@ -16,10 +16,10 @@ import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategor
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
-  MapPin, Users, UserCheck, ShieldCheck, ShieldAlert, Tag, FileText, Image as ImageIcon,
+  MapPin, Users, UserCheck, ShieldCheck, ShieldAlert, Tag, FileText,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
-  Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Banknote,
+  Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
   PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
 } from 'lucide-react';
 
@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/blog', '/cms', '/media', '/coupons', '/pickup-executives', '/my-incentives'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -88,6 +88,8 @@ const NAV_CATEGORIES = [
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
       { href: '/claims',         label: 'Claims & Disputes',   icon: ShieldAlert,     roles: ['operations', 'finance', 'admin', 'superadmin', 'hub_manager'] },
+      { href: '/my-incentives',  label: 'My Incentives',       icon: Award,           roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
+      { href: '/my-wallet',      label: 'My Wallet',           icon: Wallet,          roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
     ],
   },
   {
@@ -107,6 +109,7 @@ const NAV_CATEGORIES = [
       { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
       { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
@@ -136,7 +139,6 @@ const NAV_CATEGORIES = [
     items: [
       { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     roles: ['crm', 'marketing'] },
       { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    roles: ['crm', 'marketing'] },
-      { href: '/media',        label: 'Media Library',     icon: ImageIcon,     roles: ['crm', 'marketing'] },
       { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           roles: ['crm', 'marketing'] },
       { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      roles: ['operations', 'crm', 'marketing'] },
       { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, roles: ['operations', 'crm', 'marketing'] },

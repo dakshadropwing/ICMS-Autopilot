@@ -51,10 +51,20 @@ export default function ClaimModal({
       return;
     }
 
+    const validUrls = evidenceUrls.map((u) => u.trim()).filter(Boolean);
+    const badUrl = validUrls.find((u) => !/^https?:\/\/\S+$/i.test(u));
+    if (badUrl) {
+      setError('Evidence links must be full web addresses starting with http:// or https://.');
+      return;
+    }
+    if (validUrls.length > 10) {
+      setError('You can attach at most 10 evidence links.');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
-      const validUrls = evidenceUrls.map((u) => u.trim()).filter(Boolean);
       const res = await claimsApi.fileClaim({
         shipment_id: shipmentId,
         claim_type: claimType,

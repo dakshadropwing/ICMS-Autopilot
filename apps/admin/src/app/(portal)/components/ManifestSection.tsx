@@ -1501,13 +1501,15 @@ export default function ManifestSection() {
         <div
           ref={sheetFit.frameRef}
           id="uniex-sheet-frame"
+          data-print-root
           className="w-full overflow-hidden print:overflow-visible"
           style={sheetFit.height !== undefined ? { height: sheetFit.height } : undefined}
         >
         <div
           ref={sheetFit.contentRef}
           id="uniex-dispatch-manifest-sheet"
-          className="bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          data-fit-content
+          className="print-sheet bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             width: SHEET_DESIGN_WIDTH,
             margin: '0 auto',

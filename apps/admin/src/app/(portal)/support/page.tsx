@@ -221,7 +221,7 @@ export default function SupportPage() {
   ];
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
       {/* ── Page Header ── */}
       <PageIntro
         icon={LifeBuoy}

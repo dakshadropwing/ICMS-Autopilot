@@ -96,7 +96,7 @@ export default function CashHandoverPage() {
   };
 
   return (
-    <div className="crm-smooth max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
+    <div className="crm-smooth w-full max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <PageIntro
           icon={Banknote}

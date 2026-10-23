@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import FullScreenPortal from '@/components/FullScreenPortal';
+import PortalModal from './PortalModal';
 import { useRouter } from 'next/navigation';
 import { 
   AdminShipment, 
@@ -194,6 +194,7 @@ export function AddTrackingScanModal({
   const [form, setForm] = useState({ status: 'in_transit', location: '', description: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -219,6 +220,7 @@ export function AddTrackingScanModal({
     }
     setSaving(true);
     setError('');
+    setNotice('');
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/tracking`, {
@@ -233,8 +235,21 @@ export function AddTrackingScanModal({
           description: form.description || null,
         }),
       });
-      if (!res.ok) throw new Error('Failed to append tracking milestone');
+      if (!res.ok) {
+        let detail = 'Failed to append tracking milestone';
+        try {
+          const err = await res.json();
+          if (typeof err?.detail === 'string') detail = err.detail;
+        } catch { /* keep the generic message */ }
+        throw new Error(detail);
+      }
+      const saved = await res.json().catch(() => null);
       onDone();
+      if (saved && saved.status_advanced === false && saved.status_note) {
+        // The milestone is on the timeline, but the shipment's own status was held back.
+        setNotice(`Milestone recorded, but the shipment status stays "${String(saved.shipment_status || '').replace(/_/g, ' ')}": ${saved.status_note}`);
+        return;
+      }
       onClose();
     } catch (e: any) {
       setError(e?.message || 'Failed to add tracking event');
@@ -244,8 +259,8 @@ export function AddTrackingScanModal({
   };
 
   return (
-    <div className="crm-smooth fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div role="dialog" aria-modal="true" aria-labelledby="tracking-milestone-title" className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
+    <PortalModal onClose={onClose} ariaLabel="Add Tracking Milestone">
+      <div role="dialog" aria-modal="true" aria-labelledby="tracking-milestone-title" className="crm-smooth rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)]">
           <div className="flex items-center gap-2">
             <IconChip icon={Truck} tone="sky" size="md" />
@@ -309,6 +324,11 @@ export function AddTrackingScanModal({
               <AlertCircle size={14} /> {error}
             </p>
           )}
+          {notice && (
+            <p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 font-medium flex items-start gap-1.5">
+              <AlertCircle size={14} className="mt-0.5 shrink-0" /> <span>{notice}</span>
+            </p>
+          )}
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -321,7 +341,7 @@ export function AddTrackingScanModal({
           </div>
         </form>
       </div>
-    </div>
+    </PortalModal>
   );
 }
 
@@ -882,15 +902,31 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
         }),
       });
 
-      if (!res.ok) throw new Error('Carrier bulk dispatch endpoint returned error');
+      if (!res.ok) {
+        let detail = `Carrier bulk dispatch failed (HTTP ${res.status})`;
+        try {
+          const err = await res.json();
+          if (typeof err?.detail === 'string') detail = err.detail;
+        } catch { /* keep the generic message */ }
+        throw new Error(detail);
+      }
       const data = await res.json();
-      const successCount = (data.results || []).filter((r: any) => r.success).length;
+      const results: Array<{ shipment_id: number; booking_number?: string; success: boolean; error?: string; message?: string }> = data.results || [];
+      const failed = results.filter((r) => !r.success);
+      const successCount = results.length - failed.length;
+      const label = (r: { shipment_id: number; booking_number?: string }) =>
+        r.booking_number || shipments.find((s) => s.id === r.shipment_id)?.booking_number || `#${r.shipment_id}`;
 
+      const lines = failed.slice(0, 5).map((r) => `${label(r)}: ${r.error || 'failed'}`);
+      const more = failed.length > lines.length ? ` …and ${failed.length - lines.length} more.` : '';
       setBulkMessage({
-        type: 'success',
-        text: `Successfully dispatched ${successCount} of ${selectedIds.length} shipments to ${bulkCarrier.toUpperCase()}.`
+        type: failed.length === 0 ? 'success' : 'error',
+        text: failed.length === 0
+          ? `Successfully dispatched ${successCount} of ${selectedIds.length} shipments to ${bulkCarrier.toUpperCase()}.`
+          : `Dispatched ${successCount} of ${selectedIds.length} to ${bulkCarrier.toUpperCase()}. ${failed.length} could not be dispatched — ${lines.join(' | ')}${more}`,
       });
-      setSelectedIds([]);
+      // Leave the failed ones selected so they can be fixed and retried.
+      setSelectedIds(failed.map((r) => r.shipment_id));
       void loadData();
     } catch (err: any) {
       setBulkMessage({
@@ -1908,14 +1944,12 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
 
       {/* ── Modals: Add Tracking Milestone ───────────────────────────── */}
       {trackingModalShipment && (
-        <FullScreenPortal>
-          <AddTrackingScanModal
-            shipmentId={trackingModalShipment.id}
-            bookingNumber={trackingModalShipment.booking_number}
-            onClose={() => setTrackingModalShipment(null)}
-            onDone={loadData}
-          />
-        </FullScreenPortal>
+        <AddTrackingScanModal
+          shipmentId={trackingModalShipment.id}
+          bookingNumber={trackingModalShipment.booking_number}
+          onClose={() => setTrackingModalShipment(null)}
+          onDone={loadData}
+        />
       )}
 
       {/* ── Modals: Bulk CSV Shipment Ingestion ───────────────────────── */}

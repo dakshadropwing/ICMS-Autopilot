@@ -266,7 +266,8 @@ export default function AeroBillPage() {
       ══════════════════════════════════════════════════════════════ */}
       <div
         id="aero-bill-doc"
-        className="bg-[var(--bg-card)] max-w-3xl mx-auto border-2 border-black font-sans print:shadow-none print:border-2 print:border-black print:max-w-none print:mx-0"
+        data-print-root
+        className="print-sheet bg-[var(--bg-card)] max-w-3xl mx-auto border-2 border-black font-sans print:shadow-none print:border-2 print:border-black print:max-w-none print:mx-0"
         style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
       >
 

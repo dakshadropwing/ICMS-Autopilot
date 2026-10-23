@@ -73,6 +73,11 @@ class TrackingEventOut(BaseModel):
     location: Optional[str] = None
     description: Optional[str] = None
     timestamp: datetime.datetime
+    # Only filled in by POST /shipments/{id}/tracking: where the shipment's own
+    # lifecycle status ended up, and why it did not follow the milestone if not.
+    shipment_status: Optional[str] = None
+    status_advanced: Optional[bool] = None
+    status_note: Optional[str] = None
 
     @field_serializer("timestamp", check_fields=False)
     def serialize_timestamp(self, dt: Optional[datetime.datetime], _info):

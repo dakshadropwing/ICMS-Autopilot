@@ -95,6 +95,10 @@ export const shipmentsApi = {
       body: JSON.stringify(data),
     }),
 
+  /** Customer: keep an unpaid booking by choosing Cash on Pickup after an online payment failed. */
+  switchToCod: (shipmentId: number) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/switch-to-cod`, { method: 'POST' }),
+
   assignCarrier: (shipmentId: number, data: { carrier_code: string; courier_name?: string; service_name?: string }) =>
     request<ShipmentOut>(`/api/shipments/${shipmentId}/assign-carrier`, {
       method: 'POST',

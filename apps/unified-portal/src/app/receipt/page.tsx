@@ -314,12 +314,12 @@ function ReceiptContent() {
   const elecF = Number(shipment.electronics_surcharge || 0);
   const discF = Number(shipment.discount_amount || 0);
   const walletF = Number(shipment.wallet_amount_used || 0);
-  let gst = shipment.gst != null && Number(shipment.gst) > 0 ? Number(shipment.gst) : (total > 0 ? Math.round(((total + walletF) * 18 / 118) * 100) / 100 : 0);
+  let gst = shipment.gst != null && Number(shipment.gst) > 0 ? Number(shipment.gst) : (total > 0 ? Math.round((total * 18 / 118) * 100) / 100 : 0);
 
   const grossSurcharges = remoteF + medF + elecF;
 
   if (total > 0) {
-    const targetTaxable = Math.max(0, Math.round((total + walletF - gst) * 100) / 100);
+    const targetTaxable = Math.max(0, Math.round((total - gst) * 100) / 100);
     const nonBaseCharges = fuelPrice + grossSurcharges - discF;
     if (basePrice <= 0 || Math.abs((basePrice + nonBaseCharges) - targetTaxable) > 0.05) {
       basePrice = Math.max(0, Math.round((targetTaxable - nonBaseCharges) * 100) / 100);
@@ -745,6 +745,22 @@ function ReceiptContent() {
                 </div>
                 <span className="text-2xl sm:text-3xl font-semibold text-brand font-mono">{fmt(total)}</span>
               </div>
+
+              {/* How the total was settled — informational, the total above is the full invoice value. */}
+              {walletF > 0 && (
+                <div className="px-5 py-3 space-y-1.5 border-t border-slate-200/70 text-sm">
+                  <div className="flex justify-between items-center text-emerald-900 font-medium">
+                    <span>Paid from UniEx Wallet</span>
+                    <span className="font-mono font-medium text-sm">{fmt(Math.min(walletF, total))}</span>
+                  </div>
+                  {total - walletF > 0.005 && (
+                    <div className="flex justify-between items-center text-slate-700 font-medium">
+                      <span>Paid via payment gateway / other</span>
+                      <span className="font-mono font-medium text-sm">{fmt(total - walletF)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

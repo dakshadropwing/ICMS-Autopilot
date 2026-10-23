@@ -375,17 +375,114 @@ def handover_rider_cash(
     }
 
 
-def reconcile(db: Session, transaction_ids: List[int], user: Optional[User], note: Optional[str] = None) -> int:
-    """Mark cash transactions reconciled. Returns count of updated transactions."""
-    now = datetime.datetime.utcnow()
-    rows = (
-        db.query(CashTransaction)
-        .filter(
-            CashTransaction.id.in_(list(transaction_ids)),
-            CashTransaction.is_reconciled.is_(False),
-        )
-        .all()
+# Every spelling of "customer pays cash" that exists in stored shipments.
+COD_MODES = ("cash_on_pickup", "pay_on_pickup", "cod", "cash")
+_COD_SETTLED = ("paid", "cash_collected")
+
+
+def _cod_cash_amount(shipment: Shipment) -> float:
+    """Cash actually owed in hand: the price less anything already paid from the wallet."""
+    return round(max(float(shipment.total_price or 0.0) - float(shipment.wallet_amount_used or 0.0), 0.0), 2)
+
+
+def record_cod_collection(
+    db: Session,
+    shipment: Shipment,
+    collector_id: Optional[int] = None,
+    remarks: Optional[str] = None,
+    collected_at: Optional[datetime.datetime] = None,
+) -> Optional[CashTransaction]:
+    """Make sure a cash-on-delivery shipment that is marked as paid has a ledger entry.
+
+    The rider OTP flow writes its own row; every other path that settles cash
+    (an admin advancing the shipment, a manual mark-paid, an import) used to skip
+    the ledger, so reconciliation showed nothing. Idempotent per shipment, and it
+    only flushes — the caller owns the commit.
+    """
+    if (shipment.payment_mode or "").lower() not in COD_MODES:
+        return None
+    existing = db.query(CashTransaction).filter(CashTransaction.shipment_id == shipment.id).first()
+    if existing:
+        return existing
+    amount = _cod_cash_amount(shipment)
+    if amount <= 0:
+        return None
+    txn = CashTransaction(
+        transaction_ref=f"CSH-{uuid.uuid4().hex[:12].upper()}",
+        shipment_id=shipment.id,
+        booking_number=shipment.booking_number,
+        awb_number=shipment.awb_number,
+        customer_id=shipment.customer_id,
+        collector_id=collector_id,
+        amount=amount,
+        remarks=remarks,
+        is_otp_verified=False,
+        collected_at=collected_at or datetime.datetime.utcnow(),
     )
+    db.add(txn)
+    db.flush()
+    return txn
+
+
+def _cod_shipments_query(db: Session, tenant_id: int):
+    return db.query(Shipment).filter(
+        Shipment.tenant_id == tenant_id,
+        Shipment.payment_mode.in_(COD_MODES),
+    )
+
+
+def cod_cash_summary(db: Session, tenant_id: int) -> Dict[str, Any]:
+    """What the ledger alone cannot show: COD cash that is settled but unledgered,
+    and COD cash that is still out on the road."""
+    has_row = db.query(CashTransaction.id).filter(CashTransaction.shipment_id == Shipment.id).exists()
+    unledgered = _cod_shipments_query(db, tenant_id).filter(
+        Shipment.payment_status.in_(_COD_SETTLED), ~has_row,
+    ).all()
+    outstanding = _cod_shipments_query(db, tenant_id).filter(
+        ~Shipment.payment_status.in_(_COD_SETTLED + ("refunded",)),
+        ~Shipment.status.in_(("cancelled", "return_to_origin")),
+    ).all()
+    return {
+        "unledgered_count": len(unledgered),
+        "unledgered_amount": round(sum(_cod_cash_amount(s) for s in unledgered), 2),
+        "outstanding_count": len(outstanding),
+        "outstanding_amount": round(sum(_cod_cash_amount(s) for s in outstanding), 2),
+    }
+
+
+def backfill_cod_ledger(db: Session, tenant_id: int, actor: Optional[User] = None) -> int:
+    """Create ledger entries for settled COD shipments that never got one."""
+    has_row = db.query(CashTransaction.id).filter(CashTransaction.shipment_id == Shipment.id).exists()
+    missing = _cod_shipments_query(db, tenant_id).filter(
+        Shipment.payment_status.in_(_COD_SETTLED), ~has_row,
+    ).all()
+    created = 0
+    for s in missing:
+        txn = record_cod_collection(
+            db, s,
+            collector_id=s.assigned_rider_id,
+            remarks=f"Imported from COD shipment marked paid (by {getattr(actor, 'email', 'system')})",
+            collected_at=s.updated_at or s.created_at,
+        )
+        if txn:
+            created += 1
+    db.commit()
+    return created
+
+
+def reconcile(db: Session, transaction_ids: List[int], user: Optional[User], note: Optional[str] = None, tenant_id: Optional[int] = None) -> int:
+    """Mark cash transactions reconciled. Returns count of updated transactions.
+
+    `tenant_id` limits the update to that tenant's transactions (they carry no
+    tenant of their own, so it goes through the shipment)."""
+    now = datetime.datetime.utcnow()
+    query = db.query(CashTransaction).filter(
+        CashTransaction.id.in_(list(transaction_ids)),
+        CashTransaction.is_reconciled.is_(False),
+    )
+    if tenant_id is not None:
+        query = query.join(Shipment, CashTransaction.shipment_id == Shipment.id).filter(Shipment.tenant_id == tenant_id)
+    rows = query.all()
     for txn in rows:
         txn.is_reconciled = True
         txn.reconciled_at = now

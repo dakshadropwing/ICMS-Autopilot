@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional
 import datetime
 
@@ -32,13 +32,21 @@ class UserOut(BaseModel):
 class StaffCreate(BaseModel):
     email: EmailStr
     password: str
-    full_name: Optional[str] = None
+    full_name: str
     phone: Optional[str] = None
     role: str  # admin, pickup_executive, superadmin
     hub_id: Optional[int] = None
     is_on_duty: Optional[bool] = True
     current_lat: Optional[float] = None
     current_lng: Optional[float] = None
+
+    @field_validator("full_name")
+    @classmethod
+    def _full_name_required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("Full name is required")
+        return v
 
 
 class StaffUpdate(BaseModel):

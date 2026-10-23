@@ -24,6 +24,7 @@ import {
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import SavedAddressModal from '@/components/SavedAddressModal';
 import CourierLogo from '@/components/CourierLogo';
+import WalletChip from '@/components/WalletChip';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 import { errorMessage } from '@/lib/errorMessage';
 import { validateKycFile } from '@/lib/kycUpload';
@@ -2032,6 +2033,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <WalletChip />
               <Link
                 href="/profile"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-700 font-medium text-xs sm:text-sm hover:bg-gray-50 hover:border-gray-300 shadow-2xs transition-all"

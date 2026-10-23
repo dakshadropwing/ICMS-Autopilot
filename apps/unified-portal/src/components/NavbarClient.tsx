@@ -14,10 +14,13 @@ import {
   Phone,
   Search,
   User as UserIcon,
+  Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
+import { walletApi } from '@/lib/api';
 import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -41,6 +44,9 @@ export default function NavbarClient() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { config } = useTenantConfig();
+  const { hasFeature } = useFeatureFlags();
+  const showWallet = isLoggedIn && user?.role === 'customer' && hasFeature('wallet');
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [navLinks, setNavLinks] = useState(NAV_LINKS);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -53,6 +59,16 @@ export default function NavbarClient() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  // Refresh the wallet balance shown in the menu whenever a menu is opened.
+  useEffect(() => {
+    if (!showWallet || !(userDropdownOpen || mobileOpen)) return;
+    let cancelled = false;
+    walletApi.getBalance()
+      .then((w) => { if (!cancelled) setWalletBalance(w.balance); })
+      .catch(() => { if (!cancelled) setWalletBalance(null); });
+    return () => { cancelled = true; };
+  }, [showWallet, userDropdownOpen, mobileOpen]);
 
   // Filter Blog if empty
   useEffect(() => {
@@ -313,6 +329,21 @@ export default function NavbarClient() {
                             <LayoutDashboard size={14} className="text-slate-500" />
                             <span>My Dashboard</span>
                           </Link>
+                          {showWallet && (
+                            <Link
+                              href="/dashboard/wallet"
+                              onClick={() => setUserDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
+                            >
+                              <Wallet size={14} className="text-slate-500" />
+                              <span className="flex-1">UniEx Wallet</span>
+                              {walletBalance !== null && (
+                                <span className="tabular-nums font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md text-[11px]">
+                                  ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                              )}
+                            </Link>
+                          )}
                           <Link
                             href="/track"
                             onClick={() => setUserDropdownOpen(false)}
@@ -441,6 +472,27 @@ export default function NavbarClient() {
                         </span>
                         {isActive('/dashboard') && <ChevronRight size={16} className="text-brand" />}
                       </Link>
+                      {showWallet && (
+                        <Link
+                          href="/dashboard/wallet"
+                          onClick={() => setMobileOpen(false)}
+                          className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-semibold transition-all ${
+                            isActive('/dashboard/wallet')
+                              ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
+                              : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Wallet size={16} className={isActive('/dashboard/wallet') ? 'text-brand' : 'text-slate-500'} />
+                            Wallet
+                          </span>
+                          {walletBalance !== null && (
+                            <span className="tabular-nums text-xs font-bold text-emerald-800">
+                              ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          )}
+                        </Link>
+                      )}
                     </>
                   )}
                 </div>

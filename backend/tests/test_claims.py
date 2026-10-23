@@ -142,3 +142,47 @@ def test_claims_tenant_isolation(client, make_user, db):
     assert r_a2_list.status_code == 200
     t2_claim_ids = [c["id"] for c in r_a2_list.json()["claims"]]
     assert claim1_id not in t2_claim_ids
+
+
+def test_claim_rejects_non_http_evidence_urls(client, make_user, db):
+    cust = make_user(role="customer", email="ev_cust@tenant1.com")
+    db.query(User).filter(User.id == cust["user_id"]).update({"tenant_id": 1})
+    db.commit()
+    shipment_id = _create_sample_shipment(client, cust["headers"], cust["user_id"])
+
+    r = client.post("/api/claims", json={
+        "shipment_id": shipment_id,
+        "claim_type": "DAMAGED",
+        "amount_claimed": 100.0,
+        "description": "Box crushed in transit, contents broken.",
+        "evidence_urls": ["javascript:alert(1)"],
+    }, headers=cust["headers"])
+    assert r.status_code == 422
+
+
+def test_finalised_claim_cannot_be_readjudicated(client, make_user, db):
+    cust = make_user(role="customer", email="fin_cust@tenant1.com")
+    admin = make_user(role="admin", email="fin_admin@tenant1.com")
+    db.query(User).filter(User.id.in_([cust["user_id"], admin["user_id"]])).update(
+        {"tenant_id": 1}, synchronize_session=False
+    )
+    db.commit()
+    shipment_id = _create_sample_shipment(client, cust["headers"], cust["user_id"])
+    claim_id = client.post("/api/claims", json={
+        "shipment_id": shipment_id,
+        "claim_type": "LOST",
+        "amount_claimed": 300.0,
+        "description": "Parcel never arrived at destination.",
+    }, headers=cust["headers"]).json()["id"]
+
+    first = client.post(f"/api/admin/claims/{claim_id}/adjudicate", json={
+        "status": "APPROVED", "amount_approved": 300.0, "settlement_type": "WALLET_REFUND",
+    }, headers=admin["headers"])
+    assert first.status_code == 200
+    assert first.json()["status"] == "SETTLED"
+
+    again = client.post(f"/api/admin/claims/{claim_id}/adjudicate", json={"status": "REJECTED"}, headers=admin["headers"])
+    assert again.status_code == 409
+
+    wallet = db.query(WalletAccount).filter(WalletAccount.user_id == cust["user_id"]).first()
+    assert wallet.balance == 300.0

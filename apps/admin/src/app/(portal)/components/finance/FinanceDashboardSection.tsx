@@ -176,7 +176,7 @@ export default function FinanceDashboardSection() {
 
   if (loading) {
     return (
-      <div className="crm-smooth max-w-[1440px] mx-auto p-12 flex flex-col items-center justify-center space-y-4">
+      <div className="crm-smooth w-full max-w-[1440px] mx-auto p-12 flex flex-col items-center justify-center space-y-4">
         <div className="size-10 border-3 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin" />
         <div className="text-center">
           <p className="text-base font-semibold text-[var(--text-primary)]">Synchronizing Financial Ledgers</p>
@@ -188,7 +188,7 @@ export default function FinanceDashboardSection() {
 
   if (error || !data) {
     return (
-      <div className="crm-smooth max-w-[1440px] mx-auto p-6">
+      <div className="crm-smooth w-full max-w-[1440px] mx-auto p-6">
         <div className="p-6 bg-rose-500/10 text-rose-700 dark:text-rose-300 rounded-xl border border-rose-500/20 flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <AlertTriangle className="size-5 shrink-0" />
@@ -206,7 +206,7 @@ export default function FinanceDashboardSection() {
   }
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-300">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-300">
       {/* ── Unified Page Header ── */}
       <PageIntro
         icon={LayoutDashboard}

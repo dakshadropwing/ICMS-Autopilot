@@ -155,6 +155,7 @@ export {
 export type {
   AdminWalletLookup,
   CashTransaction,
+  CashSummary,
   CashHandoverPayload,
   ReconcilePayload,
   ManifestShipmentItem,

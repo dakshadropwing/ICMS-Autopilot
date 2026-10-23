@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { adminApi } from '@/lib/api';
 import { Package, Plus, Edit2, Trash2, CheckCircle2, AlertCircle, Search, X } from 'lucide-react';
 import PageIntro from './PageIntro';
@@ -9,6 +9,8 @@ import PortalModal from './PortalModal';
 export default function PackageCategoriesSection() {
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
   const [showModal, setShowModal] = useState(false);
   const [editingCat, setEditingCat] = useState<any>(null);
   
@@ -22,14 +24,19 @@ export default function PackageCategoriesSection() {
   });
 
   const fetchCategories = async () => {
+    const seq = ++requestSeq.current;
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await adminApi.getPackageCategories(false);
-      if (Array.isArray(data)) setCategories(data);
-    } catch (err) {
+      if (seq !== requestSeq.current) return;
+      setCategories(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      if (seq !== requestSeq.current) return;
       console.error(err);
+      setLoadError(err?.message || 'Failed to load package categories.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   };
 
@@ -105,6 +112,13 @@ export default function PackageCategoriesSection() {
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-gray-400 dark:text-slate-500">Loading categories...</td>
+                </tr>
+              ) : loadError ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center">
+                    <p className="text-sm font-semibold text-rose-600 flex items-center justify-center gap-1.5"><AlertCircle size={14} /> {loadError}</p>
+                    <button type="button" onClick={fetchCategories} className="btn-primary mt-3 py-1.5 px-3 text-xs">Retry</button>
+                  </td>
                 </tr>
               ) : categories.length === 0 ? (
                 <tr>

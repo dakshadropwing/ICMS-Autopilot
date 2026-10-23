@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 import datetime
 
@@ -113,9 +113,17 @@ class HubBulkStaffUnassign(BaseModel):
 class HubStaffCreate(BaseModel):
     email: str
     password: str
-    full_name: Optional[str] = None
+    full_name: str
     phone: Optional[str] = None
     role: str
+
+    @field_validator("full_name")
+    @classmethod
+    def _full_name_required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("Full name is required")
+        return v
 
 
 class HubShipmentAssign(BaseModel):

@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft,
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
-  Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign,
+  Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
   Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle, GraduationCap, Zap,
   ChevronDown, ChevronUp, ClipboardList, Banknote, Ban, MessageSquare, ArrowRight,
@@ -31,8 +31,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   getApiBaseUrl, addressesApi, SavedAddress, AddressOut,
   couponsApi, CouponValidateResponse, shipmentsApi, pricingApi,
-  CourierOption, kycApi, KYCDoc, usersApi
+  CourierOption, walletApi, kycApi, KYCDoc, usersApi
 } from '@/lib/api';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import {
   lookupIndianPincode, lookupGlobalPostalCode, INDIAN_STATES, validateIndianCity,
   validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS
@@ -457,7 +458,7 @@ function OrderSummary({
           <div>
             <span className="text-xs font-bold text-gray-700 block">Total Payable</span>
             <span className="text-xs text-gray-500 font-medium">
-              All-Inclusive
+              {paymentMethod === 'WALLET' ? 'Paid from UniEx Wallet' : 'All-Inclusive'}
             </span>
           </div>
           <span className="text-3xl font-extrabold text-brand">
@@ -765,7 +766,11 @@ function BookContent() {
     message: string;
   } | null>(null);
   const [promoStudentState, setPromoStudentState] = useState<PromoStudentState | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, UPI, CASH
+  const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, UPI, WALLET, CASH
+  const { hasFeature } = useFeatureFlags();
+  const walletEnabled = hasFeature('wallet');
+  // null until the first balance fetch resolves (or if it fails).
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [upiId, setUpiId] = useState('');
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
 
@@ -1117,15 +1122,27 @@ function BookContent() {
     }
   };
 
+  const refreshWalletBalance = () => {
+    if (!isLoggedIn || !walletEnabled) return;
+    walletApi.getBalance().then(w => setWalletBalance(w.is_active ? w.balance : 0)).catch(() => setWalletBalance(null));
+  };
+
+  // A wallet draft is meaningless when the wallet is switched off for this tenant.
+  useEffect(() => {
+    if (!walletEnabled && paymentMethod === 'WALLET') setPaymentMethod('ONLINE');
+  }, [walletEnabled, paymentMethod]);
+
   useEffect(() => {
     if (isLoggedIn) {
       addressesApi.list().then(res => setSavedAddresses(res)).catch(() => { });
       fetchKyc();
+      refreshWalletBalance();
 
-      // Poll whenever window regains focus (e.g. after approval in another admin tab)
+      // Poll whenever window regains focus (e.g. after approval in another admin tab, or a wallet top-up)
       const handleFocus = () => {
         fetchKyc();
-        };
+        refreshWalletBalance();
+      };
       window.addEventListener('focus', handleFocus);
 
       // Real-time polling every 3.5s while on Step 3 (Payment & KYC) and KYC is not yet approved
@@ -1964,6 +1981,15 @@ function BookContent() {
 
     const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
 
+    if (paymentMethod === 'WALLET' && (walletBalance === null || walletBalance < finalAmount)) {
+      setError(
+        walletBalance === null
+          ? 'We could not read your wallet balance. Refresh it or choose another payment method.'
+          : `Insufficient wallet balance (Available: ₹${walletBalance.toFixed(2)}, Required: ₹${finalAmount.toFixed(2)}). Please top up your wallet or choose another payment method.`,
+      );
+      setSubmitting(false);
+      return;
+    }
 
     try {
       const payload: any = {
@@ -2025,7 +2051,7 @@ function BookContent() {
         service_name: selectedService || selectedCourier || 'Standard Air',
         service_tier: selectedTier || undefined,
         coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
-        payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : 'prepaid_online',
+        payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : paymentMethod === 'WALLET' ? 'wallet' : 'prepaid_online',
       };
 
       if (!bookingAttemptKeyRef.current) {
@@ -2058,8 +2084,22 @@ function BookContent() {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch { }
 
-      if (paymentMethod === 'CASH') {
-        router.push(`/confirmation?booking=${data.booking_number}&shipment_id=${data.id}&courier=${encodeURIComponent(selectedCourier || '')}&country=${encodeURIComponent(destinationCountry)}&total=${finalAmount.toFixed(2)}`);
+      const confirmationUrl = `/confirmation?booking=${data.booking_number}&shipment_id=${data.id}&courier=${encodeURIComponent(selectedCourier || '')}&country=${encodeURIComponent(destinationCountry)}&total=${finalAmount.toFixed(2)}`;
+
+      if (paymentMethod === 'WALLET') {
+        // The booking exists now; take payment from the wallet. If that fails the
+        // customer is sent to the pay page, which offers the wallet again plus
+        // card / UPI, so the booking is never left stranded.
+        let walletPaid = false;
+        try {
+          const res = await walletApi.payWithWallet(data.id, finalAmount, `wallet-pay-${data.id}`);
+          walletPaid = res?.payment_status === 'paid';
+        } catch (err) {
+          console.warn('Wallet pay failed:', err);
+        }
+        router.push(walletPaid ? confirmationUrl : `/pay/${data.id}?wallet_failed=1`);
+      } else if (paymentMethod === 'CASH') {
+        router.push(confirmationUrl);
       } else {
         // Forward to secure payment gateway for online / UPI payment.
         router.push(`/pay/${data.id}`);
@@ -3692,6 +3732,13 @@ function BookContent() {
                           {[
                             { id: 'ONLINE', label: 'Online / Gateway', desc: 'Card, Netbanking, UPI' },
                             { id: 'UPI', label: 'Direct UPI QR', desc: 'GPay, PhonePe, Paytm' },
+                            ...(walletEnabled && isLoggedIn ? [{
+                              id: 'WALLET',
+                              label: 'UniEx Wallet',
+                              desc: walletBalance !== null
+                                ? `Balance ₹${walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : 'Pay instantly from balance',
+                            }] : []),
                             { id: 'CASH', label: 'Cash on Pickup', desc: 'Pay executive at collection' },
                           ].map(m => (
                             <div
@@ -3710,12 +3757,68 @@ function BookContent() {
                                   </div>
                                   <span className="text-sm font-bold text-ink truncate">{m.label}</span>
                                 </div>
+                                {m.id === 'WALLET' && walletBalance !== null && (
+                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                    walletBalance >= (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}>
+                                    {walletBalance >= (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) ? 'Ready' : 'Low'}
+                                  </span>
+                                )}
                               </div>
                               <p className="text-xs text-ink-soft font-medium leading-snug">{m.desc}</p>
                             </div>
                           ))}
                         </div>
                       </div>
+
+                      {paymentMethod === 'WALLET' && (() => {
+                        const due = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
+                        const inr = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        if (walletBalance === null) {
+                          return (
+                            <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                              <span className="font-semibold">We couldn&apos;t read your wallet balance.</span>
+                              <button type="button" onClick={refreshWalletBalance} className="p-1.5 rounded-md border border-amber-300 bg-white hover:bg-amber-100 text-amber-800 cursor-pointer shrink-0" title="Retry"><RotateCcw size={13} /></button>
+                            </div>
+                          );
+                        }
+                        return walletBalance >= due ? (
+                          <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 flex items-start justify-between gap-3 shadow-2xs">
+                            <div className="flex items-start gap-2.5">
+                              <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                              <div className="text-xs sm:text-sm">
+                                <p className="font-bold text-emerald-900">Sufficient wallet balance</p>
+                                <p className="text-emerald-800 font-medium mt-0.5">
+                                  ₹{inr(due)} will be debited from your balance of <strong className="font-bold">₹{inr(walletBalance)}</strong> when you confirm.
+                                </p>
+                                <p className="text-[11px] text-emerald-700 mt-1 font-semibold">Balance after booking: ₹{inr(walletBalance - due)}</p>
+                              </div>
+                            </div>
+                            <button type="button" onClick={refreshWalletBalance} title="Refresh balance" className="p-1.5 rounded-md border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 cursor-pointer shrink-0"><RotateCcw size={13} /></button>
+                          </div>
+                        ) : (
+                          <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                            <div className="flex items-start gap-2.5">
+                              <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                              <div className="text-xs sm:text-sm">
+                                <p className="font-bold text-amber-900">Insufficient wallet balance</p>
+                                <p className="text-amber-800 font-medium mt-0.5">
+                                  Available ₹{inr(walletBalance)} • Required ₹{inr(due)} • Short by <strong className="font-bold">₹{inr(due - walletBalance)}</strong>
+                                </p>
+                                <p className="text-xs text-amber-700 mt-0.5">Top up in a new tab (your booking here is kept), then refresh — or choose another payment method.</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <Link href="/dashboard/wallet?topup=1" target="_blank" rel="noopener" className="btn-primary py-2 px-3 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs">
+                                <Wallet size={13} /> Top up ↗
+                              </Link>
+                              <button type="button" onClick={refreshWalletBalance} title="Refresh balance" className="p-2 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-800 cursor-pointer"><RotateCcw size={14} /></button>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {paymentMethod === 'UPI' && (
                         <div className="space-y-1.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
@@ -3778,14 +3881,28 @@ function BookContent() {
                         )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || !user?.phone}
+                          disabled={submitting || !user?.phone || (paymentMethod === 'WALLET' && (walletBalance === null || walletBalance < (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)))}
                           className="w-full py-4 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (
                             <>
                               <Loader2 size={18} className="animate-spin" />
-                              <span>Generating AWB & Booking Shipment…</span>
+                              <span>{paymentMethod === 'WALLET' ? 'Debiting Wallet & Finalizing Booking…' : 'Generating AWB & Booking Shipment…'}</span>
                             </>
+                          ) : paymentMethod === 'WALLET' ? (
+                            walletBalance === null || walletBalance < (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) ? (
+                              <>
+                                <AlertCircle size={18} />
+                                <span>Insufficient Wallet Balance — Top Up to Confirm</span>
+                              </>
+                            ) : (
+                              <>
+                                <Wallet size={18} />
+                                <span>
+                                  Confirm Booking & Pay ₹{(promoDiscount?.valid ? promoDiscount.final_amount : totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} from Wallet
+                                </span>
+                              </>
+                            )
                           ) : paymentMethod === 'CASH' ? (
                             <>
                               <CheckCircle2 size={18} />

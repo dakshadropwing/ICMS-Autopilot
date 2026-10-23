@@ -50,9 +50,9 @@ from app.services.shipment_service import (
     set_address_lock,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
-from app.services import notification_service, wallet_service, audit_service
+from app.services import notification_service, wallet_service, audit_service, cash_service
 from app.services.notification_service import send_branded_shipment_notification
-from app.services.status_guard import check_advancement_prerequisites
+from app.services.status_guard import check_advancement_prerequisites, NON_FORWARD_STATUSES
 
 logger = logging.getLogger("icms.api.shipments")
 
@@ -74,8 +74,26 @@ def _refund_on_cancel(db: Session, shipment: Shipment, prev_status: str) -> Opti
     withheld as a cancellation fee. Does NOT commit — folds into the caller's
     transaction. Returns a small summary dict, or None when nothing was paid.
     """
-    if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
-        return None
+    pay_status = (shipment.payment_status or "").lower()
+    if pay_status not in ("paid", "cash_collected"):
+        # Not fully paid, but part of the price may already be held from the
+        # customer's wallet (a partial wallet payment still awaiting the
+        # gateway). Release it so cancelling never strands wallet money.
+        held = round(shipment.wallet_amount_used or 0.0, 2)
+        if held <= 0 or not shipment.customer_id or pay_status == "refunded":
+            return None
+        wallet_service.credit_wallet(
+            db,
+            user_id=shipment.customer_id,
+            amount=held,
+            transaction_type="refund",
+            reference_id=f"refund:{shipment.booking_number}",
+            description=f"Wallet amount released for cancelled shipment {shipment.booking_number}",
+            tenant_id=shipment.tenant_id,
+            commit=False,
+        )
+        shipment.payment_status = "refunded"
+        return {"refund_amount": held, "cancellation_fee": 0.0, "paid": held}
     total = round(shipment.total_price or 0.0, 2)
     if (shipment.payment_mode or "") == "wallet":
         paid = round(shipment.wallet_amount_used or total, 2)
@@ -782,6 +800,85 @@ ADDRESS_REQUIRED_STATUSES = {
 
 # ── Admin / Operations endpoints ──────────────────────────────────────────────
 
+@router.post("/{shipment_id}/switch-to-cod", response_model=ShipmentOut)
+def switch_to_cash_on_pickup(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("customer")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Let a customer whose online payment failed keep the booking by paying cash
+    at pickup instead. Only an unpaid, not-yet-confirmed booking of their own can
+    be switched; the result matches a booking that was made as Cash on Pickup."""
+    from app.services.shipment_service import auto_assign_pickup
+
+    shipment = (
+        db.query(Shipment)
+        .filter(Shipment.id == shipment_id, Shipment.tenant_id == tenant_id)
+        .with_for_update()
+        .first()
+    )
+    if not shipment or shipment.customer_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Shipment not found.")
+
+    if (shipment.payment_mode or "").lower() in ("cash_on_pickup", "pay_on_pickup"):
+        db.commit()  # release the lock; already switched — safe to call twice
+        return ShipmentOut.model_validate(shipment)
+    if (shipment.payment_status or "").lower() == "paid":
+        raise HTTPException(status_code=400, detail="This booking is already paid.")
+    if (shipment.status or "").lower() not in ("payment_pending", "pending"):
+        raise HTTPException(status_code=400, detail="The payment method can no longer be changed for this booking.")
+    if (shipment.wallet_amount_used or 0) > 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Part of this booking was paid from your wallet. Please contact support to change the payment method.",
+        )
+
+    shipment.payment_mode = "cash_on_pickup"
+    shipment.status = "booked"
+    shipment.updated_at = datetime.datetime.utcnow()
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="booked",
+        title="Booking Confirmed (Cash on Pickup)",
+        source="Customer App",
+        location="India",
+        description="Online payment was not completed; the customer chose Cash on Pickup. Awaiting doorstep collection.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    db.add(Notification(
+        user_id=current_user.id,
+        title="Shipment Booked",
+        message=f"Your booking {shipment.booking_number} is confirmed with Cash on Pickup.",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    ))
+    auto_assign_pickup(db, shipment)
+    db.commit()
+    db.refresh(shipment)
+
+    try:
+        notification_service.send_booking_confirmation(
+            phone=shipment.sender_phone,
+            booking_number=shipment.booking_number,
+            courier_name=shipment.courier_name or "TBD",
+            total_price=shipment.total_price or 0.0,
+            receiver_country=shipment.receiver_country,
+        )
+    except Exception:
+        pass
+    audit_service.record(
+        db,
+        action="SHIPMENT_SWITCHED_TO_COD",
+        actor=current_user,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        new_value={"booking_number": shipment.booking_number, "payment_mode": "cash_on_pickup"},
+        commit=True,
+    )
+    return ShipmentOut.model_validate(shipment)
+
+
 @router.patch("/{shipment_id}/measurements", response_model=ShipmentOut)
 def update_measurements(
     shipment_id: int,
@@ -1004,6 +1101,7 @@ def update_shipment_status(
             if current_user.role in ("operations", "admin", "hub_manager", "superadmin", "pickup_executive") or settings.ALLOW_DEV_OTP:
                 if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
                     shipment.payment_status = "cash_collected"
+                    cash_service.record_cod_collection(db, shipment, current_user.id, "Recorded when staff advanced the shipment")
 
     # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
     check_advancement_prerequisites(db, shipment, status_str)
@@ -1020,6 +1118,7 @@ def update_shipment_status(
     if status_str in ("delivered", "picked_up") and (shipment.payment_mode or "").lower() in _CASH_MODES_DEL:
         if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
             shipment.payment_status = "cash_collected"
+            cash_service.record_cod_collection(db, shipment, current_user.id, "Recorded on delivery / pickup status update")
 
     # Cancelling a paid shipment refunds the customer's wallet (idempotently),
     # withholding a cancellation fee only when it was already picked up. This is
@@ -1198,14 +1297,30 @@ def add_tracking_event(
     # (e.g. stage skip or backward note), we preserve the verified shipment.status
     # without breaking or crashing the tracking timeline.
     can_advance = False
+    status_note: Optional[str] = None
     try:
         adv_status = validate_status_transition(shipment.status, status_str)
-        check_advancement_prerequisites(db, shipment, adv_status)
+        # Same rule as PATCH /status: when ops/admin advance a cash-on-pickup shipment
+        # to or past pickup, the cash is being handled at that step, so record it as
+        # collected instead of leaving the shipment stuck behind "payment pending".
+        prev_payment_status = shipment.payment_status
+        if (shipment.payment_mode or "").lower() in ("cash_on_pickup", "pay_on_pickup"):
+            if adv_status not in ("pickup_assigned", "assigned", "driver_assigned", "booked") and adv_status not in NON_FORWARD_STATUSES:
+                if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+                    shipment.payment_status = "cash_collected"
+        try:
+            check_advancement_prerequisites(db, shipment, adv_status)
+        except HTTPException:
+            shipment.payment_status = prev_payment_status
+            raise
         status_str = adv_status
         can_advance = True
-    except HTTPException:
-        # Keep verified lifecycle status on the shipment; record checkpoint as logged
-        pass
+        if (shipment.payment_status or "").lower() == "cash_collected" and prev_payment_status != shipment.payment_status:
+            cash_service.record_cod_collection(db, shipment, current_user.id, "Recorded when staff logged a milestone")
+    except HTTPException as exc:
+        # Keep verified lifecycle status on the shipment; record checkpoint as logged,
+        # and tell the caller exactly why the shipment status did not change.
+        status_note = str(exc.detail)
 
     if can_advance:
         shipment.status = status_str
@@ -1255,6 +1370,7 @@ def add_tracking_event(
     if status_str == "delivered" and (shipment.payment_mode or "").lower() in _cash_modes:
         if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
             shipment.payment_status = "cash_collected"
+            cash_service.record_cod_collection(db, shipment, current_user.id, "Recorded on delivery milestone")
 
     event = TrackingEvent(
         shipment_id=shipment_id,
@@ -1311,7 +1427,11 @@ def add_tracking_event(
                 except Exception:
                     pass
 
-    out_data = TrackingEventOut.model_validate(event)
+    out_data = TrackingEventOut.model_validate(event).model_copy(update={
+        "shipment_status": shipment.status,
+        "status_advanced": can_advance,
+        "status_note": None if can_advance else status_note,
+    })
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
     return out_data
 

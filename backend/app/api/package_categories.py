@@ -20,6 +20,12 @@ def list_categories(
     """List all package categories for the current tenant.
     Publicly accessible to logged-in users (like customers) or guests via tenant domain resolution.
     """
+    # A request that presents credentials but fails authentication (expired or
+    # revoked token) must 401 so clients refresh their session. Falling through
+    # to the guest path would silently return another tenant's categories.
+    if current_user is None and request.headers.get("authorization"):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+
     tenant_id = None
     if current_user and getattr(current_user, "tenant_id", None):
         tenant_id = current_user.tenant_id

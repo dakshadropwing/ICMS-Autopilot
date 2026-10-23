@@ -10,7 +10,7 @@ import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download, Tag, ShieldAlert,
+  ChevronRight, FileText, Download, Tag, ShieldAlert, Wallet,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import ClaimModal from '@/app/dashboard/components/ClaimModal';
@@ -758,6 +758,13 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                       <span>Approved Settlement:</span>
                       <span className="font-mono font-bold">₹{claim.amount_approved.toFixed(2)}</span>
                     </div>
+                  )}
+
+                  {claim.refund_wallet_tx_id && (
+                    <Link href="/dashboard/wallet" className="flex items-center gap-1 text-[11px] text-purple-600 font-medium hover:underline">
+                      <Wallet size={12} />
+                      <span>Credited to your UniEx Wallet — view wallet</span>
+                    </Link>
                   )}
 
                   {claim.resolution_notes && (

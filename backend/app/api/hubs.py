@@ -517,6 +517,9 @@ def create_hub_staff(
     if not can_grant_role(current_user, body.role):
         raise HTTPException(status_code=403, detail="You are not permitted to grant the role '{0}'.".format(body.role))
 
+    if body.role in ("pickup_executive", "driver") and not (body.phone or "").strip():
+        raise HTTPException(status_code=422, detail="A phone number is required for pickup executives and riders.")
+
     email = body.email.lower().strip()
     existing = db.query(User).filter(User.email == email).first()
     if existing:

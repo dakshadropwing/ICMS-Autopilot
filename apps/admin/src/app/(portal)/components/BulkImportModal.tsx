@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
 import { shipmentsApi, type BulkImportSummary } from '@uniex/api-client';
+import PortalModal from './PortalModal';
 
 interface BulkImportModalProps {
   isOpen: boolean;
@@ -125,7 +126,7 @@ export default function BulkImportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+    <PortalModal onClose={onClose} ariaLabel="Bulk CSV Booking">
       <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-soft)]">
@@ -357,6 +358,6 @@ export default function BulkImportModal({
           )}
         </div>
       </div>
-    </div>
+    </PortalModal>
   );
 }

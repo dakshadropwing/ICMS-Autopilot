@@ -262,9 +262,20 @@ function CreateBookingInner() {
     return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
   }, [options, deliveryPartners]);
 
+  // One entry per distinct offer (the rate engine can return the same quote more than once).
+  const uniqueOptions = useMemo(() => {
+    const seen = new Set<string>();
+    return options.filter(opt => {
+      const key = courierOptionKey(opt);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [options]);
+
   // Filter options based on chosen service tier and chosen vendor
   const filteredOptions = useMemo(() => {
-    return options.filter(opt => {
+    return uniqueOptions.filter(opt => {
       if (selectedServiceTier !== 'ALL') {
         const tier = (opt.service_tier || '').toUpperCase();
         if (tier !== selectedServiceTier) return false;
@@ -275,7 +286,7 @@ function CreateBookingInner() {
       }
       return true;
     });
-  }, [options, selectedServiceTier, selectedVendorCode]);
+  }, [uniqueOptions, selectedServiceTier, selectedVendorCode]);
 
   // Update Field Handler
   const updateField = (field: string, value: any) => {
@@ -476,7 +487,7 @@ function CreateBookingInner() {
         setSelectedOption(prev => {
           if (prev) {
             const match = res.options.find(
-              o => o.courier_name === prev.courier_name && o.service_name === prev.service_name
+              o => courierOptionKey(o) === courierOptionKey(prev)
             );
             if (match) return match;
           }
@@ -1970,7 +1981,7 @@ function CreateBookingInner() {
                         type="button"
                         onClick={() => {
                           setSelectedServiceTier(t.key);
-                          const match = options.find(o => t.key === 'ALL' || (o.service_tier || '').toUpperCase() === t.key);
+                          const match = uniqueOptions.find(o => t.key === 'ALL' || (o.service_tier || '').toUpperCase() === t.key);
                           if (match) setSelectedOption(match);
                         }}
                         className={cn(
@@ -2000,10 +2011,10 @@ function CreateBookingInner() {
                     const code = e.target.value;
                     setSelectedVendorCode(code);
                     if (code === 'AUTO') {
-                      const match = (filteredOptions.length > 0 ? filteredOptions : options)[0];
+                      const match = (filteredOptions.length > 0 ? filteredOptions : uniqueOptions)[0];
                       if (match) setSelectedOption(match);
                     } else {
-                      const match = options.find(o => (o.carrier_code || o.courier_name || '').toUpperCase() === code.toUpperCase());
+                      const match = uniqueOptions.find(o => (o.carrier_code || o.courier_name || '').toUpperCase() === code.toUpperCase());
                       if (match) setSelectedOption(match);
                     }
                   }}
@@ -2024,9 +2035,9 @@ function CreateBookingInner() {
                   <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
                     3. Available Courier Services &amp; Tariffs
                   </label>
-                  {options.length > 0 && (
+                  {uniqueOptions.length > 0 && (
                     <span className="text-[10px] text-slate-500 font-medium">
-                      {(filteredOptions.length === 0 ? options : filteredOptions).length} option(s) available
+                      {(filteredOptions.length === 0 ? uniqueOptions : filteredOptions).length} option(s) available
                     </span>
                   )}
                 </div>
@@ -2058,9 +2069,10 @@ function CreateBookingInner() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
-                    {(filteredOptions.length === 0 ? options : filteredOptions).map((opt, i) => {
+                    {(filteredOptions.length === 0 ? uniqueOptions : filteredOptions).map((opt, i) => {
+                      // Exactly one card is selected: the chosen offer, or the first when none is chosen yet.
                       const isSelected = selectedOption
-                        ? selectedOption.courier_name === opt.courier_name && selectedOption.service_name === opt.service_name
+                        ? courierOptionKey(selectedOption) === courierOptionKey(opt)
                         : i === 0;
 
                       const displayName = opt.service_tier_title || opt.service_name || opt.courier_name;
@@ -2083,11 +2095,11 @@ function CreateBookingInner() {
 
                       return (
                         <div
-                          key={`${opt.courier_name}-${opt.service_name}-${i}`}
+                          key={courierOptionKey(opt)}
                           onClick={() => {
+                            // Picking a card only selects it; the tier / vendor filters stay as the
+                            // user set them so every other eligible option remains visible.
                             setSelectedOption(opt);
-                            if (opt.service_tier) setSelectedServiceTier(opt.service_tier.toUpperCase());
-                            if (opt.carrier_code) setSelectedVendorCode(opt.carrier_code.toUpperCase());
                             if (fieldErrors.selectedOption) {
                               setFieldErrors(prev => {
                                 const next = { ...prev };
@@ -2967,6 +2979,17 @@ function CreateBookingInner() {
       </footer>
     </div>
   );
+}
+
+/** Identity of one courier offer — name + service alone is shared by different tiers / prices. */
+function courierOptionKey(o: CourierOption): string {
+  return [
+    (o.carrier_code || o.courier_code || o.courier_name || '').toUpperCase(),
+    o.service_name || '',
+    (o.service_tier || '').toUpperCase(),
+    o.total ?? '',
+    o.zone || '',
+  ].join('|');
 }
 
 export default function CreateBookingSection() {
