@@ -14,7 +14,6 @@ import {
   Phone,
   Search,
   User as UserIcon,
-  Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -315,14 +314,6 @@ export default function NavbarClient() {
                             <span>My Dashboard</span>
                           </Link>
                           <Link
-                            href="/wallet"
-                            onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
-                          >
-                            <Wallet size={14} className="text-slate-500" />
-                            <span>UniEx Wallet &amp; Top-up</span>
-                          </Link>
-                          <Link
                             href="/track"
                             onClick={() => setUserDropdownOpen(false)}
                             className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
@@ -449,21 +440,6 @@ export default function NavbarClient() {
                           Dashboard
                         </span>
                         {isActive('/dashboard') && <ChevronRight size={16} className="text-brand" />}
-                      </Link>
-                      <Link
-                        href="/wallet"
-                        onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-semibold transition-all ${
-                          isActive('/wallet')
-                            ? 'bg-brand-light text-brand shadow-2xs font-bold ring-1 ring-brand/15'
-                            : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Wallet size={16} className={isActive('/wallet') ? 'text-brand' : 'text-slate-500'} />
-                          Wallet &amp; Credits
-                        </span>
-                        {isActive('/wallet') && <ChevronRight size={16} className="text-brand" />}
                       </Link>
                     </>
                   )}

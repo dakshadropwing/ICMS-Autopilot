@@ -70,7 +70,6 @@ const ROUTE_CATEGORY: [string, string][] = [
   ['/vendor-bills', 'Finance'],
   ['/cash-reconciliation', 'Finance'],
   ['/incentives', 'Finance'],
-  ['/wallet', 'Finance'],
   ['/analytics', 'Analytics'],
   ['/pricing', 'Pricing'],
   ['/customers', 'People'],

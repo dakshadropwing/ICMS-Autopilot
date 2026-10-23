@@ -19,7 +19,7 @@ import {
   MapPin, Users, UserCheck, ShieldCheck, ShieldAlert, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
-  Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
+  Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Banknote,
   PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
 } from 'lucide-react';
 
@@ -57,7 +57,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/media', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/blog', '/cms', '/media', '/coupons', '/pickup-executives', '/my-incentives'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -107,7 +107,6 @@ const NAV_CATEGORIES = [
       { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
       { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
@@ -278,22 +277,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [searchLoading, setSearchLoading] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchAbort.current?.abort();
+  }, []);
   const [impersonationPending, setImpersonationPending] = useState(() => {
     if (typeof window !== 'undefined') {
-      return !!new URLSearchParams(window.location.search).get('imp');
+      return !!new URLSearchParams(window.location.hash.slice(1)).get('imp');
     }
     return false;
   });
 
   useEffect(() => {
     if (!impersonationPending) return;
-    const searchParams = new URLSearchParams(window.location.search);
-    const code = searchParams.get('imp');
+    const code = new URLSearchParams(window.location.hash.slice(1)).get('imp');
     if (!code) { setImpersonationPending(false); return; }
 
-    const clean = new URL(window.location.href);
-    clean.searchParams.delete('imp');
-    window.history.replaceState({}, '', clean.toString());
+    window.history.replaceState({}, '', window.location.pathname + window.location.search);
 
     fetch(`${getApiBaseUrl()}/api/auth/impersonation/redeem`, {
       method: 'POST',
@@ -335,7 +336,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setNotifications(data.notifications || []);
         setUnreadCount(data.unread_count || 0);
       }
-    } catch { /* silent */ }
+    } catch (err) {
+      console.warn('[notifications] fetch failed', err);
+    }
   }, []);
 
   useEffect(() => {
@@ -362,7 +365,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         const tenantId = config?.tenant_id || (user as any)?.tenant_id;
         const data = await announcementsApi.getActive(tenantId, user?.role);
         setAnnouncements(data || []);
-      } catch {}
+      } catch (err) {
+        console.warn('[announcements] fetch failed', err);
+      }
     };
     fetchAnnouncements();
     const interval = setInterval(fetchAnnouncements, 120_000);
@@ -408,32 +413,43 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const handleSearch = useCallback((q: string) => {
     setSearchQuery(q);
     if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchAbort.current?.abort();
     if (!q.trim() || q.length < 2) { setSearchResults([]); setSearchOpen(false); return; }
     searchTimer.current = setTimeout(async () => {
+      const controller = new AbortController();
+      searchAbort.current = controller;
       setSearchLoading(true);
       const token = localStorage.getItem('icms_token');
       try {
         const res = await fetch(`${getApiBaseUrl()}/api/search?q=${encodeURIComponent(q)}&limit=10`, {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         });
         if (res.ok) {
           const data = await res.json();
           setSearchResults(data.results || []);
           setSearchOpen(true);
         }
-      } catch { /* silent */ }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        console.warn('[search] request failed', err);
+      }
       setSearchLoading(false);
     }, 300);
   }, []);
 
   const markAllRead = async () => {
     const token = localStorage.getItem('icms_token');
-    await fetch(`${getApiBaseUrl()}/api/notifications/read-all`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    setUnreadCount(0);
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    try {
+      await fetch(`${getApiBaseUrl()}/api/notifications/read-all`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setUnreadCount(0);
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    } catch (err) {
+      console.warn('[notifications] mark all read failed', err);
+    }
   };
 
   useEffect(() => {

@@ -3,11 +3,26 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { superadminApi, AuditLogPage } from '@/lib/api';
-import { RefreshCw, Search, X, ChevronRight, Eye, ChevronLeft } from 'lucide-react';
-import { PageHeader, ErrorState, SkeletonTable } from '@/components/ui';
+import { RefreshCw, Search, X, ChevronRight, Eye, ChevronLeft, Download } from 'lucide-react';
+import { PageHeader, ErrorState, SkeletonTable, InlineErrorPanel } from '@/components/ui';
 import { auditCellText, prettyJson } from '@/lib/audit-format';
 
 type AuditLog = AuditLogPage['items'][number];
+
+const CSV_COLUMNS: Array<keyof AuditLog> = [
+  'created_at', 'action', 'actor_email', 'actor_role', 'tenant_id',
+  'entity_type', 'entity_id', 'ip_address', 'reason', 'old_value', 'new_value',
+];
+
+function csvField(value: unknown): string {
+  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+}
+
+function buildAuditCsv(items: AuditLog[]): string {
+  const header = CSV_COLUMNS.map(csvField).join(',');
+  const rows = items.map(item => CSV_COLUMNS.map(col => csvField(item[col])).join(','));
+  return [header, ...rows].join('\r\n') + '\r\n';
+}
 
 function actionBadge(action: string) {
   if (action.includes('impersonat')) return 'badge badge-warning';
@@ -24,6 +39,10 @@ export default function AuditLogsPage() {
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [entityTypeFilter, setEntityTypeFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [detail, setDetail] = useState<AuditLog | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -35,6 +54,8 @@ export default function AuditLogsPage() {
         action: actionFilter || undefined,
         actor_email: search || undefined,
         entity_type: entityTypeFilter || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
         page: pageNum,
         page_size: 50,
       });
@@ -43,7 +64,42 @@ export default function AuditLogsPage() {
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load audit logs');
     } finally { setLoading(false); }
-  }, [search, actionFilter, entityTypeFilter]);
+  }, [search, actionFilter, entityTypeFilter, dateFrom, dateTo]);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    setActionError(null);
+    try {
+      const all: AuditLog[] = [];
+      let pageNum = 1;
+      let totalPages = 1;
+      do {
+        const data = await superadminApi.listAuditLogsPaginated({
+          action: actionFilter || undefined,
+          actor_email: search || undefined,
+          entity_type: entityTypeFilter || undefined,
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+          page: pageNum,
+          page_size: 200,
+        });
+        all.push(...data.items);
+        totalPages = data.pages;
+        pageNum += 1;
+      } while (pageNum <= totalPages);
+      const blob = new Blob([buildAuditCsv(all)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e: unknown) {
+      setActionError(e instanceof Error ? e.message : 'Failed to export audit logs');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -55,6 +111,7 @@ export default function AuditLogsPage() {
 
   return (
     <div className="space-y-5">
+      <InlineErrorPanel message={actionError} onDismiss={() => setActionError(null)} />
       {/* Detail drawer */}
       {detail && (
         <div className="drawer-overlay" onClick={() => setDetail(null)}>
@@ -122,11 +179,16 @@ export default function AuditLogsPage() {
         </div>
         <input type="text" value={actionFilter} onChange={e => setActionFilter(e.target.value)} placeholder="Action filter…" className="input" style={{ flex: '0 0 160px' }} />
         <input type="text" value={entityTypeFilter} onChange={e => setEntityTypeFilter(e.target.value)} placeholder="Entity type…" className="input" style={{ flex: '0 0 140px' }} />
-        {(search || actionFilter || entityTypeFilter) && (
-          <button onClick={() => { setSearch(''); setActionFilter(''); setEntityTypeFilter(''); }} className="btn btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <input type="date" aria-label="From date" value={dateFrom} max={dateTo || undefined} onChange={e => setDateFrom(e.target.value)} className="input" style={{ flex: '0 0 150px' }} />
+        <input type="date" aria-label="To date" value={dateTo} min={dateFrom || undefined} onChange={e => setDateTo(e.target.value)} className="input" style={{ flex: '0 0 150px' }} />
+        {(search || actionFilter || entityTypeFilter || dateFrom || dateTo) && (
+          <button onClick={() => { setSearch(''); setActionFilter(''); setEntityTypeFilter(''); setDateFrom(''); setDateTo(''); }} className="btn btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <X size={12} />Clear
           </button>
         )}
+        <button onClick={exportCsv} disabled={exporting} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
+          <Download size={12} />{exporting ? 'Exporting…' : 'Export CSV'}
+        </button>
       </div>
 
       {error && <ErrorState compact message={error} onRetry={() => load(1)} />}

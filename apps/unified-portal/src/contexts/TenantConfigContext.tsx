@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { setTenantId, setTenantSlug } from '@uniex/api-client';
 import { setStoredTenantId } from '@uniex/auth';
+import { sanitiseThemeCss } from '@/lib/sanitiseThemeCss';
 
 interface TenantBranding {
   logo_url: string | null;
@@ -96,8 +97,11 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
           }
           if (data.branding?.theme_css) {
             const style = document.createElement('style');
-            style.innerHTML = data.branding.theme_css;
-            document.head.appendChild(style);
+            const safeCss = sanitiseThemeCss(data.branding.theme_css);
+            if (safeCss) {
+              style.textContent = safeCss;
+              document.head.appendChild(style);
+            }
           }
           if (data.branding?.favicon_url) {
             let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']");

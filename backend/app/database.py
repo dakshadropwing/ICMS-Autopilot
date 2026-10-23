@@ -6,6 +6,7 @@ history to drift apart (tables and columns existed in the running SQLite file
 that no revision had ever created).
 """
 import logging
+import re
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -23,6 +24,13 @@ def _make_engine(url: str):
 
 db_url = settings.DATABASE_URL
 
+
+def _mask_password(text: str) -> str:
+    match = re.search(r"://[^:/@]+:([^@]+)@", str(settings.DATABASE_URL))
+    if match:
+        text = text.replace(match.group(1), "***")
+    return text
+
 try:
     engine = _make_engine(db_url)
     with engine.connect():
@@ -35,13 +43,13 @@ except Exception as exc:
         raise RuntimeError(
             f"Cannot connect to DATABASE_URL and the SQLite fallback is disabled "
             f"(ENV={settings.ENV}, ALLOW_SQLITE_FALLBACK={settings.ALLOW_SQLITE_FALLBACK}). "
-            f"Original error: {exc}"
+            f"Original error: {_mask_password(str(exc))}"
         ) from exc
 
     logger.warning(
         "Could not connect to DATABASE_URL (%s). Falling back to local SQLite — "
         "development only. Run 'alembic upgrade head' to create the schema.",
-        exc,
+        _mask_password(str(exc)),
     )
     db_url = settings.SQLITE_FALLBACK_URL
     engine = _make_engine(db_url)

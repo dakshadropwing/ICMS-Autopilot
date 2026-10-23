@@ -1,3 +1,4 @@
+import hashlib
 import os
 import json
 from typing import List, Optional, Union, Any
@@ -253,6 +254,15 @@ class Settings(BaseSettings):
     ARAMEX_ACCOUNT_PIN: str = ""
     UPS_CLIENT_ID: str = ""
     UPS_CLIENT_SECRET: str = ""
+    UPS_ACCOUNT_NUMBER: str = ""
+    DHL_ACCOUNT_NUMBER: str = ""
+    DHL_BASE_URL: str = "https://express.api.dhl.com/mydhlapi/test"
+    FEDEX_ACCOUNT_NUMBER: str = ""
+    FEDEX_BASE_URL: str = "https://apis-sandbox.fedex.com"
+    ARAMEX_ACCOUNT_ENTITY: str = ""
+    ARAMEX_ACCOUNT_COUNTRY_CODE: str = "IN"
+    DPD_DELIS_ID: str = ""
+    DPD_PASSWORD: str = ""
     # Shiprocket (email+password auth — token auto-refreshed every 24 h)
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""
@@ -328,7 +338,7 @@ class Settings(BaseSettings):
 
     # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
     ENABLE_DOCS: bool = False
-    ALLOW_DEV_OTP: bool = True
+    ALLOW_DEV_OTP: bool = False
 
     # --- Account lockout after repeated failed logins ---
     MAX_LOGIN_ATTEMPTS: int = 8

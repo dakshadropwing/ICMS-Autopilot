@@ -178,7 +178,7 @@ function ConfirmationContent() {
                 <div className="flex justify-between text-sm">
                   <span className="text-ink-soft">Payment Method</span>
                   <span className="font-semibold text-ink">
-                    {paymentMode === 'wallet' ? 'UniEx Wallet' : paymentMode === 'cash_on_pickup' ? 'Cash on Pickup' : 'Online / Gateway'}
+                    {paymentMode === 'cash_on_pickup' ? 'Cash on Pickup' : 'Online / Gateway'}
                   </span>
                 </div>
               )}

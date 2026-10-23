@@ -5,3 +5,4 @@ export { EmptyState } from './EmptyState';
 export { Skeleton, SkeletonRow, SkeletonCard, SkeletonTable } from './Skeleton';
 export { PageHeader } from './PageHeader';
 export { ConfirmModal } from './ConfirmModal';
+export { InlineErrorPanel } from './InlineErrorPanel';

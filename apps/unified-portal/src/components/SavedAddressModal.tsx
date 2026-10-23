@@ -13,6 +13,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Globe, Loader2, User, X, Lock, CheckCircle2 } from 'lucide-react';
 import { addressesApi, SavedAddress, SavedAddressCreate } from '@/lib/api';
 import { lookupIndianPincode, lookupGlobalPostalCode } from '@/lib/pincode';
+import { errorMessage } from '@/lib/errorMessage';
 
 type AddressType = 'sender' | 'receiver';
 
@@ -127,8 +128,8 @@ export default function SavedAddressModal({ initial, onClose, onSaved }: SavedAd
     try {
       const created = await addressesApi.create(form as SavedAddressCreate);
       onSaved(created);
-    } catch (err: any) {
-      setError(err.message || 'Failed to save address.');
+    } catch (err: unknown) {
+      setError(errorMessage(err) || 'Failed to save address.');
     } finally {
       setSubmitting(false);
     }

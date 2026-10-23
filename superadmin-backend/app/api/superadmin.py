@@ -10,6 +10,7 @@ The only structural difference: every route depends on
 instead of the monolith's `get_current_user` + `require_superadmin`
 (DB-loaded User row).
 """
+import hmac
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
@@ -366,9 +367,12 @@ def get_system_health(
     db: Session = Depends(get_db),
 ):
     health_key = request.headers.get("x-system-health-key")
-    configured_key = getattr(settings, "SYSTEM_HEALTH_KEY", None) or settings.JWT_SECRET
-    if health_key and (health_key == configured_key or health_key == settings.JWT_SECRET):
-        return superadmin_service.get_system_health(db=db)
+    if health_key:
+        configured_key = getattr(settings, "SYSTEM_HEALTH_KEY", None)
+        if not configured_key:
+            raise HTTPException(status_code=503, detail="System health key is not configured")
+        if hmac.compare_digest(health_key, configured_key):
+            return superadmin_service.get_system_health(db=db)
 
     auth_header = request.headers.get("authorization", "")
     if auth_header.startswith("Bearer "):
@@ -474,6 +478,11 @@ def log_impersonation_end(
         created_at=_dt.datetime.utcnow(),
     ))
     db.commit()
+    token_jti = payload.get("token_jti")
+    if token_jti:
+        superadmin_service.revoke_superadmin_session_by_jti(
+            token_jti=str(token_jti), actor_user_id=actor_id, db=db
+        )
     return {"success": True, "action": "SUPERADMIN_IMPERSONATION_ENDED", "audit_ref": audit_ref}
 
 
@@ -700,6 +709,7 @@ def review_kyc_document(
 @router.get("/kyc/{doc_id}/document")
 def view_kyc_document(
     doc_id: int,
+    request: Request,
     claims: dict = Depends(require_permission("kyc.review")),
 ):
     """Proxy a KYC document binary from the monolith so the Super Admin browser
@@ -710,16 +720,17 @@ def view_kyc_document(
     resp = monolith_client.stream_kyc_document(doc_id)
     content_type = resp.headers.get("content-type", "application/octet-stream")
     content_disposition = resp.headers.get("content-disposition", "inline")
-    return StreamingResponse(
-        iter([resp.content]),
-        media_type=content_type,
-        headers={
-            "Content-Disposition": content_disposition,
-            "Access-Control-Allow-Origin": "*",
-            "Cross-Origin-Resource-Policy": "cross-origin",
-            "Content-Security-Policy": "frame-ancestors *",
-        },
-    )
+    headers = {
+        "Content-Disposition": content_disposition,
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Content-Security-Policy": "frame-ancestors *",
+    }
+    origin = request.headers.get("origin")
+    if origin and origin in settings.get_allowed_origins():
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        headers["Vary"] = "Origin"
+    return StreamingResponse(iter([resp.content]), media_type=content_type, headers=headers)
 
 
 # ─── Operators / Access Control (proxied to the monolith) ──────────────────

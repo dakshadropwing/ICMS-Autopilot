@@ -13,6 +13,8 @@ import {
   ExternalLink, Loader2, CheckCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { errorMessage } from '@/lib/errorMessage';
+import { validateKycFile } from '@/lib/kycUpload';
 
 const KYC_DOC_TYPES = [
   { id: 'aadhaar', label: 'Aadhaar Card (Front & Back)' },
@@ -88,19 +90,25 @@ export default function KycPage() {
       return;
     }
 
+    const fileError = validateKycFile(selectedFile);
+    if (fileError) {
+      setMsg({ type: 'error', text: fileError });
+      return;
+    }
+
     setUploading(true);
     setMsg(null);
 
     try {
-      await kycApi.upload(selectedType, selectedFile);
+      await kycApi.upload({ doc_type: selectedType, file: selectedFile });
       setMsg({ type: 'success', text: 'Document submitted successfully. Verification takes 1–2 hours.' });
       setShowUploadModal(false);
       setSelectedFile(null);
       setFileData('');
       setFileName('');
       loadData();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err?.message || 'Failed to upload document' });
+    } catch (err: unknown) {
+      setMsg({ type: 'error', text: errorMessage(err) || 'Failed to upload document' });
     } finally {
       setUploading(false);
     }
@@ -207,8 +215,8 @@ export default function KycPage() {
             <div className="space-y-3">
               {docs.map((doc) => {
                 const typeLabel = KYC_DOC_TYPES.find(t => t.id === doc.doc_type)?.label || doc.doc_type.toUpperCase();
-                const isApproved = doc.verification_status === 'APPROVED';
-                const isRejected = doc.verification_status === 'REJECTED';
+                const isApproved = doc.status === 'APPROVED';
+                const isRejected = doc.status === 'REJECTED';
 
                 return (
                   <div
@@ -229,7 +237,7 @@ export default function KycPage() {
                               ? 'bg-red-100 text-red-800 border border-red-300'
                               : 'bg-amber-100 text-amber-900 border border-amber-300'
                           }`}>
-                            {doc.verification_status || 'PENDING VERIFICATION'}
+                            {doc.status || 'PENDING VERIFICATION'}
                           </span>
                         </div>
                         <p className="text-xs text-ink-muted mt-0.5 font-medium">

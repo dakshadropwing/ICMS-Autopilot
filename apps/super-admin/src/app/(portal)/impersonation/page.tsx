@@ -78,8 +78,10 @@ export default function ImpersonationPage() {
     try {
       const res = await superadminApi.impersonateTenant(targetTenant.id);
       localStorage.setItem('icms_impersonating_tenant', targetTenant.company_name);
+      localStorage.setItem('icms_impersonating_tenant_id', String(res.tenant_id));
+      localStorage.setItem('icms_impersonating_audit_ref', res.audit_ref || '');
       const adminBase = process.env.NEXT_PUBLIC_ADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
-      window.location.href = `${adminBase}?imp=${res.exchange_code}`;
+      window.location.href = `${adminBase}#imp=${res.exchange_code}`;
     } catch (err: unknown) {
       toast.error('Impersonation failed', err instanceof Error ? err.message : 'Unknown error');
       setImpersonating(false);

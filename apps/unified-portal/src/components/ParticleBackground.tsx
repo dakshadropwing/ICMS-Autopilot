@@ -99,6 +99,7 @@ export default function ParticleBackground() {
 
   return (
     <canvas
+      aria-hidden="true"
       ref={canvasRef}
       className="fixed inset-0 pointer-events-none z-[-1] opacity-50"
       style={{ background: 'transparent' }}

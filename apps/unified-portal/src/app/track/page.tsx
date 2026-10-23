@@ -641,9 +641,9 @@ function TrackContent() {
                     </div>
 
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-[#565C56]">
-                      <span className="flex items-center gap-1.5 font-normal text-emerald-800">✓ Detailed Checkpoint Timestamps</span>
-                      <span className="flex items-center gap-1.5 font-normal text-emerald-800">✓ Real-time Hub Logs</span>
-                      <span className="flex items-center gap-1.5 font-normal text-emerald-800">✓ Digital Weight Receipts</span>
+                      <span className="flex items-center gap-1.5 font-normal text-emerald-800"><span aria-hidden="true">✓</span> Detailed Checkpoint Timestamps</span>
+                      <span className="flex items-center gap-1.5 font-normal text-emerald-800"><span aria-hidden="true">✓</span> Real-time Hub Logs</span>
+                      <span className="flex items-center gap-1.5 font-normal text-emerald-800"><span aria-hidden="true">✓</span> Digital Weight Receipts</span>
                     </div>
                   </div>
                 </div>

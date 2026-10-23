@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft,
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
-  Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
+  Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
   Bookmark, Building, Home, Briefcase, X, Lock, PlusCircle, GraduationCap, Zap,
   ChevronDown, ChevronUp, ClipboardList, Banknote, Ban, MessageSquare, ArrowRight,
@@ -31,7 +31,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   getApiBaseUrl, addressesApi, SavedAddress, AddressOut,
   couponsApi, CouponValidateResponse, shipmentsApi, pricingApi,
-  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc, usersApi
+  CourierOption, kycApi, KYCDoc, usersApi
 } from '@/lib/api';
 import {
   lookupIndianPincode, lookupGlobalPostalCode, INDIAN_STATES, validateIndianCity,
@@ -39,6 +39,8 @@ import {
 } from '@/lib/pincode';
 import { RECOMMENDED_COUNTRIES, COUNTRY_NAMES } from '@/lib/countries';
 import { isDomesticDestination } from '@/lib/validation';
+import { errorMessage } from '@/lib/errorMessage';
+import { validateKycFile } from '@/lib/kycUpload';
 
 const API_URL = getApiBaseUrl();
 const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
@@ -171,7 +173,7 @@ interface PromoStudentState {
 
 function OrderSummary({
   country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, onRemovePromo, promoError, validatingPromo,
-  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode,
+  selectedOption, isRemote, remoteSurcharge, initialCode,
   promoEligibilityPending, onEligibilityConfirm, onEligibilityDismiss,
   promoStudentState, onStudentSubmit, onStudentDismiss, paymentMethod,
 }: {
@@ -188,8 +190,6 @@ function OrderSummary({
   promoError: string;
   validatingPromo: boolean;
   selectedOption?: CourierOption;
-  useWallet: boolean;
-  walletBalance: number;
   isRemote: boolean;
   remoteSurcharge: number;
   initialCode?: string;
@@ -223,10 +223,7 @@ function OrderSummary({
   };
 
   const grossAfterPromo = promoDiscount?.valid ? promoDiscount.final_amount : total;
-  const isWalletPayment = paymentMethod === 'WALLET';
-  const effectiveUseWallet = useWallet || isWalletPayment;
-  const walletDeduction = effectiveUseWallet ? Math.min(walletBalance, grossAfterPromo) : 0;
-  const finalPayable = Math.max(0, grossAfterPromo - walletDeduction);
+  const finalPayable = grossAfterPromo;
 
   return (
     <div className="bg-white rounded-xl p-5 shadow-[var(--shadow-card)] border border-gray-100 sticky top-20">
@@ -455,18 +452,12 @@ function OrderSummary({
             <span>-₹{promoDiscount.discount_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
         )}
-        {effectiveUseWallet && walletDeduction > 0 && (
-          <div className="flex justify-between text-[var(--brand-dark)] font-bold bg-[var(--brand-light)] px-2.5 py-1.5 rounded-lg text-sm">
-            <span>{isWalletPayment ? 'Paid via UniEx Wallet' : 'Wallet Credits Applied'}</span>
-            <span>-₹{walletDeduction.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-          </div>
-        )}
 
         <div className="flex items-baseline justify-between border-t border-gray-100 pt-3 mt-2.5">
           <div>
             <span className="text-xs font-bold text-gray-700 block">Total Payable</span>
             <span className="text-xs text-gray-500 font-medium">
-              {isWalletPayment ? (finalPayable === 0 ? 'Paid from Wallet' : 'Remaining Due') : 'All-Inclusive'}
+              All-Inclusive
             </span>
           </div>
           <span className="text-3xl font-extrabold text-brand">
@@ -638,6 +629,9 @@ function BookContent() {
 
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
+  // One Idempotency-Key per booking attempt: retries of the same attempt reuse
+  // it so the backend replays the first booking instead of creating another.
+  const bookingAttemptKeyRef = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -773,8 +767,6 @@ function BookContent() {
   const [promoStudentState, setPromoStudentState] = useState<PromoStudentState | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, UPI, CASH
   const [upiId, setUpiId] = useState('');
-  const [walletBalance, setWalletBalance] = useState<number>(0);
-  const [useWallet, setUseWallet] = useState<boolean>(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
 
   // Filter saved addresses for Sender (Step 2) vs Receiver (Step 3)
@@ -930,7 +922,6 @@ function BookContent() {
           }
           if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
           if (d.upiId) setUpiId(d.upiId);
-          if (d.useWallet !== undefined) setUseWallet(d.useWallet);
           if (d.isMultiBox !== undefined) setIsMultiBox(!!d.isMultiBox);
           if (d.multiBoxes && Array.isArray(d.multiBoxes)) setMultiBoxes(d.multiBoxes);
           if (d.step > 1 || d.itemDescription || (d.packageItems && d.packageItems.length > 0) || d.sender?.full_name || d.receiver?.full_name) {
@@ -975,7 +966,6 @@ function BookContent() {
         weightPending,
         paymentMethod,
         upiId,
-        useWallet,
         savedAt: new Date().toISOString(),
       };
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftData));
@@ -986,7 +976,7 @@ function BookContent() {
     isHydrated,
     step, destinationCountry, destinationPostal, category, packageItems,
     actualWeight, lengthCm, widthCm, heightCm, isMultiBox, multiBoxes, selectedCourier, selectedService,
-    totalPrice, days, sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId, useWallet
+    totalPrice, days, sender, receiver, receiverAddressPending, senderAddressPending, weightPending, paymentMethod, upiId
   ]);
 
   const handleResetDraft = () => {
@@ -1113,7 +1103,7 @@ function BookContent() {
     fetchRates();
   }, [destinationCountry, destinationPostal, actualWeight, isMultiBox, multiBoxes, totalActualWeight, weightPending, lengthCm, widthCm, heightCm, category]);
 
-  // Fetch KYC status, saved addresses, wallet balance on user login
+  // Fetch KYC status and saved addresses on user login
   const fetchKyc = async () => {
     if (!isLoggedIn) return;
     setLoadingKyc(true);
@@ -1130,14 +1120,12 @@ function BookContent() {
   useEffect(() => {
     if (isLoggedIn) {
       addressesApi.list().then(res => setSavedAddresses(res)).catch(() => { });
-      walletApi.getBalance().then(res => setWalletBalance(res.balance)).catch(() => { });
       fetchKyc();
 
-      // Poll whenever window regains focus (e.g. after approval in another admin tab or wallet top-up)
+      // Poll whenever window regains focus (e.g. after approval in another admin tab)
       const handleFocus = () => {
         fetchKyc();
-        walletApi.getBalance().then(res => setWalletBalance(res.balance)).catch(() => { });
-      };
+        };
       window.addEventListener('focus', handleFocus);
 
       // Real-time polling every 3.5s while on Step 3 (Payment & KYC) and KYC is not yet approved
@@ -1506,8 +1494,8 @@ function BookContent() {
         setPromoDiscount(null);
         setPromoError(res.message);
       }
-    } catch (err: any) {
-      setPromoError(err.message || 'Failed to validate promo code.');
+    } catch (err: unknown) {
+      setPromoError(errorMessage(err) || 'Failed to validate promo code.');
     } finally {
       setValidatingPromo(false);
     }
@@ -1555,6 +1543,11 @@ function BookContent() {
       setKycMessage({ type: 'error', text: 'Please select a KYC document file (PDF, JPG, PNG).' });
       return;
     }
+    const kycFileError = validateKycFile(kycFile);
+    if (kycFileError) {
+      setKycMessage({ type: 'error', text: kycFileError });
+      return;
+    }
     setKycUploading(true);
     setKycMessage(null);
     try {
@@ -1568,8 +1561,8 @@ function BookContent() {
       });
       setKycFile(null);
       await fetchKyc();
-    } catch (err: any) {
-      setKycMessage({ type: 'error', text: err.message || 'Document upload failed. Please try again.' });
+    } catch (err: unknown) {
+      setKycMessage({ type: 'error', text: errorMessage(err) || 'Document upload failed. Please try again.' });
     } finally {
       setKycUploading(false);
     }
@@ -1944,8 +1937,8 @@ function BookContent() {
     try {
       await usersApi.updateMe({ phone: accountPhone });
       await refreshUser();
-    } catch (err: any) {
-      setPhoneSaveError(err?.message || 'Failed to save mobile number. Please try again.');
+    } catch (err: unknown) {
+      setPhoneSaveError(errorMessage(err) || 'Failed to save mobile number. Please try again.');
     } finally {
       setSavingPhone(false);
     }
@@ -1971,11 +1964,6 @@ function BookContent() {
 
     const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
 
-    if (paymentMethod === 'WALLET' && walletBalance < finalAmount) {
-      setError(`Insufficient wallet balance (Available: ₹${walletBalance.toFixed(2)}, Required: ₹${finalAmount.toFixed(2)}). Please top up your wallet or select another payment method.`);
-      setSubmitting(false);
-      return;
-    }
 
     try {
       const payload: any = {
@@ -2037,10 +2025,13 @@ function BookContent() {
         service_name: selectedService || selectedCourier || 'Standard Air',
         service_tier: selectedTier || undefined,
         coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
-        payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : (paymentMethod === 'WALLET' ? 'wallet' : 'prepaid_online'),
+        payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : 'prepaid_online',
       };
 
-      const data = await shipmentsApi.create(payload);
+      if (!bookingAttemptKeyRef.current) {
+        bookingAttemptKeyRef.current = crypto.randomUUID();
+      }
+      const data = await shipmentsApi.create(payload, bookingAttemptKeyRef.current);
 
       // Track GTM Booking event safely
       try {
@@ -2059,46 +2050,22 @@ function BookContent() {
         console.warn('GTM tracking error:', gtmErr);
       }
 
-      // Debit wallet credits if applicable
-      let walletPaid = false;
-      let walletDebitFailed = false;
-      if ((paymentMethod === 'WALLET' || useWallet) && walletBalance > 0) {
-        const debitAmt = Math.min(walletBalance, finalAmount);
-        try {
-          // Trust the server's payment_status alone — it's the authoritative
-          // record of whether the shipment is actually fully paid, not a
-          // client-computed guess that can drift from what really happened.
-          const wRes = await walletApi.payWithWallet(data.id, debitAmt);
-          walletPaid = wRes?.payment_status === 'paid';
-          if (wRes?.wallet_balance_after !== undefined) {
-            setWalletBalance(wRes.wallet_balance_after);
-          }
-        } catch (err: any) {
-          console.warn("Wallet pay failed:", err);
-          walletDebitFailed = true;
-          if (paymentMethod === 'WALLET') {
-            throw new Error(err?.message || 'Failed to debit payment from UniEx Wallet. Please check your balance or contact support.');
-          }
-        }
-      }
+      // Attempt finished: the next confirm is a new booking.
+      bookingAttemptKeyRef.current = null;
 
       // Clear local storage draft upon successful booking initiation
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch { }
 
-      // If fully covered by Cash on Pickup or Wallet, proceed directly to confirmation
-      if (paymentMethod === 'CASH' || walletPaid || (paymentMethod === 'WALLET' && walletPaid)) {
+      if (paymentMethod === 'CASH') {
         router.push(`/confirmation?booking=${data.booking_number}&shipment_id=${data.id}&courier=${encodeURIComponent(selectedCourier || '')}&country=${encodeURIComponent(destinationCountry)}&total=${finalAmount.toFixed(2)}`);
       } else {
-        // Forward to secure payment gateway for online / UPI payment. Flag
-        // it when the wallet debit the customer opted into didn't go
-        // through, so the payment page can tell them why they're being
-        // asked for the full amount instead of silently ignoring their choice.
-        router.push(`/pay/${data.id}${walletDebitFailed ? '?wallet_failed=1' : ''}`);
+        // Forward to secure payment gateway for online / UPI payment.
+        router.push(`/pay/${data.id}`);
       }
-    } catch (e: any) {
-      setError(e.message || 'Booking creation failed. Please check form fields or compliance status.');
+    } catch (e: unknown) {
+      setError(errorMessage(e) || 'Booking creation failed. Please check form fields or compliance status.');
     } finally {
       setSubmitting(false);
     }
@@ -3426,8 +3393,6 @@ function BookContent() {
                   onRemovePromo={handleRemovePromo}
                   promoError={promoError}
                   validatingPromo={validatingPromo}
-                  useWallet={useWallet}
-                  walletBalance={walletBalance}
                   isRemote={isRemote}
                   remoteSurcharge={remoteSurcharge}
                   initialCode={urlPromo}
@@ -3510,7 +3475,7 @@ function BookContent() {
               <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setStep(1)}
+                  onClick={() => { bookingAttemptKeyRef.current = null; setStep(1); }}
                   className="flex-1 btn-outline py-3.5 px-4 text-sm sm:text-base font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft size={16} /> Edit Details
@@ -3539,8 +3504,6 @@ function BookContent() {
                 onRemovePromo={handleRemovePromo}
                 promoError={promoError}
                 validatingPromo={validatingPromo}
-                useWallet={useWallet}
-                walletBalance={walletBalance}
                 isRemote={isRemote}
                 remoteSurcharge={remoteSurcharge}
                 initialCode={urlPromo}
@@ -3736,36 +3699,16 @@ function BookContent() {
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <label className={LABEL}>Choose Payment Method</label>
-                          {walletBalance > 0 && (
-                            <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                              <Wallet size={12} className="text-emerald-600" />
-                              Wallet Balance: ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                          )}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           {[
                             { id: 'ONLINE', label: 'Online / Gateway', desc: 'Card, Netbanking, UPI' },
                             { id: 'UPI', label: 'Direct UPI QR', desc: 'GPay, PhonePe, Paytm' },
-                            {
-                              id: 'WALLET',
-                              label: 'UniEx Wallet',
-                              desc: walletBalance > 0
-                                ? `Pay with ₹${walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} bal`
-                                : 'Pay instantly from balance',
-                            },
                             { id: 'CASH', label: 'Cash on Pickup', desc: 'Pay executive at collection' },
                           ].map(m => (
                             <div
                               key={m.id}
-                              onClick={() => {
-                                setPaymentMethod(m.id);
-                                if (m.id === 'WALLET') {
-                                  setUseWallet(true);
-                                } else {
-                                  setUseWallet(false);
-                                }
-                              }}
+                              onClick={() => setPaymentMethod(m.id)}
                               className={`p-3.5 rounded-lg border-2 cursor-pointer transition-all ${paymentMethod === m.id
                                   ? 'border-brand bg-brand-light shadow-2xs'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
@@ -3779,111 +3722,12 @@ function BookContent() {
                                   </div>
                                   <span className="text-sm font-bold text-ink truncate">{m.label}</span>
                                 </div>
-                                {m.id === 'WALLET' && (
-                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                                    walletBalance >= (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-amber-100 text-amber-800'
-                                  }`}>
-                                    {walletBalance >= (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) ? 'Ready' : 'Low'}
-                                  </span>
-                                )}
                               </div>
                               <p className="text-xs text-ink-soft font-medium leading-snug">{m.desc}</p>
                             </div>
                           ))}
                         </div>
                       </div>
-
-                      {/* Wallet Status Details & Top-up Helper */}
-                      {paymentMethod === 'WALLET' && (
-                        <div>
-                          {walletBalance >= (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) ? (
-                            <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 flex items-start justify-between gap-3 shadow-2xs">
-                              <div className="flex items-start gap-2.5">
-                                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                                <div className="text-xs sm:text-sm">
-                                  <p className="font-bold text-emerald-900">Sufficient Wallet Balance Available</p>
-                                  <p className="text-emerald-800 font-medium mt-0.5">
-                                    Current Balance: <strong className="font-bold">₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>. Total booking amount of <strong className="font-bold">₹{(promoDiscount?.valid ? promoDiscount.final_amount : totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> will be debited instantly upon confirmation.
-                                  </p>
-                                  <p className="text-[11px] text-emerald-700 mt-1 font-semibold">
-                                    Remaining balance after booking: ₹{(walletBalance - (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </p>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  try {
-                                    const b = await walletApi.getBalance();
-                                    setWalletBalance(b.balance);
-                                  } catch {}
-                                }}
-                                title="Refresh balance"
-                                className="p-1.5 rounded-md border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 cursor-pointer shrink-0"
-                              >
-                                <RotateCcw size={13} />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                              <div className="flex items-start gap-2.5">
-                                <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-                                <div className="text-xs sm:text-sm">
-                                  <p className="font-bold text-amber-900">Insufficient Wallet Balance</p>
-                                  <p className="text-amber-800 font-medium mt-0.5">
-                                    Available: <strong className="font-bold">₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> • Required: <strong className="font-bold">₹{(promoDiscount?.valid ? promoDiscount.final_amount : totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                                  </p>
-                                  <p className="text-xs text-amber-700 mt-0.5">
-                                    Shortfall of <strong className="font-bold">₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - walletBalance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>. Top up your wallet in another tab or select Online / Gateway.
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <Link
-                                  href="/wallet"
-                                  target="_blank"
-                                  className="btn-primary py-2 px-3 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                                >
-                                  <Wallet size={13} /> Top Up Wallet ↗
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    try {
-                                      const b = await walletApi.getBalance();
-                                      setWalletBalance(b.balance);
-                                    } catch {}
-                                  }}
-                                  title="Refresh balance"
-                                  className="p-2 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-800 cursor-pointer"
-                                >
-                                  <RotateCcw size={14} />
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Optional partial wallet redemption when ONLINE or UPI is chosen and customer has balance */}
-                      {(paymentMethod === 'ONLINE' || paymentMethod === 'UPI') && walletBalance > 0 && (
-                        <div className="bg-[#F9FBF9] p-3 rounded-lg border border-gray-100 flex items-center justify-between">
-                          <label className="flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm font-semibold text-ink">
-                            <input
-                              type="checkbox"
-                              checked={useWallet}
-                              onChange={e => setUseWallet(e.target.checked)}
-                              className="w-4 h-4 text-brand rounded border-gray-300 focus:ring-brand"
-                            />
-                            <span>Use available Wallet Credits (₹{Math.min(walletBalance, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} deduction)</span>
-                          </label>
-                          <span className="text-xs text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                            Bal: ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>
-                        </div>
-                      )}
 
                       {paymentMethod === 'UPI' && (
                         <div className="space-y-1.5 bg-[#F9FBF9] p-3 rounded-lg border border-gray-100">
@@ -3940,46 +3784,32 @@ function BookContent() {
                           <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm font-semibold flex items-center gap-2 mb-3 shadow-2xs">
                             <Info size={16} className="text-amber-700 shrink-0" />
                             <span>
-                              Advance amount ₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')} charged now, based on a {MINIMUM_ESTIMATE_WEIGHT_KG}kg estimate. A balance may apply once we weigh your package — payable by UPI, wallet, or cash.
+                              Advance amount ₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')} charged now, based on a {MINIMUM_ESTIMATE_WEIGHT_KG}kg estimate. A balance may apply once we weigh your package — payable by UPI or cash.
                             </span>
                           </div>
                         )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || !user?.phone || (paymentMethod === 'WALLET' && walletBalance < (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice))}
+                          disabled={submitting || !user?.phone}
                           className="w-full py-4 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (
                             <>
                               <Loader2 size={18} className="animate-spin" />
-                              <span>{paymentMethod === 'WALLET' ? 'Debiting Wallet & Finalizing Booking…' : 'Generating AWB & Booking Shipment…'}</span>
+                              <span>Generating AWB & Booking Shipment…</span>
                             </>
-                          ) : paymentMethod === 'WALLET' ? (
-                            walletBalance < (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) ? (
-                              <>
-                                <AlertCircle size={18} />
-                                <span>Insufficient Wallet Balance — Top Up to Confirm</span>
-                              </>
-                            ) : (
-                              <>
-                                <Wallet size={18} />
-                                <span>
-                                  Confirm Booking & Pay ₹{(promoDiscount?.valid ? promoDiscount.final_amount : totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} from Wallet
-                                </span>
-                              </>
-                            )
                           ) : paymentMethod === 'CASH' ? (
                             <>
                               <CheckCircle2 size={18} />
                               <span>
-                                Confirm Booking (Cash on Pickup: ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - (useWallet ? Math.min(walletBalance, totalPrice) : 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                                Confirm Booking (Cash on Pickup: ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                               </span>
                             </>
                           ) : (
                             <>
                               <CheckCircle2 size={18} />
                               <span>
-                                Confirm Booking & Pay ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - (useWallet ? Math.min(walletBalance, totalPrice) : 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                Confirm Booking & Pay ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </span>
                             </>
                           )}
@@ -4020,8 +3850,6 @@ function BookContent() {
               onRemovePromo={handleRemovePromo}
               promoError={promoError}
               validatingPromo={validatingPromo}
-              useWallet={useWallet}
-              walletBalance={walletBalance}
               isRemote={isRemote}
               remoteSurcharge={remoteSurcharge}
               initialCode={urlPromo}

@@ -190,6 +190,8 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be at least 32 characters")
         if len(self.INTERNAL_SERVICE_SECRET) < 16:
             problems.append("INTERNAL_SERVICE_SECRET must be at least 16 characters")
+        if not self.ENCRYPTION_KEY:
+            problems.append("ENCRYPTION_KEY must be set: carrier and payment credentials would be stored in plaintext")
         if (self.RAZORPAY_KEY_ID or self.RAZORPAY_KEY_SECRET) and not self.RAZORPAY_WEBHOOK_SECRET:
             problems.append(
                 "RAZORPAY_WEBHOOK_SECRET must be set when Razorpay is configured — "

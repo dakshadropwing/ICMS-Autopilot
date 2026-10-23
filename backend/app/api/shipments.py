@@ -199,7 +199,17 @@ def book_shipment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
+    # A retried confirm (lost response, double submit, page refresh) must not
+    # create a second booking: replay the stored result for the same key.
+    endpoint = "POST /shipments"
+    body_bytes = req.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        _status, data = cached
+        return data
+
     # KYC approval is no longer a precondition for booking — a customer can
     # book first and submit/complete KYC afterward. The document is still
     # reviewable and can be rejected at any time via the admin KYC queue
@@ -279,7 +289,9 @@ def book_shipment(
             total_price=shipment.total_price,
             pickup_date=shipment.pickup_date,
         )
-    return shipment
+    out_data = ShipmentOut.model_validate(shipment)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
+    return out_data
 
 
 @router.get("/bulk-template")

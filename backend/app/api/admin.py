@@ -46,6 +46,34 @@ from app.services.status_guard import check_advancement_prerequisites
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
+
+def _batch_shipments_with_kyc(db, shipments) -> set:
+    from app.models.kyc import KYCDocument
+    from app.models.shipment_document import ShipmentDocument
+    kyc_doc_types = ["kyc", "identity", "passport", "aadhaar", "pan", "iec"]
+    customer_ids = {s.customer_id for s in shipments if s.customer_id}
+    shipment_ids = {s.id for s in shipments if s.id}
+    kyc_customers = set()
+    if customer_ids:
+        kyc_customers = {
+            uid for (uid,) in db.query(KYCDocument.user_id).filter(
+                KYCDocument.user_id.in_(customer_ids),
+                KYCDocument.is_superseded.is_(False),
+            ).distinct()
+        }
+    kyc_shipments = set()
+    if shipment_ids:
+        kyc_shipments = {
+            sid for (sid,) in db.query(ShipmentDocument.shipment_id).filter(
+                ShipmentDocument.shipment_id.in_(shipment_ids),
+                ShipmentDocument.doc_type.in_(kyc_doc_types),
+            ).distinct()
+        }
+    return {
+        s.id for s in shipments
+        if s.customer_id in kyc_customers or s.id in kyc_shipments
+    }
+
 # The role column is free text and was never validated, so a typo (or a
 # deliberate value) could lock an account out of every endpoint silently.
 # Keep this in sync with app/core/rbac.py's SYSTEM_ROLES/ROLE_RANK/
@@ -130,6 +158,7 @@ def list_all_shipments(
         .limit(limit)
         .all()
     )
+    kyc_ids = _batch_shipments_with_kyc(db, shipments)
     results = []
     for s in shipments:
         data = ShipmentAdminOut.model_validate(s)
@@ -137,7 +166,7 @@ def list_all_shipments(
             data.user_email = s.customer.email
         if s.assigned_rider:
             data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
-        data.has_kyc = check_shipment_has_kyc(s, db=db)
+        data.has_kyc = s.id in kyc_ids
         results.append(data)
     return results
 
@@ -169,6 +198,7 @@ def list_pending_pickups(
         .limit(limit)
         .all()
     )
+    kyc_ids = _batch_shipments_with_kyc(db, shipments)
     results = []
     for s in shipments:
         data = ShipmentAdminOut.model_validate(s)
@@ -176,7 +206,7 @@ def list_pending_pickups(
             data.user_email = s.customer.email
         if s.assigned_rider:
             data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
-        data.has_kyc = check_shipment_has_kyc(s, db=db)
+        data.has_kyc = s.id in kyc_ids
         results.append(data)
     return results
 

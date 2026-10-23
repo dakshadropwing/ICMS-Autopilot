@@ -512,7 +512,9 @@ def calculate_pricing(
         destination_postal_code=req.destination_postal_code,
         is_remote=is_remote,
         remote_area_surcharge=remote_surcharge,
-        postal_verification_status=postal_res.get("status_label", "VERIFIED"),
+        # Only a verified postal code counts as verified; a missing or invalid
+        # one must not default to "VERIFIED" (the UI treats that as a final quote).
+        postal_verification_status=postal_res.get("status_label", "NOT_VERIFIED"),
         postal_verification_message=postal_res.get("message"),
         actual_weight=actual,
         volumetric_weight=volumetric,

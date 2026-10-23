@@ -168,7 +168,7 @@ export default function PricingClient() {
 
       const data = await res.json();
       setResult(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Offline / fallback calculation using standard tariff model
       const actualW = parseFloat(weight) || 1.0;
       const billedW = Math.max(actualW, volumetricWeight || 0);

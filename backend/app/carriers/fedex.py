@@ -1,9 +1,9 @@
 """Universal Carrier Layer — FedEx Adapter."""
 import datetime
-import os
 import httpx
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -22,16 +22,16 @@ from app.carriers.base import (
 class FedExAdapter(CarrierAdapter):
     """FedEx REST API Adapter."""
 
-    BASE_URL = "https://apis-sandbox.fedex.com"
+    BASE_URL = settings.FEDEX_BASE_URL
 
     def __init__(self):
         super().__init__(carrier_code="fedex", display_name="FedEx")
 
     def _get_credentials(self):
         return {
-            "api_key": os.getenv("FEDEX_API_KEY"),
-            "secret_key": os.getenv("FEDEX_SECRET_KEY"),
-            "account_number": os.getenv("FEDEX_ACCOUNT_NUMBER"),
+            "api_key": settings.FEDEX_API_KEY,
+            "secret_key": settings.FEDEX_SECRET_KEY,
+            "account_number": settings.FEDEX_ACCOUNT_NUMBER,
         }
 
     def _get_access_token(self) -> str:

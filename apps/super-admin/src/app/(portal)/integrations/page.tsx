@@ -3,12 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import { Network, Edit2, CheckCircle2, XCircle, Key, RefreshCw, Activity, X, Loader2, Eye, EyeOff, Copy, Check } from 'lucide-react';
 import { superadminApi, GlobalIntegrationItem } from '@/lib/api';
-import { PageHeader, EmptyState, ErrorState, SkeletonCard } from '@/components/ui';
+import { PageHeader, EmptyState, ErrorState, SkeletonCard, InlineErrorPanel } from '@/components/ui';
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<GlobalIntegrationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
   const [selectedInt, setSelectedInt] = useState<GlobalIntegrationItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -59,7 +60,7 @@ export default function IntegrationsPage() {
       setSelectedInt(null);
       loadIntegrations();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to save credentials');
+      setActionError(err instanceof Error ? err.message : 'Failed to save credentials');
     } finally { setSaving(false); }
   };
 
@@ -87,6 +88,7 @@ export default function IntegrationsPage() {
 
   return (
     <div className="space-y-6">
+      <InlineErrorPanel message={actionError} onDismiss={() => setActionError(null)} />
       <PageHeader
         title="Integrations"
         subtitle="Configure API credentials for FedEx, DHL, UPS, Razorpay, Twilio, and more"

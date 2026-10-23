@@ -4,20 +4,19 @@ import { useState, useCallback, useEffect, useRef, Suspense } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { landingPathFor as navLandingPathFor } from '@/lib/navAccess';
 
 type Step = 'login' | 'otp' | 'forgot' | 'reset';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing'];
 const FIELD_ROLES = ['pickup_executive', 'driver'];
 const HUB_ROLES = ['hub_manager'];
+const IS_DEV = process.env.NODE_ENV === 'development';
+const TENANT_ID = process.env.NEXT_PUBLIC_TENANT_ID;
 
 function landingPathFor(role: string): string | null {
-  if (role === 'marketing' || role === 'crm') return '/crm';
-  if (role === 'finance') return '/finance';
-  if (role === 'operations' || role === 'admin' || role === 'superadmin') return '/';
-  if (FIELD_ROLES.includes(role)) return '/delivery';
-  if (HUB_ROLES.includes(role)) return '/hubs';
-  return null;
+  const allowed = [...ADMIN_ROLES, ...FIELD_ROLES, ...HUB_ROLES];
+  return allowed.includes(role) ? navLandingPathFor(role) : null;
 }
 
 /**
@@ -47,7 +46,7 @@ function GoogleSSOButton() {
         <div style={{ flex: 1, height: 1, background: '#e5e7eb' }} />
       </div>
       <a
-        href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1&app=admin`}
+        href={`${getApiBaseUrl()}/api/auth/google/login?${TENANT_ID ? `tenant_id=${encodeURIComponent(TENANT_ID)}&` : ''}app=admin`}
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           width: '100%', padding: '0.625rem 1rem',
@@ -552,7 +551,7 @@ function AdminLoginContent() {
                     </form>
                   ) : (
                     <form onSubmit={handlePhoneVerifyOtp}>
-                      {phoneDevOtp && (
+                      {IS_DEV && phoneDevOtp && (
                         <div
                           role="button"
                           tabIndex={0}
@@ -630,12 +629,6 @@ function AdminLoginContent() {
 
               <GoogleSSOButton />
 
-              <div style={{ marginTop: '2rem', padding: '0.875rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '0.75rem' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Demo credentials</div>
-                <div style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: 1.8 }}>
-                  Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '4px', fontSize: '0.75rem' }}>Admin@1234</code>
-                </div>
-              </div>
             </>
           )}
 
@@ -661,7 +654,7 @@ function AdminLoginContent() {
                 )}
               </p>
 
-              {mfaDevOtp && (
+              {IS_DEV && mfaDevOtp && (
                 <div
                   onClick={() => setOtpCode(mfaDevOtp)}
                   style={{

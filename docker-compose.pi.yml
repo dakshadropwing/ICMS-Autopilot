@@ -144,7 +144,7 @@ services:
       # this service is never handed the raw host docker.sock.
       DOCKER_LOG_PROXY_URL: http://docker-log-proxy:2375
     ports:
-      - "8100:8100"
+      - "8101:8100"
     depends_on:
       postgres-superadmin:
         condition: service_healthy
@@ -165,9 +165,9 @@ services:
       context: .
       dockerfile: apps/unified-portal/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: https://mainapi.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admins.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmins.santhoshv.xyz
         NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: AIzaSyAsyG2TJUOOoFhEu7ByPJ3CPIPLP5kJ5Fo
     image: uniex_portal:latest
     container_name: uniex_portal
@@ -184,10 +184,10 @@ services:
       context: .
       dockerfile: apps/admin/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: https://mainapi.santhoshv.xyz
+        NEXT_PUBLIC_MAIN_URL: https://customer.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admins.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmins.santhoshv.xyz
     image: uniex_admin:latest
     container_name: uniex_admin
     restart: unless-stopped
@@ -214,12 +214,12 @@ services:
         # first, so the console still never talks to the monolith for tenant,
         # plan or billing data. The two services share JWT_SECRET, so the token
         # the monolith issues is accepted here.
-        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_API_URL: https://superadminapi.santhoshv.xyz
-        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_APP_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: https://mainapi.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_API_URL: https://superapi.santhoshv.xyz
+        NEXT_PUBLIC_MAIN_URL: https://customer.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_APP_URL: https://admins.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admins.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmins.santhoshv.xyz
         NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
     image: uniex_superadmin:latest
     container_name: uniex_superadmin

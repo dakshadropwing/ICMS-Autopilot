@@ -1,7 +1,12 @@
 'use client';
 
-import AuditLogsPage from '../audit-logs/page';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function AuditPage() {
-  return <AuditLogsPage />;
+  const router = useRouter();
+  useEffect(() => {
+    router.replace('/audit-logs');
+  }, [router]);
+  return null;
 }

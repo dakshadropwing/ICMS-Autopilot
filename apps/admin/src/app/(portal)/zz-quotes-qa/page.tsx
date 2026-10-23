@@ -1,5 +1,6 @@
 'use client';
 import { Suspense, useState } from 'react';
+import { notFound } from 'next/navigation';
 import { crmApi, type CRMQuotation, type CRMLead } from '@/lib/api';
 import QuotationsSection from '../components/crm/QuotationsSection';
 
@@ -16,4 +17,4 @@ crmApi.updateQuote = async (id,data) => {log(JSON.stringify(data));const q: CRMQ
 crmApi.updateQuoteStatus = async (id,data) => {log(JSON.stringify(data));const q: CRMQuotation={...(rows.find(r=>r.id===id)??base),...data};rows=rows.map(r=>r.id===id?q:r);return q;};
 crmApi.deleteQuote = async (id) => {if(mode==='mutation') throw Error('Delete failed — QA');rows=rows.filter(r=>r.id!==id);return {success:true,message:'Deleted'};};
 crmApi.acceptQuote = async (id,data) => {log(JSON.stringify(data));return {success:true,booking_number:'QA-BOOKED',shipment_id:999};};
-export default function Page(){const [scenario,setScenario]=useState('populated');const [audit,setAudit]=useState('');log=setAudit;return <><div className="mb-12 flex flex-wrap gap-3"><label>QA scenario <select value={scenario} onChange={e=>{mode=e.target.value;setScenario(mode);}}>{['populated','empty','error','partial','loading','breakdown','mutation'].map(x=><option key={x}>{x}</option>)}</select></label><output className="break-all text-xs" aria-label="QA last request">{audit}</output></div><Suspense><QuotationsSection key={scenario}/></Suspense></>;}
+export default function Page(){if(process.env.NODE_ENV==='production')notFound();const [scenario,setScenario]=useState('populated');const [audit,setAudit]=useState('');log=setAudit;return <><div className="mb-12 flex flex-wrap gap-3"><label>QA scenario <select value={scenario} onChange={e=>{mode=e.target.value;setScenario(mode);}}>{['populated','empty','error','partial','loading','breakdown','mutation'].map(x=><option key={x}>{x}</option>)}</select></label><output className="break-all text-xs" aria-label="QA last request">{audit}</output></div><Suspense><QuotationsSection key={scenario}/></Suspense></>;}

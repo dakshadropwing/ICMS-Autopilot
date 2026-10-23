@@ -7,9 +7,8 @@
  * pages, and API calls. No code forks: features are hidden/shown at runtime
  * based on the tenant's plan configuration in the superadmin.
  *
- * Defaults all flags to `true` (core features on) so the app is fully
- * functional if the flags endpoint is unreachable — opt-in features like
- * ai_agent default to false.
+ * Every flag defaults to `false` (fail closed), so a missing or unreachable
+ * flags endpoint never exposes a feature the tenant's plan does not include.
  */
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -28,16 +27,16 @@ export interface FeatureFlags {
 }
 
 const DEFAULT_FLAGS: FeatureFlags = {
-  crm: true,
-  operations: true,
-  tracking: true,
-  invoices: true,
-  reports: true,
+  crm: false,
+  operations: false,
+  tracking: false,
+  invoices: false,
+  reports: false,
   ai_agent: false,
-  custom_branding: true,
+  custom_branding: false,
   whatsapp_api: false,
   developer_webhooks: false,
-  wallet: true,
+  wallet: false,
 };
 
 interface FeatureFlagsContextType {
@@ -49,7 +48,7 @@ interface FeatureFlagsContextType {
 const FeatureFlagsContext = createContext<FeatureFlagsContextType>({
   flags: DEFAULT_FLAGS,
   loading: true,
-  hasFeature: () => true,
+  hasFeature: () => false,
 });
 
 export const useFeatureFlags = () => useContext(FeatureFlagsContext);

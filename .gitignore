@@ -92,3 +92,6 @@ config.bat
 *%LOCALAPPDATA%*
 
 
+
+# TypeScript incremental build cache
+*.tsbuildinfo

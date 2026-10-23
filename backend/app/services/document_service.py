@@ -10,6 +10,7 @@ import io
 import datetime
 from typing import Optional, Any
 import logging
+from xml.sax.saxutils import escape as _xml_escape
 
 logger = logging.getLogger(__name__)
 
@@ -132,20 +133,20 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
     courier_name = f"{company_name} / {courier_raw}" if courier_raw and courier_raw.lower() not in company_name.lower() else (courier_raw or company_name)
     service_type = getattr(shipment, "service_name", None) or "Priority / Air"
 
-    sender_name = shipment.sender_name or "Shipper"
-    sender_addr = shipment.sender_address or ""
-    sender_city = shipment.sender_city or "Chennai"
-    sender_state = shipment.sender_state or ""
-    sender_pin = shipment.sender_pincode or ""
-    sender_phone = shipment.sender_phone or ""
+    sender_name = _xml_escape(shipment.sender_name or "Shipper")
+    sender_addr = _xml_escape(shipment.sender_address or "")
+    sender_city = _xml_escape(shipment.sender_city or "Chennai")
+    sender_state = _xml_escape(shipment.sender_state or "")
+    sender_pin = _xml_escape(shipment.sender_pincode or "")
+    sender_phone = _xml_escape(shipment.sender_phone or "")
 
-    receiver_name = shipment.receiver_name or "Consignee"
-    receiver_addr = shipment.receiver_address or ""
-    receiver_city = shipment.receiver_city or ""
-    receiver_state = shipment.receiver_state or ""
-    receiver_pin = shipment.receiver_pincode or ""
-    receiver_country = (shipment.receiver_country or "INTERNATIONAL").upper()
-    receiver_phone = shipment.receiver_phone or ""
+    receiver_name = _xml_escape(shipment.receiver_name or "Consignee")
+    receiver_addr = _xml_escape(shipment.receiver_address or "")
+    receiver_city = _xml_escape(shipment.receiver_city or "")
+    receiver_state = _xml_escape(shipment.receiver_state or "")
+    receiver_pin = _xml_escape(shipment.receiver_pincode or "")
+    receiver_country = _xml_escape((shipment.receiver_country or "INTERNATIONAL").upper())
+    receiver_phone = _xml_escape(shipment.receiver_phone or "")
 
     # Shipment metrics
     act_wt = float(getattr(shipment, "actual_weight", 0.0) or 0.0)
@@ -205,7 +206,7 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
     col_w = USABLE_W / 4.0
     now_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     footer_text = (
-        f"{company_name} ICMS Certified Thermal Shipping Label &bull; Gen: {now_str}<br/>"
+        f"{_xml_escape(company_name)} ICMS Certified Thermal Shipping Label &bull; Gen: {now_str}<br/>"
         "Non-Negotiable Air Waybill &bull; Subject to Standard Conditions of Carriage"
     )
     clean_code = "".join(c for c in awb_number if c.isalnum() or c == "-")
@@ -218,7 +219,7 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
 
         # 1. Header Row: Vendor & Service Mode
         hdr_table = Table(
-            [[Paragraph(courier_name.upper(), s_vendor), Paragraph(service_type.upper(), s_service)]],
+            [[Paragraph(_xml_escape(courier_name.upper()), s_vendor), Paragraph(_xml_escape(service_type.upper()), s_service)]],
             colWidths=[USABLE_W * 0.58, USABLE_W * 0.42]
         )
         hdr_table.setStyle(TableStyle([
@@ -238,11 +239,11 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
             bc = code128.Code128("UNX000000", barWidth=0.55, barHeight=11, humanReadable=False)
 
         awb_box = [
-            Paragraph(f"AWB: {awb_number}", s_awb_title),
+            Paragraph(f"AWB: {_xml_escape(awb_number)}", s_awb_title),
             Spacer(1, 0.5),
             bc,
             Spacer(1, 0.5),
-            Paragraph(f"* {awb_number} *", s_awb_sub),
+            Paragraph(f"* {_xml_escape(awb_number)} *", s_awb_sub),
         ]
         awb_table = Table([[awb_box]], colWidths=[USABLE_W])
         awb_table.setStyle(TableStyle([
@@ -286,7 +287,7 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
                 Paragraph(zone_str, s_grid_val),
                 Paragraph(f"{pieces} PC", s_grid_val),
                 Paragraph(f"{chg_wt:.2f} KG", s_grid_val),
-                Paragraph(origin_hub, s_grid_val),
+                Paragraph(_xml_escape(origin_hub), s_grid_val),
             ]
         ]
         grid_table = Table(grid_data, colWidths=[col_w, col_w, col_w, col_w])
@@ -304,7 +305,7 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
         # 6. Destination Sort / Routing Code
         sort_elements = [
             Paragraph("DESTINATION ROUTING / SORT CODE", s_sort_lbl),
-            Paragraph(routing_code, s_sort_code),
+            Paragraph(_xml_escape(routing_code), s_sort_code),
         ]
         sort_table = Table([[sort_elements]], colWidths=[USABLE_W])
         sort_table.setStyle(TableStyle([
@@ -374,7 +375,7 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
         logo_img = RLImage(logo_path, width=175, height=52)
     else:
         company_name = getattr(branding, "white_label_portal_name", None) or "Uniex Courier"
-        logo_img = Paragraph(f"<b>{company_name}</b><br/><font size=6>USA UK AUSTRALIA CANADA EUROPE<br/>Shop & Ship for U WORLDWIDE</font>", s_val_b)
+        logo_img = Paragraph(f"<b>{_xml_escape(company_name)}</b><br/><font size=6>USA UK AUSTRALIA CANADA EUROPE<br/>Shop & Ship for U WORLDWIDE</font>", s_val_b)
 
     branch_phone = getattr(branding, "support_phone", None) or "9380839266 / 9600879666"
     branch_text = Paragraph(
@@ -411,23 +412,23 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
 
     # 2. Shipper | Consignee | Routing / Service / Payment
     shipper_content = [
-        Paragraph(f"<b>Name :</b> {shipment.sender_name or '—'}", s_val),
+        Paragraph(f"<b>Name :</b> {_xml_escape(shipment.sender_name or '—')}", s_val),
         Spacer(1, 3),
-        Paragraph(f"<b>Add :</b> {shipment.sender_address or ''}, {shipment.sender_city or ''}, {shipment.sender_state or ''}", s_val),
+        Paragraph(f"<b>Add :</b> {_xml_escape(shipment.sender_address or '')}, {_xml_escape(shipment.sender_city or '')}, {_xml_escape(shipment.sender_state or '')}", s_val),
         Spacer(1, 3),
-        Paragraph(f"<b>Pincode :</b> {shipment.sender_pincode or '—'}", s_val),
+        Paragraph(f"<b>Pincode :</b> {_xml_escape(shipment.sender_pincode or '—')}", s_val),
         Spacer(1, 3),
-        Paragraph(f"<b>Mobile :</b> {shipment.sender_phone or '—'}", s_val),
+        Paragraph(f"<b>Mobile :</b> {_xml_escape(shipment.sender_phone or '—')}", s_val),
     ]
 
     consignee_content = [
-        Paragraph(f"<b>Name :</b> {shipment.receiver_name or '—'}", s_val),
+        Paragraph(f"<b>Name :</b> {_xml_escape(shipment.receiver_name or '—')}", s_val),
         Spacer(1, 3),
-        Paragraph(f"<b>Add :</b> {shipment.receiver_address or ''}, {shipment.receiver_city or ''}, {shipment.receiver_state or ''}", s_val),
+        Paragraph(f"<b>Add :</b> {_xml_escape(shipment.receiver_address or '')}, {_xml_escape(shipment.receiver_city or '')}, {_xml_escape(shipment.receiver_state or '')}", s_val),
         Spacer(1, 3),
-        Paragraph(f"<b>Pincode :</b> {shipment.receiver_pincode or '—'}", s_val),
+        Paragraph(f"<b>Pincode :</b> {_xml_escape(shipment.receiver_pincode or '—')}", s_val),
         Spacer(1, 3),
-        Paragraph(f"<b>Mobile :</b> {shipment.receiver_phone or '—'}", s_val),
+        Paragraph(f"<b>Mobile :</b> {_xml_escape(shipment.receiver_phone or '—')}", s_val),
     ]
 
     svc_raw = (shipment.service_name or "").lower()
@@ -454,8 +455,8 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
         f"Online &nbsp; [{'<b>X</b>' if is_online else '&nbsp;'}]"
     )
 
-    origin_str = (shipment.sender_city or "CHENNAI").upper() + ", INDIA"
-    dest_str = (shipment.receiver_country or "INTERNATIONAL").upper()
+    origin_str = _xml_escape((shipment.sender_city or "CHENNAI").upper() + ", INDIA")
+    dest_str = _xml_escape((shipment.receiver_country or "INTERNATIONAL").upper())
 
     right_col_content = [
         Table([[Paragraph("ORIGIN", s_black_hdr_sm)]], colWidths=[133.27], style=[("BACKGROUND", (0, 0), (-1, -1), colors.black), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]),
@@ -1140,7 +1141,7 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None, invoice_rec
         s_name = (shipment.sender_name or "SHIPPER").upper()
         s_addr = (shipment.sender_address or "").upper()
         s_city = (shipment.sender_city or "").upper()
-        s_pin = f"({shipment.sender_pincode})" if shipment.sender_pincode else ""
+        s_pin = f"({_xml_escape(shipment.sender_pincode)})" if shipment.sender_pincode else ""
         s_state = (shipment.sender_state or "").upper()
         s_phone = shipment.sender_phone or ""
         
@@ -1529,7 +1530,7 @@ def generate_kyc_verification_sheet(doc_record, shipment: Shipment) -> bytes:
         [Paragraph("Document Type", s_bold), Paragraph(doc_type_str, s_body)],
         [Paragraph("Verification Status", s_bold), Paragraph(f"<b>{status_str}</b>", s_bold)],
         [Paragraph("Customer / Shipper Name", s_bold), Paragraph(shipment.sender_name or "Verified Shipper", s_body)],
-        [Paragraph("Shipper City & Country", s_bold), Paragraph(f"{shipment.sender_city or 'Chennai'}, India", s_body)],
+        [Paragraph("Shipper City & Country", s_bold), Paragraph(f"{_xml_escape(shipment.sender_city or 'Chennai')}, India", s_body)],
         [Paragraph("Associated Booking Number", s_bold), Paragraph(shipment.booking_number, s_body)],
         [Paragraph("Associated AWB Number", s_bold), Paragraph(shipment.awb_number or "—", s_body)],
         [Paragraph("Submission Timestamp", s_bold), Paragraph(created_str, s_body)],

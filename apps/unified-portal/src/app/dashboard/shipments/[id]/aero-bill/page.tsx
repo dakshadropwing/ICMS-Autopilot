@@ -6,6 +6,7 @@ import { shipmentsApi, AeroBillData, getApiBaseUrl } from '@/lib/api';
 import {
   Printer, ArrowLeft, Loader2, AlertTriangle, Download,
 } from 'lucide-react';
+import { errorMessage } from '@/lib/errorMessage';
 
 /* ═══════════════════════════════════════════════════════════════════
    SVG Barcode — Code-128 aesthetic, pure vector for print
@@ -61,8 +62,8 @@ export default function AeroBillPage() {
     try {
       const data = await shipmentsApi.generateAeroBill(shipmentId);
       setBill(data);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to generate Aero Bill.');
+    } catch (e: unknown) {
+      setError(errorMessage(e) || 'Failed to generate Aero Bill.');
     } finally {
       setLoading(false);
     }
@@ -89,8 +90,8 @@ export default function AeroBillPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (err: any) {
-      alert(err?.message || 'Download failed');
+    } catch (err: unknown) {
+      alert(errorMessage(err) || 'Download failed');
     } finally {
       setDownloadingPdf(false);
     }

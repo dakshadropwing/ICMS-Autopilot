@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import ProformaInvoiceView, { ProformaData } from '@/components/ProformaInvoiceView';
 import { getApiBaseUrl } from '@/lib/api';
 import { Loader2, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { errorMessage } from '@/lib/errorMessage';
 
 function getHsnForCategory(category: string): string {
   const c = (category || '').toLowerCase();
@@ -93,8 +94,8 @@ export default function ShipmentProformaInvoicePage() {
       };
 
       setInvoiceData(mapped);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to generate Performa Invoice.');
+    } catch (e: unknown) {
+      setError(errorMessage(e) || 'Failed to generate Performa Invoice.');
     } finally {
       setLoading(false);
     }

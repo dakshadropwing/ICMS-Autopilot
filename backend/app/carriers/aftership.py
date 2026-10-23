@@ -4,7 +4,6 @@ import datetime
 import hashlib
 import hmac
 import logging
-import os
 from typing import Any, Dict, List, Optional
 import httpx
 
@@ -90,7 +89,7 @@ class AfterShipAdapter(CarrierAdapter):
         self.base_url = getattr(settings, "AFTERSHIP_BASE_URL", "https://api.aftership.com/v4")
 
     def _get_api_key(self) -> str:
-        return getattr(settings, "AFTERSHIP_API_KEY", "") or os.getenv("AFTERSHIP_API_KEY", "")
+        return settings.AFTERSHIP_API_KEY
 
     def _get_headers(self) -> Dict[str, str]:
         key = self._get_api_key()
@@ -335,7 +334,7 @@ def verify_aftership_webhook_signature(raw_body: bytes, signature_header: Option
     AfterShip calculates the HMAC-SHA256 of the request body using the webhook secret
     and sends it in the `aftership-hmac-sha256` header (base64 encoded).
     """
-    secret = getattr(settings, "AFTERSHIP_WEBHOOK_SECRET", "") or os.getenv("AFTERSHIP_WEBHOOK_SECRET", "")
+    secret = settings.AFTERSHIP_WEBHOOK_SECRET
     if not secret:
         # In development/test mode, allow if no secret set
         return not settings.is_production

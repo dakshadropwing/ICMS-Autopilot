@@ -13,6 +13,7 @@ import {
   Sun, Moon,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/ui';
+import { superadminApi } from '@/lib/api';
 
 type NavItem = { href: string; label: string; icon: React.ElementType; badge?: string };
 type NavGroup = { label: string; items: NavItem[] };
@@ -379,9 +380,18 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     });
   }, []);
 
-  const handleExitImpersonation = useCallback(() => {
-    // Only remove the impersonation key — never remove the super-admin's own JWT
+  const handleExitImpersonation = useCallback(async () => {
+    const tenantId = Number(localStorage.getItem('icms_impersonating_tenant_id') || 0);
+    const auditRef = localStorage.getItem('icms_impersonating_audit_ref') || '';
+    try {
+      await superadminApi.logImpersonationEnd(tenantId, auditRef);
+    } catch {
+      // Exiting must always succeed; the audit gap is surfaced by the impersonation log page.
+    }
+    // Only remove the impersonation keys — never remove the super-admin's own JWT
     localStorage.removeItem('icms_impersonating_tenant');
+    localStorage.removeItem('icms_impersonating_tenant_id');
+    localStorage.removeItem('icms_impersonating_audit_ref');
     setImpersonatingTenant(null);
     window.location.href = '/';
   }, []);

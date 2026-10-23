@@ -28,6 +28,19 @@ interface TenantConfigContextType {
   loading: boolean;
 }
 
+const SAFE_THEME_DECLARATION = /^\s*(--(?:brand|color)-[a-z0-9-]+)\s*:\s*([^;{}<>"'\\]+?)\s*$/i;
+
+function sanitizeThemeCss(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split(';')
+    .map((decl) => SAFE_THEME_DECLARATION.exec(decl))
+    .filter((m): m is RegExpExecArray => m !== null && !/url\(|expression\(|javascript:/i.test(m[2]))
+    .map((m) => `${m[1]}:${m[2]};`)
+    .join('');
+}
+
 const TenantConfigContext = createContext<TenantConfigContextType>({
   config: null,
   loading: true,
@@ -93,9 +106,10 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
                             + 0.114 * parseInt(h.slice(4,6),16)/255;
             document.documentElement.style.setProperty('--brand-blue-text', luminance > 0.55 ? '#0F2B13' : '#ffffff');
           }
-          if (data.branding?.theme_css) {
+          const safeThemeCss = sanitizeThemeCss(data.branding?.theme_css);
+          if (safeThemeCss) {
             const style = document.createElement('style');
-            style.innerHTML = data.branding.theme_css;
+            style.textContent = `:root{${safeThemeCss}}`;
             document.head.appendChild(style);
           }
           if (data.branding?.favicon_url) {

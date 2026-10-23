@@ -11,7 +11,7 @@ export function canSeeNavItem(item: { roles?: string[], href?: string }, role: s
   if (!role) return false;
   
   // Explicitly hide Field Operations and rider personal self-service pages from admins
-  const RIDER_ONLY_ROUTES = ['/delivery', '/my-incentives', '/my-wallet', '/cash-handover'];
+  const RIDER_ONLY_ROUTES = ['/delivery', '/my-incentives', '/cash-handover'];
   if (item.href && RIDER_ONLY_ROUTES.includes(item.href) && (role === 'admin' || role === 'superadmin')) {
     return false;
   }
@@ -103,7 +103,6 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/vendor-bills',
       '/reports',
       '/incentives',
-      '/wallet',
       '/cash-reconciliation',
       '/pricing',
       '/delivery-partners',
@@ -131,7 +130,6 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/invoices',
       '/payments',
       '/incentives',
-      '/wallet',
       '/pricing',
       '/claims',
     ];
@@ -143,7 +141,6 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/delivery',
       '/manifest',
       '/my-incentives',
-      '/my-wallet',
       '/cash-handover',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));

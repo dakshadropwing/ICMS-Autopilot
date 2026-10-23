@@ -79,7 +79,7 @@ function GoogleSSOButton({ text = 'Sign in with Google' }: { text?: string }) {
         <div className="flex-1 h-px bg-hairline" />
       </div>
       <a
-        href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1&app=portal`}
+        href={googleLoginHref()}
         className="flex w-full items-center justify-center gap-3 rounded-md border border-[#dadce0] bg-white py-3 px-4 text-sm font-medium text-[#3c4043] transition-colors hover:bg-[#f8f9fa] hover:border-[#c6c8cc] focus:outline-none focus:ring-2 focus:ring-brand/35 shadow-sm"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -661,7 +661,7 @@ function LoginContent() {
               )}
 
               <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
-                {emailDevOtpHint && (
+                {process.env.NODE_ENV === 'development' && emailDevOtpHint && (
                   <div
                     role="button"
                     tabIndex={0}
@@ -724,7 +724,7 @@ function LoginContent() {
             <p className="eyebrow mb-2">Welcome back</p>
             <h1 className="text-3xl font-medium tracking-tight text-ink">Sign in</h1>
             <p className="mt-1.5 text-sm font-normal text-ink-soft">
-              Access your shipments, wallet and documents.
+              Access your shipments and documents.
             </p>
           </div>
 
@@ -919,7 +919,7 @@ function LoginContent() {
                 </form>
               ) : (
                 <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
-                  {devOtpHint && (
+                  {process.env.NODE_ENV === 'development' && devOtpHint && (
                     <div
                       role="button"
                       tabIndex={0}
@@ -1022,6 +1022,13 @@ function LoginContent() {
       </main>
     </div>
   );
+}
+
+const TENANT_ID = process.env.NEXT_PUBLIC_TENANT_ID;
+
+function googleLoginHref(): string {
+  const tenant = TENANT_ID ? `tenant_id=${encodeURIComponent(TENANT_ID)}&` : '';
+  return `${getApiBaseUrl()}/api/auth/google/login?${tenant}app=portal`;
 }
 
 export default function LoginPage() {

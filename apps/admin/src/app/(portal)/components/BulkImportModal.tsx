@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 import {
   Upload, X, Download, FileText, CheckCircle2, AlertCircle,
   Loader2, ArrowRight, RefreshCw, AlertTriangle
@@ -35,6 +37,10 @@ export default function BulkImportModal({
         setErrorMessage('Please select a valid .csv file.');
         return;
       }
+      if (file.size > MAX_IMPORT_BYTES) {
+        setErrorMessage('File is larger than 10 MB. Split it into smaller files.');
+        return;
+      }
       setSelectedFile(file);
       setErrorMessage(null);
       setResult(null);
@@ -60,20 +66,34 @@ export default function BulkImportModal({
         setErrorMessage('Please drop a valid .csv file.');
         return;
       }
+      if (file.size > MAX_IMPORT_BYTES) {
+        setErrorMessage('File is larger than 10 MB. Split it into smaller files.');
+        return;
+      }
       setSelectedFile(file);
       setErrorMessage(null);
       setResult(null);
     }
   };
 
-  const handleDownloadTemplate = () => {
-    const url = shipmentsApi.getBulkTemplateUrl();
+  const handleDownloadTemplate = async () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    const link = document.createElement('a');
-    link.href = token ? `${url}?token=${encodeURIComponent(token)}` : url;
-    link.download = 'uniex_bulk_shipments_template.csv';
-    link.target = '_blank';
-    link.click();
+    try {
+      const res = await fetch(shipmentsApi.getBulkTemplateUrl(), {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) throw new Error('Could not download the template. Please try again.');
+      const objectUrl = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = 'uniex_bulk_shipments_template.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Could not download the template.');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -9,6 +9,7 @@ import Footer from '@/components/Footer';
 import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import { staggerContainer, staggerItem, slideRight, fadeUp } from '@/lib/motion';
 import { getApiBaseUrl } from '@/lib/api';
+import { errorMessage } from '@/lib/errorMessage';
 
 const CONTACT_INFO = [
   { Icon: Mail,   label: 'Email',              val: 'uniexam@gmail.com',       href: 'mailto:uniexam@gmail.com' },
@@ -64,9 +65,9 @@ export default function ContactPage() {
         throw new Error(data.detail || 'Failed to submit message.');
       }
       setSent(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Support ticket submit error:', err);
-      setSubmitError(err.message || 'Something went wrong. Please try again.');
+      setSubmitError(errorMessage(err) || 'Something went wrong. Please try again.');
     } finally {
       setSubmitting(false);
     }

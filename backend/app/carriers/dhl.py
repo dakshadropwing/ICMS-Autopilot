@@ -1,9 +1,9 @@
 """Universal Carrier Layer — DHL Express Adapter."""
 import datetime
-import os
 import httpx
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -22,16 +22,16 @@ from app.carriers.base import (
 class DHLAdapter(CarrierAdapter):
     """DHL REST API Adapter."""
 
-    BASE_URL = "https://express.api.dhl.com/mydhlapi/test"
+    BASE_URL = settings.DHL_BASE_URL
 
     def __init__(self):
         super().__init__(carrier_code="dhl", display_name="DHL")
 
     def _get_credentials(self):
         return {
-            "api_key": os.getenv("DHL_API_KEY"),
-            "api_secret": os.getenv("DHL_API_SECRET"),
-            "account_number": os.getenv("DHL_ACCOUNT_NUMBER"),
+            "api_key": settings.DHL_API_KEY,
+            "api_secret": settings.DHL_API_SECRET,
+            "account_number": settings.DHL_ACCOUNT_NUMBER,
         }
 
     def get_capabilities(self) -> CarrierCapabilities:

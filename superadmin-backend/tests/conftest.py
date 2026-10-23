@@ -10,14 +10,12 @@ import datetime
 import pytest
 
 # ── Env vars MUST be set before any app module is imported ────────────────────
-default_db_url = "sqlite:///./test_superadmin.db"
-try:
-    import psycopg2  # noqa: F401
-    default_db_url = "postgresql://postgres:Abilash%402656@localhost:5432/uniex_superadmin"
-except ImportError:
-    pass
-
-db_url = os.environ.get("DATABASE_URL", default_db_url)
+db_url = os.environ.get("TEST_DATABASE_URL")
+if not db_url:
+    raise RuntimeError(
+        "TEST_DATABASE_URL is not set. Point it at a disposable PostgreSQL database, "
+        "e.g. TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/uniex_superadmin_test"
+    )
 os.environ.update({
     "ENV": "development",
     "DATABASE_URL": db_url,

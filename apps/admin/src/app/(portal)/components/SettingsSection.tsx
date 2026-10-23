@@ -123,88 +123,12 @@ export default function SettingsSection() {
   const [activeBackupCodes, setActiveBackupCodes] = useState<string[]>([]);
   const [backupCodesRemaining, setBackupCodesRemaining] = useState<number | null>(null);
 
-  // Active Sessions state
-  const [sessions, setSessions] = useState<SessionItem[]>([
-    {
-      id: 'sess-1',
-      device: 'Admin Workstation (Desktop)',
-      browser: 'Chrome 128.0',
-      os: 'Windows 11 Enterprise',
-      ip: '103.145.74.22',
-      location: 'Chennai, Tamil Nadu, IN',
-      lastActive: 'Active now',
-      isCurrent: true,
-    },
-    {
-      id: 'sess-2',
-      device: 'Apple iPhone 15 Pro',
-      browser: 'Mobile Safari 17.5',
-      os: 'iOS 17.5',
-      ip: '157.49.182.11',
-      location: 'Chennai, Tamil Nadu, IN',
-      lastActive: '2 hours ago',
-      isCurrent: false,
-    },
-    {
-      id: 'sess-3',
-      device: 'MacBook Pro 16"',
-      browser: 'Arc Browser 1.58',
-      os: 'macOS Sonoma',
-      ip: '49.207.210.89',
-      location: 'Bengaluru, Karnataka, IN',
-      lastActive: 'Yesterday, 6:45 PM',
-      isCurrent: false,
-    }
-  ]);
+  // Active Sessions state — only this browser session is shown.
+  // The backend does not yet expose a session-list API; fabricated device records are not displayed.
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
 
-  // Security Logs
-  const [securityLogs] = useState<SecurityLog[]>([
-    {
-      id: 'log-1',
-      event: 'Successful Admin Login (2FA Verified)',
-      ip: '103.145.74.22',
-      location: 'Chennai, India',
-      device: 'Chrome on Windows',
-      timestamp: 'Today, 11:30 AM',
-      status: 'success',
-    },
-    {
-      id: 'log-2',
-      event: 'Admin JWT Session Refreshed',
-      ip: '103.145.74.22',
-      location: 'Chennai, India',
-      device: 'Chrome on Windows',
-      timestamp: 'Today, 09:15 AM',
-      status: 'success',
-    },
-    {
-      id: 'log-3',
-      event: 'API Integration Token Read',
-      ip: '157.49.182.11',
-      location: 'Chennai, India',
-      device: 'Mobile Safari on iOS',
-      timestamp: 'Yesterday, 04:20 PM',
-      status: 'success',
-    },
-    {
-      id: 'log-4',
-      event: 'Administrative Credential Verification',
-      ip: '103.145.74.22',
-      location: 'Chennai, India',
-      device: 'Chrome on Windows',
-      timestamp: '10 Sep 2026, 02:10 PM',
-      status: 'success',
-    },
-    {
-      id: 'log-5',
-      event: 'Blocked Unauthorized Access Attempt',
-      ip: '198.51.100.74',
-      location: 'Singapore',
-      device: 'Firefox on Linux',
-      timestamp: '08 Sep 2026, 11:04 PM',
-      status: 'failed',
-    },
-  ]);
+  // Security Logs — fetched from backend in production; shown as empty until the audit-log API is wired.
+  const [securityLogs] = useState<SecurityLog[]>([]);
   const [logSearch, setLogSearch] = useState('');
   const [logStatusFilter, setLogStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
 
@@ -316,10 +240,8 @@ export default function SettingsSection() {
         if (typeof p.suspiciousAlerts === 'boolean') setSuspiciousAlerts(p.suspiciousAlerts);
         if (typeof p.strictIpCheck === 'boolean') setStrictIpCheck(p.strictIpCheck);
       }
-      const storedSessions = localStorage.getItem('uniex_admin_mock_sessions');
-      if (storedSessions) {
-        setSessions(JSON.parse(storedSessions));
-      }
+      // Clear any previously stored fabricated session data so it does not reappear.
+      localStorage.removeItem('uniex_admin_mock_sessions');
       const storedOrg = localStorage.getItem('uniex_admin_org_details');
       if (storedOrg) {
         const o = JSON.parse(storedOrg);
@@ -349,10 +271,48 @@ export default function SettingsSection() {
     }
   }, []);
 
-  // Save sessions to storage
+  // Derive the current browser session from navigator data (no fabricated records).
   useEffect(() => {
-    localStorage.setItem('uniex_admin_mock_sessions', JSON.stringify(sessions));
-  }, [sessions]);
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isMobile = /Mobile|Android|iPhone|iPad/i.test(ua);
+    const isIOS = /iPhone|iPad/i.test(ua);
+
+    // Browser detection
+    let browser = 'Unknown Browser';
+    if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+    else if (/OPR\//i.test(ua)) browser = 'Opera';
+    else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+    else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+    else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
+    else if (/Chromium/i.test(ua)) browser = 'Chromium';
+
+    // OS detection
+    let os = 'Unknown OS';
+    if (/Windows NT 10/i.test(ua)) os = 'Windows 10/11';
+    else if (/Windows NT/i.test(ua)) os = 'Windows';
+    else if (/Mac OS X/i.test(ua) && !isIOS) os = 'macOS';
+    else if (/iPhone/i.test(ua)) os = 'iOS (iPhone)';
+    else if (/iPad/i.test(ua)) os = 'iOS (iPad)';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    const deviceLabel = isMobile
+      ? isIOS ? 'iPhone / iPad' : 'Mobile / Tablet'
+      : 'Desktop / Laptop';
+
+    setSessions([
+      {
+        id: 'sess-current',
+        device: deviceLabel,
+        browser,
+        os,
+        ip: '— not recorded —',
+        location: '— not recorded —',
+        lastActive: 'Active now',
+        isCurrent: true,
+      },
+    ]);
+  }, []);
 
   // Backup codes list
   const backupCodes = [
@@ -1396,7 +1356,13 @@ export default function SettingsSection() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-soft)]">
-                      {filteredLogs.map((log) => (
+                      {filteredLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-10 text-center text-xs text-[var(--text-muted)]">
+                            No sign-in events recorded yet. Events will appear here once the audit-log API is connected.
+                          </td>
+                        </tr>
+                      ) : filteredLogs.map((log) => (
                         <tr key={log.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
                           <td className="px-4 py-3 font-semibold text-[var(--text-primary)] flex items-center gap-2">
                             {log.status === 'success' ? (

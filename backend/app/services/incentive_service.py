@@ -84,8 +84,8 @@ def get_staff_incentive_summary(db: Session, user_id: Optional[int] = None, tena
     total_paid = base_query.filter(StaffIncentive.status == "paid").with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
     total_amount = base_query.with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
     
-    total_pickups = base_query.filter(StaffIncentive.event_type == "pickup").count()
-    total_deliveries = base_query.filter(StaffIncentive.event_type == "delivery").count()
+    total_pickups = base_query.filter(StaffIncentive.event_type == "pickup_completed").count()
+    total_deliveries = base_query.filter(StaffIncentive.event_type == "delivery_completed").count()
     count = base_query.count()
 
     from sqlalchemy.orm import selectinload

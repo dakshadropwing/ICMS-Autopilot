@@ -61,6 +61,9 @@ function GoogleSSOButton() {
         </svg>
         <span>Sign in with Google</span>
       </a>
+      <p role="note" style={{ marginTop: 8, fontSize: 12, color: 'var(--warning-text, #92400e)', lineHeight: 1.4 }}>
+        Google sign-in skips the authenticator (TOTP) step. Only use it if your Google account itself has 2-step verification enabled.
+      </p>
     </div>
   );
 }

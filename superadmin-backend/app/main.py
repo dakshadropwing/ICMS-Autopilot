@@ -69,13 +69,16 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
 
+def _allowed_cors_headers(request: Request) -> dict:
+    origin = request.headers.get("origin")
+    if origin and origin in settings.get_allowed_origins():
+        return {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Vary": "Origin"}
+    return {}
+
+
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException):
-    origin = request.headers.get("origin")
-    headers = dict(exc.headers or {})
-    if origin:
-        headers["Access-Control-Allow-Origin"] = origin
-        headers["Access-Control-Allow-Credentials"] = "true"
+    headers = {**dict(exc.headers or {}), **_allowed_cors_headers(request)}
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail},
@@ -84,11 +87,7 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    origin = request.headers.get("origin")
-    headers: dict = {}
-    if origin:
-        headers["Access-Control-Allow-Origin"] = origin
-        headers["Access-Control-Allow-Credentials"] = "true"
+    headers = _allowed_cors_headers(request)
     logging.getLogger("superadmin").error("Unhandled exception: %s", exc, exc_info=True)
     return JSONResponse(
         status_code=500,

@@ -70,10 +70,11 @@ import type {
 } from './types';
 
 export const shipmentsApi = {
-  create: (data: ShipmentCreate) =>
+  create: (data: ShipmentCreate, idempotencyKey?: string) =>
     request<ShipmentOut>('/api/shipments', {
       method: 'POST',
       body: JSON.stringify(data),
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     }),
 
   updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) =>

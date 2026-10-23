@@ -8,7 +8,7 @@ import {
   Check, X, Truck, CreditCard, MessageSquare,
   Layers, AlertCircle, Save, ExternalLink, Loader2, Plus, Trash2, Edit2,
 } from 'lucide-react';
-import { PageHeader, EmptyState, ConfirmModal } from '@/components/ui';
+import { PageHeader, EmptyState, ConfirmModal, InlineErrorPanel } from '@/components/ui';
 
 const CATEGORY_ICON: Record<string, React.ElementType> = {
   core: Layers,
@@ -53,6 +53,8 @@ export default function FeaturesPage() {
   const [catalogFormError, setCatalogFormError] = useState<string | null>(null);
   const [catalogSaving, setCatalogSaving] = useState(false);
   const [catalogToDelete, setCatalogToDelete] = useState<PlatformFeatureItem | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [bulkEnableConfirm, setBulkEnableConfirm] = useState<{ tenantId: number; keys: string[]; label: string } | null>(null);
   const [catalogDeleting, setCatalogDeleting] = useState(false);
 
   const activeCatalog = useMemo(() => catalog.filter(f => f.is_active), [catalog]);
@@ -118,7 +120,7 @@ export default function FeaturesPage() {
         ...prev,
         [tenantId]: { ...(prev[tenantId] || {}), [featureKey]: { enabled: currentEnabled, config: prev[tenantId]?.[featureKey]?.config || '{}' } },
       }));
-      alert(err instanceof Error ? err.message : 'Failed to update feature flag');
+      setActionError(err instanceof Error ? err.message : 'Failed to update feature flag');
     } finally { setSavingKey(null); }
   };
 
@@ -134,7 +136,7 @@ export default function FeaturesPage() {
       await superadminApi.batchUpdateFeatures(tenantId, payload);
       showToast(`${enable ? 'Enabled' : 'Disabled'} ${keys.length} flags successfully`);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed bulk update');
+      setActionError(err instanceof Error ? err.message : 'Failed bulk update');
       loadData();
     } finally { setSavingKey(null); }
   };
@@ -248,7 +250,7 @@ export default function FeaturesPage() {
       setCatalogToDelete(null);
       showToast(`Removed "${f.name}" from the feature catalog`);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to remove feature');
+      setActionError(err instanceof Error ? err.message : 'Failed to remove feature');
     } finally {
       setCatalogDeleting(false);
     }
@@ -256,6 +258,7 @@ export default function FeaturesPage() {
 
   return (
     <div className="space-y-5">
+      <InlineErrorPanel message={actionError} onDismiss={() => setActionError(null)} />
       {/* Success Toast */}
       {successToast && (
         <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 60, background: 'var(--success-bg)', border: '1px solid var(--success-border)', color: 'var(--success-text)', padding: '10px 16px', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, boxShadow: '0 4px 20px rgba(0,0,0,0.12)' }}>
@@ -433,7 +436,7 @@ export default function FeaturesPage() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => handleBulkToggle(activeTenant.id, allFeatureKeys, true)} className="btn btn-secondary btn-sm" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
+              <button onClick={() => setBulkEnableConfirm({ tenantId: activeTenant.id, keys: allFeatureKeys, label: 'all feature flags' })} className="btn btn-secondary btn-sm" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
                 <Check size={12} />Enable All
               </button>
               <button onClick={() => handleBulkToggle(activeTenant.id, allFeatureKeys, false)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)' }}>
@@ -464,7 +467,7 @@ export default function FeaturesPage() {
                     <span style={{ fontSize: 12, color: 'var(--text-4)', fontFamily: 'monospace' }}>{enabledCount}/{cat.items.length} on</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, true)} className="btn btn-secondary btn-sm" style={{ fontSize: 12, color: 'var(--success-text)' }}>Enable All</button>
+                    <button onClick={() => setBulkEnableConfirm({ tenantId: activeTenant.id, keys: catKeys, label: 'every flag in this category' })} className="btn btn-secondary btn-sm" style={{ fontSize: 12, color: 'var(--success-text)' }}>Enable All</button>
                     <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, false)} className="btn btn-secondary btn-sm" style={{ fontSize: 12 }}>Disable All</button>
                   </div>
                 </div>
@@ -488,6 +491,10 @@ export default function FeaturesPage() {
                           </div>
                           {/* Toggle */}
                           <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isEnabled}
+                            aria-label={`${item.name} enabled`}
                             onClick={() => handleToggleFeature(activeTenant.id, item.key, isEnabled)}
                             disabled={isSaving}
                             style={{ flexShrink: 0, position: 'relative', display: 'inline-flex', height: 22, width: 40, borderRadius: 11, border: 'none', cursor: isSaving ? 'wait' : 'pointer', background: isEnabled ? 'var(--success-text)' : 'var(--border-strong)', transition: 'background 0.2s', opacity: isSaving ? 0.5 : 1, padding: 0 }}
@@ -559,6 +566,19 @@ export default function FeaturesPage() {
       )}
 
       {/* Delete Catalog Feature Confirm Modal */}
+      <ConfirmModal
+        open={!!bulkEnableConfirm}
+        title="Enable Feature Flags"
+        description={bulkEnableConfirm ? `Enable ${bulkEnableConfirm.label} (${bulkEnableConfirm.keys.length} flags) for this tenant? This changes live access immediately.` : ''}
+        confirmLabel="Enable"
+        confirmVariant="warning"
+        loading={!!bulkEnableConfirm && savingKey === `${bulkEnableConfirm.tenantId}_bulk`}
+        onConfirm={() => {
+          if (bulkEnableConfirm) handleBulkToggle(bulkEnableConfirm.tenantId, bulkEnableConfirm.keys, true);
+          setBulkEnableConfirm(null);
+        }}
+        onCancel={() => setBulkEnableConfirm(null)}
+      />
       <ConfirmModal
         open={!!catalogToDelete}
         title="Remove Feature from Catalog"

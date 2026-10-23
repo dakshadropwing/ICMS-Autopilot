@@ -495,6 +495,25 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
                 if tenant.status in ("suspended", "expired", "trial"):
                     tenant.status = "active"
 
+                subscription = (
+                    db.query(TenantSubscription)
+                    .filter(TenantSubscription.tenant_id == tenant.id)
+                    .order_by(TenantSubscription.id.desc())
+                    .first()
+                )
+                if subscription is None:
+                    subscription = TenantSubscription(tenant_id=tenant.id, plan_id=plan.id)
+                    db.add(subscription)
+                subscription.plan_id = plan.id
+                subscription.status = "active"
+                subscription.billing_cycle = "monthly"
+                subscription.duration_months = duration_months
+                subscription.amount = amount_paid
+                subscription.currency = entity.get("currency") or "INR"
+                subscription.start_date = now
+                subscription.renewal_date = new_end
+                subscription.cancelled_at = None
+
                 db.add(AuditLog(
                     tenant_id=tenant.id,
                     actor_role="razorpay_webhook",

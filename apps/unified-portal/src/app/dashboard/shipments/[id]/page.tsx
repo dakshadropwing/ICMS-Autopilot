@@ -10,10 +10,11 @@ import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download, Tag, ShieldAlert, Wallet,
+  ChevronRight, FileText, Download, Tag, ShieldAlert,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import ClaimModal from '@/app/dashboard/components/ClaimModal';
+import { errorMessage } from '@/lib/errorMessage';
 
 // ─── Step config ──────────────────────────────────────────────────────────────
 
@@ -383,8 +384,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (err: any) {
-      alert(err?.message || 'Download failed');
+    } catch (err: unknown) {
+      alert(errorMessage(err) || 'Download failed');
     }
   };
 
@@ -714,7 +715,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                   <div>
                     <h3 className="text-sm font-semibold text-ink">Package Loss & Damage Guarantee</h3>
                     <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                      All parcels moving through UniEx are backed by carrier transit protection. If your parcel arrived damaged, delayed, or missing, file a claim for rapid investigation and wallet refund.
+                      All parcels moving through UniEx are backed by carrier transit protection. If your parcel arrived damaged, delayed, or missing, file a claim for rapid investigation and refund.
                     </p>
                   </div>
                 </div>
@@ -765,12 +766,6 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                     </p>
                   )}
 
-                  {claim.refund_wallet_tx_id && (
-                    <div className="flex items-center gap-1 text-[11px] text-purple-600 font-medium">
-                      <Wallet size={12} />
-                      <span>Credited directly to your UniEx Wallet</span>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

@@ -44,7 +44,6 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
   { label: 'Payments', href: '/payments', group: 'Finance', roles: ['finance', 'hub_manager'] },
   { label: 'Vendor Bills', href: '/vendor-bills', group: 'Finance', roles: ['finance', 'hub_manager', 'operations'] },
   { label: 'Incentives', href: '/incentives', group: 'Finance', roles: ['finance', 'hub_manager'] },
-  { label: 'Wallet Lookup', href: '/wallet', group: 'Finance', roles: ['finance', 'hub_manager'] },
   { label: 'Cash Reconciliation', href: '/cash-reconciliation', group: 'Finance', roles: ['operations', 'finance', 'hub_manager'] },
   { label: 'Customers', href: '/customers', group: 'People', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Staff Management', href: '/staff', group: 'People', roles: [] },

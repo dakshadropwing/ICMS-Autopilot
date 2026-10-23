@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { claimsApi, type ClaimItem } from '@/lib/api';
 import { ShieldAlert, AlertTriangle, CheckCircle2, XCircle, RefreshCw, Plus, Trash2 } from 'lucide-react';
+import { errorMessage } from '@/lib/errorMessage';
 
 interface ClaimModalProps {
   shipmentId: number;
@@ -63,8 +64,8 @@ export default function ClaimModal({
         evidence_urls: validUrls,
       });
       onSuccess(res);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to file claim. Please try again.');
+    } catch (err: unknown) {
+      setError(errorMessage(err) || 'Failed to file claim. Please try again.');
     } finally {
       setLoading(false);
     }

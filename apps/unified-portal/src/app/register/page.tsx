@@ -347,7 +347,7 @@ function RegisterContent() {
                   </p>
                 </div>
 
-                {devOtpHint && (
+                {process.env.NODE_ENV === 'development' && devOtpHint && (
                   <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900 border border-emerald-200">
                     <span className="font-medium">Dev Test Code:</span>
                     <span className="rounded bg-white px-2.5 py-0.5 font-mono text-sm font-semibold tracking-widest text-emerald-800 shadow-sm border border-emerald-300">

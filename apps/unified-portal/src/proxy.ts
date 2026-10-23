@@ -15,15 +15,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Customer portal subdomain: customer.<domain> or app.<domain> → /dashboard
-  const hostname = (request.headers.get('host') || '').toLowerCase();
-  if (hostname.startsWith('customer.') || hostname.startsWith('app.')) {
-    if (pathname === '/') {
-      url.pathname = '/dashboard';
-      return NextResponse.rewrite(url);
-    }
-  }
-
+  // The public home page stays the entry point on every host; the signed-in
+  // area lives at /dashboard/ and is not swapped in for "/".
   return NextResponse.next();
 }
 

@@ -349,7 +349,7 @@ export default function InvoicesSection() {
 
           <div className="overflow-x-auto">
 
-            <table className="w-full min-w-[58rem] text-left text-[13px]">
+            <table className="w-full min-w-[44rem] text-left text-[13px]">
               <thead className="sticky top-0 bg-[var(--bg-card)] z-10 border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)]">
                 <tr>
                   <th scope="col" onClick={() => handleSort('booking_number')} className="px-4 py-3 font-medium cursor-pointer group select-none hover:text-[var(--text-primary)] transition-colors">

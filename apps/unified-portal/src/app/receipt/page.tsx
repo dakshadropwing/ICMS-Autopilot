@@ -14,6 +14,7 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import { getApiBaseUrl } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
+import { errorMessage } from '@/lib/errorMessage';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -268,8 +269,8 @@ function ReceiptContent() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (err: any) {
-      alert(err?.message || 'Download failed');
+    } catch (err: unknown) {
+      alert(errorMessage(err) || 'Download failed');
     } finally {
       setDownloadingDoc(null);
     }
@@ -559,7 +560,7 @@ function ReceiptContent() {
                 <p className="font-medium text-slate-800">India</p>
                 <div className="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
                   {shipment.sender_phone && <p className="font-mono text-slate-800 font-medium">📞 {shipment.sender_phone}</p>}
-                  {shipment.sender_email && <p className="font-mono text-slate-600 truncate">✉️ {shipment.sender_email}</p>}
+                  {shipment.sender_email && <p className="font-mono text-slate-600 truncate"><span aria-hidden="true">✉️</span> {shipment.sender_email}</p>}
                 </div>
               </div>
             </div>
@@ -581,7 +582,7 @@ function ReceiptContent() {
                 <p className="font-semibold text-emerald-800">{shipment.receiver_country?.toUpperCase()}</p>
                 <div className="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
                   {shipment.receiver_phone && <p className="font-mono text-slate-800 font-medium">📞 {shipment.receiver_phone}</p>}
-                  {shipment.receiver_email && <p className="font-mono text-slate-600 truncate">✉️ {shipment.receiver_email}</p>}
+                  {shipment.receiver_email && <p className="font-mono text-slate-600 truncate"><span aria-hidden="true">✉️</span> {shipment.receiver_email}</p>}
                 </div>
               </div>
             </div>
@@ -735,13 +736,6 @@ function ReceiptContent() {
                 </div>
                 <span className="font-mono font-medium text-slate-950 text-sm">{fmt(gst)}</span>
               </div>
-
-              {walletF > 0 && (
-                <div className="flex justify-between items-center px-5 py-3 text-emerald-900 font-medium bg-emerald-50/60">
-                  <span>UniEx Wallet Credits Applied</span>
-                  <span className="font-mono font-medium text-emerald-900 text-sm">- {fmt(walletF)}</span>
-                </div>
-              )}
 
               {/* Total Grand */}
               <div className="flex justify-between items-center px-5 py-4 bg-emerald-50/80 border-t-2 border-emerald-600 text-slate-900 font-semibold text-sm sm:text-base">

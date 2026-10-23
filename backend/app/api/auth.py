@@ -15,6 +15,7 @@ import bcrypt
 import datetime
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from typing import List, Optional
@@ -49,6 +50,8 @@ from app.services.otp_service import (
 )
 from app.services import refresh_service
 from app.models.user import User
+
+logger = logging.getLogger("icms.auth")
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])

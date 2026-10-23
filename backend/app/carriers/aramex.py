@@ -1,9 +1,9 @@
 """Universal Carrier Layer — Aramex Adapter."""
 import datetime
-import os
 import httpx
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -28,12 +28,12 @@ class AramexAdapter(CarrierAdapter):
 
     def _get_credentials(self):
         return {
-            "username": os.getenv("ARAMEX_USERNAME"),
-            "password": os.getenv("ARAMEX_PASSWORD"),
-            "account_number": os.getenv("ARAMEX_ACCOUNT_NUMBER"),
-            "account_pin": os.getenv("ARAMEX_ACCOUNT_PIN"),
-            "account_entity": os.getenv("ARAMEX_ACCOUNT_ENTITY"),
-            "account_country_code": os.getenv("ARAMEX_ACCOUNT_COUNTRY_CODE", "IN"),
+            "username": settings.ARAMEX_USERNAME,
+            "password": settings.ARAMEX_PASSWORD,
+            "account_number": settings.ARAMEX_ACCOUNT_NUMBER,
+            "account_pin": settings.ARAMEX_ACCOUNT_PIN,
+            "account_entity": settings.ARAMEX_ACCOUNT_ENTITY,
+            "account_country_code": settings.ARAMEX_ACCOUNT_COUNTRY_CODE,
         }
 
     def _get_client_info(self):

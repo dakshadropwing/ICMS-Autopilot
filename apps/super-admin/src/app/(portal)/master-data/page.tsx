@@ -3,11 +3,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, MasterDataItem } from '@/lib/api';
 import { Database, Plus, X, Loader2, Trash2, ShieldAlert } from 'lucide-react';
-import { PageHeader, EmptyState, SkeletonTable } from '@/components/ui';
+import { PageHeader, EmptyState, SkeletonTable, InlineErrorPanel } from '@/components/ui';
 
 export default function MasterDataPage() {
   const [data, setData] = useState<MasterDataItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({ category: 'destination_country', code: '', name: '' });
@@ -94,7 +95,7 @@ export default function MasterDataPage() {
       await superadminApi.deleteMasterData(id);
       setData(prev => prev.filter(item => item.id !== id));
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to deactivate master data entry');
+      setActionError(err instanceof Error ? err.message : 'Failed to deactivate master data entry');
     } finally {
       setDeletingId(null);
     }
@@ -102,6 +103,7 @@ export default function MasterDataPage() {
 
   return (
     <div className="space-y-5">
+      <InlineErrorPanel message={actionError} onDismiss={() => setActionError(null)} />
       <PageHeader
         title="Master Data"
         subtitle="Platform-wide standard lookup dictionaries for destinations, currencies and categories"

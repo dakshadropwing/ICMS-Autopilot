@@ -44,12 +44,13 @@ class CarrierRegistry:
             DPDAdapter(),
             AtlanticAdapter(),
             SkynetAdapter(),
-            TestCarrierAdapter(),
             ShiprocketAdapter(),
             DTDCAdapter(),
             BlueDartAdapter(),
             AfterShipAdapter(),
         ]
+        if not settings.is_production:
+            defaults.append(TestCarrierAdapter())
         for adapter in defaults:
             self.register(adapter)
 

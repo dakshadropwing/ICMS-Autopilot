@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Sharp, square corners everywhere: every element is pointy, no softened edges. */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
 /* ==========================================================================
    UNiEx Unified Portal
 

@@ -28,7 +28,6 @@ ALLOWED_CONTENT_TYPES = {
     "image/png": ".png",
     "image/webp": ".webp",
     "image/heic": ".heic",
-    "image/svg+xml": ".svg",   # P1-F: SVG POD/document uploads
     "application/pdf": ".pdf",
 }
 
@@ -41,7 +40,6 @@ _MAGIC = {
     "image/heic": [b"\x00\x00\x00\x18ftyp", b"\x00\x00\x00\x1cftyp",
                    b"\x00\x00\x00 ftyp"],
     # SVG is XML text — check for common opening bytes
-    "image/svg+xml": [b"<svg", b"<?xml", b"<SVG", b"\xef\xbb\xbf<"],  # last: UTF-8 BOM
     "application/pdf": [b"%PDF-"],
 }
 

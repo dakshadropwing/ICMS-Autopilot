@@ -1,9 +1,9 @@
 """Universal Carrier Layer — DPD Adapter."""
 import datetime
 import hashlib
-import os
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -27,7 +27,7 @@ class DPDAdapter(CarrierAdapter):
         super().__init__(carrier_code="dpd", display_name="DPD International Direct")
 
     def get_capabilities(self) -> CarrierCapabilities:
-        has_creds = bool(os.getenv("DPD_DELIS_ID") and os.getenv("DPD_PASSWORD"))
+        has_creds = bool(settings.DPD_DELIS_ID and settings.DPD_PASSWORD)
         return CarrierCapabilities(
             quote=True,
             create_shipment=True,
@@ -40,7 +40,7 @@ class DPDAdapter(CarrierAdapter):
         )
 
     def get_credential_status(self) -> CredentialStatus:
-        if os.getenv("DPD_DELIS_ID") and os.getenv("DPD_PASSWORD"):
+        if settings.DPD_DELIS_ID and settings.DPD_PASSWORD:
             return CredentialStatus.LIVE
         return CredentialStatus.RATE_CARD_ONLY
 

@@ -1,9 +1,9 @@
 """Universal Carrier Layer — Skynet Adapter."""
 import datetime
-import os
 import httpx
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -30,8 +30,8 @@ class SkynetAdapter(CarrierAdapter):
 
     def _get_credentials(self):
         return {
-            "email": os.getenv("SKYNET_EMAIL"),
-            "password": os.getenv("SKYNET_PASSWORD"),
+            "email": settings.SKYNET_EMAIL,
+            "password": settings.SKYNET_PASSWORD,
         }
 
     def _authenticate(self):

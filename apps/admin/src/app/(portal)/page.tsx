@@ -330,7 +330,7 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
   operations: 'Operations staff: Shipments, booking, dispatch, pickups, tracking, manifest, hubs, and deliveries',
   marketing: 'Marketing staff: CRM leads, marketing campaigns, promo coupons, blog articles, and content',
   crm: 'CRM sales staff: Leads, prospects, sales pipeline, follow-ups, quotations, and customer support',
-  finance: 'Finance staff: Invoices, payments, vendor bills, wallet, pricing console, and financial reports',
+  finance: 'Finance staff: Invoices, payments, vendor bills, pricing console, and financial reports',
   hub_manager: 'Hub manager: Manages staff roster, inwarding, and dispatch for their assigned hub',
   pickup_executive: 'Field rider: Pickup execution, run sheets, and cash handover',
   driver: 'Delivery driver: Delivery execution, run sheets, and POD submission',
@@ -362,7 +362,7 @@ const ROLE_SECTIONS: Record<string, string[]> = {
   operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support', 'manifest', 'delivery', 'hubs'],
   marketing: ['dashboard', 'crm', 'coupons', 'blog', 'customers', 'support', 'analytics'],
   crm: ['dashboard', 'crm', 'customers', 'support', 'coupons', 'analytics'],
-  finance: ['dashboard', 'finance', 'invoices', 'payments', 'vendor-bills', 'reports', 'pricing', 'wallet'],
+  finance: ['dashboard', 'finance', 'invoices', 'payments', 'vendor-bills', 'reports', 'pricing'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────

@@ -28,7 +28,7 @@ import {
   ExternalLink,
   ShieldAlert,
 } from 'lucide-react';
-import { PageHeader, ErrorState, ConfirmModal } from '@/components/ui';
+import { PageHeader, ErrorState, ConfirmModal, InlineErrorPanel } from '@/components/ui';
 
 type AlertSeverity = 'critical' | 'warning' | 'info';
 type PlatformAlert = {
@@ -64,6 +64,7 @@ function AnnouncementSeverityBadge({ severity }: { severity: AnnouncementSeverit
 export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'alerts' | 'announcements' }) {
   const [activeTab, setActiveTab] = useState<'alerts' | 'announcements'>(defaultTab);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<PlatformAlert[]>([]);
   const [error, setError] = useState('');
 
@@ -212,7 +213,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
       });
       await loadAnnouncements();
     } catch (e: any) {
-      alert(`Failed to update status: ${e.message}`);
+      setActionError(`Failed to update status: ${e.message}`);
     }
   };
 
@@ -224,7 +225,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
       setDeleteTarget(null);
       await loadAnnouncements();
     } catch (e: any) {
-      alert(`Failed to delete announcement: ${e.message}`);
+      setActionError(`Failed to delete announcement: ${e.message}`);
     } finally {
       setDeleting(false);
     }
@@ -337,6 +338,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
 
   return (
     <div className="space-y-6">
+      <InlineErrorPanel message={actionError} onDismiss={() => setActionError(null)} />
       <PageHeader
         title="Alerts & Broadcasts"
         subtitle="Operational telemetry, subscription warnings, and system-wide announcements"

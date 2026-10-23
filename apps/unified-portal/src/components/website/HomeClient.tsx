@@ -378,7 +378,13 @@ interface PricingOption {
 interface PricingResult {
   destination_country: string; actual_weight: number; volumetric_weight: number;
   chargeable_weight: number; options?: PricingOption[]; service_tiers?: PricingOption[];
+  postal_verification_status?: string; postal_verification_message?: string;
 }
+
+// A quote is final only once the destination postal code has been verified by
+// the backend (status REMOTE or NON-REMOTE). Anything else is a provisional estimate.
+const isPostalVerified = (r: PricingResult) =>
+  r.postal_verification_status === 'REMOTE' || r.postal_verification_status === 'NON-REMOTE';
 
 // ── Tracking types ──────────────────────────────────────────────────────────
 interface TrackingEvent { id: number; status: string; location: string | null; description: string | null; timestamp: string; }
@@ -530,6 +536,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       })
       .catch(() => {});
   }, []);
+  const [destPostal, setDestPostal] = useState('');
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [height, setHeight] = useState('');
@@ -639,6 +646,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           destination_country: country,
+          destination_postal_code: destPostal.trim() || undefined,
           actual_weight: parseFloat(weight),
           category: itemType || 'Document & Parcels',
           ...(length && { length: parseFloat(length) }),
@@ -1111,6 +1119,24 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </div>
                   </div>
 
+                  {/* Destination Postal Code */}
+                  <div>
+                    <label htmlFor="rate-dest-postal" className="block text-xs sm:text-sm font-bold text-ink uppercase tracking-wider mb-1.5">
+                      Destination Postal Code
+                    </label>
+                    <input
+                      id="rate-dest-postal"
+                      type="text"
+                      inputMode="text"
+                      maxLength={12}
+                      value={destPostal}
+                      onChange={(e) => setDestPostal(e.target.value)}
+                      placeholder="e.g. 20001"
+                      className="w-full border-2 border-hairline rounded-xl px-4 py-3 bg-white text-ink text-sm font-medium focus:outline-none focus:border-brand"
+                    />
+                    <p className="mt-1.5 text-xs text-ink-soft">Enter it to get a final, verified quote. Without it, the rate is a provisional estimate.</p>
+                  </div>
+
                   {/* Weight & Category Row */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     
@@ -1272,6 +1298,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         <section id="rate-calculator-results" className="py-16 sm:py-20 bg-brand-light/40">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             
+            {!isPostalVerified(result) && (
+              <div role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                Provisional estimate. {result.postal_verification_message || 'Enter a verified destination postal code for the final quote.'}
+              </div>
+            )}
             <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">
               <div className="flex items-center gap-3 text-sm sm:text-base flex-wrap">
                 <span className="font-bold text-ink">Route: India → {result.destination_country}</span>
@@ -1370,7 +1401,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         </div>
 
                         <Link
-                          href={`/book?service_tier=${encodeURIComponent(opt.service_tier || '')}&courier=${encodeURIComponent(displayTitle)}&service=${encodeURIComponent(displayTitle)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&itemType=${encodeURIComponent(itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
+                          href={`/book?service_tier=${encodeURIComponent(opt.service_tier || '')}&courier=${encodeURIComponent(displayTitle)}&service=${encodeURIComponent(displayTitle)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&itemType=${encodeURIComponent(itemType)}${destPostal.trim() ? `&postal=${encodeURIComponent(destPostal.trim())}` : ''}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
                           className="w-full sm:w-auto justify-center bg-brand hover:bg-brand-dark text-white text-xs sm:text-sm font-bold px-6 py-3 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap min-h-11"
                         >
                           Book {displayTitle} <ArrowRight size={16} className="shrink-0" />

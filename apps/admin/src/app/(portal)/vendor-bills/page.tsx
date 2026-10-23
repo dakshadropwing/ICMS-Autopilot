@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { downloadCsv } from '@/lib/csv';
 import { createPortal } from 'react-dom';
 import { 
   vendorBillsApi, 
@@ -426,22 +427,15 @@ export default function VendorBillsPage() {
     const headers = ['#', 'Master AWB', '3PL Carrier AWB', 'Consignee Name', 'Destination Country', 'Chargeable Weight (kg)', 'Freight Cost (INR)', 'Service'];
     const rows = items.map((it, idx) => [
       idx + 1,
-      `"${it.awb_number}"`,
-      `"${it.carrier_awb || ''}"`,
-      `"${(it.consignee_name || '').replace(/"/g, '""')}"`,
-      `"${it.destination || ''}"`,
+      it.awb_number,
+      it.carrier_awb || '',
+      it.consignee_name || '',
+      it.destination || '',
       it.weight || 0,
       it.amount || 0,
-      `"${it.service || ''}"`,
+      it.service || '',
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `AWBs_Bill_${billNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`AWBs_Bill_${billNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`, [headers, ...rows]);
   };
 
   // Open Bill Details Slide-Over
@@ -512,9 +506,9 @@ export default function VendorBillsPage() {
     }
     const headers = ['Bill Number', 'Vendor Code', 'Vendor Name', 'Bill Date', 'Due Date', 'Subtotal', 'Tax Amount', 'Other Charges', 'Total Amount', 'Paid Amount', 'Balance Due', 'Status', 'Payment Method', 'UTR Reference', 'AWB Count', 'Notes'];
     const rows = bills.map(b => [
-      `"${b.bill_number}"`,
-      `"${b.vendor_code}"`,
-      `"${b.vendor_name}"`,
+      b.bill_number,
+      b.vendor_code,
+      b.vendor_name,
       b.bill_date,
       b.due_date || '',
       b.subtotal || 0,
@@ -524,20 +518,13 @@ export default function VendorBillsPage() {
       b.paid_amount,
       b.balance_amount,
       b.payment_status,
-      `"${b.payment_method || ''}"`,
-      `"${b.payment_reference || ''}"`,
+      b.payment_method || '',
+      b.payment_reference || '',
       b.awb_count || 0,
-      `"${(b.notes || '').replace(/"/g, '""')}"`,
+      b.notes || '',
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Vendor_Bills_Report_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`Vendor_Bills_Report_${new Date().toISOString().split('T')[0]}.csv`, [headers, ...rows]);
   };
 
   const getStatusBadge = (status: string) => {

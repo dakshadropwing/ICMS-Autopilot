@@ -3,7 +3,6 @@ import datetime
 import hashlib
 import json
 import logging
-import os
 import requests
 from typing import Any, Dict, List, Optional
 
@@ -90,15 +89,13 @@ class AtlanticAdapter(CarrierAdapter):
         super().__init__(carrier_code="atlantic", display_name="Atlantic Courier International")
         self.base_url = (
             base_url
-            or getattr(settings, "ATLANTIC_API_BASE_URL", "https://cloud.atlanticcourier.net")
-            or os.getenv("ATLANTIC_API_BASE_URL", "https://cloud.atlanticcourier.net")
+            or settings.ATLANTIC_API_BASE_URL
         ).rstrip("/")
         self.username = (
             username
             if username is not None
             else (
-                getattr(settings, "ATLANTIC_USERNAME", "")
-                or os.getenv("ATLANTIC_USERNAME", "")
+                settings.ATLANTIC_USERNAME
                 or "pan050"
             )
         )
@@ -106,8 +103,7 @@ class AtlanticAdapter(CarrierAdapter):
             password
             if password is not None
             else (
-                getattr(settings, "ATLANTIC_PASSWORD", "")
-                or os.getenv("ATLANTIC_PASSWORD", "")
+                settings.ATLANTIC_PASSWORD
                 or "TallGate19"
             )
         )
@@ -115,8 +111,7 @@ class AtlanticAdapter(CarrierAdapter):
             customer_code
             if customer_code is not None
             else (
-                getattr(settings, "ATLANTIC_CUSTOMER_CODE", "")
-                or os.getenv("ATLANTIC_CUSTOMER_CODE", "")
+                settings.ATLANTIC_CUSTOMER_CODE
                 or self.username
                 or "pan050"
             )
@@ -126,8 +121,7 @@ class AtlanticAdapter(CarrierAdapter):
             company_code
             if company_code is not None
             else (
-                getattr(settings, "ATLANTIC_COMPANY_CODE", "")
-                or os.getenv("ATLANTIC_COMPANY_CODE", "")
+                settings.ATLANTIC_COMPANY_CODE
                 or "ACS"
             )
         )
@@ -135,8 +129,7 @@ class AtlanticAdapter(CarrierAdapter):
             vendor_code
             if vendor_code is not None
             else (
-                getattr(settings, "ATLANTIC_VENDOR_CODE", "")
-                or os.getenv("ATLANTIC_VENDOR_CODE", "")
+                settings.ATLANTIC_VENDOR_CODE
                 or "TC1"
             )
         )
@@ -144,8 +137,7 @@ class AtlanticAdapter(CarrierAdapter):
             service_name
             if service_name is not None
             else (
-                getattr(settings, "ATLANTIC_DEFAULT_SERVICE", "")
-                or os.getenv("ATLANTIC_DEFAULT_SERVICE", "")
+                settings.ATLANTIC_DEFAULT_SERVICE
                 or "FEDEX"
             )
         )

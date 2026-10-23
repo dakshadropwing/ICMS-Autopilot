@@ -1,9 +1,9 @@
 """Universal Carrier Layer — UPS Adapter."""
 import datetime
-import os
 import httpx
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -28,9 +28,9 @@ class UPSAdapter(CarrierAdapter):
 
     def _get_credentials(self):
         return {
-            "client_id": os.getenv("UPS_CLIENT_ID"),
-            "client_secret": os.getenv("UPS_CLIENT_SECRET"),
-            "account_number": os.getenv("UPS_ACCOUNT_NUMBER"),
+            "client_id": settings.UPS_CLIENT_ID,
+            "client_secret": settings.UPS_CLIENT_SECRET,
+            "account_number": settings.UPS_ACCOUNT_NUMBER,
         }
 
     def _get_access_token(self) -> str:
