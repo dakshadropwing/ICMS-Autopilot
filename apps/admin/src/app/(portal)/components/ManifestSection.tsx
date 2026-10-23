@@ -1543,7 +1543,7 @@ export default function ManifestSection() {
           </div>
 
           {/* Consignments Sheet Table */}
-          <table className="w-full min-w-0 max-w-full table-fixed border-collapse border border-black text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', tableLayout: 'fixed' }}>
+          <table className="manifest-sheet-table w-full min-w-0 max-w-full table-fixed border-collapse border border-black text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0, tableLayout: 'fixed', boxSizing: 'border-box' }}>
             <colgroup>
               <col style={{ width: '4%' }} />
               <col style={{ width: '13%' }} />
@@ -1558,16 +1558,16 @@ export default function ManifestSection() {
             </colgroup>
             <thead>
               <tr className="bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
-                <th className="border border-black p-1 text-center w-8">#</th>
+                <th className="border border-black p-1 text-center">#</th>
                 <th className="border border-black p-1 text-left break-words">Master AWB</th>
                 <th className="border border-black p-1 text-left break-words">Consignee Name & Destination</th>
-                <th className="border border-black p-1 text-center w-12">Country</th>
+                <th className="border border-black p-1 text-center">Country</th>
                 <th className="border border-black p-1 text-left break-words">Service</th>
-                <th className="border border-black p-1 text-right w-14">Act Wt</th>
-                <th className="border border-black p-1 text-right w-14">Chg Wt</th>
-                <th className="border border-black p-1 text-center w-8">Pcs</th>
-                <th className="border border-black p-1 text-right w-16">Freight</th>
-                <th className="border border-black p-1 text-center w-24">Sign / Stamp</th>
+                <th className="border border-black p-1 text-right">Act Wt</th>
+                <th className="border border-black p-1 text-right">Chg Wt</th>
+                <th className="border border-black p-1 text-center">Pcs</th>
+                <th className="border border-black p-1 text-right">Freight</th>
+                <th className="border border-black p-1 text-center">Sign / Stamp</th>
               </tr>
             </thead>
             <tbody>
@@ -1664,6 +1664,21 @@ export default function ManifestSection() {
 
       {/* ── Print Styles ── */}
       <style>{`
+        #uniex-dispatch-manifest-sheet .manifest-sheet-table {
+          display: table !important;
+          width: 100% !important;
+          min-width: 0 !important;
+          max-width: 100% !important;
+          table-layout: fixed !important;
+          box-sizing: border-box !important;
+        }
+        #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
+        #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
+          box-sizing: border-box !important;
+          min-width: 0 !important;
+          overflow-wrap: anywhere !important;
+          word-break: normal !important;
+        }
         @media print {
           @page {
             size: A4 portrait;
