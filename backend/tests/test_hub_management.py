@@ -92,7 +92,7 @@ def test_hub_manager_can_create_only_field_roles(client, make_user, db):
     rider_email = f"rider-{uuid.uuid4().hex[:6]}@example.com"
     ok = client.post(
         f"/api/hubs/{hub['id']}/staff/create",
-        json={"email": rider_email, "password": "StrongPass!123", "role": "pickup_executive"},
+        json={"email": rider_email, "password": "StrongPass!123", "full_name": "Test Rider", "phone": "+919876543211", "role": "pickup_executive"},
         headers=manager["headers"],
     )
     assert ok.status_code == 201, ok.text
@@ -101,7 +101,7 @@ def test_hub_manager_can_create_only_field_roles(client, make_user, db):
     ops_email = f"ops-{uuid.uuid4().hex[:6]}@example.com"
     rejected = client.post(
         f"/api/hubs/{hub['id']}/staff/create",
-        json={"email": ops_email, "password": "StrongPass!123", "role": "operations"},
+        json={"email": ops_email, "password": "StrongPass!123", "full_name": "Test Ops", "role": "operations"},
         headers=manager["headers"],
     )
     assert rejected.status_code == 403, rejected.text

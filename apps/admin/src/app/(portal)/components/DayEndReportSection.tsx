@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import PageIntro from './PageIntro';
+import FitSheet from '@/components/FitSheet';
 
 interface ExpenseItem {
   id: string;
@@ -674,10 +675,10 @@ export default function DayEndReportSection() {
       {/* ══════════════════════════════════════════════════════════════
           OFFICIAL UNIEX DAILY REPORT SHEET (EXACT MATCH TO REFERENCE PHOTO)
       ══════════════════════════════════════════════════════════════ */}
-      <div className="overflow-x-auto print:overflow-visible w-full">
-      <div
+      <FitSheet
+        designWidth={1180}
         id="uniex-daily-report-sheet"
-        className="bg-[var(--bg-card)] border-2 border-[var(--border-strong)] rounded-xl p-4 shadow-md max-w-[1360px] mx-auto text-[var(--text-primary)] font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
+        className="bg-[var(--bg-card)] border-2 border-[var(--border-strong)] rounded-xl p-4 shadow-md text-[var(--text-primary)] font-sans print:shadow-none print:border-none print:p-0"
         style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
       >
         {/* ── 1. HEADER SECTION (Logo | Daily Report Banner | Meta Box) ── */}
@@ -1075,8 +1076,7 @@ export default function DayEndReportSection() {
             </tbody>
           </table>
         </div>
-      </div>
-      </div>{/* end overflow-x-auto report wrapper */}
+      </FitSheet>
 
       {/* ══════════════════════════════════════════════════════════════
           PRINT SPECIFIC STYLES (A4 Landscape, pixel-perfect printout)

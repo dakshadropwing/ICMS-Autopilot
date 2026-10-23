@@ -11,7 +11,7 @@ from app.models.claim import Claim
 from app.models.shipment import Shipment
 from app.models.user import User
 from app.models.notification import Notification
-from app.models.wallet import WalletAccount, WalletTransaction
+from app.services import wallet_service
 from app.schemas.claim import ClaimCreate, ClaimAdjudicate, ClaimOut, ClaimListSummaryOut
 
 logger = logging.getLogger("icms.claims")
@@ -282,10 +282,16 @@ def adjudicate_claim(
     claim = db.query(Claim).filter(
         Claim.id == id,
         Claim.tenant_id == tenant_id,
-    ).first()
+    ).with_for_update().first()
 
     if not claim:
         raise HTTPException(status_code=404, detail="Claim not found.")
+
+    if claim.status in ("SETTLED", "REJECTED"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Claim {claim.claim_number} is already {claim.status} and can no longer be changed.",
+        )
 
     norm_status = payload.status.strip().upper()
     valid_statuses = {"UNDER_REVIEW", "APPROVED", "REJECTED", "SETTLED"}
@@ -301,8 +307,11 @@ def adjudicate_claim(
     claim.adjudicated_by_id = current_user.id
     claim.adjudicated_at = datetime.datetime.utcnow()
 
-    if payload.settlement_type:
-        claim.settlement_type = payload.settlement_type.strip().upper()
+    if payload.settlement_type and norm_status in ("APPROVED", "SETTLED"):
+        norm_settlement = payload.settlement_type.strip().upper()
+        if norm_settlement not in ("WALLET_REFUND", "DIRECT_BANK", "CREDIT_NOTE"):
+            raise HTTPException(status_code=422, detail=f"Invalid settlement_type '{payload.settlement_type}'.")
+        claim.settlement_type = norm_settlement
 
     approved_amt = payload.amount_approved if payload.amount_approved is not None else claim.amount_approved
 
@@ -313,29 +322,19 @@ def adjudicate_claim(
 
         # Automatic Wallet Credit if WALLET_REFUND and not already refunded
         if claim.settlement_type == "WALLET_REFUND" and not claim.refund_wallet_tx_id:
-            wallet = db.query(WalletAccount).filter(WalletAccount.user_id == claim.customer_id).first()
-            if not wallet:
-                wallet = WalletAccount(
-                    user_id=claim.customer_id,
-                    balance=0.0,
-                    currency=claim.currency or "INR",
-                    is_active=True,
-                )
-                db.add(wallet)
-                db.flush()
-
-            wallet.balance = round(wallet.balance + claim.amount_approved, 2)
-            wallet_tx = WalletTransaction(
-                wallet_id=wallet.id,
+            # Go through the wallet service so the credit gets the same tenant
+            # scoping, row locking, suspended-wallet check and idempotency as
+            # every other ledger entry.
+            wallet_tx = wallet_service.credit_wallet(
+                db,
                 user_id=claim.customer_id,
                 amount=claim.amount_approved,
                 transaction_type="refund",
                 reference_id=claim.claim_number,
                 description=f"Claim settlement payout for {claim.shipment.booking_number} ({claim.claim_type})",
-                balance_after=wallet.balance,
+                tenant_id=claim.tenant_id,
+                commit=False,
             )
-            db.add(wallet_tx)
-            db.flush()
             claim.refund_wallet_tx_id = wallet_tx.id
             claim.status = "SETTLED"
 

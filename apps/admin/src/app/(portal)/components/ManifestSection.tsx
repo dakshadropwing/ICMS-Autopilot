@@ -1470,7 +1470,7 @@ export default function ManifestSection() {
       {/* OFFICIAL DISPATCH MANIFEST A4 PRINT SHEET (Print & View)       */}
       {/* ══════════════════════════════════════════════════════════════ */}
       {sheetVisible && (
-        <div id="uniex-sheet-frame" className="w-full min-w-0 flex justify-center print:overflow-visible">
+        <div id="uniex-sheet-frame" data-print-root className="w-full min-w-0 flex justify-center print:overflow-visible">
         <div
           id="uniex-dispatch-manifest-sheet"
           className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"

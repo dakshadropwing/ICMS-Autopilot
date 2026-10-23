@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { cashApi, CashTransaction } from '@/lib/api';
+import { cashApi, CashTransaction, CashSummary } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  Banknote, CheckCircle2, Clock, Loader2, RefreshCw, Truck, ShieldCheck,
+  Banknote, CheckCircle2, Clock, Loader2, RefreshCw, Truck, ShieldCheck, AlertCircle,
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
@@ -15,7 +15,9 @@ export default function CashReconciliationPage() {
   const { user } = useAuth();
   const canReconcile = !!user?.role && CAN_RECONCILE_ROLES.includes(user.role);
 
-  const [transactions, setTransactions] = useState<CashTransaction[]>([]);
+  const [allTransactions, setAllTransactions] = useState<CashTransaction[]>([]);
+  const [summary, setSummary] = useState<CashSummary | null>(null);
+  const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,9 +31,13 @@ export default function CashReconciliationPage() {
     else setRefreshing(true);
     setError(null);
     try {
-      const params = filter === 'ALL' ? undefined : { reconciled: filter === 'reconciled' };
-      const res = await cashApi.listTransactions(params);
-      setTransactions(res);
+      // Always load the whole ledger: the figures above the table must not change with the tab.
+      const [res, sum] = await Promise.all([
+        cashApi.listTransactions(),
+        cashApi.summary().catch(() => null),
+      ]);
+      setAllTransactions(res);
+      setSummary(sum);
       setSelectedIds(new Set());
     } catch (err: any) {
       setError(err?.message || 'Failed to load cash transactions');
@@ -39,16 +45,34 @@ export default function CashReconciliationPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filter]);
+  }, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  const transactions = useMemo(
+    () => allTransactions.filter((t) => (filter === 'ALL' ? true : filter === 'reconciled' ? t.is_reconciled : !t.is_reconciled)),
+    [allTransactions, filter],
+  );
+
+  const handleImport = async () => {
+    setImporting(true);
+    setError(null);
+    try {
+      await cashApi.backfill();
+      await loadData(true);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to import COD collections');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const stats = useMemo(() => {
-    const unreconciled = transactions.filter((t) => !t.is_reconciled);
-    const handedNotReconciled = transactions.filter((t) => t.is_handed_over && !t.is_reconciled);
-    const reconciled = transactions.filter((t) => t.is_reconciled);
+    const unreconciled = allTransactions.filter((t) => !t.is_reconciled);
+    const handedNotReconciled = allTransactions.filter((t) => t.is_handed_over && !t.is_reconciled);
+    const reconciled = allTransactions.filter((t) => t.is_reconciled);
     return {
       pendingCount: unreconciled.length,
       pendingAmount: unreconciled.reduce((s, t) => s + t.amount, 0),
@@ -56,7 +80,7 @@ export default function CashReconciliationPage() {
       reconciledCount: reconciled.length,
       reconciledAmount: reconciled.reduce((s, t) => s + t.amount, 0),
     };
-  }, [transactions]);
+  }, [allTransactions]);
 
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => {
@@ -102,22 +126,29 @@ export default function CashReconciliationPage() {
       tone: 'sky',
     },
     {
-      label: 'Reconciled (In View)',
+      label: 'Reconciled',
       value: `₹${stats.reconciledAmount.toLocaleString('en-IN')}`,
       note: `${stats.reconciledCount} transaction(s) cleared`,
       icon: CheckCircle2,
       tone: 'brand',
     },
+    {
+      label: 'COD Still Outstanding',
+      value: `₹${(summary?.outstanding_amount ?? 0).toLocaleString('en-IN')}`,
+      note: `${summary?.outstanding_count ?? 0} shipment(s) awaiting cash collection`,
+      icon: Banknote,
+      tone: 'indigo',
+    },
   ];
 
   return (
-    <div className="crm-smooth max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
+    <div className="crm-smooth w-full max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <PageIntro
           icon={Banknote}
           title="Cash Reconciliation"
           description="Cash collected by pickup executives and riders, handed over to hubs, and reconciled by finance."
-          stat={`${transactions.length} shown`}
+          stat={`${allTransactions.length} in ledger`}
           actions={
             <button
               type="button"
@@ -139,9 +170,31 @@ export default function CashReconciliationPage() {
         </div>
       )}
 
+      {summary && summary.unledgered_count > 0 && (
+        <div role="status" className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="flex items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>
+              <strong>{summary.unledgered_count} COD shipment(s) worth ₹{summary.unledgered_amount.toLocaleString('en-IN')}</strong> are marked as paid but have no cash-ledger entry, so they are missing from this page.
+            </span>
+          </span>
+          {canReconcile && (
+            <button
+              type="button"
+              onClick={handleImport}
+              disabled={importing}
+              className="px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white font-semibold hover:bg-[var(--brand-hover)] disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              {importing ? <Loader2 size={13} className="animate-spin" /> : null}
+              Import to ledger
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ── CRM Contiguous KPI Ribbon ── */}
       <div className="@container">
-        <ul className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
             return (
@@ -216,7 +269,11 @@ export default function CashReconciliationPage() {
               <Banknote size={24} />
             </div>
             <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Cash Transactions Found</h4>
-            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">No cash-on-delivery collections match this filter.</p>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+              {allTransactions.length === 0
+                ? 'No cash has been collected and recorded yet. Collections made by riders, or settled by staff, appear here as soon as they are recorded.'
+                : 'No cash collections match this tab.'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -656,6 +656,13 @@ def create_staff_user(
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
+    # Field staff are reached and verified by phone, and a hub manager is
+    # meaningless without a hub — enforce what the role actually needs.
+    if body.role in ("pickup_executive", "driver") and not (body.phone or "").strip():
+        raise HTTPException(status_code=422, detail="A phone number is required for pickup executives and riders.")
+    if body.role == "hub_manager" and not body.hub_id:
+        raise HTTPException(status_code=422, detail="A hub must be assigned to a hub manager.")
+
     if body.role != "customer" and tenant_id:
         from app.core.tenant import check_tenant_user_quota
         from app.models.tenant import Tenant
@@ -1165,8 +1172,8 @@ def reports_day_end(
 
     pickups_list = []
     for idx, s in enumerate(day_shipments, start=1):
-        is_cash = (s.payment_mode in ("cash_on_pickup", "pay_on_pickup"))
-        is_paid = (s.payment_status == "paid")
+        is_cash = ((s.payment_mode or "").lower() in ("cash_on_pickup", "pay_on_pickup", "cod", "cash"))
+        is_paid = (s.payment_status in ("paid", "cash_collected"))
         amt = float(s.total_price or 0.0)
 
         slot_code = "M"

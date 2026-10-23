@@ -314,6 +314,9 @@ const ROLE_COLORS: Record<string, string> = {
 // app/api/admin.py) — a role listed here must also be wired into
 // backend/app/core/rbac.py's SYSTEM_ROLES/ROLE_RANK/DEFAULT_ROLE_PERMISSIONS,
 // otherwise accounts created with it silently get zero permissions.
+// Roles that are reached and verified by phone in the field.
+const FIELD_STAFF_ROLES = ['pickup_executive', 'driver'];
+
 const STAFF_ROLES = [
   'admin',
   'operations',
@@ -330,9 +333,9 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
   operations: 'Operations staff: Shipments, booking, dispatch, pickups, tracking, manifest, hubs, and deliveries',
   marketing: 'Marketing staff: CRM leads, marketing campaigns, promo coupons, blog articles, and content',
   crm: 'CRM sales staff: Leads, prospects, sales pipeline, follow-ups, quotations, and customer support',
-  finance: 'Finance staff: Invoices, payments, vendor bills, pricing console, and financial reports',
+  finance: 'Finance staff: Invoices, payments, vendor bills, wallet lookup, pricing console, and financial reports',
   hub_manager: 'Hub manager: Manages staff roster, inwarding, and dispatch for their assigned hub',
-  pickup_executive: 'Field rider: Pickup execution, run sheets, and cash handover',
+  pickup_executive: 'Field rider: Pickup execution, run sheets, cash handover, and your incentive wallet',
   driver: 'Delivery driver: Delivery execution, run sheets, and POD submission',
   vendor: 'External partner / vendor access',
   customer: 'Customer account',
@@ -362,7 +365,7 @@ const ROLE_SECTIONS: Record<string, string[]> = {
   operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support', 'manifest', 'delivery', 'hubs'],
   marketing: ['dashboard', 'crm', 'coupons', 'blog', 'customers', 'support', 'analytics'],
   crm: ['dashboard', 'crm', 'customers', 'support', 'coupons', 'analytics'],
-  finance: ['dashboard', 'finance', 'invoices', 'payments', 'vendor-bills', 'reports', 'pricing'],
+  finance: ['dashboard', 'finance', 'invoices', 'payments', 'vendor-bills', 'reports', 'pricing', 'wallet'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -997,18 +1000,23 @@ function CreateStaffModal({
       errs.password = passCheck.message || 'Password is required (min 8 chars, 1 uppercase, 1 digit).';
     }
 
-    if (form.full_name) {
-      const nameCheck = validateFullName(form.full_name, 'Full Name', false);
-      if (!nameCheck.valid) {
-        errs.full_name = nameCheck.message || 'Please enter a valid full name.';
+    // Full name is shown in assignments, incentives and audit trails, so it is always required.
+    const nameCheck = validateFullName(form.full_name, 'Full Name', true);
+    if (!form.full_name.trim() || !nameCheck.valid) {
+      errs.full_name = nameCheck.message || 'Full name is required.';
+    }
+
+    // Field staff are contacted and verified by phone; office roles may leave it blank.
+    const phoneRequired = FIELD_STAFF_ROLES.includes(form.role);
+    if (form.phone || phoneRequired) {
+      const phoneCheck = validatePhone(form.phone, phoneRequired);
+      if (!phoneCheck.valid) {
+        errs.phone = phoneCheck.message || (phoneRequired ? 'Phone number is required for field staff.' : 'Please enter a valid phone number.');
       }
     }
 
-    if (form.phone) {
-      const phoneCheck = validatePhone(form.phone, false);
-      if (!phoneCheck.valid) {
-        errs.phone = phoneCheck.message || 'Please enter a valid phone number.';
-      }
+    if (form.role === 'hub_manager' && !form.hub_id) {
+      errs.hub_id = 'Select the hub this manager will run.';
     }
 
     if (!form.role || !STAFF_ROLES.includes(form.role)) {
@@ -1032,7 +1040,7 @@ function CreateStaffModal({
         body: JSON.stringify({
           email: form.email.trim(),
           password: form.password,
-          full_name: form.full_name.trim() || null,
+          full_name: form.full_name.trim(),
           phone: form.phone.trim() || null,
           role: form.role,
           hub_id: form.hub_id ? Number(form.hub_id) : null,
@@ -1191,7 +1199,7 @@ function CreateStaffModal({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Full Name</label>
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Full Name <span className="text-red-500">*</span></label>
             <input
               type="text"
               value={form.full_name}
@@ -1214,7 +1222,9 @@ function CreateStaffModal({
             )}
           </div>
           <div>
-            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">Phone Number</label>
+            <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
+              Phone Number {FIELD_STAFF_ROLES.includes(form.role) && <span className="text-red-500">*</span>}
+            </label>
             <input
               type="text"
               value={form.phone}
@@ -1282,12 +1292,19 @@ function CreateStaffModal({
 
         <div>
           <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1">
-            Assigned Hub (Optional / Required for Hub Staff & Riders)
+            Assigned Hub {form.role === 'hub_manager' ? <span className="text-red-500">*</span> : <span className="normal-case font-medium text-[var(--text-muted)]">(optional)</span>}
           </label>
           <select
             value={form.hub_id ?? ''}
-            onChange={(e) => setForm((f) => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }))}
-            className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]"
+            onChange={(e) => {
+              setForm((f) => ({ ...f, hub_id: e.target.value ? Number(e.target.value) : null }));
+              clearFieldError('hub_id');
+            }}
+            className={`w-full border rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 ${
+              fieldErrors.hub_id
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20'
+                : 'border-[var(--border-soft)] focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)]'
+            }`}
           >
             <option value="">No specific hub / Organisation-wide</option>
             {hubs.map((h) => (
@@ -1296,8 +1313,14 @@ function CreateStaffModal({
               </option>
             ))}
           </select>
+          {fieldErrors.hub_id && (
+            <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+              <AlertCircle size={12} className="shrink-0" />
+              <span>{fieldErrors.hub_id}</span>
+            </p>
+          )}
           <p className="text-[11px] text-[var(--text-muted)] mt-1">
-            Pickup executives and riders attached to this hub are prioritised during auto & manual assignment for shipments in this city/hub.
+            Required for hub managers. Pickup executives and riders attached to a hub are prioritised for shipments in that hub; without one they are assigned by proximity.
           </p>
         </div>
 

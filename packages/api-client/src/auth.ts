@@ -22,6 +22,9 @@ export interface AuthSessionItem {
   ip_address: string | null;
   created_at: string;
   last_seen_at: string;
+  /** One entry is one device: how many sign-ins it has, and their session ids. */
+  session_count?: number;
+  session_ids?: string[];
 }
 
 export interface AuthSecurityEvent {

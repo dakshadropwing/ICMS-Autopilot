@@ -58,16 +58,16 @@ export interface ClaimAdjudicatePayload {
 export const claimsApi = {
   // Customer endpoints
   fileClaim: (payload: ClaimCreatePayload) =>
-    request<ClaimItem>('/claims', {
+    request<ClaimItem>('/api/claims', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   getMyClaims: () =>
-    request<ClaimItem[]>('/claims/my-claims'),
+    request<ClaimItem[]>('/api/claims/my-claims'),
 
   getClaimById: (id: number) =>
-    request<ClaimItem>(`/claims/${id}`),
+    request<ClaimItem>(`/api/claims/${id}`),
 
   // Admin endpoints
   getAdminClaims: (params?: {
@@ -84,14 +84,14 @@ export const claimsApi = {
     if (params?.skip !== undefined) sp.set('skip', String(params.skip));
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
     const qs = sp.toString();
-    return request<ClaimListSummary>(`/admin/claims${qs ? `?${qs}` : ''}`);
+    return request<ClaimListSummary>(`/api/admin/claims${qs ? `?${qs}` : ''}`);
   },
 
   getAdminClaimDetail: (id: number) =>
-    request<ClaimItem>(`/admin/claims/${id}`),
+    request<ClaimItem>(`/api/admin/claims/${id}`),
 
   adjudicate: (id: number, payload: ClaimAdjudicatePayload) =>
-    request<ClaimItem>(`/admin/claims/${id}/adjudicate`, {
+    request<ClaimItem>(`/api/admin/claims/${id}/adjudicate`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

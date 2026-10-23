@@ -237,26 +237,50 @@ def touch_or_reject(db: Session, sid: str, user) -> None:
 
 
 def list_sessions(db: Session, user_id: int, current_sid: Optional[str]) -> list[dict]:
+    """Devices that are signed in right now, one entry per device.
+
+    The session rows themselves are never altered here. Two things keep the list honest:
+    * a session already idle past the user's timeout is dead (its next request would be
+      rejected) so it is not listed as active — it used to stay listed until used again;
+    * sessions from the same device (same user agent and network address) are shown as
+      one entry that carries all of their ids, so signing in several times does not
+      multiply the device.
+    """
+    from app.models.user import User
+
     now = _now()
+    user = db.get(User, user_id)
+    prefs = get_preferences(db, user_id)
+    timeout = datetime.timedelta(minutes=effective_timeout_minutes(prefs, getattr(user, "role", None)))
     rows = (
         db.query(UserSession)
         .filter(UserSession.user_id == user_id, UserSession.revoked_at.is_(None), UserSession.expires_at > now)
         .order_by(UserSession.last_seen_at.desc())
         .all()
     )
-    return [
-        {
-            "id": s.id,
-            "is_current": s.id == current_sid,
-            "browser": s.browser,
-            "operating_system": s.operating_system,
-            "device_type": s.device_type,
-            "ip_address": s.ip_address,
-            "created_at": s.created_at.isoformat(),
-            "last_seen_at": s.last_seen_at.isoformat(),
-        }
-        for s in rows
-    ]
+    live = [s for s in rows if s.id == current_sid or now - s.last_seen_at <= timeout]
+
+    groups: dict[tuple, list[UserSession]] = {}
+    for s in live:  # already newest-first, so the first entry of a group is its latest session
+        key = (s.user_agent or f"{s.browser}|{s.operating_system}|{s.device_type}", s.ip_address)
+        groups.setdefault(key, []).append(s)
+
+    devices = []
+    for members in groups.values():
+        rep = next((m for m in members if m.id == current_sid), members[0])
+        devices.append({
+            "id": rep.id,
+            "is_current": any(m.id == current_sid for m in members),
+            "browser": rep.browser,
+            "operating_system": rep.operating_system,
+            "device_type": rep.device_type,
+            "ip_address": rep.ip_address,
+            "created_at": min(m.created_at for m in members).isoformat(),
+            "last_seen_at": max(m.last_seen_at for m in members).isoformat(),
+            "session_count": len(members),
+            "session_ids": [m.id for m in members],
+        })
+    return devices
 
 
 def list_events(db: Session, user_id: int, limit: int = 50) -> list[dict]:

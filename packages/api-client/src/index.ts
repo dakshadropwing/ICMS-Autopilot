@@ -66,7 +66,7 @@ export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
 export { cashApi } from './cash';
-export type { CashTransaction, CashHandoverPayload, ReconcilePayload } from './cash';
+export type { CashTransaction, CashSummary, CashHandoverPayload, ReconcilePayload } from './cash';
 export { vendorBillsApi } from './vendor-bills';
 export * from './vendor-bills';
 export { adminInvoiceApi } from './admin-invoices';

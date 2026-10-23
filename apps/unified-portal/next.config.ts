@@ -22,8 +22,9 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["localhost", "127.0.0.1", "100.123.246.46"],
   async redirects() {
     return [
-      { source: "/wallet", destination: "/dashboard", permanent: false },
-      { source: "/dashboard/wallet", destination: "/dashboard", permanent: false },
+      // The wallet lives under the signed-in dashboard; /wallet is kept as a
+      // short link (old bookmarks, emails) to it.
+      { source: "/wallet", destination: "/dashboard/wallet", permanent: false },
     ];
   },
 

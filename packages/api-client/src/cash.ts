@@ -24,6 +24,15 @@ export interface CashTransaction {
   collected_at: string;
 }
 
+export interface CashSummary {
+  /** COD shipments marked paid that have no ledger entry yet. */
+  unledgered_count: number;
+  unledgered_amount: number;
+  /** COD shipments whose cash has not been collected yet. */
+  outstanding_count: number;
+  outstanding_amount: number;
+}
+
 export interface CashHandoverPayload {
   transaction_ids: number[];
   hub_manager_id: number;
@@ -49,6 +58,12 @@ export const cashApi = {
     const qs = params ? toQueryString(params as Record<string, unknown>) : '';
     return request<CashTransaction[]>(`/api/cash/transactions${qs ? `?${qs}` : ''}`);
   },
+
+  /** COD cash the ledger alone cannot show (settled-but-unledgered, still outstanding). */
+  summary: () => request<CashSummary>('/api/cash/summary'),
+
+  /** Finance: create ledger entries for COD shipments already marked paid that have none. */
+  backfill: () => request<{ created: number }>('/api/cash/backfill', { method: 'POST' }),
 
   /** My own collected-cash transactions (field roles). */
   myTransactions: () => request<CashTransaction[]>('/api/cash/my-transactions'),

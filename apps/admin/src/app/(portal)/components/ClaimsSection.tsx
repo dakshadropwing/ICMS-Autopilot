@@ -57,6 +57,13 @@ export default function ClaimsSection() {
   const [adjInsurerRef, setAdjInsurerRef] = useState<string>('');
   const [adjSettlementType, setAdjSettlementType] = useState<'WALLET_REFUND' | 'DIRECT_BANK' | 'CREDIT_NOTE'>('WALLET_REFUND');
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
   const fetchClaims = useCallback(async () => {
     setLoading(true);
@@ -65,7 +72,7 @@ export default function ClaimsSection() {
       const res = await claimsApi.getAdminClaims({
         status: selectedStatusTab !== 'ALL' ? selectedStatusTab : undefined,
         claim_type: selectedType || undefined,
-        search: searchQuery.trim() || undefined,
+        search: debouncedSearch || undefined,
         limit: 100,
       });
       setData(res);
@@ -74,7 +81,7 @@ export default function ClaimsSection() {
     } finally {
       setLoading(false);
     }
-  }, [selectedStatusTab, selectedType, searchQuery]);
+  }, [selectedStatusTab, selectedType, debouncedSearch]);
 
   useEffect(() => {
     fetchClaims();
@@ -88,6 +95,7 @@ export default function ClaimsSection() {
     setAdjInsurerRef(claim.insurer_reference || '');
     setAdjSettlementType(claim.settlement_type || 'WALLET_REFUND');
     setActionSuccessMsg(null);
+    setModalError(null);
   };
 
   const handleAdjudicateSubmit = async (e: React.FormEvent) => {
@@ -95,7 +103,7 @@ export default function ClaimsSection() {
     if (!activeClaim) return;
 
     setAdjudicating(true);
-    setError(null);
+    setModalError(null);
     try {
       const payload: ClaimAdjudicatePayload = {
         status: adjStatus,
@@ -107,6 +115,7 @@ export default function ClaimsSection() {
 
       const updated = await claimsApi.adjudicate(activeClaim.id, payload);
       setActiveClaim(updated);
+      if (updated.status !== 'SUBMITTED') setAdjStatus(updated.status);
       setActionSuccessMsg(
         updated.refund_wallet_tx_id
           ? `Claim ${updated.claim_number} approved! ₹${updated.amount_approved?.toFixed(2)} refunded directly to customer's UniEx Wallet.`
@@ -114,7 +123,7 @@ export default function ClaimsSection() {
       );
       fetchClaims();
     } catch (err: any) {
-      setError(err?.message || 'Failed to submit adjudication.');
+      setModalError(err?.message || 'Failed to submit adjudication.');
     } finally {
       setAdjudicating(false);
     }
@@ -405,6 +414,13 @@ export default function ClaimsSection() {
               </div>
             )}
 
+            {modalError && (
+              <div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-500 text-xs flex items-center gap-2">
+                <AlertOctagon className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             {/* Modal Body */}
             <div className="mt-4 space-y-4">
               {/* Claim Summary Grid */}
@@ -443,7 +459,7 @@ export default function ClaimsSection() {
                     Photo & Document Evidence ({activeClaim.evidence_urls.length})
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {activeClaim.evidence_urls.map((url, i) => (
+                    {activeClaim.evidence_urls.filter((url) => /^https?:\/\//i.test(url)).map((url, i) => (
                       <a
                         key={i}
                         href={url}
@@ -576,7 +592,7 @@ export default function ClaimsSection() {
                   </button>
                   <button
                     type="submit"
-                    disabled={adjudicating}
+                    disabled={adjudicating || activeClaim.status === 'SETTLED' || activeClaim.status === 'REJECTED'}
                     className="inline-flex items-center px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--brand-primary)] text-white hover:opacity-90 disabled:opacity-50 shadow-md"
                   >
                     {adjudicating ? (

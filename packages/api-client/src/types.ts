@@ -379,6 +379,10 @@ export interface TrackingEvent {
   location: string | null;
   description: string | null;
   timestamp: string;
+  /** Only on the response to adding a milestone: where the shipment's own status ended up. */
+  shipment_status?: string | null;
+  status_advanced?: boolean | null;
+  status_note?: string | null;
 }
 
 export interface ShipmentOut {

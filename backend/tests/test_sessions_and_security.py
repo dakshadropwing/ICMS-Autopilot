@@ -179,3 +179,73 @@ def test_client_ip_trusts_forwarded_headers_only_from_trusted_proxies(monkeypatc
     from app.core.config import settings
     monkeypatch.setattr(settings, "TRUSTED_PROXY_IPS", "10.0.0.0/8")
     assert session_service.resolve_client_ip(headers, peer) == expected
+
+
+def _devices(client, token):
+    """Listed devices, minus the test client's own sign-up session (an unrecognised browser)."""
+    listed = client.get("/api/auth/sessions", headers=_auth(token)).json()["sessions"]
+    return [d for d in listed if d["browser"] != "Unknown browser"]
+
+
+def _rows_for(email):
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email.lower()).first()
+        return [r.id for r in db.query(UserSession).filter(UserSession.user_id == user.id).all()]
+    finally:
+        db.close()
+
+
+def test_same_device_signing_in_repeatedly_is_listed_once(client, make_user):
+    email, _ = _staff(client, make_user)
+    tokens = [_login(client, email) for _ in range(3)]
+    listed = _devices(client, tokens[-1])
+    assert len(listed) == 1
+    device = listed[0]
+    assert device["is_current"] is True
+    assert device["session_count"] == 3
+    assert set(device["session_ids"]) == {decode_access_token(t)["sid"] for t in tokens}
+    # The individual session records are untouched (3 sign-ins + the sign-up session).
+    assert len(_rows_for(email)) == 4
+
+
+def test_a_different_device_is_listed_separately(client, make_user):
+    email, _ = _staff(client, make_user)
+    laptop = _login(client, email)
+    _login(client, email)
+    phone = _login(client, email, user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1")
+    listed = _devices(client, laptop)
+    assert len(listed) == 2
+    assert sorted(d["session_count"] for d in listed) == [1, 2]
+    assert [d["is_current"] for d in listed].count(True) == 1
+    assert phone  # the phone's own session exists
+
+
+def test_idle_session_is_not_listed_as_active(client, make_user):
+    email, _ = _staff(client, make_user)
+    stale = _login(client, email, user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/17.0 Safari/605.1.15")
+    current = _login(client, email)
+    client.put("/api/auth/security/preferences", headers=_auth(current), json={"session_timeout_minutes": 15})
+    db = SessionLocal()
+    try:
+        row = db.get(UserSession, decode_access_token(stale)["sid"])
+        row.last_seen_at = datetime.datetime.utcnow() - datetime.timedelta(minutes=45)
+        db.commit()
+    finally:
+        db.close()
+    listed = _devices(client, current)
+    assert [d["browser"] for d in listed] == ["Chrome"]
+    assert len(_rows_for(email)) == 3  # the stale record is kept, just not shown as active
+
+
+def test_revoking_every_session_of_a_device_signs_it_out(client, make_user):
+    email, _ = _staff(client, make_user)
+    phone_ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"
+    phone_tokens = [_login(client, email, user_agent=phone_ua) for _ in range(2)]
+    laptop = _login(client, email)
+    listed = _devices(client, laptop)
+    phone = next(d for d in listed if d["session_count"] == 2)
+    for sid in phone["session_ids"]:
+        assert client.delete(f"/api/auth/sessions/{sid}", headers=_auth(laptop)).status_code == 204
+    assert all(client.get("/api/auth/me", headers=_auth(t)).status_code == 401 for t in phone_tokens)
+    assert len(_devices(client, laptop)) == 1

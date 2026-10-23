@@ -121,7 +121,7 @@ export default function IncentivesPage() {
   ];
 
   return (
-    <div className="crm-smooth max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
+    <div className="crm-smooth w-full max-w-[1400px] mx-auto flex flex-col gap-6 pb-16">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <PageIntro
           icon={Award}
@@ -268,7 +268,7 @@ export default function IncentivesPage() {
                     <td className="py-3.5 px-4 text-center">{getStatusBadge(item.status)}</td>
                     <td className="py-3.5 px-4 text-[var(--text-secondary)] text-xs tabular-nums">{item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : '—'}</td>
                     <td className="py-3.5 px-4 text-right">
-                      {item.status !== 'paid' && (
+                      {item.status !== 'paid' ? (
                         <button
                           type="button"
                           onClick={() => handleSettle(item)}
@@ -278,6 +278,19 @@ export default function IncentivesPage() {
                           {settlingId === item.id ? <Loader2 size={11} className="animate-spin" /> : null}
                           <span>Settle Payout</span>
                         </button>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 text-[11px] font-semibold"
+                          title={item.paid_at ? `Paid on ${new Date(item.paid_at).toLocaleString('en-IN')}` : 'Payout completed'}
+                        >
+                          <CheckCircle2 size={12} />
+                          <span>Completed</span>
+                          {item.paid_at && (
+                            <span className="font-normal text-emerald-700/80 dark:text-emerald-400/80 tabular-nums">
+                              · {new Date(item.paid_at).toLocaleDateString('en-IN')}
+                            </span>
+                          )}
+                        </span>
                       )}
                     </td>
                   </tr>

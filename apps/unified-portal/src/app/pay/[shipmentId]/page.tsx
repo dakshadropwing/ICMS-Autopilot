@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
-import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
+import Link from 'next/link';
+import { paymentsApi, shipmentsApi, walletApi, ShipmentOut, WalletSummary } from '@/lib/api';
+import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock, Wallet, Banknote } from 'lucide-react';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
+import { errorMessage } from '@/lib/errorMessage';
 import { fadeUp } from '@/lib/motion';
 
 declare global {
@@ -20,12 +23,18 @@ export default function PaymentPage() {
   const { shipmentId } = useParams<{ shipmentId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const walletDebitFailed = searchParams.get('wallet_failed') === '1';
+  const { hasFeature } = useFeatureFlags();
+  const walletEnabled = hasFeature('wallet');
 
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
+  const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [codBusy, setCodBusy] = useState(false);
+  const [codError, setCodError] = useState('');
   const payingRef = useRef(false);
   // Guards state updates from async callbacks (Razorpay's handler/ondismiss,
   // the create-order/verify calls) that can resolve after the user has
@@ -43,6 +52,75 @@ export default function PaymentPage() {
       .catch(() => { if (mountedRef.current) setErrorMsg('Could not load shipment.'); })
       .finally(() => { if (mountedRef.current) setLoading(false); });
   }, [shipmentId]);
+
+  useEffect(() => {
+    if (!walletEnabled) return;
+    walletApi.getBalance()
+      .then((w) => { if (mountedRef.current) setWallet(w); })
+      .catch(() => { /* the wallet option is simply not offered */ });
+  }, [walletEnabled]);
+
+  // Wallet money already applied to this shipment is not charged again.
+  const total = shipment?.total_price || 0;
+  const walletUsed = shipment?.wallet_amount_used || 0;
+  const amountDue = Math.max(0, Math.round((total - walletUsed) * 100) / 100);
+
+  // Don't lose the booking: after a failed online payment the customer can keep it
+  // and pay cash at pickup instead.
+  const handleSwitchToCod = async () => {
+    if (!shipment || codBusy) return;
+    setCodBusy(true);
+    setCodError('');
+    try {
+      const updated = await shipmentsApi.switchToCod(shipment.id);
+      if (!mountedRef.current) return;
+      router.push(`/confirmation?booking=${updated.booking_number}&shipment_id=${shipment.id}&total=${(updated.total_price || 0).toFixed(2)}`);
+    } catch (err: unknown) {
+      if (!mountedRef.current) return;
+      setCodError(errorMessage(err, 'Could not switch to Cash on Pickup. Please try again or contact support.'));
+      setCodBusy(false);
+    }
+  };
+
+  const codOption = shipment && amountDue > 0 && walletUsed <= 0 ? (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">
+      <div className="flex items-start gap-3">
+        <Banknote className="w-5 h-5 text-[var(--brand-primary)] mt-0.5 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900">Pay cash at pickup instead</p>
+          <p className="text-xs text-slate-600 mt-0.5">Keep this booking and hand ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })} to our executive when your parcel is collected.</p>
+        </div>
+      </div>
+      {codError && <p role="alert" className="mt-2 text-xs text-red-700">{codError}</p>}
+      <button
+        onClick={handleSwitchToCod}
+        disabled={codBusy}
+        className="mt-3 w-full border-2 border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white disabled:opacity-60 font-medium py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+      >
+        {codBusy ? <><Loader2 className="w-4 h-4 animate-spin" /> Confirming…</> : <>Book with Cash on Pickup</>}
+      </button>
+    </div>
+  ) : null;
+
+  const handleWalletPay = async () => {
+    if (!shipment || payingRef.current) return;
+    payingRef.current = true;
+    setPaying(true);
+    setErrorMsg('');
+    try {
+      // A fixed per-shipment key makes a retried click replay the first result.
+      const res = await walletApi.payWithWallet(shipment.id, amountDue, `wallet-pay-${shipment.id}`);
+      if (!mountedRef.current) return;
+      if (res.payment_status !== 'paid') throw new Error('The wallet payment did not complete. Your wallet has not been fully charged — please try again.');
+      setStatus('success');
+      setTimeout(() => router.push(`/confirmation?booking=${res.booking_number}&shipment_id=${shipmentId}`), 1500);
+    } catch (err: unknown) {
+      if (!mountedRef.current) return;
+      payingRef.current = false;
+      setPaying(false);
+      setErrorMsg(errorMessage(err, 'Wallet payment failed. Please try again.'));
+    }
+  };
 
   const loadRazorpayScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -212,13 +290,14 @@ export default function PaymentPage() {
         >
           Try Again
         </button>
-        <div className="mt-5 pt-5 border-t border-slate-100">
-          <p className="text-xs text-ink-soft mb-3">Need a different payment option?</p>
+        <div className="mt-5 pt-5 border-t border-slate-100 space-y-4">
+          {codOption}
+          <p className="text-xs text-ink-soft">Need a different payment option?</p>
           <div className="flex flex-wrap gap-4 justify-center">
             <a href="/dashboard" className="text-sm font-medium text-[var(--brand-primary)] hover:underline">
               ← Back to Dashboard
             </a>
-            <a href="/support" className="text-sm font-medium text-slate-400 hover:text-slate-600 hover:underline">
+            <a href="/dashboard/support" className="text-sm font-medium text-slate-500 hover:text-slate-700 hover:underline">
               Contact Support
             </a>
           </div>
@@ -268,12 +347,30 @@ export default function PaymentPage() {
                   <span className="text-sm text-slate-600">Weight</span>
                   <span className="text-sm font-medium text-slate-900">{shipment.chargeable_weight || shipment.actual_weight} kg</span>
                 </div>
+                {walletUsed > 0 && (
+                  <>
+                    <div className="flex justify-between items-center mb-2 text-sm">
+                      <span className="text-slate-600">Total</span>
+                      <span className="font-medium text-slate-900">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <div className="flex justify-between items-center mb-2 text-sm text-emerald-800">
+                      <span>Already paid from wallet</span>
+                      <span className="font-medium">−₹{walletUsed.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                  </>
+                )}
                 <div className="border-t border-slate-200 mt-3 pt-3 flex justify-between items-center">
-                  <span className="text-sm font-medium text-slate-700">Total Amount</span>
+                  <span className="text-sm font-medium text-slate-700">{walletUsed > 0 ? 'Amount Due' : 'Total Amount'}</span>
                   <span className="text-xl font-semibold text-[var(--brand-dark)]">
-                    ₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {walletDebitFailed && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 mb-5 text-sm">
+                We couldn&apos;t take this payment from your wallet, so it is still unpaid. Your wallet balance is unchanged — you can try again below or pay by card / UPI.
               </div>
             )}
 
@@ -283,6 +380,7 @@ export default function PaymentPage() {
                 <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-3 text-sm">
                   {errorMsg}
                 </div>
+                {codOption && <div className="mb-3">{codOption}</div>}
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 text-sm text-amber-800">
                   <p className="font-medium text-amber-900 mb-1">Having trouble with this payment method?</p>
                   <p className="text-xs text-amber-700 mb-3">
@@ -293,7 +391,7 @@ export default function PaymentPage() {
                       ← Back to Dashboard
                     </a>
                     <span className="text-amber-400">|</span>
-                    <a href="/support" className="text-xs font-semibold text-amber-700 hover:underline">
+                    <a href="/dashboard/support" className="text-xs font-semibold text-amber-700 hover:underline">
                       Contact Support
                     </a>
                   </div>
@@ -301,16 +399,44 @@ export default function PaymentPage() {
               </>
             )}
 
+            {/* Pay from wallet */}
+            {walletEnabled && wallet && amountDue > 0 && (
+              <div className="mb-5">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="flex items-center gap-2 font-medium text-emerald-900"><Wallet className="w-4 h-4" /> UniEx Wallet</span>
+                    <span className="font-semibold text-emerald-900 tabular-nums">₹{wallet.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  {wallet.is_active && wallet.balance >= amountDue ? (
+                    <button
+                      onClick={handleWalletPay}
+                      disabled={paying || !shipment}
+                      className="mt-3 w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-medium py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {paying ? <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</> : <><Wallet className="w-4 h-4" /> Pay ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })} from wallet</>}
+                    </button>
+                  ) : (
+                    <p className="mt-2 text-xs text-emerald-900/80">
+                      {wallet.is_active
+                        ? <>Your balance is ₹{(amountDue - wallet.balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })} short of this payment. <Link href="/dashboard/wallet?topup=1" className="font-semibold underline">Add money</Link></>
+                        : 'Your wallet is suspended — please pay with card or UPI, or contact support.'}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 my-4 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" />or pay by card / UPI<span className="h-px flex-1 bg-slate-200" /></div>
+              </div>
+            )}
+
             {/* Pay button */}
             <button
               onClick={handlePay}
-              disabled={paying || !shipment}
+              disabled={paying || !shipment || amountDue <= 0}
               className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-medium py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-emerald-900/30 cursor-pointer"
             >
               {paying ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>
               ) : (
-                <><Lock className="w-5 h-5" /> Pay ₹{((shipment?.total_price || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</>
+                <><Lock className="w-5 h-5" /> Pay ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</>
               )}
             </button>
 

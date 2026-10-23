@@ -90,6 +90,7 @@ interface SessionItem {
   location: string;
   lastActive: string;
   isCurrent: boolean;
+  sessionIds: string[];
 }
 
 interface SecurityLog {
@@ -137,6 +138,7 @@ function mapSession(s: AuthSessionItem): SessionItem {
     location: 'Location not recorded',
     lastActive: s.is_current || idleMs < 2 * 60 * 1000 ? 'Active now' : formatServerTime(s.last_seen_at),
     isCurrent: s.is_current,
+    sessionIds: s.session_ids && s.session_ids.length > 0 ? s.session_ids : [s.id],
   };
 }
 
@@ -448,10 +450,11 @@ export default function SettingsSection() {
     }
   };
 
-  const handleRevokeSession = async (sessionId: string) => {
+  const handleRevokeSession = async (sessionIds: string[]) => {
     setSecurityPrefsMsg(null);
     try {
-      await authApi.revokeSession(sessionId);
+      // A device can hold several sign-ins; signing it out ends all of them.
+      await Promise.all(sessionIds.map((id) => authApi.revokeSession(id)));
       setSecurityPrefsMsg({ tone: 'ok', message: 'That device has been signed out.' });
       await loadSecurityData();
     } catch (err: unknown) {
@@ -891,7 +894,7 @@ export default function SettingsSection() {
   ];
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
       {/* ── Unified Page Intro Header ── */}
       <PageIntro
         icon={Settings}
@@ -1399,6 +1402,12 @@ export default function SettingsSection() {
                             <span>{sess.location}</span>
                             <span>·</span>
                             <span className="font-mono text-[var(--text-secondary)]">{sess.ip}</span>
+                            {sess.sessionIds.length > 1 && (
+                              <>
+                                <span>·</span>
+                                <span>{sess.sessionIds.length} sign-ins on this device</span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1407,7 +1416,7 @@ export default function SettingsSection() {
                         <span className="text-[11px] font-medium text-[var(--text-muted)]">{sess.lastActive}</span>
                         {!sess.isCurrent && (
                           <button
-                            onClick={() => handleRevokeSession(sess.id)}
+                            onClick={() => handleRevokeSession(sess.sessionIds)}
                             className="px-2.5 py-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:bg-rose-500/15 dark:hover:bg-rose-950/40 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                           >
                             Revoke

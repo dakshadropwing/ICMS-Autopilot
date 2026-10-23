@@ -2691,13 +2691,6 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       </div>
                     )}
 
-                    {shipment.wallet_amount_used != null && shipment.wallet_amount_used > 0 && (
-                      <div className="flex justify-between text-[var(--brand-hover)] font-bold bg-[var(--brand-light)] px-3 py-1.5 rounded-lg">
-                        <span>UniEx Wallet Credits</span>
-                        <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      </div>
-                    )}
-
                     {shipment.advance_amount != null && (
                       <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold border-t border-dashed border-[var(--border-soft)] pt-2 mt-2">
                         <span>Advance Collected at Booking</span>
@@ -2716,6 +2709,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <span>TOTAL INVOICED</span>
                       <span className="text-[var(--brand-hover)]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
+
+                    {shipment.wallet_amount_used != null && shipment.wallet_amount_used > 0 && (
+                      <div className="flex justify-between text-[var(--brand-hover)] font-bold bg-[var(--brand-light)] px-3 py-1.5 rounded-lg">
+                        <span>Paid from UniEx Wallet</span>
+                        <span>₹{shipment.wallet_amount_used.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

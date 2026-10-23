@@ -71,7 +71,7 @@ export default function LiveSupportPage() {
   const { user } = useAuth();
   const [conversations, setConversations] = useState<LiveConversation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | null>('');
   const [filter, setFilter] = useState<'inbox' | 'open' | 'resolved' | 'all'>('inbox');
   const [searchQ, setSearchQ] = useState('');
 
@@ -304,7 +304,7 @@ export default function LiveSupportPage() {
   const customerEmail = active?.customer_email || active?.requester_email || '';
 
   return (
-    <div className="crm-smooth max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
+    <div className="crm-smooth w-full max-w-[1440px] mx-auto flex flex-col gap-6 pb-16 animate-in fade-in duration-200">
       {/* ── Page Header ── */}
       <PageIntro
         icon={MessageCircle}
@@ -379,10 +379,10 @@ export default function LiveSupportPage() {
       </div>
 
       {/* ── Two-Pane Chat Workspace ── */}
-      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 overflow-hidden grid grid-cols-1 lg:grid-cols-[380px_1fr] min-h-[520px] h-[calc(100dvh-15rem)] grid-rows-[minmax(0,1fr)]">
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] min-h-[520px] h-[calc(100dvh-15rem)] grid-rows-[minmax(0,1fr)]">
 
         {/* ── LEFT PANE: Conversation Drawer ── */}
-        <div className={cn("border-r border-[var(--border-soft)] flex-col h-full min-h-0 bg-[var(--bg-card)]", activeId ? "hidden lg:flex" : "flex")}>
+        <div className={cn("border-r border-[var(--border-soft)] flex-col h-full min-h-0 min-w-0 bg-[var(--bg-card)]", activeId ? "hidden lg:flex" : "flex")}>
           
           {/* Filter & Search Bar */}
           <div className="p-3.5 border-b border-[var(--border-soft)] space-y-3 bg-[var(--bg-surface)]/30">
@@ -502,7 +502,7 @@ export default function LiveSupportPage() {
         </div>
 
         {/* ── RIGHT PANE: Chat Stream & Composer ── */}
-        <div className={cn("flex-col h-full min-h-0 bg-[var(--bg-surface)]/20", activeId ? "flex" : "hidden lg:flex")}>
+        <div className={cn("flex-col h-full min-h-0 min-w-0 bg-[var(--bg-surface)]/20", activeId ? "flex" : "hidden lg:flex")}>
           {!active ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[var(--text-muted)]">
               <div className="w-16 h-16 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center mb-3">

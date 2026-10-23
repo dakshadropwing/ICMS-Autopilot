@@ -1148,14 +1148,40 @@ def list_cash(
     return query.order_by(CashTransaction.collected_at.desc()).limit(500).all()
 
 
+@cash_router.get("/summary")
+def cash_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*CASH_LEDGER_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """COD cash the ledger itself cannot show: settled-but-unledgered and still outstanding."""
+    return cash_service.cod_cash_summary(db, tenant_id)
+
+
+@cash_router.post("/backfill")
+def backfill_cash_ledger(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Create ledger entries for COD shipments already marked paid that have none."""
+    created = cash_service.backfill_cod_ledger(db, tenant_id, current_user)
+    audit_service.record(
+        db, action="cash.backfill", actor=current_user,
+        entity_type="cash_transaction", new_value={"created": created}, commit=True,
+    )
+    return {"created": created}
+
+
 @cash_router.post("/reconcile")
 def reconcile_cash(
     body: ReconcileIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Spec 7.3: cash must be reconciled daily."""
-    count = cash_service.reconcile(db, body.transaction_ids, current_user, body.note)
+    count = cash_service.reconcile(db, body.transaction_ids, current_user, body.note, tenant_id=tenant_id)
     audit_service.record(
         db, action="cash.reconcile", actor=current_user,
         entity_type="cash_transaction",

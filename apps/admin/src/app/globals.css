@@ -1583,74 +1583,61 @@ td:last-child:has(button) {
   --bg-subtle: #131a16;
 }
 
-/* ── Day-End Report Print Styles ─────────────────────────────────────────── */
+/* ── Print ───────────────────────────────────────────────────────────────── */
+/* Printable documents mark their root with `data-print-root`. Everything that
+   neither is nor contains a print root is hidden, and the app shell's
+   viewport-height / overflow constraints are released on the ancestors so the
+   document flows across as many pages as it needs. Pages declare their own
+   @page size. */
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 8mm 6mm;
+  body :not([data-print-root]):not([data-print-root] *):not(:has([data-print-root])) {
+    display: none !important;
   }
 
-  /* Hide everything except the report sheet */
-  body > * { display: none !important; }
-  #__next { display: block !important; }
-  #__next > * { display: none !important; }
-  #__next main { display: block !important; }
-  #__next main > * { display: none !important; }
-
-  /* Show the report container and the sheet */
-  #__next main .crm-smooth { display: block !important; }
-  .crm-smooth > *:not(#uniex-daily-report-sheet):not(:has(#uniex-daily-report-sheet)) { display: none !important; }
-
-  /* Scale the sheet to fit A4 landscape */
-  #uniex-daily-report-sheet {
+  html,
+  body,
+  :has([data-print-root]):not([data-print-root]) {
     display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    border: none !important;
+    border: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
     box-shadow: none !important;
-    background: white !important;
-    color: black !important;
-    font-size: 9px !important;
-    overflow: visible !important;
+    background: #ffffff !important;
   }
 
-  /* Make all nested overflows visible for print */
-  #uniex-daily-report-sheet * {
-    overflow: visible !important;
-    min-width: 0 !important;
-  }
-
-  /* Fit tables to page width */
-  #uniex-daily-report-sheet table {
+  /* Documents always print in the light palette, whatever the app theme. */
+  [data-print-root] {
+    --bg-card: #ffffff;
+    --bg-surface: #f8fafc;
+    --bg-surface-hover: #f1f5f9;
+    --border-default: #cbd5e1;
+    --border-strong: #94a3b8;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    display: block !important;
     width: 100% !important;
-    table-layout: fixed !important;
-    border-collapse: collapse !important;
-    font-size: 8px !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    color: #0f172a;
+    background: #ffffff !important;
   }
 
-  #uniex-daily-report-sheet th,
-  #uniex-daily-report-sheet td {
-    padding: 1.5px 2px !important;
-    font-size: 8px !important;
-    word-break: break-word !important;
-    overflow-wrap: break-word !important;
-  }
-
-  /* Keep header grid proportions */
-  #uniex-daily-report-sheet .grid {
-    min-width: 0 !important;
-  }
-
-  /* Avoid page breaks inside table rows */
-  #uniex-daily-report-sheet tr {
-    page-break-inside: avoid;
-  }
-
-  /* Summary section at bottom */
-  #uniex-daily-report-sheet .print\:flex-row {
-    display: flex !important;
-    flex-direction: row !important;
+  [data-print-root] [data-fit-content] {
+    transform: none !important;
+    width: 100% !important;
+    margin: 0 !important;
   }
 }

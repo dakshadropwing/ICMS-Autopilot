@@ -43,6 +43,8 @@ RAZORPAY_KEY_SECRET = settings.RAZORPAY_KEY_SECRET
 # .env.example — so the shipped configuration silently accepted forged
 # payments. It is now opt-in, and refused outright in production.
 _keys_present = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
+# Per-transaction ceiling for wallet top-ups (guards against fat-finger amounts).
+WALLET_TOPUP_MAX_INR = 100000.0
 # In development, MOCK_MODE is enabled if explicitly set or if keys are missing.
 MOCK_MODE = bool((settings.PAYMENT_MOCK_MODE or not _keys_present) and not settings.is_production)
 
@@ -136,7 +138,12 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
 
     # Razorpay expects amount in smallest currency unit (paise for INR, cents for USD/EUR/GBP, fils for AED)
     currency = (shipment.currency or "INR").upper()
-    amount_subunit = int(round(shipment.total_price * 100))
+    # Wallet money already applied to this shipment is not charged again at the
+    # gateway — only the remaining balance due goes on the order.
+    amount_due = round(shipment.total_price - (shipment.wallet_amount_used or 0.0), 2)
+    if amount_due <= 0:
+        raise HTTPException(status_code=400, detail="Nothing further is due on this shipment.")
+    amount_subunit = int(round(amount_due * 100))
 
     if is_mock:
         mock_order_id = f"mock_order_{uuid.uuid4().hex[:12]}"
@@ -180,7 +187,11 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
         raise
     except Exception as e:
         logger.error("Razorpay order create failed for shipment %s: %s", shipment_id, e)
-        # If keys failed or test mode, fall back cleanly to mock order
+        if settings.is_production:
+            # A mock order can never be verified in production; fail cleanly
+            # instead of sending the customer to a checkout that cannot succeed.
+            raise HTTPException(status_code=502, detail="Payment service is temporarily unavailable. Please try again.")
+        # Non-production: fall back to a mock order so development keeps working.
         logger.warning("Falling back to MOCK mode for order: %s", e)
         mock_order_id = f"mock_order_{uuid.uuid4().hex[:12]}"
         shipment.razorpay_order_id = mock_order_id
@@ -211,6 +222,8 @@ def create_wallet_topup_order(amount: float, db: Session, customer_id: int) -> d
         raise HTTPException(status_code=400, detail="Top-up amount must be positive.")
     if amount < 1:
         raise HTTPException(status_code=400, detail="Minimum top-up is ₹1.")
+    if amount > WALLET_TOPUP_MAX_INR:
+        raise HTTPException(status_code=400, detail=f"Maximum top-up per transaction is ₹{WALLET_TOPUP_MAX_INR:,.0f}.")
 
     amount_paise = int(round(amount * 100))
 
@@ -246,8 +259,9 @@ def create_wallet_topup_order(amount: float, db: Session, customer_id: int) -> d
         raise
     except Exception as e:  # pragma: no cover - network/SDK failure path
         logger.warning("Razorpay wallet-topup order create failed (%s).", e)
-        # If test key, mock mode, non-production or authentication failed with Razorpay:
-        # Fall back gracefully to mock order so the wallet top-up works seamlessly
+        if settings.is_production:
+            raise HTTPException(status_code=502, detail="Payment service is temporarily unavailable. Please try again.")
+        # Non-production: fall back to a mock order so development keeps working.
         logger.warning("Falling back to MOCK mode for wallet topup: %s", e)
         mock_order_id = f"mock_wtopup_{uuid.uuid4().hex[:12]}"
         return {
@@ -363,6 +377,9 @@ def verify_and_capture(
         if not shipment:
             raise HTTPException(status_code=404, detail="Shipment not found for this order")
         shipment.payment_status = "paid"
+        # Paid at the gateway after a wallet attempt fell through: record how it was really paid.
+        if (shipment.payment_mode or "") == "wallet" and not (shipment.wallet_amount_used or 0):
+            shipment.payment_mode = "prepaid_online"
         shipment.payment_id = razorpay_payment_id or "mock_payment"
         if shipment.status in ("payment_pending", "pending"):
             shipment.status = "booked"
@@ -430,6 +447,9 @@ def verify_and_capture(
         raise HTTPException(status_code=404, detail="Shipment not found for this order")
 
     shipment.payment_status = "paid"
+    # Paid at the gateway after a wallet attempt fell through: record how it was really paid.
+    if (shipment.payment_mode or "") == "wallet" and not (shipment.wallet_amount_used or 0):
+        shipment.payment_mode = "prepaid_online"
     shipment.payment_id = razorpay_payment_id
     if shipment.status in ("payment_pending", "pending"):
         shipment.status = "booked"

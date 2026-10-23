@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ClaimCreate(BaseModel):
@@ -9,7 +9,15 @@ class ClaimCreate(BaseModel):
     amount_claimed: float = Field(..., gt=0, description="Amount claimed by customer")
     currency: Optional[str] = "INR"
     description: str = Field(..., min_length=10, description="Detailed explanation of the incident")
-    evidence_urls: Optional[List[str]] = Field(default_factory=list, description="URLs to damage photos or invoices")
+    evidence_urls: Optional[List[str]] = Field(default_factory=list, max_length=10, description="URLs to damage photos or invoices")
+
+    @field_validator("evidence_urls")
+    @classmethod
+    def _http_urls_only(cls, urls):
+        for u in urls or []:
+            if not u.lower().startswith(("http://", "https://")) or len(u) > 2000:
+                raise ValueError("evidence_urls must be http(s) URLs")
+        return urls
 
 
 class ClaimAdjudicate(BaseModel):

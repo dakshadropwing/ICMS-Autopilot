@@ -22,7 +22,7 @@ from app.core.idempotency import get_cached_idempotency_response, save_idempoten
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
-from app.services import payment_service, notification_service, shipment_service
+from app.services import payment_service, notification_service, shipment_service, cash_service
 from app.services.email_service import send_payment_confirmation as send_payment_email
 
 # Staff roles permitted to record a manual cash balance payment — same set
@@ -190,6 +190,9 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
 
             if shipment:
                 shipment.payment_status = "paid"
+                # Paid at the gateway after a wallet attempt fell through: record how it was really paid.
+                if (shipment.payment_mode or "") == "wallet" and not (shipment.wallet_amount_used or 0):
+                    shipment.payment_mode = "prepaid_online"
                 shipment.payment_id = payment_id
                 if shipment.status in ("payment_pending", "pending"):
                     shipment.status = "booked"
@@ -360,6 +363,8 @@ def mark_shipment_paid_manual(
     shipment.payment_status = "paid"
     shipment.payment_mode = req.payment_mode
     shipment.payment_reference = req.payment_reference
+    # Cash taken at the counter / on the road belongs in the cash ledger for reconciliation.
+    cash_service.record_cod_collection(db, shipment, current_user.id, f"Recorded by manual mark-paid ({req.payment_mode})")
     
     # Also log a tracking event
     db.add(TrackingEvent(

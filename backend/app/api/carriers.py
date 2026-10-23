@@ -714,95 +714,151 @@ def bulk_create_carrier_shipment(
         raise HTTPException(status_code=403, detail="Not authorized to dispatch bulk shipments")
 
     from app.carriers.base import CarrierShipmentRequest
-    
+    from app.services.shipment_service import validate_status_transition
+    from app.services.status_guard import check_advancement_prerequisites
+
     results = []
-    for shipment_id in body.shipment_ids:
+    for shipment_id in dict.fromkeys(body.shipment_ids):  # de-duplicate, keep order
         q = db.query(Shipment).filter(Shipment.id == shipment_id)
         if current_user.tenant_id is not None:
             q = q.filter(Shipment.tenant_id == current_user.tenant_id)
         shipment = q.first()
         if not shipment:
-            results.append({"shipment_id": shipment_id, "success": False, "error": "Not found"})
-            continue
-            
-        if shipment.payment_status != "paid" or (shipment.balance_due and shipment.balance_due > 0):
-            results.append({"shipment_id": shipment_id, "success": False, "error": "Payment pending or balance due"})
+            results.append({"shipment_id": shipment_id, "success": False, "error": "Shipment not found"})
             continue
 
         existing = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
         if existing and existing.carrier_tracking_number:
             results.append({
-                "shipment_id": shipment_id, 
-                "success": True, 
-                "carrier_code": existing.carrier_code, 
+                "shipment_id": shipment_id,
+                "booking_number": shipment.booking_number,
+                "success": True,
+                "carrier_code": existing.carrier_code,
                 "carrier_awb": existing.carrier_tracking_number,
-                "message": "Already dispatched"
+                "message": "Already dispatched",
             })
             continue
-            
-        req = CarrierShipmentRequest(
-            shipment_id=shipment.id,
-            booking_number=shipment.booking_number,
-            recipient_name=shipment.receiver_name or "Valued Customer",
-            recipient_phone=shipment.receiver_phone,
-            recipient_email=None,
-            destination_address=shipment.receiver_address or "",
-            destination_city=shipment.receiver_city or "",
-            destination_postal_code=shipment.receiver_pincode or "",
-            destination_country=shipment.receiver_country or "India",
-            weight_kg=shipment.actual_weight or 1.0,
-            length_cm=shipment.length,
-            width_cm=shipment.width,
-            height_cm=shipment.height,
-            item_description=shipment.item_description or "General Goods",
-            declared_value=shipment.declared_value,
-            currency=shipment.currency or "INR",
-        )
-        
-        target_carrier = body.carrier_code or shipment.courier_name or "shiprocket"
+
+        # Check the shipment can legally move to "dispatched" BEFORE booking anything
+        # with a carrier: lifecycle order, then address / KYC / payment (cash-on-pickup
+        # aware) prerequisites — the same rules every other status change obeys.
         try:
+            validate_status_transition(shipment.status, "dispatched")
+            check_advancement_prerequisites(db, shipment, "dispatched")
+        except HTTPException as exc:
+            results.append({
+                "shipment_id": shipment_id,
+                "booking_number": shipment.booking_number,
+                "success": False,
+                "error": str(exc.detail),
+            })
+            continue
+
+        target_carrier = (body.carrier_code or shipment.carrier_code or "").strip()
+        if not target_carrier:
+            results.append({
+                "shipment_id": shipment_id,
+                "booking_number": shipment.booking_number,
+                "success": False,
+                "error": "No carrier selected for this shipment",
+            })
+            continue
+
+        try:
+            req = CarrierShipmentRequest(
+                shipment_id=shipment.id,
+                booking_number=shipment.booking_number,
+                master_awb=shipment.awb_number or shipment.booking_number,
+                service_code=shipment.service_name,
+                sender_name=shipment.sender_name or "UniEx Sender",
+                sender_phone=shipment.sender_phone or "+919876543210",
+                sender_address=shipment.sender_address or "Bangalore Hub",
+                sender_city=shipment.sender_city or "Bangalore",
+                sender_pincode=shipment.sender_pincode or "560001",
+                receiver_name=shipment.receiver_name or "Receiver",
+                receiver_phone=shipment.receiver_phone or "+1234567890",
+                receiver_address=shipment.receiver_address or "Destination Address",
+                receiver_city=shipment.receiver_city or "Destination City",
+                receiver_country=shipment.receiver_country,
+                receiver_pincode=shipment.receiver_pincode,
+                actual_weight=shipment.actual_weight or 1.0,
+                chargeable_weight=shipment.chargeable_weight or shipment.actual_weight or 1.0,
+                category=shipment.category or "parcel",
+                item_description=shipment.item_description or "General Goods",
+                declared_value=shipment.declared_value or 500.0,
+                currency=shipment.currency or "INR",
+                idempotency_key=f"bulk_dispatch_{shipment.id}_{shipment.booking_number}",
+                invoice_number=shipment.invoice_number,
+            )
+            # Direct carrier only — no silent fallback to another vendor, matching
+            # single-shipment dispatch.
             resp = carrier_registry.create_shipment_with_fallback(
                 carrier_code=target_carrier.lower().replace(" ", ""),
                 request=req,
-                fallback_to_shiprocket=True
+                fallback_to_shiprocket=False,
             )
-            
-            if resp.success:
-                cs = existing or CarrierShipment(
-                    shipment_id=shipment.id,
-                    idempotency_key=f"bulk_dispatch_{shipment.id}_{datetime.datetime.utcnow().timestamp()}",
-                )
-                cs.carrier_code = resp.carrier_code
-                cs.carrier_shipment_id = resp.carrier_shipment_id
-                cs.carrier_tracking_number = resp.carrier_awb
-                cs.carrier_service = resp.service_name
-                cs.label_url = resp.label_url
-                if not existing:
-                    db.add(cs)
-                    
-                shipment.carrier_awb = resp.carrier_awb
-                if shipment.status not in ("delivered", "cancelled", "return_to_origin"):
-                    shipment.status = "dispatched"
-                    
-                db.add(TrackingEvent(
-                    shipment_id=shipment.id,
-                    status="dispatched",
-                    location="Hub",
-                    description=f"Dispatched via {resp.carrier_code.upper()} (AWB: {resp.carrier_awb})",
-                    timestamp=datetime.datetime.utcnow()
-                ))
-                db.commit()
-                
-                results.append({
-                    "shipment_id": shipment_id,
-                    "success": True,
-                    "carrier_code": resp.carrier_code,
-                    "carrier_awb": resp.carrier_awb
-                })
-            else:
-                results.append({"shipment_id": shipment_id, "success": False, "error": resp.error_message})
         except Exception as e:
-            logger.error(f"Bulk dispatch error for {shipment_id}: {e}")
-            results.append({"shipment_id": shipment_id, "success": False, "error": str(e)})
+            logger.error("Bulk dispatch error for %s: %s", shipment_id, e)
+            results.append({
+                "shipment_id": shipment_id,
+                "booking_number": shipment.booking_number,
+                "success": False,
+                "error": f"Carrier error: {e}",
+            })
+            continue
+
+        if not resp.success:
+            results.append({
+                "shipment_id": shipment_id,
+                "booking_number": shipment.booking_number,
+                "success": False,
+                "error": resp.error_message or "The carrier rejected this shipment",
+            })
+            continue
+
+        try:
+            cs = existing or CarrierShipment(
+                shipment_id=shipment.id,
+                idempotency_key=f"bulk_dispatch_{shipment.id}_{datetime.datetime.utcnow().timestamp()}",
+            )
+            cs.carrier_code = resp.carrier_code
+            cs.carrier_shipment_id = resp.carrier_shipment_id
+            cs.carrier_tracking_number = resp.carrier_awb
+            cs.carrier_service = resp.service_name
+            cs.label_url = resp.label_url
+            if not existing:
+                db.add(cs)
+
+            shipment.carrier_awb = resp.carrier_awb
+            shipment.status = "dispatched"
+            shipment.updated_at = datetime.datetime.utcnow()
+            db.add(TrackingEvent(
+                shipment_id=shipment.id,
+                status="dispatched",
+                title="Dispatched to carrier",
+                source="Operations",
+                location="Hub",
+                description=f"Dispatched via {(resp.carrier_code or target_carrier).upper()} (AWB: {resp.carrier_awb})",
+                timestamp=datetime.datetime.utcnow(),
+            ))
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            logger.error("Bulk dispatch could not save %s after the carrier accepted it: %s", shipment_id, e)
+            results.append({
+                "shipment_id": shipment_id,
+                "booking_number": shipment.booking_number,
+                "success": False,
+                "error": f"Carrier accepted the shipment (AWB {resp.carrier_awb}) but it could not be saved: {e}",
+            })
+            continue
+
+        results.append({
+            "shipment_id": shipment_id,
+            "booking_number": shipment.booking_number,
+            "success": True,
+            "carrier_code": resp.carrier_code,
+            "carrier_awb": resp.carrier_awb,
+        })
 
     return {"results": results}
