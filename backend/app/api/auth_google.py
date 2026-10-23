@@ -35,7 +35,12 @@ from app.core.security import create_access_token, get_password_hash
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.auth import TokenResponse
-from app.services import refresh_service
+from app.services import refresh_service, session_service
+
+_MFA_GOOGLE_BLOCKED = (
+    "Google sign-in is not available for accounts with two-factor authentication. "
+    "Sign in with your password and authenticator code."
+)
 
 logger = logging.getLogger("icms.auth_google")
 
@@ -321,8 +326,13 @@ def google_callback(
         logger.exception("Unexpected error resolving Google user: %s", exc)
         return RedirectResponse(url=f"{app_url}/login?error=Failed+to+resolve+user+account")
 
+    if user.mfa_enabled:
+        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(_MFA_GOOGLE_BLOCKED)}")
+
+    sid = session_service.open_session(db, user)
     jwt_token = create_access_token(data={
         "sub": str(user.id),
+        "sid": sid,
         "tenant_id": user.tenant_id or tenant_id,
         "role": user.role,
         "email": user.email,
@@ -364,15 +374,19 @@ def google_verify(
         raise HTTPException(status_code=400, detail="Google token was not issued for this application.")
 
     user = _resolve_user(db, body.tenant_id, body.app, google_user)
+    if user.mfa_enabled:
+        raise HTTPException(status_code=403, detail=_MFA_GOOGLE_BLOCKED)
 
+    sid = session_service.open_session(db, user)
     jwt_token = create_access_token(data={
         "sub": str(user.id),
+        "sid": sid,
         "tenant_id": user.tenant_id or body.tenant_id,
         "role": user.role,
         "email": user.email,
     })
 
-    ref_token = refresh_service.issue(db, user)
+    ref_token = refresh_service.issue(db, user, session_id=sid)
 
     return TokenResponse(
         access_token=jwt_token,

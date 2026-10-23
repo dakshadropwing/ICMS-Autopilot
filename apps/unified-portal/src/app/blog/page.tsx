@@ -16,6 +16,7 @@ import { blogApi } from '@uniex/api-client';
 import type { BlogPost as ApiBlogPost } from '@uniex/api-client';
 
 const FALLBACK_IMAGE = '/images/services_cargo_fleet.jpg';
+const isRemoteUrl = (src?: string | null) => !!src && /^https?:\/\//.test(src);
 
 function estimateReadTime(content: string): string {
   const words = content.trim().split(/\s+/).filter(Boolean).length;
@@ -174,6 +175,7 @@ export default function BlogPage() {
                   <div className="relative min-h-[280px] lg:col-span-6 lg:min-h-[380px]">
                     <Image
                       src={featuredPost.cover_image_url || FALLBACK_IMAGE}
+                        unoptimized={isRemoteUrl(featuredPost.cover_image_url)}
                       alt={featuredPost.title}
                       fill
                       sizes="(max-width: 1024px) 100vw, 50vw"
@@ -262,6 +264,7 @@ export default function BlogPage() {
                     <div className="relative h-48 w-full overflow-hidden bg-gray-100">
                       <Image
                         src={post.cover_image_url || FALLBACK_IMAGE}
+                        unoptimized={isRemoteUrl(post.cover_image_url)}
                         alt={post.title}
                         fill
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -427,7 +430,7 @@ export default function BlogPage() {
               className="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-hairline bg-white shadow-2xl"
             >
               <div className="relative h-56 w-full sm:h-72">
-                <Image src={activePost.cover_image_url || FALLBACK_IMAGE} alt={activePost.title} fill className="object-cover" />
+                <Image src={activePost.cover_image_url || FALLBACK_IMAGE} unoptimized={isRemoteUrl(activePost.cover_image_url)} alt={activePost.title} fill className="object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
                 <button

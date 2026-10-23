@@ -187,12 +187,6 @@ def assign_role(
 
     user.role = role.name
     db.commit()
-    # Invalidate the cached user so the new role takes effect immediately.
-    try:
-        from app.core.cache import user_cache
-        user_cache.delete(f"user:{user.id}")
-    except Exception:
-        pass
     return _role_to_out(role)
 
 

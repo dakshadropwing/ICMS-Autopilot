@@ -1,8 +1,9 @@
 from fastapi import APIRouter
-from app.api import superadmin, rbac, live_support, tenant, logs, public, usage, announcements
+from app.api import billing_invoices, superadmin, rbac, live_support, tenant, logs, public, usage, announcements
 
 api_router = APIRouter()
 api_router.include_router(superadmin.router)
+api_router.include_router(billing_invoices.router)
 api_router.include_router(rbac.router)
 api_router.include_router(live_support.router)
 api_router.include_router(tenant.router)

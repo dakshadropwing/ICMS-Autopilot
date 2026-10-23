@@ -39,3 +39,6 @@ docker==7.1.0
 
 # Testing
 pytest==9.0.1
+
+# Invoice PDF rendering (same pin as the monolith).
+reportlab==5.0.1

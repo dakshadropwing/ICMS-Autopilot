@@ -178,6 +178,19 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 # ---------------------------------------------------------------------------
 
 # 1. Maintenance Mode — intercepts incoming traffic with 503 during scheduled maintenance
+@app.middleware("http")
+async def request_context_middleware(request, call_next):
+    from app.services import session_service
+    peer = request.client.host if request.client else None
+    ip_token = session_service.request_ip.set(session_service.resolve_client_ip(request.headers, peer))
+    ua_token = session_service.request_ua.set(request.headers.get("user-agent"))
+    try:
+        return await call_next(request)
+    finally:
+        session_service.request_ip.reset(ip_token)
+        session_service.request_ua.reset(ua_token)
+
+
 app.add_middleware(MaintenanceMiddleware)
 
 # 2. Structured audit logging — wraps everything, adds X-Request-ID

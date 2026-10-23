@@ -476,7 +476,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, [loading, isLoggedIn, user, router, impersonationPending, pathname]);
 
-  const handleExitImpersonation = () => {
+  const handleExitImpersonation = async () => {
+    const token = localStorage.getItem('icms_token');
+    if (token) {
+      try {
+        await fetch(`${getApiBaseUrl()}/api/auth/impersonation/end`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (err) {
+        console.warn('Could not revoke impersonation session:', err);
+      }
+    }
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);

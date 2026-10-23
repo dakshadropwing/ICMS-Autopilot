@@ -229,6 +229,35 @@ def _is_commercial(req: PricingRequest) -> bool:
     return req.is_commercial or (req.category or "").lower() == "commercial"
 
 
+_TIER_ORDER = {"EXPRESS": 0, "STANDARD": 1, "ECONOMY": 2}
+
+
+def _transit_days(estimated_days) -> float:
+    numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", str(estimated_days or ""))]
+    return min(numbers) if numbers else 999.0
+
+
+def _rank_options(options):
+    """Order options cheapest first and attach the customer-facing badges (see the block above)."""
+    if not options:
+        return options
+    tier_key = lambda o: _TIER_ORDER.get((o.service_tier or "").upper(), 9)
+    ordered = sorted(options, key=lambda o: (round(o.total, 2), _transit_days(o.estimated_days), tier_key(o)))
+    fastest = min(options, key=lambda o: (_transit_days(o.estimated_days), round(o.total, 2), tier_key(o)))
+    best = ordered[0]
+    for rank, option in enumerate(ordered, start=1):
+        badges = []
+        if option is best:
+            badges.append("Best Value")
+        if option is fastest:
+            badges.append("Fastest")
+        option.rank = rank
+        option.badges = badges
+        option.badge = " / ".join(badges) if badges else None
+        option.is_recommended = option is best
+    return ordered
+
+
 def compute_sla_conversion_weight(estimated_days: Optional[str], service_tier: Optional[str] = None) -> float:
     """Calculate SLA conversion weight factor based on delivery speed.
     Faster transit yields higher conversion probability:
@@ -886,8 +915,10 @@ def calculate_pricing(
         service_tier_options.append(tier_opt)
 
     # -----------------------------------------------------------------------
-    # Profit-Maximizing Selection Logic (UX-61)
-    # Score = Net Margin (INR) * Conversion Weight (SLA)
+    # Ranking and badges. One rule for every option list shown to customers and
+    # staff: cheapest all-inclusive price first (then faster), "Best Value" on
+    # the cheapest, "Fastest" on the shortest transit, and the cheapest as the
+    # default selection. The margin-optimal tier (UX-61) is staff-only.
     # -----------------------------------------------------------------------
     for tier_opt in service_tier_options:
         sla_w = compute_sla_conversion_weight(tier_opt.estimated_days, tier_opt.service_tier)
@@ -897,20 +928,10 @@ def calculate_pricing(
     candidate_tiers = viable_tiers if viable_tiers else service_tier_options
     if candidate_tiers:
         profit_optimal = max(candidate_tiers, key=lambda t: (t.profit_score, t.gross_margin_amount))
-        profit_optimal.is_recommended = True
-        profit_optimal.badge = "Recommended / Best Value"
-        response.recommended_tier = profit_optimal.service_tier
-        response.recommended_carrier_id = profit_optimal.service_tier or profit_optimal.courier_name
+        profit_optimal.internal_recommended = True
+        response.internal_recommended_tier = profit_optimal.service_tier
 
     for tier_opt in service_tier_options:
-        if not tier_opt.is_recommended:
-            if tier_opt.service_tier == "EXPRESS":
-                tier_opt.badge = "Fastest SLA"
-            elif tier_opt.service_tier == "ECONOMY":
-                tier_opt.badge = "Best Value"
-            else:
-                tier_opt.badge = "Standard Air"
-
         if tier_opt.service_tier == "EXPRESS":
             tier_opt.benefit_callout = "Guaranteed 2-4 day priority air transit with real-time milestone tracking"
         elif tier_opt.service_tier == "STANDARD":
@@ -918,7 +939,6 @@ def calculate_pricing(
         elif tier_opt.service_tier == "ECONOMY":
             tier_opt.benefit_callout = "Cost-effective consolidated freight delivery for non-urgent shipments"
 
-    # Also compute profit score and recommendations on raw options if service_tier_options empty
     if not service_tier_options and response.options:
         for opt in response.options:
             sla_w = compute_sla_conversion_weight(opt.estimated_days, opt.service_tier)
@@ -927,10 +947,16 @@ def calculate_pricing(
         candidate_opts = viable_opts if viable_opts else response.options
         if candidate_opts:
             profit_optimal_opt = max(candidate_opts, key=lambda o: (o.profit_score, o.gross_margin_amount))
-            profit_optimal_opt.is_recommended = True
-            profit_optimal_opt.badge = "Recommended / Best Value"
-            response.recommended_tier = profit_optimal_opt.service_tier
-            response.recommended_carrier_id = profit_optimal_opt.carrier_code or profit_optimal_opt.courier_name
+            profit_optimal_opt.internal_recommended = True
+            response.internal_recommended_tier = profit_optimal_opt.service_tier
+
+    service_tier_options = _rank_options(service_tier_options)
+    response.options = _rank_options(response.options)
+
+    default_option = service_tier_options[0] if service_tier_options else (response.options[0] if response.options else None)
+    if default_option is not None:
+        response.recommended_tier = default_option.service_tier
+        response.recommended_carrier_id = default_option.service_tier or default_option.courier_name
 
     response.service_tiers = service_tier_options
     if response.options:
@@ -950,6 +976,7 @@ def calculate_pricing(
 # fuel_surcharge to reconstruct the pre-margin subtotal) doesn't leak margin.
 
 _INTERNAL_ONLY_FIELDS = {
+    "internal_recommended", "internal_recommended_tier", "profit_score",
     "gross_margin_amount", "gross_margin_percentage",
     "requires_ceo_approval", "margin_health_badge",
     "base_rate", "fuel_surcharge", "rate_per_kg",
@@ -1030,16 +1057,11 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
     Enforces minimum gross margin floor (>= 20%) to prevent negative or thin margin bookings."""
     response = calculate_pricing(req, db, tenant_id=tenant_id, enforce_floor=True)
 
-    # For customer view, present clean Service Tiers ranked with profit-optimal tier first
+    # Customers see the same cheapest-first order and badges as staff (see _rank_options).
     if response.service_tiers:
-        # Re-rank: profit-optimal recommended tier is placed first at options[0]
-        recommended = [st for st in response.service_tiers if st.is_recommended]
-        others = [st for st in response.service_tiers if not st.is_recommended]
-        ranked_tiers = (recommended + others) if recommended else response.service_tiers
-        response.options = [st.model_copy() for st in ranked_tiers]
+        response.options = [st.model_copy() for st in response.service_tiers]
     else:
-        # If no service tiers, rank raw options by profit_score descending
-        response.options.sort(key=lambda o: (not o.is_recommended, -o.profit_score, o.total))
+        response.options = _rank_options(response.options)
         for option in response.options:
             option.courier_name = option.service_tier_title or (
                 "Express Priority" if option.service_tier == "EXPRESS" else
@@ -1051,7 +1073,10 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
             option.recommended_vendor_code = None
             option.recommended_vendor_name = None
 
+    response.internal_recommended_tier = None
     for option in response.options:
+        option.internal_recommended = False
+        option.profit_score = 0.0
         option.gross_margin_amount = 0.0
         option.gross_margin_percentage = 0.0
         option.profit_score = 0.0

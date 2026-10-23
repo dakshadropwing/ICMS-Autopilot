@@ -673,7 +673,7 @@ export default function AlertsPage({ defaultTab = 'alerts' }: { defaultTab?: 'al
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <AnnouncementSeverityBadge severity={form.severity} />
+                      <AnnouncementSeverityBadge severity={form.severity ?? 'info'} />
                       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>
                         {form.title.trim() || 'Announcement Title'}
                       </span>

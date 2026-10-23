@@ -58,7 +58,5 @@ class TTLCache:
 
 
 # Global Singleton Caches
-user_cache = TTLCache(default_ttl_seconds=120)        # 2-minute user auth cache
 tenant_cache = TTLCache(default_ttl_seconds=300)      # 5-minute domain resolution cache
 pricing_cache = TTLCache(default_ttl_seconds=600)     # 10-minute pricing config & lane cache
-token_blacklist_cache = TTLCache(default_ttl_seconds=86400) # 24h: revoked token JTIs

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import FullScreenPortal from '@/components/FullScreenPortal';
 import { useRouter } from 'next/navigation';
 import { 
   AdminShipment, 
@@ -179,7 +180,7 @@ async function fetchAdminShipments(userRole: string, status?: string): Promise<A
 
 // ── Add Tracking Modal ───────────────────────────────────────────────────────
 
-function AddTrackingScanModal({
+export function AddTrackingScanModal({
   shipmentId,
   bookingNumber,
   onClose,
@@ -193,6 +194,22 @@ function AddTrackingScanModal({
   const [form, setForm] = useState({ status: 'in_transit', location: '', description: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, saving]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,13 +244,13 @@ function AddTrackingScanModal({
   };
 
   return (
-    <div className="crm-smooth fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full p-6 shadow-2xl space-y-4">
+    <div className="crm-smooth fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/60 backdrop-blur-xs animate-in fade-in">
+      <div role="dialog" aria-modal="true" aria-labelledby="tracking-milestone-title" className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)]">
           <div className="flex items-center gap-2">
             <IconChip icon={Truck} tone="sky" size="md" />
             <div>
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">Add Tracking Milestone</h3>
+              <h3 id="tracking-milestone-title" className="text-base font-semibold text-[var(--text-primary)]">Add Tracking Milestone</h3>
               <p className="text-xs text-[var(--text-muted)] font-mono">Consignment: {bookingNumber}</p>
             </div>
           </div>
@@ -1891,12 +1908,14 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
 
       {/* ── Modals: Add Tracking Milestone ───────────────────────────── */}
       {trackingModalShipment && (
-        <AddTrackingScanModal
-          shipmentId={trackingModalShipment.id}
-          bookingNumber={trackingModalShipment.booking_number}
-          onClose={() => setTrackingModalShipment(null)}
-          onDone={loadData}
-        />
+        <FullScreenPortal>
+          <AddTrackingScanModal
+            shipmentId={trackingModalShipment.id}
+            bookingNumber={trackingModalShipment.booking_number}
+            onClose={() => setTrackingModalShipment(null)}
+            onDone={loadData}
+          />
+        </FullScreenPortal>
       )}
 
       {/* ── Modals: Bulk CSV Shipment Ingestion ───────────────────────── */}

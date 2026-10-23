@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { authApi, usersApi } from '@/lib/api';
+import { authApi, usersApi, settingsApi, type AuthSessionItem, type AuthSecurityEvent, type OpsDefaultsSettings } from '@/lib/api';
 import {
   Shield, Bell, Key, Loader2, CheckCircle2, AlertCircle, AlertTriangle,
   Settings, Lock, Smartphone, Laptop, Globe, Eye, EyeOff, RefreshCw,
@@ -18,6 +18,20 @@ import { IconChip, Tone } from './crm/CrmDashboardPanels';
 import DeveloperSettingsPanel from './developer/DeveloperSettingsPanel';
 
 type Feedback = { tone: 'ok' | 'error' | 'info'; message: string } | null;
+
+function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+function isIpOrCidr(value: string): boolean {
+  const [address, prefix, ...rest] = value.split('/');
+  if (rest.length > 0) return false;
+  if (prefix !== undefined && !/^\d{1,3}$/.test(prefix)) return false;
+  const v4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+  if (v4.test(address)) return prefix === undefined || Number(prefix) <= 32;
+  if (address.includes(':') && /^[0-9a-fA-F:]+$/.test(address)) return prefix === undefined || Number(prefix) <= 128;
+  return false;
+}
 
 function Banner({ feedback, onDismiss }: { feedback: Feedback; onDismiss?: () => void }) {
   if (!feedback) return null;
@@ -88,6 +102,56 @@ interface SecurityLog {
   status: 'success' | 'failed' | 'warning';
 }
 
+const DEVICE_LABEL: Record<string, string> = { desktop: 'Desktop / Laptop', mobile: 'Mobile phone', tablet: 'Tablet' };
+
+const EVENT_LABEL: Record<string, string> = {
+  login_success: 'Successful sign-in',
+  login_failed: 'Failed sign-in (wrong password)',
+  logout: 'Signed out',
+  logout_all: 'Signed out of all devices',
+  session_revoked: 'Device signed out',
+  sessions_revoked: 'Other devices signed out',
+  sessions_ended: 'Sessions ended by single-device rule',
+  session_timeout: 'Session timed out (inactivity)',
+  session_ip_changed: 'Session ended: network address changed',
+  suspicious_login_alert: 'Suspicious sign-in alert',
+  security_preferences_updated: 'Security settings changed',
+};
+
+function parseServerTime(value: string): Date {
+  return new Date(value.endsWith('Z') ? value : `${value}Z`);
+}
+
+function formatServerTime(value: string): string {
+  return parseServerTime(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function mapSession(s: AuthSessionItem): SessionItem {
+  const idleMs = Date.now() - parseServerTime(s.last_seen_at).getTime();
+  return {
+    id: s.id,
+    device: (s.device_type && DEVICE_LABEL[s.device_type]) || 'Unknown device',
+    browser: s.browser || 'Unknown browser',
+    os: s.operating_system || 'Unknown OS',
+    ip: s.ip_address || '— not recorded —',
+    location: 'Location not recorded',
+    lastActive: s.is_current || idleMs < 2 * 60 * 1000 ? 'Active now' : formatServerTime(s.last_seen_at),
+    isCurrent: s.is_current,
+  };
+}
+
+function mapSecurityEvent(e: AuthSecurityEvent): SecurityLog {
+  return {
+    id: String(e.id),
+    event: EVENT_LABEL[e.event_type] || e.event_type.replace(/_/g, ' '),
+    ip: e.ip_address || '— not recorded —',
+    location: '',
+    device: e.browser_detail || '—',
+    timestamp: formatServerTime(e.created_at),
+    status: e.outcome,
+  };
+}
+
 export default function SettingsSection() {
   const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('security');
@@ -103,8 +167,9 @@ export default function SettingsSection() {
   // Security preferences
   const twoFactorActive = Boolean(user?.mfa_enabled);
   const twoFactorEnabled = twoFactorActive;
-  const [sessionTimeout, setSessionTimeout] = useState('30m');
+  const [sessionTimeout, setSessionTimeout] = useState('30');
   const [suspiciousAlerts, setSuspiciousAlerts] = useState(true);
+  const [singleDevice, setSingleDevice] = useState(false);
   const [strictIpCheck, setStrictIpCheck] = useState(false);
   const [securityPrefsBusy, setSecurityPrefsBusy] = useState(false);
   const [securityPrefsMsg, setSecurityPrefsMsg] = useState<Feedback>(null);
@@ -128,7 +193,7 @@ export default function SettingsSection() {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
 
   // Security Logs — fetched from backend in production; shown as empty until the audit-log API is wired.
-  const [securityLogs] = useState<SecurityLog[]>([]);
+  const [securityLogs, setSecurityLogs] = useState<SecurityLog[]>([]);
   const [logSearch, setLogSearch] = useState('');
   const [logStatusFilter, setLogStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
 
@@ -197,17 +262,16 @@ export default function SettingsSection() {
   const [apiKeyEnv, setApiKeyEnv] = useState<'sandbox' | 'production'>('sandbox');
   const [showApiKey, setShowApiKey] = useState(false);
   const [apiKeyCopied, setApiKeyCopied] = useState(false);
-  const [webhookUrl, setWebhookUrl] = useState('https://api.merchant.com/webhooks/uniex-events');
   const [webhookSecret] = useState('whsec_89a0b271d4ef32a8901cb18');
   const [webhookSecretCopied, setWebhookSecretCopied] = useState(false);
-  const [pingBusy, setPingBusy] = useState(false);
-  const [pingResult, setPingResult] = useState<{ status: number; latency: number; time: string } | null>(null);
   const [whEventShipment, setWhEventShipment] = useState(true);
   const [whEventKyc, setWhEventKyc] = useState(true);
   const [whEventPayment, setWhEventPayment] = useState(true);
   const [showRotateKeyModal, setShowRotateKeyModal] = useState(false);
-  const [whitelistedIps, setWhitelistedIps] = useState<string[]>(['103.145.74.0/24', '157.49.182.11']);
+  const [whitelistedIps, setWhitelistedIps] = useState<string[]>([]);
   const [newIpInput, setNewIpInput] = useState('');
+  const [ipBusy, setIpBusy] = useState(false);
+  const [ipMsg, setIpMsg] = useState<Feedback>(null);
 
   // Operations & Logistics state
   const [cutoffTime, setCutoffTime] = useState('18:00');
@@ -230,101 +294,60 @@ export default function SettingsSection() {
     if (typeof user?.tracking_alerts === 'boolean') setTrackingAlerts(user.tracking_alerts);
   }, [user]);
 
-  // Load stored state on mount
+  // Load persisted settings for this admin and tenant.
   useEffect(() => {
-    try {
-      const storedSec = localStorage.getItem('uniex_admin_security_prefs');
-      if (storedSec) {
-        const p = JSON.parse(storedSec);
-        if (p.sessionTimeout) setSessionTimeout(p.sessionTimeout);
-        if (typeof p.suspiciousAlerts === 'boolean') setSuspiciousAlerts(p.suspiciousAlerts);
-        if (typeof p.strictIpCheck === 'boolean') setStrictIpCheck(p.strictIpCheck);
-      }
-      // Clear any previously stored fabricated session data so it does not reappear.
-      localStorage.removeItem('uniex_admin_mock_sessions');
-      const storedOrg = localStorage.getItem('uniex_admin_org_details');
-      if (storedOrg) {
-        const o = JSON.parse(storedOrg);
-        if (o.orgName) setOrgName(o.orgName);
-        if (o.orgGstin) setOrgGstin(o.orgGstin);
-        if (o.orgEmail) setOrgEmail(o.orgEmail);
-        if (o.orgPhone) setOrgPhone(o.orgPhone);
-        if (o.orgHub) setOrgHub(o.orgHub);
-        if (o.orgAddress) setOrgAddress(o.orgAddress);
-      }
-      const storedOps = localStorage.getItem('uniex_admin_ops_defaults');
-      if (storedOps) {
-        const op = JSON.parse(storedOps);
-        if (op.cutoffTime) setCutoffTime(op.cutoffTime);
-        if (op.volumetricDivisor) setVolumetricDivisor(op.volumetricDivisor);
-        if (op.dispatchStrategy) setDispatchStrategy(op.dispatchStrategy);
-        if (op.minDriverPayout) setMinDriverPayout(op.minDriverPayout);
-        if (typeof op.autoAllocationEnabled === 'boolean') setAutoAllocationEnabled(op.autoAllocationEnabled);
-        if (typeof op.podOtpMandatory === 'boolean') setPodOtpMandatory(op.podOtpMandatory);
-        if (typeof op.podSignatureMandatory === 'boolean') setPodSignatureMandatory(op.podSignatureMandatory);
-        if (typeof op.podGeofenceEnforced === 'boolean') setPodGeofenceEnforced(op.podGeofenceEnforced);
-        if (op.maxCodLimit) setMaxCodLimit(op.maxCodLimit);
-        if (typeof op.sameDayHandoverEnforced === 'boolean') setSameDayHandoverEnforced(op.sameDayHandoverEnforced);
-      }
-    } catch (e) {
-      console.error('Could not load settings from storage', e);
-    }
+    let active = true;
+    settingsApi.getMySetting('profile_prefs')
+      .then(p => {
+        if (!active) return;
+        setProfileTimezone(p.timezone);
+        setProfileCurrency(p.currency);
+      })
+      .catch(err => { if (active) setProfileMsg({ tone: 'error', message: errorText(err, 'Could not load profile preferences.') }); });
+    settingsApi.getMySetting('notification_channels')
+      .then(n => {
+        if (!active) return;
+        setEmailAlerts(n.emailAlerts);
+        setSmsAlerts(n.smsAlerts);
+        setInAppAlerts(n.inAppAlerts);
+        setSubShipmentCreated(n.subShipmentCreated);
+        setSubExceptions(n.subExceptions);
+        setSubKycQueue(n.subKycQueue);
+        setSubFinanceRecon(n.subFinanceRecon);
+        setSubSecurityAlerts(n.subSecurityAlerts);
+      })
+      .catch(err => { if (active) setNotifMsg({ tone: 'error', message: errorText(err, 'Could not load notification preferences.') }); });
+    settingsApi.getTenantSetting('organization')
+      .then(o => {
+        if (!active) return;
+        setOrgName(o.orgName);
+        setOrgGstin(o.orgGstin);
+        setOrgEmail(o.orgEmail);
+        setOrgPhone(o.orgPhone);
+        setOrgHub(o.orgHub);
+        setOrgAddress(o.orgAddress);
+      })
+      .catch(err => { if (active) setOrgMsg({ tone: 'error', message: errorText(err, 'Could not load organization details.') }); });
+    settingsApi.getTenantSetting('ops_defaults')
+      .then(o => {
+        if (!active) return;
+        setCutoffTime(o.cutoffTime);
+        setVolumetricDivisor(String(o.volumetricDivisor));
+        setDispatchStrategy(o.dispatchStrategy);
+        setMinDriverPayout(String(o.minDriverPayout));
+        setAutoAllocationEnabled(o.autoAllocationEnabled);
+        setPodOtpMandatory(o.podOtpMandatory);
+        setPodSignatureMandatory(o.podSignatureMandatory);
+        setPodGeofenceEnforced(o.podGeofenceEnforced);
+        setMaxCodLimit(String(o.maxCodLimit));
+        setSameDayHandoverEnforced(o.sameDayHandoverEnforced);
+      })
+      .catch(err => { if (active) setOpsMsg({ tone: 'error', message: errorText(err, 'Could not load operations defaults.') }); });
+    settingsApi.getTenantSetting('ip_allowlist')
+      .then(i => { if (active) setWhitelistedIps(i.ips); })
+      .catch(err => { if (active) setIpMsg({ tone: 'error', message: errorText(err, 'Could not load the IP allow-list.') }); });
+    return () => { active = false; };
   }, []);
-
-  // Derive the current browser session from navigator data (no fabricated records).
-  useEffect(() => {
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const isMobile = /Mobile|Android|iPhone|iPad/i.test(ua);
-    const isIOS = /iPhone|iPad/i.test(ua);
-
-    // Browser detection
-    let browser = 'Unknown Browser';
-    if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
-    else if (/OPR\//i.test(ua)) browser = 'Opera';
-    else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
-    else if (/Firefox\//i.test(ua)) browser = 'Firefox';
-    else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
-    else if (/Chromium/i.test(ua)) browser = 'Chromium';
-
-    // OS detection
-    let os = 'Unknown OS';
-    if (/Windows NT 10/i.test(ua)) os = 'Windows 10/11';
-    else if (/Windows NT/i.test(ua)) os = 'Windows';
-    else if (/Mac OS X/i.test(ua) && !isIOS) os = 'macOS';
-    else if (/iPhone/i.test(ua)) os = 'iOS (iPhone)';
-    else if (/iPad/i.test(ua)) os = 'iOS (iPad)';
-    else if (/Android/i.test(ua)) os = 'Android';
-    else if (/Linux/i.test(ua)) os = 'Linux';
-
-    const deviceLabel = isMobile
-      ? isIOS ? 'iPhone / iPad' : 'Mobile / Tablet'
-      : 'Desktop / Laptop';
-
-    setSessions([
-      {
-        id: 'sess-current',
-        device: deviceLabel,
-        browser,
-        os,
-        ip: '— not recorded —',
-        location: '— not recorded —',
-        lastActive: 'Active now',
-        isCurrent: true,
-      },
-    ]);
-  }, []);
-
-  // Backup codes list
-  const backupCodes = [
-    '8F4A - 92BC',
-    '3K7M - 41ZP',
-    '9X2Q - 88LT',
-    '5V1D - 63HR',
-    '7J9P - 22NK',
-    '1C4W - 57YX',
-    '6M8E - 30QJ',
-    '2T5S - 84BG',
-  ];
 
   // Password criteria check
   const passwordCriteria = useMemo(() => {
@@ -383,28 +406,70 @@ export default function SettingsSection() {
   };
 
   // Handle Security Policies Save
-  const handleSaveSecurityPrefs = () => {
+  const loadSecurityData = useCallback(async () => {
+    try {
+      const [sess, events, prefs] = await Promise.all([
+        authApi.listSessions(),
+        authApi.getSecurityEvents(),
+        authApi.getSecurityPreferences(),
+      ]);
+      setSessions(sess.sessions.map(mapSession));
+      setSecurityLogs(events.events.map(mapSecurityEvent));
+      setSessionTimeout(String(prefs.session_timeout_minutes));
+      setSuspiciousAlerts(prefs.suspicious_login_alerts);
+      setSingleDevice(prefs.single_device_enforcement);
+      setStrictIpCheck(prefs.strict_ip_check);
+    } catch (err: unknown) {
+      setSecurityPrefsMsg({ tone: 'error', message: err instanceof Error ? err.message : 'Could not load security settings.' });
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSecurityData();
+  }, [loadSecurityData]);
+
+  const handleSaveSecurityPrefs = async () => {
     setSecurityPrefsBusy(true);
     setSecurityPrefsMsg(null);
-    setTimeout(() => {
-      localStorage.setItem('uniex_admin_security_prefs', JSON.stringify({
-        twoFactorEnabled, sessionTimeout, suspiciousAlerts, strictIpCheck
-      }));
+    try {
+      const saved = await authApi.saveSecurityPreferences({
+        session_timeout_minutes: Number(sessionTimeout),
+        suspicious_login_alerts: suspiciousAlerts,
+        single_device_enforcement: singleDevice,
+        strict_ip_check: strictIpCheck,
+      });
+      setSessionTimeout(String(saved.session_timeout_minutes));
+      setSecurityPrefsMsg({ tone: 'ok', message: 'Security settings saved and applied to every active session.' });
+      await loadSecurityData();
+    } catch (err: unknown) {
+      setSecurityPrefsMsg({ tone: 'error', message: err instanceof Error ? err.message : 'Could not save security settings.' });
+    } finally {
       setSecurityPrefsBusy(false);
-      setSecurityPrefsMsg({ tone: 'ok', message: 'Security access policies and session timers successfully saved.' });
-    }, 400);
+    }
   };
 
-  // Revoke session
-  const handleRevokeSession = (sessionId: string) => {
-    setSessions(prev => prev.filter(s => s.id !== sessionId));
+  const handleRevokeSession = async (sessionId: string) => {
+    setSecurityPrefsMsg(null);
+    try {
+      await authApi.revokeSession(sessionId);
+      setSecurityPrefsMsg({ tone: 'ok', message: 'That device has been signed out.' });
+      await loadSecurityData();
+    } catch (err: unknown) {
+      setSecurityPrefsMsg({ tone: 'error', message: err instanceof Error ? err.message : 'Could not sign out that device.' });
+    }
   };
 
-  const handleRevokeAllOtherSessions = () => {
-    setSessions(prev => prev.filter(s => s.isCurrent));
+  const handleRevokeAllOtherSessions = async () => {
+    setSecurityPrefsMsg(null);
+    try {
+      const res = await authApi.revokeOtherSessions();
+      setSecurityPrefsMsg({ tone: 'ok', message: `${res.ended} other device(s) signed out.` });
+      await loadSecurityData();
+    } catch (err: unknown) {
+      setSecurityPrefsMsg({ tone: 'error', message: err instanceof Error ? err.message : 'Could not sign out other devices.' });
+    }
   };
 
-  // Start 2FA Setup
   const handleStart2FASetup = async () => {
     setMfaActionError('');
     setTwoFactorCodeInput('');
@@ -477,7 +542,7 @@ export default function SettingsSection() {
 
   // Copy backup codes
   const copyBackupCodes = () => {
-    const list = activeBackupCodes.length > 0 ? activeBackupCodes : backupCodes;
+    const list = activeBackupCodes;
     navigator.clipboard.writeText(list.join('\n'));
     setBackupCodesCopied(true);
     setTimeout(() => setBackupCodesCopied(false), 2000);
@@ -485,7 +550,7 @@ export default function SettingsSection() {
 
   // Download backup codes
   const downloadBackupCodes = () => {
-    const list = activeBackupCodes.length > 0 ? activeBackupCodes : backupCodes;
+    const list = activeBackupCodes;
     const text = `UNIEX ADMIN EMERGENCY RECOVERY CODES\nGenerated: ${new Date().toISOString()}\nAccount: ${user?.email || 'admin@uniex.in'}\nStore in a secure password vault.\n\n` + list.join('\n');
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
@@ -507,10 +572,7 @@ export default function SettingsSection() {
         phone: profilePhone.trim() || undefined,
       });
       await refreshUser();
-      localStorage.setItem('uniex_admin_profile_prefs', JSON.stringify({
-        timezone: profileTimezone,
-        currency: profileCurrency,
-      }));
+      await settingsApi.putMySetting('profile_prefs', { timezone: profileTimezone, currency: profileCurrency });
       setProfileMsg({ tone: 'ok', message: 'Admin profile information updated successfully.' });
     } catch (err: unknown) {
       setProfileMsg({
@@ -523,17 +585,20 @@ export default function SettingsSection() {
   };
 
   // Handle Organization Details Save
-  const handleOrgSave = (e: React.FormEvent) => {
+  const handleOrgSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setOrgBusy(true);
     setOrgMsg(null);
-    setTimeout(() => {
-      localStorage.setItem('uniex_admin_org_details', JSON.stringify({
-        orgName, orgGstin, orgEmail, orgPhone, orgHub, orgAddress
-      }));
-      setOrgBusy(false);
+    try {
+      await settingsApi.putTenantSetting('organization', {
+        orgName, orgGstin, orgEmail, orgPhone, orgHub, orgAddress,
+      });
       setOrgMsg({ tone: 'ok', message: 'Organization entity records and contact details saved.' });
-    }, 400);
+    } catch (err: unknown) {
+      setOrgMsg({ tone: 'error', message: errorText(err, 'Could not save organization details.') });
+    } finally {
+      setOrgBusy(false);
+    }
   };
 
   // Handle Notifications Save
@@ -544,10 +609,10 @@ export default function SettingsSection() {
     try {
       await usersApi.updateMe({ tracking_alerts: trackingAlerts });
       await refreshUser();
-      localStorage.setItem('uniex_admin_notif_channels', JSON.stringify({
+      await settingsApi.putMySetting('notification_channels', {
         emailAlerts, smsAlerts, inAppAlerts,
-        subShipmentCreated, subExceptions, subKycQueue, subFinanceRecon, subSecurityAlerts
-      }));
+        subShipmentCreated, subExceptions, subKycQueue, subFinanceRecon, subSecurityAlerts,
+      });
       setNotifMsg({ tone: 'ok', message: 'Notification matrix preferences updated and applied across all gateways.' });
     } catch (err: unknown) {
       setNotifMsg({
@@ -707,47 +772,71 @@ export default function SettingsSection() {
   };
 
   // Handle Operations Defaults Save
-  const handleOpsSave = (e: React.FormEvent) => {
+  const handleOpsSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setOpsBusy(true);
     setOpsMsg(null);
-    setTimeout(() => {
-      localStorage.setItem('uniex_admin_ops_defaults', JSON.stringify({
-        cutoffTime, volumetricDivisor, dispatchStrategy,
-        minDriverPayout, autoAllocationEnabled,
-        podOtpMandatory, podSignatureMandatory, podGeofenceEnforced,
-        maxCodLimit, sameDayHandoverEnforced
-      }));
-      setOpsBusy(false);
-      setOpsMsg({ tone: 'ok', message: 'Logistics dispatch rules and delivery security criteria saved.' });
-    }, 400);
-  };
-
-  // Simulate Webhook Ping
-  const handleTestWebhookPing = () => {
-    if (!webhookUrl.trim()) return;
-    setPingBusy(true);
-    setPingResult(null);
-    setTimeout(() => {
-      setPingBusy(false);
-      setPingResult({
-        status: 200,
-        latency: Math.floor(Math.random() * 80) + 95,
-        time: new Date().toLocaleTimeString(),
+    try {
+      await settingsApi.putTenantSetting('ops_defaults', {
+        cutoffTime,
+        volumetricDivisor: Number(volumetricDivisor),
+        dispatchStrategy: dispatchStrategy as OpsDefaultsSettings['dispatchStrategy'],
+        minDriverPayout: Number(minDriverPayout),
+        autoAllocationEnabled,
+        podOtpMandatory,
+        podSignatureMandatory,
+        podGeofenceEnforced,
+        maxCodLimit: Number(maxCodLimit),
+        sameDayHandoverEnforced,
       });
-    }, 700);
+      setOpsMsg({ tone: 'ok', message: 'Logistics dispatch rules and delivery security criteria saved.' });
+    } catch (err: unknown) {
+      setOpsMsg({ tone: 'error', message: errorText(err, 'Could not save operations defaults.') });
+    } finally {
+      setOpsBusy(false);
+    }
   };
 
-  // Whitelisted IPs
-  const handleAddIp = () => {
-    if (!newIpInput.trim()) return;
-    if (whitelistedIps.includes(newIpInput.trim())) return;
-    setWhitelistedIps([...whitelistedIps, newIpInput.trim()]);
-    setNewIpInput('');
+  // IP allow-list: every change is saved immediately; the list reverts if the server refuses it.
+  const persistIps = async (next: string[]): Promise<boolean> => {
+    const previous = whitelistedIps;
+    setWhitelistedIps(next);
+    setIpMsg(null);
+    setIpBusy(true);
+    try {
+      const saved = await settingsApi.putTenantSetting('ip_allowlist', { ips: next });
+      setWhitelistedIps(saved.ips);
+      return true;
+    } catch (err: unknown) {
+      setWhitelistedIps(previous);
+      setIpMsg({ tone: 'error', message: errorText(err, 'Could not update the IP allow-list.') });
+      return false;
+    } finally {
+      setIpBusy(false);
+    }
   };
 
-  const handleRemoveIp = (ip: string) => {
-    setWhitelistedIps(whitelistedIps.filter(x => x !== ip));
+  const handleAddIp = async () => {
+    const value = newIpInput.trim();
+    if (!value) return;
+    if (!isIpOrCidr(value)) {
+      setIpMsg({ tone: 'error', message: 'Enter an IPv4 or IPv6 address, or a CIDR range such as 203.0.113.0/24.' });
+      return;
+    }
+    if (whitelistedIps.includes(value)) {
+      setIpMsg({ tone: 'info', message: 'That address is already on the list.' });
+      return;
+    }
+    if (await persistIps([...whitelistedIps, value])) {
+      setNewIpInput('');
+      setIpMsg({ tone: 'ok', message: `${value} added to the allow-list.` });
+    }
+  };
+
+  const handleRemoveIp = async (ip: string) => {
+    if (await persistIps(whitelistedIps.filter(x => x !== ip))) {
+      setIpMsg({ tone: 'ok', message: `${ip} removed from the allow-list.` });
+    }
   };
 
   // Filtered security logs
@@ -1188,10 +1277,12 @@ export default function SettingsSection() {
                       onChange={(e) => setSessionTimeout(e.target.value)}
                       className="px-3 py-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-lg text-xs font-semibold outline-none"
                     >
-                      <option value="15m">15 Minutes</option>
-                      <option value="30m">30 Minutes (Recommended)</option>
-                      <option value="60m">1 Hour</option>
-                      <option value="never">Never (Not Recommended)</option>
+                      <option value="15">15 Minutes</option>
+                      <option value="30">30 Minutes (Recommended)</option>
+                      <option value="60">1 Hour</option>
+                      <option value="120">2 Hours</option>
+                      <option value="480">8 Hours</option>
+                      <option value="1440">24 Hours</option>
                     </select>
                   </div>
 
@@ -1215,6 +1306,22 @@ export default function SettingsSection() {
                     <div>
                       <div className="text-xs font-bold text-[var(--text-primary)]">Single Active Device Enforcement</div>
                       <div className="text-xs text-[var(--text-muted)] mt-0.5">Terminate all previous sessions automatically whenever a new login succeeds.</div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        className="sr-only peer"
+                        checked={singleDevice}
+                        onChange={(e) => setSingleDevice(e.target.checked)}
+                      />
+                      <div className="w-10 h-5 bg-[var(--border-strong)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white dark:border-white/10 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--bg-card)] after:border-[var(--border-strong)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary)]"></div>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3">
+                    <div>
+                      <div className="text-xs font-bold text-[var(--text-primary)]">Bind Sessions To Network Address</div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">End a session when its requests come from a different address. Off by default, because mobile networks change address.</div>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                       <input
@@ -1310,6 +1417,56 @@ export default function SettingsSection() {
                     </div>
                   ))}
                 </div>
+              </div>
+
+              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-4">
+                <div className="border-b border-[var(--border-soft)] pb-4">
+                  <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                    <Key size={16} className="text-[var(--brand-primary)]" />
+                    IP Allow-List
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    When the list is not empty, staff and admin sign-ins are refused from any other address. Your current address must stay on the list.
+                  </p>
+                </div>
+                <Banner feedback={ipMsg} onDismiss={() => setIpMsg(null)} />
+                <div className="flex gap-2">
+                  <input
+                    value={newIpInput}
+                    onChange={(e) => setNewIpInput(e.target.value)}
+                    placeholder="e.g. 203.0.113.10 or 203.0.113.0/24"
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddIp}
+                    disabled={ipBusy || !newIpInput.trim()}
+                    className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus size={14} />
+                    <span>Add</span>
+                  </button>
+                </div>
+                {whitelistedIps.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">No address restriction is in place.</p>
+                ) : (
+                  <ul className="divide-y divide-[var(--border-soft)]">
+                    {whitelistedIps.map((ip) => (
+                      <li key={ip} className="flex items-center justify-between py-2">
+                        <span className="font-mono text-xs text-[var(--text-primary)]">{ip}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveIp(ip)}
+                          disabled={ipBusy}
+                          aria-label={`Remove ${ip}`}
+                          className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1.5 rounded-lg disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {/* Security Audit Log */}
@@ -2481,7 +2638,7 @@ export default function SettingsSection() {
             </div>
 
             <div className="grid grid-cols-2 gap-2 bg-[var(--bg-surface)] p-4 rounded-xl border border-[var(--border-soft)] font-mono text-xs font-bold text-[var(--text-primary)] text-center">
-              {(activeBackupCodes.length > 0 ? activeBackupCodes : backupCodes).map((code, idx) => (
+              {activeBackupCodes.map((code, idx) => (
                 <div key={idx} className="bg-[var(--bg-card)] p-2 rounded border border-[var(--border-soft)] shadow-2xs">
                   {code}
                 </div>

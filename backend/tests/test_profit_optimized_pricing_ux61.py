@@ -156,23 +156,25 @@ def test_scenario_1_profit_optimal_package_highlight(db: Session):
     assert opt_b.gross_margin_amount > opt_a.gross_margin_amount
     assert opt_b.gross_margin_percentage >= 34.0
 
-    # Verification of Scenario 1 Acceptance Criteria:
-    # 1. Carrier B's tier is promoted as "Recommended / Best Value"
-    rec_option = next((o for o in cust_res.options if o.is_recommended), None)
-    assert rec_option is not None
-    assert rec_option.service_tier == "EXPRESS"
-    assert "Recommended" in (rec_option.badge or "") or "Best Value" in (rec_option.badge or "")
-    assert cust_res.recommended_tier == "EXPRESS"
+    # Customers see options cheapest first. The cheapest is "Best Value" and the default selection.
+    totals = [o.total for o in cust_res.options]
+    assert totals == sorted(totals)
+    cheapest = cust_res.options[0]
+    assert cheapest.is_recommended is True
+    assert "Best Value" in cheapest.badges
+    assert cust_res.recommended_tier == cheapest.service_tier
 
-    # 2. Backend default selection points to the profit-optimal tier
-    # options[0] is the profit optimal tier
-    assert cust_res.options[0].is_recommended is True
-    assert cust_res.options[0].service_tier == "EXPRESS"
+    # The margin-optimal tier is staff-only and never shown to customers as a recommendation.
+    assert all(o.internal_recommended is False for o in cust_res.options)
+    assert cust_res.internal_recommended_tier is None
+    assert all("Recommended" not in (o.badge or "") for o in cust_res.options)
+    staff_express = next(o for o in staff_res.service_tiers if o.service_tier == "EXPRESS")
+    assert staff_express.internal_recommended is True
+    assert staff_res.internal_recommended_tier == "EXPRESS"
 
-    # select_courier_option fallback with no courier specified returns profit-optimal tier
     selected, matched = select_courier_option(cust_res.options)
     assert selected is not None
-    assert selected.service_tier == "EXPRESS"
+    assert selected.service_tier == cheapest.service_tier
     assert selected.is_recommended is True
 
 
@@ -411,11 +413,14 @@ def test_api_public_calculate_returns_recommended_tier(client, db: Session):
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert len(data["options"]) >= 2
-    # Verify profit-optimal option is recommended and ranked first
+    # Options are cheapest first; the cheapest is the default and carries "Best Value".
+    totals = [o["total"] for o in data["options"]]
+    assert totals == sorted(totals)
     assert data["options"][0]["is_recommended"] is True
-    assert data["options"][0]["service_tier"] == "EXPRESS"
-    assert "Recommended" in data["options"][0]["badge"] or "Best Value" in data["options"][0]["badge"]
-    assert data["recommended_tier"] == "EXPRESS"
+    assert "Best Value" in data["options"][0]["badges"]
+    assert data["recommended_tier"] == data["options"][0]["service_tier"]
+    assert data.get("internal_recommended_tier") is None
+    assert all(not o.get("internal_recommended") for o in data["options"])
 
 
 def test_api_audit_slabs_endpoint(client, make_user, db: Session):

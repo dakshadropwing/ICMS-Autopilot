@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useContext, useState, useEffect, useMemo } from 'react';
+import { AppThemeContext } from '@/contexts/AppThemeContext';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import Link from 'next/link';
 import {
   adminApi,
@@ -38,9 +40,65 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled:       'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20',
 };
 
+const READABLE_DARK = '#0F172A';
+const READABLE_LIGHT = '#FFFFFF';
+
+function parseRgb(value: string): [number, number, number] | null {
+  const v = value.trim();
+  const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const h = hex[1].length === 3 ? hex[1].split('').map(c => c + c).join('') : hex[1];
+    return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+  }
+  const rgb = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  return null;
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const lin = (c: number): number => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+const DARK_TEXT_LUMINANCE = relativeLuminance([15, 23, 42]);
+const LIGHT_TEXT_LUMINANCE = relativeLuminance([255, 255, 255]);
+
+function contrastRatio(a: number, b: number): number {
+  const hi = Math.max(a, b);
+  const lo = Math.min(a, b);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Returns whichever of dark or white text has the higher WCAG contrast on the given background. */
+export function readableTextOn(background: string): string {
+  const rgb = parseRgb(background);
+  if (!rgb) return READABLE_LIGHT;
+  const bg = relativeLuminance(rgb);
+  return contrastRatio(bg, DARK_TEXT_LUMINANCE) > contrastRatio(bg, LIGHT_TEXT_LUMINANCE) ? READABLE_DARK : READABLE_LIGHT;
+}
+
+function useActionTextColours(deps: unknown[]): { primary: string; hover: string } {
+  const [colours, setColours] = useState({ primary: READABLE_LIGHT, hover: READABLE_LIGHT });
+  useEffect(() => {
+    const css = getComputedStyle(document.documentElement);
+    setColours({
+      primary: readableTextOn(css.getPropertyValue('--brand-primary')),
+      hover: readableTextOn(css.getPropertyValue('--brand-hover')),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return colours;
+}
+
 type SortKey = 'booking_number' | 'sender_name' | 'total_price' | 'status' | 'invoice_status';
 
 export default function InvoicesSection() {
+  const theme = useContext(AppThemeContext);
+  const { config } = useTenantConfig();
+  const actionText = useActionTextColours([theme, config]);
   const [shipments, setShipments] = useState<ShipmentAdminOut[]>([]);
   const [invoicesMap, setInvoicesMap] = useState<Record<number, AdminInvoice>>({});
   const [loading, setLoading] = useState(true);
@@ -478,14 +536,17 @@ export default function InvoicesSection() {
                           {/* In-Place Performa Editor Link */}
                           <Link
                             href={`/invoices/${s.id}`}
-                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] ${
                               isConfirmed
-                                ? 'bg-[var(--bg-card)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-soft)]'
-                                : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white border-[var(--brand-primary)] shadow-sm'
+                                ? 'bg-[var(--bg-card)] hover:bg-[var(--bg-surface-hover)] border-[var(--border-soft)]'
+                                : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] border-[var(--brand-primary)] shadow-sm'
                             }`}
+                            style={{ color: isConfirmed ? 'var(--text-secondary)' : actionText.primary }}
+                            onMouseEnter={e => { if (!isConfirmed) e.currentTarget.style.color = actionText.hover; }}
+                            onMouseLeave={e => { e.currentTarget.style.color = isConfirmed ? 'var(--text-secondary)' : actionText.primary; }}
                             title={isConfirmed ? 'View / Reopen Performa Invoice' : 'Edit & Confirm Performa Invoice'}
                           >
-                            <Edit3 size={13} className={isConfirmed ? 'text-[var(--text-muted)]' : 'text-white'} />
+                            <Edit3 size={13} />
                             <span>{isConfirmed ? 'Edit' : 'Review & Confirm'}</span>
                           </Link>
 

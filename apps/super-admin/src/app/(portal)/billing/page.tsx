@@ -7,7 +7,18 @@ import {
   CreditCard, RefreshCw, TrendingUp, AlertCircle, CheckCircle2,
   Loader2, FileText, Plus, X, Download, Send, Printer
 } from 'lucide-react';
-import { PageHeader, ErrorState, SkeletonTable } from '@/components/ui';
+import { PageHeader, ErrorState, SkeletonTable, InlineErrorPanel } from '@/components/ui';
+
+const MISSING_FIELD_LABEL: Record<string, string> = {
+  'seller.legal_name': 'Seller legal name (Billing Seller Profile)',
+  'seller.gstin': 'Seller GSTIN (Billing Seller Profile)',
+  'seller.address': 'Seller address (Billing Seller Profile)',
+  'seller.state': 'Seller state (Billing Seller Profile)',
+  'seller.default_gst_rate': 'GST rate (Billing Seller Profile)',
+  'buyer.legal_name': 'Tenant legal name',
+  'buyer.address': 'Tenant address',
+  'buyer.state': 'Tenant state',
+};
 
 function statusBadge(status: string) {
   const map: Record<string, string> = {
@@ -31,16 +42,16 @@ export default function BillingPage() {
   const [showInvoiceDrawer, setShowInvoiceDrawer] = useState(false);
   const [selectedTenantForInvoice, setSelectedTenantForInvoice] = useState<BillingSubscriptionRow | null>(null);
   const [invoiceForm, setInvoiceForm] = useState({
-    invoiceNumber: `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-    invoiceDate: new Date().toISOString().split('T')[0],
     dueDate: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
-    basePlanFee: 15000,
-    seatOverageFee: 2500,
-    apiVolumeFee: 1800,
+    basePlanFee: 0,
+    seatOverageFee: 0,
+    apiVolumeFee: 0,
     notes: 'Payment due within 14 days of invoice issuance. Transfer to UniEx Logistics Escrow.',
   });
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
   const [invoiceSuccess, setInvoiceSuccess] = useState('');
+  const [invoiceError, setInvoiceError] = useState<{ message: string; missing: string[] } | null>(null);
+  const [issuedInvoice, setIssuedInvoice] = useState<{ id: number; invoice_number: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -77,19 +88,41 @@ export default function BillingPage() {
     setShowInvoiceDrawer(true);
   };
 
-  const handleGenerateInvoice = (e: React.FormEvent) => {
+  const handleGenerateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedTenantForInvoice) return;
     setGeneratingInvoice(true);
-    setTimeout(() => {
+    setInvoiceError(null);
+    setIssuedInvoice(null);
+    const plan = selectedTenantForInvoice.plan_name || 'Standard';
+    const lineItems = [
+      { description: `Base subscription (${plan} tier)`, quantity: '1', unit_price: String(invoiceForm.basePlanFee || 0) },
+      ...(Number(invoiceForm.seatOverageFee) > 0
+        ? [{ description: 'Seat overage', quantity: '1', unit_price: String(invoiceForm.seatOverageFee) }]
+        : []),
+      ...(Number(invoiceForm.apiVolumeFee) > 0
+        ? [{ description: 'API volume charges', quantity: '1', unit_price: String(invoiceForm.apiVolumeFee) }]
+        : []),
+    ];
+    try {
+      const inv = await superadminApi.issueInvoice({
+        tenant_id: selectedTenantForInvoice.tenant_id,
+        line_items: lineItems,
+        due_date: invoiceForm.dueDate || undefined,
+        notes: invoiceForm.notes || undefined,
+      });
+      setIssuedInvoice({ id: inv.id, invoice_number: inv.invoice_number });
+      setInvoiceSuccess(`Invoice ${inv.invoice_number} issued to ${selectedTenantForInvoice.company_name}`);
+      setTimeout(() => setInvoiceSuccess(''), 8000);
+    } catch (err) {
+      const failure = err as Error & { missing?: string[] };
+      setInvoiceError({ message: failure.message || 'Could not issue the invoice.', missing: failure.missing ?? [] });
+    } finally {
       setGeneratingInvoice(false);
-      setInvoiceSuccess(`Invoice ${invoiceForm.invoiceNumber} generated & sent to ${selectedTenantForInvoice?.company_name || 'tenant'}`);
-      setTimeout(() => setInvoiceSuccess(''), 6000);
-    }, 600);
+    }
   };
 
   const subtotal = Number(invoiceForm.basePlanFee) + Number(invoiceForm.seatOverageFee) + Number(invoiceForm.apiVolumeFee);
-  const gstAmount = subtotal * 0.18;
-  const grandTotal = subtotal + gstAmount;
 
   return (
     <div className="space-y-5">
@@ -264,33 +297,9 @@ export default function BillingPage() {
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
-                    Invoice #
-                  </label>
-                  <input
-                    type="text"
-                    value={invoiceForm.invoiceNumber}
-                    onChange={e => setInvoiceForm({ ...invoiceForm, invoiceNumber: e.target.value })}
-                    className="input"
-                    style={{ fontFamily: 'monospace' }}
-                    required
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
-                    Invoice Date
-                  </label>
-                  <input
-                    type="date"
-                    value={invoiceForm.invoiceDate}
-                    onChange={e => setInvoiceForm({ ...invoiceForm, invoiceDate: e.target.value })}
-                    className="input"
-                    required
-                  />
-                </div>
-              </div>
+              <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>
+                The invoice number and issue date are assigned by the server when the invoice is issued.
+              </p>
 
               {/* Line Items Breakdown */}
               <div className="panel p-4 space-y-3" style={{ background: 'var(--surface-subtle)' }}>
@@ -340,22 +349,14 @@ export default function BillingPage() {
                 </div>
 
                 {/* Totals computation */}
-                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, spaceY: 4 }}>
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--text-3)' }}>
                     <span>Subtotal:</span>
                     <span style={{ fontWeight: 600 }}>₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--text-3)' }}>
-                    <span>Integrated GST (18%):</span>
-                    <span style={{ fontWeight: 600 }}>₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700, color: 'var(--text-1)', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 6 }}>
-                    <span>Grand Total:</span>
-                    <span style={{ color: 'var(--accent)' }}>₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                  </div>
+                  <p style={{ fontSize: 12, color: 'var(--text-3)', margin: '4px 0' }}>GST is calculated when the invoice is issued, at the rate in Billing Seller Profile.</p>
                 </div>
               </div>
-
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
                   Notes & Remittance Instructions
@@ -368,6 +369,33 @@ export default function BillingPage() {
                   style={{ resize: 'vertical', fontSize: 13 }}
                 />
               </div>
+
+              {invoiceError && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <InlineErrorPanel message={invoiceError.message} onDismiss={() => setInvoiceError(null)} />
+                  {invoiceError.missing.length > 0 && (
+                    <ul style={{ fontSize: 12, color: 'var(--error-text)', margin: 0, paddingLeft: 18 }}>
+                      {invoiceError.missing.map(field => (
+                        <li key={field}>{MISSING_FIELD_LABEL[field] ?? field}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {issuedInvoice && (
+                <button
+                  type="button"
+                  className="btn btn-secondary justify-center"
+                  onClick={() =>
+                    superadminApi
+                      .downloadInvoicePdf(issuedInvoice.id, issuedInvoice.invoice_number)
+                      .catch(err => setInvoiceError({ message: err.message, missing: [] }))
+                  }
+                >
+                  <Download size={13} /> Download PDF ({issuedInvoice.invoice_number})
+                </button>
+              )}
 
               <div style={{ display: 'flex', gap: 10, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                 <button

@@ -9,7 +9,9 @@ const nextConfig: NextConfig = {
   // standalone output correctly bundles @uniex/* packages.
   outputFileTracingRoot: path.join(__dirname, "../../"),
   images: {
-    unoptimized: true, // Needed for static export if you use next/image
+    // Local /images assets are optimised by the Next.js image optimiser (sharp).
+    // Remote URLs must be allow-listed in remotePatterns, or passed with
+    // unoptimized on the individual <Image> (see blog cover images).
     remotePatterns: [
       {
         protocol: "https",

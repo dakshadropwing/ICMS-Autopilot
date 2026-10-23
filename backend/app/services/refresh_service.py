@@ -21,7 +21,7 @@ def _hash(token: str) -> str:
 
 
 def issue(db: Session, user, user_agent: str = None,
-          ip_address: str = None) -> str:
+          ip_address: str = None, session_id: str = None) -> str:
     user_id = user.id if hasattr(user, "id") else int(user)
     token = secrets.token_urlsafe(48)
     db.add(RefreshToken(
@@ -31,6 +31,7 @@ def issue(db: Session, user, user_agent: str = None,
                     + datetime.timedelta(days=settings.REFRESH_TOKEN_DAYS)),
         user_agent=(user_agent or "")[:255] or None,
         ip_address=ip_address,
+        session_id=session_id,
     ))
     db.commit()
     return token
@@ -67,6 +68,14 @@ def rotate(db: Session, token: str, user_agent: str = None,
     if not user or not user.is_active:
         raise HTTPException(status_code=403, detail="Account is inactive.")
 
+    session = None
+    if record.session_id:
+        from app.models.user_session import UserSession
+        session = db.get(UserSession, record.session_id)
+        if session is None or session.revoked_at is not None:
+            raise HTTPException(status_code=401, detail="Session has ended. Please sign in again.")
+        session.last_seen_at = datetime.datetime.utcnow()
+
     new_token = secrets.token_urlsafe(48)
     new_hash = _hash(new_token)
 
@@ -80,9 +89,10 @@ def rotate(db: Session, token: str, user_agent: str = None,
                     + datetime.timedelta(days=settings.REFRESH_TOKEN_DAYS)),
         user_agent=(user_agent or "")[:255] or None,
         ip_address=ip_address,
+        session_id=record.session_id,
     ))
     db.commit()
-    return user, new_token
+    return user, new_token, (session.id if session else None)
 
 
 def revoke(db: Session, token: str) -> bool:

@@ -13,6 +13,35 @@ import type {
   GoogleVerifyPayload,
 } from './types';
 
+export interface AuthSessionItem {
+  id: string;
+  is_current: boolean;
+  browser: string | null;
+  operating_system: string | null;
+  device_type: string | null;
+  ip_address: string | null;
+  created_at: string;
+  last_seen_at: string;
+}
+
+export interface AuthSecurityEvent {
+  id: number;
+  event_type: string;
+  outcome: 'success' | 'failed' | 'warning';
+  ip_address: string | null;
+  browser_detail: string | null;
+  created_at: string;
+}
+
+export interface SecurityPreferences {
+  session_timeout_minutes: number;
+  session_timeout_is_default: boolean;
+  suspicious_login_alerts: boolean;
+  single_device_enforcement: boolean;
+  strict_ip_check: boolean;
+  allowed_timeouts: number[];
+}
+
 export const authApi = {
   register: (data: RegisterPayload) =>
     request<TokenResponse>('/api/auth/register', {
@@ -74,6 +103,28 @@ export const authApi = {
 
   mfaBackupCodesStatus: () =>
     request<{ remaining: number }>('/api/auth/mfa/backup-codes/status'),
+
+  listSessions: () =>
+    request<{ sessions: AuthSessionItem[] }>('/api/auth/sessions'),
+
+  revokeSession: (sessionId: string) =>
+    request<void>(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
+
+  revokeOtherSessions: () =>
+    request<{ ended: number }>('/api/auth/sessions/revoke-others', { method: 'POST' }),
+
+  getSecurityEvents: () =>
+    request<{ events: AuthSecurityEvent[] }>('/api/auth/security/events?limit=50'),
+
+  getSecurityPreferences: () =>
+    request<SecurityPreferences>('/api/auth/security/preferences'),
+
+  saveSecurityPreferences: (body: Partial<Pick<SecurityPreferences,
+    'session_timeout_minutes' | 'suspicious_login_alerts' | 'single_device_enforcement' | 'strict_ip_check'>>) =>
+    request<SecurityPreferences>('/api/auth/security/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
 
   mfaRegenerateBackupCodes: (totp_code: string) =>
     request<{ backup_codes: string[] }>('/api/auth/mfa/backup-codes/regenerate', {

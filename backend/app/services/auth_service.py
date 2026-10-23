@@ -25,7 +25,7 @@ from app.core.security import (
     PasswordStrengthError,
 )
 from app.models.user import User
-from app.services import refresh_service
+from app.services import refresh_service, session_service
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
 
 logger = logging.getLogger("icms.auth")
@@ -251,10 +251,11 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
     if not settings.is_production or getattr(settings, "ALLOW_DEV_OTP", False):
         user.is_verified = True
         db.commit()
-        token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
+        sid = session_service.open_session(db, user)
+        token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id, "sid": sid})
         return TokenResponse(
             access_token=token,
-            refresh_token=refresh_service.issue(db, user),
+            refresh_token=refresh_service.issue(db, user, session_id=sid),
             user_id=user.id,
             email=user.email,
             full_name=user.full_name,
@@ -332,6 +333,9 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             "LOGIN_FAIL email=%s ip=%s",
             email, client_ip,
         )
+        session_service.log_event(db, user_id=getattr(user, "id", None), tenant_id=None, email=email,
+                                  event_type="login_failed", outcome="failed", detail="Wrong password")
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -438,10 +442,11 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             dev_otp=dev_code,
         )
 
-    token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
+    sid = session_service.open_session(db, user)
+    token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id, "sid": sid})
     return TokenResponse(
         access_token=token,
-        refresh_token=refresh_service.issue(db, user),
+        refresh_token=refresh_service.issue(db, user, session_id=sid),
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,

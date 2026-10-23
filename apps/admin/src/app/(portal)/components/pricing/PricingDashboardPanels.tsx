@@ -1421,7 +1421,7 @@ Generated via UNiEx Pricing Intelligence`;
                         <div className="flex items-center justify-center gap-2">
                           {isBestValue && (
                             <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 border border-emerald-300">
-                              ★ Best
+                              ★ Best Value
                             </span>
                           )}
 

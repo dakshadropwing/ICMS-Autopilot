@@ -31,6 +31,7 @@ class RefreshToken(Base):
     replaced_by_hash = Column(String, nullable=True)
 
     user_agent = Column(String, nullable=True)
+    session_id = Column(String(36), nullable=True, index=True)
     ip_address = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
