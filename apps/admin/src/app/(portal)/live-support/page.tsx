@@ -180,7 +180,7 @@ export default function LiveSupportPage() {
     const text = draft.trim();
     if (!text || activeId == null) return;
     setSending(true);
-    setError(null);
+    setError('');
     setDraft('');
     // Auto-reopen resolved/closed conversations when staff replies
     const activeConv = conversations.find(c => c.id === activeId);

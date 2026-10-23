@@ -26,7 +26,7 @@
  *    - Detailed consignment breakdown modal with individual 3PL tracking AWBs.
  */
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
@@ -101,33 +101,6 @@ const STATUS_OPTIONS = [
   { value: 'in_transit', label: 'In Transit' },
 ];
 
-const SHEET_DESIGN_WIDTH = 1050;
-
-function useSheetFit(active: boolean) {
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const [scale, setScale] = useState<number>(1);
-  const [height, setHeight] = useState<number | undefined>(undefined);
-
-  useEffect(() => {
-    const frame = frameRef.current;
-    const content = contentRef.current;
-    if (!active || !frame || !content || typeof ResizeObserver === 'undefined') return;
-    const update = () => {
-      const next = Math.min(1, frame.clientWidth / SHEET_DESIGN_WIDTH);
-      setScale(next);
-      setHeight(content.offsetHeight * next);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(frame);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [active]);
-
-  return { frameRef, contentRef, scale, height };
-}
-
 export default function ManifestSection() {
   const { user } = useAuth();
 
@@ -170,7 +143,6 @@ export default function ManifestSection() {
   const [showSettings, setShowSettings] = useState(false);
   const [viewMode, setViewMode] = useState<'both' | 'table' | 'sheet'>('both');
   const sheetVisible = manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet');
-  const sheetFit = useSheetFit(sheetVisible);
 
   // Manifest Archive & History State
   const [historyList, setHistoryList] = useState<ManifestHistoryItem[]>([]);
@@ -1498,23 +1470,13 @@ export default function ManifestSection() {
       {/* OFFICIAL DISPATCH MANIFEST A4 PRINT SHEET (Print & View)       */}
       {/* ══════════════════════════════════════════════════════════════ */}
       {sheetVisible && (
+        <div id="uniex-sheet-frame" data-print-root className="w-full min-w-0 flex justify-center print:overflow-visible">
         <div
-          ref={sheetFit.frameRef}
-          id="uniex-sheet-frame"
-          data-print-root
-          className="w-full overflow-hidden print:overflow-visible"
-          style={sheetFit.height !== undefined ? { height: sheetFit.height } : undefined}
-        >
-        <div
-          ref={sheetFit.contentRef}
           id="uniex-dispatch-manifest-sheet"
-          data-fit-content
-          className="print-sheet bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
-            width: SHEET_DESIGN_WIDTH,
+            maxWidth: 1050,
             margin: '0 auto',
-            transform: `scale(${sheetFit.scale})`,
-            transformOrigin: 'top left',
           }}
         >
           {/* Header Grid */}
@@ -1546,19 +1508,31 @@ export default function ManifestSection() {
           </div>
 
           {/* Consignments Sheet Table */}
-          <table className="w-full border-collapse border border-black text-[10px] mb-4">
+          <table className="manifest-sheet-table w-full min-w-0 max-w-full table-fixed border-collapse border border-black text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0, tableLayout: 'fixed', borderCollapse: 'collapse', boxSizing: 'border-box' }}>
+            <colgroup>
+              <col style={{ width: '4%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '9%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '5%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '10%' }} />
+            </colgroup>
             <thead>
               <tr className="bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
-                <th className="border border-black p-1 text-center w-8">#</th>
-                <th className="border border-black p-1 text-left">Master AWB</th>
-                <th className="border border-black p-1 text-left">Consignee Name & Destination</th>
-                <th className="border border-black p-1 text-center w-12">Country</th>
-                <th className="border border-black p-1 text-left">Service</th>
-                <th className="border border-black p-1 text-right w-14">Act Wt</th>
-                <th className="border border-black p-1 text-right w-14">Chg Wt</th>
-                <th className="border border-black p-1 text-center w-8">Pcs</th>
-                <th className="border border-black p-1 text-right w-16">Freight</th>
-                <th className="border border-black p-1 text-center w-24">Sign / Stamp</th>
+                <th className="border border-black p-1 text-center">#</th>
+                <th className="border border-black p-1 text-left break-words">Master AWB</th>
+                <th className="border border-black p-1 text-left break-words">Consignee Name & Destination</th>
+                <th className="border border-black p-1 text-center">Country</th>
+                <th className="border border-black p-1 text-left break-words">Service</th>
+                <th className="border border-black p-1 text-right">Act Wt</th>
+                <th className="border border-black p-1 text-right">Chg Wt</th>
+                <th className="border border-black p-1 text-center">Pcs</th>
+                <th className="border border-black p-1 text-right">Freight</th>
+                <th className="border border-black p-1 text-center">Sign / Stamp</th>
               </tr>
             </thead>
             <tbody>
@@ -1572,18 +1546,18 @@ export default function ManifestSection() {
                 selectedShipments.map((s, idx) => (
                   <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
                     <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
-                    <td className="border border-black p-1 font-mono font-bold text-blue-900">
+                    <td className="border border-black p-1 font-mono font-bold text-blue-900 break-all">
                       <div>{s.awb}</div>
                       {s.carrier_awb && s.carrier_awb !== s.awb && (
                         <div className="text-[9px] text-gray-600 dark:text-slate-400 font-mono">3PL: {s.carrier_awb}</div>
                       )}
                     </td>
-                    <td className="border border-black p-1">
+                    <td className="border border-black p-1 break-words">
                       <div className="font-bold">{s.consignee}</div>
                       <div className="text-[9px] text-gray-600 dark:text-slate-400">{s.city} {s.postal_code}</div>
                     </td>
-                    <td className="border border-black p-1 text-center font-bold">{s.destination}</td>
-                    <td className="border border-black p-1 font-medium">{s.service}</td>
+                    <td className="border border-black p-1 text-center font-bold break-words">{s.destination}</td>
+                    <td className="border border-black p-1 font-medium break-words">{s.service}</td>
                     <td className="border border-black p-1 text-right font-mono tabular-nums">{s.actual_weight.toFixed(3)}</td>
                     <td className="border border-black p-1 text-right font-mono font-bold tabular-nums">{s.chargeable_weight.toFixed(3)}</td>
                     <td className="border border-black p-1 text-center font-bold tabular-nums">{s.pcs}</td>
@@ -1655,6 +1629,25 @@ export default function ManifestSection() {
 
       {/* ── Print Styles ── */}
       <style>{`
+        #uniex-dispatch-manifest-sheet .manifest-sheet-table {
+          display: table !important;
+          width: 100% !important;
+          min-width: 0 !important;
+          max-width: 100% !important;
+          table-layout: fixed !important;
+          border-collapse: collapse !important;
+          border-spacing: 0 !important;
+          box-sizing: border-box !important;
+        }
+        #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
+        #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
+          box-sizing: border-box !important;
+          min-width: 0 !important;
+          max-width: 0 !important;
+          white-space: normal !important;
+          overflow-wrap: anywhere !important;
+          word-break: break-word !important;
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -1680,12 +1673,7 @@ export default function ManifestSection() {
             max-width: 100% !important;
             width: 100% !important;
           }
-          #uniex-sheet-frame {
-            height: auto !important;
-            overflow: visible !important;
-          }
           #uniex-dispatch-manifest-sheet {
-            transform: none !important;
             box-shadow: none !important;
             border: 1px solid #000 !important;
             width: 100% !important;

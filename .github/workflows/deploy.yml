@@ -149,6 +149,7 @@ jobs:
           SMTP_USER=${{ secrets.EMAIL_USER || 'ashwin@dropwinggroups.com' }}
           SMTP_PASSWORD=${{ secrets.EMAIL_PASS || 'q7|YNNCfsVX' }}
           SMTP_FROM=UniEx Platform <${{ secrets.EMAIL_USER || 'ashwin@dropwinggroups.com' }}>
+          ENCRYPTION_KEY=${{ secrets.ENCRYPTION_KEY || '2d863419adc1280f5852baa89e6cd3623dd14b69fc7de5fee043f33a9380d865' }}
           EOF
 
           cp superadmin-backend/.env .env
@@ -280,6 +281,7 @@ jobs:
               echo "SMTP_USER=ashwin@dropwinggroups.com" >> superadmin-backend/.env
               echo 'SMTP_PASSWORD=q7|YNNCfsVX' >> superadmin-backend/.env
               echo "SMTP_FROM=UniEx Platform <ashwin@dropwinggroups.com>" >> superadmin-backend/.env
+              echo "ENCRYPTION_KEY=2d863419adc1280f5852baa89e6cd3623dd14b69fc7de5fee043f33a9380d865" >> superadmin-backend/.env
             fi
             cp superadmin-backend/.env .env 2>/dev/null || true
 
