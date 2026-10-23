@@ -28,6 +28,17 @@ export {
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
+export { settingsApi } from './settings';
+export type {
+  OrganizationSettings,
+  OpsDefaultsSettings,
+  IpAllowlistSettings,
+  WebhookSettings,
+  ProfilePrefsSettings,
+  NotificationChannelsSettings,
+  WebhookTestResult,
+} from './settings';
+export type { AuthSessionItem, AuthSecurityEvent, SecurityPreferences } from './auth';
 export { pricingApi } from './pricing';
 export {
   shipmentsApi,

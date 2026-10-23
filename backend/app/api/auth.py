@@ -19,7 +19,7 @@ import logging
 import re
 import secrets
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
@@ -48,7 +48,7 @@ from app.services.otp_service import (
     generate_and_store_otp, verify_otp_and_activate,
     generate_and_store_phone_otp, verify_phone_otp_and_get_user,
 )
-from app.services import refresh_service
+from app.services import refresh_service, session_service
 from app.models.user import User
 
 logger = logging.getLogger("icms.auth")
@@ -205,11 +205,13 @@ def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Dep
 def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = Depends(get_db)):
     """Verify SMS OTP and return JWT access token for customer session."""
     user = verify_phone_otp_and_get_user(req.phone, req.otp, db)
-    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
+    sid = session_service.open_session(db, user)
+    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id, "sid": sid})
     refresh_token = refresh_service.issue(
         db, user,
         user_agent=request.headers.get("user-agent"),
         ip_address=getattr(request.client, "host", None),
+        session_id=sid,
     )
     return TokenResponse(
         access_token=access_token,
@@ -240,13 +242,16 @@ def refresh_token(
     already been exchanged revokes the entire family, on the assumption it was
     captured.
     """
-    user, new_refresh = refresh_service.rotate(
+    user, new_refresh, sid = refresh_service.rotate(
         db, body.refresh_token,
         user_agent=request.headers.get("user-agent"),
         ip_address=getattr(request.client, "host", None),
     )
+    claims = {"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}
+    if sid:
+        claims["sid"] = sid
     return RefreshResponse(
-        access_token=create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}),
+        access_token=create_access_token(claims),
         refresh_token=new_refresh,
     )
 
@@ -256,8 +261,18 @@ def logout(
     body: RefreshRequest,
     db: Session = Depends(get_db),
 ):
-    """Revoke a refresh token. The access token remains valid until it expires."""
+    # Revoke the refresh token and end the session it belongs to.
+    from app.models.refresh_token import RefreshToken
+    record = db.query(RefreshToken).filter(
+        RefreshToken.token_hash == refresh_service._hash(body.refresh_token or "")
+    ).first()
     refresh_service.revoke(db, body.refresh_token)
+    if record and record.session_id:
+        user = db.get(User, record.user_id)
+        session_service.end_sessions(db, record.user_id, "logout", only_sid=record.session_id)
+        session_service.log_event(db, user_id=record.user_id, tenant_id=user.tenant_id if user else None,
+                                  email=user.email if user else None, event_type="logout", outcome="success")
+        db.commit()
     return None
 
 
@@ -268,7 +283,116 @@ def logout_all(
 ):
     """Revoke every refresh token for the current user (all devices)."""
     refresh_service.revoke_all_for_user(db, current_user.id)
+    session_service.end_sessions(db, current_user.id, "logout_all")
+    session_service.log_event(db, user_id=current_user.id, tenant_id=current_user.tenant_id,
+                              email=current_user.email, event_type="logout_all", outcome="success")
+    db.commit()
     return None
+
+
+class SecurityPreferencesIn(BaseModel):
+    session_timeout_minutes: Optional[int] = None
+    suspicious_login_alerts: Optional[bool] = None
+    single_device_enforcement: Optional[bool] = None
+    strict_ip_check: Optional[bool] = None
+
+
+def _current_sid(request: Request) -> Optional[str]:
+    from app.core.security import decode_access_token
+    header = request.headers.get("authorization", "")
+    token = header.split(" ", 1)[1] if header.lower().startswith("bearer ") else ""
+    return (decode_access_token(token) or {}).get("sid")
+
+
+# Devices currently signed in to this account; the one making this request is marked is_current.
+@router.get("/sessions")
+def list_my_sessions(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return {"sessions": session_service.list_sessions(db, current_user.id, _current_sid(request))}
+
+
+# Signs one device out. Its refresh tokens are revoked too, so it cannot silently renew.
+@router.delete("/sessions/{session_id}", status_code=204)
+def revoke_my_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.user_session import UserSession
+    session = db.get(UserSession, session_id)
+    if session is None or session.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    if session.revoked_at is None:
+        session_service.end_sessions(db, current_user.id, "revoked_by_user", only_sid=session_id)
+        session_service.log_event(db, user_id=current_user.id, tenant_id=current_user.tenant_id,
+                                  email=current_user.email, event_type="session_revoked", outcome="warning",
+                                  detail=f"{session.browser} on {session.operating_system}")
+        db.commit()
+    return None
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_sessions(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ended = session_service.end_sessions(db, current_user.id, "revoked_by_user", except_sid=_current_sid(request))
+    session_service.log_event(db, user_id=current_user.id, tenant_id=current_user.tenant_id,
+                              email=current_user.email, event_type="sessions_revoked", outcome="warning",
+                              detail=f"{ended} other session(s) signed out")
+    db.commit()
+    return {"ended": ended}
+
+
+@router.get("/security/events")
+def my_security_events(
+    limit: int = 50,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return {"events": session_service.list_events(db, current_user.id, limit=min(max(limit, 1), 200))}
+
+
+@router.get("/security/preferences")
+def get_security_preferences(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return session_service.preferences_view(db, current_user)
+
+
+@router.put("/security/preferences")
+def update_security_preferences(
+    body: SecurityPreferencesIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    import datetime as _dt
+    import json as _json
+    if body.session_timeout_minutes is not None and body.session_timeout_minutes not in session_service.ALLOWED_TIMEOUT_MINUTES:
+        raise HTTPException(status_code=422, detail="Session timeout must be one of 15, 30, 60, 120, 480 or 1440 minutes.")
+    prefs = session_service.get_preferences(db, current_user.id)
+    changed = {}
+    if body.session_timeout_minutes is not None:
+        prefs.session_timeout_minutes = body.session_timeout_minutes
+        changed["session_timeout_minutes"] = body.session_timeout_minutes
+    for field in ("suspicious_login_alerts", "single_device_enforcement", "strict_ip_check"):
+        value = getattr(body, field)
+        if value is not None:
+            setattr(prefs, field, value)
+            changed[field] = value
+    prefs.updated_at = _dt.datetime.utcnow()
+    db.add(prefs)
+    if changed:
+        session_service.log_event(db, user_id=current_user.id, tenant_id=current_user.tenant_id,
+                                  email=current_user.email, event_type="security_preferences_updated",
+                                  outcome="success", detail=_json.dumps(changed))
+    db.commit()
+    return session_service.preferences_view(db, current_user)
 
 
 # ---------------------------------------------------------------------------
@@ -436,8 +560,9 @@ def login_otp_complete(
     client_ip = _forwarded.split(",")[-1].strip() if _forwarded else (
         request.client.host if request.client else "unknown"
     )
+    sid = session_service.open_session(db, user)
     token = create_access_token(
-        {"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}
+        {"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id, "sid": sid}
     )
     return TokenResponse(
         access_token=token,
@@ -445,6 +570,7 @@ def login_otp_complete(
             db, user,
             user_agent=request.headers.get("user-agent"),
             ip_address=client_ip,
+            session_id=sid,
         ),
         token_type="bearer",
         user_id=user.id,
@@ -747,11 +873,13 @@ def mfa_complete_login(
         db.add(_session)
         db.commit()
 
-    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
+    sid = session_service.open_session(db, user)
+    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id, "sid": sid})
     refresh_token = refresh_service.issue(
         db, user,
         user_agent=request.headers.get("user-agent"),
         ip_address=client_ip,
+        session_id=sid,
     )
     return TokenResponse(
         access_token=access_token,
@@ -764,6 +892,23 @@ def mfa_complete_login(
 
 
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---
+@router.post("/impersonation/end", status_code=204)
+def end_impersonation(
+    authorization: Optional[str] = Header(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Revoke the bearer token the caller is using, so an impersonation session stops working on exit."""
+    from app.core.security import decode_access_token
+    from app.services import token_revocation
+
+    claims = decode_access_token((authorization or "").split(" ", 1)[-1]) or {}
+    token_revocation.revoke(
+        db, claims.get("jti"), token_revocation.expiry_from_claims(claims), user_id=current_user.id,
+    )
+    return Response(status_code=204)
+
+
 @router.post("/impersonation/redeem", response_model=ImpersonateRedeemResponse)
 def redeem_impersonation(body: ImpersonationRedeemRequest, db: Session = Depends(get_db)):
     """Exchange a one-time impersonation code for a scoped JWT.

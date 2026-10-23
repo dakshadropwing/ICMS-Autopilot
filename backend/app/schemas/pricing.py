@@ -127,8 +127,11 @@ class CourierOption(BaseModel):
     margin_health_badge: str = "GREEN_SAFE"
 
     # --- Profit-Optimization & Selection (UX-61) ------------------------
-    is_recommended: bool = False
-    badge: Optional[str] = None
+    is_recommended: bool = False              # customer default: the lowest all-inclusive price
+    badge: Optional[str] = None               # " / "-joined badges, kept for older clients
+    badges: List[str] = []                    # customer-facing badges: "Best Value", "Fastest"
+    rank: Optional[int] = None                # 1 = cheapest; options are returned in rank order
+    internal_recommended: bool = False        # staff-only: margin-optimal tier
     benefit_callout: Optional[str] = None
     profit_score: float = 0.0
     floor_price_applied: bool = False
@@ -156,6 +159,7 @@ class PricingResponse(BaseModel):
     currency_conversions: Optional[dict[str, dict]] = None
 
     recommended_tier: Optional[str] = None
+    internal_recommended_tier: Optional[str] = None
     recommended_carrier_id: Optional[str] = None
 
 

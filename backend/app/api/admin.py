@@ -778,13 +778,6 @@ def update_user(
 
     db.commit()
     db.refresh(user)
-    # Invalidate the cached user so a deactivation / role change takes effect
-    # immediately instead of lingering for the 120s cache TTL.
-    try:
-        from app.core.cache import user_cache
-        user_cache.delete(f"user:{user.id}")
-    except Exception:
-        pass
     return user
 
 

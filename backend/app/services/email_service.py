@@ -296,6 +296,36 @@ def send_status_update(
 
 # ── 3. Email OTP ────────────────────────────────────────────────────────────
 
+def send_suspicious_login_alert(to_email: str, full_name: str, device: str, ip: str, when) -> bool:
+    """Email a new-device sign-in alert. Returns True only when the email was handed to SMTP."""
+    if not settings.EMAIL_ENABLED or not to_email:
+        return False
+    when_text = when.strftime("%d %b %Y, %H:%M UTC")
+    subject = "New sign-in to your UniEx account"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
+  <div class="body">
+    <p class="greeting">New sign-in detected</p>
+    <p style="font-size:13px;color:#475569;">Hello {full_name or 'there'}, your account was signed in from a device we have not seen before.</p>
+    <p style="font-size:13px;color:#475569;">Device: <strong>{device}</strong><br>Address: <strong>{ip}</strong><br>Time: <strong>{when_text}</strong></p>
+    <p class="note">If this was not you, sign out of all devices in Settings and change your password.</p>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+    text = (
+        f"New sign-in detected. Device: {device}. Address: {ip}. Time: {when_text}.\n"
+        "If this was not you, sign out of all devices in Settings and change your password.\n"
+    )
+    try:
+        _send(to_email, subject, html, text)
+        return True
+    except Exception:
+        traceback.print_exc()
+        return False
+
+
 def send_otp(to_email: str, code: str) -> None:
     if not settings.EMAIL_ENABLED:
         return

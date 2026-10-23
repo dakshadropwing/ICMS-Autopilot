@@ -2065,17 +2065,19 @@ function CreateBookingInner() {
 
                       const displayName = opt.service_tier_title || opt.service_name || opt.courier_name;
 
-                      const badge = opt.service_tier === 'EXPRESS' ? (
-                        <span className="text-[9px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/50 border border-amber-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
-                          <Zap size={9} /> Fastest SLA
-                        </span>
-                      ) : opt.service_tier === 'STANDARD' ? (
-                        <span className="text-[9px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100/90 dark:bg-emerald-950/50 border border-emerald-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
-                          <Sparkles size={9} /> Recommended
-                        </span>
-                      ) : opt.service_tier === 'ECONOMY' ? (
-                        <span className="text-[9px] font-bold text-blue-800 dark:text-blue-200 bg-blue-100/90 dark:bg-blue-950/50 border border-blue-300/40 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
-                          <TagIcon size={9} /> Best Value
+                      const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
+                      const badge = optionBadges.length > 0 ? (
+                        <span className="flex flex-wrap gap-1">
+                          {optionBadges.map((label) => (
+                            <span
+                              key={label}
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1 border ${label === 'Best Value'
+                                ? 'text-blue-800 dark:text-blue-200 bg-blue-100/90 dark:bg-blue-950/50 border-blue-300/40'
+                                : 'text-amber-800 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/50 border-amber-300/40'}`}
+                            >
+                              {label === 'Best Value' ? <TagIcon size={9} /> : <Zap size={9} />} {label}
+                            </span>
+                          ))}
                         </span>
                       ) : null;
 

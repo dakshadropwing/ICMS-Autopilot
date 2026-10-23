@@ -247,6 +247,9 @@ export interface CourierOption {
   currency: string;
   is_recommended?: boolean;
   badge?: string | null;
+  badges?: string[];
+  rank?: number | null;
+  internal_recommended?: boolean;
   benefit_callout?: string | null;
   profit_score?: number;
   floor_price_applied?: boolean;

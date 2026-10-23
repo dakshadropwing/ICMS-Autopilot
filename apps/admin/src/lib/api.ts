@@ -11,6 +11,16 @@ export {
 } from '@uniex/api-client';
 
 export type { SystemAnnouncement } from '@uniex/api-client';
+export type { AuthSessionItem, AuthSecurityEvent, SecurityPreferences } from '@uniex/api-client';
+export type {
+  OrganizationSettings,
+  OpsDefaultsSettings,
+  IpAllowlistSettings,
+  WebhookSettings,
+  ProfilePrefsSettings,
+  NotificationChannelsSettings,
+  WebhookTestResult,
+} from '@uniex/api-client';
 
 // Re-export all types for backward compatibility
 export type {
@@ -110,6 +120,7 @@ export type {
 export {
   authApi,
   usersApi,
+  settingsApi,
   pricingApi,
   shipmentsApi,
   trackingApi,

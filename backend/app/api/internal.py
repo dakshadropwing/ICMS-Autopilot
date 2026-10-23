@@ -821,7 +821,7 @@ def internal_list_superadmin_sessions(db: Session = Depends(get_db)):
 def internal_revoke_superadmin_session(session_id: int, actor_user_id: Optional[int] = None, db: Session = Depends(get_db)):
     from app.models.superadmin import SuperAdminSession
     from app.models.refresh_token import RefreshToken
-    from app.core.cache import token_blacklist_cache
+    from app.services import token_revocation
     session = db.query(SuperAdminSession).filter(SuperAdminSession.id == session_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -829,7 +829,8 @@ def internal_revoke_superadmin_session(session_id: int, actor_user_id: Optional[
     session.is_revoked = True
     session.revoked_at = now
     if session.token_jti:
-        token_blacklist_cache.set(f"revoked_jti:{session.token_jti}", True, ttl_seconds=86400)
+        token_revocation.revoke(db, session.token_jti, token_revocation.max_token_expiry(),
+                                user_id=session.user_id, commit=False)
     # Also revoke all active refresh tokens for this user so the revoked session
     # cannot silently obtain new access tokens through token rotation.
     db.query(RefreshToken).filter(
@@ -846,9 +847,9 @@ def internal_revoke_superadmin_session(session_id: int, actor_user_id: Optional[
 def internal_revoke_session_by_jti(token_jti: str, actor_user_id: Optional[int] = None, db: Session = Depends(get_db)):
     from app.models.superadmin import SuperAdminSession
     from app.models.refresh_token import RefreshToken
-    from app.core.cache import token_blacklist_cache
+    from app.services import token_revocation
 
-    token_blacklist_cache.set(f"revoked_jti:{token_jti}", True, ttl_seconds=86400)
+    token_revocation.revoke(db, token_jti, token_revocation.max_token_expiry(), commit=False)
     session = db.query(SuperAdminSession).filter(SuperAdminSession.token_jti == token_jti).first()
     now = datetime.datetime.utcnow()
     session_id = None

@@ -21,7 +21,6 @@ from jose import jwt as _jwt
 
 from app.core.config import settings
 from app.core.security import create_access_token
-from app.core.cache import token_blacklist_cache
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.models.impersonation import ImpersonationCode

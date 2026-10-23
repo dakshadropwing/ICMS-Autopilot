@@ -41,7 +41,7 @@ export const couponsApi = {
       body: JSON.stringify(data),
     }),
 
-  adminUpdate: (id: number, data: Partial<CouponCreate>) =>
+  adminUpdate: (id: number, data: Partial<Omit<CouponCreate, 'max_discount_amount'>> & { max_discount_amount?: number | null; is_active?: boolean }) =>
     request<Coupon>(`/api/coupons/admin/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),

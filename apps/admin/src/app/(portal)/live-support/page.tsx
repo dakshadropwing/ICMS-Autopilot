@@ -180,6 +180,7 @@ export default function LiveSupportPage() {
     const text = draft.trim();
     if (!text || activeId == null) return;
     setSending(true);
+    setError(null);
     setDraft('');
     // Auto-reopen resolved/closed conversations when staff replies
     const activeConv = conversations.find(c => c.id === activeId);
@@ -378,10 +379,10 @@ export default function LiveSupportPage() {
       </div>
 
       {/* ── Two-Pane Chat Workspace ── */}
-      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 overflow-hidden grid grid-cols-1 lg:grid-cols-[380px_1fr] min-h-[640px] h-[calc(100vh-270px)]">
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 overflow-hidden grid grid-cols-1 lg:grid-cols-[380px_1fr] min-h-[520px] h-[calc(100dvh-15rem)] grid-rows-[minmax(0,1fr)]">
 
         {/* ── LEFT PANE: Conversation Drawer ── */}
-        <div className={cn("border-r border-[var(--border-soft)] flex-col h-full bg-[var(--bg-card)]", activeId ? "hidden lg:flex" : "flex")}>
+        <div className={cn("border-r border-[var(--border-soft)] flex-col h-full min-h-0 bg-[var(--bg-card)]", activeId ? "hidden lg:flex" : "flex")}>
           
           {/* Filter & Search Bar */}
           <div className="p-3.5 border-b border-[var(--border-soft)] space-y-3 bg-[var(--bg-surface)]/30">
@@ -501,7 +502,7 @@ export default function LiveSupportPage() {
         </div>
 
         {/* ── RIGHT PANE: Chat Stream & Composer ── */}
-        <div className={cn("flex-col h-full bg-[var(--bg-surface)]/20", activeId ? "flex" : "hidden lg:flex")}>
+        <div className={cn("flex-col h-full min-h-0 bg-[var(--bg-surface)]/20", activeId ? "flex" : "hidden lg:flex")}>
           {!active ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[var(--text-muted)]">
               <div className="w-16 h-16 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center mb-3">
@@ -546,7 +547,7 @@ export default function LiveSupportPage() {
                 </div>
 
                 {/* Status Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {isResolvedOrClosed ? (
                     <Button
                       variant="outline"
@@ -574,7 +575,7 @@ export default function LiveSupportPage() {
               {/* Message Stream */}
               <div
                 ref={scrollRef}
-                className="flex-1 overflow-y-auto p-5 space-y-4 bg-[var(--bg-surface)]/40 scroll-smooth"
+                className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 bg-[var(--bg-surface)]/40 scroll-smooth"
               >
                 {loadingThread ? (
                   <div className="flex items-center justify-center h-full">
@@ -661,7 +662,12 @@ export default function LiveSupportPage() {
                 </div>
               )}
               {(
-                <div className="p-3.5 bg-[var(--bg-card)] border-t border-[var(--border-soft)] space-y-2">
+                <div className="p-3.5 bg-[var(--bg-card)] border-t border-[var(--border-soft)] space-y-2 shrink-0">
+                  {error && (
+                    <div role="alert" className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs font-semibold">
+                      {error}
+                    </div>
+                  )}
                   {/* Quick Canned Replies */}
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
                     <span className="text-[var(--text-muted)] font-semibold flex items-center gap-1 shrink-0">

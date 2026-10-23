@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from app.api import admin, auth, pricing, shipments, tracking, users, operations, package_categories
-from app.api import payments, documents, support, kyc, coupons, notifications, search
+from app.api import payments, documents, support, kyc, coupons, notifications, search, settings as settings_api
 from app.api import fulfilment
 from app.api import field
 from app.api import hubs
@@ -93,6 +93,7 @@ api_router.include_router(claims.router)
 api_router.include_router(claims.admin_claims_router)
 # Developer Ecosystem — Scoped API Keys & Outbound Webhooks
 api_router.include_router(developer.router)
+api_router.include_router(settings_api.router)
 # System Announcements & Emergency Broadcasts
 from app.api import announcements
 api_router.include_router(announcements.router)

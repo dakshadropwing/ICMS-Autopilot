@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     # Reduced from 30 days → 8 hours for tighter session security.
     # Staff / ops sessions should not persist for a month.
     JWT_EXPIRE_MINUTES: int = 480
+    # Comma-separated IPs/CIDRs of reverse proxies or tunnels whose forwarded client-IP headers are trusted.
+    TRUSTED_PROXY_IPS: str = ""
     # Refresh tokens let the 8-hour access token stay short without forcing
     # a mobile user to sign in again every working day.
     REFRESH_TOKEN_DAYS: int = 30

@@ -71,30 +71,24 @@ def get_current_user(
     if user_id is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
 
-    from app.core.cache import user_cache, token_blacklist_cache
+    from app.services import token_revocation, session_service
     jti = payload.get("jti")
-    if jti and token_blacklist_cache.get(f"revoked_jti:{jti}"):
+    if token_revocation.is_revoked(db, jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    cache_key = f"user:{user_id}"
-    cached_user = user_cache.get(cache_key)
-    if cached_user is not None:
-        # Re-attach to the active db session
-        user = db.merge(cached_user, load=False)
-    else:
-        user = db.query(User).filter(User.id == int(user_id)).first()
-        if user is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-        if user.is_active:
-            user_cache.set(cache_key, user, ttl_seconds=120)
-
+    user = db.query(User).filter(User.id == int(user_id)).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
+    sid = payload.get("sid")
+    if sid:
+        session_service.touch_or_reject(db, sid, user)
+    from app.services import settings_store
+    settings_store.enforce_ip_allowlist(db, user)
     return user
 
 

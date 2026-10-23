@@ -24,14 +24,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
+    let missing: string[] = [];
     try {
       const err = await res.json();
       if (typeof err.detail === 'string') detail = err.detail;
+      else if (err.detail && typeof err.detail.message === 'string') {
+        detail = err.detail.message;
+        missing = Array.isArray(err.detail.missing) ? err.detail.missing : [];
+      }
       else if (Array.isArray(err.detail))
         detail = err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(', ');
       else if (err.message) detail = err.message;
     } catch {}
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { missing });
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
@@ -68,6 +73,74 @@ import type {
   MaintenanceSchedule,
   MaintenanceIpBypass,
 } from './types';
+
+export interface BillingSellerProfile {
+  legal_name: string | null;
+  gstin: string | null;
+  address: string | null;
+  state: string | null;
+  pincode: string | null;
+  email: string | null;
+  phone: string | null;
+  invoice_prefix: string;
+  default_gst_rate: string | null;
+  missing_for_invoicing: string[];
+}
+
+export interface BillingSellerProfileInput {
+  legal_name: string | null;
+  gstin: string | null;
+  address: string | null;
+  state: string | null;
+  pincode: string | null;
+  email: string | null;
+  phone: string | null;
+  invoice_prefix: string;
+  default_gst_rate: number | null;
+}
+
+export interface InvoiceLineInput {
+  description: string;
+  quantity?: string;
+  unit_price: string;
+}
+
+export interface InvoiceIssueInput {
+  tenant_id: number;
+  subscription_id?: number;
+  line_items?: InvoiceLineInput[];
+  due_date?: string;
+  notes?: string;
+}
+
+export interface IssuedInvoice {
+  id: number;
+  invoice_number: string;
+  financial_year: string;
+  tenant_id: number;
+  issue_date: string;
+  due_date: string | null;
+  currency: string;
+  line_items: { description: string; quantity: string; unit_price: string; amount: string }[];
+  subtotal: string;
+  tax_rate: string;
+  tax_treatment: 'intra_state' | 'inter_state';
+  cgst_amount: string;
+  sgst_amount: string;
+  igst_amount: string;
+  total: string;
+  payment_status: string;
+}
+
+export interface InvoiceListItem {
+  id: number;
+  invoice_number: string;
+  tenant_id: number;
+  issue_date: string;
+  total: string;
+  currency: string;
+  payment_status: string;
+}
 
 export const superadminApi = {
   getDashboard: () =>
@@ -500,6 +573,48 @@ export const superadminApi = {
 
   getBillingSummary: () =>
     request<BillingSummaryOut>('/api/superadmin/billing/summary'),
+
+  getSellerProfile: () =>
+    request<BillingSellerProfile>('/api/superadmin/billing/seller-profile'),
+
+  saveSellerProfile: (body: BillingSellerProfileInput) =>
+    request<BillingSellerProfile>('/api/superadmin/billing/seller-profile', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  issueInvoice: (body: InvoiceIssueInput) =>
+    request<IssuedInvoice>('/api/superadmin/billing/invoices', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  listInvoices: (params: { tenant_id?: number; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined) query.set(k, String(v));
+    });
+    const qs = query.toString();
+    return request<{ total: number; items: InvoiceListItem[] }>(
+      `/api/superadmin/billing/invoices${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  downloadInvoicePdf: async (invoiceId: number, invoiceNumber: string) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(`${getSuperadminApiBaseUrl()}/api/superadmin/billing/invoices/${invoiceId}/pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error(`Could not download the invoice (HTTP ${res.status}).`);
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${invoiceNumber.replace(/\//g, '-')}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 
 
 

@@ -3289,33 +3289,21 @@ function BookContent() {
                                   ? selectedTier === opt.service_tier
                                   : (selectedCourier === courierName && selectedService === serviceName);
 
-                                  const isRecommended = Boolean((opt as any).is_recommended);
-                                  const badgeText = (opt as any).badge || (
-                                    opt.service_tier === 'EXPRESS' ? 'Fastest SLA' :
-                                    opt.service_tier === 'STANDARD' ? 'Recommended' :
-                                    opt.service_tier === 'ECONOMY' ? 'Best Value' : null
-                                  );
-
-                                  const badge = isRecommended ? (
-                                    <span className="text-[10px] font-black text-amber-950 bg-gradient-to-r from-amber-200 to-amber-100 border border-amber-300 shadow-2xs px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Sparkles size={11} className="text-amber-700" /> {badgeText || 'Recommended / Best Value'}
-                                    </span>
-                                  ) : opt.service_tier === 'EXPRESS' ? (
-                                    <span className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300/60 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Zap size={10} /> {badgeText || 'Fastest SLA'}
-                                    </span>
-                                  ) : opt.service_tier === 'STANDARD' ? (
-                                    <span className="text-[10px] font-bold text-emerald-900 bg-emerald-100 border border-emerald-300/60 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Sparkles size={10} /> {badgeText || 'Standard Air'}
-                                    </span>
-                                  ) : opt.service_tier === 'ECONOMY' ? (
-                                    <span className="text-[10px] font-bold text-blue-900 bg-blue-100 border border-blue-300/60 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      <Tag size={10} /> {badgeText || 'Best Value'}
-                                    </span>
-                                  ) : badgeText ? (
-                                    <span className="text-[10px] font-bold text-gray-700 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                                      {badgeText}
-                                    </span>
+                                  const isRecommended = Boolean(opt.is_recommended);
+                                  const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
+                                  const badge = optionBadges.length > 0 ? (
+                                    <div className="flex flex-wrap justify-end gap-1 shrink-0">
+                                      {optionBadges.map((label) => (
+                                        <span
+                                          key={label}
+                                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${label === 'Best Value'
+                                            ? 'text-emerald-900 bg-emerald-100 border-emerald-300/60'
+                                            : 'text-amber-900 bg-amber-100 border-amber-300/60'}`}
+                                        >
+                                          {label === 'Best Value' ? <Tag size={10} /> : <Zap size={10} />} {label}
+                                        </span>
+                                      ))}
+                                    </div>
                                   ) : null;
 
                                   return (

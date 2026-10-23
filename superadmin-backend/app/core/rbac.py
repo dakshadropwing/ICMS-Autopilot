@@ -39,6 +39,7 @@ PERMISSION_CATALOG: List[tuple[str, str, str]] = [
     ("plans.view", "View SaaS plans", "Commercial"),
     ("plans.manage", "Create / edit SaaS plans", "Commercial"),
     ("billing.view", "View billing & revenue", "Commercial"),
+    ("billing.invoice", "Issue tax invoices and edit the seller profile", "Commercial"),
     ("subscriptions.manage", "Extend / change / cancel subscriptions", "Commercial"),
     # Features & integrations
     ("features.manage", "Toggle tenant feature flags", "Platform"),
@@ -79,7 +80,7 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
     ],
     "billing_admin": [
         "tenants.view", "plans.view", "plans.manage",
-        "billing.view", "subscriptions.manage", "audit.view",
+        "billing.view", "billing.invoice", "subscriptions.manage", "audit.view",
     ],
     "onboarding_manager": [
         "tenants.view", "tenants.create", "tenants.update",

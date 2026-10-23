@@ -374,6 +374,7 @@ interface PricingOption {
   base_rate: number; fuel_surcharge: number; total_before_gst: number;
   gst: number; total: number; currency: string; integration_mode?: string;
   service_tier?: string; service_tier_title?: string;
+  badges?: string[]; rank?: number | null;
 }
 interface PricingResult {
   destination_country: string; actual_weight: number; volumetric_weight: number;
@@ -1345,13 +1346,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         : serviceTier === 'STANDARD' ? 'Standard Air'
                         : (opt.service_name && !opt.service_name.includes('PREMIUM_GROUND') ? opt.service_name : 'Universal Express'));
 
-                  const tierBadge = serviceTier === 'EXPRESS'
-                    ? { label: 'Fastest SLA', icon: Zap, bg: 'bg-amber-50 text-amber-900 border-amber-300' }
-                    : serviceTier === 'ECONOMY'
-                    ? { label: 'Best Value', icon: Tag, bg: 'bg-blue-50 text-blue-900 border-blue-300' }
-                    : { label: 'Recommended', icon: Sparkles, bg: 'bg-emerald-50 text-emerald-900 border-emerald-300' };
-
-                  const isCheapest = i === 0;
+                  const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
+                  const isCheapest = optionBadges.includes('Best Value');
 
                   return (
                     <motion.div
@@ -1367,19 +1363,18 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2.5 flex-wrap">
                             <CourierLogo name={displayTitle} size={28} variant="mark" />
-                            <span className={`text-xs sm:text-sm font-bold px-3 py-1 rounded-lg border ${tierBadge.bg}`}>
+                            <span className="text-xs sm:text-sm font-bold px-3 py-1 rounded-lg border bg-slate-50 text-slate-900 border-slate-300">
                               {displayTitle}
                             </span>
-                            <span className="text-xs sm:text-sm text-ink-soft font-bold flex items-center gap-1">
-                              <tierBadge.icon size={13} className="shrink-0" />
-                              {tierBadge.label}
-                            </span>
-                            
-                            {isCheapest && (
-                              <span className="bg-brand text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                                Best Rate
+                            {optionBadges.map((label) => (
+                              <span
+                                key={label}
+                                className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${label === 'Best Value' ? 'bg-blue-50 text-blue-900 border-blue-300' : 'bg-amber-50 text-amber-900 border-amber-300'}`}
+                              >
+                                {label}
                               </span>
-                            )}
+                            ))}
+                            
                           </div>
                           <p className="text-xs sm:text-sm text-ink-soft flex items-center gap-2 pt-1 font-medium">
                             <Clock size={15} className="text-brand" /> Transit Time: <strong className="text-ink">{opt.estimated_days}</strong>

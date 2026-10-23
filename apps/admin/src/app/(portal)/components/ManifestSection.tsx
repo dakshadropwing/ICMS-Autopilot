@@ -26,7 +26,7 @@
  *    - Detailed consignment breakdown modal with individual 3PL tracking AWBs.
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FileSpreadsheet,
@@ -101,6 +101,33 @@ const STATUS_OPTIONS = [
   { value: 'in_transit', label: 'In Transit' },
 ];
 
+const SHEET_DESIGN_WIDTH = 1050;
+
+function useSheetFit(active: boolean) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState<number>(1);
+  const [height, setHeight] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    const content = contentRef.current;
+    if (!active || !frame || !content || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const next = Math.min(1, frame.clientWidth / SHEET_DESIGN_WIDTH);
+      setScale(next);
+      setHeight(content.offsetHeight * next);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [active]);
+
+  return { frameRef, contentRef, scale, height };
+}
+
 export default function ManifestSection() {
   const { user } = useAuth();
 
@@ -142,6 +169,8 @@ export default function ManifestSection() {
   const [manifestStaffName, setManifestStaffName] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [viewMode, setViewMode] = useState<'both' | 'table' | 'sheet'>('both');
+  const sheetVisible = manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet');
+  const sheetFit = useSheetFit(sheetVisible);
 
   // Manifest Archive & History State
   const [historyList, setHistoryList] = useState<ManifestHistoryItem[]>([]);
@@ -1466,10 +1495,23 @@ export default function ManifestSection() {
       {/* ══════════════════════════════════════════════════════════════ */}
       {/* OFFICIAL DISPATCH MANIFEST A4 PRINT SHEET (Print & View)       */}
       {/* ══════════════════════════════════════════════════════════════ */}
-      {manifestTab === 'create' && (viewMode === 'both' || viewMode === 'sheet') && (
+      {sheetVisible && (
         <div
+          ref={sheetFit.frameRef}
+          id="uniex-sheet-frame"
+          className="w-full overflow-hidden print:overflow-visible"
+          style={sheetFit.height !== undefined ? { height: sheetFit.height } : undefined}
+        >
+        <div
+          ref={sheetFit.contentRef}
           id="uniex-dispatch-manifest-sheet"
-          className="bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 max-w-[1050px] mx-auto font-sans text-xs w-full"
+          className="bg-white dark:bg-[var(--bg-card)] text-black p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          style={{
+            width: SHEET_DESIGN_WIDTH,
+            margin: '0 auto',
+            transform: `scale(${sheetFit.scale})`,
+            transformOrigin: 'top left',
+          }}
         >
           {/* Header Grid */}
           <div className="flex items-start justify-between border-b-2 border-black pb-4 mb-4">
@@ -1604,6 +1646,7 @@ export default function ManifestSection() {
             </div>
           </div>
         </div>
+        </div>
       )}
 
       {/* ── Print Styles ── */}
@@ -1633,7 +1676,12 @@ export default function ManifestSection() {
             max-width: 100% !important;
             width: 100% !important;
           }
+          #uniex-sheet-frame {
+            height: auto !important;
+            overflow: visible !important;
+          }
           #uniex-dispatch-manifest-sheet {
+            transform: none !important;
             box-shadow: none !important;
             border: 1px solid #000 !important;
             width: 100% !important;

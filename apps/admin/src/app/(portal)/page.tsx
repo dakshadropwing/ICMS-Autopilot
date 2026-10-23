@@ -3852,6 +3852,7 @@ export function CouponsAdminSection() {
   const [minOrder, setMinOrder] = useState(0);
   const [maxDiscount, setMaxDiscount] = useState<number | ''>('');
   const [creating, setCreating] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
 
   const loadCoupons = useCallback(() => {
     setLoading(true);
@@ -3864,6 +3865,23 @@ export function CouponsAdminSection() {
   useEffect(() => {
     loadCoupons();
   }, [loadCoupons]);
+
+  const openCreateModal = () => {
+    setEditingCoupon(null);
+    setShowModal(true);
+  };
+
+  const openEditModal = (coupon: Coupon) => {
+    setEditingCoupon(coupon);
+    setCode(coupon.code);
+    setDescription(coupon.description ?? '');
+    setDiscountType(coupon.discount_type);
+    setDiscountValue(coupon.discount_value);
+    setMinOrder(coupon.min_order_amount ?? 0);
+    setMaxDiscount(coupon.max_discount_amount ?? '');
+    setMsg(null);
+    setShowModal(true);
+  };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3886,15 +3904,27 @@ export function CouponsAdminSection() {
     setCreating(true);
     setMsg(null);
     try {
-      await couponsApi.adminCreate({
-        code: code.trim().toUpperCase(),
-        description,
-        discount_type: discountType,
-        discount_value: Number(discountValue),
-        min_order_amount: Math.max(0, Number(minOrder)),
-        max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : undefined,
-      });
-      setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
+      if (editingCoupon) {
+        await couponsApi.adminUpdate(editingCoupon.id, {
+          description,
+          discount_type: discountType,
+          discount_value: Number(discountValue),
+          min_order_amount: Math.max(0, Number(minOrder)),
+          max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : null,
+        });
+        setMsg({ type: 'success', text: `Promo code ${editingCoupon.code} updated.` });
+      } else {
+        await couponsApi.adminCreate({
+          code: code.trim().toUpperCase(),
+          description,
+          discount_type: discountType,
+          discount_value: Number(discountValue),
+          min_order_amount: Math.max(0, Number(minOrder)),
+          max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : undefined,
+        });
+        setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
+      }
+      setEditingCoupon(null);
       setShowModal(false);
       setCode('');
       setDescription('');
@@ -3943,7 +3973,7 @@ export function CouponsAdminSection() {
           <p className="text-xs text-[var(--text-muted)] mt-1">Manage promotional discount codes for marketing campaigns and referral offers.</p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
         >
           <Plus size={16} /> Create Promo Code
@@ -4019,7 +4049,7 @@ export function CouponsAdminSection() {
           <h3 className="font-bold text-[var(--text-primary)] text-base">No active promo codes</h3>
           <p className="text-xs text-[var(--text-muted)] mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
           <button
-            onClick={() => setShowModal(true)}
+            onClick={openCreateModal}
             className="mt-4 px-4 py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-xl"
           >
             Create first promo code
@@ -4051,6 +4081,14 @@ export function CouponsAdminSection() {
               </div>
 
               <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/10 flex justify-end gap-2">
+                {deletingId !== c.id && (
+                  <button
+                    onClick={() => openEditModal(c)}
+                    className="text-xs text-[var(--brand-hover)] font-semibold hover:underline"
+                  >
+                    Edit
+                  </button>
+                )}
                 {deletingId === c.id ? (
                   <>
                     <button
@@ -4081,13 +4119,13 @@ export function CouponsAdminSection() {
       )}
 
       {showModal && (
-        <PortalModal onClose={() => setShowModal(false)}>
+        <PortalModal onClose={() => { setShowModal(false); setEditingCoupon(null); }}>
           <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-secondary)]">
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-1">Create Promo Code</h3>
-            <p className="text-xs text-[var(--text-muted)] mb-5">Set discount terms for marketing campaigns.</p>
+            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-1">{editingCoupon ? 'Edit Promo Code' : 'Create Promo Code'}</h3>
+            <p className="text-xs text-[var(--text-muted)] mb-5">{editingCoupon ? 'Change the discount terms. The code itself cannot be renamed once issued.' : 'Set discount terms for marketing campaigns.'}</p>
 
             <form onSubmit={handleCreateCoupon} className="space-y-3">
               <div>
@@ -4097,7 +4135,8 @@ export function CouponsAdminSection() {
                   placeholder="e.g. UNIEX10 or FREESHIP"
                   value={code}
                   onChange={e => setCode(e.target.value.toUpperCase())}
-                  className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-mono font-bold"
+                  disabled={!!editingCoupon}
+                  className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-mono font-bold disabled:opacity-60"
                   required
                 />
               </div>
@@ -4188,7 +4227,7 @@ export function CouponsAdminSection() {
                   disabled={creating}
                   className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold py-3 rounded-xl text-sm"
                 >
-                  {creating ? 'Creating...' : 'Create Promo Code'}
+                  {creating ? (editingCoupon ? 'Saving...' : 'Creating...') : (editingCoupon ? 'Save Changes' : 'Create Promo Code')}
                 </button>
                 <button
                   type="button"

@@ -550,8 +550,6 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     setCurrentShipment(initialShipment);
     if (initialShipment) {
       setStatusVal(initialShipment.status || 'booked');
-      setEventStatus(getNextDefaultStatus(initialShipment.status));
-      setEventLocation(initialShipment.receiver_city || '');
       setReceiverForm({
         receiver_name: initialShipment.receiver_name || '',
         receiver_phone: initialShipment.receiver_phone || '',
@@ -573,6 +571,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       });
     }
   }, [initialShipment]);
+
+  // The milestone draft is a default for the next event. Re-applying it only when the
+  // shipment or its lifecycle status changes keeps a user's selection through re-renders.
+  useEffect(() => {
+    if (!initialShipment) return;
+    setEventStatus(getNextDefaultStatus(initialShipment.status));
+    setEventLocation(initialShipment.receiver_city || '');
+  }, [initialShipment?.id, initialShipment?.status]);
 
   useEffect(() => {
     if (!docsMenuOpen) return;
