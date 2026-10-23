@@ -387,7 +387,7 @@ export default function ClaimsSection() {
       {/* Adjudication & Detail Modal */}
       {activeClaim && (
         <PortalModal onClose={() => setActiveClaim(null)} ariaLabel="Claim investigation and adjudication">
-          <div role="dialog" aria-modal="true" className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl p-6 text-[var(--text-primary)]">
+          <div role="dialog" aria-modal="true" className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl p-4 sm:p-6 text-[var(--text-primary)]">
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-[var(--border-default)] pb-4">
               <div>

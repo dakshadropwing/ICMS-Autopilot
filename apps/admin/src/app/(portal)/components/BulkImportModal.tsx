@@ -127,7 +127,7 @@ export default function BulkImportModal({
 
   return (
     <PortalModal onClose={onClose} ariaLabel="Bulk CSV Booking">
-      <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-soft)]">
           <div className="flex items-center gap-3">

@@ -75,7 +75,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
   return createPortal(
     <div data-app-theme={appTheme} className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-8 shadow-2xl space-y-6 z-10">
+      <div className="relative bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-4xl w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-8 shadow-2xl space-y-6 z-10">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-gray-100 dark:border-white/10 pb-5">
           <div className="flex items-center space-x-4">
@@ -531,7 +531,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
         {/* Quick KYC Document Preview Modal */}
         {previewDoc && (
           <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="premium-bezel w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="premium-bezel w-full max-w-2xl max-h-[85dvh] flex flex-col overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-white/10 bg-gray-50/80 dark:bg-gray-500/20 dark:bg-white/5">
                 <div className="min-w-0">
                   <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">{previewDoc.name}</h4>
@@ -567,7 +567,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   <img
                     src={previewDoc.url}
                     alt={previewDoc.name}
-                    className="max-h-[60vh] max-w-full object-contain rounded-xl shadow-sm"
+                    className="max-h-[60dvh] max-w-full object-contain rounded-xl shadow-sm"
                   />
                 )}
               </div>

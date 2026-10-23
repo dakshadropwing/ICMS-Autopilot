@@ -38,7 +38,7 @@ export default function SSOCallbackPage() {
 
   if (error) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <div style={{ maxWidth: 360, textAlign: 'center' }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: '#dc2626', marginBottom: 8 }}>Sign-in error</div>
           <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 20 }}>{error}</div>
@@ -49,7 +49,7 @@ export default function SSOCallbackPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ textAlign: 'center' }}>
         <div style={{
           width: 32, height: 32, border: '3px solid var(--brand-hover)', borderTopColor: 'transparent',

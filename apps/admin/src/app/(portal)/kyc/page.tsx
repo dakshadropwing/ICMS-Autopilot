@@ -590,16 +590,16 @@ export default function KYCPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {/* Search Input */}
-            <div className="relative">
+            <div className="relative max-sm:w-full">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
                 placeholder="Search applicants, files..."
-                className="w-52 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                className="w-52 max-sm:w-full pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
 
@@ -858,7 +858,7 @@ export default function KYCPage() {
       {/* ── Document Verification Review Modal (Approve / Reject) ────────────────────── */}
       {selectedDoc && (
         <PortalModal onClose={() => setSelectedDoc(null)}>
-          <div className="premium-bezel relative w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="premium-bezel relative w-full max-w-lg max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-[var(--border-soft)]">
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">
@@ -1043,7 +1043,7 @@ export default function KYCPage() {
       {/* ── KYC Update Request Review Modal (Accept / Reject) ────────────────── */}
       {selectedUpdateRequest && (
         <PortalModal onClose={() => setSelectedUpdateRequest(null)}>
-          <div className="premium-bezel relative w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+          <div className="premium-bezel relative w-full max-w-4xl max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-[var(--border-soft)]">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-[var(--brand-hover)]" />

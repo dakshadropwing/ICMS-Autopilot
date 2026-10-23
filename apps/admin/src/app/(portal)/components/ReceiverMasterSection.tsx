@@ -483,7 +483,7 @@ export default function ReceiverMasterSection() {
 
       {showModal && (
         <PortalModal onClose={() => setShowModal(false)}>
-          <div className="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-lg p-4 sm:p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">Add New Receiver</h3>

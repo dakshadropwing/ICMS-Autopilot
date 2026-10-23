@@ -757,7 +757,7 @@ export default function VendorBillsPage() {
 
           {/* Search and Date Range */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[220px]">
+            <div className="relative min-w-[min(220px,100%)]">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
@@ -1015,7 +1015,7 @@ export default function VendorBillsPage() {
       {/* ── RECORD VENDOR BILL MODAL ─────────────────────────────────────── */}
       {mounted && showCreateModal && createPortal(
         <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="premium-bezel w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-6">
+          <div className="premium-bezel w-full max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 sm:p-7 space-y-6">
             
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
               <div className="flex items-center gap-3">
@@ -1764,7 +1764,7 @@ export default function VendorBillsPage() {
       {/* ── SYNC CARRIER BILL MODAL ─────────────────────────────────────── */}
       {mounted && showSyncCarrierModal && createPortal(
         <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="premium-bezel w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-5 bg-[var(--bg-card)]">
+          <div className="premium-bezel w-full max-w-xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6 sm:p-7 space-y-5 bg-[var(--bg-card)]">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-white/10 pb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
@@ -1889,7 +1889,7 @@ export default function VendorBillsPage() {
       {/* ── CONSTITUENT AWBS MODAL ─────────────────────────────────────── */}
       {mounted && showAwbModal && awbModalBill && createPortal(
         <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-[var(--bg-card)] w-full max-w-5xl max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-[var(--border-default)] dark:border-white/10">
+          <div className="bg-[var(--bg-card)] w-full max-w-5xl max-h-[92dvh] rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-[var(--border-default)] dark:border-white/10">
             
             {/* Modal Header */}
             <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-default)] dark:border-white/10 flex items-center justify-between gap-4 bg-[var(--bg-surface)]/60">

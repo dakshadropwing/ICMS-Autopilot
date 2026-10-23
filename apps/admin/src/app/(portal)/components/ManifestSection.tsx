@@ -1267,7 +1267,7 @@ export default function ManifestSection() {
 
           {/* Dialog Container */}
           <div
-            className="relative z-10 w-full max-w-5xl bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-default)] dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_65px_-12px_rgba(0,0,0,0.35)] flex flex-col max-h-[90vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
+            className="relative z-10 w-full max-w-5xl bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-default)] dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_65px_-12px_rgba(0,0,0,0.35)] flex flex-col max-h-[90dvh] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}

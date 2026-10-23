@@ -10,6 +10,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl, announcementsApi, SystemAnnouncement } from '@/lib/api';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
+import MobileTables from '@/components/MobileTables';
 import CommandPalette from './components/CommandPalette';
 import PageTransition from './components/PageTransition';
 import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
@@ -547,8 +548,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-[var(--text-primary)] antialiased">
+    <div className="flex h-dvh overflow-hidden bg-[var(--bg-page)] font-sans text-[var(--text-primary)] antialiased">
       <CommandPalette />
+      <MobileTables />
 
       {/* Impersonation banner — a top bar of the content column (it used to be a child of the
           row-flex shell, which laid it out as a tall block beside the sidebar). */}
@@ -564,7 +566,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Sidebar */}
       <aside
         data-theme={sidebarTheme}
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-[transform,width] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-[transform,width] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-dvh flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
           navOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'lg:w-20' : 'lg:w-60'}`}
       >
@@ -776,7 +778,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content wrapper */}
-      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-dvh min-w-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
         {impersonatingTenant && (
           <div role="status" className="bg-[var(--accent-primary)] text-white px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs font-semibold sticky top-0 z-50 shadow-sm shrink-0">
             <div className="flex items-center gap-2 min-w-0">

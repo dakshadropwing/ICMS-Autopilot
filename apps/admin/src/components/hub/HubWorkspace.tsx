@@ -1157,9 +1157,9 @@ function HubHandoverModal({
                   <X size={16} />
                 </button>
               </div>
-              <div className="p-3 flex items-center justify-center max-h-[75vh]">
+              <div className="p-3 flex items-center justify-center max-h-[75dvh]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={previewingPhoto.url} alt="Preview" className="max-h-[70vh] object-contain rounded-lg" />
+                <img src={previewingPhoto.url} alt="Preview" className="max-h-[70dvh] object-contain rounded-lg" />
               </div>
             </div>
           </div>
@@ -2563,7 +2563,7 @@ export default function HubWorkspace({
 
               {/* Barcode & Optical Camera Search Console */}
               <div className="flex items-center gap-2">
-                <div className="relative min-w-[280px]">
+                <div className="relative min-w-[min(280px,100%)]">
                   <ScanBarcode size={14} className="absolute left-3 top-2.5 text-[var(--text-muted)]" />
                   <input
                     type="text"

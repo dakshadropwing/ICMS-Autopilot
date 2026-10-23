@@ -103,10 +103,10 @@ export default function PortalModal({
         <div
           role="dialog"
           aria-modal="true"
-          className={`relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-soft)]/90 dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_65px_-12px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.06)] dark:shadow-[0_25px_65px_-12px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] transition-all animate-in fade-in zoom-in-95 duration-200`}
+          className={`relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[92dvh] my-auto bg-[var(--bg-card)] dark:bg-slate-900 border border-[var(--border-soft)]/90 dark:border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_65px_-12px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.06)] dark:shadow-[0_25px_65px_-12px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] transition-all animate-in fade-in zoom-in-95 duration-200`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-white/10 bg-[var(--bg-surface)]/70 dark:bg-slate-800/50">
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100 dark:border-white/10 bg-[var(--bg-surface)]/70 dark:bg-slate-800/50">
             <div>
               <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] dark:text-white tracking-tight">{title}</h3>
               {subtitle && <p className="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] mt-0.5">{subtitle}</p>}
@@ -122,7 +122,7 @@ export default function PortalModal({
               </button>
             )}
           </div>
-          <div className="p-6 overflow-y-auto">
+          <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain">
             {children}
           </div>
         </div>

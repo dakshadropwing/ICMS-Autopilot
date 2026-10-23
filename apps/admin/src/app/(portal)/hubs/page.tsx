@@ -1272,7 +1272,7 @@ export default function HubsPage() {
       {/* ── Toolbar: Search, Filters & View Toggle ───────────────────────── */}
       <div className="crm-card border border-[var(--border-default)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-xs bg-[var(--bg-card)]">
         {/* Search Input */}
-        <div className="relative flex-1 min-w-[240px]">
+        <div className="relative flex-1 min-w-[min(240px,100%)]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"

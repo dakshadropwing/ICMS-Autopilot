@@ -845,11 +845,16 @@ thead .table-sticky-actions {
   background: var(--bg-card);
   border: 1px solid var(--border-default);
   border-radius: 0.75rem;
-  padding: 0.5rem 0.875rem;
   font-size: 0.9375rem;
   font-weight: 500;
   color: var(--text-primary);
   transition: all var(--t-fast);
+}
+/* Padding lives in the components layer so utilities such as pl-9 / pr-8 (icon-in-input) can override it. */
+@layer components {
+  .crm-input {
+    padding: 0.5rem 0.875rem;
+  }
 }
 .crm-input:focus {
   outline: none;
@@ -1641,3 +1646,143 @@ td:last-child:has(button) {
     margin: 0 !important;
   }
 }
+
+/* ── Mobile: data tables become stacked cards (labels injected by <MobileTables />) ─────────── */
+@media (max-width: 767px) {
+  table[data-cards],
+  table[data-cards] tbody {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  table[data-cards] thead {
+    display: none;
+  }
+  table[data-cards] tbody tr {
+    display: block;
+    margin: 0 0 0.75rem;
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--border-default);
+    border-radius: 0.875rem;
+    background: var(--bg-card);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+  table[data-cards] tbody tr:last-child { margin-bottom: 0; }
+  table[data-cards] tbody tr td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: auto !important;
+    min-width: 0;
+    padding: 0.5rem 0 !important;
+    text-align: right;
+    border-bottom: 1px dashed var(--border-soft);
+    background: transparent !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    border-left-width: 0 !important;
+    border-right-width: 0 !important;
+  }
+  table[data-cards] tbody tr td button,
+  table[data-cards] tbody tr td a[class*="rounded"],
+  table[data-cards] tbody tr td [role="button"] {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+  }
+  table[data-cards] tbody tr td:last-child { border-bottom: none; }
+  table[data-cards] tbody tr td[data-empty] { display: none; }
+  table[data-cards] tbody tr td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 40%;
+    max-width: 40%;
+    overflow-wrap: normal;
+    hyphens: none;
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  table[data-cards] tbody tr td:not([data-label]) { justify-content: flex-start; text-align: left; }
+  table[data-cards] .table-sticky-awb,
+  table[data-cards] .table-sticky-actions {
+    position: static;
+    box-shadow: none;
+  }
+  table[data-cards] tbody tr:hover td { background: transparent; }
+  /* The wrapper frame is redundant once rows are cards themselves. */
+  .overflow-x-auto:has(> table[data-cards]),
+  .table-container:has(> table[data-cards]) {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow-x: visible;
+    padding: 0.75rem;
+  }
+}
+
+/* Native pickers must never be wider than the field/card they sit in (date inputs ignore width by default). */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="month"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Section list + editor pane (CMS homepage editor): side by side on tablet/desktop, stacked on phones. */
+.cms-split {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+@media (max-width: 767px) {
+  .cms-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* iOS Safari zooms the page when a focused field is smaller than 16px. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Fixed-width form fields (w-48 … w-96) must never be wider than the screen they sit on. */
+@media (max-width: 767px) {
+  input[class~="w-40"], input[class~="w-44"], input[class~="w-48"], input[class~="w-52"], input[class~="w-56"],
+  input[class~="w-60"], input[class~="w-64"], input[class~="w-72"], input[class~="w-80"], input[class~="w-96"],
+  select[class~="w-40"], select[class~="w-44"], select[class~="w-48"], select[class~="w-52"], select[class~="w-56"],
+  select[class~="w-60"], select[class~="w-64"], select[class~="w-72"], select[class~="w-80"], select[class~="w-96"] {
+    max-width: 100%;
+  }
+  /* Popovers / dropdown panels anchored with a fixed width stay inside the viewport. */
+  [class~="absolute"][class~="w-64"], [class~="absolute"][class~="w-72"], [class~="absolute"][class~="w-80"], [class~="absolute"][class~="w-96"] {
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+
+/* Phones: rows of two or more action buttons wrap instead of running off-screen. Tab bars and
+   scrollers (overflow-*) and bordered tab strips keep their single line. */
+@media (max-width: 639px) {
+  .flex:not(.flex-col):not(.flex-nowrap):not([class*="overflow"]):not([class*="border-b"]):has(> :is(button, .btn, select) ~ :is(button, .btn, select)) {
+    flex-wrap: wrap;
+  }
+}
+
+/* Segmented controls scroll sideways rather than being cut off. */
+@media (max-width: 767px) {
+  .seg-control {
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg-control::-webkit-scrollbar { display: none; }
+  .seg-control__item { white-space: nowrap; flex-shrink: 0; }
+}
+/* Native selects never exceed their row (long option labels otherwise force them wide). */
+select { max-width: 100%; }

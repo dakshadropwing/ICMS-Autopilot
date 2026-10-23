@@ -79,8 +79,8 @@ function MetricCard({
     <div className="crm-smooth crm-card p-4 transition-all relative overflow-hidden">
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] truncate">{label}</p>
-          <div className="text-2xl font-black text-[var(--text-primary)] mt-1 tracking-tight">{value}</div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] break-words">{label}</p>
+          <div className="text-xl sm:text-2xl font-black text-[var(--text-primary)] mt-1 tracking-tight break-words">{value}</div>
           {sublabel && <p className="text-xs text-[var(--text-muted)] mt-0.5">{sublabel}</p>}
         </div>
         <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs', t.iconBg)}>
@@ -210,8 +210,8 @@ export default function HubReportsPage() {
       </div>
 
       {/* ── Search Bar ────────────────────────────────────────────────────── */}
-      <div className="crm-card p-3 flex items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[240px]">
+      <div className="crm-card p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[min(240px,100%)]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"

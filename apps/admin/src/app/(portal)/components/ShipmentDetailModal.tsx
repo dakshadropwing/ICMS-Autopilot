@@ -1303,7 +1303,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         </div>
       )}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-[var(--border-default)] z-10">
+      <div className="relative bg-[var(--bg-card)] rounded-[28px] max-w-5xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden border border-[var(--border-default)] z-10">
         
         {/* Top Header */}
         <div className="bg-[var(--brand-primary)] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
@@ -3602,7 +3602,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         {/* Modal: Warehouse Scale Weight & Box Measurement Verification */}
         {showEditMeasurements && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="bg-[var(--bg-card)] border border-[var(--border-soft)] w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-soft)] w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--bg-surface)]">
                 <div className="flex items-center gap-2.5">

@@ -548,7 +548,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Verify Vendor Cost & Margin Modal */}
       {verifyQuote && (
         <PortalModal onClose={() => setVerifyQuote(null)}>
-          <div className="bg-[var(--bg-card)] rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-[var(--bg-card)] rounded-2xl max-w-2xl w-full p-4 sm:p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center pb-4 border-b border-[var(--border-default)]">
               <div>
                 <div className="flex items-center gap-2">
@@ -866,7 +866,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Accept Quote & Convert to Booking Modal */}
       {showAcceptModal && (
         <PortalModal onClose={() => setShowAcceptModal(null)}>
-          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-5 sm:p-8 shadow-2xl space-y-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
                 <h3 className="text-xl font-bold text-[var(--text-primary)]">Confirm & Book Shipment</h3>
@@ -953,7 +953,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       {/* Edit Quotation Modal */}
       {editingQuote && (
         <PortalModal onClose={() => setEditingQuote(null)}>
-          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-xl max-w-lg w-full p-5 sm:p-8 shadow-2xl space-y-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-white/10">
               <div>
                 <h3 className="text-xl font-bold text-[var(--text-primary)]">Edit Quotation</h3>

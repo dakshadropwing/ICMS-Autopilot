@@ -448,7 +448,7 @@ export default function DashboardSection() {
               </button>
             </div>
 
-            <div className="space-y-2.5 flex-1 min-w-[200px]">
+            <div className="space-y-2.5 flex-1 min-w-[min(200px,100%)]">
               {[
                 { color: 'bg-amber-500', label: 'Pending', key: 'pending', val: pending, pct: total > 0 ? Math.round((pending / total) * 100) : 0 },
                 { color: 'bg-sky-500', label: 'In Transit', key: 'in_transit', val: inTransit, pct: total > 0 ? Math.round((inTransit / total) * 100) : 0 },

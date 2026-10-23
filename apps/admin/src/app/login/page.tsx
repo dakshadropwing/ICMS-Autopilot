@@ -347,7 +347,7 @@ function AdminLoginContent() {
 
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100dvh',
       display: 'flex',
       background: '#f4f6f9',
       fontFamily: "'Inter', system-ui, sans-serif",
@@ -895,7 +895,7 @@ export default function AdminLoginPage() {
   return (
     <Suspense
       fallback={
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
+        <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
           <div style={{ width: 32, height: 32, border: '3px solid var(--brand-hover)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>

@@ -245,7 +245,7 @@ export function Panel({
     >
       <header
         className={cn(
-          'mb-3 flex min-h-[3.5rem] items-center justify-between gap-3 rounded-t-xl border-b px-4',
+          'mb-3 flex min-h-[3.5rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-t-xl border-b px-4 py-2',
           TONES[tone].tint,
           TONES[tone].tintBorder
         )}
