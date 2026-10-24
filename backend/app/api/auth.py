@@ -621,6 +621,42 @@ def login_otp_resend(
     }
 
 
+class EmailOtpLoginRequest(BaseModel):
+    email: EmailStr
+
+
+@router.post("/login-otp/request", status_code=200)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def login_otp_request(
+    request: Request,
+    body: EmailOtpLoginRequest,
+    db: Session = Depends(get_db),
+):
+    """Start a passwordless customer sign-in: email a one-time code.
+
+    Always answers the same way whether or not the address is registered (and
+    returns a challenge token either way), so it cannot be used to discover
+    accounts. Staff roles and accounts with 2FA enabled keep password sign-in.
+    The challenge is completed through /auth/login-otp/complete.
+    """
+    from app.services.otp_service import generate_login_otp
+
+    email = body.email.lower().strip()
+    user = db.query(User).filter(User.email == email).first()
+    eligible = bool(user and user.is_active and user.role == "customer" and not user.mfa_enabled)
+    dev_code = generate_login_otp(user.email, db) if eligible else None
+    mfa_token = create_access_token(
+        {"sub": str(user.id) if eligible else "0", "mfa_pending": True, "mfa_method": "email_otp"},
+        expires_delta=datetime.timedelta(minutes=10),
+    )
+    return {
+        "message": "If that email is registered, a verification code has been sent.",
+        "mfa_token": mfa_token,
+        "email": email,
+        "dev_otp": dev_code,
+    }
+
+
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---
 from app.core.impersonation import redeem_exchange_code
 

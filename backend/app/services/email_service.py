@@ -13,8 +13,10 @@ Configure via .env:
     EMAIL_FROM=UniEx Shipping <test.fenixa@dropwinggroups.com>
 """
 
+import html as _html
 import smtplib
 import traceback
+from urllib.parse import quote as _urlquote
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from concurrent.futures import ThreadPoolExecutor
@@ -124,7 +126,10 @@ def test_smtp_connection(host: str, port: int, user: str, password: str, from_em
 # ── Shared design system ─────────────────────────────────────────────────────
 
 _CSS = """
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
 <style>
+:root { color-scheme: light only; supported-color-schemes: light only; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #f4f6f9; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1a202c; }
 .wrap { max-width: 580px; margin: 40px auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; }
@@ -175,6 +180,87 @@ STATUS_HUMAN = {
 PORTAL_URL = "https://uniex.santhoshv.xyz"
 
 
+# ── Readable, client-proof layout (all styles inline, light only) ────────────
+# Mail apps drop <style> blocks or auto-invert colours in dark mode, which turned the
+# older class-based template black. Inline styles + bgcolor attributes survive both.
+
+def _esc(v) -> str:
+    return _html.escape(str(v if v is not None else ""), quote=True)
+
+
+def tracking_url(booking_number: str) -> str:
+    """Public tracking page for a shipment: opens the result directly, no sign-in."""
+    return f"{PORTAL_URL}/track?q={_urlquote(str(booking_number), safe='')}"
+
+
+_FONT = "-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
+
+
+def _email_shell(*, preheader: str, badge_text: str, badge_bg: str, badge_fg: str, heading: str,
+                 intro_html: str, highlight_label: str, highlight_value: str,
+                 rows: "list[tuple[str, str]]", cta_label: str, cta_url: str, extra_html: str = "",
+                 note: str = "") -> str:
+    row_html = "".join(
+        f'<tr><td style="padding:12px 0;border-top:1px solid #e5e7eb;font-size:14px;color:#4b5563;width:42%;'
+        f'vertical-align:top;font-family:{_FONT};">{_esc(k)}</td>'
+        f'<td style="padding:12px 0;border-top:1px solid #e5e7eb;font-size:15px;color:#111827;font-weight:600;'
+        f'vertical-align:top;font-family:{_FONT};">{v}</td></tr>'
+        for k, v in rows
+    )
+    note_html = (f'<p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#6b7280;font-family:{_FONT};">{note}</p>'
+                 if note else "")
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
+<title>{_esc(heading)}</title></head>
+<body style="margin:0;padding:0;background-color:#f3f4f6;" bgcolor="#f3f4f6">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f3f4f6;">{_esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4f6" style="background-color:#f3f4f6;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
+         style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
+    <tr><td style="padding:24px 32px 0;font-family:{_FONT};">
+      <span style="font-size:20px;font-weight:800;color:#1d4ed8;letter-spacing:-0.3px;">UniEx</span>
+      <span style="font-size:13px;color:#6b7280;margin-left:8px;">International Shipping</span>
+    </td></tr>
+    <tr><td style="padding:24px 32px 8px;font-family:{_FONT};">
+      <span style="display:inline-block;padding:5px 12px;border-radius:999px;background-color:{badge_bg};color:{badge_fg};font-size:12px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">{_esc(badge_text)}</span>
+      <h1 style="margin:14px 0 8px;font-size:26px;line-height:1.25;color:#111827;font-weight:800;">{_esc(heading)}</h1>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#374151;">{intro_html}</p>
+    </td></tr>
+    <tr><td style="padding:16px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eff6ff"
+             style="background-color:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;">
+        <tr><td style="padding:16px 20px;font-family:{_FONT};">
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#1e40af;">{_esc(highlight_label)}</div>
+          <div style="margin-top:4px;font-size:24px;font-weight:800;color:#111827;letter-spacing:0.5px;word-break:break-all;">{_esc(highlight_value)}</div>
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:8px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">{row_html}</table>
+    </td></tr>
+    <tr><td align="left" style="padding:24px 32px 0;font-family:{_FONT};">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td bgcolor="#1d4ed8" style="background-color:#1d4ed8;border-radius:8px;">
+          <a href="{_esc(cta_url)}" target="_blank"
+             style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;font-family:{_FONT};">{_esc(cta_label)}</a>
+        </td></tr></table>
+      <p style="margin:14px 0 0;font-size:12px;line-height:1.6;color:#6b7280;">Button not working? Copy this link into your browser:<br>
+        <a href="{_esc(cta_url)}" style="color:#1d4ed8;word-break:break-all;">{_esc(cta_url)}</a></p>
+      {extra_html}{note_html}
+    </td></tr>
+    <tr><td style="padding:28px 32px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="border-top:1px solid #e5e7eb;padding-top:16px;font-size:12px;line-height:1.6;color:#6b7280;font-family:{_FONT};">
+          UniEx International Shipping &nbsp;·&nbsp; support@uniex.in<br>This is an automated message, please do not reply to it.
+        </td></tr></table>
+    </td></tr>
+  </table>
+</td></tr></table>
+</body></html>"""
+
+
 # ── 1. Booking confirmation ──────────────────────────────────────────────────
 
 def send_booking_confirmation(
@@ -197,28 +283,23 @@ def send_booking_confirmation(
     pickup_str  = pickup_date or "To be scheduled"
 
     subject = f"Booking Confirmed — {booking_number}"
-    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
-<div class="wrap">
-  <div class="top-bar"></div>
-  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
-  <div class="body">
-    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
-    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your shipment has been booked successfully.</p>
-    <table class="info-table">
-      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
-      <tr><td class="lbl">Delivering to</td><td class="val">{receiver_name}, {receiver_country}</td></tr>
-      <tr><td class="lbl">Courier</td><td class="val">{courier_str}</td></tr>
-      <tr><td class="lbl">Est. Delivery</td><td class="val">{eta_str}</td></tr>
-      <tr><td class="lbl">Pickup Date</td><td class="val">{pickup_str}</td></tr>
-      <tr><td class="lbl">Amount</td><td class="val">{price_str}</td></tr>
-      <tr><td class="lbl">Status</td><td class="val"><span class="badge green">Confirmed</span></td></tr>
-    </table>
-    <p style="font-size:13px;color:#475569;">We'll notify you at each stage of your shipment.</p>
-    <a class="cta" href="{PORTAL_URL}/dashboard">Track Shipment</a>
-    <p class="note">If you have questions, email us at support@uniex.in with your booking number.</p>
-  </div>
-  {_FOOTER}
-</div></body></html>"""
+    track_url = tracking_url(booking_number)
+    html = _email_shell(
+        preheader=f"Booking {booking_number} is confirmed. Track it any time, no sign-in needed.",
+        badge_text="Confirmed", badge_bg="#dcfce7", badge_fg="#166534",
+        heading="Your booking is confirmed",
+        intro_html=f"Hi <strong>{_esc(customer_name)}</strong>, your shipment has been booked successfully. We will keep you posted at every stage.",
+        highlight_label="Booking number", highlight_value=booking_number,
+        rows=[
+            ("Delivering to", f"{_esc(receiver_name)}, {_esc(receiver_country)}"),
+            ("Courier", _esc(courier_str)),
+            ("Estimated delivery", _esc(eta_str)),
+            ("Pickup date", _esc(pickup_str)),
+            ("Amount", _esc(price_str)),
+        ],
+        cta_label="Track shipment", cta_url=track_url,
+        note="Questions? Write to support@uniex.in and quote your booking number.",
+    )
 
     text = (
         f"Booking Confirmed — {booking_number}\n\n"
@@ -228,7 +309,7 @@ def send_booking_confirmation(
         f"To: {receiver_name}, {receiver_country}\n"
         f"Courier: {courier_str} | ETA: {eta_str}\n"
         f"Pickup: {pickup_str} | Amount: {price_str}\n\n"
-        f"Track at: {PORTAL_URL}/dashboard\n"
+        f"Track at: {track_url}\n"
     )
     try:
         _send(to_email, subject, html, text)
@@ -263,30 +344,25 @@ def send_status_update(
       <a href="{support_url}" style="display:inline-block;padding:10px 20px;background:#1e40af;color:#fff;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">💬 Get Support</a>
     </div>"""
 
-    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
-<div class="wrap">
-  <div class="top-bar"></div>
-  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
-  <div class="body">
-    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
-    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your shipment status has been updated.</p>
-    <table class="info-table">
-      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
-      <tr><td class="lbl">Destination</td><td class="val">{receiver_name}, {receiver_country}</td></tr>
-      <tr><td class="lbl">Current Status</td><td class="val"><span class="badge {badge_cls}">{human}</span></td></tr>
-    </table>
-    <a class="cta" href="{PORTAL_URL}/dashboard">View Shipment</a>
-    {support_section}
-  </div>
-  {_FOOTER}
-</div></body></html>"""
+    track_url = tracking_url(booking_number)
+    colours = {"delivered": ("#dcfce7", "#166534"), "cancelled": ("#fee2e2", "#991b1b")}
+    bg, fg = colours.get(new_status, ("#fef3c7", "#92400e") if badge_cls == "amber" else ("#dbeafe", "#1e40af"))
+    html = _email_shell(
+        preheader=f"{human}: booking {booking_number}",
+        badge_text=human, badge_bg=bg, badge_fg=fg,
+        heading="Your shipment status changed",
+        intro_html=f"Hi <strong>{_esc(customer_name)}</strong>, here is the latest on your shipment.",
+        highlight_label="Booking number", highlight_value=booking_number,
+        rows=[("Current status", _esc(human)), ("Destination", f"{_esc(receiver_name)}, {_esc(receiver_country)}")],
+        cta_label="Track shipment", cta_url=track_url, extra_html=support_section,
+    )
 
     text = (
         f"Shipment Update — {booking_number}\n\n"
         f"Hi {customer_name},\n"
         f"Status: {human}\n"
         f"Destination: {receiver_name}, {receiver_country}\n\n"
-        f"Track at: {PORTAL_URL}/dashboard\n"
+        f"Track at: {tracking_url(booking_number)}\n"
     )
     try:
         _send(to_email, subject, html, text)
@@ -372,30 +448,21 @@ def send_payment_confirmation(
 
     amount_str = f"₹{amount:,.2f}"
     subject = f"Payment Confirmed — {booking_number}"
-    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
-<div class="wrap">
-  <div class="top-bar"></div>
-  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
-  <div class="body">
-    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
-    <p style="font-size:13px;color:#475569;margin-bottom:4px;">We have received your payment successfully.</p>
-    <table class="info-table">
-      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
-      <tr><td class="lbl">Payment ID</td><td class="val">{payment_id}</td></tr>
-      <tr><td class="lbl">Amount Paid</td><td class="val">{amount_str}</td></tr>
-      <tr><td class="lbl">Status</td><td class="val"><span class="badge green">Paid</span></td></tr>
-    </table>
-    <p style="font-size:13px;color:#475569;">Your shipment will be picked up shortly.</p>
-    <a class="cta" href="{PORTAL_URL}/dashboard">Track Shipment</a>
-  </div>
-  {_FOOTER}
-</div></body></html>"""
+    html = _email_shell(
+        preheader=f"We received {amount_str} for booking {booking_number}.",
+        badge_text="Paid", badge_bg="#dcfce7", badge_fg="#166534",
+        heading="Payment received",
+        intro_html=f"Hi <strong>{_esc(customer_name)}</strong>, thank you. Your payment went through and your shipment will be picked up shortly.",
+        highlight_label="Booking number", highlight_value=booking_number,
+        rows=[("Payment ID", _esc(payment_id)), ("Amount paid", _esc(amount_str))],
+        cta_label="Track shipment", cta_url=tracking_url(booking_number),
+    )
 
     text = (
         f"Payment Confirmed — {booking_number}\n\n"
         f"Hi {customer_name},\n"
         f"Amount: {amount_str} | Payment ID: {payment_id}\n\n"
-        f"Track at: {PORTAL_URL}/dashboard\n"
+        f"Track at: {tracking_url(booking_number)}\n"
     )
     try:
         _send(to_email, subject, html, text)

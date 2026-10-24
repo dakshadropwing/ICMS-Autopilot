@@ -8,6 +8,7 @@ Session-6 additions:
 """
 from datetime import timedelta
 import logging
+import secrets
 import threading
 import time
 from datetime import datetime
@@ -192,14 +193,16 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
     - Email uniqueness
     - Password strength policy
     """
-    # Password strength check BEFORE hitting the DB
-    try:
-        validate_password_strength(req.password)
-    except PasswordStrengthError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=str(exc),
-        )
+    # Password strength check BEFORE hitting the DB (only when one was supplied)
+    passwordless = not req.password
+    if not passwordless:
+        try:
+            validate_password_strength(req.password)
+        except PasswordStrengthError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=str(exc),
+            )
 
     # Normalise on write. login_user() looks up `email.lower().strip()`, so an
     # address stored with different casing could never be logged into again.
@@ -231,7 +234,9 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
     # tenant so the customer is not locked out of tenant-scoped routes.
     resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
 
-    hashed = get_password_hash(req.password)
+    # A passwordless account gets a random secret nobody knows, so the password
+    # sign-in can never succeed; the owner signs in with an emailed code.
+    hashed = get_password_hash(req.password if not passwordless else secrets.token_urlsafe(32))
     user = User(
         email=email,
         hashed_password=hashed,
@@ -248,7 +253,8 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
 
     logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, resolved_tenant_id)
 
-    if not settings.is_production or getattr(settings, "ALLOW_DEV_OTP", False):
+    # Passwordless sign-ups must always prove the email: the code IS the credential.
+    if not passwordless and (not settings.is_production or getattr(settings, "ALLOW_DEV_OTP", False)):
         user.is_verified = True
         db.commit()
         sid = session_service.open_session(db, user)

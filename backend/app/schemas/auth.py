@@ -4,7 +4,8 @@ from typing import Optional
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str
+    # Optional: customers sign up passwordless and prove the email with a one-time code.
+    password: Optional[str] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
 
