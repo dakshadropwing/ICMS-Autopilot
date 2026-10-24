@@ -123,7 +123,7 @@ def test_status_change_fires_the_matching_event(client, db):
     t = _tenant(db, webhook_url="https://h.example.com/x")
     h = sa_headers()
     fired = []
-    with patch("app.services.webhook_service.fire_tenant_event", side_effect=lambda event, **kw: fired.append(event)), \
+    with patch("app.services.webhook_service.fire_tenant_event", side_effect=lambda event, *a, **kw: fired.append(event)), \
          patch("app.services.monolith_client.sync_tenant_status"), patch("app.services.monolith_client.revoke_tenant_sessions"):
         r = client.post(f"{API}/tenants/{t.id}/status", json={"status": "suspended"}, headers=h)
     assert r.status_code == 200, r.text
@@ -300,3 +300,34 @@ def test_custom_feature_can_sit_under_a_module(client, db):
     client.post(f"{API}/tenants/{t.id}/features", json={"feature_key": "crm", "is_enabled": False}, headers=h)
     m = client.get(f"{API}/tenants/{t.id}/features-matrix", headers=h).json()
     assert next(c for c in m["custom"] if c["key"] == f"{key}_x")["effective"] is False
+
+
+# ── business verification (KYC) ──────────────────────────────────────────────
+
+def test_business_kyc_proxies_and_review_fires_the_agency_webhook(client, db):
+    t = _tenant(db, webhook_url="https://h.example.com/x")
+    h = sa_headers()
+    overview = [{"tenant_id": t.id, "tenant_name": t.company_name, "slug": t.slug, "tenant_status": "active", "status": "in_review",
+                 "required_total": 5, "required_approved": 0, "pending": 1, "rejected": 0, "last_submitted_at": None}]
+    detail = {"tenant_id": t.id, "status": "in_review", "required_total": 5, "required_approved": 0, "pending": 1, "rejected": 0,
+              "last_submitted_at": None, "items": []}
+    with patch("app.services.monolith_client.list_business_kyc", return_value=overview), \
+         patch("app.services.monolith_client.get_tenant_business_kyc", return_value=detail):
+        assert client.get(f"{API}/kyc/business", headers=h).json()[0]["tenant_id"] == t.id
+        d = client.get(f"{API}/tenants/{t.id}/business-kyc", headers=h).json()
+        assert d["tenant_name"] == t.company_name and d["status"] == "in_review"
+    assert client.get(f"{API}/tenants/99999999/business-kyc", headers=h).status_code == 404
+
+    fired = []
+    result = {"success": True, "doc_id": 7, "status": "rejected", "doc_type": "biz_pan", "tenant_id": t.id}
+    with patch("app.services.monolith_client.review_kyc_document", return_value=result), \
+         patch("app.services.webhook_service.fire_tenant_event", side_effect=lambda event, *a, **kw: fired.append(event)):
+        r = client.post(f"{API}/kyc/7/review", json={"status": "rejected", "rejection_reason": "Image is blurry"}, headers=h)
+    assert r.status_code == 200 and fired == ["kyc.rejected"]
+    # a customer-level document review does not notify the agency's webhook
+    fired.clear()
+    other = {"success": True, "doc_id": 8, "status": "approved", "doc_type": "aadhaar", "tenant_id": t.id}
+    with patch("app.services.monolith_client.review_kyc_document", return_value=other), \
+         patch("app.services.webhook_service.fire_tenant_event", side_effect=lambda event, *a, **kw: fired.append(event)):
+        client.post(f"{API}/kyc/8/review", json={"status": "approved"}, headers=h)
+    assert fired == []

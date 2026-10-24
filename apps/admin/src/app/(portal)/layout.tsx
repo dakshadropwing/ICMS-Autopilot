@@ -9,6 +9,7 @@ import { AppThemeContext } from '@/contexts/AppThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl, announcementsApi, SystemAnnouncement } from '@/lib/api';
+import { businessKycApi, type BusinessKycStatus } from '@uniex/api-client';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import MobileTables from '@/components/MobileTables';
 import CommandPalette from './components/CommandPalette';
@@ -21,7 +22,7 @@ import {
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
-  PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
+  BadgeCheck, PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -134,6 +135,7 @@ const NAV_CATEGORIES = [
       { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm', 'marketing'] },
       { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: [] },
       { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
+      { href: '/business-kyc', label: 'Business Verification', icon: BadgeCheck, roles: ['admin'] },
     ],
   },
   {
@@ -454,6 +456,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     } catch (err) {
       console.warn('[notifications] mark all read failed', err);
     }
+  };
+
+  // ── Business verification banner (admins only; cached 5 min per session) ──
+  const [bkycStatus, setBkycStatus] = useState<BusinessKycStatus | null>(null);
+  const [bkycDismissed, setBkycDismissed] = useState(false);
+  useEffect(() => {
+    if (user?.role !== 'admin') return;
+    try { if (sessionStorage.getItem('icms_bkyc_dismissed') === '1') setBkycDismissed(true); } catch { /* ignore */ }
+    try {
+      const raw = sessionStorage.getItem('icms_bkyc_status');
+      if (raw) {
+        const c = JSON.parse(raw) as { status?: BusinessKycStatus; at?: number };
+        if (c.status && typeof c.at === 'number' && Date.now() - c.at < 5 * 60_000) { setBkycStatus(c.status); return; }
+      }
+    } catch { /* ignore */ }
+    let cancelled = false;
+    businessKycApi.get().then(d => {
+      if (cancelled) return;
+      setBkycStatus(d.status);
+      try { sessionStorage.setItem('icms_bkyc_status', JSON.stringify({ status: d.status, at: Date.now() })); } catch { /* ignore */ }
+    }).catch(() => { /* silent */ });
+    return () => { cancelled = true; };
+  }, [user?.role]);
+  const dismissBkyc = () => {
+    setBkycDismissed(true);
+    try { sessionStorage.setItem('icms_bkyc_dismissed', '1'); } catch { /* ignore */ }
   };
 
   useEffect(() => {
@@ -1112,6 +1140,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Business verification reminder (admins) */}
+        {user?.role === 'admin' && bkycStatus && bkycStatus !== 'verified' && !bkycDismissed && !(pathname ?? '').startsWith('/business-kyc') && (
+          <div className="w-full px-4 sm:px-6 pt-4 max-w-[1600px] mx-auto">
+            <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-800 dark:text-amber-200">
+              <BadgeCheck size={16} className="shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 font-medium">Verify your business to keep your account in good standing</span>
+              <Link href="/business-kyc" className="shrink-0 rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700 transition-colors">
+                {bkycStatus === 'action_needed' ? 'Review documents' : 'Start verification'}
+              </Link>
+              <button type="button" onClick={dismissBkyc} aria-label="Dismiss verification reminder" className="shrink-0 rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10 transition-colors">
+                <X size={14} />
+              </button>
+            </div>
           </div>
         )}
 

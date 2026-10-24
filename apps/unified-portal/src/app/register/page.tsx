@@ -25,7 +25,7 @@ import {
 import { fadeUp } from '@/lib/motion';
 import Logo from '@/components/Logo';
 import { getApiBaseUrl } from '@/lib/api';
-import OtpInput from '@/components/OtpInput';
+import OTPVerification from '@/components/OTPVerification';
 
 type StrengthLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -233,33 +233,28 @@ function RegisterContent() {
     [form, passwordScore, register, router, redirectUrl]
   );
 
-  const handleVerifyOtp = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!otp || otp.trim().length < 6) {
-        setError('Please enter the 6-digit code sent to your email.');
-        return;
-      }
-      setError('');
-      setLoading(true);
+  const verifyCode = useCallback(
+    async (code: string) => {
       try {
-        await completeEmailOtp(mfaToken, otp.trim());
-        try {
-          sessionStorage.removeItem('uniex_register_draft');
-        } catch {}
-        if (redirectUrl && redirectUrl.startsWith('/')) {
-          router.push(redirectUrl);
-        } else {
-          router.push('/dashboard');
-        }
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Invalid or expired code.');
-      } finally {
-        setLoading(false);
+        await completeEmailOtp(mfaToken, code.trim());
+      } catch (err) {
+        throw err instanceof Error ? err : new Error('Invalid or expired code.');
       }
     },
-    [mfaToken, otp, completeEmailOtp, redirectUrl, router]
+    [mfaToken, completeEmailOtp]
   );
+
+  // Runs after the card's success animation has played.
+  const finishRegistration = useCallback(() => {
+    try {
+      sessionStorage.removeItem('uniex_register_draft');
+    } catch {}
+    if (redirectUrl && redirectUrl.startsWith('/')) {
+      router.push(redirectUrl);
+    } else {
+      router.push('/dashboard');
+    }
+  }, [redirectUrl, router]);
 
   const handleResendOtp = useCallback(async () => {
     if (!mfaToken) return;
@@ -356,54 +351,17 @@ function RegisterContent() {
                   </div>
                 )}
 
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="py-2">
-                  <label id="reg-otp-label" className={`${labelClass} text-center mb-3`}>
-                    6-digit verification code
-                  </label>
-                  <OtpInput
-                    id="reg-otp"
-                    value={otp}
-                    onChange={setOtp}
-                    hasError={!!error}
-                  />
-                </div>
-
-                  <div className="text-xs">
-                    {resendCountdown > 0 ? (
-                      <span className="text-ink-muted">
-                        Resend available in{' '}
-                        <span className="tabular-nums font-semibold text-ink">{resendCountdown}</span>s
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleResendOtp}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        Resend code
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={loading || otp.length < 6}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-semibold text-white shadow-xs transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                        Verifying…
-                      </>
-                    ) : (
-                      <>
-                        Complete verification
-                        <CheckCircle2 size={16} aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
-                </form>
+                <OTPVerification
+                  id="reg-otp"
+                  length={6}
+                  title="Verify your email"
+                  subtitle="We sent a 6-digit code to your email. Your account is created as soon as it is entered."
+                  successSubtitle="Your account is ready."
+                  resendIn={resendCountdown}
+                  onResend={handleResendOtp}
+                  onVerify={verifyCode}
+                  onVerified={finishRegistration}
+                />
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">

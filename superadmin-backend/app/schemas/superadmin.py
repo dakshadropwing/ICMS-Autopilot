@@ -139,6 +139,7 @@ class TenantOut(TenantBase):
     users_count: int = 0
     shipments_count: int = 0
     customers_count: int = 0
+    kyc_status: str = "not_started"
     features: Optional[List[Dict[str, Any]]] = None
     webhook_url: Optional[str] = None
 

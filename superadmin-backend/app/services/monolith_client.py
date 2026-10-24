@@ -129,6 +129,14 @@ def delete_operator(operator_id: int, actor_user_id: Optional[int] = None) -> di
 
 # ─── KYC ─────────────────────────────────────────────────────────────────────
 
+def list_business_kyc() -> List[dict]:
+    return _request("GET", "/internal/business-kyc", "listing business verifications")
+
+
+def get_tenant_business_kyc(tenant_id: int) -> dict:
+    return _request("GET", f"/internal/tenants/{tenant_id}/business-kyc", "reading the business verification")
+
+
 def list_tenant_kyc(tenant_id: int) -> List[dict]:
     return _request("GET", f"/internal/tenants/{tenant_id}/kyc", "listing tenant KYC documents")
 

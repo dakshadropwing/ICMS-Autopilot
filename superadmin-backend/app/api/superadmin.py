@@ -731,6 +731,27 @@ def list_tenant_kyc(
     return superadmin_service.list_tenant_kyc(tenant_id=tenant_id, db=db)
 
 
+@router.get("/kyc/business")
+def business_kyc_overview(
+    claims: dict = Depends(require_permission("kyc.review")),
+):
+    """Every agency's business-verification status (one row per tenant)."""
+    return monolith_client.list_business_kyc()
+
+
+@router.get("/tenants/{tenant_id}/business-kyc")
+def tenant_business_kyc(
+    tenant_id: int,
+    claims: dict = Depends(require_permission("kyc.review")),
+    db: Session = Depends(get_db),
+):
+    from app.models.tenant import Tenant
+    t = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return {**monolith_client.get_tenant_business_kyc(tenant_id), "tenant_name": t.company_name, "tenant_email": t.email}
+
+
 @router.post("/kyc/{doc_id}/review")
 def review_kyc_document(
     doc_id: int,

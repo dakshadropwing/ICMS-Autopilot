@@ -1370,6 +1370,8 @@ export interface TenantInfo {
   users_count: number;
   shipments_count: number;
   customers_count: number;
+  /** Business verification: not_started | incomplete | in_review | action_needed | verified */
+  kyc_status?: string;
   rate_limit_rpm?: number;
   webhook_url?: string | null;
   features?: { id?: number; key: string; enabled: boolean; config?: string }[];
@@ -1670,6 +1672,47 @@ export interface AuditLogPage {
   page: number;
   page_size: number;
   pages: number;
+}
+
+export interface BusinessKycOverviewRow {
+  tenant_id: number;
+  tenant_name: string;
+  slug: string;
+  tenant_status: string;
+  status: 'not_started' | 'incomplete' | 'in_review' | 'action_needed' | 'verified';
+  required_total: number;
+  required_approved: number;
+  pending: number;
+  rejected: number;
+  last_submitted_at: string | null;
+}
+
+export interface TenantBusinessKyc extends Omit<BusinessKycOverviewRow, 'tenant_name' | 'slug' | 'tenant_status'> {
+  tenant_name: string;
+  tenant_email?: string | null;
+  items: {
+    doc_type: string;
+    label: string;
+    required: boolean;
+    description: string;
+    document: BusinessKycDocRow | null;
+    history: BusinessKycDocRow[];
+  }[];
+}
+
+export interface BusinessKycDocRow {
+  id: number;
+  doc_type: string;
+  label: string;
+  status: 'pending' | 'approved' | 'rejected';
+  rejection_reason: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  uploaded_at: string | null;
+  reviewed_at: string | null;
+  uploaded_by: string | null;
+  reviewed_by: string | null;
 }
 
 export interface KYCDocOut {

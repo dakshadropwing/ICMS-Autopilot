@@ -17,6 +17,7 @@ import { ConfirmModal, ErrorState, EmptyState, SkeletonTable } from '@/component
 import { isValidEmail, isValidPhone, isValidDomain, isValidHexColor, isValidUrl } from '@/lib/validation';
 import { auditCellText, prettyJson } from '@/lib/audit-format';
 import ProvisioningBanner from './tabs/ProvisioningBanner';
+import KycStatusBadge from '@/components/KycStatusBadge';
 import BrandingTab from './tabs/BrandingTab';
 import DomainsTab from './tabs/DomainsTab';
 import FeaturesTab from './tabs/FeaturesTab';
@@ -1196,6 +1197,7 @@ export default function TenantControlCenterPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
                 <h1 className="text-xl md:text-2xl font-bold text-gray-900" style={{ color: 'var(--text-1)' }}>{tenant.company_name}</h1>
                 <StatusBadge status={tenant.status} />
+                <Link href="/kyc" title="Business verification" style={{ textDecoration: 'none' }}><KycStatusBadge status={tenant.kyc_status} /></Link>
                 {tenant.is_expired && <span className="badge badge-error">LOCKED</span>}
               </div>
               <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-3)', marginBottom: 4 }}>/{tenant.slug} · ID #{tenant.id}</div>

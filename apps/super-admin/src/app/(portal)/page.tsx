@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { superadminApi, SuperAdminDashboardData, ExpiringTenantInfo } from '@/lib/api';
 import { PageHeader, SkeletonCard, ErrorState, EmptyState, useToast } from '@/components/ui';
+import { GlassDashboard } from '@/components/glass/GlassDashboard';
+import { useIsGlass } from '@/components/glass/useTheme';
 
 function statusBadge(status: string) {
   const map: Record<string, string> = {
@@ -30,6 +32,7 @@ export default function SuperAdminDashboardPage() {
   const [successNotice, setSuccessNotice] = useState('');
   const [loadError, setLoadError] = useState('');
   const toast = useToast();
+  const isGlass = useIsGlass();
 
   const loadData = () => {
     setLoading(true);
@@ -108,6 +111,19 @@ export default function SuperAdminDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {isGlass ? (
+        <GlassDashboard
+          stats={stats}
+          scanning={scanning}
+          notice={successNotice}
+          onScan={handleScanExpirations}
+          onRefresh={loadData}
+          onRemind={t => {
+            setReminderModal(t);
+            setReminderMessage(`Dear ${t.company_name} Team, your subscription expires on ${t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'soon'}. Please complete renewal to prevent portal lockout.`);
+          }}
+        />
+      ) : (<>
       <PageHeader
         title="Platform Dashboard"
         subtitle="Multi-tenant SaaS platform telemetry and control"
@@ -407,6 +423,8 @@ export default function SuperAdminDashboardPage() {
           ))}
         </div>
       </div>
+
+      </>)}
 
       {/* AI Reminder Modal */}
       {reminderModal && (

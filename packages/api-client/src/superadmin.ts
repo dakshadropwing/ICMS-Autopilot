@@ -81,6 +81,8 @@ import type {
   DomainVerifyResult,
   DomainSslResult,
   TenantUsageHistory,
+  BusinessKycOverviewRow,
+  TenantBusinessKyc,
 } from './types';
 
 export interface BillingSellerProfile {
@@ -497,6 +499,12 @@ export const superadminApi = {
   },
 
   // ── KYC ──────────────────────────────────────────────────────────────────
+
+  /** One row per agency with its business-verification progress. */
+  listBusinessKyc: () => request<BusinessKycOverviewRow[]>('/api/superadmin/kyc/business'),
+
+  getTenantBusinessKyc: (tenantId: number) =>
+    request<TenantBusinessKyc>(`/api/superadmin/tenants/${tenantId}/business-kyc`),
 
   listTenantKYC: (tenantId: number) =>
     request<KYCDocOut[]>(`/api/superadmin/tenants/${tenantId}/kyc`),

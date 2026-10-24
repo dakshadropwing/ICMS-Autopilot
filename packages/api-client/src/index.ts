@@ -55,6 +55,8 @@ export {
 export { paymentsApi } from './payments';
 export { documentsApi } from './documents';
 export { kycApi } from './kyc';
+export { businessKycApi } from './business-kyc';
+export * from './business-kyc';
 export type { KYCValidationResult } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
@@ -293,6 +295,9 @@ export type {
   DomainVerifyResult,
   DomainSslResult,
   TenantUsageHistory,
+  BusinessKycOverviewRow,
+  TenantBusinessKyc,
+  BusinessKycDocRow,
 
   // Live Support
   LiveConversation,

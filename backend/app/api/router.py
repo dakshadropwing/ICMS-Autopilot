@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from app.api import admin, auth, pricing, shipments, tracking, users, operations, package_categories
-from app.api import payments, documents, support, kyc, coupons, notifications, search, settings as settings_api
+from app.api import payments, documents, support, kyc, business_kyc, coupons, notifications, search, settings as settings_api
 from app.api import fulfilment
 from app.api import field
 from app.api import hubs
@@ -46,6 +46,7 @@ api_router.include_router(payments.router)
 api_router.include_router(documents.router)   # /api/shipments/{id}/awb, /invoice, & /documents
 api_router.include_router(support.router)
 api_router.include_router(kyc.router)
+api_router.include_router(business_kyc.router)
 api_router.include_router(coupons.router)
 api_router.include_router(notifications.router)
 # Release gate, POD, NDR and cash-on-pickup.

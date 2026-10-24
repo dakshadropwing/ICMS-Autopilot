@@ -114,6 +114,10 @@ def _format_update_request(req: KYCUpdateRequest) -> KYCUpdateRequestOut:
 
 # --- Endpoints ---
 
+# Documents a courier agency (tenant) submits about its own business. They are reviewed by the platform
+# operator (Super Admin), never by the agency's own staff, so every tenant-level queue below excludes them.
+BUSINESS_PREFIX = "biz_"
+
 ALLOWED_KYC_TYPES = {
     "passport", "aadhaar", "pan", "driving_license", "voter_id",
     "gst_certificate", "gst_iec", "address_proof", "other",
@@ -349,7 +353,7 @@ def list_pending_kyc(
     docs = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
-        .filter(User.tenant_id == tenant_id)
+        .filter(User.tenant_id == tenant_id, ~KYCDocument.doc_type.startswith(BUSINESS_PREFIX))
         .filter(KYCDocument.status == "pending")
         .order_by(KYCDocument.created_at.desc())
         .all()
@@ -368,7 +372,7 @@ def list_all_kyc(
     query = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
-        .filter(User.tenant_id == tenant_id)
+        .filter(User.tenant_id == tenant_id, ~KYCDocument.doc_type.startswith(BUSINESS_PREFIX))
     )
     if status and isinstance(status, str) and not hasattr(status, 'default'):
         query = query.filter(KYCDocument.status == status)
@@ -388,7 +392,7 @@ def review_kyc(
     doc = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
-        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id, ~KYCDocument.doc_type.startswith(BUSINESS_PREFIX))
         .first()
     )
     if not doc:
@@ -425,7 +429,7 @@ def auto_validate_kyc_doc(
     doc = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
-        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id, ~KYCDocument.doc_type.startswith(BUSINESS_PREFIX))
         .first()
     )
     if not doc:
@@ -444,7 +448,7 @@ def auto_approve_kyc_doc(
     doc = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
-        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id, ~KYCDocument.doc_type.startswith(BUSINESS_PREFIX))
         .first()
     )
     if not doc:
@@ -495,7 +499,7 @@ def batch_auto_validate_kyc(
     pending_docs = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
-        .filter(KYCDocument.status == "pending", User.tenant_id == tenant_id)
+        .filter(KYCDocument.status == "pending", User.tenant_id == tenant_id, ~KYCDocument.doc_type.startswith(BUSINESS_PREFIX))
         .all()
     )
     results = [validate_kyc_document(d, db) for d in pending_docs]
@@ -613,7 +617,13 @@ def _authorize_kyc_doc(doc: KYCDocument, current_user: Optional[User]) -> None:
         raise HTTPException(status_code=401, detail="Authentication required")
     if current_user.id == doc.user_id:
         return
-    if current_user.role in ("superadmin", "admin", "operations"):
+    if current_user.role == "superadmin":
+        return
+    owner_tenant = getattr(doc.user, "tenant_id", None)
+    if current_user.role in ("admin", "operations") and owner_tenant is not None and owner_tenant == current_user.tenant_id:
+        # an agency's business documents are for its administrators and the platform only
+        if (doc.doc_type or "").startswith(BUSINESS_PREFIX) and current_user.role != "admin":
+            raise HTTPException(status_code=403, detail="Not authorised")
         return
     raise HTTPException(status_code=403, detail="Not authorised")
 

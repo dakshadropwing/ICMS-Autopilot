@@ -350,6 +350,7 @@ def _tenant_to_dict(
         "users_count": stats.get("users_count", 0),
         "shipments_count": stats.get("shipments_count", 0),
         "customers_count": stats.get("customers_count", 0),
+        "kyc_status": stats.get("kyc_status", "not_started"),
     }
 
 
@@ -1571,6 +1572,12 @@ def review_kyc_document(doc_id: int, review_in, admin_claims: dict, db: Session)
         new_val=json.dumps({"status": review_in.status, "reason": review_in.rejection_reason}),
     )
     db.commit()
+    tenant_id = (result or {}).get("tenant_id")
+    if tenant_id and str((result or {}).get("doc_type") or "").startswith("biz_"):
+        tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if tenant:
+            _fire_event(f"kyc.{review_in.status}", tenant,
+                        {"doc_type": result.get("doc_type"), "status": review_in.status, "reason": review_in.rejection_reason})
     return result
 
 

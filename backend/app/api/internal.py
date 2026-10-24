@@ -701,6 +701,36 @@ def internal_list_tenant_kyc(tenant_id: int, db: Session = Depends(get_db)):
     return result
 
 
+@router.get("/business-kyc", dependencies=[Depends(require_internal_secret)])
+def internal_business_kyc_overview(db: Session = Depends(get_db)):
+    """Every tenant's business-verification status, for the Super Admin review queue."""
+    from app.models.tenant import Tenant
+    from app.services import business_kyc as bk
+    rows = []
+    for t in db.query(Tenant).order_by(Tenant.company_name).all():
+        s = bk.summary(db, t.id)
+        rows.append({"tenant_id": t.id, "tenant_name": t.company_name, "slug": t.slug, "tenant_status": t.status, **s})
+    return rows
+
+
+@router.get("/tenants/{tenant_id}/business-kyc", dependencies=[Depends(require_internal_secret)])
+def internal_tenant_business_kyc(tenant_id: int, db: Session = Depends(get_db)):
+    """The checklist for one tenant with the current document per item and the earlier attempts."""
+    from app.services import business_kyc as bk
+    docs = bk.tenant_documents(db, tenant_id)
+    current = bk.latest_by_type(docs)
+    ids = {d.user_id for d in docs} | {d.reviewed_by_id for d in docs if d.reviewed_by_id}
+    emails = {u.id: u.email for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
+    items = []
+    for r in bk.REQUIREMENTS:
+        cur = current.get(r["doc_type"])
+        history = [bk.doc_view(d, emails.get(d.user_id), emails.get(d.reviewed_by_id))
+                   for d in docs if d.doc_type == r["doc_type"] and (cur is None or d.id != cur.id)]
+        items.append({**r, "document": bk.doc_view(cur, emails.get(cur.user_id), emails.get(cur.reviewed_by_id)) if cur else None,
+                      "history": history})
+    return {"tenant_id": tenant_id, **bk.summary(db, tenant_id), "items": items}
+
+
 @router.get("/kyc/{doc_id}/view", dependencies=[Depends(require_internal_secret)])
 def internal_view_kyc_document(doc_id: int, db: Session = Depends(get_db)):
     """Stream a KYC document binary to the super-admin backend for proxied review."""
@@ -800,11 +830,13 @@ def internal_tenants_stats(tenant_ids: str, db: Session = Depends(get_db)):
         .group_by(Shipment.tenant_id)
         .all()
     )
+    from app.services import business_kyc as _bk
     return {
         str(tid): {
             "users_count": users_by_tenant.get(tid, 0),
             "customers_count": customers_by_tenant.get(tid, 0),
             "shipments_count": shipments_by_tenant.get(tid, 0),
+            "kyc_status": _bk.summary(db, tid)["status"],
         }
         for tid in ids
     }
@@ -1036,7 +1068,8 @@ def internal_review_kyc(doc_id: int, body: KYCReviewIn, db: Session = Depends(ge
                old_val=json.dumps({"status": old_status}),
                new_val=json.dumps({"status": body.status, "reason": body.rejection_reason}))
     db.commit()
-    return {"success": True, "doc_id": doc_id, "status": doc.status}
+    return {"success": True, "doc_id": doc_id, "status": doc.status, "doc_type": doc.doc_type,
+            "tenant_id": user.tenant_id if user else None}
 
 
 # ── Tenant Security: Mass Session Revocation ──────────────────────────────────
