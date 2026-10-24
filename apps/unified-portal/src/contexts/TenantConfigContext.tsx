@@ -34,7 +34,18 @@ const TenantConfigContext = createContext<TenantConfigContextType>({
   loading: true,
 });
 
-export const useTenantConfig = () => useContext(TenantConfigContext);
+/**
+ * The tenant config arrives after the page loads, and a subtree can hydrate late (inside Suspense), after
+ * it has already arrived. Reading it during that first client render would not match the server HTML
+ * ("Hydration failed" for text such as the agency name). So a component sees the config only once it
+ * has mounted; until then it renders exactly what the server rendered.
+ */
+export const useTenantConfig = (): TenantConfigContextType => {
+  const ctx = useContext(TenantConfigContext);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted ? ctx : { config: null, loading: ctx.loading };
+};
 
 export const TenantConfigProvider = ({ children }: { children: React.ReactNode }) => {
   const [config, setConfig] = useState<PublicConfig | null>(null);
