@@ -19,7 +19,8 @@ export interface TokenResponse {
 
 export interface RegisterPayload {
   email: string;
-  password: string;
+  /** Omit for passwordless sign-up: the account is verified with an emailed code. */
+  password?: string;
   full_name?: string;
   phone?: string;
 }

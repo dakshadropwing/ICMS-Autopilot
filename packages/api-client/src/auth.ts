@@ -149,6 +149,13 @@ export const authApi = {
       body: JSON.stringify({ mfa_token }),
     }),
 
+  /** Passwordless customer sign-in: email a one-time code, finish with loginOtpComplete. */
+  loginOtpRequest: (email: string) =>
+    request<{ message: string; mfa_token: string; email: string; dev_otp?: string }>('/api/auth/login-otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
   forgotPassword: (email: string) =>
     request<{ message: string }>('/api/auth/forgot-password', {
       method: 'POST',

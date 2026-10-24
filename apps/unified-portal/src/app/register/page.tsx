@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo, Suspense, useEffect } from 'react';
+import { useState, useCallback, Suspense, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -10,67 +10,15 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
   Loader2,
-  Lock,
   Mail,
   Phone,
   User,
-  X,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import Logo from '@/components/Logo';
 import { getApiBaseUrl } from '@/lib/api';
 import OTPVerification from '@/components/OTPVerification';
-
-type StrengthLevel = 0 | 1 | 2 | 3 | 4;
-
-function scorePassword(pw: string): StrengthLevel {
-  if (!pw) return 0;
-  let score = 0;
-  if (pw.length >= 8) score++;
-  if (pw.length >= 12) score++;
-  if (/[A-Z]/.test(pw)) score++;
-  if (/\d/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  return Math.min(score, 4) as StrengthLevel;
-}
-
-const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Good', 'Strong'];
-const STRENGTH_TEXT = ['', 'text-red-600', 'text-[var(--brand-dark)]', 'text-[var(--brand-dark)]', 'text-brand'];
-const STRENGTH_BG = ['', 'bg-red-500', 'bg-[var(--brand-light)]', 'bg-[var(--brand-primary)]', 'bg-brand'];
-
-function PasswordStrengthBar({ password }: { password: string }) {
-  const score = scorePassword(password);
-  if (!password) return null;
-
-  const advice = score < 2 ? 'Add uppercase letters and numbers' : 'Add a symbol to strengthen it';
-
-  return (
-    <div className="mt-2">
-      <div className="flex h-1.5 gap-1" aria-hidden="true">
-        {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className={`flex-1 rounded-full transition-colors duration-300 ${
-              score >= i ? STRENGTH_BG[score] : 'bg-[#E1E6E1]'
-            }`}
-          />
-        ))}
-      </div>
-      <p className="mt-1.5 text-[11px]" aria-live="polite">
-        <span className={`font-medium uppercase tracking-wider ${STRENGTH_TEXT[score]}`}>
-          {STRENGTH_LABELS[score]}
-        </span>
-        {score < 3 && <span className="ml-1 text-ink-muted">{advice}</span>}
-      </p>
-    </div>
-  );
-}
 
 function GoogleSSOButton({ text = 'Sign up with Google' }: { text?: string }) {
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -120,15 +68,11 @@ function RegisterContent() {
 
   const [form, setForm] = useState({
     email: '',
-    password: '',
-    confirm_password: '',
     full_name: '',
     phone: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showPw, setShowPw] = useState(false);
-  const [showCPw, setShowCPw] = useState(false);
   const [agreed, setAgreed] = useState(false);
 
   // ── Email OTP verification step
@@ -161,8 +105,6 @@ function RegisterContent() {
         const parsed = JSON.parse(saved);
         setForm({
           email: parsed.email || '',
-          password: parsed.password || '',
-          confirm_password: parsed.confirm_password || '',
           full_name: parsed.full_name || '',
           phone: phoneParam || parsed.phone || '',
         });
@@ -185,29 +127,15 @@ function RegisterContent() {
     } catch {}
   }, [form, agreed]);
 
-  const passwordScore = useMemo(() => scorePassword(form.password), [form.password]);
-  const passwordsMatch = form.confirm_password
-    ? form.password === form.confirm_password
-    : null;
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       setError('');
 
-      if (form.password !== form.confirm_password) {
-        setError('Those passwords do not match.');
-        return;
-      }
-      if (passwordScore < 2) {
-        setError('Please choose a stronger password. Add uppercase letters and numbers.');
-        return;
-      }
-
       setLoading(true);
       try {
-        const { confirm_password: _confirm, ...payload } = form;
-        const res = await register(payload);
+        const res = await register(form);
         if (res.mfa_required && res.mfa_token) {
           setMfaToken(res.mfa_token);
           setRegisteredEmail(res.email || form.email);
@@ -230,7 +158,7 @@ function RegisterContent() {
         setLoading(false);
       }
     },
-    [form, passwordScore, register, router, redirectUrl]
+    [form, register, router, redirectUrl]
   );
 
   const verifyCode = useCallback(
@@ -301,11 +229,13 @@ function RegisterContent() {
               {step === 'verify_otp' ? 'Step 2 of 2' : 'Join UniEx'}
             </p>
             <h1 className="mb-2 text-3xl font-medium tracking-tight text-white">
-              {step === 'verify_otp' ? 'Verify email' : 'Create account'}
+              {step === 'verify_otp' ? 'Verify your account' : 'Create account'}
             </h1>
             <p className="text-xs font-normal text-emerald-100/80">
               {step === 'verify_otp'
-                ? 'Confirm your email address to activate your account.'
+                ? form.phone.trim()
+                  ? 'We sent the same code to your email and your mobile. Enter it once to activate your account.'
+                  : 'Confirm your email address to activate your account.'
                 : 'Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.'}
             </p>
           </div>
@@ -354,8 +284,12 @@ function RegisterContent() {
                 <OTPVerification
                   id="reg-otp"
                   length={6}
-                  title="Verify your email"
-                  subtitle="We sent a 6-digit code to your email. Your account is created as soon as it is entered."
+                  title={form.phone.trim() ? 'Verify your email or mobile' : 'Verify your email'}
+                  subtitle={
+                    form.phone.trim()
+                      ? 'We sent the same 6-digit code to your email and mobile. Your account is created as soon as it is entered.'
+                      : 'We sent a 6-digit code to your email. Your account is created as soon as it is entered.'
+                  }
                   successSubtitle="Your account is ready."
                   resendIn={resendCountdown}
                   onResend={handleResendOtp}
@@ -427,102 +361,9 @@ function RegisterContent() {
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="reg-password" className={labelClass}>
-                    Password <span aria-hidden="true">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock size={18} className={iconClass} aria-hidden="true" />
-                    <input
-                      id="reg-password"
-                      type={showPw ? 'text' : 'password'}
-                      required
-                      autoComplete="new-password"
-                      minLength={8}
-                      value={form.password}
-                      onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                      style={{ borderColor: 'var(--border-default)' }}
-                      className={`${INPUT_CLASS} pl-12 pr-14`}
-                      placeholder="At least 8 characters"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPw((s) => !s)}
-                      aria-label={showPw ? 'Hide password' : 'Show password'}
-                      aria-pressed={showPw}
-                      className={toggleClass}
-                    >
-                      {showPw ? (
-                        <EyeOff size={18} aria-hidden="true" />
-                      ) : (
-                        <Eye size={18} aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  <PasswordStrengthBar password={form.password} />
-                </div>
-
-                <div>
-                  <label htmlFor="reg-confirm" className={labelClass}>
-                    Confirm password <span aria-hidden="true">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock size={18} className={iconClass} aria-hidden="true" />
-                    <input
-                      id="reg-confirm"
-                      type={showCPw ? 'text' : 'password'}
-                      required
-                      autoComplete="new-password"
-                      value={form.confirm_password}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, confirm_password: e.target.value }))
-                      }
-                      aria-invalid={passwordsMatch === false ? true : undefined}
-                      aria-describedby={passwordsMatch === null ? undefined : 'reg-confirm-state'}
-                      style={{
-                        borderColor:
-                          passwordsMatch === false
-                            ? '#fca5a5'
-                            : passwordsMatch === true
-                              ? 'var(--brand-tint-border)'
-                              : 'var(--border-default)',
-                      }}
-                      className={`${INPUT_CLASS} pl-12 pr-14`}
-                      placeholder="Re-enter password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCPw((s) => !s)}
-                      aria-label={showCPw ? 'Hide password' : 'Show password'}
-                      aria-pressed={showCPw}
-                      className={toggleClass}
-                    >
-                      {showCPw ? (
-                        <EyeOff size={18} aria-hidden="true" />
-                      ) : (
-                        <Eye size={18} aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  {/* Match state was communicated by border colour alone. It now
-                      carries an icon and a sentence too. */}
-                  {passwordsMatch !== null && (
-                    <p
-                      id="reg-confirm-state"
-                      aria-live="polite"
-                      className={`mt-1.5 flex items-center gap-1 text-[11px] font-normal ${
-                        passwordsMatch ? 'text-brand' : 'text-red-600'
-                      }`}
-                    >
-                      {passwordsMatch ? (
-                        <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-                      ) : (
-                        <X size={12} strokeWidth={2.5} aria-hidden="true" />
-                      )}
-                      {passwordsMatch ? 'Passwords match' : 'Passwords do not match'}
-                    </p>
-                  )}
-                </div>
+                <p className="rounded-md bg-[#F1F4F1] px-3.5 py-3 text-xs leading-relaxed text-ink-soft">
+                  No password to remember. We will email you a one-time code to verify your address, and you can sign in the same way any time.
+                </p>
 
                 <label className="mt-3 flex cursor-pointer select-none items-start gap-2.5">
                   <input
@@ -547,7 +388,7 @@ function RegisterContent() {
 
                 <button
                   type="submit"
-                  disabled={loading || !agreed || passwordsMatch === false}
+                  disabled={loading || !agreed}
                   className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-medium text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading ? (

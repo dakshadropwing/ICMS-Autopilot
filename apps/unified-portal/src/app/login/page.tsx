@@ -95,7 +95,7 @@ function GoogleSSOButton({ text = 'Sign in with Google' }: { text?: string }) {
 }
 
 function LoginContent() {
-  const { login, loginWithPhoneOtp, completeEmailOtp, resendEmailOtp, user } = useAuth();
+  const { login, loginWithPhoneOtp, completeEmailOtp, resendEmailOtp, requestEmailOtp, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect');
@@ -103,7 +103,7 @@ function LoginContent() {
   // ── View
   const [view, setView] = useState<View>('login');
 
-  const [loginMethod, setLoginMethod] = useState<'password' | 'phone_otp'>('password');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'email_code' | 'phone_otp'>('password');
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -191,6 +191,30 @@ function LoginContent() {
       }
     },
     [form, login, routeByRole]
+  );
+
+  // Passwordless sign-in: email a one-time code, then finish in the same OTP card as the password flow.
+  const handleSendEmailCode = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setError('');
+      setSuccessMsg('');
+      setLoading(true);
+      try {
+        const res = await requestEmailOtp(form.email.trim());
+        setEmailMfaToken(res.mfa_token);
+        setEmailMfaTarget(res.email || form.email);
+        if (res.dev_otp) setEmailDevOtpHint(res.dev_otp);
+        setEmailResendCountdown(60);
+        setView('email_otp');
+        setSuccessMsg('If that email is registered, a verification code is on its way.');
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Could not send the code.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [form.email, requestEmailOtp]
   );
 
   // The sign-in completes inside the OTP card; the redirect waits until its success animation has played.
@@ -701,7 +725,8 @@ function LoginContent() {
           >
             {(
               [
-                ['password', 'Email', Mail],
+                ['password', 'Password', Lock],
+                ['email_code', 'Email code', Mail],
                 ['phone_otp', 'Mobile OTP', Phone],
               ] as const
             ).map(([value, label, Icon]) => (
@@ -837,6 +862,35 @@ function LoginContent() {
 
               <button type="submit" disabled={loading} className={`${primaryButtonClass} mt-2`}>
                 {submitLabel('Signing in', 'Sign in', ArrowRight)}
+              </button>
+            </form>
+          )}
+
+          {loginMethod === 'email_code' && (
+            <form onSubmit={handleSendEmailCode} className="space-y-4">
+              <div>
+                <label htmlFor="login-code-email" className={labelClass}>
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail size={18} className={iconClass} aria-hidden="true" />
+                  <input
+                    id="login-code-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={form.email}
+                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                    className={`${INPUT_CLASS} pl-12 pr-4`}
+                    placeholder="you@example.com"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-ink-soft">
+                We will email you a one-time code. No password needed.
+              </p>
+              <button type="submit" disabled={loading} className={`${primaryButtonClass} mt-2`}>
+                {submitLabel('Sending code', 'Email me a code', ArrowRight)}
               </button>
             </form>
           )}

@@ -8,11 +8,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "turbo run dev --parallel",
-    "dev:all": "python start.py",
-    "start:all": "python start.py",
-    "build": "turbo run build",
-    "start": "turbo run start",
+    "dev": "node api.js && turbo run dev --parallel",
+    "dev:all": "node api.js && python start.py",
+    "start:all": "node api.js && python start.py",
+    "build": "node api.js && turbo run build",
+    "start": "node api.js && turbo run start",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "clean": "turbo clean && rm -rf node_modules",

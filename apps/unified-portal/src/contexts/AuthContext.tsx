@@ -14,6 +14,7 @@ interface AuthContextValue extends AuthState {
   loginWithPhoneOtp: (phone: string, otp: string) => Promise<TokenResponse>;
   completeEmailOtp: (mfaToken: string, otp: string) => Promise<TokenResponse>;
   resendEmailOtp: (mfaToken: string) => Promise<{ message: string; dev_otp?: string; mfa_token?: string }>;
+  requestEmailOtp: (email: string) => Promise<{ message: string; mfa_token: string; email: string; dev_otp?: string }>;
   applyToken: (token: string, refreshToken?: string) => Promise<void>;
   register: (data: RegisterPayload) => Promise<TokenResponse>;
   logout: () => void;
@@ -86,6 +87,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return await authApi.loginOtpResend(mfaToken);
   };
 
+  const requestEmailOtp = (email: string) => authApi.loginOtpRequest(email);
+
   const register = async (data: RegisterPayload): Promise<TokenResponse> => {
     const res: TokenResponse = await authApi.register(data);
     if (res.access_token) {
@@ -119,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithPhoneOtp,
         completeEmailOtp,
         resendEmailOtp,
+        requestEmailOtp,
         applyToken,
         register,
         logout,
