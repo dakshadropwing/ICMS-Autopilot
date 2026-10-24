@@ -50,6 +50,9 @@ _DEFAULT_TRUSTED_ORIGINS: List[str] = [
 
 
 class Settings(BaseSettings):
+    # Webhook targets must be public https:// hosts; this switch (development/tests only) allows http and private addresses.
+    WEBHOOK_ALLOW_PRIVATE: bool = False
+
     # Deployment environment: "development" | "staging" | "production".
     # Production enables hard startup guards (see _guard_production below).
     ENV: str = "development"

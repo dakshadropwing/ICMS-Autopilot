@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   developerApi,
+  getApiBaseUrl,
   type ApiKeyItem,
   type ApiKeyCreatedItem,
   type WebhookItem,
@@ -33,7 +35,35 @@ import {
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
 
+/** Copy text even where the async clipboard API is unavailable (plain http, older browsers). */
+function copyText(text: string): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      ok ? resolve() : reject(new Error('copy failed'));
+    } catch (e) { reject(e); }
+  });
+}
+
+/** Modals render on document.body so they stay centred on the screen however the page is laid out. */
+function ModalPortal({ children }: { children: React.ReactNode }) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(children, document.body);
+}
+
 export default function DeveloperSettingsPanel() {
+  const apiBase = getApiBaseUrl();
   const [overview, setOverview] = useState<DeveloperOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -210,6 +240,29 @@ export default function DeveloperSettingsPanel() {
       <div className="p-12 text-center text-[var(--text-muted)]">
         <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--brand-primary)]" />
         <p className="text-sm">Loading Developer Ecosystem...</p>
+      </div>
+    );
+  }
+
+  if (!overview) {
+    const notInPlan = /not enabled|plan/i.test(error || '');
+    return (
+      <div className="max-w-xl rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-8 text-center space-y-3">
+        <AlertCircle className="mx-auto text-amber-500" size={28} />
+        <h3 className="text-sm font-bold text-[var(--text-primary)]">
+          {notInPlan ? 'API & Webhooks isn’t included in your plan' : 'Couldn’t load API & Webhooks'}
+        </h3>
+        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+          {notInPlan
+            ? 'Ask your platform administrator to enable “Developer API & Webhooks” for your organisation.'
+            : (error || 'Something went wrong while loading this page.')}
+        </p>
+        {!notInPlan && (
+          <Button type="button" variant="primary" onClick={loadData} className="mx-auto">
+            <RefreshCw size={14} />
+            <span>Try again</span>
+          </Button>
+        )}
       </div>
     );
   }
@@ -450,7 +503,7 @@ export default function DeveloperSettingsPanel() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(sub.secret);
+                      copyText(sub.secret).catch(() => setError('Could not copy automatically — select the text and copy it manually.'));
                       setCopiedSecretId(sub.id);
                       setTimeout(() => setCopiedSecretId(null), 2000);
                     }}
@@ -517,7 +570,7 @@ export default function DeveloperSettingsPanel() {
           <div className="p-3.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-soft)] space-y-2">
             <span className="text-[11px] font-bold text-[var(--text-primary)] block">cURL REST Request</span>
             <pre className="text-[11px] font-mono text-[var(--text-secondary)] overflow-x-auto p-2 bg-[var(--bg-card)] rounded-lg border border-[var(--border-soft)]">
-{`curl -X GET "https://apiuniex.santhoshv.xyz/api/admin/shipments" \\
+{`curl -X GET "${apiBase}/api/admin/shipments" \\
   -H "X-API-Key: unx_live_your_key_here"`}
             </pre>
           </div>
@@ -536,7 +589,7 @@ hash = crypto.createHmac('sha256', secret)
 
       {/* ── Modal: Generate API Key ── */}
       {showKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+        <ModalPortal><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-[var(--bg-card)] rounded-2xl border border-[var(--border-soft)] p-6 shadow-2xl text-[var(--text-primary)]">
             <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-3">
               <h3 className="text-sm font-bold flex items-center gap-2">
@@ -605,12 +658,12 @@ hash = crypto.createHmac('sha256', secret)
               </div>
             </form>
           </div>
-        </div>
+        </div></ModalPortal>
       )}
 
       {/* ── Modal: Key Generated Display ── */}
       {createdKeyData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+        <ModalPortal><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-lg bg-[var(--bg-card)] rounded-2xl border border-[var(--border-soft)] p-6 shadow-2xl text-[var(--text-primary)] space-y-4">
             <div className="flex items-center gap-2 text-emerald-500">
               <CheckCircle2 size={20} />
@@ -630,7 +683,7 @@ hash = crypto.createHmac('sha256', secret)
                 type="button"
                 variant="primary"
                 onClick={() => {
-                  navigator.clipboard.writeText(createdKeyData.raw_key);
+                  copyText(createdKeyData.raw_key).catch(() => setError('Could not copy automatically — select the key and copy it manually.'));
                   setKeyCopied(true);
                   setTimeout(() => setKeyCopied(false), 2000);
                 }}
@@ -647,12 +700,12 @@ hash = crypto.createHmac('sha256', secret)
               </Button>
             </div>
           </div>
-        </div>
+        </div></ModalPortal>
       )}
 
       {/* ── Modal: Add Webhook ── */}
       {showWhModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+        <ModalPortal><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-[var(--bg-card)] rounded-2xl border border-[var(--border-soft)] p-6 shadow-2xl text-[var(--text-primary)]">
             <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-3">
               <h3 className="text-sm font-bold flex items-center gap-2">
@@ -718,12 +771,12 @@ hash = crypto.createHmac('sha256', secret)
               </div>
             </form>
           </div>
-        </div>
+        </div></ModalPortal>
       )}
 
       {/* ── Modal: Webhook Delivery Logs ── */}
       {activeLogSub && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+        <ModalPortal><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-2xl max-h-[85dvh] flex flex-col bg-[var(--bg-card)] rounded-2xl border border-[var(--border-soft)] p-4 sm:p-6 shadow-2xl text-[var(--text-primary)]">
             <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-3">
               <div>
@@ -772,7 +825,7 @@ hash = crypto.createHmac('sha256', secret)
               )}
             </div>
           </div>
-        </div>
+        </div></ModalPortal>
       )}
     </div>
   );

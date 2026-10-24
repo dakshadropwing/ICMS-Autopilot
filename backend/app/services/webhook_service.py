@@ -4,8 +4,11 @@ import hmac
 import json
 import logging
 import time
+import ipaddress
+import socket
 import uuid
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 import httpx
 from sqlalchemy.orm import Session
 from app.models.webhook import WebhookSubscription, WebhookDeliveryLog
@@ -30,6 +33,55 @@ SUPPORTED_EVENTS = [
 ]
 
 
+class WebhookUrlError(ValueError):
+    """The webhook URL is not acceptable (message is safe to show to the user)."""
+
+
+def _is_internal(ip: "ipaddress._BaseAddress") -> bool:
+    return bool(ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified)
+
+
+def validate_webhook_url(url: str, *, resolve: bool = True) -> str:
+    """Return the normalised URL, or raise WebhookUrlError.
+
+    Webhooks are delivered by the platform's own servers, so a tenant must not be able to point one at the
+    platform's private network (databases, cloud metadata, other containers). Only public https:// hosts pass.
+    """
+    from app.core.config import settings
+    url = (url or "").strip()
+    parsed = urlparse(url)
+    allow_dev = bool(getattr(settings, "WEBHOOK_ALLOW_PRIVATE", False))
+    if parsed.scheme != "https" and not (allow_dev and parsed.scheme == "http"):
+        raise WebhookUrlError("Webhook URL must start with https:// so signed payloads are never sent in the clear.")
+    host = parsed.hostname
+    if not host:
+        raise WebhookUrlError("Webhook URL is missing a host name.")
+    if parsed.username or parsed.password:
+        raise WebhookUrlError("Do not put a username or password in the URL — use the signing secret to verify requests.")
+    if len(url) > 500:
+        raise WebhookUrlError("Webhook URL is too long (500 characters at most).")
+    if allow_dev:
+        return url
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if _is_internal(literal):
+            raise WebhookUrlError("That address is on a private or internal network. Use a public https:// endpoint.")
+        return url
+    if host.lower() in ("localhost",) or host.lower().endswith((".local", ".internal", ".localhost")):
+        raise WebhookUrlError("That host name points to an internal network. Use a public https:// endpoint.")
+    if resolve:
+        try:
+            infos = socket.getaddrinfo(host, parsed.port or 443, proto=socket.IPPROTO_TCP)
+        except socket.gaierror:
+            return url  # cannot be resolved from here (offline / new DNS record): let delivery report it
+        if any(_is_internal(ipaddress.ip_address(i[4][0])) for i in infos):
+            raise WebhookUrlError("That host name resolves to a private or internal address. Use a public https:// endpoint.")
+    return url
+
+
 def sign_payload(secret: str, payload_bytes: bytes, timestamp: int) -> str:
     """Generate HMAC-SHA256 signature in format t=<timestamp>,v1=<sig>."""
     to_sign = f"t={timestamp}.".encode("utf-8") + payload_bytes
@@ -42,17 +94,22 @@ def dispatch_webhook_event(
     event_type: str,
     data: Dict[str, Any],
     db: Session,
+    only_subscription_id: Optional[int] = None,
 ) -> List[int]:
-    """Find all active subscriptions for tenant and dispatch event synchronously or via worker."""
-    subscriptions = db.query(WebhookSubscription).filter(
-        WebhookSubscription.tenant_id == tenant_id,
-        WebhookSubscription.is_active.is_(True),
-    ).all()
+    """Find all active subscriptions for tenant and dispatch event synchronously or via worker.
 
-    target_subs = [
-        s for s in subscriptions
-        if "*" in (s.events or []) or event_type in (s.events or [])
-    ]
+    ``only_subscription_id`` sends to that one subscription regardless of its event filter or active
+    state (used by the "send test ping" button, which must test exactly the endpoint that was clicked).
+    """
+    query = db.query(WebhookSubscription).filter(WebhookSubscription.tenant_id == tenant_id)
+    if only_subscription_id is not None:
+        target_subs = query.filter(WebhookSubscription.id == only_subscription_id).all()
+    else:
+        subscriptions = query.filter(WebhookSubscription.is_active.is_(True)).all()
+        target_subs = [
+            s for s in subscriptions
+            if "*" in (s.events or []) or event_type in (s.events or [])
+        ]
 
     log_ids = []
     timestamp = int(datetime.datetime.utcnow().timestamp())
@@ -84,7 +141,8 @@ def dispatch_webhook_event(
         err_msg = None
 
         try:
-            with httpx.Client(timeout=6.0, follow_redirects=True) as client:
+            validate_webhook_url(sub.url)  # re-checked at send time: DNS can change after the URL was saved
+            with httpx.Client(timeout=6.0, follow_redirects=False) as client:
                 res = client.post(sub.url, content=payload_bytes, headers=headers)
                 duration_ms = int((time.perf_counter() - start_time) * 1000)
                 status_code = res.status_code

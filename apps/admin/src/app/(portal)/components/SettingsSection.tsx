@@ -71,7 +71,7 @@ const TABS = [
   { id: 'security', label: 'Security & Access', icon: Shield, badge: 'Protected' },
   { id: 'profile', label: 'Profile & Organization', icon: UserCheck, badge: null },
   { id: 'notifications', label: 'Notifications & Alerts', icon: Bell, badge: '3 Channels' },
-  { id: 'api', label: 'API & Webhooks', icon: Key, badge: 'v1 Active' },
+  { id: 'api', label: 'API & Webhooks', icon: Key, badge: 'Developers' },
   { id: 'operations', label: 'Operations & Logistics', icon: SlidersHorizontal, badge: null },
 ];
 
@@ -885,8 +885,8 @@ export default function SettingsSection() {
     },
     {
       label: 'API Integrations',
-      value: apiKeyEnv === 'sandbox' ? 'v1 Sandbox' : 'v1 Production',
-      sub: 'Webhook Ping 200 OK',
+      value: 'API & Webhooks',
+      sub: 'Keys, endpoints & delivery logs',
       icon: Key,
       tone: 'indigo',
       tab: 'api',

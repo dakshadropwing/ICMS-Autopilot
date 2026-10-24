@@ -14,6 +14,8 @@ from app.services.api_key_service import create_api_key, ALL_SCOPES
 from app.services.webhook_service import (
     dispatch_webhook_event,
     SUPPORTED_EVENTS,
+    validate_webhook_url,
+    WebhookUrlError,
 )
 from app.schemas.developer import (
     ApiKeyCreate,
@@ -33,6 +35,12 @@ router = APIRouter(
 )
 
 ADMIN_ROLES = ("superadmin", "admin")
+
+
+def _check_events(events) -> None:
+    unknown = [e for e in (events or []) if e != "*" and e not in SUPPORTED_EVENTS]
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown event(s): {', '.join(unknown)}")
 
 
 # ---------------------------------------------------------------------------
@@ -170,9 +178,11 @@ def create_webhook(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Register a new outbound webhook endpoint."""
-    url = payload.url.strip()
-    if not (url.startswith("https://") or url.startswith("http://")):
-        raise HTTPException(status_code=422, detail="Webhook URL must be a valid HTTP or HTTPS address.")
+    try:
+        url = validate_webhook_url(payload.url)
+    except WebhookUrlError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    _check_events(payload.events)
 
     secret = f"whsec_{secrets.token_hex(24)}"
     sub = WebhookSubscription(
@@ -207,10 +217,14 @@ def update_webhook(
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
 
     if payload.url is not None:
-        sub.url = payload.url.strip()
+        try:
+            sub.url = validate_webhook_url(payload.url)
+        except WebhookUrlError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
     if payload.description is not None:
         sub.description = payload.description.strip()
     if payload.events is not None:
+        _check_events(payload.events)
         sub.events = payload.events
     if payload.is_active is not None:
         sub.is_active = payload.is_active
@@ -318,6 +332,7 @@ def send_test_webhook_ping(
         event_type="test.ping",
         data=data,
         db=db,
+        only_subscription_id=sub.id,
     )
 
     logs = db.query(WebhookDeliveryLog).filter(WebhookDeliveryLog.id.in_(log_ids)).all()
