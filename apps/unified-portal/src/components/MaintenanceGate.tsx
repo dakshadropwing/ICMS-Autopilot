@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Shippy, { type ShippyMood } from './Shippy';
-import { fetchMaintenanceStatus, onMaintenance, type MaintenanceNotice } from '@uniex/api-client';
+import { authApi, fetchMaintenanceStatus, getToken, onMaintenance, onTenantLocked, setRefreshToken, setToken, type MaintenanceNotice, type TenantLock } from '@uniex/api-client';
 
 const POLL_IDLE_MS = 60_000;
 const POLL_ACTIVE_MS = 15_000;
@@ -119,6 +119,7 @@ export default function MaintenanceGate() {
   const [now, setNow] = useState(() => Date.now());
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
+  const [lock, setLock] = useState<TenantLock | null>(null);
   const activeRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -133,18 +134,62 @@ export default function MaintenanceGate() {
     let timer: ReturnType<typeof setTimeout>;
     const loop = () => { timer = setTimeout(async () => { await refresh(); loop(); }, activeRef.current ? POLL_ACTIVE_MS : POLL_IDLE_MS); };
     loop();
+    const offLock = onTenantLocked(l => setLock(l));
+    // An open page learns about a suspension without waiting for the user to click something.
+    const watch = setInterval(() => { if (getToken()) authApi.me().catch(() => undefined); }, 45_000);
     const tick = setInterval(() => setNow(Date.now()), 15_000);
     const talk = setInterval(() => setBeat(b => b + 1), 4400);
-    return () => { off(); clearTimeout(timer); clearInterval(tick); clearInterval(talk); };
+    return () => { off(); offLock(); clearTimeout(timer); clearInterval(tick); clearInterval(talk); clearInterval(watch); };
   }, [refresh]);
 
-  const active = !!notice?.active;
+  const active = !!notice?.active || !!lock;
   useEffect(() => {
     if (!active) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = prev; };
   }, [active]);
+
+  if (lock) {
+    const copy: Record<string, { title: string; lead: string }> = {
+      suspended: { title: 'Your account is paused', lead: 'Access for your organisation has been suspended by the platform administrator.' },
+      expired: { title: 'Your subscription has expired', lead: 'Your organisation\'s subscription has ended, so access is paused until it is renewed.' },
+      cancelled: { title: 'This subscription was cancelled', lead: 'Your organisation\'s subscription has been cancelled.' },
+    };
+    const c = copy[lock.status] || copy.suspended;
+    const signOut = () => {
+      setToken(null); setRefreshToken(null);
+      try { sessionStorage.clear(); } catch { /* ignore */ }
+      window.location.href = '/login';
+    };
+    return (
+      <div className="mt-root" role="alertdialog" aria-modal="true" aria-labelledby="mt-title" aria-describedby="mt-msg">
+        <style>{CSS}</style>
+        <div className="mt-grid" aria-hidden />
+        <div className="mt-wrap">
+          <div className="mt-grid2">
+            <div className="mt-stage" aria-hidden>
+              <Shippy className="bot" mood="alert" prop="none" follow />
+            </div>
+            <div>
+              <span className="mt-eyebrow"><i />Access paused</span>
+              <h1 className="mt-h1" id="mt-title">{c.title}</h1>
+              <p className="mt-msg" id="mt-msg">{c.lead}</p>
+              <div className="mt-eta"><div className="mt-eta-row"><span className="mt-when" style={{ fontSize: 14, color: '#c9d6ee' }}>{lock.message}</span></div></div>
+              <p className="mt-foot">Please contact your platform administrator to restore access. Your data is safe and nothing has been deleted.</p>
+              <div style={{ marginTop: 18 }}>
+                <button type="button" onClick={signOut}
+                  style={{ padding: '11px 22px', borderRadius: 12, border: 'none', background: '#39E0F2', color: '#04202a', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
+                  Sign out
+                </button>
+              </div>
+              <div className="mt-brand">Powered by <b>ICMS</b> · ShippySoft Technologies Pvt Ltd</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!notice) return null;
 

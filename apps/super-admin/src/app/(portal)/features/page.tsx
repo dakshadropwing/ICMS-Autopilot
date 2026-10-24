@@ -3,11 +3,11 @@
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { superadminApi, TenantInfo, PlatformFeatureItem } from '@/lib/api';
+import { superadminApi, TenantInfo, PlatformFeatureItem, TenantFeatureMatrix, TenantFeatureNode } from '@/lib/api';
 import {
   Sliders, RefreshCw, CheckCircle2, Settings, Search,
   Check, X, Truck, CreditCard, MessageSquare,
-  Layers, AlertCircle, Save, ExternalLink, Loader2, Plus, Trash2, Edit2,
+  Layers, AlertCircle, ChevronDown, ChevronRight, Save, ExternalLink, Loader2, Plus, Trash2, Edit2,
 } from 'lucide-react';
 import { PageHeader, EmptyState, ConfirmModal, InlineErrorPanel } from '@/components/ui';
 
@@ -19,15 +19,20 @@ const CATEGORY_ICON: Record<string, React.ElementType> = {
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
+  crm: 'CRM & Sales',
+  operations: 'Operations',
+  finance: 'Finance',
+  analytics: 'Analytics',
+  marketing: 'Marketing & Content',
+  support: 'Support',
+  addons: 'Platform add-ons',
   core: 'Core Platform Modules',
-  carriers: 'Carrier & Linehaul Integrations',
-  payments: 'Payment Gateways & Finance',
-  messaging: 'Messaging & Notifications',
 };
 
 function categoryLabel(id: string): string {
   return CATEGORY_LABEL[id] || id.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
+
 
 type SettingType = 'text' | 'number' | 'toggle';
 interface SettingRow { id: number; name: string; type: SettingType; value: string }
@@ -64,7 +69,48 @@ function rowsToConfig(rows: SettingRow[]): { config?: string; error?: string } {
   return { config: JSON.stringify(out) };
 }
 
-const EMPTY_FORM = { key: '', name: '', description: '', category: 'core', badge: '', default_enabled: false };
+
+function Switch({ on, disabled, busy, label, onClick, title }: { on: boolean; disabled?: boolean; busy?: boolean; label: string; onClick: () => void; title?: string }) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={on} aria-label={label} title={title}
+      onClick={onClick} disabled={disabled || busy}
+      style={{ flexShrink: 0, position: 'relative', display: 'inline-flex', height: 22, width: 40, borderRadius: 11, border: 'none', padding: 0, cursor: disabled ? 'not-allowed' : busy ? 'wait' : 'pointer', background: on ? 'var(--success-text)' : 'var(--border-strong)', opacity: disabled ? 0.4 : busy ? 0.6 : 1, transition: 'background 0.2s' }}
+    >
+      <span style={{ display: 'inline-block', height: 18, width: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'transform 0.2s', transform: on ? 'translateX(20px)' : 'translateX(2px)', margin: 2 }} />
+    </button>
+  );
+}
+
+function recount(m: TenantFeatureMatrix): TenantFeatureMatrix {
+  let enabled = 0, total = 0;
+  const walk = (n: TenantFeatureNode) => { total++; if (n.effective) enabled++; (n.children || []).forEach(walk); };
+  m.modules.forEach(walk);
+  m.custom.forEach(walk);
+  return { ...m, totals: { enabled, total } };
+}
+
+/** Apply stored-value changes, recomputing `effective` (a sub-feature is off whenever its module is off). */
+function applyChange(m: TenantFeatureMatrix, changes: Record<string, { is_enabled?: boolean; config?: string }>): TenantFeatureMatrix {
+  const fix = (n: TenantFeatureNode, parentOn: boolean): TenantFeatureNode => {
+    const c = changes[n.key];
+    const is_enabled = c?.is_enabled ?? n.is_enabled;
+    const effective = is_enabled && parentOn;
+    return { ...n, is_enabled, effective, config: c?.config ?? n.config, children: n.children?.map(ch => fix(ch, effective)) };
+  };
+  return recount({ ...m, modules: m.modules.map(n => fix(n, true)), custom: m.custom.map(n => fix(n, true)) });
+}
+
+function findNode(m: TenantFeatureMatrix | null, key: string): TenantFeatureNode | undefined {
+  if (!m) return undefined;
+  const walk = (list: TenantFeatureNode[]): TenantFeatureNode | undefined => {
+    for (const n of list) { if (n.key === key) return n; const f = walk(n.children || []); if (f) return f; }
+    return undefined;
+  };
+  return walk(m.modules) || walk(m.custom);
+}
+
+const EMPTY_FORM = { key: '', name: '', description: '', category: 'core', badge: '', default_enabled: false, parent_key: '' };
 
 export default function FeaturesPage() {
   const [tenants, setTenants] = useState<TenantInfo[]>([]);
@@ -73,9 +119,13 @@ export default function FeaturesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedTenantId, setSelectedTenantId] = useState<number | null>(null);
-  const [featuresMap, setFeaturesMap] = useState<Record<number, Record<string, { enabled: boolean; config: string }>>>({});
+  const [matrix, setMatrix] = useState<TenantFeatureMatrix | null>(null);
+  const [matrixLoading, setMatrixLoading] = useState(false);
+  const [matrixTenantId, setMatrixTenantId] = useState<number | null>(null);
+  const [busyKeys, setBusyKeys] = useState<Set<string>>(new Set());
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [collapsedModules, setCollapsedModules] = useState<Set<string>>(new Set());
   const [configModal, setConfigModal] = useState<{
     tenantId: number; tenantName: string; featureKey: string; featureLabel: string; config: string;
   } | null>(null);
@@ -93,13 +143,23 @@ export default function FeaturesPage() {
   const [bulkEnableConfirm, setBulkEnableConfirm] = useState<{ tenantId: number; keys: string[]; label: string } | null>(null);
   const [catalogDeleting, setCatalogDeleting] = useState(false);
 
-  const activeCatalog = useMemo(() => catalog.filter(f => f.is_active), [catalog]);
-  const allFeatureKeys = useMemo(() => activeCatalog.map(f => f.key), [activeCatalog]);
+  const moduleCandidates = useMemo(() => catalog.filter(f => !f.parent_key && f.id !== editingCatalogId), [catalog, editingCatalogId]);
+  // Catalog list: each module followed by its sub-features.
+  const catalogOrdered = useMemo(() => {
+    const sorted = [...catalog].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const parents = sorted.filter(f => !f.parent_key || !sorted.some(p => p.key === f.parent_key));
+    return parents.flatMap(p => [p, ...sorted.filter(c => c.parent_key === p.key)]);
+  }, [catalog]);
+
+  /** Matrix nodes (modules + custom) grouped by category, in taxonomy order. */
   const categories = useMemo(() => {
-    const byCategory: Record<string, PlatformFeatureItem[]> = {};
-    activeCatalog.forEach(f => { (byCategory[f.category] ||= []).push(f); });
-    return Object.entries(byCategory).map(([id, items]) => ({ id, items }));
-  }, [activeCatalog]);
+    if (!matrix) return [];
+    const by: Record<string, TenantFeatureNode[]> = {};
+    [...matrix.modules, ...matrix.custom].forEach(n => { (by[n.category] ||= []).push(n); });
+    return Object.entries(by).map(([id, items]) => ({ id, items }));
+  }, [matrix]);
+  const catLabel = (id: string) => matrix?.category_labels?.[id] || categoryLabel(id);
+  const allNodeKeys = (nodes: TenantFeatureNode[]) => nodes.flatMap(n => [n.key, ...(n.children || []).map(c => c.key)]);
 
   const loadData = async () => {
     setLoading(true);
@@ -111,25 +171,7 @@ export default function FeaturesPage() {
       setTenants(tenantList);
       setCatalog(catalogList);
       if (tenantList.length > 0 && selectedTenantId === null) setSelectedTenantId(tenantList[0].id);
-
-      const activeKeys = catalogList.filter(f => f.is_active).map(f => f.key);
-      const defaults: Record<string, boolean> = {};
-      catalogList.forEach(f => { defaults[f.key] = f.default_enabled; });
-      const fMap: Record<number, Record<string, { enabled: boolean; config: string }>> = {};
-      const failedTenants: string[] = [];
-      await Promise.all(
-        tenantList.map(async (t) => {
-          try {
-            const fList = await superadminApi.listFeatures(t.id);
-            const tenantFlags: Record<string, { enabled: boolean; config: string }> = {};
-            activeKeys.forEach(k => { tenantFlags[k] = { enabled: defaults[k] ?? false, config: '{}' }; });
-            fList.forEach(f => { tenantFlags[f.feature_key] = { enabled: f.is_enabled, config: f.config || '{}' }; });
-            fMap[t.id] = tenantFlags;
-          } catch { failedTenants.push(t.company_name); }
-        })
-      );
-      setFeaturesMap(fMap);
-      if (failedTenants.length) setActionError(`Could not load feature flags for: ${failedTenants.join(', ')}`);
+      setMatrixTenantId(null); // force the per-tenant matrix to reload
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : 'Could not load the feature catalog');
     } finally { setLoading(false); }
@@ -155,39 +197,49 @@ export default function FeaturesPage() {
     return c;
   }, [tenants]);
 
-  const handleToggleFeature = async (tenantId: number, featureKey: string, currentEnabled: boolean) => {
-    const newEnabled = !currentEnabled;
-    setSavingKey(`${tenantId}_${featureKey}`);
-    setFeaturesMap(prev => ({
-      ...prev,
-      [tenantId]: { ...(prev[tenantId] || {}), [featureKey]: { enabled: newEnabled, config: prev[tenantId]?.[featureKey]?.config || '{}' } },
-    }));
+  const activeTenantId = activeTenant?.id ?? null;
+  useEffect(() => {
+    if (activeTenantId === null || loading || matrixTenantId === activeTenantId) return;
+    let cancelled = false;
+    setMatrixLoading(true);
+    superadminApi.getFeatureMatrix(activeTenantId)
+      .then(m => { if (!cancelled) { setMatrix(m); setMatrixTenantId(activeTenantId); } })
+      .catch((err: unknown) => { if (!cancelled) { setMatrix(null); setMatrixTenantId(activeTenantId); setActionError(err instanceof Error ? err.message : 'Could not load feature flags for this tenant'); } })
+      .finally(() => { if (!cancelled) setMatrixLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeTenantId, loading, matrixTenantId]);
+
+  const markBusy = (keys: string[], on: boolean) => setBusyKeys(prev => { const n = new Set(prev); keys.forEach(k => on ? n.add(k) : n.delete(k)); return n; });
+
+  const handleToggleFeature = async (tenantId: number, node: TenantFeatureNode) => {
+    if (!matrix) return;
+    const before = matrix;
+    const next = !node.is_enabled;
+    markBusy([node.key], true);
+    setMatrix(applyChange(matrix, { [node.key]: { is_enabled: next } }));
     try {
-      await superadminApi.updateFeature(tenantId, { feature_key: featureKey, is_enabled: newEnabled, config: featuresMap[tenantId]?.[featureKey]?.config || '{}' });
-      showToast(`Updated "${featureKey}" for tenant`);
+      await superadminApi.updateFeature(tenantId, { feature_key: node.key, is_enabled: next, config: node.config || '{}' });
+      showToast(`Updated "${node.name}" for tenant`);
     } catch (err: unknown) {
-      setFeaturesMap(prev => ({
-        ...prev,
-        [tenantId]: { ...(prev[tenantId] || {}), [featureKey]: { enabled: currentEnabled, config: prev[tenantId]?.[featureKey]?.config || '{}' } },
-      }));
+      setMatrix(before);
       setActionError(err instanceof Error ? err.message : 'Failed to update feature flag');
-    } finally { setSavingKey(null); }
+    } finally { markBusy([node.key], false); }
   };
 
   const handleBulkToggle = async (tenantId: number, keys: string[], enable: boolean) => {
+    if (!matrix) return;
+    const before = matrix;
+    const changes: Record<string, { is_enabled: boolean }> = {};
+    keys.forEach(k => { changes[k] = { is_enabled: enable }; });
     setSavingKey(`${tenantId}_bulk`);
-    setFeaturesMap(prev => {
-      const current = { ...(prev[tenantId] || {}) };
-      keys.forEach(k => { current[k] = { enabled: enable, config: current[k]?.config || '{}' }; });
-      return { ...prev, [tenantId]: current };
-    });
+    setMatrix(applyChange(matrix, changes));
     try {
-      const payload = keys.map(k => ({ feature_key: k, is_enabled: enable, config: featuresMap[tenantId]?.[k]?.config || '{}' }));
+      const payload = keys.map(k => ({ feature_key: k, is_enabled: enable, config: findNode(before, k)?.config || '{}' }));
       await superadminApi.batchUpdateFeatures(tenantId, payload);
       showToast(`${enable ? 'Enabled' : 'Disabled'} ${keys.length} flags successfully`);
     } catch (err: unknown) {
+      setMatrix(before);
       setActionError(err instanceof Error ? err.message : 'Failed bulk update');
-      loadData();
     } finally { setSavingKey(null); }
   };
 
@@ -196,9 +248,9 @@ export default function FeaturesPage() {
     setTimeout(() => setSuccessToast(null), 3000);
   };
 
-  const openConfigModal = (tenantId: number, tenantName: string, featureKey: string, featureLabel: string) => {
-    const curConfig = featuresMap[tenantId]?.[featureKey]?.config || '{}';
-    setConfigModal({ tenantId, tenantName, featureKey, featureLabel, config: curConfig });
+  const openConfigModal = (tenantId: number, tenantName: string, node: TenantFeatureNode) => {
+    const curConfig = node.config || '{}';
+    setConfigModal({ tenantId, tenantName, featureKey: node.key, featureLabel: node.name, config: curConfig });
     setSettingRows(configToRows(curConfig));
     setConfigError(null);
   };
@@ -212,16 +264,10 @@ export default function FeaturesPage() {
       setSavingKey('modal_save');
       await superadminApi.updateFeature(configModal.tenantId, {
         feature_key: configModal.featureKey,
-        is_enabled: featuresMap[configModal.tenantId]?.[configModal.featureKey]?.enabled ?? false,
+        is_enabled: findNode(matrix, configModal.featureKey)?.is_enabled ?? false,
         config: stringified,
       });
-      setFeaturesMap(prev => ({
-        ...prev,
-        [configModal.tenantId]: {
-          ...(prev[configModal.tenantId] || {}),
-          [configModal.featureKey]: { enabled: prev[configModal.tenantId]?.[configModal.featureKey]?.enabled ?? false, config: stringified },
-        },
-      }));
+      setMatrix(prev => prev && applyChange(prev, { [configModal.featureKey]: { config: stringified } }));
       showToast(`Saved configuration for ${configModal.featureLabel}`);
       setConfigModal(null);
     } catch (err: unknown) {
@@ -241,7 +287,7 @@ export default function FeaturesPage() {
     setEditingCatalogId(f.id);
     setCatalogForm({
       key: f.key, name: f.name, description: f.description || '',
-      category: f.category, badge: f.badge || '', default_enabled: f.default_enabled,
+      category: f.category, badge: f.badge || '', default_enabled: f.default_enabled, parent_key: f.parent_key || '',
     });
     setCatalogFormError(null);
     setCatalogOpen(true);
@@ -262,14 +308,17 @@ export default function FeaturesPage() {
     setCatalogSaving(true);
     setCatalogFormError(null);
     try {
+      const parent_key = catalogForm.parent_key || null;
       if (editingCatalogId) {
         const updated = await superadminApi.updatePlatformFeature(editingCatalogId, {
           name, description: catalogForm.description.trim() || undefined,
           category: catalogForm.category.trim() || 'general',
           badge: catalogForm.badge.trim() || undefined,
           default_enabled: catalogForm.default_enabled,
+          parent_key,
         });
         setCatalog(prev => prev.map(f => (f.id === updated.id ? updated : f)));
+        setMatrixTenantId(null);
         showToast(`Updated feature "${updated.name}"`);
       } else {
         const created = await superadminApi.createPlatformFeature({
@@ -277,17 +326,11 @@ export default function FeaturesPage() {
           category: catalogForm.category.trim() || 'general',
           badge: catalogForm.badge.trim() || undefined,
           default_enabled: catalogForm.default_enabled,
+          parent_key,
           is_active: true,
         });
         setCatalog(prev => [...prev, created]);
-        // The server gives every tenant a flag row; mirror it so it shows up without a reload.
-        setFeaturesMap(prev => {
-          const next = { ...prev };
-          Object.keys(next).forEach(tid => {
-            next[Number(tid)] = { ...next[Number(tid)], [created.key]: next[Number(tid)]?.[created.key] || { enabled: created.default_enabled, config: '{}' } };
-          });
-          return next;
-        });
+        setMatrixTenantId(null); // reload the matrix so the new entry appears
         showToast(`Added "${created.name}" — now available on all ${tenants.length} tenant${tenants.length === 1 ? '' : 's'}`);
       }
       setCatalogForm(null);
@@ -304,6 +347,7 @@ export default function FeaturesPage() {
     try {
       await superadminApi.deletePlatformFeature(f.id);
       setCatalog(prev => prev.filter(x => x.id !== f.id));
+      setMatrixTenantId(null);
       setCatalogToDelete(null);
       showToast(`Removed "${f.name}" from the feature catalog`);
     } catch (err: unknown) {
@@ -312,6 +356,7 @@ export default function FeaturesPage() {
       setCatalogDeleting(false);
     }
   };
+
 
   return (
     <div className="space-y-5">
@@ -374,6 +419,18 @@ export default function FeaturesPage() {
                   <input className="input" placeholder="Bulk CSV Import" value={catalogForm.name} onChange={e => setCatalogForm(f => f && ({ ...f, name: e.target.value }))} />
                 </div>
                 <div>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Part of module (optional)</label>
+                  <select className="input" value={catalogForm.parent_key}
+                    onChange={e => setCatalogForm(f => {
+                      if (!f) return f;
+                      const parent = catalog.find(c => c.key === e.target.value);
+                      return { ...f, parent_key: e.target.value, category: parent ? parent.category : f.category };
+                    })}>
+                    <option value="">None (top-level module)</option>
+                    {moduleCandidates.map(m => <option key={m.key} value={m.key}>{m.name}</option>)}
+                  </select>
+                </div>
+                <div>
                   <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Category</label>
                   <input className="input" placeholder="core" value={catalogForm.category} onChange={e => setCatalogForm(f => f && ({ ...f, category: e.target.value }))} />
                 </div>
@@ -404,18 +461,19 @@ export default function FeaturesPage() {
           )}
 
           <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-            {catalog.length === 0 ? (
+            {catalogOrdered.length === 0 ? (
               <div style={{ padding: 24 }}>
                 <EmptyState icon={Sliders} title="No features in the catalog yet" description="Add the first one above." />
               </div>
             ) : (
-              catalog.map(f => (
-                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderBottom: '1px solid var(--border)', opacity: f.is_active ? 1 : 0.5 }}>
+              catalogOrdered.map(f => (
+                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: f.parent_key ? '10px 16px 10px 40px' : '10px 16px', borderBottom: '1px solid var(--border)', opacity: f.is_active ? 1 : 0.5 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-1)' }}>{f.name}</span>
-                      <span className="badge badge-neutral" style={{ fontSize: 12 }}>{categoryLabel(f.category)}</span>
+                      <span className="badge badge-neutral" style={{ fontSize: 12 }}>{catLabel(f.category)}</span>
                       {f.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{f.badge}</span>}
+                      {f.parent_key && <span className="badge badge-neutral" style={{ fontSize: 12 }}>in {catalog.find(c => c.key === f.parent_key)?.name || f.parent_key}</span>}
                       {!f.is_active && <span className="badge badge-error" style={{ fontSize: 12 }}>Retired</span>}
                     </div>
                     <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{f.key}</div>
@@ -465,7 +523,7 @@ export default function FeaturesPage() {
         )}
       </div>
 
-      {loading ? (
+      {loading || (matrixLoading && !matrix) ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '60px 0' }}>
           <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-4)' }} />
           <span style={{ fontSize: 13, color: 'var(--text-3)' }}>Loading feature flags…</span>
@@ -499,10 +557,10 @@ export default function FeaturesPage() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setBulkEnableConfirm({ tenantId: activeTenant.id, keys: allFeatureKeys, label: 'all feature flags' })} className="btn btn-secondary btn-sm" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
+              <button onClick={() => setBulkEnableConfirm({ tenantId: activeTenant.id, keys: allNodeKeys([...(matrix?.modules || []), ...(matrix?.custom || [])]), label: 'all feature flags' })} className="btn btn-secondary btn-sm" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
                 <Check size={12} />Enable All
               </button>
-              <button onClick={() => handleBulkToggle(activeTenant.id, allFeatureKeys, false)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)' }}>
+              <button onClick={() => handleBulkToggle(activeTenant.id, allNodeKeys([...(matrix?.modules || []), ...(matrix?.custom || [])]), false)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)' }}>
                 <X size={12} />Disable All
               </button>
               <Link href={`/tenants/${activeTenant.id}`} className="btn btn-secondary btn-sm">
@@ -511,22 +569,22 @@ export default function FeaturesPage() {
             </div>
           </div>
 
-          {/* Categories */}
+
+          {/* Categories → module cards with nested sub-features */}
           {categories.length === 0 ? (
             <div className="panel">
-              <EmptyState icon={Sliders} title="No features in the catalog" description='Click "Manage Catalog" above to add the first one.' />
+              <EmptyState icon={Sliders} title="No features in the catalog" description='Click "Show Catalog" above to add the first one.' />
             </div>
           ) : categories.map(cat => {
             const CatIcon = CATEGORY_ICON[cat.id] || Sliders;
-            const catKeys = cat.items.map(i => i.key);
-            const tenantFlags = featuresMap[activeTenant.id] || {};
-            const enabledCount = catKeys.filter(k => tenantFlags[k]?.enabled ?? false).length;
+            const catKeys = allNodeKeys(cat.items);
+            const enabledCount = cat.items.filter(n => n.effective).length;
             return (
               <div key={cat.id} className="panel overflow-hidden">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <CatIcon size={16} style={{ color: 'var(--text-3)' }} />
-                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>{categoryLabel(cat.id)}</span>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>{catLabel(cat.id)}</span>
                     <span style={{ fontSize: 12, color: 'var(--text-4)', fontFamily: 'monospace' }}>{enabledCount}/{cat.items.length} on</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -534,46 +592,62 @@ export default function FeaturesPage() {
                     <button onClick={() => handleBulkToggle(activeTenant.id, catKeys, false)} className="btn btn-secondary btn-sm" style={{ fontSize: 12 }}>Disable All</button>
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', padding: 12, gap: 12 }}>
-                  {cat.items.map(item => {
-                    const isEnabled = tenantFlags[item.key]?.enabled ?? item.default_enabled;
-                    const config = tenantFlags[item.key]?.config || '{}';
-                    const hasCustomConfig = config && config !== '{}';
-                    const isSaving = savingKey === `${activeTenant.id}_${item.key}` || savingKey === `${activeTenant.id}_bulk`;
+                <div style={{ display: 'flex', flexDirection: 'column', padding: 12, gap: 12 }}>
+                  {cat.items.map(mod => {
+                    const kids = mod.children || [];
+                    const onKids = kids.filter(c => c.is_enabled).length;
+                    const hasCustomConfig = !!mod.config && mod.config !== '{}';
+                    const isCollapsed = collapsedModules.has(mod.key);
                     return (
-                      <div key={item.key} className="panel p-4" style={{ opacity: isEnabled ? 1 : 0.6, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                          <div style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                              <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-1)' }}>{item.name}</span>
-                              {item.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{item.badge}</span>}
+                      <div key={mod.key} className="panel overflow-hidden" style={{ opacity: mod.is_enabled ? 1 : 0.75 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', flexWrap: 'wrap' }}>
+                          {kids.length > 0 ? (
+                            <button type="button" className="btn btn-ghost btn-sm p-1" aria-expanded={!isCollapsed} aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${mod.name}`}
+                              onClick={() => setCollapsedModules(prev => { const n = new Set(prev); if (n.has(mod.key)) n.delete(mod.key); else n.add(mod.key); return n; })}>
+                              {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                            </button>
+                          ) : <span style={{ width: 26 }} />}
+                          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--text-1)' }}>{mod.name}</span>
+                              {mod.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{mod.badge}</span>}
                               {hasCustomConfig && <span className="badge badge-neutral" style={{ fontSize: 12 }}>Custom settings</span>}
+                              {kids.length > 0 && <span style={{ fontSize: 12, color: 'var(--text-4)', fontFamily: 'monospace' }}>{onKids}/{kids.length} sub-features on</span>}
                             </div>
-                            <p style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>{item.description}</p>
-                            <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>{item.key}</div>
+                            {mod.description && <p style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>{mod.description}</p>}
+                            <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)' }}>{mod.key}</div>
                           </div>
-                          {/* Toggle */}
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={isEnabled}
-                            aria-label={`${item.name} enabled`}
-                            onClick={() => handleToggleFeature(activeTenant.id, item.key, isEnabled)}
-                            disabled={isSaving}
-                            style={{ flexShrink: 0, position: 'relative', display: 'inline-flex', height: 22, width: 40, borderRadius: 11, border: 'none', cursor: isSaving ? 'wait' : 'pointer', background: isEnabled ? 'var(--success-text)' : 'var(--border-strong)', transition: 'background 0.2s', opacity: isSaving ? 0.5 : 1, padding: 0 }}
-                          >
-                            <span style={{ display: 'inline-block', height: 18, width: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'transform 0.2s', transform: isEnabled ? 'translateX(20px)' : 'translateX(2px)', margin: 2 }} />
-                          </button>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ width: 7, height: 7, borderRadius: '50%', background: isEnabled ? 'var(--success-text)' : 'var(--border-strong)', display: 'inline-block' }} />
-                            <span style={{ color: isEnabled ? 'var(--success-text)' : 'var(--text-4)', fontWeight: 600 }}>{isEnabled ? 'Active' : 'Disabled'}</span>
-                          </div>
-                          <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, item.key, item.name)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>
+                          <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, mod)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>
                             <Settings size={12} />Settings
                           </button>
+                          <Switch on={mod.is_enabled} busy={busyKeys.has(mod.key) || savingKey === `${activeTenant.id}_bulk`} label={`${mod.name} enabled`} onClick={() => handleToggleFeature(activeTenant.id, mod)} />
                         </div>
+                        {kids.length > 0 && !isCollapsed && (
+                          <div>
+                            {kids.map(c => {
+                              const blocked = !mod.is_enabled;
+                              const cCustom = !!c.config && c.config !== '{}';
+                              return (
+                                <div key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px 9px 46px', borderTop: '1px solid var(--border)', opacity: blocked ? 0.55 : 1 }}>
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                      <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-1)' }}>{c.name}</span>
+                                      {c.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{c.badge}</span>}
+                                      {cCustom && <span className="badge badge-neutral" style={{ fontSize: 12 }}>Custom settings</span>}
+                                    </div>
+                                    {c.description && <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{c.description}</div>}
+                                    {blocked && <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>Off because {mod.name} is off</div>}
+                                  </div>
+                                  <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, c)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>
+                                    <Settings size={12} />Settings
+                                  </button>
+                                  <Switch on={blocked ? false : c.is_enabled} disabled={blocked} busy={busyKeys.has(c.key) || savingKey === `${activeTenant.id}_bulk`}
+                                    label={`${c.name} enabled`} title={blocked ? `Off because ${mod.name} is off` : undefined} onClick={() => handleToggleFeature(activeTenant.id, c)} />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     );
                   })}

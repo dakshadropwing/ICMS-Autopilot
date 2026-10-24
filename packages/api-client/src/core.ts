@@ -323,6 +323,24 @@ export function onMaintenance(listener: (notice: MaintenanceNotice) => void): ()
   return () => { maintenanceListeners.delete(listener); };
 }
 
+export interface TenantLock {
+  /** suspended | expired | cancelled */
+  status: string;
+  message: string;
+}
+
+const lockListeners = new Set<(lock: TenantLock) => void>();
+
+/** Subscribe to "this organisation has been locked" (suspended / expired / cancelled) signals. */
+export function onTenantLocked(listener: (lock: TenantLock) => void): () => void {
+  lockListeners.add(listener);
+  return () => { lockListeners.delete(listener); };
+}
+
+function raiseLocked(lock: TenantLock): void {
+  lockListeners.forEach(l => { try { l(lock); } catch { /* listener errors must not break requests */ } });
+}
+
 function raiseMaintenance(message: string): void {
   maintenanceListeners.forEach(l => { try { l({ active: true, message }); } catch { /* listener errors must not break requests */ } });
 }
@@ -436,6 +454,15 @@ export async function request<T>(
       }
     } else {
       handleAuthFailure();
+    }
+  }
+
+  if (res.status === 403) {
+    const locked = res.headers.get('x-tenant-locked');
+    if (locked) {
+      let message = 'Access to this organisation is currently blocked.';
+      try { const body = await res.clone().json(); if (typeof body?.detail === 'string') message = body.detail; } catch { /* keep default */ }
+      raiseLocked({ status: locked, message });
     }
   }
 

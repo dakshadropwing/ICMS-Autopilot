@@ -45,10 +45,31 @@ logging.basicConfig(level=logging.INFO, format=_log_format, handlers=[logging.St
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
 
+def _seed_feature_catalog_in_background() -> None:
+    """Make sure the feature catalog (and every tenant's flags) exist; never delays or breaks startup."""
+    import threading
+    if not settings.SEED_FEATURE_CATALOG_ON_STARTUP:
+        return
+
+    def run():
+        from app.database import SessionLocal
+        from app.services import feature_taxonomy
+        db = SessionLocal()
+        try:
+            feature_taxonomy.ensure_feature_catalog(db)
+        except Exception:
+            logging.getLogger("superadmin").exception("Feature catalog seeding failed")
+        finally:
+            db.close()
+
+    threading.Thread(target=run, daemon=True, name="seed-feature-catalog").start()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from app.core.scheduler import start_scheduler, stop_scheduler
     start_scheduler()
+    _seed_feature_catalog_in_background()
     yield
     stop_scheduler()
 

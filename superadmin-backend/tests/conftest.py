@@ -22,6 +22,7 @@ os.environ.update({
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "INTERNAL_SERVICE_SECRET": "change-me-internal-secret",
     "RATE_LIMITS_ENABLED": "false",
+    "SEED_FEATURE_CATALOG_ON_STARTUP": "false",
     "ENABLE_DOCS": "true",
     "MONOLITH_INTERNAL_URL": "http://localhost:8000",
 })

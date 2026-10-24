@@ -184,11 +184,13 @@ async def request_context_middleware(request, call_next):
     peer = request.client.host if request.client else None
     ip_token = session_service.request_ip.set(session_service.resolve_client_ip(request.headers, peer))
     ua_token = session_service.request_ua.set(request.headers.get("user-agent"))
+    path_token = session_service.request_path.set(request.url.path)
     try:
         return await call_next(request)
     finally:
         session_service.request_ip.reset(ip_token)
         session_service.request_ua.reset(ua_token)
+        session_service.request_path.reset(path_token)
 
 
 app.add_middleware(MaintenanceMiddleware)

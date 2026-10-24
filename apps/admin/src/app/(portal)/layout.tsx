@@ -71,33 +71,34 @@ const NAV_CATEGORIES = [
     feature: 'crm' as const,
     items: [
       { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm', 'marketing'] },
-      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          roles: ['crm', 'marketing'] },
-      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       roles: ['crm', 'marketing'] },
-      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            roles: ['crm', 'marketing'] },
-      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     roles: ['crm', 'marketing'] },
-      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           roles: ['crm', 'marketing'] },
+      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          feature: 'crm_leads', roles: ['crm', 'marketing'] },
+      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       feature: 'crm_pipeline', roles: ['crm', 'marketing'] },
+      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            feature: 'crm_followups', roles: ['crm', 'marketing'] },
+      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     feature: 'crm_tasks', roles: ['crm', 'marketing'] },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           feature: 'crm_quotes', roles: ['crm', 'marketing'] },
     ],
   },
   {
     name: 'Operations',
+    feature: 'operations' as const,
     items: [
       { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
       { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance', 'hub_manager'] },
-      { href: '/package-categories', label: 'Package Categories', icon: Package,      roles: ['operations', 'finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/package-categories', label: 'Package Categories', icon: Package,      feature: 'ops_package_categories', roles: ['operations', 'finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
-      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
-      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
-      { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
-      { href: '/claims',         label: 'Claims & Disputes',   icon: ShieldAlert,     roles: ['operations', 'finance', 'admin', 'superadmin', 'hub_manager'] },
-      { href: '/my-incentives',  label: 'My Incentives',       icon: Award,           roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
-      { href: '/my-wallet',      label: 'My Wallet',           icon: Wallet,          roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
+      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, feature: 'ops_manifest', roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
+      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, feature: 'ops_day_end_report', roles: ['operations'] },
+      { href: '/delivery',       label: 'Field Operations',    icon: Truck,           feature: 'ops_field_operations', roles: ['operations', 'pickup_executive', 'driver'] },
+      { href: '/claims',         label: 'Claims & Disputes',   icon: ShieldAlert,     feature: 'ops_claims', roles: ['operations', 'finance', 'admin', 'superadmin', 'hub_manager'] },
+      { href: '/my-incentives',  label: 'My Incentives',       icon: Award,           feature: 'ops_staff_earnings', roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
+      { href: '/my-wallet',      label: 'My Wallet',           icon: Wallet,          feature: 'ops_staff_earnings', roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
     ],
   },
   {
     name: 'Hub Management',
     items: [
-      { href: '/hubs', label: 'Hub Workspaces', icon: Building2, roles: ['operations', 'hub_manager'] },
-      { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, roles: ['operations', 'hub_manager'] },
+      { href: '/hubs', label: 'Hub Workspaces', icon: Building2, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
+      { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
     ],
   },
   {
@@ -105,25 +106,25 @@ const NAV_CATEGORIES = [
     feature: 'invoices' as const,
     items: [
       { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
-      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
-      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         feature: 'fin_proforma_invoices', roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      feature: 'fin_payments', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        feature: 'fin_vendor_bills', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
+      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        feature: 'fin_cash_reconciliation', roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/incentives',                label: 'Incentives',              icon: Award,           feature: 'fin_incentives', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          feature: 'fin_wallet_lookup', roles: ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
     name: 'Analytics',
     feature: 'reports' as const,
     items: [
-      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, roles: ['finance', 'crm', 'marketing'] },
+      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, feature: 'rep_analytics', roles: ['finance', 'crm', 'marketing'] },
     ],
   },
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, feature: 'pricing', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
     ],
   },
   
@@ -138,11 +139,11 @@ const NAV_CATEGORIES = [
   {
     name: 'Marketing & Content',
     items: [
-      { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     roles: ['crm', 'marketing'] },
-      { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    roles: ['crm', 'marketing'] },
-      { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           roles: ['crm', 'marketing'] },
-      { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      roles: ['operations', 'crm', 'marketing'] },
-      { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, roles: ['operations', 'crm', 'marketing'] },
+      { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     feature: 'mkt_blog', roles: ['crm', 'marketing'] },
+      { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    feature: 'mkt_cms', roles: ['crm', 'marketing'] },
+      { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           feature: 'mkt_coupons', roles: ['crm', 'marketing'] },
+      { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      feature: 'sup_helpdesk', roles: ['operations', 'crm', 'marketing'] },
+      { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, feature: 'sup_live_chat', roles: ['operations', 'crm', 'marketing'] },
       { href: '/settings',     label: 'Settings',          icon: Settings,      roles: [] },
       { href: '/subscription', label: 'Plan & Billing',    icon: CreditCard,    roles: ['admin', 'superadmin'] },
     ],
@@ -152,7 +153,7 @@ const NAV_CATEGORIES = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isLoggedIn, logout, applyToken } = useAuth();
   const { config } = useTenantConfig();
-  const { hasFeature } = useFeatureFlags();
+  const { hasFeature, flags, loading: flagsLoading, loaded: flagsLoaded } = useFeatureFlags();
   const router = useRouter();
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
@@ -515,6 +516,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }[user?.role ?? ''] ?? 'Staff';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
+  // Sub-feature gate: a key the backend does not know about (older API) counts as on.
+  const itemFeatureOn = (key?: string) => !key || flagsLoading || !flagsLoaded || !(key in flags) || flags[key] === true;
   const seenNavHrefs = new Set<string>();
   const navCategories = NAV_CATEGORIES
     .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
@@ -522,6 +525,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       ...cat,
       items: cat.items.filter(item => {
         if (!canSeeNavItem(item, user?.role)) return false;
+        if (!itemFeatureOn((item as { feature?: string }).feature)) return false;
         if (seenNavHrefs.has(item.href)) return false;
         seenNavHrefs.add(item.href);
         return true;
@@ -535,6 +539,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // literal string prefix of "/crm/pipeline". Only one nav item should ever
   // be active: whichever href is the longest (most specific) match for the
   // current path, considered across every item in the sidebar at once.
+  // Route guard: a direct URL into a section the plan excludes shows a notice instead of the page.
+  const blockedItem = (() => {
+    if (flagsLoading || !flagsLoaded) return null;
+    if (pathname === '/' || pathname.startsWith('/settings') || pathname.startsWith('/subscription')) return null;
+    const hits = NAV_CATEGORIES.flatMap(c => c.items.map(i => ({ ...i, catFeature: (c as { feature?: string }).feature })))
+      .filter(i => i.href !== '/' && (pathname === i.href || pathname.startsWith(i.href + '/')))
+      .sort((a, b) => b.href.length - a.href.length);
+    const hit = hits[0];
+    if (!hit) return null;
+    const key = (hit as { feature?: string }).feature;
+    if (key && key in flags && flags[key] !== true) return { name: hit.label };
+    if (hit.catFeature && hit.catFeature in flags && flags[hit.catFeature] !== true) return { name: hit.label };
+    return null;
+  })();
+
   const allNavHrefs = navCategories.flatMap(cat => cat.items.map(item => item.href));
   const activeHref = allNavHrefs
     .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')))
@@ -1100,7 +1119,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">
           <PageTransition>
             <AppThemeContext.Provider value={appTheme}>
-              {children}
+              {blockedItem ? (
+                <div className="flex flex-1 items-center justify-center py-16">
+                  <div className="max-w-md rounded-2xl border border-[var(--border-subtle,rgba(128,128,128,0.25))] p-10 text-center">
+                    <ShieldAlert className="mx-auto mb-4 h-10 w-10 opacity-60" aria-hidden />
+                    <h2 className="text-lg font-bold">This section isn&apos;t included in your plan</h2>
+                    <p className="mt-2 text-sm opacity-70">
+                      <strong>{blockedItem.name}</strong> is not enabled for your account. Ask your platform administrator to enable {blockedItem.name}.
+                    </p>
+                  </div>
+                </div>
+              ) : children}
             </AppThemeContext.Provider>
           </PageTransition>
         </main>

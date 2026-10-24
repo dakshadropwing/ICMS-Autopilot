@@ -819,23 +819,34 @@ def list_sessions(
     claims: dict = Depends(require_permission("sessions.manage")),
     db: Session = Depends(get_db),
 ):
-    return superadmin_service.list_superadmin_sessions(db=db)
+    """Signed-in operators, one row per device; the row for the caller's own session is flagged."""
+    return superadmin_service.list_superadmin_sessions(db=db, current_sid=claims.get("sid"))
 
 
-@router.delete("/sessions/{session_id}")
-def revoke_session(
-    session_id: int,
+@router.post("/sessions/revoke")
+def revoke_sessions(
+    payload: Dict[str, Any],
     claims: dict = Depends(require_permission("sessions.manage")),
     db: Session = Depends(get_db),
 ):
+    ids = payload.get("session_ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise HTTPException(status_code=422, detail="session_ids must be a non-empty list")
     actor_id = claims.get("sub")
     try:
         actor_id = int(actor_id) if actor_id is not None else None
     except (TypeError, ValueError):
         actor_id = None
-    return superadmin_service.revoke_superadmin_session(
-        session_id=session_id, actor_user_id=actor_id, db=db
-    )
+    return superadmin_service.revoke_superadmin_sessions(ids, actor_id, db)
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_session(
+    session_id: str,
+    claims: dict = Depends(require_permission("sessions.manage")),
+    db: Session = Depends(get_db),
+):
+    return revoke_sessions({"session_ids": [session_id]}, claims, db)
 
 
 @router.post("/sessions/{token_jti}/revoke")
@@ -908,6 +919,17 @@ def update_tenant_integration(
         tenant_id=tenant_id, provider_code=provider_code,
         update_in=update_in, admin_claims=claims, db=db,
     )
+
+
+@router.delete("/tenants/{tenant_id}/integrations/{provider_code}")
+def reset_tenant_integration(
+    tenant_id: int,
+    provider_code: str,
+    claims: dict = Depends(require_permission("integrations.manage")),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.reset_tenant_integration_override(
+        tenant_id=tenant_id, provider_code=provider_code, admin_claims=claims, db=db)
 
 
 @router.post("/tenants/{tenant_id}/integrations/{provider_code}/test")

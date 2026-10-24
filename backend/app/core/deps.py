@@ -45,6 +45,8 @@ def get_current_user(
         if not user:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User associated with API key not found")
         user.tenant_id = api_key_obj.tenant_id
+        from app.core import tenant_gate
+        tenant_gate.enforce(db, user)
         return user
 
     if not raw_token:
@@ -87,6 +89,8 @@ def get_current_user(
     sid = payload.get("sid")
     if sid:
         session_service.touch_or_reject(db, sid, user)
+    from app.core import tenant_gate
+    tenant_gate.enforce(db, user, session_service.request_path.get())
     from app.services import settings_store
     settings_store.enforce_ip_allowlist(db, user)
     return user
@@ -100,7 +104,9 @@ def get_current_user_optional(
     """Optional user dependency: returns User if valid Bearer token provided, else None."""
     try:
         return get_current_user(credentials=credentials, x_api_key=x_api_key, db=db)
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 403 and (exc.headers or {}).get("X-Tenant-Locked"):
+            raise  # a locked organisation is not "anonymous"
         return None
 
 

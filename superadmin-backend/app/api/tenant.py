@@ -5,6 +5,7 @@ Called by the super-admin frontend with:
   X-Tenant-ID: <tenant_id>
 """
 import json
+import re
 import datetime
 from typing import Optional, List
 
@@ -66,6 +67,26 @@ class DomainOut(BaseModel):
 class DomainCreate(BaseModel):
     domain: str
     is_primary: bool = False
+
+
+_HOSTNAME_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def normalise_domain(raw: str) -> str:
+    """'HTTPS://Shop.Example.com/path:443' -> 'shop.example.com'; raises 422 for anything that is not a plain host name."""
+    value = (raw or "").strip().lower()
+    value = re.sub(r"^[a-z][a-z0-9+.-]*://", "", value)
+    value = value.split("/")[0].split("?")[0].split("#")[0]
+    if value.count(":") == 1:
+        value = value.split(":")[0]
+    value = value.rstrip(".")
+    if not _HOSTNAME_RE.match(value):
+        raise HTTPException(status_code=422, detail="Enter a plain domain name such as logistics.example.com (no http://, path or port).")
+    if value.replace(".", "").isdigit():
+        raise HTTPException(status_code=422, detail="Use a domain name, not an IP address.")
+    if value in ("localhost",) or value.endswith((".local", ".internal", ".localhost", ".test", ".example", ".invalid")):
+        raise HTTPException(status_code=422, detail="That is a reserved name and cannot be pointed at a tenant.")
+    return value
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -252,15 +273,15 @@ def add_tenant_domain(
     db: Session = Depends(get_db),
 ):
     _get_tenant_or_404(x_tenant_id, db)
+    body.domain = normalise_domain(body.domain)
 
     existing = db.query(TenantDomain).filter(TenantDomain.domain == body.domain).first()
     if existing:
-        raise HTTPException(status_code=409, detail=f"Domain '{body.domain}' is already in use")
+        owner = "this tenant" if existing.tenant_id == x_tenant_id else "another tenant"
+        raise HTTPException(status_code=409, detail=f"'{body.domain}' is already registered to {owner}.")
 
     if body.is_primary:
-        db.query(TenantDomain).filter(TenantDomain.tenant_id == x_tenant_id).update(
-            {"is_primary": False}
-        )
+        db.query(TenantDomain).filter(TenantDomain.tenant_id == x_tenant_id).update({"is_primary": False})
 
     new_domain = TenantDomain(
         tenant_id=x_tenant_id,

@@ -72,6 +72,15 @@ import type {
   SessionRevocationResult,
   MaintenanceSchedule,
   MaintenanceIpBypass,
+  IntegrationTestResult,
+  TenantFeatureMatrix,
+  TenantWebhookConfig,
+  WebhookDeliveryRow,
+  TenantWebhookSendResult,
+  DomainDnsInfo,
+  DomainVerifyResult,
+  DomainSslResult,
+  TenantUsageHistory,
 } from './types';
 
 export interface BillingSellerProfile {
@@ -515,11 +524,12 @@ export const superadminApi = {
   listSessions: () =>
     request<SuperAdminSessionOut[]>('/api/superadmin/sessions'),
 
-  revokeSession: (sessionId: number) =>
-    request<{ success: boolean; message: string }>(
-      `/api/superadmin/sessions/${sessionId}`,
-      { method: 'DELETE' }
-    ),
+  /** End one device — pass all of its `session_ids`. */
+  revokeSessions: (sessionIds: string[]) =>
+    request<{ success: boolean; ended: number; message: string }>('/api/superadmin/sessions/revoke', {
+      method: 'POST',
+      body: JSON.stringify({ session_ids: sessionIds }),
+    }),
 
   /** Log the explicit end of an impersonation session in the audit trail. */
   logImpersonationEnd: (tenantId: number, auditRef: string) =>
@@ -631,17 +641,67 @@ export const superadminApi = {
     account_number?: string;
     webhook_secret?: string;
     config_json?: string;
+    /** Provider-specific credential fields (see `fields` on the listing). Blank values keep what is stored. */
+    credentials?: Record<string, string>;
+    clear_fields?: string[];
   }) =>
-    request<{ success: boolean; provider_code: string; has_custom_credentials: boolean; credentials_masked: Record<string, string>; is_enabled: boolean; environment: string }>(
+    request<{ success: boolean; synced_to_platform?: boolean; provider_code: string; has_custom_credentials: boolean; credentials_masked: Record<string, string>; is_enabled: boolean; environment: string }>(
       `/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`,
       { method: 'PATCH', body: JSON.stringify(data) }
     ),
 
   testTenantIntegration: (tenantId: number, providerCode: string) =>
-    request<{ success: boolean; provider_code: string; message: string; latency_ms: number }>(
+    request<IntegrationTestResult>(
       `/api/superadmin/tenants/${tenantId}/integrations/${providerCode}/test`,
       { method: 'POST', body: JSON.stringify({}) }
     ),
+
+  /** Remove the tenant's own settings so the platform defaults apply again. */
+  resetTenantIntegration: (tenantId: number, providerCode: string) =>
+    request<{ success: boolean }>(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'DELETE' }),
+
+  // ── Tenant feature matrix ────────────────────────────────────────────────
+  getFeatureMatrix: (tenantId: number) =>
+    request<TenantFeatureMatrix>(`/api/superadmin/tenants/${tenantId}/features-matrix`),
+
+  removeLegacyFeature: (tenantId: number, key: string) =>
+    request<{ success: boolean }>(`/api/superadmin/tenants/${tenantId}/features/${key}`, { method: 'DELETE' }),
+
+  // ── Tenant webhook ───────────────────────────────────────────────────────
+  getTenantWebhook: (tenantId: number) =>
+    request<TenantWebhookConfig>(`/api/superadmin/tenants/${tenantId}/webhook`),
+
+  saveTenantWebhook: (tenantId: number, data: { url: string | null; events: string[] | null }) =>
+    request<TenantWebhookConfig>(`/api/superadmin/tenants/${tenantId}/webhook`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  rotateTenantWebhookSecret: (tenantId: number) =>
+    request<TenantWebhookConfig>(`/api/superadmin/tenants/${tenantId}/webhook/rotate-secret`, { method: 'POST' }),
+
+  testTenantWebhook: (tenantId: number) =>
+    request<TenantWebhookSendResult>(`/api/superadmin/tenants/${tenantId}/webhook/test`, { method: 'POST' }),
+
+  listTenantWebhookDeliveries: (tenantId: number, status?: 'success' | 'failed') =>
+    request<WebhookDeliveryRow[]>(`/api/superadmin/tenants/${tenantId}/webhook/deliveries${status ? `?status=${status}` : ''}`),
+
+  retryTenantWebhookDelivery: (tenantId: number, deliveryId: number) =>
+    request<TenantWebhookSendResult>(`/api/superadmin/tenants/${tenantId}/webhook/deliveries/${deliveryId}/retry`, { method: 'POST' }),
+
+  // ── Tenant domains (verification) ────────────────────────────────────────
+  getDomainDns: (tenantId: number, domainId: number) =>
+    request<DomainDnsInfo>(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/dns`),
+
+  verifyTenantDomain: (tenantId: number, domainId: number) =>
+    request<DomainVerifyResult>(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/verify`, { method: 'POST' }),
+
+  makeTenantDomainPrimary: (tenantId: number, domainId: number) =>
+    request<{ success: boolean; domain: string }>(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/primary`, { method: 'POST' }),
+
+  checkTenantDomainSsl: (tenantId: number, domainId: number) =>
+    request<DomainSslResult>(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/check-ssl`, { method: 'POST' }),
+
+  // ── Tenant usage ─────────────────────────────────────────────────────────
+  getTenantUsage: (tenantId: number, months = 6) =>
+    request<TenantUsageHistory>(`/api/superadmin/tenants/${tenantId}/usage?months=${months}`),
 };
 
 export const notificationsApi = {

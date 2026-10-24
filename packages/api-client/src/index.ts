@@ -16,6 +16,7 @@ export {
   isDevelopmentEnvironment,
   request,
   onMaintenance,
+  onTenantLocked,
   fetchMaintenanceStatus,
   setTenantId,
   getTenantId,
@@ -27,7 +28,7 @@ export {
   getRefreshToken,
   setRefreshToken,
 } from './core';
-export type { MaintenanceNotice } from './core';
+export type { MaintenanceNotice, TenantLock } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
@@ -281,6 +282,17 @@ export type {
 
   // Tenant Integration Overrides
   TenantIntegrationOverride,
+  IntegrationField,
+  IntegrationTestResult,
+  TenantFeatureNode,
+  TenantFeatureMatrix,
+  TenantWebhookConfig,
+  WebhookDeliveryRow,
+  TenantWebhookSendResult,
+  DomainDnsInfo,
+  DomainVerifyResult,
+  DomainSslResult,
+  TenantUsageHistory,
 
   // Live Support
   LiveConversation,

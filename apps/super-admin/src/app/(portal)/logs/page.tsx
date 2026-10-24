@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { logsApi, logStreamWsUrl, LoggableContainer } from '@/lib/api';
-import { Terminal, RefreshCw, Circle, Pause, Play, Trash2, AlertCircle, Loader2 } from 'lucide-react';
+import { Terminal, RefreshCw, Circle, Pause, Play, Trash2, AlertCircle, Loader2, Search, Download } from 'lucide-react';
 import { PageHeader, EmptyState } from '@/components/ui';
 
 const MAX_LINES = 2000;
@@ -14,6 +14,14 @@ function statusColor(status: string): string {
 }
 
 // High contrast log-level coloring for terminal background (--code-bg: #0B0E14)
+type Level = 'all' | 'errors' | 'warnings';
+function levelOf(line: string): Exclude<Level, 'all'> | 'other' {
+  const l = line.toLowerCase();
+  if (l.includes(' error') || l.includes('critical') || l.includes('traceback') || l.includes('exception') || l.includes('failed') || / 5\d\d /.test(l)) return 'errors';
+  if (l.includes(' warn')) return 'warnings';
+  return 'other';
+}
+
 function lineColor(line: string): string {
   const l = line.toLowerCase();
   if (l.includes(' error') || l.includes('critical') || l.includes('traceback') || l.includes('exception') || l.includes('failed')) return 'var(--code-error, #F87171)';
@@ -32,6 +40,9 @@ export default function LiveLogsPage() {
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'open' | 'closed' | 'error'>('idle');
   const [paused, setPaused] = useState(false);
   const [autoscroll, setAutoscroll] = useState(true);
+  const [query, setQuery] = useState('');
+  const [level, setLevel] = useState<Level>('all');
+  const [attempt, setAttempt] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const pausedBuffer = useRef<string[]>([]);
@@ -89,13 +100,27 @@ export default function LiveLogsPage() {
 
     return () => { ws.close(); wsRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
+  }, [selected, attempt]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return lines.filter(l => (level === 'all' || levelOf(l) === level) && (!q || l.toLowerCase().includes(q)));
+  }, [lines, query, level]);
+
+  const download = () => {
+    const blob = new Blob([visible.join('\n')], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${selected || 'logs'}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
 
   useEffect(() => {
     if (autoscroll && logEndRef.current) {
       logEndRef.current.scrollIntoView({ block: 'end' });
     }
-  }, [lines, autoscroll]);
+  }, [visible, autoscroll]);
 
   const togglePause = () => {
     setPaused(p => {
@@ -193,7 +218,21 @@ export default function LiveLogsPage() {
                   {paused ? <Play size={12} /> : <Pause size={12} />}{paused ? 'Resume' : 'Pause'}
                 </button>
                 <button onClick={() => setLines([])} className="btn btn-secondary btn-sm"><Trash2 size={12} />Clear</button>
+                <button onClick={download} disabled={visible.length === 0} className="btn btn-secondary btn-sm"><Download size={12} />Download</button>
+                {(connState === 'closed' || connState === 'error') && (
+                  <button onClick={() => { setLoadError(null); setAttempt(a => a + 1); }} className="btn btn-primary btn-sm"><RefreshCw size={12} />Reconnect</button>
+                )}
               </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', flex: '1 1 200px' }}>
+                <Search size={13} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-4)' }} />
+                <input className="input" aria-label="Filter log lines" placeholder="Filter lines (e.g. /api/auth, 500, tenant)" value={query} onChange={e => setQuery(e.target.value)} style={{ paddingLeft: 30, fontSize: 12 }} />
+              </div>
+              {(['all', 'errors', 'warnings'] as Level[]).map(lv => (
+                <button key={lv} onClick={() => setLevel(lv)} className={`btn btn-sm ${level === lv ? 'btn-primary' : 'btn-secondary'}`} style={{ textTransform: 'capitalize' }}>{lv}</button>
+              ))}
+              <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{visible.length.toLocaleString()} of {lines.length.toLocaleString()} lines</span>
             </div>
             <div style={{
               flex: 1, overflowY: 'auto', overflowX: 'auto', background: 'var(--code-bg)',
@@ -201,7 +240,9 @@ export default function LiveLogsPage() {
             }}>
               {lines.length === 0 ? (
                 <div style={{ color: 'var(--code-muted, #94A3B8)' }}>Waiting for log output…</div>
-              ) : lines.map((l, i) => (
+              ) : visible.length === 0 ? (
+                <div style={{ color: 'var(--code-muted, #94A3B8)' }}>No lines match this filter.</div>
+              ) : visible.map((l, i) => (
                 <div key={i} style={{ color: lineColor(l), whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{l}</div>
               ))}
               <div ref={logEndRef} />
