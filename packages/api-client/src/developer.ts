@@ -73,57 +73,57 @@ type str = string;
 
 export const developerApi = {
   getOverview: () =>
-    request<DeveloperOverview>('/developer/overview'),
+    request<DeveloperOverview>('/api/developer/overview'),
 
   listApiKeys: () =>
-    request<ApiKeyItem[]>('/developer/api-keys'),
+    request<ApiKeyItem[]>('/api/developer/api-keys'),
 
   createApiKey: (payload: ApiKeyCreatePayload) =>
-    request<ApiKeyCreatedItem>('/developer/api-keys', {
+    request<ApiKeyCreatedItem>('/api/developer/api-keys', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   revokeApiKey: (id: number) =>
-    request<void>(`/developer/api-keys/${id}`, {
+    request<void>(`/api/developer/api-keys/${id}`, {
       method: 'DELETE',
     }),
 
   toggleApiKey: (id: number) =>
-    request<ApiKeyItem>(`/developer/api-keys/${id}/toggle`, {
+    request<ApiKeyItem>(`/api/developer/api-keys/${id}/toggle`, {
       method: 'PATCH',
     }),
 
   listWebhooks: () =>
-    request<WebhookItem[]>('/developer/webhooks'),
+    request<WebhookItem[]>('/api/developer/webhooks'),
 
   createWebhook: (payload: WebhookCreatePayload) =>
-    request<WebhookItem>('/developer/webhooks', {
+    request<WebhookItem>('/api/developer/webhooks', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   updateWebhook: (id: number, payload: WebhookUpdatePayload) =>
-    request<WebhookItem>(`/developer/webhooks/${id}`, {
+    request<WebhookItem>(`/api/developer/webhooks/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
 
   deleteWebhook: (id: number) =>
-    request<void>(`/developer/webhooks/${id}`, {
+    request<void>(`/api/developer/webhooks/${id}`, {
       method: 'DELETE',
     }),
 
   getWebhookLogs: (id: number) =>
-    request<WebhookDeliveryLogItem[]>(`/developer/webhooks/${id}/logs`),
+    request<WebhookDeliveryLogItem[]>(`/api/developer/webhooks/${id}/logs`),
 
   testWebhookPing: (id: number) =>
-    request<WebhookDeliveryLogItem[]>(`/developer/webhooks/${id}/test-ping`, {
+    request<WebhookDeliveryLogItem[]>(`/api/developer/webhooks/${id}/test-ping`, {
       method: 'POST',
     }),
 
   regenerateWebhookSecret: (id: number) =>
-    request<WebhookItem>(`/developer/webhooks/${id}/regenerate-secret`, {
+    request<WebhookItem>(`/api/developer/webhooks/${id}/regenerate-secret`, {
       method: 'POST',
     }),
 };
