@@ -77,7 +77,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const add = useCallback((t: Omit<Toast, 'id'>) => {
-    const id = crypto.randomUUID();
+    const id = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+      ? crypto.randomUUID()
+      : Math.random().toString(36).substring(2, 15);
     setToasts(prev => [...prev.slice(-4), { ...t, id }]);
   }, []);
 
