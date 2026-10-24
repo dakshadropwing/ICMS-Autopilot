@@ -857,6 +857,8 @@ def create_platform_feature(feat_in, admin_claims: dict, db: Session) -> Platfor
     db.add(feat)
     db.commit()
     db.refresh(feat)
+    if feat.is_active:
+        _provision_feature_for_all_tenants(db, feat)
     _log_audit(
         db, action="PLATFORM_FEATURE_CREATED", actor=admin_claims,
         entity_type="platform_feature", entity_id=feat.id,
@@ -864,6 +866,26 @@ def create_platform_feature(feat_in, admin_claims: dict, db: Session) -> Platfor
     )
     db.commit()
     return feat
+
+
+def _provision_feature_for_all_tenants(db: Session, feat: PlatformFeature) -> None:
+    """Give every tenant a flag row for a catalogued feature (on/off per its default) so it
+    shows up on each tenant's page straight away, and mirror new rows to the monolith."""
+    have = {
+        tid for (tid,) in db.query(TenantFeature.tenant_id).filter(TenantFeature.feature_key == feat.key).all()
+    }
+    created = {}
+    for (tid,) in db.query(Tenant.id).all():
+        if tid in have:
+            continue
+        db.add(TenantFeature(tenant_id=tid, feature_key=feat.key, is_enabled=bool(feat.default_enabled), config="{}"))
+        created[tid] = bool(feat.default_enabled)
+    db.commit()
+    for tid, enabled in created.items():
+        try:
+            monolith_client.sync_tenant_features(tid, [{"feature_key": feat.key, "is_enabled": enabled, "config": "{}"}])
+        except Exception as exc:
+            logger.warning("Feature %s sync to monolith failed for tenant %s: %s", feat.key, tid, exc)
 
 
 def update_platform_feature(feature_id: int, feat_in, admin_claims: dict, db: Session) -> PlatformFeature:
@@ -874,6 +896,8 @@ def update_platform_feature(feature_id: int, feat_in, admin_claims: dict, db: Se
         setattr(feat, k, v)
     db.commit()
     db.refresh(feat)
+    if feat.is_active:
+        _provision_feature_for_all_tenants(db, feat)
     _log_audit(
         db, action="PLATFORM_FEATURE_UPDATED", actor=admin_claims,
         entity_type="platform_feature", entity_id=feat.id,
@@ -908,6 +932,8 @@ def list_tenant_features(tenant_id: int, db: Session) -> List[TenantFeature]:
 
 
 def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_claims: dict, db: Session) -> TenantFeature:
+    if not db.query(Tenant.id).filter(Tenant.id == tenant_id).first():
+        raise HTTPException(status_code=404, detail="Tenant not found")
     feat = db.query(TenantFeature).filter(
         TenantFeature.tenant_id == tenant_id,
         TenantFeature.feature_key == feat_in.feature_key

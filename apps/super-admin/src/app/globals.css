@@ -536,3 +536,27 @@ body {
   border-color: var(--info-border);
 }
 
+
+/* Audit log table: fits the viewport at any zoom level (no sideways scrolling) */
+.audit-table { table-layout: fixed; width: 100%; }
+.audit-table col.c-when { width: 13%; }
+.audit-table col.c-actor { width: 19%; }
+.audit-table col.c-ip { width: 9%; }
+.audit-table col.c-action { width: 20%; }
+.audit-table col.c-entity { width: 13%; }
+.audit-table col.c-tenant { width: 6%; }
+.audit-table col.c-detail { width: 14%; }
+.audit-table col.c-view { width: 6%; }
+.audit-table th, .audit-table td { padding-left: 10px; padding-right: 10px; overflow-wrap: anywhere; }
+.audit-table thead th { white-space: normal; }
+@media (max-width: 1280px) {
+  .audit-table .c-ip { display: none; }
+  .audit-table col.c-actor { width: 22%; }
+  .audit-table col.c-action { width: 24%; }
+}
+@media (max-width: 1000px) {
+  .audit-table .c-detail { display: none; }
+  .audit-table col.c-when { width: 20%; }
+  .audit-table col.c-actor { width: 28%; }
+  .audit-table col.c-action { width: 30%; }
+}

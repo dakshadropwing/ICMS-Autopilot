@@ -39,7 +39,8 @@ def test_monthly_usage_counts_real_shipments_and_people(client, make_user, db):
     now = client.get("/internal/usage/monthly", params={"month": month, "tenant_ids": "5,6"}, headers=_hdr()).json()
     assert now["5"]["shipments"] == before["shipments"] + 3
     assert now["5"]["customers"] >= 1 and now["5"]["users"] >= 1
-    assert now["6"] == {"shipments": 0, "customers": 0, "users": 0}
+    assert now["5"]["shipments_total"] >= now["5"]["shipments"]
+    assert now["6"] == {"shipments": 0, "shipments_total": 0, "customers": 0, "users": 0}
 
 
 def test_past_month_does_not_count_new_shipments(client, make_user, db):

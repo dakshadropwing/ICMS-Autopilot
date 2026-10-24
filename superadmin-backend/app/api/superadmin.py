@@ -403,7 +403,13 @@ def toggle_maintenance_mode(
     db: Session = Depends(get_db),
 ):
     enabled = payload.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise HTTPException(status_code=422, detail="enabled must be true or false")
     message = payload.get("message")
+    if message is not None:
+        message = str(message).strip()
+        if len(message) > 500:
+            raise HTTPException(status_code=422, detail="The maintenance message must be 500 characters or fewer")
     updated_by = claims.get("email")
     result = monolith_client.set_maintenance_mode(enabled=enabled, message=message, updated_by=updated_by)
 
@@ -486,13 +492,51 @@ def log_impersonation_end(
     return {"success": True, "action": "SUPERADMIN_IMPERSONATION_ENDED", "audit_ref": audit_ref}
 
 
-# --- Maintenance: scheduled window & IP bypass ---
+# --- Maintenance: scheduled window & IP bypass (stored and enforced by the monolith) ---
+def _maintenance_audit(db: Session, claims: dict, action: str, new_value: dict) -> None:
+    import datetime as _dt, json as _json
+    from app.models.audit_log import AuditLog
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+    db.add(AuditLog(
+        actor_id=actor_id, actor_email=claims.get("email") or "superadmin",
+        actor_role=claims.get("role", "superadmin"),
+        action=action, entity_type="system",
+        new_value=_json.dumps(new_value), created_at=_dt.datetime.utcnow(),
+    ))
+    db.commit()
+
+
+def _schedule_view(state: dict) -> dict:
+    return {
+        "start": state.get("scheduled_start"),
+        "end": state.get("scheduled_end"),
+        "note": state.get("schedule_note") or "",
+        "active": bool(state.get("scheduled_active")),
+    }
+
+
+def _parse_utc(value, label: str):
+    import datetime as _dt
+    if not value:
+        return None
+    try:
+        d = _dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=422, detail=f"{label} is not a valid date and time")
+    if d.tzinfo is not None:
+        d = d.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+    return d
+
+
 @router.get("/maintenance/scheduled")
 def get_maintenance_scheduled(
     claims: dict = Depends(require_permission("maintenance.run")),
 ):
-    from app.services.maintenance_config import get_scheduled
-    return get_scheduled()
+    return _schedule_view(monolith_client.get_maintenance_mode())
 
 
 @router.post("/maintenance/scheduled")
@@ -501,29 +545,25 @@ def set_maintenance_scheduled(
     claims: dict = Depends(require_permission("maintenance.run")),
     db: Session = Depends(get_db),
 ):
-    from app.services.maintenance_config import set_scheduled
-    import datetime as _dt, json as _json
-    from app.models.audit_log import AuditLog
-    result = set_scheduled(
-        start=payload.get("start"),
-        end=payload.get("end"),
-        note=payload.get("note", ""),
+    import datetime as _dt
+    start, end = _parse_utc(payload.get("start"), "Start"), _parse_utc(payload.get("end"), "End")
+    note = (payload.get("note") or "").strip()
+    if len(note) > 300:
+        raise HTTPException(status_code=422, detail="The announcement note must be 300 characters or fewer")
+    if (start is None) != (end is None):
+        raise HTTPException(status_code=422, detail="Set both a start and an end, or clear the window")
+    if start and end:
+        if end <= start:
+            raise HTTPException(status_code=422, detail="End must be after start")
+        if end <= _dt.datetime.utcnow():
+            raise HTTPException(status_code=422, detail="The window has already ended — choose a future end time")
+        if end - start > _dt.timedelta(days=14):
+            raise HTTPException(status_code=422, detail="A maintenance window can be at most 14 days long")
+    state = monolith_client.set_maintenance_schedule(
+        start.isoformat() if start else None, end.isoformat() if end else None, note, claims.get("email"),
     )
-    actor_email = claims.get("email") or "superadmin"
-    actor_id = claims.get("sub")
-    try:
-        actor_id = int(actor_id) if actor_id is not None else None
-    except (TypeError, ValueError):
-        actor_id = None
-    db.add(AuditLog(
-        actor_id=actor_id, actor_email=actor_email,
-        actor_role=claims.get("role", "superadmin"),
-        action="maintenance_scheduled_updated",
-        entity_type="system",
-        new_value=_json.dumps(result),
-        created_at=_dt.datetime.utcnow(),
-    ))
-    db.commit()
+    result = _schedule_view(state)
+    _maintenance_audit(db, claims, "maintenance_scheduled_updated", result)
     return result
 
 
@@ -531,8 +571,7 @@ def set_maintenance_scheduled(
 def get_maintenance_ip_bypass(
     claims: dict = Depends(require_permission("maintenance.run")),
 ):
-    from app.services.maintenance_config import get_ip_bypass
-    return {"ip_list": get_ip_bypass()}
+    return {"ip_list": monolith_client.get_maintenance_mode().get("bypass_ips", [])}
 
 
 @router.post("/maintenance/ip-bypass")
@@ -541,28 +580,26 @@ def set_maintenance_ip_bypass(
     claims: dict = Depends(require_permission("maintenance.run")),
     db: Session = Depends(get_db),
 ):
-    from app.services.maintenance_config import set_ip_bypass
-    import datetime as _dt, json as _json
-    from app.models.audit_log import AuditLog
+    import ipaddress
     ips = payload.get("ip_list", [])
-    if not isinstance(ips, list):
+    if not isinstance(ips, list) or not all(isinstance(i, str) for i in ips):
         raise HTTPException(status_code=422, detail="ip_list must be a list of strings")
-    result = set_ip_bypass(ips)
-    actor_email = claims.get("email") or "superadmin"
-    actor_id = claims.get("sub")
-    try:
-        actor_id = int(actor_id) if actor_id is not None else None
-    except (TypeError, ValueError):
-        actor_id = None
-    db.add(AuditLog(
-        actor_id=actor_id, actor_email=actor_email,
-        actor_role=claims.get("role", "superadmin"),
-        action="maintenance_ip_bypass_updated",
-        entity_type="system",
-        new_value=_json.dumps({"ip_list": result}),
-        created_at=_dt.datetime.utcnow(),
-    ))
-    db.commit()
+    cleaned: list = []
+    for raw in ips:
+        value = raw.strip()
+        if not value:
+            continue
+        try:
+            ipaddress.ip_network(value, strict=False)
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"'{value}' is not a valid IP address or CIDR range")
+        if value not in cleaned:
+            cleaned.append(value)
+    if len(cleaned) > 50:
+        raise HTTPException(status_code=422, detail="At most 50 bypass entries are allowed")
+    state = monolith_client.set_maintenance_bypass(cleaned, claims.get("email"))
+    result = state.get("bypass_ips", [])
+    _maintenance_audit(db, claims, "maintenance_ip_bypass_updated", {"ip_list": result})
     return {"ip_list": result}
 
 

@@ -10,13 +10,14 @@ function pct(used: number, limit: number) {
   return Math.min(100, Math.round((used / limit) * 100));
 }
 
-function UsageBar({ used, limit }: { used: number; limit: number }) {
+function UsageBar({ used, limit, note }: { used: number; limit: number; note?: string }) {
   const p = pct(used, limit);
   const over = limit > 0 && used > limit;
   const warn = !over && p >= 80;
   const color = over ? 'var(--error-border)' : warn ? '#f59e0b' : 'var(--brand-primary, #1a56db)';
   if (limit === 0) return <span style={{ fontSize: 12, color: 'var(--text-3)' }}>∞ unlimited</span>;
   return (
+    <div>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <div style={{ flex: 1, height: 6, background: 'var(--surface-subtle)', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${p}%`, background: color, borderRadius: 3, transition: 'width 0.3s' }} />
@@ -24,6 +25,8 @@ function UsageBar({ used, limit }: { used: number; limit: number }) {
       <span style={{ fontSize: 12, color: over ? 'var(--error-text)' : 'var(--text-3)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
         {used.toLocaleString()} / {limit.toLocaleString()}
       </span>
+    </div>
+    {note && <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 3 }}>{note}</div>}
     </div>
   );
 }
@@ -42,6 +45,11 @@ export default function UsageDashboardPage() {
       .finally(() => setLoading(false));
   }, [monthKey]);
 
+  const monthLabel = (() => {
+    const [y, m] = monthKey.split('-').map(Number);
+    return y && m ? new Date(y, m - 1, 1).toLocaleString('en', { month: 'short', year: 'numeric' }) : monthKey;
+  })();
+
   const overLimit = rows.filter(r =>
     (r.shipments_limit > 0 && r.shipments_used > r.shipments_limit) ||
     (r.customers_limit > 0 && r.customers_used > r.customers_limit) ||
@@ -52,7 +60,7 @@ export default function UsageDashboardPage() {
     <div className="space-y-5">
       <PageHeader
         title="Usage & Quota"
-        subtitle="Plan quota consumption across all active tenants"
+        subtitle="Plan quota is counted per calendar month; each tenant's all-time total is shown underneath"
         actions={
           <input
             type="month"
@@ -108,7 +116,7 @@ export default function UsageDashboardPage() {
                         <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace' }}>#{r.tenant_id}</div>
                       </td>
                       <td style={{ color: 'var(--text-2)', fontSize: 13 }}>{r.plan_name}</td>
-                      <td><UsageBar used={r.shipments_used} limit={r.shipments_limit} /></td>
+                      <td><UsageBar used={r.shipments_used} limit={r.shipments_limit} note={`${monthLabel} · ${(r.shipments_total ?? 0).toLocaleString()} all-time`} /></td>
                       <td><UsageBar used={r.customers_used} limit={r.customers_limit} /></td>
                       <td><UsageBar used={r.users_used} limit={r.users_limit} /></td>
                     </tr>

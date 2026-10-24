@@ -789,6 +789,8 @@ export interface TenantUsageRow {
   plan_name: string;
   month_key: string;
   shipments_used: number;
+  /** All-time bookings for the tenant (shipments_used is the selected month only). */
+  shipments_total: number;
   shipments_limit: number;
   customers_used: number;
   customers_limit: number;

@@ -42,13 +42,29 @@ function MaintenanceModeToggle() {
     fetchStatus();
   }, []);
 
+  const trimmedMessage = message.trim();
+  const messageError = trimmedMessage.length === 0 ? 'Enter the message users should see.' : trimmedMessage.length > 500 ? 'Keep the message under 500 characters.' : null;
+
+  const handleSaveMessage = async () => {
+    if (messageError) { setStatusMsg({ text: messageError, isError: true }); return; }
+    setToggling(true); setStatusMsg(null);
+    try {
+      const res = await superadminApi.toggleMaintenanceMode(enabled, trimmedMessage);
+      setUpdatedAt(res.updated_at || null); setUpdatedBy(res.updated_by || null);
+      setStatusMsg({ text: enabled ? 'Message updated — visitors see it immediately.' : 'Message saved. It will be shown when maintenance starts.', isError: false });
+    } catch (err: unknown) {
+      setStatusMsg({ text: err instanceof Error ? err.message : 'Failed to save the message', isError: true });
+    } finally { setToggling(false); }
+  };
+
   const handleToggle = async () => {
+    if (messageError) { setShowConfirm(false); setStatusMsg({ text: messageError, isError: true }); return; }
     setToggling(true);
     setStatusMsg(null);
     setShowConfirm(false);
     try {
       const targetState = !enabled;
-      const res = await superadminApi.toggleMaintenanceMode(targetState, message);
+      const res = await superadminApi.toggleMaintenanceMode(targetState, trimmedMessage);
       setEnabled(Boolean(res.enabled));
       setUpdatedAt(res.updated_at || null);
       setUpdatedBy(res.updated_by || null);
@@ -163,8 +179,18 @@ function MaintenanceModeToggle() {
           onChange={e => setMessage(e.target.value)}
           placeholder="System is currently undergoing scheduled maintenance. Please check back shortly."
           disabled={toggling}
+          maxLength={500}
+          aria-invalid={!!messageError}
           style={{ fontSize: 12 }}
         />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+          <span style={{ fontSize: 11.5, color: messageError ? 'var(--error-text)' : 'var(--text-4)' }}>
+            {messageError || `${trimmedMessage.length}/500 · shown on sign-in screens and to anyone with a page open`}
+          </span>
+          <button type="button" onClick={handleSaveMessage} disabled={toggling || !!messageError} className="btn btn-secondary btn-sm">
+            {enabled ? 'Update message now' : 'Save message'}
+          </button>
+        </div>
       </div>
 
       {statusMsg && (
@@ -205,10 +231,32 @@ function ScheduledMaintenancePanel() {
       .finally(() => setLoading(false));
   }, []);
 
+  // The window is stored in UTC; the inputs work in the browser's local time.
+  const toLocalInput = (iso: string | null) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  };
+  const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+  const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const windowError = (() => {
+    if (!schedule.start && !schedule.end) return null;
+    if (!schedule.start || !schedule.end) return 'Set both a start and an end, or clear the window.';
+    const s = new Date(schedule.start).getTime(), e = new Date(schedule.end).getTime();
+    if (e <= s) return 'The end must be after the start.';
+    if (e <= Date.now()) return 'That window is already over — pick a future end time.';
+    if (e - s > 14 * 86400000) return 'A window can be at most 14 days long.';
+    return null;
+  })();
+
   const handleSave = async () => {
+    if (windowError) { setMsg({ text: windowError, err: true }); return; }
     setSaving(true); setMsg(null);
     try {
-      const updated = await superadminApi.setMaintenanceSchedule(schedule);
+      const updated = await superadminApi.setMaintenanceSchedule({ ...schedule, note: schedule.note.trim() });
       setSchedule(updated);
       setMsg({ text: 'Scheduled maintenance window saved.', err: false });
     } catch (e: unknown) {
@@ -240,38 +288,45 @@ function ScheduledMaintenancePanel() {
         <Calendar size={18} style={{ color: 'var(--text-3)' }} />
         <div>
           <h3 style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>Scheduled Maintenance Window</h3>
-          <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Announce a planned downtime period. Customers can see this window in advance.</p>
+          <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Maintenance switches on by itself for this window and ends on time. Customers see a heads-up banner beforehand.</p>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <div>
-          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>Start (UTC)</label>
+      {schedule.active && (
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--error-text)' }}>This window is in force right now — the platform is in maintenance until it ends.</div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <label htmlFor="mw-start" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>Start ({tzName})</label>
           <input
+            id="mw-start"
             type="datetime-local"
             className="input"
-            value={schedule.start ? schedule.start.slice(0, 16) : ''}
-            onChange={e => setSchedule((s: MaintenanceSchedule) => ({ ...s, start: e.target.value ? e.target.value + ':00Z' : null }))}
-            style={{ fontSize: 12 }}
+            value={toLocalInput(schedule.start)}
+            onChange={e => { setMsg(null); setSchedule((s: MaintenanceSchedule) => ({ ...s, start: fromLocalInput(e.target.value) })); }}
+            style={{ fontSize: 12, width: '100%', minWidth: 0, boxSizing: 'border-box' }}
           />
         </div>
-        <div>
-          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>End (UTC)</label>
+        <div style={{ minWidth: 0 }}>
+          <label htmlFor="mw-end" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>End ({tzName})</label>
           <input
+            id="mw-end"
             type="datetime-local"
             className="input"
-            value={schedule.end ? schedule.end.slice(0, 16) : ''}
-            onChange={e => setSchedule((s: MaintenanceSchedule) => ({ ...s, end: e.target.value ? e.target.value + ':00Z' : null }))}
-            style={{ fontSize: 12 }}
+            value={toLocalInput(schedule.end)}
+            onChange={e => { setMsg(null); setSchedule((s: MaintenanceSchedule) => ({ ...s, end: fromLocalInput(e.target.value) })); }}
+            style={{ fontSize: 12, width: '100%', minWidth: 0, boxSizing: 'border-box' }}
           />
         </div>
       </div>
+      {windowError && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{windowError}</div>}
       <div>
         <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>Announcement Note</label>
         <input
           type="text"
           className="input"
           value={schedule.note}
+          maxLength={300}
           onChange={e => setSchedule((s: MaintenanceSchedule) => ({ ...s, note: e.target.value }))}
           placeholder="e.g. Database migration — customer portals will be unavailable."
           style={{ fontSize: 12 }}
@@ -286,7 +341,7 @@ function ScheduledMaintenancePanel() {
       )}
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <button onClick={handleSave} disabled={saving} className="btn btn-primary btn-sm">
+        <button onClick={handleSave} disabled={saving || !!windowError} className="btn btn-primary btn-sm">
           {saving && <Loader2 size={12} className="animate-spin" />}Save Schedule
         </button>
         {(schedule.start || schedule.end) && (

@@ -194,12 +194,16 @@ export default function AuditLogsPage() {
       {error && <ErrorState compact message={error} onRetry={() => load(1)} />}
 
       {loading ? <SkeletonTable rows={8} /> : (
-        <div className="panel overflow-hidden table-container">
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
+        <div className="panel overflow-hidden">
+          <div>
+            <table className="data-table audit-table">
+              <colgroup>
+                <col className="c-when" /><col className="c-actor" /><col className="c-ip" /><col className="c-action" />
+                <col className="c-entity" /><col className="c-tenant" /><col className="c-detail" /><col className="c-view" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>When</th><th>Actor</th><th>IP</th><th>Action</th><th>Entity</th><th>Tenant</th><th>Detail</th>
+                  <th>When</th><th>Actor</th><th className="c-ip">IP</th><th>Action</th><th>Entity</th><th>Tenant</th><th className="c-detail">Detail</th>
                   <th style={{ textAlign: 'right' }}>View</th>
                 </tr>
               </thead>
@@ -208,15 +212,15 @@ export default function AuditLogsPage() {
                   <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-4)' }}>No audit events match the current filters.</td></tr>
                 ) : logs.map(log => (
                   <tr key={log.id} style={{ cursor: 'pointer' }} onClick={() => setDetail(log)}>
-                    <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</td>
+                    <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</td>
                     <td>
                       <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>{log.actor_email || 'System'}</div>
                       {log.actor_role && <div style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{log.actor_role}</div>}
                     </td>
-                    <td style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', whiteSpace: 'nowrap' }}>
+                    <td className="c-ip" style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)' }}>
                       {log.ip_address || '—'}
                     </td>
-                    <td><span className={actionBadge(log.action)} style={{ fontFamily: 'monospace', fontSize: 12 }}>{log.action}</span></td>
+                    <td><span className={actionBadge(log.action)} style={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'normal', wordBreak: 'break-word' }}>{log.action}</span></td>
                     <td style={{ color: 'var(--text-2)', fontSize: 14 }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
                     <td>
                       {log.tenant_id
@@ -224,7 +228,7 @@ export default function AuditLogsPage() {
                         : <span style={{ color: 'var(--text-4)' }}>—</span>
                       }
                     </td>
-                    <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>
+                    <td className="c-detail" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>
                       {auditCellText(log.reason, log.new_value)}
                     </td>
                     <td style={{ textAlign: 'right' }} onClick={e => { e.stopPropagation(); setDetail(log); }}>

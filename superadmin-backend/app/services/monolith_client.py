@@ -216,6 +216,21 @@ def get_maintenance_mode() -> dict:
     return _request("GET", "/internal/maintenance", "fetching maintenance state")
 
 
+def set_maintenance_schedule(start: Optional[str], end: Optional[str], note: Optional[str],
+                             updated_by: Optional[str]) -> dict:
+    return _request(
+        "POST", "/internal/maintenance/schedule", "saving the maintenance window",
+        json={"start": start, "end": end, "note": note, "updated_by": updated_by},
+    )
+
+
+def set_maintenance_bypass(ips: List[str], updated_by: Optional[str]) -> dict:
+    return _request(
+        "POST", "/internal/maintenance/bypass", "saving the maintenance bypass list",
+        json={"ips": ips, "updated_by": updated_by},
+    )
+
+
 def set_maintenance_mode(enabled: bool, message: Optional[str], updated_by: Optional[str]) -> dict:
     return _request(
         "POST", "/internal/maintenance/toggle",
