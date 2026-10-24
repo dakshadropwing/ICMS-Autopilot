@@ -54,11 +54,11 @@ const nextConfig: NextConfig = {
     const isDev = process.env.NODE_ENV !== "production";
     const csp = [
       "default-src 'self'",
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com`,
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com https://maps.googleapis.com`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
-      `connect-src 'self' ${apiOrigins.join(" ")} https://api.zippopotam.us https://api.postalpincode.in https://nominatim.openstreetmap.org https://checkout.razorpay.com${isDev ? " ws: http://localhost:*" : ""}`,
+      `connect-src 'self' ${apiOrigins.join(" ")} https://maps.googleapis.com https://*.googleapis.com https://api.zippopotam.us https://api.postalpincode.in https://nominatim.openstreetmap.org https://checkout.razorpay.com${isDev ? " ws: http://localhost:*" : ""}`,
       "frame-src https://checkout.razorpay.com https://drive.google.com https://www.google.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
