@@ -1680,7 +1680,7 @@ td:last-child:has(button) {
     border-bottom: 1px dashed var(--border-soft);
     background: transparent !important;
     white-space: normal !important;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     border-left-width: 0 !important;
     border-right-width: 0 !important;
   }
@@ -1767,7 +1767,7 @@ input[type="month"] {
 /* Phones: rows of two or more action buttons wrap instead of running off-screen. Tab bars and
    scrollers (overflow-*) and bordered tab strips keep their single line. */
 @media (max-width: 639px) {
-  .flex:not(.flex-col):not(.flex-nowrap):not([class*="overflow"]):not([class*="border-b"]):has(> :is(button, .btn, select) ~ :is(button, .btn, select)) {
+  .flex:not(.flex-col):not(.flex-nowrap):not([class*="overflow"]):not([class*="border-b"]):has(> :is(button, .btn, select, input) ~ :is(button, .btn, select)) {
     flex-wrap: wrap;
   }
 }

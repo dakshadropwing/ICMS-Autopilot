@@ -582,7 +582,7 @@ export default function VendorBillsPage() {
           stat="Audit Ready"
         />
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => loadData(true)}
