@@ -205,6 +205,24 @@ class FeatureFlagsOut(BaseModel):
     wallet: bool = True
 
 
+@public_router.get("/maintenance")
+def get_public_maintenance():
+    """Status of platform maintenance for login screens and already-open pages.
+
+    Always reachable (the maintenance middleware allow-lists it) so clients can show the
+    configured message and notice when maintenance ends.
+    """
+    from app.middleware.maintenance import get_maintenance_state
+    s = get_maintenance_state()
+    return {
+        "active": s["active"],
+        "message": s["message"],
+        "scheduled_start": s["scheduled_start"],
+        "scheduled_end": s["scheduled_end"],
+        "note": s["schedule_note"],
+    }
+
+
 @public_router.get("/features", response_model=FeatureFlagsOut)
 @router.get("/public/features", response_model=FeatureFlagsOut)
 def get_public_features(

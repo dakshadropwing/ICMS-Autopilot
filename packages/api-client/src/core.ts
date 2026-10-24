@@ -239,6 +239,14 @@ async function attemptTokenRefresh(): Promise<string | null> {
       });
 
       if (!res.ok) {
+        if (res.status === 503) {
+          // Maintenance, not a bad session: keep the user signed in and tell the app.
+          refreshBlockedByMaintenance = true;
+          try {
+            const body = await res.json();
+            raiseMaintenance(typeof body?.detail === 'string' ? body.detail : 'The platform is under maintenance.');
+          } catch { raiseMaintenance('The platform is under maintenance.'); }
+        }
         return null;
       }
 
@@ -293,6 +301,41 @@ export function isDevelopmentEnvironment(): boolean {
     }
   }
   return false;
+}
+
+let refreshBlockedByMaintenance = false;
+
+// ── Platform maintenance notices ─────────────────────────────────────────────
+
+export interface MaintenanceNotice {
+  active: boolean;
+  message: string;
+  scheduled_start?: string | null;
+  scheduled_end?: string | null;
+  note?: string | null;
+}
+
+const maintenanceListeners = new Set<(notice: MaintenanceNotice) => void>();
+
+/** Subscribe to "the platform is in maintenance" signals raised by any API call that gets a maintenance 503. */
+export function onMaintenance(listener: (notice: MaintenanceNotice) => void): () => void {
+  maintenanceListeners.add(listener);
+  return () => { maintenanceListeners.delete(listener); };
+}
+
+function raiseMaintenance(message: string): void {
+  maintenanceListeners.forEach(l => { try { l({ active: true, message }); } catch { /* listener errors must not break requests */ } });
+}
+
+/** Current maintenance status (public, always reachable). Returns null when it cannot be read. */
+export async function fetchMaintenanceStatus(): Promise<MaintenanceNotice | null> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/public/tenant/maintenance`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as MaintenanceNotice;
+  } catch {
+    return null;
+  }
 }
 
 export async function request<T>(
@@ -368,7 +411,11 @@ export async function request<T>(
       path.includes('/api/auth/register');
 
     if (!isAuthEndpoint) {
+      refreshBlockedByMaintenance = false;
       const newAccessToken = await attemptTokenRefresh();
+      if (!newAccessToken && refreshBlockedByMaintenance) {
+        throw new Error('The platform is under maintenance. Please try again shortly.');
+      }
       if (newAccessToken) {
         const retryHeaders = {
           ...headers,
@@ -398,6 +445,9 @@ export async function request<T>(
       const text = await res.text();
       try {
         const err = JSON.parse(text);
+        if (res.status === 503 && err && err.maintenance === true) {
+          raiseMaintenance(typeof err.detail === 'string' ? err.detail : 'The platform is under maintenance.');
+        }
         if (typeof err.detail === 'string') {
           detail = err.detail;
         } else if (Array.isArray(err.detail)) {

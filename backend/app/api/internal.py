@@ -826,6 +826,11 @@ def internal_monthly_usage(month: str, tenant_ids: str, db: Session = Depends(ge
         .filter(Shipment.tenant_id.in_(ids), Shipment.created_at >= start, Shipment.created_at < end)
         .group_by(Shipment.tenant_id).all()
     )
+    shipments_total = dict(
+        db.query(Shipment.tenant_id, _func.count(Shipment.id))
+        .filter(Shipment.tenant_id.in_(ids))
+        .group_by(Shipment.tenant_id).all()
+    )
     customers = dict(
         db.query(User.tenant_id, _func.count(User.id))
         .filter(User.tenant_id.in_(ids), User.role == "customer", User.created_at < end)
@@ -840,6 +845,7 @@ def internal_monthly_usage(month: str, tenant_ids: str, db: Session = Depends(ge
     return {
         str(tid): {
             "shipments": shipments.get(tid, 0),
+            "shipments_total": shipments_total.get(tid, 0),
             "customers": customers.get(tid, 0),
             "users": staff.get(tid, 0),
         }
@@ -932,6 +938,39 @@ def internal_toggle_maintenance(payload: dict):
     message = payload.get("message")
     updated_by = payload.get("updated_by")
     return set_maintenance_state(enabled=enabled, message=message, updated_by=updated_by)
+
+
+@router.post("/maintenance/schedule", dependencies=[Depends(require_internal_secret)])
+def internal_set_maintenance_schedule(payload: dict):
+    import datetime as _dt
+    from app.middleware.maintenance import set_maintenance_schedule
+
+    def _parse(v):
+        if not v:
+            return None
+        try:
+            d = _dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Dates must be ISO-8601")
+        if d.tzinfo is not None:
+            d = d.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+        return d
+
+    start, end = _parse(payload.get("start")), _parse(payload.get("end"))
+    if (start is None) != (end is None):
+        raise HTTPException(status_code=422, detail="Provide both a start and an end")
+    if start and end <= start:
+        raise HTTPException(status_code=422, detail="End must be after start")
+    return set_maintenance_schedule(start, end, payload.get("note"), payload.get("updated_by"))
+
+
+@router.post("/maintenance/bypass", dependencies=[Depends(require_internal_secret)])
+def internal_set_maintenance_bypass(payload: dict):
+    from app.middleware.maintenance import set_maintenance_bypass
+    ips = payload.get("ips") or []
+    if not isinstance(ips, list):
+        raise HTTPException(status_code=422, detail="ips must be a list")
+    return set_maintenance_bypass([str(i) for i in ips], payload.get("updated_by"))
 
 
 @router.post("/kyc/{doc_id}/review", dependencies=[Depends(require_internal_secret)])

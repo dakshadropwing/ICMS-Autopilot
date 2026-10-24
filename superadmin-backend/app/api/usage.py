@@ -44,6 +44,7 @@ class TenantUsageOut(BaseModel):
     plan_name: str
     month_key: str
     shipments_used: int
+    shipments_total: int = 0
     shipments_limit: int
     customers_used: int
     customers_limit: int
@@ -204,6 +205,7 @@ def list_tenant_usage(
             "plan_name": plan.name if plan else "unknown",
             "month_key": month_key,
             "shipments_used": _used("shipments"),
+            "shipments_total": _used("shipments_total"),
             "shipments_limit": plan.max_shipments_per_month if plan else 0,
             "customers_used": _used("customers"),
             "customers_limit": plan.max_customers if plan else 0,

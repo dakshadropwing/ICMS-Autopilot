@@ -15,6 +15,8 @@ export {
   SUPERADMIN_BASE_URL,
   isDevelopmentEnvironment,
   request,
+  onMaintenance,
+  fetchMaintenanceStatus,
   setTenantId,
   getTenantId,
   setTenantSlug,
@@ -25,6 +27,7 @@ export {
   getRefreshToken,
   setRefreshToken,
 } from './core';
+export type { MaintenanceNotice } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';

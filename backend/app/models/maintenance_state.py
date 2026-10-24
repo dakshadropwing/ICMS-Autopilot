@@ -24,3 +24,9 @@ class MaintenanceState(Base):
     )
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
     updated_by = Column(String, nullable=True)
+    # Planned window (naive UTC). Maintenance is in force while now is inside [start, end).
+    scheduled_start = Column(DateTime, nullable=True)
+    scheduled_end = Column(DateTime, nullable=True)
+    schedule_note = Column(Text, nullable=True)
+    # JSON list of IPs / CIDR ranges that keep working during maintenance.
+    bypass_ips = Column(Text, nullable=False, default="[]", server_default="[]")

@@ -1512,6 +1512,8 @@ export interface MaintenanceSchedule {
   start: string | null;
   end: string | null;
   note: string;
+  /** True while the window is in force (maintenance applies even if the manual switch is off). */
+  active?: boolean;
 }
 
 export interface MaintenanceIpBypass {

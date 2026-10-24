@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import { superadminApi, TenantInfo, PlatformFeatureItem } from '@/lib/api';
 import {
   Sliders, RefreshCw, CheckCircle2, Settings, Search,
@@ -28,6 +29,41 @@ function categoryLabel(id: string): string {
   return CATEGORY_LABEL[id] || id.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
+type SettingType = 'text' | 'number' | 'toggle';
+interface SettingRow { id: number; name: string; type: SettingType; value: string }
+
+let settingRowSeq = 0;
+
+/** Turn the stored config object into editable rows (nested values are kept as text). */
+function configToRows(raw: string): SettingRow[] {
+  let obj: unknown = {};
+  try { obj = JSON.parse(raw || '{}'); } catch { /* treat as empty */ }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
+  return Object.entries(obj as Record<string, unknown>).map(([name, v]) => {
+    const type: SettingType = typeof v === 'boolean' ? 'toggle' : typeof v === 'number' ? 'number' : 'text';
+    const value = type === 'toggle' ? String(v) : typeof v === 'string' || type === 'number' ? String(v) : JSON.stringify(v);
+    return { id: ++settingRowSeq, name, type, value };
+  });
+}
+
+/** Build the stored config from the rows; returns an error message for the first bad row. */
+function rowsToConfig(rows: SettingRow[]): { config?: string; error?: string } {
+  const out: Record<string, string | number | boolean> = {};
+  for (const r of rows) {
+    const name = r.name.trim();
+    if (!name && !r.value.trim()) continue;
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name)) return { error: `"${name || '(blank)'}" is not a valid setting name — use letters, numbers and underscores, starting with a letter.` };
+    if (name in out) return { error: `The setting "${name}" appears more than once.` };
+    if (r.type === 'toggle') out[name] = r.value === 'true';
+    else if (r.type === 'number') {
+      const n = Number(r.value);
+      if (r.value.trim() === '' || !Number.isFinite(n)) return { error: `"${name}" needs a number.` };
+      out[name] = n;
+    } else out[name] = r.value;
+  }
+  return { config: JSON.stringify(out) };
+}
+
 const EMPTY_FORM = { key: '', name: '', description: '', category: 'core', badge: '', default_enabled: false };
 
 export default function FeaturesPage() {
@@ -43,11 +79,11 @@ export default function FeaturesPage() {
   const [configModal, setConfigModal] = useState<{
     tenantId: number; tenantName: string; featureKey: string; featureLabel: string; config: string;
   } | null>(null);
-  const [modalConfigText, setModalConfigText] = useState('{}');
+  const [settingRows, setSettingRows] = useState<SettingRow[]>([]);
   const [configError, setConfigError] = useState<string | null>(null);
 
   // --- Catalog management state ---
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(true);
   const [catalogForm, setCatalogForm] = useState<typeof EMPTY_FORM | null>(null);
   const [editingCatalogId, setEditingCatalogId] = useState<number | null>(null);
   const [catalogFormError, setCatalogFormError] = useState<string | null>(null);
@@ -77,21 +113,26 @@ export default function FeaturesPage() {
       if (tenantList.length > 0 && selectedTenantId === null) setSelectedTenantId(tenantList[0].id);
 
       const activeKeys = catalogList.filter(f => f.is_active).map(f => f.key);
+      const defaults: Record<string, boolean> = {};
+      catalogList.forEach(f => { defaults[f.key] = f.default_enabled; });
       const fMap: Record<number, Record<string, { enabled: boolean; config: string }>> = {};
+      const failedTenants: string[] = [];
       await Promise.all(
         tenantList.map(async (t) => {
           try {
             const fList = await superadminApi.listFeatures(t.id);
             const tenantFlags: Record<string, { enabled: boolean; config: string }> = {};
-            activeKeys.forEach(k => { tenantFlags[k] = { enabled: false, config: '{}' }; });
+            activeKeys.forEach(k => { tenantFlags[k] = { enabled: defaults[k] ?? false, config: '{}' }; });
             fList.forEach(f => { tenantFlags[f.feature_key] = { enabled: f.is_enabled, config: f.config || '{}' }; });
             fMap[t.id] = tenantFlags;
-          } catch { /* ignore per-tenant failure */ }
+          } catch { failedTenants.push(t.company_name); }
         })
       );
       setFeaturesMap(fMap);
-    } catch { /* ignore */ }
-    finally { setLoading(false); }
+      if (failedTenants.length) setActionError(`Could not load feature flags for: ${failedTenants.join(', ')}`);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : 'Could not load the feature catalog');
+    } finally { setLoading(false); }
   };
 
   useEffect(() => { loadData(); }, []);
@@ -103,7 +144,16 @@ export default function FeaturesPage() {
       return matchSearch && matchStatus;
     }), [tenants, search, statusFilter]);
 
-  const activeTenant = useMemo(() => tenants.find(t => t.id === selectedTenantId) || tenants[0] || null, [tenants, selectedTenantId]);
+  // The tenant shown must be one that passes the search + status filters.
+  const activeTenant = useMemo(
+    () => filteredTenants.find(t => t.id === selectedTenantId) || filteredTenants[0] || null,
+    [filteredTenants, selectedTenantId],
+  );
+  const statusCounts = useMemo(() => {
+    const c: Record<string, number> = { all: tenants.length };
+    tenants.forEach(t => { c[t.status] = (c[t.status] || 0) + 1; });
+    return c;
+  }, [tenants]);
 
   const handleToggleFeature = async (tenantId: number, featureKey: string, currentEnabled: boolean) => {
     const newEnabled = !currentEnabled;
@@ -148,35 +198,34 @@ export default function FeaturesPage() {
 
   const openConfigModal = (tenantId: number, tenantName: string, featureKey: string, featureLabel: string) => {
     const curConfig = featuresMap[tenantId]?.[featureKey]?.config || '{}';
-    let formatted = curConfig;
-    try { formatted = JSON.stringify(JSON.parse(curConfig), null, 2); } catch { /* ignore */ }
     setConfigModal({ tenantId, tenantName, featureKey, featureLabel, config: curConfig });
-    setModalConfigText(formatted);
+    setSettingRows(configToRows(curConfig));
     setConfigError(null);
   };
 
   const handleSaveModalConfig = async () => {
     if (!configModal) return;
+    const built = rowsToConfig(settingRows);
+    if (built.error || !built.config) { setConfigError(built.error || 'Invalid settings'); return; }
     try {
-      const parsed = JSON.parse(modalConfigText);
-      const stringified = JSON.stringify(parsed);
+      const stringified = built.config;
       setSavingKey('modal_save');
       await superadminApi.updateFeature(configModal.tenantId, {
         feature_key: configModal.featureKey,
-        is_enabled: featuresMap[configModal.tenantId]?.[configModal.featureKey]?.enabled ?? true,
+        is_enabled: featuresMap[configModal.tenantId]?.[configModal.featureKey]?.enabled ?? false,
         config: stringified,
       });
       setFeaturesMap(prev => ({
         ...prev,
         [configModal.tenantId]: {
           ...(prev[configModal.tenantId] || {}),
-          [configModal.featureKey]: { enabled: prev[configModal.tenantId]?.[configModal.featureKey]?.enabled ?? true, config: stringified },
+          [configModal.featureKey]: { enabled: prev[configModal.tenantId]?.[configModal.featureKey]?.enabled ?? false, config: stringified },
         },
       }));
       showToast(`Saved configuration for ${configModal.featureLabel}`);
       setConfigModal(null);
     } catch (err: unknown) {
-      setConfigError(err instanceof Error ? err.message : 'Invalid JSON syntax');
+      setConfigError(err instanceof Error ? err.message : 'Could not save the settings');
     } finally { setSavingKey(null); }
   };
 
@@ -231,7 +280,15 @@ export default function FeaturesPage() {
           is_active: true,
         });
         setCatalog(prev => [...prev, created]);
-        showToast(`Added feature "${created.name}" to the catalog`);
+        // The server gives every tenant a flag row; mirror it so it shows up without a reload.
+        setFeaturesMap(prev => {
+          const next = { ...prev };
+          Object.keys(next).forEach(tid => {
+            next[Number(tid)] = { ...next[Number(tid)], [created.key]: next[Number(tid)]?.[created.key] || { enabled: created.default_enabled, config: '{}' } };
+          });
+          return next;
+        });
+        showToast(`Added "${created.name}" — now available on all ${tenants.length} tenant${tenants.length === 1 ? '' : 's'}`);
       }
       setCatalogForm(null);
       setEditingCatalogId(null);
@@ -271,8 +328,8 @@ export default function FeaturesPage() {
         subtitle="Define which features exist on the platform, and enable/disable them per tenant"
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setCatalogOpen(o => !o)} className="btn btn-secondary">
-              <Settings size={13} />{catalogOpen ? 'Hide Catalog' : 'Manage Catalog'}
+            <button onClick={() => setCatalogOpen(o => !o)} className="btn btn-secondary" aria-expanded={catalogOpen} aria-controls="feature-catalog-panel">
+              <Settings size={13} />{catalogOpen ? 'Hide Catalog' : 'Show Catalog'}
             </button>
             <button onClick={loadData} disabled={loading} className="btn btn-secondary">
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh All
@@ -283,7 +340,7 @@ export default function FeaturesPage() {
 
       {/* --- Feature Catalog management panel --- */}
       {catalogOpen && (
-        <div className="panel overflow-hidden">
+        <div id="feature-catalog-panel" className="panel overflow-hidden">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>Feature Catalog</div>
@@ -364,7 +421,13 @@ export default function FeaturesPage() {
                     <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{f.key}</div>
                   </div>
                   <button
-                    onClick={() => superadminApi.updatePlatformFeature(f.id, { is_active: !f.is_active }).then(updated => setCatalog(prev => prev.map(x => x.id === updated.id ? updated : x)))}
+                    onClick={() => superadminApi.updatePlatformFeature(f.id, { is_active: !f.is_active })
+                      .then(updated => {
+                        setCatalog(prev => prev.map(x => x.id === updated.id ? updated : x));
+                        if (updated.is_active) loadData();
+                        showToast(updated.is_active ? `Reactivated "${updated.name}"` : `Retired "${updated.name}"`);
+                      })
+                      .catch((err: unknown) => setActionError(err instanceof Error ? err.message : 'Failed to update feature'))}
                     className="btn btn-ghost btn-sm"
                     title={f.is_active ? 'Retire (hide from per-tenant toggles below)' : 'Reactivate'}
                   >
@@ -387,13 +450,13 @@ export default function FeaturesPage() {
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
           {['all', 'active', 'trial', 'expired'].map(st => (
-            <button key={st} onClick={() => setStatusFilter(st)} className={`btn btn-sm ${statusFilter === st ? 'btn-primary' : 'btn-secondary'}`} style={{ textTransform: 'capitalize' }}>{st}</button>
+            <button key={st} onClick={() => setStatusFilter(st)} className={`btn btn-sm ${statusFilter === st ? 'btn-primary' : 'btn-secondary'}`} style={{ textTransform: 'capitalize' }}>{st} <span style={{ opacity: 0.7 }}>({statusCounts[st] || 0})</span></button>
           ))}
         </div>
-        {activeTenant && (
+        {filteredTenants.length > 0 && activeTenant && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
             <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Tenant:</span>
-            <select value={selectedTenantId || ''} onChange={e => setSelectedTenantId(Number(e.target.value))} className="input" style={{ width: 'auto', fontWeight: 600 }}>
+            <select value={activeTenant.id} onChange={e => setSelectedTenantId(Number(e.target.value))} className="input" style={{ width: 'auto', fontWeight: 600 }}>
               {filteredTenants.map(t => (
                 <option key={t.id} value={t.id}>{t.company_name} (/{t.slug})</option>
               ))}
@@ -409,7 +472,7 @@ export default function FeaturesPage() {
         </div>
       ) : !activeTenant ? (
         <div className="panel">
-          <EmptyState icon={AlertCircle} title="No tenants match filter" />
+          <EmptyState icon={AlertCircle} title="No tenants match these filters" description="Clear the search or pick a different status." />
         </div>
       ) : (
         <div className="space-y-5">
@@ -457,7 +520,7 @@ export default function FeaturesPage() {
             const CatIcon = CATEGORY_ICON[cat.id] || Sliders;
             const catKeys = cat.items.map(i => i.key);
             const tenantFlags = featuresMap[activeTenant.id] || {};
-            const enabledCount = catKeys.filter(k => tenantFlags[k]?.enabled ?? true).length;
+            const enabledCount = catKeys.filter(k => tenantFlags[k]?.enabled ?? false).length;
             return (
               <div key={cat.id} className="panel overflow-hidden">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
@@ -473,7 +536,7 @@ export default function FeaturesPage() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', padding: 12, gap: 12 }}>
                   {cat.items.map(item => {
-                    const isEnabled = tenantFlags[item.key]?.enabled ?? true;
+                    const isEnabled = tenantFlags[item.key]?.enabled ?? item.default_enabled;
                     const config = tenantFlags[item.key]?.config || '{}';
                     const hasCustomConfig = config && config !== '{}';
                     const isSaving = savingKey === `${activeTenant.id}_${item.key}` || savingKey === `${activeTenant.id}_bulk`;
@@ -484,7 +547,7 @@ export default function FeaturesPage() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                               <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-1)' }}>{item.name}</span>
                               {item.badge && <span className="badge badge-info" style={{ fontSize: 12 }}>{item.badge}</span>}
-                              {hasCustomConfig && <span className="badge badge-neutral" style={{ fontSize: 12 }}>JSON Configured</span>}
+                              {hasCustomConfig && <span className="badge badge-neutral" style={{ fontSize: 12 }}>Custom settings</span>}
                             </div>
                             <p style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>{item.description}</p>
                             <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>{item.key}</div>
@@ -508,7 +571,7 @@ export default function FeaturesPage() {
                             <span style={{ color: isEnabled ? 'var(--success-text)' : 'var(--text-4)', fontWeight: 600 }}>{isEnabled ? 'Active' : 'Disabled'}</span>
                           </div>
                           <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, item.key, item.name)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>
-                            <Settings size={12} />JSON Config
+                            <Settings size={12} />Settings
                           </button>
                         </div>
                       </div>
@@ -521,32 +584,57 @@ export default function FeaturesPage() {
         </div>
       )}
 
-      {/* JSON Config Modal */}
-      {configModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-xl shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+      {/* Per-tenant feature settings */}
+      {configModal && createPortal(
+        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+          onClick={e => { if (e.target === e.currentTarget) setConfigModal(null); }}>
+          <div role="dialog" aria-modal="true" aria-label="Feature settings" className="panel p-6 w-full max-w-xl shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 4 }}>
               <div>
-                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>Custom JSON Configuration</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>Feature settings</h3>
                 <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>
                   Tenant: <strong style={{ color: 'var(--text-1)' }}>{configModal.tenantName}</strong> · Feature: <strong style={{ color: 'var(--text-1)' }}>{configModal.featureLabel}</strong>
                 </p>
               </div>
-              <button onClick={() => setConfigModal(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => setConfigModal(null)} className="btn btn-ghost btn-sm p-1.5" aria-label="Close"><X size={14} /></button>
             </div>
             <div>
-              <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>
-                <span>Config Parameters (JSON Object)</span>
-                <span style={{ fontSize: 12, color: 'var(--text-4)', fontWeight: 400 }}>e.g. rate limits, custom credentials, endpoints</span>
-              </label>
-              <textarea
-                rows={8}
-                value={modalConfigText}
-                onChange={e => { setModalConfigText(e.target.value); setConfigError(null); }}
-                className="input"
-                style={{ fontFamily: 'monospace', fontSize: 12, resize: 'vertical', lineHeight: 1.6 }}
-                placeholder={'{\n  "custom_api_key": "xxx",\n  "max_sub_users": 20,\n  "sandbox": true\n}'}
-              />
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 10 }}>
+                Optional per-tenant settings for this feature, such as a limit or a switch. Leave empty to use the platform defaults.
+              </div>
+              {settingRows.length === 0 && (
+                <div style={{ fontSize: 12, color: 'var(--text-4)', padding: '10px 0' }}>No custom settings yet.</div>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {settingRows.map(r => (
+                  <div key={r.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) 110px minmax(0,1.2fr) 32px', gap: 8, alignItems: 'center' }}>
+                    <input className="input" aria-label="Setting name" placeholder="Setting name" value={r.name}
+                      onChange={e => { setConfigError(null); setSettingRows(rows => rows.map(x => x.id === r.id ? { ...x, name: e.target.value } : x)); }} />
+                    <select className="input" aria-label="Value type" value={r.type}
+                      onChange={e => { const type = e.target.value as SettingType; setSettingRows(rows => rows.map(x => x.id === r.id ? { ...x, type, value: type === 'toggle' ? 'false' : '' } : x)); }}>
+                      <option value="text">Text</option>
+                      <option value="number">Number</option>
+                      <option value="toggle">On / Off</option>
+                    </select>
+                    {r.type === 'toggle' ? (
+                      <select className="input" aria-label="Value" value={r.value}
+                        onChange={e => setSettingRows(rows => rows.map(x => x.id === r.id ? { ...x, value: e.target.value } : x))}>
+                        <option value="true">On</option>
+                        <option value="false">Off</option>
+                      </select>
+                    ) : (
+                      <input className="input" aria-label="Value" type={r.type === 'number' ? 'number' : 'text'} placeholder={r.type === 'number' ? '0' : 'Value'} value={r.value}
+                        onChange={e => { setConfigError(null); setSettingRows(rows => rows.map(x => x.id === r.id ? { ...x, value: e.target.value } : x)); }} />
+                    )}
+                    <button type="button" className="btn btn-ghost btn-sm p-1.5" aria-label="Remove setting" title="Remove"
+                      onClick={() => setSettingRows(rows => rows.filter(x => x.id !== r.id))}><Trash2 size={13} /></button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 10 }}
+                onClick={() => setSettingRows(rows => [...rows, { id: ++settingRowSeq, name: '', type: 'text', value: '' }])}>
+                <Plus size={13} />Add setting
+              </button>
               {configError && (
                 <div className="panel p-2.5 mt-2" style={{ background: 'var(--error-bg)', borderColor: 'var(--error-border)', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <AlertCircle size={13} style={{ color: 'var(--error-text)', flexShrink: 0 }} />
@@ -558,11 +646,12 @@ export default function FeaturesPage() {
               <button type="button" onClick={() => setConfigModal(null)} className="btn btn-secondary">Cancel</button>
               <button type="button" onClick={handleSaveModalConfig} disabled={savingKey === 'modal_save'} className="btn btn-primary">
                 {savingKey === 'modal_save' ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-                {savingKey === 'modal_save' ? 'Saving…' : 'Save Configuration'}
+                {savingKey === 'modal_save' ? 'Saving…' : 'Save settings'}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Delete Catalog Feature Confirm Modal */}
