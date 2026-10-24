@@ -1332,11 +1332,23 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
             <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
               {(() => {
-                const quoteItems = (result.service_tiers && result.service_tiers.length > 0)
+                const quoteCandidates = (result.service_tiers && result.service_tiers.length > 0)
                   ? result.service_tiers
-                  : (result.options || []).filter((opt, idx, arr) =>
-                      arr.findIndex(o => (o.service_tier || o.courier_name) === (opt.service_tier || opt.courier_name)) === idx
-                    );
+                  : (result.options || []);
+
+                const seenQuoteKeys = new Set<string>();
+                const quoteItems = quoteCandidates.filter((opt) => {
+                  const serviceTier = (opt.service_tier || '').toUpperCase();
+                  const displayTitle = opt.service_tier_title
+                    || (serviceTier === 'EXPRESS' ? 'Express Priority'
+                        : serviceTier === 'ECONOMY' ? 'Economy Saver'
+                        : serviceTier === 'STANDARD' ? 'Standard Air'
+                        : (opt.service_name && !opt.service_name.includes('PREMIUM_GROUND') ? opt.service_name : 'Universal Express'));
+                  const key = `${displayTitle}__${serviceTier}`;
+                  if (seenQuoteKeys.has(key)) return false;
+                  seenQuoteKeys.add(key);
+                  return true;
+                });
 
                 return quoteItems.map((opt, i) => {
                   const serviceTier = (opt.service_tier || '').toUpperCase();

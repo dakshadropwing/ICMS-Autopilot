@@ -243,8 +243,8 @@ function OrderSummary({
             <span className="font-bold text-gray-800 truncate block text-xs sm:text-sm">{itemType || 'General Cargo'}</span>
           </div>
           <div>
-            <span className="text-gray-500 font-semibold block text-xs">Carrier Tier</span>
-            <span className="font-extrabold text-emerald-700 truncate block text-xs sm:text-sm">{courier || 'Select courier'}</span>
+            <span className="text-gray-500 font-semibold block text-xs">Shipping Service</span>
+            <span className="font-extrabold text-emerald-700 truncate block text-xs sm:text-sm">{courier || 'Select service'}</span>
           </div>
         </div>
       </div>
@@ -609,6 +609,8 @@ function BookContent() {
   const urlWidth = parseFloat(params.get('width') || '') || undefined;
   const urlHeight = parseFloat(params.get('height') || '') || undefined;
   const urlPromo = (params.get('promo') || params.get('coupon') || '').trim();
+  const urlServiceTier = (params.get('service_tier') || '').trim();
+  const urlService = (params.get('service') || params.get('courier') || '').trim();
 
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -842,20 +844,9 @@ function BookContent() {
     return Math.round(billable * 100) / 100;
   }, [totalActualWeight, volumetricWeight, weightPending]);
 
-  // Live Carrier Options State
+  // Live Carrier / Service Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
   const [selectedVendorCode, setSelectedVendorCode] = useState('');
-  const availableVendors = useMemo(() => {
-    const vendors = new Map<string, string>();
-    carrierOptions.forEach(option => {
-      const code = (option.carrier_code || option.courier_code || option.courier_name || '').toUpperCase();
-      if (code && !vendors.has(code)) vendors.set(code, option.courier_name || code);
-    });
-    return Array.from(vendors, ([code, name]) => ({ code, name }));
-  }, [carrierOptions]);
-  const vendorServices = useMemo(() => carrierOptions.filter(option =>
-    (option.carrier_code || option.courier_code || option.courier_name || '').toUpperCase() === selectedVendorCode
-  ), [carrierOptions, selectedVendorCode]);
   const [loadingRates, setLoadingRates] = useState(false);
   const [selectedTier, setSelectedTier] = useState<string>('');
   // Customers choose a carrier first and then one of that carrier's services.
@@ -1066,32 +1057,53 @@ function BookContent() {
       setRemoteSurcharge(res?.remote_area_surcharge || 0);
       setPostalStatusMsg(res?.postal_verification_message || '');
 
-      const offers = (res?.options?.length ? res.options : res?.service_tiers || []) as CourierOption[];
+      const rawOffers = ((res?.service_tiers && res.service_tiers.length > 0)
+        ? res.service_tiers
+        : (res?.options || [])) as CourierOption[];
+
+      // Strictly deduplicate candidate services so duplicate cards never repeat
+      const seenServiceKeys = new Set<string>();
+      const offers: CourierOption[] = [];
+      for (const opt of rawOffers) {
+        const title = (opt.service_tier_title || opt.service_name || opt.courier_name || '').trim().toLowerCase();
+        const tier = (opt.service_tier || '').trim().toLowerCase();
+        const key = tier ? `tier:${tier}` : `title:${title}`;
+        if (!seenServiceKeys.has(key) && !seenServiceKeys.has(`title:${title}`)) {
+          seenServiceKeys.add(key);
+          seenServiceKeys.add(`title:${title}`);
+          offers.push(opt);
+        }
+      }
+
       if (offers.length > 0) {
         setCarrierOptions(offers);
-        const vendorCode = (option: CourierOption) =>
-          (option.carrier_code || option.courier_code || option.courier_name || '').toUpperCase();
-        const vendorStillAvailable = Boolean(selectedVendorCode && offers.some(o => vendorCode(o) === selectedVendorCode));
-        const match = vendorStillAvailable && selectedService
-          ? offers.find(o => vendorCode(o) === selectedVendorCode
-            && o.courier_name === selectedCourier
-            && o.service_name === selectedService)
+        const targetTier = selectedTier || urlServiceTier;
+        const targetService = selectedService || urlService;
+
+        const match = targetTier
+          ? offers.find(o => (o.service_tier || '').toUpperCase() === targetTier.toUpperCase())
+          : targetService
+          ? offers.find(o => (o.service_name || o.service_tier_title || o.courier_name || '').toUpperCase() === targetService.toUpperCase())
           : undefined;
 
         if (match) {
+          const cName = match.courier_name || match.service_tier_title || 'UniEx Express';
+          const sName = match.service_name || match.service_tier_title || cName;
+          const vCode = (match.carrier_code || match.courier_code || (match as any).recommended_vendor_code || cName).toUpperCase();
           setSelectedTier(match.service_tier || '');
-          setSelectedCourier(match.courier_name);
-          setSelectedService(match.service_name);
-          setTotalPrice(match.total);
-          setDays(match.estimated_days);
+          setSelectedVendorCode(vCode);
+          setSelectedCourier(cName);
+          setSelectedService(sName);
+          setTotalPrice(match.total || 0);
+          setDays(match.estimated_days || '');
         } else {
           setSelectedTier('');
+          setSelectedVendorCode('');
           setSelectedCourier('');
           setSelectedService('');
           setTotalPrice(0);
           setDays('');
         }
-        if (!vendorStillAvailable) setSelectedVendorCode('');
       } else {
         setCarrierOptions([]);
         setSelectedVendorCode('');
@@ -1788,7 +1800,7 @@ function BookContent() {
       }
     }
     if (!selectedCourier) {
-      errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
+      errors.selectedCourier = 'Please select a shipping service to continue.';
     }
 
     // 2. Sender Details (India Origin) — skipped for Quick Booking (Option 2),
@@ -3337,10 +3349,10 @@ function BookContent() {
                           )}
                         </div>}
 
-                        {/* Carrier Selection Grid (Upgraded 2-Row Sleek Layout) */}
+                        {/* Shipping Service Selection */}
                         <div className="pt-2 border-t border-gray-100">
                           <div className="flex items-center justify-between mb-1.5">
-                            <label className={LABEL}>1. Choose a courier company *</label>
+                            <label className={LABEL}>Choose Shipping Service *</label>
                             {loadingRates && (
                               <span className="text-[11px] font-medium text-emerald-700 flex items-center gap-1 animate-pulse">
                                 <Loader2 size={11} className="animate-spin" /> Fetching rates…
@@ -3352,115 +3364,96 @@ function BookContent() {
                             <p className="text-[11px] text-red-600 font-medium mb-2">{fieldErrors.selectedCourier}</p>
                           )}
 
-                          <select
-                            value={selectedVendorCode}
-                            onChange={e => {
-                              const code = e.target.value;
-                              setSelectedVendorCode(code);
-                              setSelectedCourier('');
-                              setSelectedService('');
-                              setSelectedTier('');
-                              setTotalPrice(0);
-                              setDays('');
-                            }}
-                            className={INPUT_VALID}
-                            disabled={availableVendors.length === 0}
-                            aria-label="Select vendor"
-                          >
-                            <option value="">{availableVendors.length ? 'Choose a vendor' : 'Enter destination details to see vendors'}</option>
-                            {availableVendors.map(vendor => <option key={vendor.code} value={vendor.code}>{vendor.name}</option>)}
-                          </select>
-
                           {carrierOptions.length === 0 && !loadingRates ? (
                             <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-lg text-[11px] text-ink-soft font-normal">
                               {!destinationCountry
                                 ? 'Select destination country to view rates.'
                                 : !destinationPostal
-                                  ? 'Enter destination postal code to view available carrier quotes.'
-                                : 'No carrier quotes currently available for this destination.'}
-                            </div>
-                          ) : !selectedVendorCode ? (
-                            <div className="p-3 text-center bg-gray-50 border border-dashed border-gray-200 rounded-lg text-[11px] text-ink-soft font-normal">
-                              Choose a vendor to see its available services.
+                                  ? 'Enter destination postal code to view available shipping services.'
+                                : 'No shipping services currently available for this destination.'}
                             </div>
                           ) : (
                             <div className="space-y-2.5">
-                              <label className={`${LABEL} block`}>2. Choose a service *</label>
-                              {vendorServices.map((opt, idx) => {
+                              {carrierOptions.map((opt, idx) => {
                                 if (!opt) return null;
-                                const displayName = opt.service_name || opt.service_tier_title || opt.courier_name || 'Courier service';
+                                const displayName = opt.service_tier_title || opt.service_name || opt.courier_name || 'Shipping service';
                                 const courierName = opt.courier_name || displayName;
-                                const serviceName = opt.service_name || '';
-                                const isSelected = Boolean(selectedService && selectedCourier === courierName && selectedService === serviceName);
+                                const serviceName = opt.service_name || displayName;
+                                const isSelected = Boolean(
+                                  (selectedTier && opt.service_tier && selectedTier === opt.service_tier) ||
+                                  (selectedCourier === courierName && selectedService === serviceName) ||
+                                  (!selectedTier && selectedService && (selectedService === serviceName || selectedService === displayName))
+                                );
 
-                                  const isRecommended = Boolean(opt.is_recommended);
-                                  const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
-                                  const badge = optionBadges.length > 0 ? (
-                                    <div className="flex flex-wrap justify-end gap-1 shrink-0">
-                                      {optionBadges.map((label) => (
-                                        <span
-                                          key={label}
-                                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${label === 'Best Value'
-                                            ? 'text-emerald-900 bg-emerald-100 border-emerald-300/60'
-                                            : 'text-amber-900 bg-amber-100 border-amber-300/60'}`}
-                                        >
-                                          {label === 'Best Value' ? <Tag size={10} /> : <Zap size={10} />} {label}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : null;
+                                const isRecommended = Boolean(opt.is_recommended);
+                                const optionBadges: string[] = Array.isArray(opt.badges) ? opt.badges : [];
+                                const badge = optionBadges.length > 0 ? (
+                                  <div className="flex flex-wrap justify-end gap-1 shrink-0">
+                                    {optionBadges.map((label) => (
+                                      <span
+                                        key={label}
+                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${label === 'Best Value'
+                                          ? 'text-emerald-900 bg-emerald-100 border-emerald-300/60'
+                                          : 'text-amber-900 bg-amber-100 border-amber-300/60'}`}
+                                      >
+                                        {label === 'Best Value' ? <Tag size={10} /> : <Zap size={10} />} {label}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null;
 
-                                  return (
-                                    <div
-                                      key={`${courierName}-${opt.service_tier || serviceName || idx}`}
-                                      onClick={() => {
-                                        setSelectedTier(opt.service_tier || '');
-                                        setSelectedVendorCode((opt.carrier_code || opt.courier_code || courierName).toUpperCase());
-                                        setSelectedCourier(courierName);
-                                        setSelectedService(serviceName);
-                                        setTotalPrice(opt.total || 0);
-                                        setDays(opt.estimated_days || '');
-                                        setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
-                                      }}
-                                      className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col gap-2 ${isSelected
-                                          ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
-                                          : isRecommended
-                                          ? 'border-amber-200/80 bg-amber-50/20 hover:border-amber-300'
-                                          : 'border-gray-200 bg-white hover:border-gray-300'
-                                        }`}
-                                    >
-                                      {/* Header: Radio + Title + Badge */}
-                                      <div className="flex items-center justify-between gap-2">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                          <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
-                                            }`}>
-                                            {isSelected && <Check size={10} strokeWidth={3} />}
-                                          </div>
-                                          <span className="font-bold text-sm text-ink leading-tight truncate">
-                                            {displayName}
-                                          </span>
+                                return (
+                                  <div
+                                    key={`${opt.service_tier || courierName}-${serviceName || idx}`}
+                                    onClick={() => {
+                                      const vCode = (opt.carrier_code || opt.courier_code || (opt as any).recommended_vendor_code || courierName).toUpperCase();
+                                      setSelectedTier(opt.service_tier || '');
+                                      setSelectedVendorCode(vCode);
+                                      setSelectedCourier(courierName);
+                                      setSelectedService(serviceName);
+                                      setTotalPrice(opt.total || 0);
+                                      setDays(opt.estimated_days || '');
+                                      setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
+                                    }}
+                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col gap-2 ${isSelected
+                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
+                                        : isRecommended
+                                        ? 'border-amber-200/80 bg-amber-50/20 hover:border-amber-300'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                      }`}
+                                  >
+                                    {/* Header: Radio + Title + Badge */}
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
+                                          }`}>
+                                          {isSelected && <Check size={10} strokeWidth={3} />}
                                         </div>
-                                        {badge}
-                                      </div>
-
-                                      {/* Benefit Callout (if present) */}
-                                      {(opt as any).benefit_callout && (
-                                        <p className="text-[11px] text-ink-soft/90 italic leading-snug">
-                                          {(opt as any).benefit_callout}
-                                        </p>
-                                      )}
-
-                                      {/* Rate & SLA */}
-                                      <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-gray-100/80">
-                                        <span className="text-base font-black text-brand tracking-tight">
-                                          ₹{(opt.total || 0).toLocaleString('en-IN')}
-                                        </span>
-                                        <span className="text-xs text-emerald-900 font-bold bg-emerald-100 px-2 py-0.5 rounded">
-                                          {opt.estimated_days ? opt.estimated_days.replace(' Business Days', ' Days').replace(' Business', '') : 'Standard'}
+                                        <span className="font-bold text-sm text-ink leading-tight truncate">
+                                          {displayName}
                                         </span>
                                       </div>
+                                      {badge}
                                     </div>
-                                  );
+
+                                    {/* Benefit Callout (if present) */}
+                                    {(opt as any).benefit_callout && (
+                                      <p className="text-[11px] text-ink-soft/90 italic leading-snug">
+                                        {(opt as any).benefit_callout}
+                                      </p>
+                                    )}
+
+                                    {/* Rate & SLA */}
+                                    <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-gray-100/80">
+                                      <span className="text-base font-black text-brand tracking-tight">
+                                        ₹{(opt.total || 0).toLocaleString('en-IN')}
+                                      </span>
+                                      <span className="text-xs text-emerald-900 font-bold bg-emerald-100 px-2 py-0.5 rounded">
+                                        {opt.estimated_days ? opt.estimated_days.replace(' Business Days', ' Days').replace(' Business', '') : 'Standard'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
                               })}
                             </div>
                           )}
@@ -3543,7 +3536,7 @@ function BookContent() {
                   <div>
                     <p className="text-xs font-bold tracking-wider text-ink-soft uppercase mb-1.5">Package Details</p>
                     <div className="bg-gray-50 border border-gray-100 rounded-lg p-3.5 space-y-1.5">
-                      <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Carrier:</span> {selectedCourier || '—'}</p>
+                      <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Service:</span> {selectedCourier || '—'}</p>
                       <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Weight:</span> {weightPending ? 'Pending weigh-in' : (isMultiBox ? `${totalActualWeight} kg (${multiBoxes.length} cartons)` : `${actualWeight} kg`)}</p>
                       <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Items:</span> {packageItems.map(i => i.description).filter(Boolean).join(', ') || '—'}</p>
                       <p className="text-ink font-semibold"><span className="font-bold text-ink-soft">Declared Value:</span> ₹{declaredValue.toLocaleString('en-IN')}</p>

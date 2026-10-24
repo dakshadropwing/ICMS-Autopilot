@@ -840,6 +840,24 @@ def calculate_pricing(
                     opt_legacy.carrier_code = "UNIEX"
                     options.append(opt_legacy)
 
+    # Deduplicate options by (carrier_code, service_name) keeping the best (least total) quote
+    deduped_options: List[CourierOption] = []
+    seen_services: Dict[Tuple[str, str], CourierOption] = {}
+    for opt in options:
+        c_code = (opt.carrier_code or opt.courier_code or opt.courier_name or "").upper()
+        s_name = (opt.service_name or "").strip().upper()
+        key = (c_code, s_name)
+        if key not in seen_services:
+            seen_services[key] = opt
+            deduped_options.append(opt)
+        else:
+            existing = seen_services[key]
+            if (opt.requires_ceo_approval, opt.total) < (existing.requires_ceo_approval, existing.total):
+                idx = deduped_options.index(existing)
+                deduped_options[idx] = opt
+                seen_services[key] = opt
+    options = deduped_options
+
     options.sort(key=lambda o: (o.requires_ceo_approval, o.total))
     response.options = options
     for opt in options:
