@@ -377,15 +377,15 @@ interface PricingOption {
   badges?: string[]; rank?: number | null;
 }
 interface PricingResult {
-  destination_country: string; actual_weight: number; volumetric_weight: number;
+  destination_country: string; destination_postal_code?: string; actual_weight: number; volumetric_weight: number;
   chargeable_weight: number; options?: PricingOption[]; service_tiers?: PricingOption[];
   postal_verification_status?: string; postal_verification_message?: string;
 }
 
-// A quote is final only once the destination postal code has been verified by
-// the backend (status REMOTE or NON-REMOTE). Anything else is a provisional estimate.
+// In the live rate calculator, destination postal code is optional.
+// When unprovided, rates are standard and no warning banner is shown.
 const isPostalVerified = (r: PricingResult) =>
-  r.postal_verification_status === 'REMOTE' || r.postal_verification_status === 'NON-REMOTE';
+  !r.destination_postal_code || r.postal_verification_status === 'REMOTE' || r.postal_verification_status === 'NON-REMOTE' || r.postal_verification_status === 'NOT_PROVIDED';
 
 // ── Tracking types ──────────────────────────────────────────────────────────
 interface TrackingEvent { id: number; status: string; location: string | null; description: string | null; timestamp: string; }
@@ -1299,9 +1299,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         <section id="rate-calculator-results" className="py-16 sm:py-20 bg-brand-light/40">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             
-            {!isPostalVerified(result) && (
+            {result.destination_postal_code && !isPostalVerified(result) && (
               <div role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
-                Provisional estimate. {result.postal_verification_message || 'Enter a verified destination postal code for the final quote.'}
+                {result.postal_verification_message || 'Enter a verified destination postal code for the final quote.'}
               </div>
             )}
             <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">

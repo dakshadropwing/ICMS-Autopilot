@@ -532,20 +532,27 @@ def calculate_pricing(
     is_doc = _is_document(req)
     clean_country = (req.destination_country or "").strip()
 
-    # Destination Postal Code & Remote Area Verification
-    postal_res = verify_postal_code(clean_country, req.destination_postal_code)
-    is_remote = postal_res.get("is_remote", False)
-    remote_surcharge = postal_res.get("remote_surcharge", 0.0)
+    # Destination Postal Code & Remote Area Verification (Optional in Calculator)
+    clean_postal = (req.destination_postal_code or "").strip()
+    if clean_postal:
+        postal_res = verify_postal_code(clean_country, clean_postal)
+        is_remote = postal_res.get("is_remote", False)
+        remote_surcharge = postal_res.get("remote_surcharge", 0.0)
+        postal_status = postal_res.get("status_label", "NOT_VERIFIED")
+        postal_msg = postal_res.get("message")
+    else:
+        is_remote = False
+        remote_surcharge = 0.0
+        postal_status = "NOT_PROVIDED"
+        postal_msg = None
 
     response = PricingResponse(
         destination_country=clean_country,
-        destination_postal_code=req.destination_postal_code,
+        destination_postal_code=clean_postal,
         is_remote=is_remote,
         remote_area_surcharge=remote_surcharge,
-        # Only a verified postal code counts as verified; a missing or invalid
-        # one must not default to "VERIFIED" (the UI treats that as a final quote).
-        postal_verification_status=postal_res.get("status_label", "NOT_VERIFIED"),
-        postal_verification_message=postal_res.get("message"),
+        postal_verification_status=postal_status,
+        postal_verification_message=postal_msg,
         actual_weight=actual,
         volumetric_weight=volumetric,
         chargeable_weight=chargeable,
