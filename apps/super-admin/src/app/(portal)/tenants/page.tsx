@@ -1,4 +1,5 @@
 'use client';
+import KycStatusBadge from '@/components/KycStatusBadge';
 import { markImpersonationStarted } from '@/lib/impersonation';
 
 import React, { useEffect, useState } from 'react';
@@ -471,6 +472,7 @@ export default function TenantsPage() {
                             ? (t.provisioning_status === 'failed' ? 'Setup Failed' : `Provisioning (${t.provisioning_status})`)
                             : t.status}
                         </span>
+                        <KycStatusBadge status={t.kyc_status} />
                         {t.provisioning_status === 'failed' && (
                           <button
                             onClick={() => handleRetryProvisioning(t)}

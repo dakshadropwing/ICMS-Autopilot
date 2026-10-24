@@ -139,6 +139,7 @@ class TenantOut(TenantBase):
     users_count: int = 0
     shipments_count: int = 0
     customers_count: int = 0
+    kyc_status: str = "not_started"
     features: Optional[List[Dict[str, Any]]] = None
     webhook_url: Optional[str] = None
 
@@ -284,6 +285,7 @@ class PlatformFeatureCreate(BaseModel):
     badge: Optional[str] = Field(None, max_length=30)
     default_enabled: bool = False
     is_active: bool = True
+    parent_key: Optional[str] = Field(None, max_length=64, pattern=r'^[a-z0-9_]+$')
 
 
 class PlatformFeatureUpdate(BaseModel):
@@ -293,6 +295,7 @@ class PlatformFeatureUpdate(BaseModel):
     badge: Optional[str] = Field(None, max_length=30)
     default_enabled: Optional[bool] = None
     is_active: Optional[bool] = None
+    parent_key: Optional[str] = Field(None, max_length=64, pattern=r'^[a-z0-9_]+$')
 
 
 class PlatformFeatureOut(BaseModel):
@@ -304,6 +307,8 @@ class PlatformFeatureOut(BaseModel):
     badge: Optional[str] = None
     default_enabled: bool
     is_active: bool
+    parent_key: Optional[str] = None
+    sort_order: int = 0
     created_at: datetime
 
     class Config:
@@ -505,13 +510,13 @@ class ImpersonateRedeemResponse(BaseModel):
 
 class TenantUserOut(BaseModel):
     id: int
-    email: EmailStr
+    email: str  # tenant staff are created in the core service; do not fail the whole list on one odd address
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: str
-    is_active: bool
-    is_verified: bool
-    created_at: datetime
+    is_active: bool = True
+    is_verified: bool = False
+    created_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -716,6 +721,8 @@ class TenantIntegrationOverrideUpdate(BaseModel):
     api_secret: Optional[str] = None
     account_number: Optional[str] = None
     webhook_secret: Optional[str] = None
+    credentials: Optional[Dict[str, str]] = None   # provider-specific credential fields (see integration_specs)
+    clear_fields: Optional[List[str]] = None       # stored credentials to remove
     config_json: Optional[str] = None
 
     @field_validator("config_json")

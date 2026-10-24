@@ -337,7 +337,7 @@ def _tenant_to_dict(
         "gst_number": t.gst_number,
         "status": t.status,
         "is_active": t.is_active,
-        "provisioning_status": t.provisioning_status,
+        "provisioning_status": _normalise_provisioning(t.provisioning_status),
         "provisioning_error": t.provisioning_error,
         "plan_id": t.plan_id,
         "plan_name": t.plan.name if t.plan else "None",
@@ -350,6 +350,7 @@ def _tenant_to_dict(
         "users_count": stats.get("users_count", 0),
         "shipments_count": stats.get("shipments_count", 0),
         "customers_count": stats.get("customers_count", 0),
+        "kyc_status": stats.get("kyc_status", "not_started"),
     }
 
 
@@ -391,6 +392,19 @@ _ALL_FEATURE_KEYS = [
     "ai_agent", "custom_branding", "whatsapp_api", "developer_webhooks",
 ]
 _DEFAULT_ENABLED_FEATURES = ["crm", "operations", "tracking", "invoices", "reports"]
+
+
+def _fire_event(event: str, tenant, data: dict) -> None:
+    try:
+        from app.services import webhook_service
+        webhook_service.fire_tenant_event(event, tenant.id, data, tenant.webhook_url)
+    except Exception:
+        logger.exception("Could not queue webhook %s for tenant %s", event, getattr(tenant, "id", None))
+
+
+def _normalise_provisioning(value: Optional[str]) -> str:
+    """Older tenants were seeded as 'completed'; the finished state is 'ready'."""
+    return STEP_READY if value in (None, "", "completed") else value
 
 
 def _log_provisioning_event(db: Session, tenant_id: int, step: str, outcome: str,
@@ -491,6 +505,11 @@ def _advance_tenant_provisioning(
         if tenant.provisioning_status == STEP_ADMIN_USER_CREATED:
             tenant.status = target_status
             tenant.is_active = True
+            try:
+                from app.services import feature_taxonomy
+                feature_taxonomy.ensure_feature_catalog(db)
+            except Exception:
+                logger.exception("Could not seed the feature catalog for tenant %s", tenant.id)
             tenant.provisioning_status = STEP_READY
             tenant.provisioning_error = None
             db.commit()
@@ -591,7 +610,7 @@ def retry_tenant_provisioning(tenant_id: int, admin_claims: dict, db: Session) -
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    if tenant.provisioning_status == STEP_READY:
+    if _normalise_provisioning(tenant.provisioning_status) == STEP_READY:
         raise HTTPException(status_code=400, detail="Tenant is already fully provisioned")
 
     # If provisioning failed before the subscription step ever ran, there's
@@ -644,7 +663,7 @@ def get_tenant_provisioning(tenant_id: int, db: Session) -> Dict[str, Any]:
     )
     return {
         "tenant_id": tenant.id,
-        "provisioning_status": tenant.provisioning_status,
+        "provisioning_status": _normalise_provisioning(tenant.provisioning_status),
         "provisioning_error": tenant.provisioning_error,
         "events": [
             {"step": e.step, "outcome": e.outcome, "message": e.message, "created_at": e.created_at}
@@ -745,18 +764,17 @@ def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_cl
             )
         except Exception:
             pass
-    if tenant.webhook_url:
-        try:
-            from app.services.webhook_service import fire_tenant_event
-            fire_tenant_event(
-                event=f"tenant.{status_in.status}",
-                tenant_id=tenant.id,
-                data={"old_status": old_status, "new_status": status_in.status,
-                      "reason": getattr(status_in, "reason", None)},
+    try:
+        from app.services import webhook_service
+        event = webhook_service.STATUS_EVENT.get(status_in.status)
+        if event:
+            webhook_service.fire_tenant_event(
+                event=event, tenant_id=tenant.id,
+                data={"old_status": old_status, "new_status": status_in.status, "reason": getattr(status_in, "reason", None)},
                 webhook_url=tenant.webhook_url,
             )
-        except Exception:
-            pass
+    except Exception:  # a webhook problem must never undo a status change
+        logger.exception("Could not queue the lifecycle webhook for tenant %s", tenant.id)
 
     return tenant
 
@@ -846,13 +864,16 @@ def delete_plan(plan_id: int, admin_claims: dict, db: Session) -> dict:
 # tenant's flags.
 # ---------------------------------------------------------------------------
 def list_platform_features(db: Session) -> List[PlatformFeature]:
-    return db.query(PlatformFeature).order_by(PlatformFeature.category, PlatformFeature.name).all()
+    from app.services import feature_taxonomy
+    feature_taxonomy.ensure_feature_catalog(db)
+    return db.query(PlatformFeature).order_by(PlatformFeature.category, PlatformFeature.sort_order, PlatformFeature.name).all()
 
 
 def create_platform_feature(feat_in, admin_claims: dict, db: Session) -> PlatformFeature:
     existing = db.query(PlatformFeature).filter(PlatformFeature.key == feat_in.key).first()
     if existing:
         raise HTTPException(status_code=409, detail=f"Feature key '{feat_in.key}' already exists")
+    _check_parent(db, getattr(feat_in, "parent_key", None), feat_in.key)
     feat = PlatformFeature(**feat_in.dict())
     db.add(feat)
     db.commit()
@@ -888,10 +909,24 @@ def _provision_feature_for_all_tenants(db: Session, feat: PlatformFeature) -> No
             logger.warning("Feature %s sync to monolith failed for tenant %s: %s", feat.key, tid, exc)
 
 
+def _check_parent(db: Session, parent_key: Optional[str], own_key: str) -> None:
+    if not parent_key:
+        return
+    if parent_key == own_key:
+        raise HTTPException(status_code=422, detail="A feature cannot be part of itself.")
+    parent = db.query(PlatformFeature).filter(PlatformFeature.key == parent_key).first()
+    if not parent:
+        raise HTTPException(status_code=422, detail=f"The module '{parent_key}' does not exist.")
+    if parent.parent_key:
+        raise HTTPException(status_code=422, detail="Only a top-level module can contain sub-features.")
+
+
 def update_platform_feature(feature_id: int, feat_in, admin_claims: dict, db: Session) -> PlatformFeature:
     feat = db.query(PlatformFeature).filter(PlatformFeature.id == feature_id).first()
     if not feat:
         raise HTTPException(status_code=404, detail="Feature not found")
+    if "parent_key" in feat_in.dict(exclude_unset=True):
+        _check_parent(db, feat_in.parent_key, feat.key)
     for k, v in feat_in.dict(exclude_unset=True).items():
         setattr(feat, k, v)
     db.commit()
@@ -1375,6 +1410,7 @@ def extend_subscription(tenant_id: int, extend_in, admin_claims: dict, db: Sessi
     db.refresh(tenant)
 
     _notify_monolith_tenant_sync(tenant)
+    _fire_event("subscription.extended", tenant, {"new_expiry": new_end.isoformat(), "months_added": extend_in.months})
     return {
         "success": True,
         "tenant_id": tenant_id,
@@ -1418,6 +1454,7 @@ def change_subscription_plan(tenant_id: int, change_in, admin_claims: dict, db: 
     db.refresh(tenant)
 
     _notify_monolith_tenant_sync(tenant)
+    _fire_event("tenant.plan_changed", tenant, {"old_plan": old_plan_name, "new_plan": new_plan.name})
     return {
         "success": True,
         "tenant_id": tenant_id,
@@ -1535,19 +1572,25 @@ def review_kyc_document(doc_id: int, review_in, admin_claims: dict, db: Session)
         new_val=json.dumps({"status": review_in.status, "reason": review_in.rejection_reason}),
     )
     db.commit()
+    tenant_id = (result or {}).get("tenant_id")
+    if tenant_id and str((result or {}).get("doc_type") or "").startswith("biz_"):
+        tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if tenant:
+            _fire_event(f"kyc.{review_in.status}", tenant,
+                        {"doc_type": result.get("doc_type"), "status": review_in.status, "reason": review_in.rejection_reason})
     return result
 
 
 # ─── Sessions (proxy to the monolith) ───────────────────────────────────────
 
-def list_superadmin_sessions(db: Session) -> List[dict]:
-    return monolith_client.list_sessions()
+def list_superadmin_sessions(db: Session, current_sid: Optional[str] = None) -> List[dict]:
+    return monolith_client.list_sessions(current_sid)
 
 
-def revoke_superadmin_session(session_id: int, actor_user_id: Optional[int], db: Session) -> dict:
-    result = monolith_client.revoke_session(session_id, actor_user_id)
+def revoke_superadmin_sessions(session_ids: List[str], actor_user_id: Optional[int], db: Session) -> dict:
+    result = monolith_client.revoke_sessions(session_ids, actor_user_id)
     _log_audit(db, action="superadmin_session_revoked", actor={"sub": actor_user_id} if actor_user_id else None,
-               entity_type="session", entity_id=session_id)
+               entity_type="session", entity_id=",".join(session_ids)[:200])
     db.commit()
     return result
 
@@ -1904,39 +1947,50 @@ def delete_tenant(tenant_id: int, superadmin_claims: dict, db: Session) -> dict:
 
 # ─── Tenant Integration Overrides ────────────────────────────────────────────
 
+def _effective_state(override, gi) -> dict:
+    return {
+        "is_enabled": override.is_enabled if override else gi.is_enabled,
+        "environment": override.environment if override else gi.environment,
+    }
+
+
 def list_tenant_integration_overrides(tenant_id: int, db: Session) -> List[dict]:
     from app.models.tenant import TenantIntegrationOverride
-    import json as _json
+    from app.services import integration_specs
 
     ensure_global_integrations_seeded(db)
     global_ints = {gi.provider_code: gi for gi in db.query(GlobalIntegration).all()}
     overrides = {
         o.provider_code: o
-        for o in db.query(TenantIntegrationOverride).filter(
-            TenantIntegrationOverride.tenant_id == tenant_id
-        ).all()
+        for o in db.query(TenantIntegrationOverride).filter(TenantIntegrationOverride.tenant_id == tenant_id).all()
     }
 
     result = []
     for code, gi in global_ints.items():
         override = overrides.get(code)
         creds = decrypt_credentials(override.credentials_json) if (override and override.credentials_json) else {}
-        masked = mask_credentials(creds)
+        platform_creds = decrypt_credentials(gi.credentials_json) if gi.credentials_json else {}
+        state = _effective_state(override, gi)
         result.append({
             "id": override.id if override else None,
             "tenant_id": tenant_id,
             "provider_code": code,
             "provider_name": gi.name,
-            "is_enabled": override.is_enabled if override else gi.is_enabled,
-            "environment": override.environment if override else gi.environment,
+            "category": gi.category,
+            "is_enabled": state["is_enabled"],
+            "environment": state["environment"],
             "has_custom_credentials": bool(creds),
-            "credentials_masked": masked,
+            "credentials_masked": mask_credentials(creds),
+            "platform_has_credentials": bool(platform_creds),
+            "fields": integration_specs.fields_for(code),
             "config_json": override.config_json if override else "{}",
             "last_tested_at": override.last_tested_at if override else None,
             "last_test_success": override.last_test_success if override else None,
             "created_at": override.created_at if override else gi.created_at,
             "updated_at": override.updated_at if override else gi.updated_at,
         })
+    order = {"courier": 0, "payment": 1, "messaging": 2}
+    result.sort(key=lambda r: (order.get(r["category"], 9), r["provider_name"] or ""))
     return result
 
 
@@ -1944,6 +1998,7 @@ def upsert_tenant_integration_override(
     tenant_id: int, provider_code: str, update_in, admin_claims: dict, db: Session
 ) -> dict:
     from app.models.tenant import TenantIntegrationOverride
+    from app.services import integration_specs
     import json as _json
 
     ensure_global_integrations_seeded(db)
@@ -1954,109 +2009,151 @@ def upsert_tenant_integration_override(
     if not gi:
         raise HTTPException(404, "Integration provider not found")
 
+    update_dict = update_in.dict(exclude_unset=True)
+    allowed = integration_specs.allowed_keys(provider_code)
+
+    # gather every submitted credential: the generic fields and the provider-specific dict
+    submitted = {}
+    for field in ("api_key", "api_secret", "account_number", "webhook_secret"):
+        if update_dict.get(field) is not None:
+            submitted[field] = update_dict[field]
+    for k, v in (update_dict.get("credentials") or {}).items():
+        submitted[k] = v
+    errors = {}
+    cleaned = {}
+    for k, v in submitted.items():
+        if k not in allowed:
+            errors[k] = "This field is not used by this provider."
+            continue
+        v = (v or "").strip()
+        if not v:
+            continue  # blank means "keep what is stored"
+        if len(v) > 300:
+            errors[k] = "Too long (300 characters at most)."
+            continue
+        msg = integration_specs.validate_value(provider_code, k, v)
+        if msg:
+            errors[k] = msg
+            continue
+        cleaned[k] = v
+    if errors:
+        raise HTTPException(status_code=422, detail="; ".join(f"{k}: {m}" for k, m in errors.items()))
+
     override = db.query(TenantIntegrationOverride).filter(
         TenantIntegrationOverride.tenant_id == tenant_id,
         TenantIntegrationOverride.provider_code == provider_code,
     ).first()
-
     if not override:
         override = TenantIntegrationOverride(
-            tenant_id=tenant_id,
-            provider_code=provider_code,
-            credentials_json="{}",
-            config_json="{}",
+            tenant_id=tenant_id, provider_code=provider_code, credentials_json="{}", config_json="{}",
+            is_enabled=gi.is_enabled, environment=gi.environment,
         )
         db.add(override)
 
-    update_dict = update_in.dict(exclude_unset=True)
-
     creds = decrypt_credentials(override.credentials_json or "{}")
-
-    for field in ["api_key", "api_secret", "account_number", "webhook_secret"]:
-        if field in update_dict and update_dict[field] is not None:
-            creds[field] = update_dict.pop(field)
-        elif field in update_dict:
-            update_dict.pop(field)
-
+    creds.update(cleaned)
+    for k in update_dict.get("clear_fields") or []:
+        creds.pop(k, None)
     override.credentials_json = encrypt_credentials(creds)
 
-    if "is_enabled" in update_dict:
+    if "is_enabled" in update_dict and update_dict["is_enabled"] is not None:
         override.is_enabled = update_dict["is_enabled"]
-    if "environment" in update_dict:
+    if "environment" in update_dict and update_dict["environment"] is not None:
         override.environment = update_dict["environment"]
-    if "config_json" in update_dict:
+    if "config_json" in update_dict and update_dict["config_json"] is not None:
         override.config_json = update_dict["config_json"]
-
     override.updated_at = datetime.datetime.utcnow()
 
     _log_audit(
         db, action="tenant_integration_updated", actor=admin_claims, tenant_id=tenant_id,
         entity_type="tenant_integration_override", entity_id=f"{tenant_id}:{provider_code}",
         new_val=_json.dumps({
-            "provider_code": provider_code,
-            "is_enabled": override.is_enabled,
-            "environment": override.environment,
+            "provider_code": provider_code, "is_enabled": override.is_enabled, "environment": override.environment,
+            "credentials_changed": sorted(cleaned) + [f"-{k}" for k in (update_dict.get("clear_fields") or [])],
         }),
     )
     db.commit()
 
+    synced = True
     try:
         monolith_client.sync_tenant_integration(
-            tenant_id,
-            provider_code,
-            {
-                "is_enabled": override.is_enabled,
-                "environment": override.environment,
-                "credentials_json": override.credentials_json,
-                "config_json": override.config_json,
-            },
+            tenant_id, provider_code,
+            {"is_enabled": override.is_enabled, "environment": override.environment,
+             "credentials_json": override.credentials_json, "config_json": override.config_json},
         )
-    except Exception as exc:  # noqa: BLE001 -- best effort sync
+    except Exception as exc:  # noqa: BLE001
+        synced = False
         logger.warning("sync_tenant_integration failed for tenant_id=%s, provider=%s: %s", tenant_id, provider_code, exc)
 
-    masked = mask_credentials(creds)
     return {
         "success": True,
+        "synced_to_platform": synced,
         "provider_code": provider_code,
         "has_custom_credentials": bool(creds),
-        "credentials_masked": masked,
+        "credentials_masked": mask_credentials(creds),
         "is_enabled": override.is_enabled,
         "environment": override.environment,
     }
 
 
+def reset_tenant_integration_override(tenant_id: int, provider_code: str, admin_claims: dict, db: Session) -> dict:
+    """Drop the tenant's own settings so the platform defaults apply again."""
+    from app.models.tenant import TenantIntegrationOverride
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id, TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+    if not override:
+        raise HTTPException(status_code=404, detail="This tenant has no override for that provider.")
+    db.delete(override)
+    _log_audit(db, action="tenant_integration_reset", actor=admin_claims, tenant_id=tenant_id,
+               entity_type="tenant_integration_override", entity_id=f"{tenant_id}:{provider_code}")
+    db.commit()
+    try:
+        monolith_client.delete_tenant_integration(tenant_id, provider_code)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("delete_tenant_integration sync failed for tenant_id=%s, provider=%s: %s", tenant_id, provider_code, exc)
+    return {"success": True, "provider_code": provider_code}
+
+
 def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> dict:
+    """Check that every required credential is present for the credentials that would actually be used.
+
+    This is a configuration check. It does not call the provider (that needs live sandbox keys and
+    must never place a booking, payment or message), and the result says so.
+    """
     import time as _time
     from app.models.tenant import TenantIntegrationOverride
+    from app.services import integration_specs
 
     ensure_global_integrations_seeded(db)
     override = db.query(TenantIntegrationOverride).filter(
-        TenantIntegrationOverride.tenant_id == tenant_id,
-        TenantIntegrationOverride.provider_code == provider_code,
+        TenantIntegrationOverride.tenant_id == tenant_id, TenantIntegrationOverride.provider_code == provider_code,
     ).first()
     gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider_code).first()
+    if not gi:
+        raise HTTPException(404, "Integration provider not found")
 
-    # decrypt_credentials transparently handles both encrypted ciphertext and
-    # legacy plaintext JSON (see app/core/security.py) -- a raw json.loads
-    # here would silently report "no credentials" for any row written after
-    # ENCRYPTION_KEY was set.
-    if override and override.credentials_json:
-        creds = decrypt_credentials(override.credentials_json)
-    elif gi and gi.credentials_json:
-        creds = decrypt_credentials(gi.credentials_json)
+    tenant_creds = decrypt_credentials(override.credentials_json) if (override and override.credentials_json) else {}
+    platform_creds = decrypt_credentials(gi.credentials_json) if gi.credentials_json else {}
+    using = "tenant" if tenant_creds else "platform"
+    creds = tenant_creds or platform_creds
+
+    started = _time.time()
+    checks = []
+    for f in integration_specs.fields_for(provider_code):
+        if not f["required"]:
+            continue
+        ok = bool((creds.get(f["key"]) or "").strip())
+        checks.append({"field": f["key"], "label": f["label"], "ok": ok})
+    missing = [c["label"] for c in checks if not c["ok"]]
+    success = not missing
+    if success:
+        message = (f"All required credentials are set ({using} credentials). "
+                   "This checks the configuration only — it does not contact the provider.")
+    elif not creds:
+        message = f"No credentials are configured for {gi.name} on this tenant or at platform level."
     else:
-        creds = {}
-
-    start = _time.time()
-    has_key = bool(creds.get("api_key"))
-    latency = round((_time.time() - start) * 1000 + 15.0, 1)
-
-    success = has_key
-    message = (
-        f"Connected to {provider_code.upper()} with tenant-specific credentials. (simulated check)"
-        if has_key
-        else f"No credentials configured for {provider_code} on this tenant. (simulated check)"
-    )
+        message = f"Missing: {', '.join(missing)}."
 
     if override:
         override.last_tested_at = datetime.datetime.utcnow()
@@ -2064,9 +2161,6 @@ def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> 
         db.commit()
 
     return {
-        "success": success,
-        "provider_code": provider_code,
-        "message": message,
-        "latency_ms": latency,
-        "simulated": True,
+        "success": success, "provider_code": provider_code, "message": message, "using": using,
+        "checks": checks, "latency_ms": round((_time.time() - started) * 1000, 1), "simulated": False, "live_check": False,
     }

@@ -154,7 +154,10 @@ class TestProvisioningFailureAndRetry:
         # Idempotent: retry must not have created a second subscription or
         # duplicated the feature rows from the already-completed steps.
         assert db.query(TenantSubscription).filter(TenantSubscription.tenant_id == t.id).count() == sub_count_before
-        assert db.query(TenantFeature).filter(TenantFeature.tenant_id == t.id).count() == feature_count_before
+        # the final step also gives the tenant a flag for every catalog feature, so the count may only grow
+        assert db.query(TenantFeature).filter(TenantFeature.tenant_id == t.id).count() >= feature_count_before
+        keys = [r.feature_key for r in db.query(TenantFeature).filter(TenantFeature.tenant_id == t.id).all()]
+        assert len(keys) == len(set(keys)), "a retry must never duplicate a feature flag"
 
     def test_retry_on_ready_tenant_rejected(self, client, db):
         with patch("app.services.monolith_client.list_tenant_users", return_value=[]), \

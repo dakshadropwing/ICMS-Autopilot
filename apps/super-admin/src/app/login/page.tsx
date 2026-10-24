@@ -227,7 +227,7 @@ function LoginContent() {
   );
 
   return (
-    <div className="min-h-screen flex" style={{ background: 'var(--bg)' }}>
+    <div className="login-root min-h-screen flex" style={{ background: 'var(--bg)' }}>
       {/* Left panel — ICMS branding with Shippy */}
       <div
         className="hidden lg:flex lg:w-[470px] xl:w-[520px] flex-col justify-between p-12 shrink-0 relative overflow-hidden"

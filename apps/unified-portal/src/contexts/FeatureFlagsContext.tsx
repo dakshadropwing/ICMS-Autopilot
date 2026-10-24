@@ -14,18 +14,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-export interface FeatureFlags {
-  crm: boolean;
-  operations: boolean;
-  tracking: boolean;
-  invoices: boolean;
-  reports: boolean;
-  ai_agent: boolean;
-  custom_branding: boolean;
-  whatsapp_api: boolean;
-  developer_webhooks: boolean;
-  wallet: boolean;
-}
+export type FeatureFlags = Record<string, boolean>;
 
 const DEFAULT_FLAGS: FeatureFlags = {
   crm: true,
@@ -43,7 +32,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
 interface FeatureFlagsContextType {
   flags: FeatureFlags;
   loading: boolean;
-  hasFeature: (key: keyof FeatureFlags) => boolean;
+  hasFeature: (key: string) => boolean;
 }
 
 const FeatureFlagsContext = createContext<FeatureFlagsContextType>({
@@ -69,7 +58,7 @@ export const FeatureFlagsProvider = ({ children }: { children: React.ReactNode }
       .finally(() => setLoading(false));
   }, []);
 
-  const hasFeature = (key: keyof FeatureFlags) => flags[key];
+  const hasFeature = (key: string) => flags[key] === true;
 
   return (
     <FeatureFlagsContext.Provider value={{ flags, loading, hasFeature }}>

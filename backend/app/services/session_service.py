@@ -23,6 +23,7 @@ from app.models.user_session import UserSession
 
 request_ip: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("request_ip", default=None)
 request_ua: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("request_ua", default=None)
+request_path: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("request_path", default=None)
 
 ALLOWED_TIMEOUT_MINUTES = (15, 30, 60, 120, 480, 1440)
 STAFF_DEFAULT_TIMEOUT_MINUTES = 30

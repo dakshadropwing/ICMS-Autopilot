@@ -236,13 +236,7 @@ def verify_domain(
             for ans in answers for r in getattr(ans, "strings", [ans])
         ]
     except Exception:
-        # Fallback: try socket-based lookup (less reliable but no extra dep)
-        try:
-            found_values = []
-            for info in socket.getaddrinfo(txt_name, None):
-                found_values.append(str(info))
-        except Exception:
-            found_values = []
+        found_values = []  # no TXT record (or no resolver): treated as "not verified yet"
 
     if expected not in found_values:
         return {
@@ -264,6 +258,11 @@ def verify_domain(
         created_at=datetime.datetime.utcnow(),
     ))
     db.commit()
+    try:
+        from app.services import monolith_client
+        monolith_client.sync_tenant_domain(tenant_id, {"domain": domain, "is_primary": domain_row.is_primary, "is_verified": True})
+    except Exception:
+        pass  # verified here; the core service is re-synced on the next domain change
     return {"verified": True, "message": "Domain verified. SSL provisioning started.", "ssl_status": "provisioning"}
 
 

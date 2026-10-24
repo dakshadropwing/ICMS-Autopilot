@@ -12,10 +12,14 @@ import {
   XCircle, LayoutDashboard, Receipt, Globe, Lock,
   Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
   ChevronRight as ChevronRightIcon, Loader2, Terminal, BarChart2, UserCog,
-  Sun, Moon,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/ui';
 import { superadminApi } from '@/lib/api';
+import { ThemeSwitcher } from '@/components/glass/ThemeSwitcher';
+import { GlassTopBar } from '@/components/glass/GlassTopBar';
+import { PageTransition } from '@/components/glass/PageTransition';
+import { RailMarker, RailTip, type RailTipState } from '@/components/glass/RailMarker';
+import { useDataTheme, type ThemeName } from '@/components/glass/useTheme';
 
 type NavItem = { href: string; label: string; icon: React.ElementType; badge?: string };
 type NavGroup = { label: string; items: NavItem[] };
@@ -72,15 +76,29 @@ const NAV: NavGroup[] = [
   },
 ];
 
-function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
+function SidebarNavItem({ item, active, collapsed, glass = false, markerGroup = 'd', onTip }: {
+  item: NavItem; active: boolean; collapsed: boolean;
+  glass?: boolean; markerGroup?: string; onTip?: (t: RailTipState) => void;
+}) {
+  const showTip = (el: HTMLElement) => {
+    if (!glass || !collapsed || !onTip) return;
+    const r = el.getBoundingClientRect();
+    onTip({ label: item.label, top: r.top + r.height / 2, left: r.right + 16 });
+  };
   return (
     <Link
       href={item.href}
-      title={collapsed ? item.label : undefined}
+      title={collapsed && !glass ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      aria-current={active ? 'page' : undefined}
+      className={glass ? 'glass-nav-item' : undefined}
+      onFocus={e => showTip(e.currentTarget)}
+      onBlur={() => onTip?.(null)}
       style={{
         display: 'flex', alignItems: 'center', gap: collapsed ? 0 : 8,
-        padding: collapsed ? '8px' : '7px 10px',
-        borderRadius: 6, fontSize: 13, fontWeight: 500,
+        padding: collapsed ? (glass ? '12px 8px' : '8px') : (glass ? '10px 12px' : '7px 10px'),
+        borderRadius: glass ? 16 : 6, fontSize: 13, fontWeight: 500,
+        ...(glass && active ? { border: '1px solid rgba(255,255,255,0.16)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 20px rgba(2,4,20,0.35)' } : glass ? { border: '1px solid transparent' } : null),
         textDecoration: 'none', transition: 'background 120ms ease, color 120ms ease',
         justifyContent: collapsed ? 'center' : 'flex-start',
         color: active ? 'var(--nav-text-active)' : 'var(--nav-text)',
@@ -88,19 +106,22 @@ function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: bo
         position: 'relative',
       }}
       onMouseEnter={e => {
+        showTip(e.currentTarget);
         if (!active) {
           (e.currentTarget as HTMLElement).style.background = 'var(--nav-item-hover)';
           (e.currentTarget as HTMLElement).style.color = 'var(--nav-text-hover)';
         }
       }}
       onMouseLeave={e => {
+        onTip?.(null);
         if (!active) {
           (e.currentTarget as HTMLElement).style.background = 'transparent';
           (e.currentTarget as HTMLElement).style.color = 'var(--nav-text)';
         }
       }}
     >
-      {active && !collapsed && (
+      {glass && active && <RailMarker group={markerGroup} />}
+      {active && !collapsed && !glass && (
         <span
           style={{
             position: 'absolute', left: 0, top: '20%', bottom: '20%',
@@ -108,7 +129,7 @@ function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: bo
           }}
         />
       )}
-      <item.icon size={15} style={{ flexShrink: 0 }} />
+      <item.icon size={glass ? 19 : 15} style={{ flexShrink: 0 }} />
       {!collapsed && (
         <>
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -145,7 +166,7 @@ function Sidebar({
   onClose,
   mobile = false,
   theme = 'dark',
-  toggleTheme,
+  onTheme,
 }: {
   collapsed: boolean;
   onCollapse?: () => void;
@@ -154,16 +175,18 @@ function Sidebar({
   logout: () => void;
   onClose?: () => void;
   mobile?: boolean;
-  theme?: 'light' | 'dark';
-  toggleTheme?: () => void;
+  theme?: ThemeName;
+  onTheme?: (t: ThemeName) => void;
 }) {
+  const glass = theme === 'glass';
+  const [tip, setTip] = useState<RailTipState>(null);
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
   const initials = ((user?.full_name || user?.email || 'S').charAt(0)).toUpperCase();
-  const w = mobile ? 240 : collapsed ? 60 : 230;
+  const w = mobile ? 240 : collapsed ? (glass ? 76 : 60) : 230;
 
   return (
-    <aside style={{
+    <aside className="app-sidebar" style={{
       display: 'flex', flexDirection: 'column', height: '100%',
       width: w, background: 'var(--nav-bg)',
       borderRight: '1px solid var(--nav-border)',
@@ -177,11 +200,11 @@ function Sidebar({
         borderBottom: '1px solid var(--nav-border)',
       }}>
         <div style={{
-          width: 30, height: 30, borderRadius: 8,
+          width: glass ? 40 : 30, height: glass ? 40 : 30, borderRadius: glass ? 14 : 8,
           background: 'var(--accent-light)', border: '1px solid var(--accent-border)', display: 'flex',
           alignItems: 'center', justifyContent: 'center', flexShrink: 0,
         }}>
-          <Zap size={14} style={{ color: 'var(--accent)' }} />
+          <Zap size={glass ? 18 : 14} style={{ color: 'var(--accent)' }} />
         </div>
         {(!collapsed || mobile) && (
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -215,7 +238,7 @@ function Sidebar({
       )}
 
       {/* Nav */}
-      <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 8px 0' }}>
+      <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 8px 0' }} onScroll={() => setTip(null)}>
         {NAV.map(group => (
           <div key={group.label} style={{ marginBottom: 16 }}>
             {(!collapsed || mobile) && (
@@ -236,6 +259,9 @@ function Sidebar({
                   item={item}
                   active={isActive(item.href)}
                   collapsed={collapsed && !mobile}
+                  glass={glass}
+                  markerGroup={mobile ? 'm' : 'd'}
+                  onTip={setTip}
                 />
               ))}
             </div>
@@ -247,30 +273,19 @@ function Sidebar({
       <div style={{ borderTop: '1px solid var(--nav-border)', padding: 10 }}>
         {collapsed && !mobile ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
-            {toggleTheme && (
-              <button
-                onClick={toggleTheme}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                style={{
-                  width: 32, height: 32, borderRadius: 8,
-                  background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
-                  color: 'var(--text-1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
-              >
-                {theme === 'dark' ? <Sun size={13} style={{ color: '#FBBF24' }} /> : <Moon size={13} />}
-              </button>
-            )}
+            {onTheme && <ThemeSwitcher theme={theme} onSelect={onTheme} placement="side" size={glass ? 40 : 32} />}
             <button
               onClick={logout}
               title="Logout"
+              aria-label="Logout"
               style={{
-                width: 40, height: 40, borderRadius: 8,
+                width: 40, height: 40, borderRadius: glass ? 14 : 8,
                 background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
                 color: 'var(--text-1)', fontSize: 13, fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >
-              {initials}
+              {glass ? <LogOut size={17} /> : initials}
             </button>
           </div>
         ) : (
@@ -294,15 +309,7 @@ function Sidebar({
                 {user?.email}
               </div>
             </div>
-            {toggleTheme && (
-              <button
-                onClick={toggleTheme}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4, flexShrink: 0 }}
-              >
-                {theme === 'dark' ? <Sun size={13} style={{ color: '#FBBF24' }} /> : <Moon size={13} />}
-              </button>
-            )}
+            {onTheme && <ThemeSwitcher theme={theme} onSelect={onTheme} placement="side" boxed={false} />}
             <button
               onClick={logout}
               title="Logout"
@@ -313,6 +320,7 @@ function Sidebar({
           </div>
         )}
       </div>
+      <RailTip tip={tip} />
     </aside>
   );
 }
@@ -322,7 +330,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const { user, loading, isLoggedIn, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(() => {
+  const [collapsedPref, setCollapsed] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('sa_sidebar_collapsed') === 'true';
     }
@@ -331,26 +339,29 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const [mobileOpen, setMobileOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
 
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  // The theme lives in <html data-theme> (set before first paint by the root layout script,
+  // and here as a fallback); this just mirrors it so the shell can adapt.
+  const dataTheme = useDataTheme();
+  const theme: ThemeName = dataTheme === 'glass' ? 'glass' : dataTheme === 'light' ? 'light' : 'dark';
+  const glass = theme === 'glass';
+  // Glass defaults to the icon-only rail; users can still expand it (remembered separately).
+  const [glassExpanded, setGlassExpanded] = useState(false);
+  const collapsed = glass ? !glassExpanded : collapsedPref;
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('sa_theme') as 'light' | 'dark' | null;
-      if (saved) {
-        setTheme(saved);
+      const saved = localStorage.getItem('sa_theme');
+      if (saved === 'light' || saved === 'dark' || saved === 'glass') {
         document.documentElement.setAttribute('data-theme', saved);
       }
+      setGlassExpanded(localStorage.getItem('sa_glass_rail_expanded') === 'true');
     } catch {}
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme(prev => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        localStorage.setItem('sa_theme', next);
-      } catch {}
-      document.documentElement.setAttribute('data-theme', next);
-      return next;
-    });
+  const selectTheme = useCallback((next: ThemeName) => {
+    try {
+      localStorage.setItem('sa_theme', next);
+    } catch {}
+    document.documentElement.setAttribute('data-theme', next);
   }, []);
 
   useEffect(() => {
@@ -390,12 +401,20 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   }, []);
 
   const toggleCollapsed = useCallback(() => {
+    if (glass) {
+      setGlassExpanded(prev => {
+        const next = !prev;
+        try { localStorage.setItem('sa_glass_rail_expanded', String(next)); } catch {}
+        return next;
+      });
+      return;
+    }
     setCollapsed(prev => {
       const next = !prev;
       localStorage.setItem('sa_sidebar_collapsed', String(next));
       return next;
     });
-  }, []);
+  }, [glass]);
 
   const handleExitImpersonation = useCallback(async () => {
     const info = readImpersonation();
@@ -443,7 +462,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
   return (
     <ToastProvider>
-      <div style={{ height: '100vh', overflow: 'hidden', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+      <div className="portal-root" style={{ height: '100vh', overflow: 'hidden', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
         {/* Impersonation Banner */}
         {impersonatingTenant && (
           <div style={{
@@ -484,16 +503,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               {BRAND.name}
             </span>
           </div>
-          <button
-            onClick={toggleTheme}
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: 4, marginLeft: 'auto' }}
-          >
-            {theme === 'dark' ? <Sun size={17} style={{ color: '#FBBF24' }} /> : <Moon size={17} />}
-          </button>
+          <div style={{ marginLeft: 'auto' }}>
+            <ThemeSwitcher theme={theme} onSelect={selectTheme} placement="below" boxed={false} />
+          </div>
         </header>
 
-        <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minHeight: 0 }}>
+        <div className="portal-shell" style={{ display: 'flex', flex: 1, overflow: 'hidden', minHeight: 0 }}>
           {/* Desktop sidebar */}
           <div style={{ flexShrink: 0 }} className="desktop-sidebar">
             <Sidebar
@@ -503,7 +518,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               user={user}
               logout={logout}
               theme={theme}
-              toggleTheme={toggleTheme}
+              onTheme={selectTheme}
             />
           </div>
 
@@ -523,18 +538,21 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   onClose={() => setMobileOpen(false)}
                   mobile
                   theme={theme}
-                  toggleTheme={toggleTheme}
+                  onTheme={selectTheme}
                 />
               </div>
             </>
           )}
 
           {/* Main content */}
-          <main style={{ flex: 1, overflowY: 'auto', minWidth: 0, minHeight: 0 }}>
-            <div className="portal-content" style={{ maxWidth: 1400, margin: '0 auto' }}>
-              {children}
-            </div>
-          </main>
+          <div className="portal-col" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+            {glass && <GlassTopBar name={user.full_name} email={user.email} />}
+            <main className="portal-main" style={{ flex: 1, overflowY: 'auto', minWidth: 0, minHeight: 0 }}>
+              <div className="portal-content" style={{ maxWidth: 1400, margin: '0 auto' }}>
+                <PageTransition>{children}</PageTransition>
+              </div>
+            </main>
+          </div>
         </div>
 
         <style>{`

@@ -129,6 +129,14 @@ def delete_operator(operator_id: int, actor_user_id: Optional[int] = None) -> di
 
 # ─── KYC ─────────────────────────────────────────────────────────────────────
 
+def list_business_kyc() -> List[dict]:
+    return _request("GET", "/internal/business-kyc", "listing business verifications")
+
+
+def get_tenant_business_kyc(tenant_id: int) -> dict:
+    return _request("GET", f"/internal/tenants/{tenant_id}/business-kyc", "reading the business verification")
+
+
 def list_tenant_kyc(tenant_id: int) -> List[dict]:
     return _request("GET", f"/internal/tenants/{tenant_id}/kyc", "listing tenant KYC documents")
 
@@ -160,18 +168,17 @@ def impersonate(payload: Dict[str, Any]) -> dict:
 
 # ─── Sessions ─────────────────────────────────────────────────────────────────
 
-def list_sessions() -> List[dict]:
-    return _request("GET", "/internal/sessions", "listing sessions")
+def list_sessions(current_sid: Optional[str] = None) -> List[dict]:
+    return _request("GET", "/internal/sessions", "listing sessions", params={"current_sid": current_sid} if current_sid else None)
 
 
-def revoke_session(session_id: int, actor_user_id: Optional[int]) -> dict:
-    params = {}
-    if actor_user_id is not None:
-        params["actor_user_id"] = actor_user_id
-    return _request(
-        "DELETE", f"/internal/sessions/{session_id}",
-        "revoking session", params=params,
-    )
+def revoke_sessions(session_ids: List[str], actor_user_id: Optional[int]) -> dict:
+    return _request("POST", "/internal/sessions/revoke", "ending sessions",
+                    json={"session_ids": session_ids, "actor_user_id": actor_user_id})
+
+
+def revoke_session(session_id, actor_user_id: Optional[int]) -> dict:
+    return revoke_sessions([str(session_id)], actor_user_id)
 
 
 def revoke_session_by_jti(token_jti: str, actor_user_id: Optional[int]) -> dict:
@@ -289,6 +296,15 @@ def delete_tenant_domain_sync(tenant_id: int, domain: str) -> Optional[dict]:
         f"/internal/tenants/{tenant_id}/domains/{domain}",
         f"deleting domain mapping {domain}",
     )
+
+
+def delete_tenant_integration(tenant_id: int, provider_code: str) -> Optional[dict]:
+    return _request("DELETE", f"/internal/tenants/{tenant_id}/integrations/{provider_code}",
+                    f"removing integration override {provider_code}")
+
+
+def delete_tenant_feature(tenant_id: int, feature_key: str) -> Optional[dict]:
+    return _request("DELETE", f"/internal/tenants/{tenant_id}/features/{feature_key}", f"removing feature flag {feature_key}")
 
 
 def sync_tenant_integration(tenant_id: int, provider_code: str, payload: Dict[str, Any]) -> Optional[dict]:

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import Logo from '@/components/Logo';
-import OtpInput from '@/components/OtpInput';
+import OTPVerification from '@/components/OTPVerification';
 
 /**
  * Split layout: a dark credibility panel beside a light form panel.
@@ -193,28 +193,42 @@ function LoginContent() {
     [form, login, routeByRole]
   );
 
-  const handleVerifyEmailOtp = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!emailOtp || emailOtp.trim().length < 6) {
-        setError('Please enter the 6-digit code sent to your email.');
-        return;
-      }
-      setError('');
-      setSuccessMsg('');
-      setLoading(true);
+  // The sign-in completes inside the OTP card; the redirect waits until its success animation has played.
+  const holdRedirect = useRef(false);
+  const pendingRole = useRef<string | undefined>(undefined);
+
+  const verifyEmailCode = useCallback(
+    async (code: string) => {
+      holdRedirect.current = true;
       try {
-        const tokenRes = await completeEmailOtp(emailMfaToken, emailOtp.trim());
-        setSuccessMsg('Email verified. Taking you through now.');
-        routeByRole(tokenRes.role);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'That code is invalid or has expired.');
-      } finally {
-        setLoading(false);
+        const tokenRes = await completeEmailOtp(emailMfaToken, code.trim());
+        pendingRole.current = tokenRes.role;
+      } catch (err) {
+        holdRedirect.current = false;
+        throw err instanceof Error ? err : new Error('That code is invalid or has expired.');
       }
     },
-    [emailMfaToken, emailOtp, completeEmailOtp, routeByRole]
+    [emailMfaToken, completeEmailOtp]
   );
+
+  const verifyPhoneCode = useCallback(
+    async (code: string) => {
+      holdRedirect.current = true;
+      try {
+        const tokenRes = await loginWithPhoneOtp(phone.trim(), code.trim());
+        pendingRole.current = tokenRes.role;
+      } catch (err) {
+        holdRedirect.current = false;
+        throw err instanceof Error ? err : new Error('That code is invalid or has expired.');
+      }
+    },
+    [phone, loginWithPhoneOtp]
+  );
+
+  const finishOtpLogin = useCallback(() => {
+    holdRedirect.current = false;
+    routeByRole(pendingRole.current);
+  }, [routeByRole]);
 
   const handleResendEmailOtp = useCallback(async () => {
     if (!emailMfaToken) return;
@@ -259,31 +273,8 @@ function LoginContent() {
     [phone]
   );
 
-  const handleVerifyPhoneOtp = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!otp || otp.trim().length < 6) {
-        setError('Please enter the 6 digit code sent to your mobile.');
-        return;
-      }
-      setError('');
-      setSuccessMsg('');
-      setLoading(true);
-      try {
-        const tokenRes = await loginWithPhoneOtp(phone.trim(), otp.trim());
-        setSuccessMsg('Phone verified. Taking you through now.');
-        routeByRole(tokenRes.role);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'That code is invalid or has expired.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [phone, otp, loginWithPhoneOtp, routeByRole]
-  );
-
   useEffect(() => {
-    if (!user) return;
+    if (!user || holdRedirect.current) return;
     routeByRole(user.role);
   }, [user, routeByRole]);
 
@@ -660,7 +651,7 @@ function LoginContent() {
                 </div>
               )}
 
-              <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
+              <div className="space-y-4">
                 {process.env.NODE_ENV === 'development' && emailDevOtpHint && (
                   <div
                     role="button"
@@ -677,43 +668,18 @@ function LoginContent() {
                   </div>
                 )}
 
-                <div className="py-2">
-                  <label id="login-email-otp-label" className={`${labelClass} text-center mb-3`}>
-                    6-digit verification code
-                  </label>
-                  <OtpInput
-                    id="login-email-otp"
-                    value={emailOtp}
-                    onChange={setEmailOtp}
-                    hasError={!!error}
-                  />
-                </div>
-
-                <div className="text-xs">
-                  {emailResendCountdown > 0 ? (
-                    <span className="text-ink-muted">
-                      Resend code available in{' '}
-                      <span className="tabular-nums font-semibold text-ink">{emailResendCountdown}</span>s
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleResendEmailOtp}
-                      className="font-medium text-brand hover:underline"
-                    >
-                      Resend code
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading || emailOtp.length < 6}
-                  className={`${primaryButtonClass} mt-2`}
-                >
-                  {submitLabel('Verifying', 'Verify and sign in', CheckCircle2)}
-                </button>
-              </form>
+                <OTPVerification
+                  id="login-email-otp"
+                  length={6}
+                  title="Enter your code"
+                  subtitle={`We sent a 6-digit code to ${emailMfaTarget}. It signs you in as soon as it is entered.`}
+                  successSubtitle="Signing you in…"
+                  resendIn={emailResendCountdown}
+                  onResend={handleResendEmailOtp}
+                  onVerify={verifyEmailCode}
+                  onVerified={finishOtpLogin}
+                />
+              </div>
             </>
           )}
 
@@ -918,7 +884,7 @@ function LoginContent() {
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
+                <div className="space-y-4">
                   {process.env.NODE_ENV === 'development' && devOtpHint && (
                     <div
                       role="button"
@@ -935,61 +901,31 @@ function LoginContent() {
                     </div>
                   )}
 
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <label
-                        htmlFor="login-otp"
-                        className="block text-xs font-medium uppercase tracking-wider text-ink-soft"
-                      >
-                        6 digit code
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOtpSent(false);
-                          setOtp('');
-                          setDevOtpHint('');
-                        }}
-                        className="text-[11px] font-medium text-brand hover:underline"
-                      >
-                        Change number
-                      </button>
-                    </div>
-                    <div className="py-2">
-                      <OtpInput
-                        id="login-otp"
-                        value={otp}
-                        onChange={setOtp}
-                        hasError={!!error}
-                      />
-                    </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtp('');
+                        setDevOtpHint('');
+                      }}
+                      className="text-[11px] font-medium text-brand hover:underline"
+                    >
+                      Change number
+                    </button>
                   </div>
-
-                  <div className="text-xs">
-                    {resendCountdown > 0 ? (
-                      <span className="text-ink-muted">
-                        Resend available in{' '}
-                        <span className="tabular-nums">{resendCountdown}</span>s
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleSendPhoneOtp}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        Resend code
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={loading || otp.length < 6}
-                    className={primaryButtonClass}
-                  >
-                    {submitLabel('Verifying', 'Verify and sign in', CheckCircle2)}
-                  </button>
-                </form>
+                  <OTPVerification
+                    id="login-otp"
+                    length={6}
+                    title="Let’s verify your number"
+                    subtitle={`We’ve sent a 6-digit code to +91 ${phone}. It’ll auto-verify once entered.`}
+                    successSubtitle="Your phone number has been verified."
+                    resendIn={resendCountdown}
+                    onResend={() => handleSendPhoneOtp()}
+                    onVerify={verifyPhoneCode}
+                    onVerified={finishOtpLogin}
+                  />
+                </div>
               )}
             </div>
           )}

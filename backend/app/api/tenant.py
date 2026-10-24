@@ -223,8 +223,8 @@ def get_public_maintenance():
     }
 
 
-@public_router.get("/features", response_model=FeatureFlagsOut)
-@router.get("/public/features", response_model=FeatureFlagsOut)
+@public_router.get("/features")
+@router.get("/public/features")
 def get_public_features(
     request: Request,
     db: Session = Depends(get_db),
@@ -239,16 +239,12 @@ def get_public_features(
     if not tenant_id:
         tenant_id = getattr(settings, "DEFAULT_TENANT_ID", 1) or 1
 
+    from app.core.feature_flags import effective_flags
     feature_rows = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all() if tenant_id else []
-    flags: dict = {}
-    for row in feature_rows:
-        flags[row.feature_key] = row.is_enabled
-
-    out = FeatureFlagsOut()
-    for field in FeatureFlagsOut.model_fields:
-        if field in flags:
-            setattr(out, field, flags[field])
-    return out
+    stored = {row.feature_key: bool(row.is_enabled) for row in feature_rows}
+    # Every flag the platform knows about (modules and their sub-features), already resolved so a
+    # sub-feature is off whenever its module is off. Tenant apps just read the keys they need.
+    return effective_flags(stored)
 
 
 # ── Subscription & Quota Overview (Tenant Admin) ──────────────────────────────

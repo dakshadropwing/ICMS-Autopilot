@@ -38,6 +38,8 @@ class Tenant(Base):
 
     # Outbound webhook for lifecycle events (tenant.created, suspended, etc.)
     webhook_url = Column(String, nullable=True)
+    webhook_secret = Column(String, nullable=True)   # per-tenant HMAC signing secret (shown once on creation/rotation)
+    webhook_events = Column(Text, nullable=True)     # JSON list of subscribed events; NULL = all events
 
     # Provisioning state machine -- see create_tenant/retry_tenant_provisioning
     # in app/services/superadmin_service.py.
@@ -163,6 +165,8 @@ class PlatformFeature(Base):
     badge = Column(String, nullable=True)  # e.g. "Carrier" -- purely cosmetic
     default_enabled = Column(Boolean, default=False)  # value new tenants start with
     is_active = Column(Boolean, default=True, index=True)  # soft-retire without breaking tenant history
+    parent_key = Column(String, nullable=True, index=True)  # sub-feature of this module key (None = a module / add-on)
+    sort_order = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 

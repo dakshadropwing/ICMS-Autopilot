@@ -187,6 +187,8 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
                 db.add(TenantDomain(tenant_id=body.tenant_id, domain=d, is_verified=True, is_primary=False))
 
     db.commit()
+    from app.core import tenant_gate
+    tenant_gate.invalidate(body.tenant_id)  # a status change must apply to the very next request
     return {"ok": True}
 
 
@@ -229,6 +231,16 @@ def internal_sync_tenant_features(tenant_id: int, body: FeatureBatchSyncIn, db: 
                 tf.config = f.config
     db.commit()
     return {"success": True, "count": len(body.features)}
+
+
+@router.delete("/tenants/{tenant_id}/features/{feature_key}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_tenant_feature(tenant_id: int, feature_key: str, db: Session = Depends(get_db)):
+    from app.models.tenant import TenantFeature
+    deleted = db.query(TenantFeature).filter(
+        TenantFeature.tenant_id == tenant_id, TenantFeature.feature_key == feature_key,
+    ).delete(synchronize_session=False)
+    db.commit()
+    return {"success": True, "deleted": deleted}
 
 
 class BrandingSyncIn(BaseModel):
@@ -274,7 +286,7 @@ def internal_sync_tenant_domain(tenant_id: int, body: DomainSyncIn, db: Session 
             domain=body.domain,
             is_primary=body.is_primary,
             is_verified=body.is_verified,
-            ssl_status="active",
+            ssl_status="provisioning" if body.is_verified else "pending",
         )
         db.add(td)
     else:
@@ -474,7 +486,8 @@ def internal_list_tenant_users(tenant_id: int, db: Session = Depends(get_db)):
     )
     return [
         {"id": u.id, "email": u.email, "full_name": u.full_name, "phone": u.phone,
-         "role": u.role, "is_active": u.is_active, "created_at": u.created_at}
+         "role": u.role, "is_active": bool(u.is_active), "is_verified": bool(u.is_verified),
+         "created_at": u.created_at}
         for u in users
     ]
 
@@ -688,6 +701,36 @@ def internal_list_tenant_kyc(tenant_id: int, db: Session = Depends(get_db)):
     return result
 
 
+@router.get("/business-kyc", dependencies=[Depends(require_internal_secret)])
+def internal_business_kyc_overview(db: Session = Depends(get_db)):
+    """Every tenant's business-verification status, for the Super Admin review queue."""
+    from app.models.tenant import Tenant
+    from app.services import business_kyc as bk
+    rows = []
+    for t in db.query(Tenant).order_by(Tenant.company_name).all():
+        s = bk.summary(db, t.id)
+        rows.append({"tenant_id": t.id, "tenant_name": t.company_name, "slug": t.slug, "tenant_status": t.status, **s})
+    return rows
+
+
+@router.get("/tenants/{tenant_id}/business-kyc", dependencies=[Depends(require_internal_secret)])
+def internal_tenant_business_kyc(tenant_id: int, db: Session = Depends(get_db)):
+    """The checklist for one tenant with the current document per item and the earlier attempts."""
+    from app.services import business_kyc as bk
+    docs = bk.tenant_documents(db, tenant_id)
+    current = bk.latest_by_type(docs)
+    ids = {d.user_id for d in docs} | {d.reviewed_by_id for d in docs if d.reviewed_by_id}
+    emails = {u.id: u.email for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
+    items = []
+    for r in bk.REQUIREMENTS:
+        cur = current.get(r["doc_type"])
+        history = [bk.doc_view(d, emails.get(d.user_id), emails.get(d.reviewed_by_id))
+                   for d in docs if d.doc_type == r["doc_type"] and (cur is None or d.id != cur.id)]
+        items.append({**r, "document": bk.doc_view(cur, emails.get(cur.user_id), emails.get(cur.reviewed_by_id)) if cur else None,
+                      "history": history})
+    return {"tenant_id": tenant_id, **bk.summary(db, tenant_id), "items": items}
+
+
 @router.get("/kyc/{doc_id}/view", dependencies=[Depends(require_internal_secret)])
 def internal_view_kyc_document(doc_id: int, db: Session = Depends(get_db)):
     """Stream a KYC document binary to the super-admin backend for proxied review."""
@@ -787,11 +830,13 @@ def internal_tenants_stats(tenant_ids: str, db: Session = Depends(get_db)):
         .group_by(Shipment.tenant_id)
         .all()
     )
+    from app.services import business_kyc as _bk
     return {
         str(tid): {
             "users_count": users_by_tenant.get(tid, 0),
             "customers_count": customers_by_tenant.get(tid, 0),
             "shipments_count": shipments_by_tenant.get(tid, 0),
+            "kyc_status": _bk.summary(db, tid)["status"],
         }
         for tid in ids
     }
@@ -854,49 +899,71 @@ def internal_monthly_usage(month: str, tenant_ids: str, db: Session = Depends(ge
 
 
 @router.get("/sessions", dependencies=[Depends(require_internal_secret)])
-def internal_list_superadmin_sessions(db: Session = Depends(get_db)):
-    """Superadmin login-session tracking stays here: it's rows about this
-    monolith's own `users`, created at login time in app/api/auth.py."""
-    from app.models.superadmin import SuperAdminSession
-    sessions = (
-        db.query(SuperAdminSession)
-        .filter(SuperAdminSession.is_revoked == False)
-        .order_by(SuperAdminSession.last_activity_at.desc())
-        .limit(100)
-        .all()
-    )
-    return [
-        {"id": s.id, "user_id": s.user_id, "user_email": s.user_email,
-         "ip_address": s.ip_address, "user_agent": s.user_agent,
-         "created_at": s.created_at, "last_activity_at": s.last_activity_at}
-        for s in sessions
-    ]
+def internal_list_superadmin_sessions(current_sid: Optional[str] = None, db: Session = Depends(get_db)):
+    """Signed-in platform operators, one entry per device (repeat sign-ins from the same device
+    are merged; sessions idle past their timeout are not listed)."""
+    from app.models.user import User
+    from app.services import session_service
+    operators = db.query(User).filter(User.role == "superadmin", User.is_active.is_(True)).all()
+    out = []
+    for u in operators:
+        for d in session_service.list_sessions(db, u.id, current_sid):
+            out.append({**d, "user_id": u.id, "user_email": u.email, "user_name": u.full_name, "role": u.role})
+    out.sort(key=lambda d: d["last_seen_at"], reverse=True)
+    return out
 
 
-@router.delete("/sessions/{session_id}", dependencies=[Depends(require_internal_secret)])
-def internal_revoke_superadmin_session(session_id: int, actor_user_id: Optional[int] = None, db: Session = Depends(get_db)):
+@router.post("/sessions/revoke", dependencies=[Depends(require_internal_secret)])
+def internal_revoke_sessions(payload: dict, db: Session = Depends(get_db)):
+    """End the given sign-in sessions (all ids of a device) so their access tokens stop working."""
+    from app.models.user_session import UserSession
+    from app.services import session_service
+    ids = [str(i) for i in (payload.get("session_ids") or []) if i]
+    if not ids:
+        raise HTTPException(status_code=422, detail="session_ids is required")
+    rows = db.query(UserSession).filter(UserSession.id.in_(ids), UserSession.revoked_at.is_(None)).all()
+    if not rows:
+        raise HTTPException(status_code=404, detail="Session not found or already ended")
+    ended = 0
+    for uid in {r.user_id for r in rows}:
+        for r in [x for x in rows if x.user_id == uid]:
+            ended += session_service.end_sessions(db, uid, "revoked_by_platform_admin", only_sid=r.id)
+    _log_audit(db, action="superadmin_session_revoked", actor=_load_actor(db, payload.get("actor_user_id")),
+               entity_type="session", entity_id=",".join(ids)[:200])
+    db.commit()
+    return {"success": True, "ended": ended, "message": f"Ended {ended} session(s)"}
+
+
+def _revoke_legacy_superadmin_session(session_id: int, actor_user_id: Optional[int], db: Session):
+    """Rows written by older sign-ins into `superadmin_sessions` (integer ids); kept so they can still be ended."""
     from app.models.superadmin import SuperAdminSession
     from app.models.refresh_token import RefreshToken
     from app.services import token_revocation
     session = db.query(SuperAdminSession).filter(SuperAdminSession.id == session_id).first()
     if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+        return None
     now = datetime.datetime.utcnow()
     session.is_revoked = True
     session.revoked_at = now
     if session.token_jti:
         token_revocation.revoke(db, session.token_jti, token_revocation.max_token_expiry(),
                                 user_id=session.user_id, commit=False)
-    # Also revoke all active refresh tokens for this user so the revoked session
-    # cannot silently obtain new access tokens through token rotation.
     db.query(RefreshToken).filter(
-        RefreshToken.user_id == session.user_id,
-        RefreshToken.revoked_at.is_(None),
+        RefreshToken.user_id == session.user_id, RefreshToken.revoked_at.is_(None),
     ).update({"revoked_at": now}, synchronize_session=False)
     _log_audit(db, action="session_revoked", actor=_load_actor(db, actor_user_id),
                entity_type="superadmin_session", entity_id=session_id)
     db.commit()
     return {"success": True, "session_id": session_id, "message": "Session revoked"}
+
+
+@router.delete("/sessions/{session_id}", dependencies=[Depends(require_internal_secret)])
+def internal_revoke_superadmin_session(session_id: str, actor_user_id: Optional[int] = None, db: Session = Depends(get_db)):
+    if session_id.isdigit():
+        legacy = _revoke_legacy_superadmin_session(int(session_id), actor_user_id, db)
+        if legacy is not None:
+            return legacy
+    return internal_revoke_sessions({"session_ids": [session_id], "actor_user_id": actor_user_id}, db)
 
 
 @router.post("/sessions/{token_jti}/revoke", dependencies=[Depends(require_internal_secret)])
@@ -1001,7 +1068,8 @@ def internal_review_kyc(doc_id: int, body: KYCReviewIn, db: Session = Depends(ge
                old_val=json.dumps({"status": old_status}),
                new_val=json.dumps({"status": body.status, "reason": body.rejection_reason}))
     db.commit()
-    return {"success": True, "doc_id": doc_id, "status": doc.status}
+    return {"success": True, "doc_id": doc_id, "status": doc.status, "doc_type": doc.doc_type,
+            "tenant_id": user.tenant_id if user else None}
 
 
 # ── Tenant Security: Mass Session Revocation ──────────────────────────────────
@@ -1018,7 +1086,13 @@ def internal_revoke_tenant_sessions(tenant_id: int, actor_user_id: Optional[int]
 
     now = datetime.datetime.utcnow()
     revoked_count = 0
+    sessions_ended = 0
     if user_ids:
+        from app.services import session_service
+        # End the sign-in sessions first: an ended session rejects its access token on the very next
+        # request, instead of the user staying signed in until the token expires.
+        for uid in user_ids:
+            sessions_ended += session_service.end_sessions(db, uid, "revoked_by_platform_admin")
         revoked_count = db.query(RefreshToken).filter(
             RefreshToken.user_id.in_(user_ids),
             RefreshToken.revoked_at.is_(None),
@@ -1046,8 +1120,9 @@ def internal_revoke_tenant_sessions(tenant_id: int, actor_user_id: Optional[int]
         "users_affected": len(user_ids),
         "tokens_revoked": revoked_count,
         "revoked_refresh_tokens": revoked_count,
+        "sessions_ended": sessions_ended,
         "timestamp": datetime.datetime.utcnow().isoformat(),
-        "message": f"Successfully revoked {revoked_count} active session(s) across {len(user_ids)} tenant user(s).",
+        "message": f"Signed out {len(user_ids)} user(s): ended {sessions_ended} active session(s) and {revoked_count} refresh token(s).",
     }
 
 

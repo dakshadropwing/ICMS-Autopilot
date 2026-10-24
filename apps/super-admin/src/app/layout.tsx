@@ -16,9 +16,15 @@ export const metadata: Metadata = {
   description: "ICMS (International Courier Management System) Super Admin Console by ShippySoft Technologies Pvt Ltd",
 };
 
+const THEME_BOOT = `try{var t=localStorage.getItem('sa_theme');if(t==='light'||t==='dark'||t==='glass')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plusJakarta.variable}`}>
+    <html lang="en" className={`${inter.variable} ${plusJakarta.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Apply the stored theme (light | dark | glass) before first paint, on every page incl. /login */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body>
         {/* Note: TenantConfigProvider is intentionally absent here.
             The super-admin app operates in a platform-wide context

@@ -16,6 +16,7 @@ export {
   isDevelopmentEnvironment,
   request,
   onMaintenance,
+  onTenantLocked,
   fetchMaintenanceStatus,
   setTenantId,
   getTenantId,
@@ -27,7 +28,7 @@ export {
   getRefreshToken,
   setRefreshToken,
 } from './core';
-export type { MaintenanceNotice } from './core';
+export type { MaintenanceNotice, TenantLock } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
@@ -54,6 +55,8 @@ export {
 export { paymentsApi } from './payments';
 export { documentsApi } from './documents';
 export { kycApi } from './kyc';
+export { businessKycApi } from './business-kyc';
+export * from './business-kyc';
 export type { KYCValidationResult } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
@@ -281,6 +284,20 @@ export type {
 
   // Tenant Integration Overrides
   TenantIntegrationOverride,
+  IntegrationField,
+  IntegrationTestResult,
+  TenantFeatureNode,
+  TenantFeatureMatrix,
+  TenantWebhookConfig,
+  WebhookDeliveryRow,
+  TenantWebhookSendResult,
+  DomainDnsInfo,
+  DomainVerifyResult,
+  DomainSslResult,
+  TenantUsageHistory,
+  BusinessKycOverviewRow,
+  TenantBusinessKyc,
+  BusinessKycDocRow,
 
   // Live Support
   LiveConversation,

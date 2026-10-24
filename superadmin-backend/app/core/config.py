@@ -157,6 +157,11 @@ class Settings(BaseSettings):
 
     # --- Outbound webhooks (tenant lifecycle events) ---
     WEBHOOK_SIGNING_SECRET: str = ""
+    # Webhook targets must be public https:// endpoints; these switches exist for local development and tests only.
+    # Create the feature catalog and every tenant's flags at startup (switched off in tests, which seed their own data).
+    SEED_FEATURE_CATALOG_ON_STARTUP: bool = True
+    WEBHOOK_ALLOW_PRIVATE: bool = False
+    WEBHOOK_ALLOW_INSECURE: bool = False
 
     # --- Rate limiting ---
     API_RATE_LIMIT: str = "120/minute"
