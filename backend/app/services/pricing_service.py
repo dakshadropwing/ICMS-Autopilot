@@ -1037,9 +1037,12 @@ def select_courier_option(
 ) -> Tuple[Optional[CourierOption], bool]:
     """Resolve a quote selection without substituting a different vendor/service.
 
-    New booking flows pass the vendor code and its configured service. Legacy
-    clients may still submit only a service tier, which keeps least-cost tier
-    selection behavior.
+    Supports:
+    1. Direct service-tier booking (e.g. Economy Saver, Standard Air, Express Priority)
+       with automatic least-cost vendor routing.
+    2. Admin/staff concrete vendor + service selection (e.g. carrier_code="ATLANTIC",
+       service_name="Atlantic Express").
+    3. Safe handling of platform/portal brand codes and aliases.
     """
     if not options:
         return None, False
@@ -1048,22 +1051,42 @@ def select_courier_option(
     wanted_courier = (courier_name or "").strip().casefold()
     wanted_service = (service_name or "").strip().casefold()
 
-    # A vendor code is authoritative. If that vendor no longer offers the
-    # selected service, report no match instead of quoting another vendor.
+    # Identify platform brand placeholders or tier names passed in carrier_code
+    platform_placeholders = {"UNIEX", "UNIEX EXPRESS", "PLATFORM", "PORTAL", "SELF", "AUTO", "NONE", "NULL"}
+    known_tier_names = {t.upper() for t in SERVICE_TIERS.keys()} | {m["title"].upper() for m in SERVICE_TIERS.values()}
+
+    if wanted_code in platform_placeholders:
+        wanted_code = ""
+    elif wanted_code in known_tier_names:
+        if not service_tier:
+            service_tier = wanted_code if wanted_code in SERVICE_TIERS else next(k for k, m in SERVICE_TIERS.items() if m["title"].upper() == wanted_code)
+        wanted_code = ""
+
+    # Authoritative 3PL vendor matching (when an actual 3PL carrier code is specified)
     if wanted_code:
         vendor_options = [
             option for option in options
             if (option.carrier_code or option.courier_code or "").strip().upper() == wanted_code
         ]
-        if wanted_service:
-            exact = next((o for o in vendor_options if (o.service_name or "").strip().casefold() == wanted_service), None)
-            return (exact, True) if exact else (None, False)
         if vendor_options:
-            return min(vendor_options, key=lambda o: (o.requires_ceo_approval, o.total)), True
-        return None, False
+            if wanted_service:
+                exact = next((o for o in vendor_options if (o.service_name or "").strip().casefold() == wanted_service), None)
+                if exact:
+                    return exact, True
+                # If a specific service was requested for this vendor and not offered, do not substitute another service
+                return None, False
 
-    # A concrete vendor/service pair must win over its broad EXPRESS/STANDARD/
-    # ECONOMY tier. This also preserves the legacy tier-only request below.
+            if service_tier:
+                tier_match = next((o for o in vendor_options if (o.service_tier or "").strip().upper() == service_tier.strip().upper()), None)
+                if tier_match:
+                    return tier_match, True
+            return min(vendor_options, key=lambda o: (o.requires_ceo_approval, o.total)), True
+
+        # If wanted_code was explicitly requested but not found among candidate vendors, and no tier was provided, report no match
+        if not service_tier:
+            return None, False
+
+    # Exact concrete vendor + service match by name
     if wanted_courier and wanted_service:
         exact = next((o for o in options if
             (o.courier_name or "").strip().casefold() == wanted_courier and
@@ -1071,65 +1094,55 @@ def select_courier_option(
         if exact:
             return exact, True
 
-    candidate_names = [name for name in (wanted_courier, wanted_service) if name]
-    tier_alias = next((tier for tier, meta in SERVICE_TIERS.items()
-                       if any(name in {tier.casefold(), meta["title"].casefold()} for name in candidate_names)), None)
-
-    # A vendor-only request may also carry its tier as a secondary hint. Keep
-    # the vendor constraint in that case instead of selecting another partner
-    # that happens to offer the same tier.
-    if wanted_courier and not wanted_service and not tier_alias:
-        vendor_matches = [o for o in options if
-            wanted_courier == (o.courier_name or "").strip().casefold() or
-            wanted_courier == (o.carrier_code or "").strip().casefold()]
-        if service_tier:
-            vendor_matches = [o for o in vendor_matches if (o.service_tier or "").strip().upper() == service_tier.strip().upper()]
-        if vendor_matches:
-            return min(vendor_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
-        return None, False
-
-    # Service-only clients still get the configured service, optionally narrowed
-    # by tier, rather than a different service in that tier.
-    if wanted_service and not wanted_courier and not tier_alias:
-        service_matches = [o for o in options if (o.service_name or "").strip().casefold() == wanted_service]
-        if service_tier:
-            service_matches = [o for o in service_matches if (o.service_tier or "").strip().upper() == service_tier.strip().upper()]
-        if service_matches:
-            return min(service_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
-        return None, False
-
-    # Old clients submit the tier title in both name fields. Keep that path,
-    # but never let a failed concrete vendor/service pair fall through to it.
-    if wanted_courier and wanted_service and not tier_alias:
-        return None, False
-
-    if tier_alias:
-        service_tier = service_tier or tier_alias
-
+    # Resolve service tier from service_tier argument, or from tier title / aliases in names
+    resolved_tier = None
     if service_tier:
-        wanted_tier = service_tier.strip().upper()
-        tier_matches = [o for o in options if (o.service_tier or "").strip().upper() == wanted_tier]
+        st_clean = service_tier.strip().upper()
+        if st_clean in SERVICE_TIERS:
+            resolved_tier = st_clean
+        else:
+            resolved_tier = next((k for k, m in SERVICE_TIERS.items() if m["title"].upper() == st_clean), None)
+
+    if not resolved_tier:
+        candidate_names = [name for name in (wanted_courier, wanted_service) if name]
+        resolved_tier = next((tier for tier, meta in SERVICE_TIERS.items()
+                             if any(name in {tier.casefold(), meta["title"].casefold()} for name in candidate_names)), None)
+        if not resolved_tier and candidate_names:
+            for name in candidate_names:
+                if "economy" in name or "saver" in name:
+                    resolved_tier = "ECONOMY"
+                    break
+                elif "express" in name or "priority" in name:
+                    resolved_tier = "EXPRESS"
+                    break
+                elif "standard" in name or "air" in name:
+                    resolved_tier = "STANDARD"
+                    break
+
+    # If customer selected a service tier, pick least-cost vendor for that tier
+    if resolved_tier:
+        tier_matches = [o for o in options if (o.service_tier or "").strip().upper() == resolved_tier]
         if tier_matches:
             return min(tier_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
         return None, False
 
+    # Concrete vendor-only match
     if wanted_courier:
         vendor_matches = [o for o in options if
             wanted_courier in (o.courier_name or "").strip().casefold() or
             wanted_courier == (o.carrier_code or "").strip().casefold()]
-        if wanted_service:
-            vendor_matches = [o for o in vendor_matches if (o.service_name or "").strip().casefold() == wanted_service]
         if vendor_matches:
             return min(vendor_matches, key=lambda o: (o.requires_ceo_approval, o.total)), True
         return None, False
 
+    # Service-only match
     if wanted_service:
         exact = next((o for o in options if (o.service_name or "").strip().casefold() == wanted_service), None)
         if exact:
             return exact, True
         return None, False
 
-    # No selection supplied: keep the existing cheapest/recommended default.
+    # Default to cheapest / recommended
     rec_opt = next((o for o in options if o.is_recommended), None)
     if rec_opt:
         return rec_opt, True

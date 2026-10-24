@@ -277,7 +277,13 @@ def _resolve_pricing(
     recommended_carrier_code = chosen.carrier_code
     recommended_courier_name = chosen.courier_name
 
-    if req.carrier_code and allow_admin_carrier_override:
+    admin_carrier_override = (
+        allow_admin_carrier_override
+        and req.carrier_code
+        and req.carrier_code.strip().upper() not in {"UNIEX", "UNIEX EXPRESS", "PLATFORM", "PORTAL", "SELF", "AUTO", "NONE", "NULL"}
+        and req.carrier_code.strip().upper() not in {"ECONOMY", "STANDARD", "EXPRESS", "ECONOMY SAVER", "STANDARD AIR", "EXPRESS PRIORITY"}
+    )
+    if admin_carrier_override:
         # Staff explicitly assigned this vendor in the admin booking flow.
         carrier_code = req.carrier_code
         courier_name = chosen.courier_name

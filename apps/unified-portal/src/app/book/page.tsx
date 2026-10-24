@@ -575,6 +575,16 @@ function safeRandomUUID(): string {
   });
 }
 
+function isPlatformOrTier(code?: string): boolean {
+  if (!code) return true;
+  const up = code.trim().toUpperCase();
+  return [
+    'UNIEX', 'UNIEX EXPRESS', 'PLATFORM', 'PORTAL', 'SELF', 'AUTO', 'NONE', 'NULL',
+    'ECONOMY', 'STANDARD', 'EXPRESS',
+    'ECONOMY SAVER', 'STANDARD AIR', 'EXPRESS PRIORITY'
+  ].includes(up);
+}
+
 // ─── Main Book Content ─────────────────────────────────────────────────────────
 
 function BookContent() {
@@ -1101,7 +1111,8 @@ function BookContent() {
         if (match) {
           const cName = match.courier_name || match.service_tier_title || 'UniEx Express';
           const sName = match.service_name || match.service_tier_title || cName;
-          const vCode = (match.carrier_code || match.courier_code || (match as any).recommended_vendor_code || cName).toUpperCase();
+          const rawVCode = (match.carrier_code || (match as any).recommended_vendor_code || '').toUpperCase();
+          const vCode = isPlatformOrTier(rawVCode) ? '' : rawVCode;
           setSelectedTier(match.service_tier || '');
           setSelectedVendorCode(vCode);
           setSelectedCourier(cName);
@@ -2090,7 +2101,7 @@ function BookContent() {
         courier_name: selectedCourier || 'Standard Air',
         service_name: selectedService || selectedCourier || 'Standard Air',
         service_tier: selectedTier || undefined,
-        carrier_code: selectedVendorCode || undefined,
+        carrier_code: (selectedVendorCode && !isPlatformOrTier(selectedVendorCode)) ? selectedVendorCode : undefined,
         coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
         payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : paymentMethod === 'WALLET' ? 'wallet' : 'prepaid_online',
       };
@@ -3418,7 +3429,8 @@ function BookContent() {
                                   <div
                                     key={`${opt.service_tier || courierName}-${serviceName || idx}`}
                                     onClick={() => {
-                                      const vCode = (opt.carrier_code || opt.courier_code || (opt as any).recommended_vendor_code || courierName).toUpperCase();
+                                      const rawVCode = (opt.carrier_code || (opt as any).recommended_vendor_code || '').toUpperCase();
+                                      const vCode = isPlatformOrTier(rawVCode) ? '' : rawVCode;
                                       setSelectedTier(opt.service_tier || '');
                                       setSelectedVendorCode(vCode);
                                       setSelectedCourier(courierName);

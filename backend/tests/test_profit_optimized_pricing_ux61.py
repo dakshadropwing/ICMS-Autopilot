@@ -516,3 +516,76 @@ def test_api_audit_slabs_endpoint(client, make_user, db: Session):
     assert audit_data["audit_status"] in ("PASSED", "ACTION_REQUIRED")
     assert len(audit_data["slabs"]) > 0
 
+
+def test_select_courier_option_service_tier_scenarios():
+    """Verify select_courier_option correctly resolves service-tier bookings from customer portal."""
+    opts = [
+        CourierOption(
+            courier_name="Atlantic Courier",
+            carrier_code="ATLANTIC",
+            courier_code="ATLANTIC",
+            service_name="Atlantic Economy",
+            service_tier="ECONOMY",
+            actual_weight=2.5,
+            volumetric_weight=1.0,
+            chargeable_weight=2.5,
+            base_rate=2500.0,
+            total_before_gst=3000.0,
+            gst=18.0,
+            total=3460.58,
+            estimated_days="6-9 Business Days",
+        ),
+        CourierOption(
+            courier_name="Atlantic Courier",
+            carrier_code="ATLANTIC",
+            courier_code="ATLANTIC",
+            service_name="Atlantic Express",
+            service_tier="EXPRESS",
+            actual_weight=2.5,
+            volumetric_weight=1.0,
+            chargeable_weight=2.5,
+            base_rate=3500.0,
+            total_before_gst=4000.0,
+            gst=18.0,
+            total=4720.00,
+            estimated_days="2-4 Business Days",
+        ),
+    ]
+
+    # Customer booking Economy Saver with carrier_code=UNIEX
+    chosen, matched = select_courier_option(
+        opts,
+        courier_name="Economy Saver",
+        service_name="Economy Saver",
+        service_tier="ECONOMY",
+        carrier_code="UNIEX",
+    )
+    assert matched is True
+    assert chosen is not None
+    assert chosen.service_tier == "ECONOMY"
+    assert chosen.total == 3460.58
+
+    # Customer booking Economy Saver with carrier_code=None
+    chosen2, matched2 = select_courier_option(
+        opts,
+        courier_name="Economy Saver",
+        service_name="Economy Saver",
+        service_tier="ECONOMY",
+        carrier_code=None,
+    )
+    assert matched2 is True
+    assert chosen2.service_tier == "ECONOMY"
+
+    # Customer booking Express with fallback generic name
+    chosen3, matched3 = select_courier_option(
+        opts,
+        courier_name="UniEx Express",
+        service_name="UniEx Express",
+        service_tier="EXPRESS",
+        carrier_code="UNIEX",
+    )
+    assert matched3 is True
+    assert chosen3.service_tier == "EXPRESS"
+    assert chosen3.total == 4720.00
+
+
