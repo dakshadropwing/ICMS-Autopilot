@@ -88,3 +88,31 @@ def test_internal_schedule_endpoint_validates(client):
     assert bad.status_code == 422
     half = client.post("/internal/maintenance/schedule", headers=h, json={"start": now.isoformat()})
     assert half.status_code == 422
+
+
+def test_superadmin_can_sign_in_and_refresh_during_maintenance_but_others_cannot(client, make_user):
+    sa_email, user_email, pw = "sa-maint@uniex.in", "cust-maint@uniex.in", "Password123!"
+    make_user(role="superadmin", email=sa_email, password=pw)
+    make_user(email=user_email, password=pw)
+    set_maintenance_state(True, MSG, "test")
+
+    # Staff / customer sign-in is blocked with the configured message
+    blocked = client.post("/api/auth/login", json={"email": user_email, "password": pw})
+    assert blocked.status_code == 503 and blocked.json()["detail"] == MSG
+
+    # Super Admin can still sign in (the call reaches the normal login handler) ...
+    ok = client.post("/api/auth/login", json={"email": sa_email, "password": pw})
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body.get("access_token") or body.get("mfa_required")
+
+    # ... and keep their session alive
+    if body.get("refresh_token"):
+        r = client.post("/api/auth/refresh", json={"refresh_token": body["refresh_token"]})
+        assert r.status_code == 200, r.text
+
+    # An unknown email, a malformed body or a forged refresh token are not let through
+    assert client.post("/api/auth/login", json={"email": "ghost@uniex.in", "password": pw}).status_code == 503
+    assert client.post("/api/auth/login", content=b"not json", headers={"content-type": "application/json"}).status_code == 503
+    assert client.post("/api/auth/refresh", json={"refresh_token": "forged"}).status_code == 503
+    assert client.post("/api/auth/login-otp/complete", json={"mfa_token": "x", "otp": "123456"}).status_code == 503

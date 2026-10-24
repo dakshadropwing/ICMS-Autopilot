@@ -183,6 +183,72 @@ def set_maintenance_bypass(ips: List[str], updated_by: Optional[str] = None) -> 
     return _update_row(bypass_ips=json.dumps(ips), updated_by=updated_by)
 
 
+# Sign-in / session endpoints a Super Admin needs while the platform is in maintenance. They are
+# only let through when the request provably belongs to a superadmin account (see below);
+# everyone else still gets the maintenance 503.
+_SUPERADMIN_AUTH_PATHS = (
+    "/api/auth/login",
+    "/api/auth/login-otp/complete",
+    "/api/auth/login-otp/resend",
+    "/api/auth/mfa/complete-login",
+    "/api/auth/refresh",
+)
+
+
+def _role_for_user_id(user_id: int) -> Optional[str]:
+    from app.database import SessionLocal
+    from app.models.user import User
+    db = SessionLocal()
+    try:
+        row = db.query(User.role).filter(User.id == user_id).first()
+        return row[0] if row else None
+    finally:
+        db.close()
+
+
+def _is_superadmin_auth_request(path: str, body: dict) -> bool:
+    """True when this sign-in/refresh request is for a superadmin account."""
+    if not isinstance(body, dict):
+        return False
+    try:
+        if path == "/api/auth/login":
+            email = str(body.get("email") or "").strip().lower()
+            if not email:
+                return False
+            from app.database import SessionLocal
+            from app.models.user import User
+            from sqlalchemy import func
+            db = SessionLocal()
+            try:
+                row = db.query(User.role).filter(func.lower(User.email) == email).first()
+                return bool(row and row[0] == "superadmin")
+            finally:
+                db.close()
+        if path == "/api/auth/refresh":
+            token = body.get("refresh_token")
+            if not token:
+                return False
+            import hashlib
+            from app.database import SessionLocal
+            from app.models.refresh_token import RefreshToken
+            db = SessionLocal()
+            try:
+                rec = db.query(RefreshToken.user_id).filter(
+                    RefreshToken.token_hash == hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+                ).first()
+            finally:
+                db.close()
+            return bool(rec and _role_for_user_id(rec[0]) == "superadmin")
+        # second-factor steps carry the short-lived mfa_token issued by /login
+        mfa = body.get("mfa_token")
+        if mfa:
+            payload = jwt.decode(str(mfa), settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+            return payload.get("role") == "superadmin" or _role_for_user_id(int(payload.get("sub", 0))) == "superadmin"
+    except Exception:
+        return False
+    return False
+
+
 class MaintenanceMiddleware(BaseHTTPMiddleware):
     """Intercepts traffic when maintenance mode is active."""
 
@@ -238,6 +304,15 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
         # 3. Allow CORS Preflight OPTIONS requests
         if request.method.upper() == "OPTIONS":
             return await call_next(request)
+
+        # 3b. Let a Super Admin sign in / refresh their session so they can end maintenance
+        if request.method.upper() == "POST" and path in _SUPERADMIN_AUTH_PATHS:
+            try:
+                body = json.loads((await request.body()) or b"{}")
+            except ValueError:
+                body = {}
+            if _is_superadmin_auth_request(path, body):
+                return await call_next(request)
 
         # 4. Intercept with 503 Service Unavailable
         origin = request.headers.get("origin")
