@@ -12,8 +12,8 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Super Admin — UNIEX Platform",
-  description: "UNIEX Super Admin Console",
+  title: "ICMS Super Admin — ShippySoft Technologies",
+  description: "ICMS (International Courier Management System) Super Admin Console by ShippySoft Technologies Pvt Ltd",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

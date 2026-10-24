@@ -220,7 +220,7 @@ services:
         NEXT_PUBLIC_ADMIN_APP_URL: https://admins.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admins.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmins.santhoshv.xyz
-        NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
+        NEXT_PUBLIC_PLATFORM_NAME: ICMS
     image: uniex_superadmin:latest
     container_name: uniex_superadmin
     restart: unless-stopped
