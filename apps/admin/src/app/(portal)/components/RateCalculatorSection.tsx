@@ -338,7 +338,7 @@ export default function RateCalculatorSection() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 uppercase tracking-wider">
-                  Destination Postcode / ZIP
+                  Destination Postcode / ZIP <span className="text-[10px] text-gray-500 lowercase font-normal">(optional)</span>
                 </label>
                 <span className="text-[10px] text-gray-500 dark:text-slate-400 font-medium">
                   {canonicalCountry?.code ? `Scoped to ${canonicalCountry.code}` : 'Country-specific'}

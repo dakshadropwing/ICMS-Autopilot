@@ -1123,7 +1123,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   {/* Destination Postal Code */}
                   <div>
                     <label htmlFor="rate-dest-postal" className="block text-xs sm:text-sm font-bold text-ink uppercase tracking-wider mb-1.5">
-                      Destination Postal Code
+                      Destination Postal Code / Pincode <span className="text-[11px] text-ink-soft lowercase font-normal">(optional)</span>
                     </label>
                     <input
                       id="rate-dest-postal"
@@ -1132,10 +1132,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       maxLength={12}
                       value={destPostal}
                       onChange={(e) => setDestPostal(e.target.value)}
-                      placeholder="e.g. 20001"
+                      placeholder="e.g. 20001 (optional)"
                       className="w-full border-2 border-hairline rounded-xl px-4 py-3 bg-white text-ink text-sm font-medium focus:outline-none focus:border-brand"
                     />
-                    <p className="mt-1.5 text-xs text-ink-soft">Enter it to get a final, verified quote. Without it, the rate is a provisional estimate.</p>
+                    <p className="mt-1.5 text-xs text-ink-soft">Optional for instant quote. Enter it to verify remote area surcharge for a final verified rate.</p>
                   </div>
 
                   {/* Weight & Category Row */}
