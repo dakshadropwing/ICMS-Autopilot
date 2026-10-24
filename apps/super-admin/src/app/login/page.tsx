@@ -4,6 +4,8 @@ import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
+import Shippy from '@/components/Shippy';
+import { BRAND } from '@/lib/brand';
 import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound, ArrowLeft, Mail, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 
 type Step = 'credentials' | 'mfa';
@@ -82,6 +84,7 @@ function LoginContent() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [pwFocus, setPwFocus] = useState(false);
 
   useEffect(() => {
     const err = searchParams?.get('error');
@@ -225,47 +228,45 @@ function LoginContent() {
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--bg)' }}>
-      {/* Left panel — branding */}
+      {/* Left panel — ICMS branding with Shippy */}
       <div
-        className="hidden lg:flex lg:w-[400px] xl:w-[440px] flex-col justify-between p-12 shrink-0"
-        style={{ background: 'var(--surface-subtle)', borderRight: '1px solid var(--border)' }}
+        className="hidden lg:flex lg:w-[470px] xl:w-[520px] flex-col justify-between p-12 shrink-0 relative overflow-hidden"
+        style={{
+          background: 'radial-gradient(700px 520px at 50% 42%, rgba(30,94,255,.42), transparent 66%), radial-gradient(500px 300px at 100% 0%, rgba(57,224,242,.16), transparent 60%), #071127',
+          borderRight: '1px solid rgba(120,160,255,.18)',
+        }}
       >
-        <div>
-          <div className="flex items-center gap-3 mb-12">
-            <div
-              className="w-9 h-9 rounded-lg flex items-center justify-center"
-              style={{ background: 'var(--accent-light)', border: '1px solid var(--accent-border)' }}
-            >
-              <ShieldCheck size={18} style={{ color: 'var(--accent)' }} />
+        <div aria-hidden style={{ position: 'absolute', inset: 0, opacity: 0.5, pointerEvents: 'none', backgroundImage: 'linear-gradient(rgba(120,160,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.07) 1px, transparent 1px)', backgroundSize: '44px 44px', WebkitMaskImage: 'radial-gradient(ellipse at 50% 45%, #000 25%, transparent 75%)', maskImage: 'radial-gradient(ellipse at 50% 45%, #000 25%, transparent 75%)' }} />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#1E5EFF,#1544bd)', boxShadow: '0 8px 24px rgba(30,94,255,.45)' }}>
+              <ShieldCheck size={20} style={{ color: '#fff' }} />
             </div>
             <div>
-              <div className="text-base font-bold leading-none" style={{ color: 'var(--text-1)' }}>
-                {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'}
-              </div>
-              <div className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>Super Admin</div>
+              <div className="text-lg font-extrabold leading-none tracking-tight" style={{ color: '#fff' }}>{BRAND.name}</div>
+              <div className="text-xs mt-1" style={{ color: '#8fb1ff' }}>{BRAND.console}</div>
             </div>
           </div>
-
-          <h2 className="text-2xl font-semibold mb-3 leading-tight" style={{ color: 'var(--text-1)' }}>
-            Platform Administration
-          </h2>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-3)' }}>
-            Centralized control for tenants, billing, features, and platform health. Restricted to authorized super administrators.
-          </p>
         </div>
 
-        <div className="space-y-3">
-          {['Tenant management', 'Subscription billing', 'Feature flags', 'Audit logging'].map(f => (
-            <div key={f} className="flex items-center gap-2.5">
-              <div
-                className="w-5 h-5 rounded flex items-center justify-center shrink-0"
-                style={{ background: 'var(--border)', border: '1px solid var(--border-strong)' }}
-              >
-                <span className="text-xs" style={{ color: 'var(--text-2)' }}>✓</span>
-              </div>
-              <span className="text-sm" style={{ color: 'var(--text-3)' }}>{f}</span>
-            </div>
-          ))}
+        <div className="relative flex flex-col items-center" style={{ marginTop: -8 }}>
+          <Shippy
+            mood={error || fpError ? 'alert' : loading ? 'thinking' : form.email ? 'happy' : 'ready'}
+            wave={!form.email && !pwFocus}
+            eyesClosed={pwFocus && !showPw}
+            style={{ width: 'min(100%, 330px)', filter: 'drop-shadow(0 26px 34px rgba(2,8,28,.55))' }}
+          />
+        </div>
+
+        <div className="relative">
+          <h2 className="text-2xl font-bold mb-2 leading-tight" style={{ color: '#fff' }}>Platform Administration</h2>
+          <p className="text-sm leading-relaxed" style={{ color: '#a9bcdd' }}>
+            Centralized control for tenants, billing, features, and platform health. Restricted to authorized super administrators.
+          </p>
+          <div className="mt-5 text-xs" style={{ color: '#6f87b4' }}>
+            {BRAND.name} — {BRAND.product}<br />
+            <span style={{ color: '#8fb1ff', fontWeight: 600 }}>{BRAND.company}</span>
+          </div>
         </div>
       </div>
 
@@ -281,7 +282,7 @@ function LoginContent() {
               <ShieldCheck size={16} style={{ color: 'var(--text-2)' }} />
             </div>
             <span className="font-bold text-base" style={{ color: 'var(--text-1)' }}>
-              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'} Super Admin
+              {BRAND.name} {BRAND.console}
             </span>
           </div>
 
@@ -515,6 +516,8 @@ function LoginContent() {
                       placeholder="••••••••"
                       value={form.password}
                       onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                      onFocus={() => setPwFocus(true)}
+                      onBlur={() => setPwFocus(false)}
                       required
                       autoComplete="current-password"
                     />

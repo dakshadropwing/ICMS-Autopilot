@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Shippy, { type ShippyMood } from './Shippy';
 import { fetchMaintenanceStatus, onMaintenance, type MaintenanceNotice } from '@uniex/api-client';
 
 const POLL_IDLE_MS = 60_000;
@@ -24,44 +25,58 @@ function human(mins: number) {
 }
 
 const CSS = `
-@keyframes mt-float-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(60px,40px) scale(1.12); } }
-@keyframes mt-float-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-70px,-30px) scale(1.08); } }
-@keyframes mt-spin { to { transform: rotate(360deg); } }
-@keyframes mt-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 @keyframes mt-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes mt-slide { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes mt-ellipsis { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75%,100% { content: '...'; } }
-@keyframes mt-ping { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(2.6); opacity: 0; } }
-.mt-root { position: fixed; inset: 0; z-index: 100000; overflow: hidden auto; color: #0f1f17; font-family: inherit;
-  background: linear-gradient(180deg, #f7fbf8 0%, #eef6f1 100%); }
-.mt-blob { position: absolute; border-radius: 50%; filter: blur(70px); pointer-events: none; }
-.mt-blob.a { width: 520px; height: 520px; left: -140px; top: -160px; background: rgba(52,211,153,.32); animation: mt-float-a 18s ease-in-out infinite; }
-.mt-blob.b { width: 460px; height: 460px; right: -120px; bottom: -150px; background: rgba(110,231,183,.38); animation: mt-float-b 22s ease-in-out infinite; }
-.mt-wrap { position: relative; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 32px 20px; box-sizing: border-box; }
-.mt-card { width: 100%; max-width: 560px; text-align: center; animation: mt-rise .6s cubic-bezier(.2,.8,.2,1) both; }
-.mt-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #15803d; }
-.mt-eyebrow i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
-.mt-eyebrow i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #16a34a; animation: mt-ping 1.8s ease-out infinite; }
-.mt-orbit { position: relative; width: 224px; height: 224px; margin: 26px auto 30px; }
-.mt-orbit svg { position: absolute; inset: 0; }
-.mt-spinring { animation: mt-spin 40s linear infinite; transform-origin: 112px 112px; }
-.mt-orb { position: absolute; inset: 34px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff;
-  background: radial-gradient(circle at 30% 25%, #6ee7b7 0%, #10b981 45%, #047857 100%);
-  box-shadow: 0 18px 50px rgba(5,150,105,.35), inset 0 -8px 24px rgba(4,120,87,.45), inset 0 6px 16px rgba(255,255,255,.35); animation: mt-breathe 4.5s ease-in-out infinite; }
-.mt-orb b { font-size: 46px; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.mt-orb span { margin-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .9; }
-.mt-orb em { font-style: normal; font-size: 15px; font-weight: 700; letter-spacing: .02em; }
-.mt-orb em::after { content: ''; display: inline-block; width: 1.1em; text-align: left; animation: mt-ellipsis 1.6s steps(1) infinite; }
-.mt-h1 { margin: 0; font-size: clamp(34px, 6.4vw, 54px); line-height: 1.04; font-weight: 800; letter-spacing: -.035em; color: #0b1a12; text-wrap: balance; }
-.mt-msg { margin: 16px auto 0; max-width: 460px; font-size: clamp(16px, 2.4vw, 18px); line-height: 1.6; color: #3f5548; overflow-wrap: anywhere; }
-.mt-eta { display: inline-flex; align-items: center; gap: 10px; margin-top: 24px; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #14532d;
-  background: rgba(255,255,255,.75); border: 1px solid rgba(22,163,74,.2); box-shadow: 0 4px 16px rgba(22,101,52,.08); backdrop-filter: blur(8px); }
-.mt-note { margin-top: 12px; font-size: 13.5px; color: #5b7165; }
-.mt-foot { margin-top: 34px; font-size: 13px; line-height: 1.6; color: #6a7f73; }
-.mt-link { margin-left: 4px; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: #15803d; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@keyframes mt-ping { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes mt-spin { to { transform: rotate(360deg); } }
+@keyframes mt-bubble { 0% { opacity: 0; transform: translateY(6px) scale(.97); } 12%,88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-4px); } }
+@keyframes mt-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+@keyframes mt-drift { 0%,100% { transform: translate(0,0); } 50% { transform: translate(24px,-16px); } }
+.mt-root { position: fixed; inset: 0; z-index: 100000; overflow: hidden auto; color: #DCE6F4; font-family: inherit;
+  background: radial-gradient(1100px 620px at 22% 38%, rgba(30,94,255,.34), transparent 62%), radial-gradient(700px 420px at 92% 8%, rgba(57,224,242,.14), transparent 60%), #071127; }
+.mt-grid { position: absolute; inset: 0; pointer-events: none; opacity: .55;
+  background-image: linear-gradient(rgba(120,160,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.07) 1px, transparent 1px); background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse at 40% 45%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse at 40% 45%, #000 20%, transparent 75%); }
+.mt-wrap { position: relative; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 36px 28px; box-sizing: border-box; }
+.mt-grid2 { width: 100%; max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 5vw, 72px); align-items: center; animation: mt-rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.mt-stage { position: relative; display: flex; justify-content: center; }
+.mt-stage .bot { width: min(100%, 400px); filter: drop-shadow(0 30px 40px rgba(2,8,28,.55)); }
+.mt-bubble { position: absolute; top: 11%; left: 63%; max-width: 190px; padding: 10px 14px; border-radius: 16px 16px 16px 4px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: #0A1630;
+  background: #F5F7FB; box-shadow: 0 10px 28px rgba(2,8,28,.4); animation: mt-bubble 4.4s ease-in-out infinite; }
+.mt-spark { position: absolute; border-radius: 50%; background: #39E0F2; opacity: .7; filter: blur(.5px); animation: mt-drift 7s ease-in-out infinite; }
+.mt-eyebrow { display: inline-flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #39E0F2; }
+.mt-eyebrow i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: #39E0F2; }
+.mt-eyebrow i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #39E0F2; animation: mt-ping 1.8s ease-out infinite; }
+.mt-h1 { margin: 14px 0 0; font-size: clamp(34px, 5.4vw, 56px); line-height: 1.04; font-weight: 800; letter-spacing: -.035em; color: #fff; text-wrap: balance; }
+.mt-msg { margin: 16px 0 0; max-width: 480px; font-size: clamp(16px, 2vw, 18px); line-height: 1.6; color: #b9c8e2; overflow-wrap: anywhere; }
+.mt-eta { margin-top: 26px; padding: 18px 20px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(160,190,255,.16); backdrop-filter: blur(8px); max-width: 480px; }
+.mt-eta-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.mt-big { font-size: 38px; font-weight: 800; letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; line-height: 1; }
+.mt-big small { margin-left: 6px; font-size: 14px; font-weight: 700; letter-spacing: 0; color: #8fb1ff; }
+.mt-when { font-size: 13.5px; color: #9db2d6; }
+.mt-bar { position: relative; height: 7px; border-radius: 7px; margin-top: 14px; background: rgba(255,255,255,.1); overflow: hidden; }
+.mt-bar i { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #1E5EFF, #39E0F2); transition: width .8s ease; }
+.mt-bar.ind i { position: absolute; width: 36%; animation: mt-sweep 1.8s ease-in-out infinite; }
+.mt-steps { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.mt-step { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #7f95bd; background: rgba(255,255,255,.04); border: 1px solid rgba(160,190,255,.1); }
+.mt-step.done { color: #8ff0c8; border-color: rgba(143,240,200,.25); }
+.mt-step.now { color: #fff; background: rgba(30,94,255,.28); border-color: rgba(120,160,255,.45); }
+.mt-step svg { flex: none; }
+.mt-step .sp { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #39E0F2; animation: mt-spin .9s linear infinite; }
+.mt-note { margin-top: 12px; font-size: 13.5px; color: #8ea4cb; }
+.mt-foot { margin-top: 26px; font-size: 13px; line-height: 1.6; color: #7f95bd; max-width: 480px; }
+.mt-link { margin-left: 4px; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: #39E0F2; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .mt-link:disabled { opacity: .6; cursor: default; }
-.mt-link:focus-visible { outline: 3px solid #86efac; outline-offset: 3px; border-radius: 4px; }
-
+.mt-link:focus-visible { outline: 3px solid #39E0F2; outline-offset: 3px; border-radius: 4px; }
+.mt-brand { margin-top: 18px; font-size: 11.5px; letter-spacing: .06em; color: #5f77a3; }
+.mt-brand b { color: #8fb1ff; font-weight: 700; }
+@media (max-width: 860px) {
+  .mt-grid2 { grid-template-columns: 1fr; gap: 6px; text-align: center; }
+  .mt-stage .bot { width: min(62vw, 270px); }
+  .mt-bubble { top: 6%; left: calc(50% + 40px); max-width: 130px; font-size: 12px; padding: 8px 11px; }
+  .mt-msg, .mt-eta, .mt-foot { margin-left: auto; margin-right: auto; }
+  .mt-eta-row, .mt-steps { justify-content: center; }
+}
 .mt-toast { box-sizing: border-box; position: fixed; right: 20px; bottom: 20px; z-index: 99999; width: min(392px, calc(100vw - 32px)); overflow: hidden; border-radius: 18px;
   background: rgba(255,255,255,.96); color: #14231b; border: 1px solid rgba(15,31,23,.08); backdrop-filter: blur(14px);
   box-shadow: 0 24px 60px -12px rgba(15,31,23,.28), 0 2px 8px rgba(15,31,23,.06); animation: mt-slide .45s cubic-bezier(.2,.8,.2,1) both; font-size: 13.5px; line-height: 1.5; }
@@ -83,8 +98,8 @@ const CSS = `
 .mt-acts { display: flex; justify-content: flex-end; padding: 0 16px 14px 72px; }
 .mt-got { padding: 7px 14px; border: none; border-radius: 10px; font-size: 13px; font-weight: 700; color: #fff; background: #15803d; cursor: pointer; }
 .mt-got:hover { background: #166534; }
-@media (max-width: 520px) { .mt-toast { right: 16px; left: 16px; bottom: 16px; width: auto; } .mt-orbit { width: 200px; height: 200px; } .mt-orbit svg { width: 200px; height: 200px; } .mt-orb b { font-size: 40px; } }
-@media (prefers-reduced-motion: reduce) { .mt-root *, .mt-toast, .mt-card { animation: none !important; } }
+@media (max-width: 520px) { .mt-toast { right: 16px; left: 16px; bottom: 16px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .mt-root *, .mt-toast, .mt-grid2 { animation: none !important; } }
 `;
 
 const Calendar = () => (
@@ -103,6 +118,7 @@ export default function MaintenanceGate() {
   const [checking, setChecking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const [beat, setBeat] = useState(0);
   const activeRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -118,7 +134,8 @@ export default function MaintenanceGate() {
     const loop = () => { timer = setTimeout(async () => { await refresh(); loop(); }, activeRef.current ? POLL_ACTIVE_MS : POLL_IDLE_MS); };
     loop();
     const tick = setInterval(() => setNow(Date.now()), 15_000);
-    return () => { off(); clearTimeout(timer); clearInterval(tick); };
+    const talk = setInterval(() => setBeat(b => b + 1), 4400);
+    return () => { off(); clearTimeout(timer); clearInterval(tick); clearInterval(talk); };
   }, [refresh]);
 
   const active = !!notice?.active;
@@ -139,59 +156,68 @@ export default function MaintenanceGate() {
     const overdue = hasEnd && endMs <= now;
     const minsLeft = hasEnd ? Math.max(0, Math.ceil((endMs - now) / 60_000)) : null;
     const pct = hasEnd && !Number.isNaN(startMs) && endMs > startMs ? Math.min(0.97, Math.max(0.03, (now - startMs) / (endMs - startMs))) : null;
-    const R = 100, C = 2 * Math.PI * R;
-    const showRing = pct !== null && !overdue;
+    const known = pct !== null && !overdue;
+    const stage = known ? (pct < 0.25 ? 0 : pct < 0.8 ? 1 : 2) : -1;
+    const steps = ['Getting ready', 'Applying upgrades', 'Final checks'];
+    const lines = ['Tightening a few bolts…', 'Polishing everything up ✨', 'Your parcels are safe with me', overdue ? 'Almost there — thanks for waiting!' : 'Back before you know it!'];
+    const moods: ShippyMood[] = ['focused', 'thinking', 'happy', 'focused'];
+    const mood = moods[beat % moods.length];
 
     return (
       <div className="mt-root" role="alertdialog" aria-modal="true" aria-labelledby="mt-title" aria-describedby="mt-msg">
         <style>{CSS}</style>
-        <div className="mt-blob a" aria-hidden /><div className="mt-blob b" aria-hidden />
+        <div className="mt-grid" aria-hidden />
         <div className="mt-wrap">
-          <div className="mt-card">
-            <span className="mt-eyebrow"><i />Scheduled maintenance</span>
-
-            <div className="mt-orbit" aria-hidden>
-              <svg width="224" height="224" viewBox="0 0 224 224">
-                <defs>
-                  <linearGradient id="mt-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#34d399" /><stop offset="100%" stopColor="#047857" /></linearGradient>
-                </defs>
-                <g className="mt-spinring">
-                  <circle cx="112" cy="112" r="109" fill="none" stroke="rgba(22,163,74,.28)" strokeWidth="1.5" strokeDasharray="1 9" strokeLinecap="round" />
-                </g>
-                <circle cx="112" cy="112" r={R} fill="none" stroke="rgba(22,101,52,.12)" strokeWidth="6" />
-                {showRing ? (
-                  <circle cx="112" cy="112" r={R} fill="none" stroke="url(#mt-g)" strokeWidth="6" strokeLinecap="round"
-                    strokeDasharray={`${C * (pct as number)} ${C}`} transform="rotate(-90 112 112)" style={{ transition: 'stroke-dasharray .8s ease' }} />
-                ) : (
-                  <g className="mt-spinring" style={{ animationDuration: '2.4s' }}>
-                    <circle cx="112" cy="112" r={R} fill="none" stroke="url(#mt-g)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${C * 0.22} ${C}`} transform="rotate(-90 112 112)" />
-                  </g>
-                )}
-              </svg>
-              <div className="mt-orb">
-                {showRing && minsLeft !== null && minsLeft < 100
-                  ? (<><b>{minsLeft}</b><span>{minsLeft === 1 ? 'min left' : 'mins left'}</span></>)
-                  : overdue ? (<em>Almost there</em>) : (<em>Updating</em>)}
-              </div>
+          <div className="mt-grid2">
+            <div className="mt-stage" aria-hidden>
+              <span className="mt-spark" style={{ width: 6, height: 6, left: '12%', top: '30%' }} />
+              <span className="mt-spark" style={{ width: 4, height: 4, left: '82%', top: '58%', animationDelay: '-3s' }} />
+              <span className="mt-spark" style={{ width: 5, height: 5, left: '20%', top: '78%', animationDelay: '-5s' }} />
+              <div className="mt-bubble" key={beat}>{lines[beat % lines.length]}</div>
+              <Shippy className="bot" mood={mood} prop="tablet" progress={known ? (pct as number) : null} follow />
             </div>
 
-            <h1 className="mt-h1" id="mt-title">We&apos;ll be back shortly</h1>
-            <p className="mt-msg" id="mt-msg">{notice.message}</p>
+            <div>
+              <span className="mt-eyebrow"><i />Scheduled maintenance</span>
+              <h1 className="mt-h1" id="mt-title">We&apos;re tuning things up</h1>
+              <p className="mt-msg" id="mt-msg">{notice.message}</p>
 
-            {hasEnd && (
               <div className="mt-eta">
-                {overdue ? 'Taking a little longer than planned' : <>Back around <b>{time(endMs)}</b> · in {human(minsLeft ?? 0)}</>}
+                <div className="mt-eta-row">
+                  {hasEnd ? (
+                    overdue
+                      ? <span className="mt-big" style={{ fontSize: 24 }}>Almost there</span>
+                      : <span className="mt-big">{human(minsLeft ?? 0).replace(' min', '')}<small>{(minsLeft ?? 0) < 60 ? (minsLeft === 1 ? 'min left' : 'mins left') : 'left'}</small></span>
+                  ) : (
+                    <span className="mt-big" style={{ fontSize: 24 }}>Working on it</span>
+                  )}
+                  <span className="mt-when">{hasEnd && !overdue ? `Back around ${time(endMs)}` : overdue ? 'Taking a little longer than planned' : 'We\u2019ll reopen as soon as we\u2019re done'}</span>
+                </div>
+                <div className={`mt-bar${known ? '' : ' ind'}`} role="progressbar" aria-label="Upgrade progress" {...(known ? { 'aria-valuenow': Math.round((pct as number) * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 } : {})}>
+                  <i style={known ? { width: `${(pct as number) * 100}%` } : undefined} />
+                </div>
+                {known && (
+                  <div className="mt-steps">
+                    {steps.map((label, i) => (
+                      <span key={label} className={`mt-step${i < stage ? ' done' : i === stage ? ' now' : ''}`}>
+                        {i < stage ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : i === stage ? <i className="sp" /> : null}
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-            {notice.note ? <div className="mt-note">{notice.note}</div> : null}
+              {notice.note ? <div className="mt-note">{notice.note}</div> : null}
 
-            <p className="mt-foot">
-              Your data and shipments are safe. This page reopens automatically.
-              <button type="button" className="mt-link" disabled={checking}
-                onClick={async () => { setChecking(true); await refresh(); setChecking(false); }}>
-                {checking ? 'Checking…' : 'Check now'}
-              </button>
-            </p>
+              <p className="mt-foot">
+                Your data and shipments are safe. This page reopens automatically.
+                <button type="button" className="mt-link" disabled={checking}
+                  onClick={async () => { setChecking(true); await refresh(); setChecking(false); }}>
+                  {checking ? 'Checking…' : 'Check now'}
+                </button>
+              </p>
+              <div className="mt-brand">Powered by <b>ICMS</b> · ShippySoft Technologies Pvt Ltd</div>
+            </div>
           </div>
         </div>
       </div>

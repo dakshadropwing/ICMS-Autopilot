@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import { readImpersonation, isImpersonationStale, clearImpersonation } from '@/lib/impersonation';
 
 import { useEffect, useState, useCallback } from 'react';
@@ -185,10 +186,10 @@ function Sidebar({
         {(!collapsed || mobile) && (
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', lineHeight: 1.2 }}>
-              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'}
+              {BRAND.name}
             </div>
             <div style={{ fontSize: 12, color: 'var(--nav-text)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>
-              Super Admin
+              {BRAND.console}
             </div>
           </div>
         )}
@@ -480,7 +481,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Zap size={16} style={{ color: 'var(--text-1)' }} />
             <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>
-              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNIEX'}
+              {BRAND.name}
             </span>
           </div>
           <button
