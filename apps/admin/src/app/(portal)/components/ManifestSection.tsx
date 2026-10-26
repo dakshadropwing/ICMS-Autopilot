@@ -1507,7 +1507,7 @@ export default function ManifestSection() {
         <div id="uniex-sheet-frame" className="w-full min-w-0 flex justify-center print:overflow-visible">
         <div
           id="uniex-dispatch-manifest-sheet"
-          className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black dark:text-slate-100 p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             maxWidth: 1050,
             margin: '0 auto',
@@ -1685,6 +1685,29 @@ export default function ManifestSection() {
           overflow-wrap: anywhere !important;
           word-break: break-word !important;
         }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet {
+          color: #f8fafc !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table {
+          color: #f8fafc !important;
+          border-color: #64748b !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
+          border-color: #64748b !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table thead tr {
+          color: #f8fafc !important;
+          background-color: #26332c !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table tfoot tr {
+          color: #f8fafc !important;
+          background-color: #1b2a20 !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table .text-blue-900,
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table .text-blue-950 {
+          color: #93c5fd !important;
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -1711,6 +1734,8 @@ export default function ManifestSection() {
             width: 100% !important;
           }
           #uniex-dispatch-manifest-sheet {
+            color: #000 !important;
+            background: #fff !important;
             box-shadow: none !important;
             border: 1px solid #000 !important;
             width: 100% !important;
@@ -1723,6 +1748,19 @@ export default function ManifestSection() {
           table {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+          }
+          #uniex-dispatch-manifest-sheet,
+          #uniex-dispatch-manifest-sheet * {
+            color: #000 !important;
+            background-color: #fff !important;
+          }
+          #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
+          #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
+            border-color: #000 !important;
+          }
+          #uniex-dispatch-manifest-sheet .bg-black {
+            color: #fff !important;
+            background-color: #000 !important;
           }
         }
       `}</style>
