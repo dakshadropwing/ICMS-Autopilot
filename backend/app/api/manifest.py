@@ -41,56 +41,6 @@ def _scope_to_actor(q, current_user: User):
     return q
 
 
-def _resolve_hub_id(db: Session, tenant_id: int, current_user: User, requested_hub_id: Optional[int], shipments: List[Shipment]) -> int:
-    """Resolve and validate the single hub that owns a manifest."""
-    if current_user.role == "hub_manager":
-        if not current_user.hub_id:
-            raise HTTPException(status_code=403, detail="Your account is not assigned to a hub")
-        if requested_hub_id is not None and requested_hub_id != current_user.hub_id:
-            raise HTTPException(status_code=403, detail="You can only manage manifests for your assigned hub")
-        hub_id = current_user.hub_id
-    else:
-        shipment_hubs = {shipment.hub_id for shipment in shipments}
-        shipment_hubs.discard(None)
-        if requested_hub_id is not None:
-            hub_id = requested_hub_id
-        elif len(shipment_hubs) == 1 and all(shipment.hub_id is not None for shipment in shipments):
-            hub_id = next(iter(shipment_hubs))
-        else:
-            raise HTTPException(status_code=400, detail="Select one hub and include only shipments assigned to that hub")
-    hub = db.query(Hub).filter(Hub.id == hub_id, Hub.tenant_id == tenant_id).first()
-    if not hub:
-        raise HTTPException(status_code=404, detail="Hub not found")
-    if any(shipment.hub_id != hub_id for shipment in shipments):
-        raise HTTPException(status_code=400, detail="All manifest shipments must belong to the selected hub")
-    return hub_id
-
-
-def _scope_manifest_query(q, current_user: User):
-    if current_user.role == "hub_manager":
-        if not current_user.hub_id:
-            raise HTTPException(status_code=403, detail="Your account is not assigned to a hub")
-        return q.filter(Manifest.hub_id == current_user.hub_id)
-    if current_user.role in ("pickup_executive", "driver"):
-        return q.join(ManifestItem).join(Shipment).filter(
-            Shipment.assigned_rider_id == current_user.id,
-            ~Manifest.items.any(ManifestItem.shipment.has(or_(
-                Shipment.assigned_rider_id.is_(None),
-                Shipment.assigned_rider_id != current_user.id,
-            ))),
-        ).distinct()
-    return q
-
-
-def _get_accessible_manifest(db: Session, manifest_id: int, tenant_id: int, current_user: User) -> Manifest:
-    manifest = _scope_manifest_query(db.query(Manifest), current_user).filter(
-        Manifest.id == manifest_id, Manifest.tenant_id == tenant_id
-    ).first()
-    if not manifest:
-        raise HTTPException(status_code=404, detail="Manifest not found")
-    return manifest
-
-
 def _sanitize_filename(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_\-\.]", "_", name)
 
@@ -110,7 +60,7 @@ def _persist_manifest_record(
 ) -> Manifest:
     """Helper to persist or update Manifest and ManifestItem records and save PDF to disk."""
     safe_no = _sanitize_filename(manifest_no)
-    filename = f"manifest_{hub_id or 'unassigned'}_{safe_no}.pdf"
+    filename = f"manifest_{safe_no}.pdf"
 
     pdf_rel_path = None
     pdf_abs_path = None
@@ -128,7 +78,6 @@ def _persist_manifest_record(
     manifest = db.query(Manifest).filter(
         Manifest.tenant_id == tenant_id,
         Manifest.manifest_no == manifest_no,
-        Manifest.hub_id == hub_id,
     ).first()
 
     total_pcs = len(shipments)
@@ -142,7 +91,7 @@ def _persist_manifest_record(
             tenant_id=tenant_id,
             manifest_no=manifest_no,
             carrier_code=carrier_code or "ALL",
-            hub_id=hub_id,
+            hub_id=hub_id or getattr(current_user, "hub_id", None),
             dispatch_date=dispatch_date,
             total_shipments=len(shipments),
             total_pcs=total_pcs,
@@ -322,15 +271,7 @@ def list_manifest_candidate_shipments(
         q = q.filter(Shipment.created_at <= end_dt)
 
     # Hub filter
-    if current_user.role == "hub_manager":
-        if not current_user.hub_id:
-            raise HTTPException(status_code=403, detail="Your account is not assigned to a hub")
-        if hub_id is not None and hub_id != current_user.hub_id:
-            raise HTTPException(status_code=403, detail="You can only view shipments for your assigned hub")
-        hub_id = current_user.hub_id
-    elif hub_id is not None:
-        _resolve_hub_id(db, tenant_id, current_user, hub_id, [])
-    if hub_id is not None:
+    if hub_id:
         q = q.filter(Shipment.hub_id == hub_id)
 
     # Search query
@@ -414,11 +355,7 @@ def _resolve_candidate_shipments(
             Shipment.tenant_id == tenant_id,
             Shipment.id.in_(req.shipment_ids),
         )
-        shipments = _scope_to_actor(q, current_user).order_by(Shipment.created_at.asc()).all()
-        if len(shipments) != len(set(req.shipment_ids)):
-            raise HTTPException(status_code=404, detail="One or more shipments are outside your permitted scope")
-        _resolve_hub_id(db, tenant_id, current_user, req.hub_id, shipments)
-        return shipments
+        return _scope_to_actor(q, current_user).order_by(Shipment.created_at.asc()).all()
 
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
     q = _scope_to_actor(q, current_user)
@@ -447,34 +384,8 @@ def _resolve_candidate_shipments(
         q = q.filter(Shipment.created_at <= end_dt)
     if req.hub_id:
         q = q.filter(Shipment.hub_id == req.hub_id)
-    elif current_user.role == "hub_manager":
-        if not current_user.hub_id:
-            raise HTTPException(status_code=403, detail="Your account is not assigned to a hub")
-        q = q.filter(Shipment.hub_id == current_user.hub_id)
 
-    shipments = q.order_by(Shipment.created_at.asc()).limit(150).all()
-    _resolve_hub_id(db, tenant_id, current_user, req.hub_id, shipments)
-    return shipments
-
-
-@router.get("/hubs")
-def list_manifest_hubs(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ALLOWED_MANIFEST_ROLES)),
-    tenant_id: int = Depends(get_tenant_id),
-):
-    """List hubs the caller may use for manifest creation and history."""
-    q = db.query(Hub).filter(Hub.tenant_id == tenant_id)
-    if current_user.role == "hub_manager":
-        if not current_user.hub_id:
-            return []
-        q = q.filter(Hub.id == current_user.hub_id)
-    elif current_user.role in ("pickup_executive", "driver"):
-        q = q.join(Shipment, Shipment.hub_id == Hub.id).filter(
-            Shipment.tenant_id == tenant_id,
-            Shipment.assigned_rider_id == current_user.id,
-        ).distinct()
-    return [{"id": hub.id, "tenant_id": hub.tenant_id, "name": hub.name} for hub in q.order_by(Hub.name).all()]
+    return q.order_by(Shipment.created_at.asc()).limit(150).all()
 
 
 @router.post("/filter")
@@ -561,8 +472,6 @@ def generate_and_save_manifest(
             detail="No shipments found for the specified manifest criteria",
         )
 
-    hub_id = _resolve_hub_id(db, tenant_id, current_user, req.hub_id, shipments_list)
-    hub = db.query(Hub).filter(Hub.id == hub_id).first()
     manifest_no = req.manifest_no or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
     manifest_date = req.date or datetime.date.today().strftime("%d-%m-%Y")
 
@@ -570,8 +479,6 @@ def generate_and_save_manifest(
         "manifest_no": manifest_no,
         "date": manifest_date,
         "carrier_code": req.carrier_code or "ALL",
-        "hub_id": hub_id,
-        "hub_name": hub.name,
         "company_name": req.company_name or "UNIEX COURIER",
         "company_address": req.company_address or "POOMAGAL 1ST STREET AMBAL NAGAR EKKATTUTHANGAL, Chennai, Tamil Nadu, India",
     }
@@ -595,7 +502,7 @@ def generate_and_save_manifest(
         carrier_code=req.carrier_code or "ALL",
         shipments=shipments_list,
         current_user=current_user,
-        hub_id=hub_id,
+        hub_id=req.hub_id,
         remarks=req.remarks,
         pdf_bytes=pdf_bytes,
         status_val="generated",
@@ -606,8 +513,6 @@ def generate_and_save_manifest(
         "manifest_id": saved_manifest.id,
         "manifest_no": saved_manifest.manifest_no,
         "carrier_code": saved_manifest.carrier_code,
-        "hub_id": saved_manifest.hub_id,
-        "hub_name": saved_manifest.hub.name if saved_manifest.hub else None,
         "total_shipments": saved_manifest.total_shipments,
         "total_weight": saved_manifest.total_weight,
         "total_amount": saved_manifest.total_amount,
@@ -632,8 +537,6 @@ def generate_manifest_pdf_endpoint(
             detail="No shipments found for the specified manifest criteria",
         )
 
-    hub_id = _resolve_hub_id(db, tenant_id, current_user, req.hub_id, shipments_list)
-    hub = db.query(Hub).filter(Hub.id == hub_id).first()
     manifest_no = req.manifest_no or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
     manifest_date = req.date or datetime.date.today().strftime("%d-%m-%Y")
 
@@ -641,8 +544,6 @@ def generate_manifest_pdf_endpoint(
         "manifest_no": manifest_no,
         "date": manifest_date,
         "carrier_code": req.carrier_code or "ALL",
-        "hub_id": hub_id,
-        "hub_name": hub.name,
         "company_name": req.company_name or "UNIEX COURIER",
         "company_address": req.company_address or "POOMAGAL 1ST STREET AMBAL NAGAR EKKATTUTHANGAL, Chennai, Tamil Nadu, India",
     }
@@ -668,7 +569,7 @@ def generate_manifest_pdf_endpoint(
             carrier_code=req.carrier_code or "ALL",
             shipments=shipments_list,
             current_user=current_user,
-            hub_id=hub_id,
+            hub_id=req.hub_id,
             remarks=req.remarks,
             pdf_bytes=pdf_bytes,
             status_val="generated",
@@ -676,7 +577,7 @@ def generate_manifest_pdf_endpoint(
     except Exception as exc:
         logger.warning(f"Could not persist manifest record during PDF stream: {exc}")
 
-    filename = f"manifest_{hub_id}_{_sanitize_filename(manifest_no)}.pdf"
+    filename = f"manifest_{_sanitize_filename(manifest_no)}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -704,13 +605,10 @@ def list_manifest_history(
     """Retrieve historical dispatch manifests stored in database."""
     q = db.query(Manifest).filter(Manifest.tenant_id == tenant_id)
 
-    q = _scope_manifest_query(q, current_user)
-    if current_user.role == "hub_manager":
-        if hub_id is not None and hub_id != current_user.hub_id:
-            raise HTTPException(status_code=403, detail="You can only view manifests for your assigned hub")
-    elif hub_id is not None:
-        _resolve_hub_id(db, tenant_id, current_user, hub_id, [])
-    if hub_id is not None:
+    if current_user.role == "hub_manager" and current_user.hub_id:
+        q = q.filter(Manifest.hub_id == current_user.hub_id)
+
+    if hub_id:
         q = q.filter(Manifest.hub_id == hub_id)
 
     if carrier_code and carrier_code.strip() and carrier_code.upper() != "ALL":
@@ -771,7 +669,9 @@ def get_manifest_details(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Retrieve full details of a specific stored manifest, including constituent items."""
-    m = _get_accessible_manifest(db, manifest_id, tenant_id, current_user)
+    m = db.query(Manifest).filter(Manifest.id == manifest_id, Manifest.tenant_id == tenant_id).first()
+    if not m:
+        raise HTTPException(status_code=404, detail="Manifest not found")
 
     items = []
     for it in m.items:
@@ -816,7 +716,9 @@ def download_manifest_pdf(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Re-download or regenerate the stored PDF for a specific manifest."""
-    m = _get_accessible_manifest(db, manifest_id, tenant_id, current_user)
+    m = db.query(Manifest).filter(Manifest.id == manifest_id, Manifest.tenant_id == tenant_id).first()
+    if not m:
+        raise HTTPException(status_code=404, detail="Manifest not found")
 
     # If file exists on disk, read it directly
     if m.pdf_path and os.path.isfile(m.pdf_path):
@@ -830,8 +732,6 @@ def download_manifest_pdf(
             "manifest_no": m.manifest_no,
             "date": m.created_at.strftime("%d-%m-%Y") if m.created_at else datetime.date.today().strftime("%d-%m-%Y"),
             "carrier_code": m.carrier_code or "ALL",
-            "hub_id": m.hub_id,
-            "hub_name": m.hub.name if m.hub else None,
             "company_name": "UNIEX COURIER",
             "company_address": "POOMAGAL 1ST STREET AMBAL NAGAR EKKATTUTHANGAL, Chennai, Tamil Nadu, India",
         }
@@ -840,14 +740,14 @@ def download_manifest_pdf(
         # Save to disk for future fast access
         manifest_dir = os.path.join(settings.UPLOAD_DIR, "manifests")
         os.makedirs(manifest_dir, exist_ok=True)
-        pdf_abs_path = os.path.join(manifest_dir, f"manifest_{m.hub_id or 'unassigned'}_{_sanitize_filename(m.manifest_no)}.pdf")
+        pdf_abs_path = os.path.join(manifest_dir, f"manifest_{_sanitize_filename(m.manifest_no)}.pdf")
         with open(pdf_abs_path, "wb") as f:
             f.write(pdf_bytes)
         m.pdf_path = pdf_abs_path
-        m.pdf_url = f"/api/uploads/manifests/manifest_{m.hub_id or 'unassigned'}_{_sanitize_filename(m.manifest_no)}.pdf"
+        m.pdf_url = f"/api/uploads/manifests/manifest_{_sanitize_filename(m.manifest_no)}.pdf"
         db.commit()
 
-    filename = f"manifest_{m.hub_id or 'unassigned'}_{_sanitize_filename(m.manifest_no)}.pdf"
+    filename = f"manifest_{_sanitize_filename(m.manifest_no)}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -877,8 +777,6 @@ def dispatch_manifest_shipments(
         Shipment.id.in_(req.shipment_ids),
     )
     shipments = _scope_to_actor(q, current_user).all()
-    if len(shipments) != len(set(req.shipment_ids)):
-        raise HTTPException(status_code=404, detail="One or more shipments are outside your permitted scope")
 
     if not shipments:
         raise HTTPException(
@@ -886,7 +784,6 @@ def dispatch_manifest_shipments(
             detail="No matching shipments found in tenant scope",
         )
 
-    hub_id = _resolve_hub_id(db, tenant_id, current_user, req.hub_id, shipments)
     manifest_id_str = req.manifest_no or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
     carrier_name = req.carrier_code or "Carrier Linehaul"
     dispatched_count = 0
@@ -994,7 +891,7 @@ def dispatch_manifest_shipments(
         carrier_code=carrier_name,
         shipments=shipments,
         current_user=current_user,
-        hub_id=hub_id,
+        hub_id=req.hub_id,
         remarks=req.remarks,
         status_val="dispatched",
         dispatch_date=now,
@@ -1009,8 +906,6 @@ def dispatch_manifest_shipments(
         "manifest_id": saved_manifest.id,
         "manifest_no": manifest_id_str,
         "carrier_code": carrier_name,
-        "hub_id": saved_manifest.hub_id,
-        "hub_name": saved_manifest.hub.name if saved_manifest.hub else None,
         "dispatched_count": dispatched_count,
         "skipped_terminal_ids": skipped_terminal,
         "message": message,

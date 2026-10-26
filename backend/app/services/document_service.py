@@ -1835,8 +1835,6 @@ def generate_dispatch_manifest_pdf(
     manifest_no = manifest_meta.get("manifest_no") or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
     manifest_date = manifest_meta.get("date") or datetime.date.today().strftime("%d-%m-%Y")
     customer_code = manifest_meta.get("carrier_code") or manifest_meta.get("customer_code") or "ALL"
-    hub_name = manifest_meta.get("hub_name")
-    hub_id = manifest_meta.get("hub_id")
 
     left_header = [
         Paragraph(company_name, s_org_name),
@@ -1847,13 +1845,8 @@ def generate_dispatch_manifest_pdf(
     meta_rows = [
         [Paragraph("MANIFEST NO :", s_meta_lbl), Paragraph(f"<b>{manifest_no}</b>", s_meta_val)],
         [Paragraph("DATE :", s_meta_lbl), Paragraph(manifest_date, s_meta_val)],
-        [Paragraph("CUSTOMER :", s_meta_lbl), Paragraph(_xml_escape(str(customer_code)), s_meta_val)],
+        [Paragraph("CUSTOMER :", s_meta_lbl), Paragraph(customer_code, s_meta_val)],
     ]
-    if hub_name or hub_id:
-        hub_label = _xml_escape(str(hub_name or "Hub"))
-        if hub_id is not None:
-            hub_label += f" (ID {int(hub_id)})"
-        meta_rows.append([Paragraph("ORIGIN HUB :", s_meta_lbl), Paragraph(hub_label, s_meta_val)])
     meta_table = Table(meta_rows, colWidths=[65, 130])
     meta_table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
