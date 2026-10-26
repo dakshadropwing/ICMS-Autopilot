@@ -12,7 +12,7 @@ class Manifest(Base):
     """
     __tablename__ = "manifests"
     __table_args__ = (
-        Index("ix_manifests_tenant_hub_no", "tenant_id", "hub_id", "manifest_no", unique=True),
+        Index("ix_manifests_tenant_no", "tenant_id", "manifest_no", unique=True),
         Index("ix_manifests_tenant_carrier", "tenant_id", "carrier_code"),
         Index("ix_manifests_created", "created_at"),
     )
