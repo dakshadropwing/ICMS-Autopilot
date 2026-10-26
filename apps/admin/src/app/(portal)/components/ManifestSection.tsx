@@ -68,6 +68,8 @@ import {
 import PageIntro from './PageIntro';
 import {
   manifestApi,
+  hubsApi,
+  HubOut,
   vendorBillsApi,
   ManifestShipmentItem,
   ManifestHistoryItem,
@@ -155,11 +157,54 @@ export default function ManifestSection() {
   const [downloadingHistoryId, setDownloadingHistoryId] = useState<number | null>(null);
   const [generatingBillId, setGeneratingBillId] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
+
+  // Hub selection: every manifest operation below is scoped to this hub.
+  const [hubs, setHubs] = useState<HubOut[]>([]);
+  const [hubsLoading, setHubsLoading] = useState(true);
+  const [selectedHubId, setSelectedHubId] = useState<number | null>(null);
+  const selectedHub = useMemo(() => hubs.find((h) => h.id === selectedHubId) || null, [hubs, selectedHubId]);
+  const hubLocked = user?.role === 'hub_manager' || hubs.length === 1;
   const appTheme = useAppTheme();
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Load the hubs this user may manage; a single hub (or a hub manager's own) is selected automatically.
+  useEffect(() => {
+    let cancelled = false;
+    hubsApi
+      .list()
+      .then((list) => {
+        if (cancelled) return;
+        const active = list.filter((h) => h.is_active !== false);
+        setHubs(active);
+        if (user?.role === 'hub_manager' && user.hub_id && active.some((h) => h.id === user.hub_id)) {
+          setSelectedHubId(user.hub_id);
+        } else if (active.length === 1) {
+          setSelectedHubId(active[0].id);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load hubs.');
+      })
+      .finally(() => {
+        if (!cancelled) setHubsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role, user?.hub_id]);
+
+  // Changing hub drops everything loaded for the previous one.
+  const handleHubChange = (value: string) => {
+    setSelectedHubId(value ? Number(value) : null);
+    setShipments([]);
+    setSelectedIds(new Set());
+    setHistoryList([]);
+    setSelectedHistoryManifest(null);
+    setError('');
+  };
 
   useEffect(() => {
     if (!selectedHistoryManifest) return;
@@ -208,10 +253,16 @@ export default function ManifestSection() {
 
   // Fetch candidate shipments from backend
   const fetchShipments = useCallback(async () => {
+    if (!selectedHubId) {
+      setShipments([]);
+      setSelectedIds(new Set());
+      return;
+    }
     setLoading(true);
     setError('');
     try {
       const data = await manifestApi.getShipments({
+        hub_id: selectedHubId,
         carrier_code: carrier !== 'ALL' ? carrier : undefined,
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
         from_date: fromDate || undefined,
@@ -227,13 +278,18 @@ export default function ManifestSection() {
     } finally {
       setLoading(false);
     }
-  }, [carrier, statusFilter, fromDate, toDate, searchQuery]);
+  }, [selectedHubId, carrier, statusFilter, fromDate, toDate, searchQuery]);
 
   // Fetch manifest history
   const fetchHistory = useCallback(async () => {
+    if (!selectedHubId) {
+      setHistoryList([]);
+      return;
+    }
     setHistoryLoading(true);
     try {
       const data = await manifestApi.getHistory({
+        hub_id: selectedHubId,
         carrier_code: historyCarrier !== 'ALL' ? historyCarrier : undefined,
         status: historyStatus !== 'ALL' ? historyStatus : undefined,
         search: historySearch.trim() || undefined,
@@ -245,7 +301,7 @@ export default function ManifestSection() {
     } finally {
       setHistoryLoading(false);
     }
-  }, [historyCarrier, historyStatus, historySearch]);
+  }, [selectedHubId, historyCarrier, historyStatus, historySearch]);
 
   useEffect(() => {
     fetchShipments();
@@ -259,7 +315,7 @@ export default function ManifestSection() {
   const handleOpenHistoryDetail = async (manifestId: number) => {
     setDetailLoading(true);
     try {
-      const detail = await manifestApi.getById(manifestId);
+      const detail = await manifestApi.getById(manifestId, selectedHubId ?? undefined);
       setSelectedHistoryManifest(detail);
     } catch (err: any) {
       alert(`Could not load manifest details: ${err?.message || 'Error'}`);
@@ -272,7 +328,7 @@ export default function ManifestSection() {
   const handleDownloadHistoryPdf = async (manifestId: number, no: string) => {
     setDownloadingHistoryId(manifestId);
     try {
-      const blob = await manifestApi.downloadPdf(manifestId);
+      const blob = await manifestApi.downloadPdf(manifestId, selectedHubId ?? undefined);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -377,6 +433,10 @@ export default function ManifestSection() {
 
   // PDF Download (ReportLab via API)
   const handleDownloadPdf = async () => {
+    if (!selectedHubId) {
+      setError('Select a hub before generating a manifest.');
+      return;
+    }
     if (selectedShipments.length === 0) {
       setError('Select at least one shipment to generate manifest PDF.');
       return;
@@ -391,6 +451,7 @@ export default function ManifestSection() {
         carrier_code: carrier === 'ALL' ? 'MIXED CARRIER' : carrier,
         company_name: companyName,
         company_address: companyAddress,
+        hub_id: selectedHubId,
         shipment_ids: Array.from(selectedIds),
       };
 
@@ -420,6 +481,10 @@ export default function ManifestSection() {
 
   // Mark as dispatched
   const handleMarkDispatched = async () => {
+    if (!selectedHubId) {
+      setError('Select a hub before dispatching a manifest.');
+      return;
+    }
     if (selectedShipments.length === 0) {
       setError('Select shipments to mark as dispatched.');
       return;
@@ -432,6 +497,7 @@ export default function ManifestSection() {
     setError('');
     try {
       const data = await manifestApi.dispatch({
+        hub_id: selectedHubId,
         shipment_ids: Array.from(selectedIds),
         carrier_code: carrier === 'ALL' ? 'Co-Loader / Linehaul' : carrier,
         manifest_no: manifestNo,
@@ -553,6 +619,38 @@ export default function ManifestSection() {
               </span>
             )}
           </button>
+        </div>
+
+        {/* Hub selector: scopes candidates, PDFs, dispatch, history, details and downloads */}
+        <div className="flex flex-wrap items-center gap-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl px-4 py-3">
+          <label htmlFor="manifest-hub" className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
+            <MapPin size={13} /> Manifest Hub
+          </label>
+          {hubLocked && selectedHub ? (
+            <span className="text-sm font-bold text-[var(--text-primary)]">
+              {selectedHub.name} <span className="font-mono text-xs text-[var(--text-muted)]">(ID {selectedHub.id})</span>
+            </span>
+          ) : (
+            <select
+              id="manifest-hub"
+              value={selectedHubId ?? ''}
+              onChange={(e) => handleHubChange(e.target.value)}
+              disabled={hubsLoading}
+              className="crm-input min-w-[220px] max-w-full text-xs font-semibold"
+            >
+              <option value="">{hubsLoading ? 'Loading hubs…' : 'Select a hub…'}</option>
+              {hubs.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} (ID {h.id})
+                </option>
+              ))}
+            </select>
+          )}
+          {!hubsLoading && !selectedHubId && (
+            <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              {hubs.length === 0 ? 'No hub is assigned to your account.' : 'Select a hub to load shipments and manifests.'}
+            </span>
+          )}
         </div>
 
         {/* Alerts */}
@@ -1179,7 +1277,7 @@ export default function ManifestSection() {
                             <div className="font-bold text-xs text-[var(--text-primary)]">{m.carrier_code}</div>
                           </td>
                           <td className="text-xs text-[var(--text-secondary)] font-medium whitespace-nowrap">
-                            {m.hub_name || 'Main Gateway'}
+                            {m.hub_name ? `${m.hub_name} (ID ${m.hub_id})` : 'Unassigned (legacy)'}
                           </td>
                           <td className="text-xs text-[var(--text-muted)] font-mono whitespace-nowrap">
                             {m.dispatch_date ? new Date(m.dispatch_date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : (m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '—')}
@@ -1301,7 +1399,7 @@ export default function ManifestSection() {
                     <span>•</span>
                     <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] whitespace-nowrap">
                       <MapPin size={12} className="text-emerald-600" />
-                      {selectedHistoryManifest.hub_name || 'Main Hub'}
+                      {selectedHistoryManifest.hub_name ? `${selectedHistoryManifest.hub_name} (ID ${selectedHistoryManifest.hub_id})` : 'Unassigned hub (legacy)'}
                     </span>
                     {selectedHistoryManifest.dispatch_date && (
                       <>
@@ -1501,6 +1599,11 @@ export default function ManifestSection() {
                 Manifest No: <span className="text-blue-900 font-extrabold">{manifestNo}</span>
               </div>
               <div className="text-xs font-bold text-gray-700 dark:text-slate-300">Date: {manifestDate}</div>
+              {selectedHub && (
+                <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
+                  Hub: <span className="font-extrabold">{selectedHub.name} (ID {selectedHub.id})</span>
+                </div>
+              )}
               <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
                 Carrier: <span className="font-extrabold">{carrier === 'ALL' ? 'UNIVERSAL / CO-LOADER' : carrier}</span>
               </div>

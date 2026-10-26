@@ -17,14 +17,15 @@ def _shipment(db, tenant_id, customer_id, status="booked", hub_id=None, assigned
     return s
 
 
-def test_dispatch_never_touches_a_terminal_shipment(client, make_user, db):
+def test_dispatch_never_touches_a_terminal_shipment(client, make_user, db, make_hub):
     ops = make_user(role="operations")
     ops_user = db.query(User).filter(User.id == ops["user_id"]).first()
-    delivered = _shipment(db, ops_user.tenant_id or 1, ops_user.id, status="delivered")
+    hub = make_hub()
+    delivered = _shipment(db, ops_user.tenant_id or 1, ops_user.id, status="delivered", hub_id=hub.id)
 
     resp = client.post(
         "/api/manifest/dispatch",
-        json={"shipment_ids": [delivered.id], "carrier_code": "DHL"},
+        json={"shipment_ids": [delivered.id], "carrier_code": "DHL", "hub_id": hub.id},
         headers=ops["headers"],
     )
     assert resp.status_code == 200, resp.text
@@ -70,17 +71,18 @@ def test_hub_manager_manifest_is_scoped_to_their_own_hub(client, make_user, db):
     assert other_hub_shipment.status == "booked"
 
 
-def test_pickup_executive_manifest_is_scoped_to_their_own_jobs(client, make_user, db):
+def test_pickup_executive_manifest_is_scoped_to_their_own_jobs(client, make_user, db, make_hub):
+    hub = make_hub()
     pe_auth = make_user(role="pickup_executive")
     pe = db.query(User).filter(User.id == pe_auth["user_id"]).first()
 
     other_pe_auth = make_user(role="pickup_executive")
     other_pe = db.query(User).filter(User.id == other_pe_auth["user_id"]).first()
 
-    own_job = _shipment(db, 1, pe.id, status="pickup_assigned", assigned_rider_id=pe.id)
-    someone_elses_job = _shipment(db, 1, pe.id, status="pickup_assigned", assigned_rider_id=other_pe.id)
+    own_job = _shipment(db, 1, pe.id, status="pickup_assigned", assigned_rider_id=pe.id, hub_id=hub.id)
+    someone_elses_job = _shipment(db, 1, pe.id, status="pickup_assigned", assigned_rider_id=other_pe.id, hub_id=hub.id)
 
-    list_resp = client.get("/api/manifest/shipments", headers=pe_auth["headers"])
+    list_resp = client.get(f"/api/manifest/shipments?hub_id={hub.id}", headers=pe_auth["headers"])
     assert list_resp.status_code == 200
     ids = [s["id"] for s in list_resp.json()["shipments"]]
     assert own_job.id in ids
@@ -88,7 +90,7 @@ def test_pickup_executive_manifest_is_scoped_to_their_own_jobs(client, make_user
 
     dispatch_resp = client.post(
         "/api/manifest/dispatch",
-        json={"shipment_ids": [someone_elses_job.id], "carrier_code": "DHL"},
+        json={"shipment_ids": [someone_elses_job.id], "carrier_code": "DHL", "hub_id": hub.id},
         headers=pe_auth["headers"],
     )
     assert dispatch_resp.status_code == 404, dispatch_resp.text

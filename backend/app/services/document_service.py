@@ -1847,6 +1847,13 @@ def generate_dispatch_manifest_pdf(
         [Paragraph("DATE :", s_meta_lbl), Paragraph(manifest_date, s_meta_val)],
         [Paragraph("CUSTOMER :", s_meta_lbl), Paragraph(customer_code, s_meta_val)],
     ]
+    hub_name = manifest_meta.get("hub_name")
+    hub_id_val = manifest_meta.get("hub_id")
+    if hub_name or hub_id_val is not None:
+        hub_text = _xml_escape(str(hub_name or "-"))
+        if hub_id_val is not None:
+            hub_text += f" (ID {hub_id_val})"
+        meta_rows.append([Paragraph("HUB :", s_meta_lbl), Paragraph(hub_text, s_meta_val)])
     meta_table = Table(meta_rows, colWidths=[65, 130])
     meta_table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),

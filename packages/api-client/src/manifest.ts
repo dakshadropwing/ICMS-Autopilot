@@ -78,14 +78,15 @@ export const manifestApi = {
     return request<ManifestHistoryResponse>(`/api/manifest/history?${q.toString()}`);
   },
 
-  getById: (manifestId: number): Promise<ManifestDetailResponse> => {
-    return request<ManifestDetailResponse>(`/api/manifest/${manifestId}`);
+  getById: (manifestId: number, hubId?: number): Promise<ManifestDetailResponse> => {
+    const q = hubId ? `?hub_id=${hubId}` : '';
+    return request<ManifestDetailResponse>(`/api/manifest/${manifestId}${q}`);
   },
 
-  downloadPdf: async (manifestId: number): Promise<Blob> => {
+  downloadPdf: async (manifestId: number, hubId?: number): Promise<Blob> => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
     const baseUrl = getApiBaseUrl();
-    const res = await fetch(`${baseUrl}/api/manifest/${manifestId}/download`, {
+    const res = await fetch(`${baseUrl}/api/manifest/${manifestId}/download${hubId ? `?hub_id=${hubId}` : ''}`, {
       method: 'GET',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

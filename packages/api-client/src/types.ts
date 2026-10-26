@@ -610,6 +610,8 @@ export interface ManifestShipmentItem {
 }
 
 export interface ManifestShipmentsResponse {
+  hub_id?: number;
+  hub_name?: string;
   shipments: ManifestShipmentItem[];
   total_count: number;
   total_pcs: number;
@@ -627,12 +629,14 @@ export interface GenerateManifestPdfPayload {
   from_date?: string;
   to_date?: string;
   status_filter?: string;
+  /** Required for every role except hub managers (whose assigned hub is used). */
   hub_id?: number;
   search?: string;
 }
 
 export interface DispatchManifestPayload {
   shipment_ids: number[];
+  hub_id?: number;
   carrier_code?: string;
   manifest_no?: string;
   remarks?: string;
@@ -644,6 +648,9 @@ export interface DispatchManifestResponse {
   dispatched_count: number;
   manifest_no: string;
   carrier_code?: string;
+  hub_id?: number;
+  hub_name?: string;
+  hub_code?: string | null;
   message: string;
 }
 
@@ -653,6 +660,7 @@ export interface ManifestHistoryItem {
   carrier_code: string;
   hub_id?: number | null;
   hub_name?: string | null;
+  hub_code?: string | null;
   dispatch_date?: string | null;
   total_shipments: number;
   total_pcs: number;
@@ -694,6 +702,9 @@ export interface GenerateManifestResponse {
   manifest_id: number;
   manifest_no: string;
   carrier_code: string;
+  hub_id?: number;
+  hub_name?: string;
+  hub_code?: string | null;
   total_shipments: number;
   total_weight: number;
   total_amount: number;
