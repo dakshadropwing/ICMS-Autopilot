@@ -4,6 +4,9 @@ Unit and API integration tests for the Dispatch Manifest feature.
 import datetime
 import pytest
 from app.services.document_service import generate_dispatch_manifest_pdf
+from app.models.hub import Hub
+from app.models.shipment import Shipment
+from app.models.user import User
 
 
 def test_generate_dispatch_manifest_pdf_raw_bytes():
@@ -78,9 +81,14 @@ def manifest_lane():
         db.close()
 
 
-def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
+def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane, db):
     """Test /api/manifest endpoints for listing, PDF generation and dispatch."""
     ops_user = make_user(role="operations")
+    ops = db.query(User).filter(User.id == ops_user["user_id"]).first()
+    hub = Hub(tenant_id=ops.tenant_id or 1, name="Workflow Hub", code="WFH", is_active=True)
+    db.add(hub)
+    db.commit()
+    db.refresh(hub)
 
     # 1. Book a shipment
     customer = make_user(role="customer")
@@ -113,11 +121,14 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
     )
     assert book_resp.status_code == 201, book_resp.text
     shipment_id = book_resp.json()["id"]
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment.hub_id = hub.id
+    db.commit()
 
     # 2. List manifest candidate shipments
     assigned_carrier = book_resp.json().get("courier_name") or "DHL"
     list_resp = client.get(
-        f"/api/manifest/shipments?carrier_code={assigned_carrier}",
+        f"/api/manifest/shipments?carrier_code={assigned_carrier}&hub_id={hub.id}",
         headers=ops_user["headers"],
     )
     assert list_resp.status_code == 200, list_resp.text
@@ -134,6 +145,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
             "date": "21-09-2026",
             "carrier_code": assigned_carrier,
             "shipment_ids": [shipment_id],
+            "hub_id": hub.id,
         },
     )
     assert pdf_resp.status_code == 200, pdf_resp.text
@@ -148,6 +160,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
             "manifest_no": "MAN-DHL-TEST-01",
             "carrier_code": assigned_carrier,
             "shipment_ids": [shipment_id],
+            "hub_id": hub.id,
             "remarks": "Handed over to airport linehaul feeder vehicle",
         },
     )
@@ -157,7 +170,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
 
     # 5. Verify persistent manifest in /api/manifest/history
     hist_resp = client.get(
-        "/api/manifest/history",
+        f"/api/manifest/history?hub_id={hub.id}",
         headers=ops_user["headers"],
     )
     assert hist_resp.status_code == 200, hist_resp.text

@@ -69,6 +69,7 @@ import PageIntro from './PageIntro';
 import {
   manifestApi,
   vendorBillsApi,
+  HubOut,
   ManifestShipmentItem,
   ManifestHistoryItem,
   ManifestDetailResponse,
@@ -103,6 +104,10 @@ const STATUS_OPTIONS = [
 
 export default function ManifestSection() {
   const { user } = useAuth();
+  const [hubs, setHubs] = useState<HubOut[]>([]);
+  const [selectedHubId, setSelectedHubId] = useState<number | null>(user?.hub_id ?? null);
+  const selectedHub = hubs.find((hub) => hub.id === selectedHubId) ?? null;
+  const canSelectHub = user?.role !== 'hub_manager';
 
   // Mode switcher: 'create' | 'history'
   const [manifestTab, setManifestTab] = useState<'create' | 'history'>('create');
@@ -162,6 +167,16 @@ export default function ManifestSection() {
   }, []);
 
   useEffect(() => {
+    if (user?.hub_id) setSelectedHubId(user.hub_id);
+    manifestApi.getHubs().then((items) => {
+      const available = user?.hub_id ? items.filter((hub) => hub.id === user.hub_id) : items;
+      setHubs(available);
+      if (user?.hub_id) setSelectedHubId(user.hub_id);
+      else setSelectedHubId((current) => current);
+    }).catch((err) => setError(err instanceof Error ? err.message : 'Could not load hubs.'));
+  }, [user?.id, user?.hub_id]);
+
+  useEffect(() => {
     if (!selectedHistoryManifest) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -208,12 +223,14 @@ export default function ManifestSection() {
 
   // Fetch candidate shipments from backend
   const fetchShipments = useCallback(async () => {
+    if (!selectedHubId) { setShipments([]); setSelectedIds(new Set()); return; }
     setLoading(true);
     setError('');
     try {
       const data = await manifestApi.getShipments({
         carrier_code: carrier !== 'ALL' ? carrier : undefined,
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        hub_id: selectedHubId ?? undefined,
         from_date: fromDate || undefined,
         to_date: toDate || undefined,
         search: searchQuery.trim() || undefined,
@@ -227,15 +244,17 @@ export default function ManifestSection() {
     } finally {
       setLoading(false);
     }
-  }, [carrier, statusFilter, fromDate, toDate, searchQuery]);
+  }, [carrier, statusFilter, fromDate, toDate, searchQuery, selectedHubId]);
 
   // Fetch manifest history
   const fetchHistory = useCallback(async () => {
+    if (!selectedHubId) { setHistoryList([]); return; }
     setHistoryLoading(true);
     try {
       const data = await manifestApi.getHistory({
         carrier_code: historyCarrier !== 'ALL' ? historyCarrier : undefined,
         status: historyStatus !== 'ALL' ? historyStatus : undefined,
+        hub_id: selectedHubId ?? undefined,
         search: historySearch.trim() || undefined,
         limit: 100,
       });
@@ -245,7 +264,7 @@ export default function ManifestSection() {
     } finally {
       setHistoryLoading(false);
     }
-  }, [historyCarrier, historyStatus, historySearch]);
+  }, [historyCarrier, historyStatus, historySearch, selectedHubId]);
 
   useEffect(() => {
     fetchShipments();
@@ -392,6 +411,7 @@ export default function ManifestSection() {
         company_name: companyName,
         company_address: companyAddress,
         shipment_ids: Array.from(selectedIds),
+        hub_id: selectedHubId ?? undefined,
       };
 
       const blob = await manifestApi.generatePdf(payload);
@@ -433,6 +453,7 @@ export default function ManifestSection() {
     try {
       const data = await manifestApi.dispatch({
         shipment_ids: Array.from(selectedIds),
+        hub_id: selectedHubId ?? undefined,
         carrier_code: carrier === 'ALL' ? 'Co-Loader / Linehaul' : carrier,
         manifest_no: manifestNo,
         remarks: manifestStaffName ? `Dispatched by ${manifestStaffName}` : undefined,
@@ -485,7 +506,7 @@ export default function ManifestSection() {
                   <button
                     type="button"
                     onClick={handleDownloadPdf}
-                    disabled={downloadingPdf || selectedShipments.length === 0}
+                    disabled={!selectedHubId || downloadingPdf || selectedShipments.length === 0}
                     className="crm-btn-secondary !text-blue-700 dark:!text-blue-300 !border-blue-300 dark:!border-blue-700 hover:!bg-blue-50 dark:bg-blue-500/15 dark:hover:!bg-blue-950/40"
                   >
                     <Download size={14} className={downloadingPdf ? 'animate-bounce' : ''} />
@@ -505,7 +526,7 @@ export default function ManifestSection() {
                   <button
                     type="button"
                     onClick={handleMarkDispatched}
-                    disabled={dispatching || selectedShipments.length === 0}
+                    disabled={!selectedHubId || dispatching || selectedShipments.length === 0}
                     className="crm-btn-primary"
                   >
                     <Send size={14} className={dispatching ? 'animate-pulse' : ''} />
@@ -516,6 +537,19 @@ export default function ManifestSection() {
             </div>
           }
         />
+
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3">
+          <Building2 size={16} className="text-[var(--brand-primary)]" />
+          <label htmlFor="manifest-hub" className="text-xs font-bold text-[var(--text-secondary)]">Manifest hub</label>
+          <select id="manifest-hub" value={selectedHubId ?? ''} disabled={!canSelectHub || hubs.length === 0}
+            onChange={(event) => { const value = Number(event.target.value); setSelectedHubId(Number.isFinite(value) && value > 0 ? value : null); setSelectedIds(new Set()); }}
+            className="min-w-56 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-70">
+            {canSelectHub && <option value="">Select a hub</option>}
+            {hubs.length === 0 && <option value="">No hubs available</option>}
+            {hubs.map((hub) => <option key={hub.id} value={hub.id}>{hub.name} · #{hub.id}</option>)}
+          </select>
+          <span className="text-xs text-[var(--text-muted)]">{selectedHub ? 'Shipment and manifest lists are scoped to this hub.' : 'Select a hub to continue.'}</span>
+        </div>
 
         {/* Primary Tab Switcher */}
         <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl w-fit">
@@ -1179,7 +1213,7 @@ export default function ManifestSection() {
                             <div className="font-bold text-xs text-[var(--text-primary)]">{m.carrier_code}</div>
                           </td>
                           <td className="text-xs text-[var(--text-secondary)] font-medium whitespace-nowrap">
-                            {m.hub_name || 'Main Gateway'}
+                            {m.hub_name || 'Main Gateway'}{m.hub_id ? ` · #${m.hub_id}` : ''}
                           </td>
                           <td className="text-xs text-[var(--text-muted)] font-mono whitespace-nowrap">
                             {m.dispatch_date ? new Date(m.dispatch_date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : (m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '—')}
@@ -1301,7 +1335,7 @@ export default function ManifestSection() {
                     <span>•</span>
                     <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] whitespace-nowrap">
                       <MapPin size={12} className="text-emerald-600" />
-                      {selectedHistoryManifest.hub_name || 'Main Hub'}
+                      {selectedHistoryManifest.hub_name || 'Main Hub'}{selectedHistoryManifest.hub_id ? ` · #${selectedHistoryManifest.hub_id}` : ''}
                     </span>
                     {selectedHistoryManifest.dispatch_date && (
                       <>
@@ -1473,7 +1507,7 @@ export default function ManifestSection() {
         <div id="uniex-sheet-frame" data-print-root className="w-full min-w-0 flex justify-center print:overflow-visible">
         <div
           id="uniex-dispatch-manifest-sheet"
-          className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black dark:text-slate-100 p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             maxWidth: 1050,
             margin: '0 auto',
@@ -1503,6 +1537,9 @@ export default function ManifestSection() {
               <div className="text-xs font-bold text-gray-700 dark:text-slate-300">Date: {manifestDate}</div>
               <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
                 Carrier: <span className="font-extrabold">{carrier === 'ALL' ? 'UNIVERSAL / CO-LOADER' : carrier}</span>
+              </div>
+              <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
+                Origin Hub: <span className="font-extrabold">{selectedHub?.name || '—'} {selectedHub && <span>(ID {selectedHub.id})</span>}</span>
               </div>
             </div>
           </div>
@@ -1648,6 +1685,29 @@ export default function ManifestSection() {
           overflow-wrap: anywhere !important;
           word-break: break-word !important;
         }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet {
+          color: #f8fafc !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table {
+          color: #f8fafc !important;
+          border-color: #64748b !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
+          border-color: #64748b !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table thead tr {
+          color: #f8fafc !important;
+          background-color: #26332c !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table tfoot tr {
+          color: #f8fafc !important;
+          background-color: #1b2a20 !important;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table .text-blue-900,
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet .manifest-sheet-table .text-blue-950 {
+          color: #93c5fd !important;
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -1674,6 +1734,8 @@ export default function ManifestSection() {
             width: 100% !important;
           }
           #uniex-dispatch-manifest-sheet {
+            color: #000 !important;
+            background: #fff !important;
             box-shadow: none !important;
             border: 1px solid #000 !important;
             width: 100% !important;
@@ -1686,6 +1748,19 @@ export default function ManifestSection() {
           table {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+          }
+          #uniex-dispatch-manifest-sheet,
+          #uniex-dispatch-manifest-sheet * {
+            color: #000 !important;
+            background-color: #fff !important;
+          }
+          #uniex-dispatch-manifest-sheet .manifest-sheet-table th,
+          #uniex-dispatch-manifest-sheet .manifest-sheet-table td {
+            border-color: #000 !important;
+          }
+          #uniex-dispatch-manifest-sheet .bg-black {
+            color: #fff !important;
+            background-color: #000 !important;
           }
         }
       `}</style>

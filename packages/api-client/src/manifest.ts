@@ -3,6 +3,7 @@
  */
 import { request, getApiBaseUrl } from './core';
 import {
+  HubOut,
   ManifestShipmentsResponse,
   GenerateManifestPdfPayload,
   DispatchManifestPayload,
@@ -13,6 +14,7 @@ import {
 } from './types';
 
 export const manifestApi = {
+  getHubs: (): Promise<HubOut[]> => request<HubOut[]>('/api/manifest/hubs'),
   getShipments: (params?: {
     carrier_code?: string;
     status?: string;

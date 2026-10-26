@@ -634,6 +634,7 @@ export interface GenerateManifestPdfPayload {
 
 export interface DispatchManifestPayload {
   shipment_ids: number[];
+  hub_id?: number;
   carrier_code?: string;
   manifest_no?: string;
   remarks?: string;
@@ -645,6 +646,8 @@ export interface DispatchManifestResponse {
   dispatched_count: number;
   manifest_no: string;
   carrier_code?: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
   message: string;
 }
 
@@ -695,6 +698,8 @@ export interface GenerateManifestResponse {
   manifest_id: number;
   manifest_no: string;
   carrier_code: string;
+  hub_id?: number | null;
+  hub_name?: string | null;
   total_shipments: number;
   total_weight: number;
   total_amount: number;
