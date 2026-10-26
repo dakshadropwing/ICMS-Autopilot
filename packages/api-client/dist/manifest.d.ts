@@ -1,5 +1,6 @@
-import { ManifestShipmentsResponse, GenerateManifestPdfPayload, DispatchManifestPayload, DispatchManifestResponse, ManifestHistoryResponse, ManifestDetailResponse, GenerateManifestResponse } from './types';
+import { HubOut, ManifestShipmentsResponse, GenerateManifestPdfPayload, DispatchManifestPayload, DispatchManifestResponse, ManifestHistoryResponse, ManifestDetailResponse, GenerateManifestResponse } from './types';
 export declare const manifestApi: {
+    getHubs: () => Promise<HubOut[]>;
     getShipments: (params?: {
         carrier_code?: string;
         status?: string;

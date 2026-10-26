@@ -3,6 +3,7 @@
  */
 import { request, getApiBaseUrl } from './core';
 export const manifestApi = {
+    getHubs: () => request("/api/manifest/hubs"),
     getShipments: (params) => {
         const q = new URLSearchParams();
         if (params?.carrier_code && params.carrier_code !== 'ALL')
