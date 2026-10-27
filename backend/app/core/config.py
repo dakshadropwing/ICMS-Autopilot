@@ -13,39 +13,26 @@ _INSECURE_DEFAULTS = {
 }
 
 
-_DEFAULT_TRUSTED_ORIGINS: List[str] = [
+_DEVELOPMENT_ORIGINS: List[str] = [
     "http://localhost:3000",
     "http://localhost:3001",
     "http://localhost:3002",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
     "http://127.0.0.1:3002",
-    "http://44.211.160.191",
-    "http://44.211.160.191:3000",
-    "http://44.211.160.191:3001",
-    "http://44.211.160.191:3002",
-    "http://44.211.160.191:8000",
-    "http://44.211.160.191:8100",
+]
+
+# Exact HTTPS origins serving production browser apps. Both hostname forms are
+# documented as live; the custom domain serves the customer portal.
+_PRODUCTION_ORIGINS: List[str] = [
     "https://uniex.santhoshv.xyz",
-    "http://uniex.santhoshv.xyz",
     "https://admin.santhoshv.xyz",
-    "http://admin.santhoshv.xyz",
     "https://adminuniex.santhoshv.xyz",
-    "http://adminuniex.santhoshv.xyz",
     "https://superadmin.santhoshv.xyz",
-    "http://superadmin.santhoshv.xyz",
     "https://superadminuniex.santhoshv.xyz",
-    "http://superadminuniex.santhoshv.xyz",
     "https://pickup.santhoshv.xyz",
-    "http://pickup.santhoshv.xyz",
     "https://pickupuniex.santhoshv.xyz",
-    "http://pickupuniex.santhoshv.xyz",
-    "https://api.santhoshv.xyz",
-    "http://api.santhoshv.xyz",
-    "https://apiuniex.santhoshv.xyz",
-    "http://apiuniex.santhoshv.xyz",
     "https://uniexcourierandcargo.com",
-    "http://uniexcourierandcargo.com",
 ]
 
 
@@ -121,11 +108,15 @@ class Settings(BaseSettings):
     #   ALLOWED_ORIGINS='["https://uniex.in","http://localhost:3000"]'
     # or comma-separated:
     #   CORS_ORIGINS="http://localhost:3000,http://127.0.0.1:3000,https://admin.uniex.in"
-    ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
+    ALLOWED_ORIGINS: Union[List[str], str] = []
     CORS_ORIGINS: Optional[str] = None
 
     def get_allowed_origins(self) -> List[str]:
-        raw_origins: List[str] = list(_DEFAULT_TRUSTED_ORIGINS)
+        base_origins = _PRODUCTION_ORIGINS if self.is_production else [
+            *_DEVELOPMENT_ORIGINS,
+            *_PRODUCTION_ORIGINS,
+        ]
+        raw_origins: List[str] = list(base_origins)
 
         # 1. Parse ALLOWED_ORIGINS
         if isinstance(self.ALLOWED_ORIGINS, list):
@@ -155,19 +146,7 @@ class Settings(BaseSettings):
             else:
                 raw_origins.extend([x.strip() for x in val.split(",") if x.strip()])
 
-        # 3. Always include local origins in development or default
-        dev_origins = [
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-            "http://localhost:3001",
-            "http://127.0.0.1:3001",
-            "http://localhost:3002",
-            "http://127.0.0.1:3002",
-        ]
-        if not self.is_production:
-            raw_origins.extend(dev_origins)
-
-        # 4. Normalize (strip trailing slashes, remove quotes and empty items, deduplicate)
+        # Normalize (strip trailing slashes, remove quotes and empty items, deduplicate)
         cleaned: List[str] = []
         seen = set()
         for item in raw_origins:
@@ -177,6 +156,12 @@ class Settings(BaseSettings):
             if origin and origin not in seen and origin != "*":
                 seen.add(origin)
                 cleaned.append(origin)
+
+        if self.is_production:
+            # Deployment overrides may narrow the allowlist or repeat a
+            # verified app origin, but cannot add staging, HTTP, IP, or
+            # arbitrary hosts to production CORS.
+            cleaned = [origin for origin in cleaned if origin in _PRODUCTION_ORIGINS]
 
         return cleaned
 
