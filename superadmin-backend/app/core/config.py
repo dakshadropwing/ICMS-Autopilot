@@ -12,23 +12,26 @@ _INSECURE_DEFAULTS = {
 }
 
 
-_DEFAULT_TRUSTED_ORIGINS: List[str] = [
+_DEVELOPMENT_ORIGINS: List[str] = [
     "http://localhost:3000",
     "http://localhost:3001",
     "http://localhost:3002",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
     "http://127.0.0.1:3002",
-    "http://44.211.160.191",
-    "http://44.211.160.191:3000",
-    "http://44.211.160.191:3001",
-    "http://44.211.160.191:3002",
-    "http://44.211.160.191:8000",
-    "http://44.211.160.191:8100",
+]
+
+# Exact HTTPS origins serving production browser apps. Both hostname forms are
+# documented as live; the custom domain serves the customer portal.
+_PRODUCTION_ORIGINS: List[str] = [
+    "https://uniex.santhoshv.xyz",
+    "https://admin.santhoshv.xyz",
+    "https://adminuniex.santhoshv.xyz",
     "https://superadmin.santhoshv.xyz",
-    "http://superadmin.santhoshv.xyz",
     "https://superadminuniex.santhoshv.xyz",
-    "http://superadminuniex.santhoshv.xyz",
+    "https://pickup.santhoshv.xyz",
+    "https://pickupuniex.santhoshv.xyz",
+    "https://uniexcourierandcargo.com",
 ]
 
 
@@ -73,11 +76,15 @@ class Settings(BaseSettings):
     DOCKER_LOG_PROXY_URL: str = ""
 
     # --- CORS ---
-    ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
+    ALLOWED_ORIGINS: Union[List[str], str] = []
     CORS_ORIGINS: Optional[str] = None
 
     def get_allowed_origins(self) -> List[str]:
-        raw_origins: List[str] = list(_DEFAULT_TRUSTED_ORIGINS)
+        base_origins = _PRODUCTION_ORIGINS if self.is_production else [
+            *_DEVELOPMENT_ORIGINS,
+            *_PRODUCTION_ORIGINS,
+        ]
+        raw_origins: List[str] = list(base_origins)
 
         if isinstance(self.ALLOWED_ORIGINS, list):
             raw_origins.extend(self.ALLOWED_ORIGINS)
@@ -105,17 +112,6 @@ class Settings(BaseSettings):
             else:
                 raw_origins.extend([x.strip() for x in val.split(",") if x.strip()])
 
-        dev_origins = [
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-            "http://localhost:3001",
-            "http://127.0.0.1:3001",
-            "http://localhost:3002",
-            "http://127.0.0.1:3002",
-        ]
-        if not self.is_production:
-            raw_origins.extend(dev_origins)
-
         cleaned: List[str] = []
         seen = set()
         for item in raw_origins:
@@ -125,6 +121,11 @@ class Settings(BaseSettings):
             if origin and origin not in seen and origin != "*":
                 seen.add(origin)
                 cleaned.append(origin)
+
+        if self.is_production:
+            # Deployment overrides cannot add staging, HTTP, IP, or
+            # arbitrary hosts to the production CORS allowlist.
+            cleaned = [origin for origin in cleaned if origin in _PRODUCTION_ORIGINS]
 
         return cleaned
 
