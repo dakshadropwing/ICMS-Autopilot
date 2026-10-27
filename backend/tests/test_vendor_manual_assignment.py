@@ -92,6 +92,8 @@ def _partner(db, code, name=None, active=True):
         db.add(p)
     else:
         p.is_active = active
+        if name:
+            p.name = name  # another suite may have left this code behind under a different name
     db.commit()
     return p
 
