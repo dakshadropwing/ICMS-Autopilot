@@ -8,7 +8,7 @@
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      DATABASE_URL: postgresql://uniex:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}@postgres:5432/uniex
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"

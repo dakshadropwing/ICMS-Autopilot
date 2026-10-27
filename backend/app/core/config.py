@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings
 from pydantic import model_validator
 
 
-# Values that ship in version control and must never reach production.
+# Development/test placeholders that ship in version control. They are NOT credentials: they exist so local
+# runs and the test suite work without a secret manager, and production refuses to start with any of them.
 _INSECURE_DEFAULTS = {
     "JWT_SECRET": "icms-secret-key-change-in-production-2024",
     "INTERNAL_SERVICE_SECRET": "change-me-internal-secret-shared-with-superadmin-backend",
@@ -366,23 +367,14 @@ class Settings(BaseSettings):
         if not self.is_production:
             return self
 
-        # Safely derive INTERNAL_SERVICE_SECRET from JWT_SECRET if not explicitly configured in production
-        if (
-            getattr(self, "INTERNAL_SERVICE_SECRET", None) == _INSECURE_DEFAULTS.get("INTERNAL_SERVICE_SECRET")
-            and self.JWT_SECRET
-            and self.JWT_SECRET != _INSECURE_DEFAULTS.get("JWT_SECRET")
-            and len(self.JWT_SECRET) >= 32
-        ):
-            self.INTERNAL_SERVICE_SECRET = hashlib.sha256(
-                f"internal-service:{self.JWT_SECRET}".encode("utf-8")
-            ).hexdigest()
-
         problems = []
         for field, insecure in _INSECURE_DEFAULTS.items():
             if getattr(self, field, None) == insecure:
                 problems.append(f"{field} is still the committed default value")
-        if "changeme" in self.DATABASE_URL:
-            problems.append("DATABASE_URL still contains the placeholder password")
+        if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
+            problems.append("DATABASE_URL still contains a placeholder password")
+        if len(self.INTERNAL_SERVICE_SECRET or "") < 16:
+            problems.append("INTERNAL_SERVICE_SECRET must be set explicitly (at least 16 characters); it is no longer derived from JWT_SECRET")
         if len(self.JWT_SECRET) < 32:
             problems.append("JWT_SECRET must be at least 32 characters")
 

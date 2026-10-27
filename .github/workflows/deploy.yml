@@ -15,6 +15,50 @@ jobs:
         uses: actions/checkout@v4
 
       # -----------------------------------------------------------------------
+      # Fail before anything is built or copied if a required secret is not configured.
+      # Only the NAMES of missing secrets are printed, never a value.
+      # -----------------------------------------------------------------------
+      - name: Verify required secrets are configured
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_SUPERADMIN_PASSWORD: ${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}
+          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+          EMAIL_HOST: ${{ secrets.EMAIL_HOST }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          ATLANTIC_USERNAME: ${{ secrets.ATLANTIC_USERNAME }}
+          ATLANTIC_PASSWORD: ${{ secrets.ATLANTIC_PASSWORD }}
+          ATLANTIC_CUSTOMER_CODE: ${{ secrets.ATLANTIC_CUSTOMER_CODE }}
+          CARRIER_WEBHOOK_SECRETS: ${{ secrets.CARRIER_WEBHOOK_SECRETS }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          missing=""
+          for name in DATABASE_URL JWT_SECRET INTERNAL_SERVICE_SECRET ENCRYPTION_KEY \
+                      POSTGRES_PASSWORD POSTGRES_SUPERADMIN_PASSWORD NEXT_PUBLIC_GOOGLE_MAPS_API_KEY \
+                      RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET \
+                      EMAIL_HOST EMAIL_USER EMAIL_PASS EMAIL_FROM \
+                      ATLANTIC_USERNAME ATLANTIC_PASSWORD ATLANTIC_CUSTOMER_CODE \
+                      CARRIER_WEBHOOK_SECRETS EC2_HOST EC2_USERNAME EC2_SSH_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Deployment stopped. Required secrets are not configured:$missing"
+            echo "See docs/security/SECRETS_AND_ROTATION.md for where each one is set."
+            exit 1
+          fi
+          echo "All required secrets are configured."
+
+      # -----------------------------------------------------------------------
       # Write the production .env from GitHub Secrets so it is never in git.
       # -----------------------------------------------------------------------
       - name: Write production .env from secrets
@@ -30,7 +74,7 @@ jobs:
 
           # ── Auth ──────────────────────────────────────────────────────────
           JWT_SECRET=${{ secrets.JWT_SECRET }}
-          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET || secrets.JWT_SECRET }}
+          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET }}
           JWT_ALGORITHM=HS256
           JWT_EXPIRE_MINUTES=480
           REFRESH_TOKEN_DAYS=30
@@ -90,9 +134,9 @@ jobs:
           SHIPROCKET_EMAIL=${{ secrets.SHIPROCKET_EMAIL }}
           SHIPROCKET_PASSWORD=${{ secrets.SHIPROCKET_PASSWORD }}
           ATLANTIC_API_BASE_URL=${{ secrets.ATLANTIC_API_BASE_URL || 'https://cloud.atlanticcourier.net' }}
-          ATLANTIC_USERNAME=${{ secrets.ATLANTIC_USERNAME || 'pan050' }}
-          ATLANTIC_PASSWORD=${{ secrets.ATLANTIC_PASSWORD || 'TallGate19' }}
-          ATLANTIC_CUSTOMER_CODE=${{ secrets.ATLANTIC_CUSTOMER_CODE || 'pan050' }}
+          ATLANTIC_USERNAME=${{ secrets.ATLANTIC_USERNAME }}
+          ATLANTIC_PASSWORD=${{ secrets.ATLANTIC_PASSWORD }}
+          ATLANTIC_CUSTOMER_CODE=${{ secrets.ATLANTIC_CUSTOMER_CODE }}
 
           # ── Carrier webhooks ──────────────────────────────────────────────
           CARRIER_WEBHOOK_SECRETS=${{ secrets.CARRIER_WEBHOOK_SECRETS }}
@@ -128,15 +172,15 @@ jobs:
 
           cat > superadmin-backend/.env << 'EOF'
           ENV=production
-          DATABASE_URL=postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
+          DATABASE_URL=postgresql://uniex:${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}@postgres-superadmin:5432/uniex_superadmin
           DB_POOL_SIZE=10
           DB_MAX_OVERFLOW=20
           DB_POOL_RECYCLE=300
           DB_POOL_PRE_PING=true
-          JWT_SECRET=${{ secrets.JWT_SECRET || 'b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e' }}
+          JWT_SECRET=${{ secrets.JWT_SECRET }}
           JWT_ALGORITHM=HS256
           MONOLITH_INTERNAL_URL=http://backend:8000
-          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET || secrets.JWT_SECRET || 'bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb' }}
+          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET }}
           FRONTEND_URL=https://superadminuniex.santhoshv.xyz
           ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
           API_RATE_LIMIT=120/minute
@@ -144,15 +188,22 @@ jobs:
           RATE_LIMITS_ENABLED=true
           ENABLE_DOCS=false
           DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375
-          SMTP_HOST=${{ secrets.EMAIL_HOST || 'smtp.hostinger.com' }}
+          SMTP_HOST=${{ secrets.EMAIL_HOST }}
           SMTP_PORT=587
-          SMTP_USER=${{ secrets.EMAIL_USER || 'ashwin@dropwinggroups.com' }}
-          SMTP_PASSWORD=${{ secrets.EMAIL_PASS || 'q7|YNNCfsVX' }}
-          SMTP_FROM=UniEx Platform <${{ secrets.EMAIL_USER || 'ashwin@dropwinggroups.com' }}>
-          ENCRYPTION_KEY=${{ secrets.ENCRYPTION_KEY || '2d863419adc1280f5852baa89e6cd3623dd14b69fc7de5fee043f33a9380d865' }}
+          SMTP_USER=${{ secrets.EMAIL_USER }}
+          SMTP_PASSWORD=${{ secrets.EMAIL_PASS }}
+          SMTP_FROM=UniEx Platform <${{ secrets.EMAIL_USER }}>
+          ENCRYPTION_KEY=${{ secrets.ENCRYPTION_KEY }}
           EOF
 
           cp superadmin-backend/.env .env
+          # Values docker compose itself needs (database passwords, build-time public key).
+          {
+            echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}"
+            echo "POSTGRES_SUPERADMIN_PASSWORD=${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}"
+            echo "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}"
+          } >> .env
+          chmod 600 .env backend/.env superadmin-backend/.env
 
       # -----------------------------------------------------------------------
       # Free EC2 disk space, fix permissions, and clean stale migrations before transfer
@@ -256,34 +307,12 @@ jobs:
             cd ~/Client/Uniex
             rm -rf .git 2>/dev/null || true
 
-            mkdir -p superadmin-backend
-            if [ ! -f superadmin-backend/.env ]; then
-              echo "superadmin-backend/.env missing on EC2, generating fallback..."
-              echo "ENV=production" > superadmin-backend/.env
-              echo "DATABASE_URL=postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin" >> superadmin-backend/.env
-              echo "DB_POOL_SIZE=10" >> superadmin-backend/.env
-              echo "DB_MAX_OVERFLOW=20" >> superadmin-backend/.env
-              echo "DB_POOL_RECYCLE=300" >> superadmin-backend/.env
-              echo "DB_POOL_PRE_PING=true" >> superadmin-backend/.env
-              echo "JWT_SECRET=b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e" >> superadmin-backend/.env
-              echo "JWT_ALGORITHM=HS256" >> superadmin-backend/.env
-              echo "MONOLITH_INTERNAL_URL=http://backend:8000" >> superadmin-backend/.env
-              echo "INTERNAL_SERVICE_SECRET=bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb" >> superadmin-backend/.env
-              echo "FRONTEND_URL=https://superadminuniex.santhoshv.xyz" >> superadmin-backend/.env
-              echo 'ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]' >> superadmin-backend/.env
-              echo "API_RATE_LIMIT=120/minute" >> superadmin-backend/.env
-              echo "MUTATION_RATE_LIMIT=30/minute" >> superadmin-backend/.env
-              echo "RATE_LIMITS_ENABLED=true" >> superadmin-backend/.env
-              echo "ENABLE_DOCS=false" >> superadmin-backend/.env
-              echo "DOCKER_LOG_PROXY_URL=http://docker-log-proxy:2375" >> superadmin-backend/.env
-              echo "SMTP_HOST=smtp.hostinger.com" >> superadmin-backend/.env
-              echo "SMTP_PORT=587" >> superadmin-backend/.env
-              echo "SMTP_USER=ashwin@dropwinggroups.com" >> superadmin-backend/.env
-              echo 'SMTP_PASSWORD=q7|YNNCfsVX' >> superadmin-backend/.env
-              echo "SMTP_FROM=UniEx Platform <ashwin@dropwinggroups.com>" >> superadmin-backend/.env
-              echo "ENCRYPTION_KEY=2d863419adc1280f5852baa89e6cd3623dd14b69fc7de5fee043f33a9380d865" >> superadmin-backend/.env
+            # The environment files are written from secrets earlier in this workflow and copied with the source.
+            # There is deliberately no generated fallback: missing credentials must stop the deployment.
+            if [ ! -s superadmin-backend/.env ] || [ ! -s .env ]; then
+              echo "::error::Environment files are missing on the server. Deployment stopped; nothing was started."
+              exit 1
             fi
-            cp superadmin-backend/.env .env 2>/dev/null || true
 
             echo "=== Freeing disk space before migration ==="
             sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true

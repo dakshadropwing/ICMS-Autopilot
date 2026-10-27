@@ -113,7 +113,7 @@ Content-Type: application/json
 **Response (200 OK)**:
 ```json
 {
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "access_token": "<access_token>",
   "token_type": "bearer",
   "user": {
     "id": 4,

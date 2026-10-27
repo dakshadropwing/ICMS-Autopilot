@@ -520,8 +520,8 @@ These are Atlantic Courier API credentials set as Python defaults — not in an 
 
 **Hardcoded secrets in docker-compose.yml** (committed):
 ```yaml
-JWT_SECRET: b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e
-INTERNAL_SERVICE_SECRET: bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb
+JWT_SECRET: <redacted: set via the secret manager>
+INTERNAL_SERVICE_SECRET: <redacted: set via the secret manager>
 ```
 These secrets are in `docker-compose.yml` and are therefore **committed to the repository and tracked in git history**.
 
@@ -606,13 +606,13 @@ Booking OTP verification is disabled by default because the Flutter app does not
 - **Files:** `docker-compose.yml:141-142`
 - **Evidence:**
   ```yaml
-  JWT_SECRET: b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e
-  INTERNAL_SERVICE_SECRET: bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb
+  JWT_SECRET: <redacted: set via the secret manager>
+  INTERNAL_SERVICE_SECRET: <redacted: set via the secret manager>
   ```
   `docker-compose.yml` is tracked by git (not in `.gitignore`). The same values appear in `backend/.env` and `superadmin-backend/.env` (gitignored but present on disk).
 - **Business Impact:** The JWT signing secret is in git history. Anyone who can read the repository can forge JWTs for any user including superadmins. The internal service secret allows calling internal service-to-service endpoints.
 - **Fix:**
-  1. Remove hardcoded secret values from `docker-compose.yml` — use env var references: `JWT_SECRET: ${JWT_SECRET}`
+  1. Remove hardcoded secret values from `docker-compose.yml` — use env var references: `JWT_SECRET: <redacted: set via the secret manager>
   2. Add a `.env` file at the repo root (gitignored) for docker-compose secret injection
   3. Rotate both `JWT_SECRET` and `INTERNAL_SERVICE_SECRET` immediately
   4. Invalidate all existing user sessions (they were signed with the compromised secret)

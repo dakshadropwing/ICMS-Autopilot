@@ -27,7 +27,7 @@ services:
     environment:
       POSTGRES_DB: uniex
       POSTGRES_USER: uniex
-      POSTGRES_PASSWORD: uniex_pass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}
     volumes:
       - uniex_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -61,7 +61,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      DATABASE_URL: postgresql://uniex:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}@postgres:5432/uniex
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"
@@ -89,7 +89,7 @@ services:
     environment:
       POSTGRES_DB: uniex_superadmin
       POSTGRES_USER: uniex
-      POSTGRES_PASSWORD: uniex_sa_db2024
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERADMIN_PASSWORD:?POSTGRES_SUPERADMIN_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}
     volumes:
       - uniex_superadmin_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -135,7 +135,7 @@ services:
     env_file:
       - ./superadmin-backend/.env
     environment:
-      DATABASE_URL: postgresql://uniex:uniex_sa_db2024@postgres-superadmin:5432/uniex_superadmin
+      DATABASE_URL: postgresql://uniex:${POSTGRES_SUPERADMIN_PASSWORD:?POSTGRES_SUPERADMIN_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}@postgres-superadmin:5432/uniex_superadmin
       ENV: production
       MONOLITH_INTERNAL_URL: http://backend:8000
       # Read-only container list/logs, via the docker-log-proxy sidecar below --
@@ -167,7 +167,7 @@ services:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
-        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: AIzaSyAsyG2TJUOOoFhEu7ByPJ3CPIPLP5kJ5Fo
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:?NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is required for the portal build (set it in the deployment environment; no default is provided)}
     image: uniex_portal:latest
     container_name: uniex_portal
     restart: unless-stopped
