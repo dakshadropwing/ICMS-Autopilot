@@ -271,7 +271,10 @@ def _resolve_pricing(
 
     # 3PL Carrier Assignment Policy
     cfg = get_pricing_config(db, tenant_id=tenant_id)
-    assign_mode = (getattr(cfg, "carrier_assignment_mode", None) or "auto").strip().lower()
+    from app.services.vendor_assignment_service import auto_assignment_opted_in
+    configured_mode = (getattr(cfg, "carrier_assignment_mode", None) or "auto").strip().lower()
+    # Manual unless a tenant's "auto" is backed by the platform opt-in flag (off by default).
+    assign_mode = "auto" if auto_assignment_opted_in(configured_mode) else "manual"
 
     resolved_service_tier = chosen.service_tier or req.service_tier or "STANDARD"
     recommended_carrier_code = chosen.carrier_code
@@ -283,7 +286,7 @@ def _resolve_pricing(
         courier_name = chosen.courier_name
         assignment_status = "admin_assigned"
     elif assign_mode == "manual":
-        # Keep vendor assignment pending for admin review
+        # No vendor is chosen automatically; an admin assigns one. The recommendation is display-only.
         carrier_code = None
         courier_name = "Pending Admin Assignment"
         assignment_status = "pending_admin_approval"

@@ -342,6 +342,10 @@ class Settings(BaseSettings):
     ENABLE_DOCS: bool = False
     ALLOW_DEV_OTP: bool = False
 
+    # Third-party vendor selection is manual. A tenant's `carrier_assignment_mode = "auto"` only
+    # takes effect when this opt-in flag is also enabled (off by default).
+    AUTO_VENDOR_ASSIGNMENT_ENABLED: bool = False
+
     # --- Account lockout after repeated failed logins ---
     MAX_LOGIN_ATTEMPTS: int = 8
     LOCKOUT_MINUTES: int = 5

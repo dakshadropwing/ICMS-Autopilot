@@ -23,6 +23,7 @@ from app.models.tracking import TrackingEvent
 from app.models.user import User
 from app.models.manifest import Manifest, ManifestItem
 from app.models.hub import Hub
+from app.services import vendor_assignment_service
 from app.services.document_service import generate_dispatch_manifest_pdf
 
 logger = logging.getLogger("icms.manifest.api")
@@ -928,14 +929,18 @@ def dispatch_manifest_shipments(
             skipped_terminal.append(s.id)
             continue
 
-        # Ensure 3PL carrier AWB is fetched from vendor if not already assigned
-        if not s.carrier_awb:
+        # Fetch the 3PL carrier AWB only from the vendor an admin assigned. Dispatch never picks a
+        # vendor (no default, no fallback): the manifest's carrier label is just the handover note.
+        assigned_code = vendor_assignment_service.assigned_vendor_code(s)
+        if not s.carrier_awb and assigned_code is None:
+            s.assignment_pending_reason = "No vendor assigned: assign a vendor before the carrier AWB can be booked"
+        if not s.carrier_awb and assigned_code is not None:
             try:
                 from app.carriers.base import CarrierShipmentRequest
                 from app.carriers.registry import carrier_registry
                 from app.models.carrier import CarrierShipment
 
-                c_code = carrier_registry.resolve_carrier_code(s.courier_name or carrier_name)
+                c_code = assigned_code
                 req_carrier = CarrierShipmentRequest(
                     shipment_id=s.id,
                     booking_number=s.booking_number,
@@ -963,7 +968,7 @@ def dispatch_manifest_shipments(
                 carrier_resp = carrier_registry.create_shipment_with_fallback(
                     carrier_code=c_code,
                     request=req_carrier,
-                    fallback_to_shiprocket=True,
+                    fallback_to_shiprocket=False,
                 )
                 if carrier_resp and carrier_resp.success and carrier_resp.carrier_awb:
                     s.carrier_awb = carrier_resp.carrier_awb

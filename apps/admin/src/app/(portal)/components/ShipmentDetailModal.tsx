@@ -375,13 +375,20 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   // 3PL Routing & Assignment Policy State
   const [assigningCarrier, setAssigningCarrier] = useState(false);
-  const [carrierOverrideCode, setCarrierOverrideCode] = useState(shipment?.carrier_code || shipment?.recommended_carrier_code || 'DHL');
+  // No default vendor: the admin must pick one explicitly.
+  const [carrierOverrideCode, setCarrierOverrideCode] = useState(shipment?.carrier_code || '');
   const [carrierPartners, setCarrierPartners] = useState<any[]>([]);
   const [carrierAssignMsg, setCarrierAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const [carrierPartnersLoaded, setCarrierPartnersLoaded] = useState(false);
   useEffect(() => {
-    deliveryPartnersApi.list().then(setCarrierPartners).catch(() => {});
+    deliveryPartnersApi
+      .list()
+      .then((list) => setCarrierPartners((list || []).filter((p: any) => p.is_active !== false)))
+      .catch(() => {})
+      .finally(() => setCarrierPartnersLoaded(true));
   }, []);
+  const vendorUnassigned = !shipment?.carrier_code;
 
   const handleAssignCarrier = async (carrierCodeToAssign: string) => {
     if (!carrierCodeToAssign || !shipment?.id) return;
@@ -1522,7 +1529,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
                             : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-300 dark:border-blue-700'
                         }`}>
-                          {shipment.carrier_assignment_status === 'pending_admin_approval'
+                          {vendorUnassigned
+                            ? 'No Vendor Assigned'
+                            : shipment.carrier_assignment_status === 'pending_admin_approval'
                             ? 'Pending Admin Approval'
                             : shipment.carrier_assignment_status === 'auto_assigned'
                             ? 'Auto-Assigned'
@@ -1533,9 +1542,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <span className="text-sm font-black text-[var(--text-primary)]">
                           {shipment.service_tier ? `${shipment.service_tier} Tier` : (shipment.service_name || 'Standard Tier')}
                         </span>
-                        {shipment.carrier_code && (
+                        {shipment.carrier_code ? (
                           <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2 py-0.5 rounded-md">
                             Active 3PL: {shipment.courier_name} ({shipment.carrier_code})
+                          </span>
+                        ) : (
+                          <span data-testid="no-vendor-assigned" className="text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                            No vendor assigned yet
                           </span>
                         )}
                       </div>
@@ -1547,7 +1560,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-3 py-2 text-xs flex items-center gap-2.5">
                       <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       <div>
-                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">Recommended Least-Cost 3PL</span>
+                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">Suggested Least-Cost 3PL (not assigned)</span>
                         <span className="font-extrabold text-emerald-900 dark:text-emerald-100">
                           {shipment.recommended_courier_name || shipment.recommended_carrier_code} ({shipment.recommended_carrier_code})
                         </span>
@@ -1571,8 +1584,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 {/* Actions Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div className="text-xs text-[var(--text-secondary)]">
-                    {shipment.carrier_assignment_status === 'pending_admin_approval'
-                      ? 'System calculated this vendor as the lowest cost for the customer SLA. Approve recommendation or override below:'
+                    {vendorUnassigned
+                      ? 'No vendor has been assigned. Vendors are never chosen automatically: select one below to assign it (the lowest-cost suggestion is shown for reference only).'
                       : 'You can re-assign or override the 3PL linehaul vendor at any time before handover:'}
                   </div>
 
@@ -1596,25 +1609,18 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         onChange={(e) => setCarrierOverrideCode(e.target.value)}
                         className="px-2.5 py-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
                       >
-                        {carrierPartners.length > 0 ? (
-                          carrierPartners.map((p) => (
-                            <option key={p.code} value={p.code}>
-                              {p.name} ({p.code})
-                            </option>
-                          ))
-                        ) : (
-                          <>
-                            <option value="DHL">DHL Express (DHL)</option>
-                            <option value="FEDEX">FedEx (FEDEX)</option>
-                            <option value="ATLANTIC">Atlantic (ATLANTIC)</option>
-                            <option value="UPS">UPS (UPS)</option>
-                            <option value="ARAMEX">Aramex (ARAMEX)</option>
-                          </>
-                        )}
+                        <option value="">
+                          {!carrierPartnersLoaded ? 'Loading vendors…' : carrierPartners.length ? 'Select a vendor…' : 'No vendors available'}
+                        </option>
+                        {carrierPartners.map((p) => (
+                          <option key={p.code} value={p.code}>
+                            {p.name} ({p.code})
+                          </option>
+                        ))}
                       </select>
                       <button
                         onClick={() => handleAssignCarrier(carrierOverrideCode)}
-                        disabled={assigningCarrier || carrierOverrideCode === shipment.carrier_code}
+                        disabled={assigningCarrier || !carrierOverrideCode || carrierOverrideCode === shipment.carrier_code}
                         className="px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-surface-hover)] hover:bg-[var(--border-soft)] border border-[var(--border-soft)] disabled:opacity-40 cursor-pointer transition-all flex items-center gap-1"
                       >
                         {assigningCarrier ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}

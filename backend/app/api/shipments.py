@@ -53,6 +53,7 @@ from app.services.email_service import send_booking_confirmation, send_status_up
 from app.services import notification_service, wallet_service, audit_service, cash_service
 from app.services.notification_service import send_branded_shipment_notification
 from app.services.status_guard import check_advancement_prerequisites, NON_FORWARD_STATUSES
+from app.services.vendor_assignment_service import VENDOR_ASSIGN_ROLES, assign_vendor, resolve_vendor
 
 logger = logging.getLogger("icms.api.shipments")
 
@@ -1022,56 +1023,20 @@ def assign_carrier_endpoint(
     """Admin / Ops: assign or approve 3PL carrier for a shipment.
     Supports 1-click approval of recommended least-cost vendor or manual vendor override.
     """
+    if current_user.role not in VENDOR_ASSIGN_ROLES:
+        raise HTTPException(status_code=403, detail="Only admin or operations users can assign a vendor.")
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    resolve_vendor(db, body.carrier_code)  # reject an unknown / blank / inactive vendor before anything else
     check_advancement_prerequisites(db, shipment, "vendor_allocated")
-    carrier_code_clean = body.carrier_code.strip().upper()
 
-    from app.models.delivery_partner import DeliveryPartner
-    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == carrier_code_clean).first()
-    courier_name = body.courier_name or (partner.name if partner else carrier_code_clean)
-
-    old_carrier = shipment.carrier_code
-    old_status = shipment.carrier_assignment_status
-
-    shipment.carrier_code = carrier_code_clean
-    shipment.courier_name = courier_name
-    if body.service_name:
-        shipment.service_name = body.service_name
-    shipment.carrier_assignment_status = "admin_assigned"
-    shipment.updated_at = datetime.datetime.utcnow()
-
-    # Automatically book with live carrier (e.g. Atlantic) if assigned
-    _auto_book_atlantic_if_needed(db, shipment)
-
-    # Log tracking event
-    desc = f"Carrier assigned to {shipment.courier_name} ({shipment.carrier_code}) by {current_user.full_name or current_user.email}."
-    if shipment.carrier_awb:
-        desc += f" 3PL Tracking: {shipment.carrier_awb}."
-    event = TrackingEvent(
-        shipment_id=shipment.id,
-        status=shipment.status,
-        title="Carrier Assigned",
-        source="Operations",
-        location="Operations Hub",
-        description=desc,
-        timestamp=datetime.datetime.utcnow(),
+    # Validates the vendor, persists it, advances status and writes the audit entry.
+    assign_vendor(
+        db, shipment, body.carrier_code, current_user,
+        courier_name=body.courier_name, service_name=body.service_name, source="assign-carrier",
+        # Booking with the vendor an admin just assigned (e.g. Atlantic live API) is part of this explicit action.
+        after_assign=lambda s: _auto_book_atlantic_if_needed(db, s),
     )
-    db.add(event)
-
-    audit_service.record(
-        db,
-        action="CARRIER_ASSIGNMENT",
-        actor=current_user,
-        entity_type="shipment",
-        entity_id=shipment.id,
-        new_value={
-            "carrier_code": carrier_code_clean,
-            "courier_name": courier_name,
-            "old_carrier": old_carrier,
-            "old_status": old_status,
-        },
-        commit=True,
-    )
+    db.commit()
 
     db.refresh(shipment)
     return shipment
