@@ -88,6 +88,13 @@ archive.tar.gz
 
 # Database backups
 db-backups/
+# Backup files and per-tenant restore exports must never be committed (see docs/operations/BACKUP_AND_TENANT_RESTORE.md)
+*.sql.gz
+*.sql.gz.gpg
+*.sql.gz.sha256
+.uniex-restore/
+tenant-restore-exports/
+t[0-9]*_[0-9]*/manifest.json
 config.bat
 *%LOCALAPPDATA%*
 
