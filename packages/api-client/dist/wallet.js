@@ -18,8 +18,13 @@ export const walletApi = {
         method: 'POST',
         body: JSON.stringify(payload),
     }),
-    payWithWallet: (shipment_id, amount) => request('/api/wallet/pay', {
+    /**
+     * Pay (all or part of) a shipment from the wallet. Pass an `idempotencyKey`
+     * so a retried request replays the first result instead of debiting twice.
+     */
+    payWithWallet: (shipment_id, amount, idempotencyKey) => request('/api/wallet/pay', {
         method: 'POST',
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
         body: JSON.stringify({ shipment_id, amount }),
     }),
 };

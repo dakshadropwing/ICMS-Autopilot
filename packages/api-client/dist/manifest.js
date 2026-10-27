@@ -62,13 +62,14 @@ export const manifestApi = {
             q.append('limit', String(params.limit));
         return request(`/api/manifest/history?${q.toString()}`);
     },
-    getById: (manifestId) => {
-        return request(`/api/manifest/${manifestId}`);
+    getById: (manifestId, hubId) => {
+        const q = hubId ? `?hub_id=${hubId}` : '';
+        return request(`/api/manifest/${manifestId}${q}`);
     },
-    downloadPdf: async (manifestId) => {
+    downloadPdf: async (manifestId, hubId) => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
         const baseUrl = getApiBaseUrl();
-        const res = await fetch(`${baseUrl}/api/manifest/${manifestId}/download`, {
+        const res = await fetch(`${baseUrl}/api/manifest/${manifestId}/download${hubId ? `?hub_id=${hubId}` : ''}`, {
             method: 'GET',
             headers: {
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),

@@ -40,6 +40,15 @@ export const authApi = {
         body: JSON.stringify({ mfa_token, totp_code, backup_code }),
     }),
     mfaBackupCodesStatus: () => request('/api/auth/mfa/backup-codes/status'),
+    listSessions: () => request('/api/auth/sessions'),
+    revokeSession: (sessionId) => request(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
+    revokeOtherSessions: () => request('/api/auth/sessions/revoke-others', { method: 'POST' }),
+    getSecurityEvents: () => request('/api/auth/security/events?limit=50'),
+    getSecurityPreferences: () => request('/api/auth/security/preferences'),
+    saveSecurityPreferences: (body) => request('/api/auth/security/preferences', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+    }),
     mfaRegenerateBackupCodes: (totp_code) => request('/api/auth/mfa/backup-codes/regenerate', {
         method: 'POST',
         body: JSON.stringify({ totp_code }),

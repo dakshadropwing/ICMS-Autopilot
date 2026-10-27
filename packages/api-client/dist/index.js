@@ -10,6 +10,7 @@
 export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, getToken, setToken, getRefreshToken, setRefreshToken, } from './core';
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
+export { settingsApi } from './settings';
 export { pricingApi } from './pricing';
 export { shipmentsApi, trackingApi, addressesApi, adminApi, operationsApi, fieldApi, } from './shipments';
 export { paymentsApi } from './payments';

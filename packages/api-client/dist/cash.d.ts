@@ -20,6 +20,14 @@ export interface CashTransaction {
     is_reconciled: boolean;
     collected_at: string;
 }
+export interface CashSummary {
+    /** COD shipments marked paid that have no ledger entry yet. */
+    unledgered_count: number;
+    unledgered_amount: number;
+    /** COD shipments whose cash has not been collected yet. */
+    outstanding_count: number;
+    outstanding_amount: number;
+}
 export interface CashHandoverPayload {
     transaction_ids: number[];
     hub_manager_id: number;
@@ -34,6 +42,12 @@ export declare const cashApi: {
     listTransactions: (params?: {
         reconciled?: boolean;
     }) => Promise<CashTransaction[]>;
+    /** COD cash the ledger alone cannot show (settled-but-unledgered, still outstanding). */
+    summary: () => Promise<CashSummary>;
+    /** Finance: create ledger entries for COD shipments already marked paid that have none. */
+    backfill: () => Promise<{
+        created: number;
+    }>;
     /** My own collected-cash transactions (field roles). */
     myTransactions: () => Promise<CashTransaction[]>;
     /** Rider hands collected cash to a hub manager. */

@@ -17,6 +17,10 @@ export const cashApi = {
         const qs = params ? toQueryString(params) : '';
         return request(`/api/cash/transactions${qs ? `?${qs}` : ''}`);
     },
+    /** COD cash the ledger alone cannot show (settled-but-unledgered, still outstanding). */
+    summary: () => request('/api/cash/summary'),
+    /** Finance: create ledger entries for COD shipments already marked paid that have none. */
+    backfill: () => request('/api/cash/backfill', { method: 'POST' }),
     /** My own collected-cash transactions (field roles). */
     myTransactions: () => request('/api/cash/my-transactions'),
     /** Rider hands collected cash to a hub manager. */

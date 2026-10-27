@@ -21,17 +21,22 @@ async function request(path, options = {}) {
     const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
     if (!res.ok) {
         let detail = `HTTP ${res.status}`;
+        let missing = [];
         try {
             const err = await res.json();
             if (typeof err.detail === 'string')
                 detail = err.detail;
+            else if (err.detail && typeof err.detail.message === 'string') {
+                detail = err.detail.message;
+                missing = Array.isArray(err.detail.missing) ? err.detail.missing : [];
+            }
             else if (Array.isArray(err.detail))
                 detail = err.detail.map((e) => e.msg || JSON.stringify(e)).join(', ');
             else if (err.message)
                 detail = err.message;
         }
         catch { }
-        throw new Error(detail);
+        throw Object.assign(new Error(detail), { missing });
     }
     if (res.status === 204)
         return undefined;
@@ -211,6 +216,40 @@ export const superadminApi = {
     deleteOperator: (operatorId) => request(`/api/superadmin/operators/${operatorId}`, { method: 'DELETE' }),
     // ── Billing ───────────────────────────────────────────────────────────────
     getBillingSummary: () => request('/api/superadmin/billing/summary'),
+    getSellerProfile: () => request('/api/superadmin/billing/seller-profile'),
+    saveSellerProfile: (body) => request('/api/superadmin/billing/seller-profile', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+    }),
+    issueInvoice: (body) => request('/api/superadmin/billing/invoices', {
+        method: 'POST',
+        body: JSON.stringify(body),
+    }),
+    listInvoices: (params = {}) => {
+        const query = new URLSearchParams();
+        Object.entries(params).forEach(([k, v]) => {
+            if (v !== undefined)
+                query.set(k, String(v));
+        });
+        const qs = query.toString();
+        return request(`/api/superadmin/billing/invoices${qs ? `?${qs}` : ''}`);
+    },
+    downloadInvoicePdf: async (invoiceId, invoiceNumber) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+        const res = await fetch(`${getSuperadminApiBaseUrl()}/api/superadmin/billing/invoices/${invoiceId}/pdf`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok)
+            throw new Error(`Could not download the invoice (HTTP ${res.status}).`);
+        const url = URL.createObjectURL(await res.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${invoiceNumber.replace(/\//g, '-')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     // ── Tenant Integration Overrides ──────────────────────────────────────────
     listTenantIntegrations: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/integrations`),
     updateTenantIntegration: (tenantId, providerCode, data) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'PATCH', body: JSON.stringify(data) }),

@@ -2,6 +2,73 @@
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
 import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult, MaintenanceSchedule, MaintenanceIpBypass } from './types';
+export interface BillingSellerProfile {
+    legal_name: string | null;
+    gstin: string | null;
+    address: string | null;
+    state: string | null;
+    pincode: string | null;
+    email: string | null;
+    phone: string | null;
+    invoice_prefix: string;
+    default_gst_rate: string | null;
+    missing_for_invoicing: string[];
+}
+export interface BillingSellerProfileInput {
+    legal_name: string | null;
+    gstin: string | null;
+    address: string | null;
+    state: string | null;
+    pincode: string | null;
+    email: string | null;
+    phone: string | null;
+    invoice_prefix: string;
+    default_gst_rate: number | null;
+}
+export interface InvoiceLineInput {
+    description: string;
+    quantity?: string;
+    unit_price: string;
+}
+export interface InvoiceIssueInput {
+    tenant_id: number;
+    subscription_id?: number;
+    line_items?: InvoiceLineInput[];
+    due_date?: string;
+    notes?: string;
+}
+export interface IssuedInvoice {
+    id: number;
+    invoice_number: string;
+    financial_year: string;
+    tenant_id: number;
+    issue_date: string;
+    due_date: string | null;
+    currency: string;
+    line_items: {
+        description: string;
+        quantity: string;
+        unit_price: string;
+        amount: string;
+    }[];
+    subtotal: string;
+    tax_rate: string;
+    tax_treatment: 'intra_state' | 'inter_state';
+    cgst_amount: string;
+    sgst_amount: string;
+    igst_amount: string;
+    total: string;
+    payment_status: string;
+}
+export interface InvoiceListItem {
+    id: number;
+    invoice_number: string;
+    tenant_id: number;
+    issue_date: string;
+    total: string;
+    currency: string;
+    payment_status: string;
+}
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -255,6 +322,18 @@ export declare const superadminApi: {
         operator_id: number;
     }>;
     getBillingSummary: () => Promise<BillingSummaryOut>;
+    getSellerProfile: () => Promise<BillingSellerProfile>;
+    saveSellerProfile: (body: BillingSellerProfileInput) => Promise<BillingSellerProfile>;
+    issueInvoice: (body: InvoiceIssueInput) => Promise<IssuedInvoice>;
+    listInvoices: (params?: {
+        tenant_id?: number;
+        limit?: number;
+        offset?: number;
+    }) => Promise<{
+        total: number;
+        items: InvoiceListItem[];
+    }>;
+    downloadInvoicePdf: (invoiceId: number, invoiceNumber: string) => Promise<void>;
     listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;
     updateTenantIntegration: (tenantId: number, providerCode: string, data: {
         is_enabled?: boolean;
