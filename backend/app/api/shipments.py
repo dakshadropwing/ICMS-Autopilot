@@ -4,6 +4,7 @@ import io
 import logging
 import uuid
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status, Query, UploadFile, File
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from app.core.config import settings
@@ -53,7 +54,10 @@ from app.services.email_service import send_booking_confirmation, send_status_up
 from app.services import notification_service, wallet_service, audit_service, cash_service
 from app.services.notification_service import send_branded_shipment_notification
 from app.services.status_guard import check_advancement_prerequisites, NON_FORWARD_STATUSES
-from app.services.vendor_assignment_service import VENDOR_ASSIGN_ROLES, assign_vendor, resolve_vendor
+from app.services import vendor_comparison_service
+from app.services.vendor_assignment_service import (
+    VENDOR_ASSIGN_ROLES, LOCKED_STATUSES as _VENDOR_LOCKED_STATUSES, assign_vendor, resolve_vendor,
+)
 
 logger = logging.getLogger("icms.api.shipments")
 
@@ -1038,6 +1042,99 @@ def assign_carrier_endpoint(
     )
     db.commit()
 
+    db.refresh(shipment)
+    return shipment
+
+
+class VendorSelectionConfirmIn(BaseModel):
+    """An admin's confirmation of one reviewed vendor + service from the comparison."""
+    carrier_code: str
+    service_name: str
+    # The vendor cost the admin reviewed; a change since then is reported instead of silently applied.
+    reviewed_vendor_cost: Optional[float] = None
+    # Required when the chosen rate card is flagged stale.
+    acknowledge_stale: bool = False
+
+
+@router.get("/{shipment_id}/vendor-options")
+def get_vendor_options(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops: eligible vendors and services for this shipment, side by side.
+
+    Read-only: nothing is assigned. Values a rate card does not provide are returned as null.
+    """
+    if current_user.role not in VENDOR_ASSIGN_ROLES:
+        raise HTTPException(status_code=403, detail="Only admin or operations users can compare vendors.")
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    try:
+        comparison = vendor_comparison_service.compare_vendors(db, shipment, tenant_id=tenant_id)
+    except HTTPException:
+        raise
+    except Exception as exc:  # quote engine / rate data failure: retryable, never a partial guess
+        logger.warning("Vendor comparison failed for shipment %s: %s", shipment_id, exc)
+        raise HTTPException(status_code=503, detail="Vendor rates could not be loaded. Try again.")
+    comparison["assignable"] = shipment.status not in _VENDOR_LOCKED_STATUSES
+    comparison["shipment_status"] = shipment.status
+    return comparison
+
+
+@router.post("/{shipment_id}/confirm-vendor", response_model=ShipmentOut)
+def confirm_vendor_selection(
+    shipment_id: int,
+    body: VendorSelectionConfirmIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops: confirm the reviewed vendor + service. Re-checks it against the current rate
+    cards, then persists that exact vendor and service (booking, dispatch and audit use them)."""
+    if current_user.role not in VENDOR_ASSIGN_ROLES:
+        raise HTTPException(status_code=403, detail="Only admin or operations users can assign a vendor.")
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    resolve_vendor(db, body.carrier_code)
+    try:
+        comparison = vendor_comparison_service.compare_vendors(db, shipment, tenant_id=tenant_id)
+    except Exception as exc:
+        logger.warning("Vendor re-check failed for shipment %s: %s", shipment_id, exc)
+        raise HTTPException(status_code=503, detail="Vendor rates could not be re-checked. Nothing was changed; try again.")
+    option = vendor_comparison_service.find_option(comparison, body.carrier_code, body.service_name)
+    if option is None:
+        raise HTTPException(
+            status_code=409,
+            detail="The selected vendor and service are no longer available for this shipment. Refresh the comparison and choose again.",
+        )
+    if option["rate_stale"] and not body.acknowledge_stale:
+        raise HTTPException(
+            status_code=409,
+            detail=f"The {option['courier_name']} rate card was last updated {option['rate_age_days']} days ago. Confirm that you accept a possibly outdated rate.",
+        )
+    if (body.reviewed_vendor_cost is not None and option["vendor_cost"] is not None
+            and abs(option["vendor_cost"] - body.reviewed_vendor_cost) > vendor_comparison_service.COST_TOLERANCE):
+        raise HTTPException(
+            status_code=409,
+            detail=f"The rate changed from {body.reviewed_vendor_cost:.2f} to {option['vendor_cost']:.2f} since you reviewed it. Review the comparison again.",
+        )
+    check_advancement_prerequisites(db, shipment, "vendor_allocated")
+
+    assign_vendor(
+        db, shipment, option["carrier_code"], current_user,
+        courier_name=option["courier_name"], service_name=option["service_name"],
+        service_tier=option["service_tier"], source="vendor-comparison",
+        audit_extra={
+            "selected_vendor_cost": option["vendor_cost"],
+            "selected_transit": option["transit"],
+            "rate_as_of": option["rate_as_of"],
+            "rate_stale_acknowledged": bool(option["rate_stale"] and body.acknowledge_stale),
+            "was_recommended": option["recommended"],
+            "options_compared": len(comparison["options"]),
+        },
+        after_assign=lambda s: _auto_book_atlantic_if_needed(db, s),
+    )
+    db.commit()
     db.refresh(shipment)
     return shipment
 

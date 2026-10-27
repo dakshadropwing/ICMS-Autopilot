@@ -26,7 +26,7 @@ PENDING_STATUS = "pending_admin_approval"
 VENDOR_ASSIGN_ROLES = ("superadmin", "admin", "tenant_admin", "branch_admin", "operations", "manager")
 
 # Once the consignment is handed to a carrier (or finished) the vendor can no longer change.
-_LOCKED_STATUSES = (
+LOCKED_STATUSES = (
     "dispatched", "in_transit", "customs_cleared", "out_for_delivery",
     "delivered", "return_to_origin", "cancelled",
 )
@@ -88,6 +88,8 @@ def assign_vendor(
     *,
     courier_name: Optional[str] = None,
     service_name: Optional[str] = None,
+    service_tier: Optional[str] = None,
+    audit_extra: Optional[Dict] = None,
     source: str = "manual",
     advance_status: bool = True,
     after_assign: Optional[Callable[[Shipment], None]] = None,
@@ -100,7 +102,7 @@ def assign_vendor(
     """
     if getattr(actor, "role", None) not in VENDOR_ASSIGN_ROLES:
         raise HTTPException(status_code=403, detail="Only admin or operations users can assign a vendor.")
-    if shipment.status in _LOCKED_STATUSES:
+    if shipment.status in LOCKED_STATUSES:
         raise HTTPException(
             status_code=409,
             detail=f"Vendor cannot be changed: shipment is already '{shipment.status}'.",
@@ -110,6 +112,8 @@ def assign_vendor(
     before = {
         "carrier_code": shipment.carrier_code,
         "courier_name": shipment.courier_name,
+        "service_name": shipment.service_name,
+        "service_tier": shipment.service_tier,
         "carrier_assignment_status": shipment.carrier_assignment_status,
         "status": shipment.status,
     }
@@ -117,6 +121,8 @@ def assign_vendor(
     shipment.courier_name = courier_name or vendor["name"]
     if service_name:
         shipment.service_name = service_name
+    if service_tier:
+        shipment.service_tier = service_tier
     shipment.carrier_assignment_status = "admin_assigned"
     shipment.assignment_pending_reason = None
     if advance_status and shipment.status in _ALLOCATABLE_STATUSES:
@@ -133,7 +139,9 @@ def assign_vendor(
         source="Operations",
         location="Operations Hub",
         description=(
-            f"Carrier assigned to {shipment.courier_name} ({shipment.carrier_code}) by {actor_name}."
+            f"Carrier assigned to {shipment.courier_name} ({shipment.carrier_code})"
+            + (f", service {shipment.service_name}" if service_name and shipment.service_name else "")
+            + f" by {actor_name}."
             + (f" 3PL Tracking: {shipment.carrier_awb}." if shipment.carrier_awb else "")
         ),
         timestamp=datetime.datetime.utcnow(),
@@ -145,9 +153,12 @@ def assign_vendor(
         new_value={
             "carrier_code": shipment.carrier_code,
             "courier_name": shipment.courier_name,
+            "service_name": shipment.service_name,
+            "service_tier": shipment.service_tier,
             "carrier_assignment_status": shipment.carrier_assignment_status,
             "status": shipment.status,
             "source": source,
+            **(audit_extra or {}),
         },
     )
     return shipment

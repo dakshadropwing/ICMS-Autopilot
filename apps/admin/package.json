@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "eslint",
-    "test": "node tests/quotation-model.test.cjs && node tests/manifest-sheet-theme.test.cjs && node tests/ui/run-ui-tests.mjs",
+    "test": "node tests/quotation-model.test.cjs && node tests/manifest-sheet-theme.test.cjs && node tests/vendor-comparison-model.test.cjs && node tests/ui/run-ui-tests.mjs",
     "test:ui": "node tests/ui/run-ui-tests.mjs"
   },
   "dependencies": {
