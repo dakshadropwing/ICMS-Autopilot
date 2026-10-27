@@ -931,6 +931,43 @@ def internal_toggle_maintenance(payload: dict):
     return set_maintenance_state(enabled=enabled, message=message, updated_by=updated_by)
 
 
+@router.get("/maintenance/tenants", dependencies=[Depends(require_internal_secret)])
+def internal_list_tenant_maintenance():
+    from app.middleware.maintenance import list_tenant_maintenance
+    return list_tenant_maintenance()
+
+
+@router.post("/maintenance/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])
+def internal_set_tenant_maintenance(tenant_id: int, payload: dict, db: Session = Depends(get_db)):
+    """Enable/disable maintenance for one tenant. `expires_at` is an optional ISO-8601 time (UTC if no offset)."""
+    import datetime as _dt
+    from app.models.tenant import Tenant
+    from app.middleware.maintenance import set_tenant_maintenance
+
+    if not db.query(Tenant.id).filter(Tenant.id == tenant_id).first():
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    enabled = bool(payload.get("enabled", False))
+    expires_at = None
+    raw_expiry = payload.get("expires_at")
+    if enabled and raw_expiry:
+        try:
+            parsed = _dt.datetime.fromisoformat(str(raw_expiry).replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="expires_at must be an ISO-8601 datetime")
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+        if parsed <= _dt.datetime.utcnow():
+            raise HTTPException(status_code=422, detail="expires_at must be in the future")
+        expires_at = parsed
+    return set_tenant_maintenance(
+        tenant_id=tenant_id,
+        enabled=enabled,
+        message=payload.get("message"),
+        expires_at=expires_at,
+        updated_by=payload.get("updated_by"),
+    )
+
+
 @router.post("/kyc/{doc_id}/review", dependencies=[Depends(require_internal_secret)])
 def internal_review_kyc(doc_id: int, body: KYCReviewIn, db: Session = Depends(get_db)):
     from app.models.kyc import KYCDocument

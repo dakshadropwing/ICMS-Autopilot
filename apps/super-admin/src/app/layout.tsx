@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { MaintenanceNotice } from "@uniex/shared-ui";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const plusJakarta = Plus_Jakarta_Sans({
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             The super-admin app operates in a platform-wide context
             and has no tenant domain to resolve. */}
         <AuthProvider>
+          <MaintenanceNotice recoveryHref="/maintenance" recoveryLabel="Open maintenance controls" />
           {children}
         </AuthProvider>
       </body>

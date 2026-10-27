@@ -24,7 +24,12 @@ export {
   setToken,
   getRefreshToken,
   setRefreshToken,
+  MaintenanceError,
+  isMaintenanceError,
+  MAINTENANCE_EVENT,
+  MAINTENANCE_CLEARED_EVENT,
 } from './core';
+export type { MaintenanceInfo } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';

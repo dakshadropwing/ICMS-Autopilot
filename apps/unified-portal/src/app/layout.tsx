@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
+import { MaintenanceNotice } from "@uniex/shared-ui";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
@@ -88,6 +89,7 @@ export default function RootLayout({
               <AuthProvider>
                 <ParticleBackground />
                 <ScrollToTop />
+                <MaintenanceNotice />
                 <NavbarClient />
                 <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
                   {children}

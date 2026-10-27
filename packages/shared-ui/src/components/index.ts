@@ -6,3 +6,4 @@ export * from './EmptyState';
 export * from './ActiveFilters';
 export * from './Toolbar';
 export * from './Table';
+export * from './MaintenanceNotice';

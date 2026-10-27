@@ -256,6 +256,34 @@ function handleAuthFailure() {
         }
     }
 }
+export class MaintenanceError extends Error {
+    constructor(info) {
+        super(info.message);
+        this.maintenance = true;
+        this.name = 'MaintenanceError';
+        this.info = info;
+    }
+}
+export const MAINTENANCE_EVENT = 'uniex:maintenance';
+export const MAINTENANCE_CLEARED_EVENT = 'uniex:maintenance-cleared';
+let maintenanceActive = false;
+function publishMaintenance(info) {
+    maintenanceActive = true;
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT, { detail: info }));
+    }
+}
+function clearMaintenanceIfActive() {
+    if (!maintenanceActive)
+        return;
+    maintenanceActive = false;
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(MAINTENANCE_CLEARED_EVENT));
+    }
+}
+export function isMaintenanceError(err) {
+    return err instanceof MaintenanceError || err?.maintenance === true;
+}
 export function isDevelopmentEnvironment() {
     if (process.env['NODE_ENV'] === 'development')
         return true;
@@ -362,6 +390,16 @@ export async function request(path, options = {}) {
             const text = await res.text();
             try {
                 const err = JSON.parse(text);
+                if (res.status === 503 && err && err.maintenance === true) {
+                    const info = {
+                        message: typeof err.detail === 'string' ? err.detail : 'The system is under maintenance.',
+                        scope: err.scope === 'tenant' ? 'tenant' : 'global',
+                        expiresAt: typeof err.expires_at === 'string' ? err.expires_at : null,
+                        retryAfterSeconds: Number(err.retry_after_seconds) || Number(res.headers.get('Retry-After')) || 300,
+                    };
+                    publishMaintenance(info);
+                    throw new MaintenanceError(info);
+                }
                 if (typeof err.detail === 'string') {
                     detail = err.detail;
                 }
@@ -375,15 +413,21 @@ export async function request(path, options = {}) {
                     detail = err.message;
                 }
             }
-            catch {
+            catch (parseErr) {
+                if (isMaintenanceError(parseErr))
+                    throw parseErr;
                 if (text && !text.includes('<!DOCTYPE') && !text.includes('<html')) {
                     detail = text.slice(0, 150);
                 }
             }
         }
-        catch { }
+        catch (e) {
+            if (isMaintenanceError(e))
+                throw e;
+        }
         throw new Error(detail);
     }
+    clearMaintenanceIfActive();
     if (res.status === 204)
         return undefined;
     const text = await res.text();

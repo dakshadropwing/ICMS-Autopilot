@@ -22,6 +22,21 @@ export declare function getToken(): string | null;
 export declare function setToken(token: string | null): void;
 export declare function getRefreshToken(): string | null;
 export declare function setRefreshToken(refreshToken: string | null): void;
+export interface MaintenanceInfo {
+    message: string;
+    scope: 'global' | 'tenant';
+    /** ISO-8601 UTC time the maintenance is expected to end, when the server knows it. */
+    expiresAt: string | null;
+    retryAfterSeconds: number;
+}
+export declare class MaintenanceError extends Error {
+    readonly maintenance = true;
+    readonly info: MaintenanceInfo;
+    constructor(info: MaintenanceInfo);
+}
+export declare const MAINTENANCE_EVENT = "uniex:maintenance";
+export declare const MAINTENANCE_CLEARED_EVENT = "uniex:maintenance-cleared";
+export declare function isMaintenanceError(err: unknown): err is MaintenanceError;
 export declare function isDevelopmentEnvironment(): boolean;
 export declare function request<T>(path: string, options?: RequestInit): Promise<T>;
 //# sourceMappingURL=core.d.ts.map

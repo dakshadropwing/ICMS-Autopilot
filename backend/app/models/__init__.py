@@ -29,7 +29,7 @@ from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
 from app.models.superadmin import SuperAdminSession
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab
-from app.models.maintenance_state import MaintenanceState
+from app.models.maintenance_state import MaintenanceState, TenantMaintenance
 from app.models.mfa_backup_code import MFABackupCode
 from app.models.rider_application import RiderApplication
 from app.models.device import DeviceToken
@@ -105,6 +105,7 @@ __all__ = [
     "PartnerZone",
     "PartnerRateSlab",
     "MaintenanceState",
+    "TenantMaintenance",
     "MFABackupCode",
     "PartnerZoneRule",
     "CmsPage",

@@ -277,6 +277,50 @@ function handleAuthFailure(): void {
   }
 }
 
+// ─── Maintenance (HTTP 503 with `maintenance: true`) ─────────────────────────
+
+export interface MaintenanceInfo {
+  message: string;
+  scope: 'global' | 'tenant';
+  /** ISO-8601 UTC time the maintenance is expected to end, when the server knows it. */
+  expiresAt: string | null;
+  retryAfterSeconds: number;
+}
+
+export class MaintenanceError extends Error {
+  readonly maintenance = true;
+  readonly info: MaintenanceInfo;
+  constructor(info: MaintenanceInfo) {
+    super(info.message);
+    this.name = 'MaintenanceError';
+    this.info = info;
+  }
+}
+
+export const MAINTENANCE_EVENT = 'uniex:maintenance';
+export const MAINTENANCE_CLEARED_EVENT = 'uniex:maintenance-cleared';
+
+let maintenanceActive = false;
+
+function publishMaintenance(info: MaintenanceInfo): void {
+  maintenanceActive = true;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT, { detail: info }));
+  }
+}
+
+function clearMaintenanceIfActive(): void {
+  if (!maintenanceActive) return;
+  maintenanceActive = false;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MAINTENANCE_CLEARED_EVENT));
+  }
+}
+
+export function isMaintenanceError(err: unknown): err is MaintenanceError {
+  return err instanceof MaintenanceError || (err as any)?.maintenance === true;
+}
+
 export function isDevelopmentEnvironment(): boolean {
   if (process.env['NODE_ENV'] === 'development') return true;
   if (typeof window !== 'undefined') {
@@ -398,6 +442,16 @@ export async function request<T>(
       const text = await res.text();
       try {
         const err = JSON.parse(text);
+        if (res.status === 503 && err && err.maintenance === true) {
+          const info: MaintenanceInfo = {
+            message: typeof err.detail === 'string' ? err.detail : 'The system is under maintenance.',
+            scope: err.scope === 'tenant' ? 'tenant' : 'global',
+            expiresAt: typeof err.expires_at === 'string' ? err.expires_at : null,
+            retryAfterSeconds: Number(err.retry_after_seconds) || Number(res.headers.get('Retry-After')) || 300,
+          };
+          publishMaintenance(info);
+          throw new MaintenanceError(info);
+        }
         if (typeof err.detail === 'string') {
           detail = err.detail;
         } else if (Array.isArray(err.detail)) {
@@ -407,14 +461,19 @@ export async function request<T>(
         } else if (err.message) {
           detail = err.message;
         }
-      } catch {
+      } catch (parseErr) {
+        if (isMaintenanceError(parseErr)) throw parseErr;
         if (text && !text.includes('<!DOCTYPE') && !text.includes('<html')) {
           detail = text.slice(0, 150);
         }
       }
-    } catch {}
+    } catch (e) {
+      if (isMaintenanceError(e)) throw e;
+    }
     throw new Error(detail);
   }
+
+  clearMaintenanceIfActive();
 
   if (res.status === 204) return undefined as T;
   const text = await res.text();

@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 import ScrollToTop from "@/components/ScrollToTop";
+import { MaintenanceNotice } from "@uniex/shared-ui";
 
 export const metadata: Metadata = {
   title: "Admin Panel — UniEx",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <FeatureFlagsProvider>
             <AuthProvider>
               <ScrollToTop />
+              <MaintenanceNotice />
               {children}
             </AuthProvider>
           </FeatureFlagsProvider>
