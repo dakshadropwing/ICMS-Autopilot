@@ -1,9 +1,11 @@
 """Universal Carrier Layer — Skynet Adapter."""
 import datetime
+import logging
 import httpx
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
+from app.carriers.timeouts import httpx_timeout, log_carrier_failure, shipment_failure, rejected_shipment
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -16,6 +18,8 @@ from app.carriers.base import (
     CarrierTrackingEvent,
     CredentialStatus,
 )
+
+logger = logging.getLogger("icms.carrier.skynet")
 
 class SkynetAdapter(CarrierAdapter):
     """Skynet (Skylink) REST API Adapter."""
@@ -51,7 +55,8 @@ class SkynetAdapter(CarrierAdapter):
         resp = httpx.post(
             f"{self.BASE_URL}/get_token",
             json=payload,
-            headers={"Content-Type": "application/json"}
+            headers={"Content-Type": "application/json"},
+            timeout=httpx_timeout("auth"),
         )
         resp.raise_for_status()
         data = resp.json()
@@ -152,7 +157,8 @@ class SkynetAdapter(CarrierAdapter):
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {token}"
-                }
+                },
+                timeout=httpx_timeout("shipment"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -173,18 +179,10 @@ class SkynetAdapter(CarrierAdapter):
                     raw_response=data,
                 )
             else:
-                raise Exception(str(data.get("errors", "Unknown error")))
+                return rejected_shipment("skynet", logger, shipment_id=request.shipment_id)
                 
-        except Exception as e:
-            return CarrierShipmentResponse(
-                success=False,
-                carrier_code="skynet",
-                carrier_shipment_id="",
-                carrier_awb="",
-                service_name="",
-                error_message=str(e),
-                integration_mode="LIVE"
-            )
+        except Exception as exc:
+            return shipment_failure("skynet", exc, logger, shipment_id=request.shipment_id)
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
@@ -203,7 +201,8 @@ class SkynetAdapter(CarrierAdapter):
                     "api_company_id": "3",
                     "customer_code": str(customer_id) if customer_id else "T001",
                     "tracking_no": carrier_awb
-                }
+                },
+                timeout=httpx_timeout("tracking"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -228,7 +227,8 @@ class SkynetAdapter(CarrierAdapter):
                         event_hash=str(hash(desc))
                     ))
             return events
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "skynet", "tracking", carrier_exc)
             return []
 
     def health_check(self) -> CarrierHealthStatus:
@@ -238,7 +238,8 @@ class SkynetAdapter(CarrierAdapter):
             try:
                 self._authenticate()
             except Exception as e:
-                status_msg = f"Auth Failed: {str(e)}"
+                log_carrier_failure(logger, "skynet", "health", e)
+                status_msg = "Carrier authentication check failed."
                 cred = CredentialStatus.UNSUPPORTED
                 
         return CarrierHealthStatus(

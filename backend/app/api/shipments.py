@@ -956,7 +956,10 @@ def _auto_book_atlantic_if_needed(db: Session, shipment: Shipment) -> None:
             except Exception:
                 pass
 
-        idemp_key = f"AUTO-ATL-{shipment.id}-{datetime.datetime.utcnow().timestamp()}"
+        idemp_key = f"AUTO-ATL-{shipment.id}-{shipment.booking_number}"[:128]
+        existing_cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment.id).first()
+        if existing_cs and existing_cs.status == "pending_confirmation":
+            return
         req_c = CarrierShipmentRequest(
             shipment_id=shipment.id,
             booking_number=shipment.booking_number,
@@ -987,7 +990,6 @@ def _auto_book_atlantic_if_needed(db: Session, shipment: Shipment) -> None:
             shipment.carrier_awb = c_resp.carrier_awb
             shipment.carrier_code = "ATLANTIC"
             shipment.courier_name = adapter.display_name
-            existing_cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment.id).first()
             cs = existing_cs or CarrierShipment(
                 shipment_id=shipment.id,
                 idempotency_key=idemp_key,
@@ -1005,10 +1007,27 @@ def _auto_book_atlantic_if_needed(db: Session, shipment: Shipment) -> None:
                 db.add(cs)
             logger.info("Auto-booked shipment %s with Atlantic. Carrier AWB: %s", shipment.id, c_resp.carrier_awb)
         elif not c_resp.success:
-            shipment.assignment_pending_reason = c_resp.error_message
-            logger.warning("Atlantic auto-booking failed for shipment %s: %s", shipment.id, c_resp.error_message)
+            shipment.assignment_pending_reason = c_resp.error_message or "Carrier booking could not be completed."
+            logger.warning("carrier_request_failed carrier=atlantic operation=create_shipment outcome=%s shipment_id=%s", c_resp.status, shipment.id)
+            if c_resp.status == "pending_confirmation":
+                pending = existing_cs or CarrierShipment(shipment_id=shipment.id, idempotency_key=idemp_key)
+                pending.carrier_code = "atlantic"
+                pending.carrier_service = adapter.display_name
+                pending.carrier_tracking_number = pending.carrier_tracking_number or f"PENDING-{shipment.id}"
+                pending.status = "pending_confirmation"
+                pending.last_sync_status = "PENDING"
+                pending.last_sync_error = "Carrier booking outcome is being verified."
+                pending.raw_response = json.dumps({"outcome": "unknown", "retry_safe": False})
+                if not existing_cs:
+                    db.add(pending)
     except Exception as exc:
-        logger.warning("Exception auto-booking shipment %s with Atlantic: %s", shipment.id, exc)
+        logger.warning("carrier_request_failed carrier=atlantic operation=create_shipment failure_type=%s shipment_id=%s", type(exc).__name__, shipment.id)
+        shipment.assignment_pending_reason = "Carrier booking outcome is being verified."
+        pending_key = f"AUTO-ATL-{shipment.id}-{shipment.booking_number}"[:128]
+        pending = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment.id).first()
+        if not pending:
+            pending = CarrierShipment(shipment_id=shipment.id, idempotency_key=pending_key, carrier_code="atlantic", carrier_service="Atlantic Courier", carrier_tracking_number=f"PENDING-{shipment.id}", status="pending_confirmation", last_sync_status="PENDING", last_sync_error="Carrier booking outcome is being verified.", raw_response=json.dumps({"outcome": "unknown", "retry_safe": False}))
+            db.add(pending)
 
 
 @router.post("/{shipment_id}/assign-carrier", response_model=ShipmentOut)

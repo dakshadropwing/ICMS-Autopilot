@@ -1,9 +1,11 @@
 """Universal Carrier Layer — Aramex Adapter."""
 import datetime
+import logging
 import httpx
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
+from app.carriers.timeouts import httpx_timeout, log_carrier_failure, shipment_failure, rejected_shipment
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -17,6 +19,8 @@ from app.carriers.base import (
     CredentialStatus,
     QuoteSource,
 )
+
+logger = logging.getLogger("icms.carrier.aramex")
 
 class AramexAdapter(CarrierAdapter):
     """Aramex REST API Adapter."""
@@ -93,8 +97,11 @@ class AramexAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/RateCalculator/Service_1_0.svc/json/CalculateRate",
                 json=payload,
-                headers={"Content-Type": "application/json"}
+                headers={"Content-Type": "application/json"},
+                timeout=httpx_timeout("rate"),
             )
+            resp.raise_for_status()
+
             
             if resp.status_code == 200:
                 data = resp.json()
@@ -113,7 +120,8 @@ class AramexAdapter(CarrierAdapter):
                         currency=currency,
                         source=QuoteSource.LIVE_API,
                     )
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "aramex", "rate", carrier_exc)
             pass
             
         return None
@@ -153,14 +161,14 @@ class AramexAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/Shipping/Service_1_0.svc/json/CreateShipments",
                 json=payload,
-                headers={"Content-Type": "application/json"}
+                headers={"Content-Type": "application/json"},
+                timeout=httpx_timeout("shipment"),
             )
             resp.raise_for_status()
             data = resp.json()
             
             if data.get("HasErrors"):
-                errors = data.get("Notifications", [{}])[0].get("Message", "Unknown Aramex error")
-                raise Exception(errors)
+                return rejected_shipment("aramex", logger, shipment_id=request.shipment_id)
                 
             shipment_results = data.get("Shipments", [])
             tracking_number = shipment_results[0].get("ID")
@@ -177,16 +185,8 @@ class AramexAdapter(CarrierAdapter):
                 label_url=label_url or f"/api/carriers/shipments/{request.shipment_id}/label",
                 raw_response=data,
             )
-        except Exception as e:
-            return CarrierShipmentResponse(
-                success=False,
-                carrier_code="aramex",
-                carrier_shipment_id="",
-                carrier_awb="",
-                service_name="",
-                error_message=str(e),
-                integration_mode="LIVE"
-            )
+        except Exception as exc:
+            return shipment_failure("aramex", exc, logger, shipment_id=request.shipment_id)
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
@@ -206,7 +206,8 @@ class AramexAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/Tracking/Service_1_0.svc/json/TrackShipments",
                 json=payload,
-                headers={"Content-Type": "application/json"}
+                headers={"Content-Type": "application/json"},
+                timeout=httpx_timeout("tracking"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -228,7 +229,8 @@ class AramexAdapter(CarrierAdapter):
                             event_hash=str(hash(val.get("UpdateDescription")))
                         ))
             return events
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "aramex", "tracking", carrier_exc)
             return []
 
     def health_check(self) -> CarrierHealthStatus:
@@ -238,7 +240,8 @@ class AramexAdapter(CarrierAdapter):
             try:
                 self._get_client_info()
             except Exception as e:
-                status_msg = f"Auth Failed: {str(e)}"
+                log_carrier_failure(logger, "aramex", "health", e)
+                status_msg = "Carrier authentication check failed."
                 cred = CredentialStatus.UNSUPPORTED
                 
         return CarrierHealthStatus(

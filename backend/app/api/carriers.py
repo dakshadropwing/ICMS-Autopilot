@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
-from app.carriers.base import CarrierQuoteRequest, CarrierShipmentRequest, CredentialStatus
+from app.carriers.base import CarrierQuoteRequest, CarrierShipmentRequest, CarrierShipmentResponse, CredentialStatus
 from app.carriers.registry import carrier_registry
 from app.models.carrier import CarrierShipment
 from app.models.shipment import Shipment
@@ -176,6 +176,11 @@ def create_carrier_shipment(
 
     # Verify existing carrier shipment for idempotency
     existing = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+    if existing and existing.status == "pending_confirmation":
+        raise HTTPException(
+            status_code=409,
+            detail="Carrier booking outcome is being verified. Do not retry this booking yet.",
+        )
     is_placeholder = existing and (
         ((existing.carrier_tracking_number or "").startswith("ATL") and len(existing.carrier_tracking_number or "") == 10)
         or (existing.carrier_shipment_id or "").startswith("MANUAL")
@@ -287,21 +292,35 @@ def create_carrier_shipment(
             fallback_to_shiprocket=False,
         )
     except Exception as exc:
-        logger.error("Carrier API exception for %s: %s", carrier_code, exc)
-        shipment.assignment_pending_reason = f"Carrier integration error ({adapter.display_name}): {exc}"
+        logger.warning("carrier_request_failed carrier=%s operation=create_shipment failure_type=%s shipment_id=%s", carrier_code, type(exc).__name__, shipment.id)
+        resp = CarrierShipmentResponse(
+            success=False, carrier_code=carrier_code, status="pending_confirmation",
+            error_message="Carrier booking outcome is being verified. Do not retry this booking yet.",
+            raw_response={"outcome": "unknown", "retry_safe": False},
+        )
+
+    if resp.status == "pending_confirmation":
+        pending = existing or CarrierShipment(shipment_id=shipment.id, idempotency_key=idemp_key)
+        pending.carrier_code = carrier_code
+        pending.carrier_service = adapter.display_name
+        pending.carrier_tracking_number = pending.carrier_tracking_number or f"PENDING-{shipment.id}"
+        pending.status = "pending_confirmation"
+        pending.last_sync_status = "PENDING"
+        pending.last_sync_error = "Carrier booking outcome is being verified."
+        pending.raw_response = json.dumps({"outcome": "unknown", "retry_safe": False})
+        shipment.assignment_pending_reason = "Carrier booking outcome is being verified."
+        if not existing:
+            db.add(pending)
         db.commit()
         raise HTTPException(
-            status_code=502,
-            detail=f"Carrier integration error ({adapter.display_name}): {exc}",
+            status_code=409,
+            detail="Carrier booking outcome is being verified. Do not retry this booking yet.",
         )
 
     if not resp.success:
-        shipment.assignment_pending_reason = resp.error_message or "Carrier rejected shipment creation"
+        shipment.assignment_pending_reason = "Carrier rejected shipment creation."
         db.commit()
-        raise HTTPException(
-            status_code=400,
-            detail=f"Carrier rejected shipment creation: {resp.error_message}",
-        )
+        raise HTTPException(status_code=502, detail="Carrier booking could not be completed.")
 
     # Update carrier_code to reflect which carrier actually booked it (may differ after fallback)
     carrier_code = resp.carrier_code
@@ -728,6 +747,9 @@ def bulk_create_carrier_shipment(
             continue
 
         existing = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+        if existing and existing.status == "pending_confirmation":
+            results.append({"shipment_id": shipment_id, "booking_number": shipment.booking_number, "success": False, "status": "pending_confirmation", "error": "Carrier booking outcome is being verified. Do not retry this booking yet."})
+            continue
         if existing and existing.carrier_tracking_number:
             results.append({
                 "shipment_id": shipment_id,
@@ -797,14 +819,29 @@ def bulk_create_carrier_shipment(
                 request=req,
                 fallback_to_shiprocket=False,
             )
-        except Exception as e:
-            logger.error("Bulk dispatch error for %s: %s", shipment_id, e)
-            results.append({
-                "shipment_id": shipment_id,
-                "booking_number": shipment.booking_number,
-                "success": False,
-                "error": f"Carrier error: {e}",
-            })
+        except Exception as exc:
+            logger.warning("carrier_request_failed carrier=%s operation=create_shipment failure_type=%s shipment_id=%s", target_carrier, type(exc).__name__, shipment.id)
+            resp = CarrierShipmentResponse(
+                success=False, carrier_code=target_carrier, status="pending_confirmation",
+                error_message="Carrier booking outcome is being verified.",
+                raw_response={"outcome": "unknown", "retry_safe": False},
+            )
+
+        if resp.status == "pending_confirmation":
+            pending_key = f"bulk_dispatch_{shipment.id}_{shipment.booking_number}"
+            pending = existing or CarrierShipment(shipment_id=shipment.id, idempotency_key=pending_key)
+            pending.carrier_code = target_carrier.lower()
+            pending.carrier_service = target_carrier
+            pending.carrier_tracking_number = pending.carrier_tracking_number or f"PENDING-{shipment.id}"
+            pending.status = "pending_confirmation"
+            pending.last_sync_status = "PENDING"
+            pending.last_sync_error = "Carrier booking outcome is being verified."
+            pending.raw_response = json.dumps({"outcome": "unknown", "retry_safe": False})
+            shipment.assignment_pending_reason = "Carrier booking outcome is being verified."
+            if not existing:
+                db.add(pending)
+            db.commit()
+            results.append({"shipment_id": shipment_id, "booking_number": shipment.booking_number, "success": False, "status": "pending_confirmation", "error": "Carrier booking outcome is being verified. Do not retry this booking yet."})
             continue
 
         if not resp.success:
@@ -812,7 +849,7 @@ def bulk_create_carrier_shipment(
                 "shipment_id": shipment_id,
                 "booking_number": shipment.booking_number,
                 "success": False,
-                "error": resp.error_message or "The carrier rejected this shipment",
+                "error": "Carrier booking could not be completed.",
             })
             continue
 

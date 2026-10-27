@@ -4,6 +4,7 @@ import datetime
 from typing import List, Optional
 
 from app.core.config import settings
+from app.carriers.timeouts import requests_timeout, log_carrier_failure, shipment_failure, pending_shipment
 from .base import (
     CarrierAdapter, CarrierCapabilities, CarrierQuoteRequest, CarrierQuoteResponse,
     CarrierShipmentRequest, CarrierShipmentResponse, CarrierLabelResponse,
@@ -24,14 +25,20 @@ class ShiprocketAdapter(CarrierAdapter):
             return None
         # In a real impl, we'd cache this token in Redis for 9 days.
         try:
-            resp = requests.post(f"{self.base_url}/auth/login", json={
+            resp = requests.post(
+                f"{self.base_url}/auth/login",
+                json={
                 "email": settings.SHIPROCKET_EMAIL,
                 "password": settings.SHIPROCKET_PASSWORD
-            }, timeout=5)
+            },
+                timeout=requests_timeout("auth"),
+            )
+            resp.raise_for_status()
+
             if resp.status_code == 200:
                 return resp.json().get("token")
         except Exception as e:
-            logger.error(f"Shiprocket auth failed: {e}")
+            log_carrier_failure(logger, "shiprocket", "auth", e)
         return None
 
     def get_capabilities(self) -> CarrierCapabilities:
@@ -62,7 +69,14 @@ class ShiprocketAdapter(CarrierAdapter):
                 "weight": request.weight_kg,
                 "cod": 0
             }
-            resp = requests.get(f"{self.base_url}/courier/serviceability/", headers=headers, params=params, timeout=10)
+            resp = requests.get(
+                f"{self.base_url}/courier/serviceability/",
+                headers=headers,
+                params=params,
+                timeout=requests_timeout("rate"),
+            )
+            resp.raise_for_status()
+
             if resp.status_code == 200:
                 data = resp.json()
                 if data.get("data", {}).get("available_courier_companies"):
@@ -75,7 +89,7 @@ class ShiprocketAdapter(CarrierAdapter):
                         transit_days=int(cheapest.get("estimated_delivery_days", 3))
                     )
         except Exception as e:
-            logger.error(f"Shiprocket rating failed: {e}")
+            log_carrier_failure(logger, "shiprocket", "rate", e)
             
         return None
 
@@ -116,7 +130,17 @@ class ShiprocketAdapter(CarrierAdapter):
                 "weight": getattr(request, "chargeable_weight", getattr(request, "actual_weight", getattr(request, "weight_kg", 0.5)))
             }
             
-            resp = requests.post(f"{self.base_url}/orders/create/addupdate", headers=headers, json=payload, timeout=10)
+            resp = requests.post(
+                f"{self.base_url}/orders/create/addupdate",
+                headers=headers,
+                json=payload,
+                timeout=requests_timeout("shipment"),
+            )
+            resp.raise_for_status()
+
+            if resp.status_code >= 500:
+                logger.warning("carrier_request_failed carrier=shiprocket operation=create_shipment http_status=%s shipment_id=%s", resp.status_code, request.shipment_id)
+                return pending_shipment("shiprocket")
             data = resp.json()
             
             if resp.status_code == 200 and data.get("order_id"):
@@ -127,11 +151,10 @@ class ShiprocketAdapter(CarrierAdapter):
                     label_url=None
                 )
             else:
-                return CarrierShipmentResponse(success=False, error_message=str(data))
+                return CarrierShipmentResponse(success=False, carrier_code="shiprocket", status="failed", error_message="Carrier rejected shipment creation.", raw_response={"outcome": "rejected"})
                 
         except Exception as e:
-            logger.error(f"Shiprocket shipment creation failed: {e}")
-            return CarrierShipmentResponse(success=False, error_message=str(e))
+            return shipment_failure("shiprocket", e, logger, shipment_id=request.shipment_id)
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(success=False, error_message="Label generation requires an active AWB assignment in Shiprocket.")
@@ -144,7 +167,13 @@ class ShiprocketAdapter(CarrierAdapter):
             
         try:
             headers = {"Authorization": f"Bearer {token}"}
-            resp = requests.get(f"{self.base_url}/courier/track/shipment/{carrier_awb}", headers=headers, timeout=10)
+            resp = requests.get(
+                f"{self.base_url}/courier/track/shipment/{carrier_awb}",
+                headers=headers,
+                timeout=requests_timeout("tracking"),
+            )
+            resp.raise_for_status()
+
             if resp.status_code == 200:
                 data = resp.json()
                 track_data = data.get("tracking_data", {})
@@ -182,7 +211,7 @@ class ShiprocketAdapter(CarrierAdapter):
                             unified_status=unified_status
                         ))
         except Exception as e:
-            logger.error(f"Shiprocket tracking failed: {e}")
+            log_carrier_failure(logger, "shiprocket", "tracking", e)
             
         return events
 
@@ -213,7 +242,13 @@ class ShiprocketAdapter(CarrierAdapter):
             headers = {"Authorization": f"Bearer {token}"}
             url = f"{self.base_url}/orders?filter_by=shipment_date&filter_value={start_date}&per_page=100"
             try:
-                resp = requests.get(url, headers=headers, timeout=10)
+                resp = requests.get(
+                    url,
+                    headers=headers,
+                    timeout=requests_timeout("billing"),
+                )
+                resp.raise_for_status()
+
                 if resp.status_code == 200:
                     data = resp.json()
                     orders = data.get("data", [])
@@ -228,7 +263,7 @@ class ShiprocketAdapter(CarrierAdapter):
                         total_freight += charge
                         awb_count += 1
             except Exception as e:
-                logger.error(f"Shiprocket billing sync failed: {e}")
+                log_carrier_failure(logger, "shiprocket", "billing", e)
                 
         # Mock values if we couldn't fetch real data (or for demo environments)
         if awb_count == 0:

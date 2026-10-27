@@ -20,6 +20,7 @@ from app.carriers.base import (
     CredentialStatus,
 )
 from app.core.config import settings
+from app.carriers.timeouts import httpx_timeout
 
 logger = logging.getLogger("icms.carrier.aftership")
 
@@ -146,13 +147,15 @@ class AfterShipAdapter(CarrierAdapter):
         # Live API registration
         if api_key:
             try:
-                with httpx.Client(timeout=10.0) as client:
+                with httpx.Client(timeout=httpx_timeout("tracking")) as client:
                     resp = client.post(
                         f"{self.base_url}/trackings",
                         headers=self._get_headers(),
                         json={"tracking": tracking_data},
                     )
                     res_json = resp.json() if resp.status_code in (200, 201, 400, 422) else {}
+                    if resp.status_code >= 500:
+                        logger.warning("carrier_request_failed carrier=aftership operation=tracking_registration http_status=%s", resp.status_code)
 
                     # 201 Created or 4003 (Already exists / duplicate tracking in AfterShip)
                     meta_code = res_json.get("meta", {}).get("code", resp.status_code)
@@ -174,10 +177,9 @@ class AfterShipAdapter(CarrierAdapter):
                             integration_mode="LIVE",
                         )
                     else:
-                        err_msg = res_json.get("meta", {}).get("message") or resp.text
-                        logger.warning(f"AFTERSHIP_REGISTER_WARNING: {err_msg}")
+                        logger.warning("carrier_request_failed carrier=aftership operation=tracking_registration http_status=%s", resp.status_code)
             except Exception as e:
-                logger.error(f"AFTERSHIP_API_ERROR: {e}")
+                logger.warning("carrier_request_failed carrier=aftership operation=tracking_registration failure_type=%s", type(e).__name__)
 
         # Fallback / Mock Mode (Seamless local testing or missing key)
         track_url = f"https://track.aftership.com/{slug if slug != 'auto' else 'courier'}/{awb}"
@@ -210,7 +212,7 @@ class AfterShipAdapter(CarrierAdapter):
 
         if api_key:
             try:
-                with httpx.Client(timeout=10.0) as client:
+                with httpx.Client(timeout=httpx_timeout("tracking")) as client:
                     resp = client.get(
                         f"{self.base_url}/trackings/{resolved_slug}/{carrier_awb}",
                         headers=self._get_headers(),
@@ -247,8 +249,9 @@ class AfterShipAdapter(CarrierAdapter):
                                 event_hash=event_hash,
                             ))
                         return events
+                    logger.warning("carrier_request_failed carrier=aftership operation=tracking http_status=%s", resp.status_code)
             except Exception as e:
-                logger.error(f"AFTERSHIP_TRACKING_FETCH_ERROR: {e}")
+                logger.warning("carrier_request_failed carrier=aftership operation=tracking failure_type=%s", type(e).__name__)
 
         # Deterministic synthetic events if no live checkpoints
         now = datetime.datetime.utcnow()
@@ -293,7 +296,7 @@ class AfterShipAdapter(CarrierAdapter):
             )
 
         try:
-            with httpx.Client(timeout=8.0) as client:
+            with httpx.Client(timeout=httpx_timeout("health")) as client:
                 resp = client.get(
                     f"{self.base_url}/couriers",
                     headers=self._get_headers(),
@@ -324,7 +327,7 @@ class AfterShipAdapter(CarrierAdapter):
                 status=CredentialStatus.IMPLEMENTED,
                 is_live_api_active=False,
                 last_checked_at=now,
-                details=f"Network error contacting AfterShip: {str(e)}",
+                details="Network error contacting tracking provider.",
             )
 
 

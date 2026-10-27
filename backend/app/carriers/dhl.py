@@ -1,9 +1,11 @@
 """Universal Carrier Layer — DHL Express Adapter."""
 import datetime
+import logging
 import httpx
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
+from app.carriers.timeouts import httpx_timeout, log_carrier_failure, shipment_failure
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -18,6 +20,8 @@ from app.carriers.base import (
     QuoteSource,
 )
 
+
+logger = logging.getLogger("icms.carrier.dhl")
 
 class DHLAdapter(CarrierAdapter):
     """DHL REST API Adapter."""
@@ -109,8 +113,11 @@ class DHLAdapter(CarrierAdapter):
             resp = httpx.get(
                 f"{self.BASE_URL}/rates",
                 params=params,
-                auth=(creds["api_key"], creds["api_secret"])
+                auth=(creds["api_key"], creds["api_secret"]),
+                timeout=httpx_timeout("rate"),
             )
+            resp.raise_for_status()
+
             
             if resp.status_code == 200:
                 data = resp.json()
@@ -132,7 +139,8 @@ class DHLAdapter(CarrierAdapter):
                         currency=currency,
                         source=QuoteSource.LIVE_API,
                     )
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "dhl", "rate", carrier_exc)
             pass
             
         return None
@@ -168,7 +176,8 @@ class DHLAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/shipments",
                 json=payload,
-                auth=(creds["api_key"], creds["api_secret"])
+                auth=(creds["api_key"], creds["api_secret"]),
+                timeout=httpx_timeout("shipment"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -189,16 +198,8 @@ class DHLAdapter(CarrierAdapter):
                 label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
                 raw_response=data,
             )
-        except Exception as e:
-            return CarrierShipmentResponse(
-                success=False,
-                carrier_code="dhl",
-                carrier_shipment_id="",
-                carrier_awb="",
-                service_name="",
-                error_message=str(e),
-                integration_mode="LIVE"
-            )
+        except Exception as exc:
+            return shipment_failure("dhl", exc, logger, shipment_id=request.shipment_id)
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
@@ -214,7 +215,8 @@ class DHLAdapter(CarrierAdapter):
             resp = httpx.get(
                 f"{self.BASE_URL}/tracking",
                 params={"trackingNumber": carrier_awb},
-                auth=(creds["api_key"], creds["api_secret"])
+                auth=(creds["api_key"], creds["api_secret"]),
+                timeout=httpx_timeout("tracking"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -235,7 +237,8 @@ class DHLAdapter(CarrierAdapter):
                         event_hash=str(hash(event.get("description")))
                     ))
             return events
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "dhl", "tracking", carrier_exc)
             return []
 
     def health_check(self) -> CarrierHealthStatus:
@@ -247,11 +250,13 @@ class DHLAdapter(CarrierAdapter):
                 resp = httpx.get(
                     f"{self.BASE_URL}/rates",
                     params={"accountNumber": creds["account_number"], "originCountryCode": "IN", "destinationCountryCode": "US", "weight": 1.0, "plannedShippingDate": datetime.datetime.utcnow().strftime("%Y-%m-%d")},
-                    auth=(creds["api_key"], creds["api_secret"])
+                    auth=(creds["api_key"], creds["api_secret"]),
+                    timeout=httpx_timeout("health"),
                 )
                 resp.raise_for_status()
             except Exception as e:
-                status_msg = f"Auth Failed: {str(e)}"
+                log_carrier_failure(logger, "dhl", "health", e)
+                status_msg = "Carrier authentication check failed."
                 cred = CredentialStatus.UNSUPPORTED
                 
         return CarrierHealthStatus(

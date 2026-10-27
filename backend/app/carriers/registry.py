@@ -5,6 +5,7 @@ from typing import Dict, List, Optional
 from app.carriers.aramex import AramexAdapter
 from app.carriers.atlantic import AtlanticAdapter
 from app.core.config import settings
+from app.carriers.timeouts import shipment_failure
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -127,7 +128,7 @@ class CarrierRegistry:
             try:
                 q = adapter.get_quote(request)
             except Exception as exc:
-                logger.warning("Failed to fetch quote from carrier '%s': %s", code, exc)
+                logger.warning("carrier_request_failed carrier=%s operation=rate failure_type=%s", code, type(exc).__name__)
                 continue
 
             if not q:
@@ -163,8 +164,6 @@ class CarrierRegistry:
 
         def _try(adapter) -> "CarrierShipmentResponse":
             resp = adapter.create_shipment(request)
-            if not resp.success:
-                raise RuntimeError(resp.error_message or "Carrier rejected shipment")
             return resp
 
         # Try primary carrier if it supports live create_shipment
@@ -173,20 +172,18 @@ class CarrierRegistry:
             cred = primary.get_credential_status()
             if caps.create_shipment and cred == CredentialStatus.LIVE:
                 try:
-                    return _try(primary)
+                    response = _try(primary)
+                    if response.success or response.status == "pending_confirmation" or not fallback_to_shiprocket:
+                        return response
                 except Exception as exc:
-                    logger.warning(
-                        "Direct carrier '%s' create_shipment failed (%s)",
-                        carrier_code, exc,
-                    )
-                    if not fallback_to_shiprocket:
-                        raise
+                    return shipment_failure(carrier_code, exc, logger, shipment_id=request.shipment_id)
 
         if sr_adapter:
             try:
-                return _try(sr_adapter)
+                response = _try(sr_adapter)
+                return response
             except Exception as exc:
-                logger.error("Shiprocket fallback also failed: %s", exc)
+                return shipment_failure("shiprocket", exc, logger, shipment_id=request.shipment_id)
 
         # Fallback to simulated/mock carrier allocation so operational flow doesn't hard-crash
         import uuid
@@ -216,14 +213,14 @@ class CarrierRegistry:
             try:
                 results.append(adapter.health_check())
             except Exception as exc:
-                logger.error(f"Health check failed for {adapter.carrier_code}: {exc}")
+                logger.warning("carrier_request_failed carrier=%s operation=health failure_type=%s", adapter.carrier_code, type(exc).__name__)
                 results.append(CarrierHealthStatus(
                     carrier_code=adapter.carrier_code,
                     display_name=adapter.display_name,
                     status=CredentialStatus.UNSUPPORTED,
                     is_live_api_active=False,
                     last_checked_at=datetime.datetime.utcnow(),
-                    details=f"Health check error: {exc}",
+                    details="Carrier health check failed.",
                 ))
         return results
 
@@ -269,14 +266,14 @@ class CarrierRegistry:
             try:
                 resp = adapter.create_shipment(request)
                 if resp.success:
-                    logger.info("Shipment booked via '%s' (failover chain: %s)", code, preferred_carriers)
+                    logger.info("Shipment booked via '%s' (failover chain length=%s)", code, len(preferred_carriers))
                     return resp
-                else:
-                    logger.warning("Carrier '%s' rejected shipment: %s", code, resp.error_message)
-                    last_exc = RuntimeError(resp.error_message or "Carrier rejected shipment")
+                if resp.status == "pending_confirmation":
+                    return resp
+                logger.warning("carrier_request_failed carrier=%s operation=create_shipment outcome=rejected", code)
+                last_exc = RuntimeError("Carrier rejected shipment")
             except Exception as exc:
-                logger.warning("Carrier '%s' create_shipment raised: %s", code, exc)
-                last_exc = exc
+                return shipment_failure(code, exc, logger, shipment_id=request.shipment_id)
 
         # All preferred carriers failed — simulate allocation so ops flow continues
         import uuid

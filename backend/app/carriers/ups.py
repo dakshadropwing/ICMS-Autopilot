@@ -1,9 +1,11 @@
 """Universal Carrier Layer — UPS Adapter."""
 import datetime
+import logging
 import httpx
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
+from app.carriers.timeouts import httpx_timeout, log_carrier_failure, shipment_failure
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -17,6 +19,8 @@ from app.carriers.base import (
     CredentialStatus,
     QuoteSource,
 )
+
+logger = logging.getLogger("icms.carrier.ups")
 
 class UPSAdapter(CarrierAdapter):
     """UPS REST API Adapter."""
@@ -44,7 +48,8 @@ class UPSAdapter(CarrierAdapter):
                 "grant_type": "client_credentials"
             },
             auth=(creds["client_id"], creds["client_secret"]),
-            headers={"Content-Type": "application/x-www-form-urlencoded"}
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=httpx_timeout("auth"),
         )
         response.raise_for_status()
         return response.json().get("access_token")
@@ -95,8 +100,11 @@ class UPSAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/api/rating/v1/Shop",
                 json=payload,
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                timeout=httpx_timeout("rate"),
             )
+            resp.raise_for_status()
+
             
             if resp.status_code == 200:
                 data = resp.json()
@@ -115,7 +123,8 @@ class UPSAdapter(CarrierAdapter):
                         currency=request.currency,
                         source=QuoteSource.LIVE_API,
                     )
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "ups", "rate", carrier_exc)
             pass
             
         return None
@@ -157,7 +166,8 @@ class UPSAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/api/shipments/v1/ship",
                 json=payload,
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                timeout=httpx_timeout("shipment"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -179,16 +189,8 @@ class UPSAdapter(CarrierAdapter):
                 label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
                 raw_response=data,
             )
-        except Exception as e:
-            return CarrierShipmentResponse(
-                success=False,
-                carrier_code="ups",
-                carrier_shipment_id="",
-                carrier_awb="",
-                service_name="",
-                error_message=str(e),
-                integration_mode="LIVE"
-            )
+        except Exception as exc:
+            return shipment_failure("ups", exc, logger, shipment_id=request.shipment_id)
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
@@ -203,7 +205,8 @@ class UPSAdapter(CarrierAdapter):
             token = self._get_access_token()
             resp = httpx.get(
                 f"{self.BASE_URL}/api/track/v1/details/{carrier_awb}",
-                headers={"Authorization": f"Bearer {token}", "transId": "12345", "transactionSrc": "uniex"}
+                headers={"Authorization": f"Bearer {token}", "transId": "12345", "transactionSrc": "uniex"},
+                timeout=httpx_timeout("tracking"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -226,7 +229,8 @@ class UPSAdapter(CarrierAdapter):
                             event_hash=str(hash(status.get("description")))
                         ))
             return events
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "ups", "tracking", carrier_exc)
             return []
 
     def health_check(self) -> CarrierHealthStatus:
@@ -236,7 +240,8 @@ class UPSAdapter(CarrierAdapter):
             try:
                 self._get_access_token()
             except Exception as e:
-                status_msg = f"Auth Failed: {str(e)}"
+                log_carrier_failure(logger, "ups", "health", e)
+                status_msg = "Carrier authentication check failed."
                 cred = CredentialStatus.UNSUPPORTED
                 
         return CarrierHealthStatus(

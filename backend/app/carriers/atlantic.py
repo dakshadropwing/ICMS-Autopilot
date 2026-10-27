@@ -21,6 +21,7 @@ from app.carriers.base import (
 )
 from app.core.carrier_data import CARRIER_FUEL_PERCENT, get_atlantic_quote
 from app.core.config import settings
+from app.carriers.timeouts import requests_timeout, log_carrier_failure, shipment_failure, pending_shipment
 
 logger = logging.getLogger("icms.carrier.atlantic")
 
@@ -198,8 +199,13 @@ class AtlanticAdapter(CarrierAdapter):
                 "Type": "A",
             }
             resp = requests.post(
-                url, json=payload, headers={"Content-Type": "application/json"}, timeout=12
+                url,
+                json=payload,
+                headers={"Content-Type": "application/json"},
+                timeout=requests_timeout("health"),
             )
+            resp.raise_for_status()
+
             if resp.status_code == 200:
                 data = resp.json().get("Response", {})
                 error_disc = data.get("ErrorDisc", "")
@@ -229,7 +235,7 @@ class AtlanticAdapter(CarrierAdapter):
                 details=f"Atlantic API returned HTTP status {resp.status_code}",
             )
         except Exception as exc:
-            logger.warning("Atlantic health check error: %s", exc)
+            log_carrier_failure(logger, "atlantic", "health", exc)
             return CarrierHealthStatus(
                 carrier_code="atlantic",
                 display_name=self.display_name,
@@ -507,8 +513,13 @@ class AtlanticAdapter(CarrierAdapter):
                 }
 
                 resp = requests.post(
-                    url, json=payload, headers={"Content-Type": "application/json"}, timeout=20
+                    url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=requests_timeout("shipment"),
                 )
+                resp.raise_for_status()
+
                 if resp.status_code == 200:
                     data = resp.json()
                     res_dict = data.get("Response") if isinstance(data.get("Response"), dict) else data
@@ -543,29 +554,29 @@ class AtlanticAdapter(CarrierAdapter):
                         error_msg = err_summary or res_dict.get("APIError") or res_dict.get("ErrorDisc") or "Atlantic booking rejected"
                         if "Credit limit over" in error_msg:
                             error_msg += " (Atlantic Courier partner account credit balance is insufficient for this shipment weight; please recharge on cloud.atlanticcourier.net)."
-                        logger.warning("Atlantic live booking rejected by carrier: %s", error_msg)
+                        logger.warning("carrier_request_failed carrier=atlantic operation=create_shipment outcome=rejected shipment_id=%s", request.shipment_id)
                         return CarrierShipmentResponse(
                             success=False,
                             carrier_code="atlantic",
                             status="failed",
-                            error_message=f"Atlantic Courier rejected booking: {error_msg}",
+                            error_message="Carrier rejected shipment creation.",
                             raw_response=data,
                             integration_mode="LIVE",
                         )
                 else:
-                    logger.warning("Atlantic live booking returned HTTP %s: %s", resp.status_code, resp.text[:200])
+                    logger.warning("carrier_request_failed carrier=atlantic operation=create_shipment http_status=%s shipment_id=%s", resp.status_code, request.shipment_id)
+                    if resp.status_code >= 500:
+                        return pending_shipment("atlantic")
                     return CarrierShipmentResponse(
-                        success=False,
-                        carrier_code="atlantic",
-                        status="failed",
-                        error_message=f"Atlantic Cloud API error HTTP {resp.status_code}: {resp.text[:200]}",
-                        raw_response={"http_status": resp.status_code},
+                        success=False, carrier_code="atlantic", status="failed",
+                        error_message="Carrier rejected shipment creation.",
+                        raw_response={"outcome": "rejected", "http_status": resp.status_code},
                         integration_mode="LIVE",
                     )
             except Exception as exc:
-                logger.error("Atlantic live shipment creation failed: %s", exc)
+                return shipment_failure("atlantic", exc, logger, shipment_id=request.shipment_id)
 
-        # 2. Deterministic Fallback if offline or API rejected
+        # 2. Deterministic fallback is only used when live credentials are absent.
         seed_str = f"ATLANTIC-{request.booking_number}-{request.idempotency_key}"
         h_int = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:8], 16)
         atl_awb = f"ATL{h_int % 9000000 + 1000000}"
@@ -599,8 +610,13 @@ class AtlanticAdapter(CarrierAdapter):
                     "RequiredPerforma": "N",
                 }
                 resp = requests.post(
-                    url, json=payload, headers={"Content-Type": "application/json"}, timeout=15
+                    url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=requests_timeout("label"),
                 )
+                resp.raise_for_status()
+
                 if resp.status_code == 200:
                     data = resp.json().get("Response", {})
                     pdf_base64 = data.get("Pdfdownload") or data.get("Label")
@@ -613,7 +629,7 @@ class AtlanticAdapter(CarrierAdapter):
                             url=f"https://cloud.atlanticcourier.net/labels/{carrier_awb}.pdf",
                         )
             except Exception as exc:
-                logger.warning("Atlantic live print AWB failed for %s: %s", carrier_awb, exc)
+                log_carrier_failure(logger, "atlantic", "generate_label", exc)
 
         # Standard placeholder label
         return CarrierLabelResponse(
@@ -640,8 +656,13 @@ class AtlanticAdapter(CarrierAdapter):
                     "Type": "A",
                 }
                 resp = requests.post(
-                    url, json=payload, headers={"Content-Type": "application/json"}, timeout=12
+                    url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=requests_timeout("tracking"),
                 )
+                resp.raise_for_status()
+
                 if resp.status_code == 200:
                     data = resp.json().get("Response", {})
                     tracking_info = data.get("Tracking") or []
@@ -697,7 +718,7 @@ class AtlanticAdapter(CarrierAdapter):
                     if all_events:
                         return all_events
             except Exception as exc:
-                logger.warning("Atlantic live tracking failed for %s: %s", carrier_awb, exc)
+                log_carrier_failure(logger, "atlantic", "get_tracking", exc)
 
         return [
             CarrierTrackingEvent(
@@ -726,18 +747,23 @@ class AtlanticAdapter(CarrierAdapter):
                     "Reason": reason,
                 }
                 resp = requests.post(
-                    url, json=payload, headers={"Content-Type": "application/json"}, timeout=12
+                    url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=requests_timeout("shipment"),
                 )
+                resp.raise_for_status()
+
                 if resp.status_code == 200:
                     data = resp.json().get("Response", {})
                     msg = data.get("Message", "")
                     status_code = str(data.get("StatusCode", "1"))
                     if status_code == "0" or "success" in msg.lower():
                         return {"success": True, "message": msg or "AWB cancelled successfully", "raw": data}
-                    return {"success": False, "message": msg or "Cancellation failed", "raw": data}
+                    return {"success": False, "message": "Carrier cancellation could not be completed.", "raw": data}
             except Exception as exc:
-                logger.error("Atlantic cancellation failed for %s: %s", carrier_awb, exc)
-                return {"success": False, "message": str(exc), "raw": {}}
+                log_carrier_failure(logger, "atlantic", "cancel_shipment", exc)
+                return {"success": False, "message": "Carrier cancellation could not be completed.", "raw": {}}
         return {"success": False, "message": "Credentials not configured", "raw": {}}
 
     def _map_canonical_status(self, raw_status: str) -> str:

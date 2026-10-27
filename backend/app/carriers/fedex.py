@@ -1,9 +1,11 @@
 """Universal Carrier Layer — FedEx Adapter."""
 import datetime
+import logging
 import httpx
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
+from app.carriers.timeouts import httpx_timeout, log_carrier_failure, shipment_failure
 from app.carriers.base import (
     CarrierAdapter,
     CarrierCapabilities,
@@ -18,6 +20,8 @@ from app.carriers.base import (
     QuoteSource,
 )
 
+
+logger = logging.getLogger("icms.carrier.fedex")
 
 class FedExAdapter(CarrierAdapter):
     """FedEx REST API Adapter."""
@@ -46,7 +50,8 @@ class FedExAdapter(CarrierAdapter):
                 "client_id": creds["api_key"],
                 "client_secret": creds["secret_key"]
             },
-            headers={"Content-Type": "application/x-www-form-urlencoded"}
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=httpx_timeout("auth"),
         )
         response.raise_for_status()
         return response.json().get("access_token")
@@ -95,8 +100,11 @@ class FedExAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/rate/v1/rates/quotes",
                 json=payload,
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                timeout=httpx_timeout("rate"),
             )
+            resp.raise_for_status()
+
             
             if resp.status_code == 200:
                 data = resp.json()
@@ -118,6 +126,7 @@ class FedExAdapter(CarrierAdapter):
                         source=QuoteSource.LIVE_API,
                     )
         except Exception as e:
+            log_carrier_failure(logger, "fedex", "rate", e)
             pass # Fall back to returning None
             
         return None
@@ -150,7 +159,8 @@ class FedExAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/ship/v1/shipments",
                 json=payload,
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                timeout=httpx_timeout("shipment"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -171,16 +181,8 @@ class FedExAdapter(CarrierAdapter):
                 label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
                 raw_response=data,
             )
-        except Exception as e:
-            return CarrierShipmentResponse(
-                success=False,
-                carrier_code="fedex",
-                carrier_shipment_id="",
-                carrier_awb="",
-                service_name="",
-                error_message=str(e),
-                integration_mode="LIVE"
-            )
+        except Exception as exc:
+            return shipment_failure("fedex", exc, logger, shipment_id=request.shipment_id)
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
@@ -206,7 +208,8 @@ class FedExAdapter(CarrierAdapter):
             resp = httpx.post(
                 f"{self.BASE_URL}/track/v1/trackingnumbers",
                 json=payload,
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                timeout=httpx_timeout("tracking"),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -226,7 +229,8 @@ class FedExAdapter(CarrierAdapter):
                     event_hash=str(hash(scan.get("eventDescription")))
                 ))
             return events
-        except Exception:
+        except Exception as carrier_exc:
+            log_carrier_failure(logger, "fedex", "tracking", carrier_exc)
             return []
 
     def health_check(self) -> CarrierHealthStatus:
@@ -236,7 +240,8 @@ class FedExAdapter(CarrierAdapter):
             try:
                 self._get_access_token()
             except Exception as e:
-                status_msg = f"Auth Failed: {str(e)}"
+                log_carrier_failure(logger, "fedex", "health", e)
+                status_msg = "Carrier authentication check failed."
                 cred = CredentialStatus.UNSUPPORTED
                 
         return CarrierHealthStatus(

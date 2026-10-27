@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     ALLOW_SQLITE_FALLBACK: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
 
+    # External carrier HTTP timeout budgets; connect stays short while operation reads are bounded by expected work.
+    CARRIER_CONNECT_TIMEOUT_SECONDS: float = 3.0
+    CARRIER_RATE_READ_TIMEOUT_SECONDS: float = 8.0
+    CARRIER_TRACKING_READ_TIMEOUT_SECONDS: float = 8.0
+    CARRIER_SHIPMENT_READ_TIMEOUT_SECONDS: float = 45.0
+    CARRIER_LABEL_READ_TIMEOUT_SECONDS: float = 15.0
+    CARRIER_AUTH_READ_TIMEOUT_SECONDS: float = 8.0
+    CARRIER_HEALTH_READ_TIMEOUT_SECONDS: float = 5.0
+    CARRIER_BILLING_READ_TIMEOUT_SECONDS: float = 15.0
+
     # Optional read-cache (app/core/cache.py). Blank disables caching outright
     # — every cache_get() call becomes a no-op miss rather than an error, so
     # leaving this unset is always safe, just slower on cache-eligible reads.
