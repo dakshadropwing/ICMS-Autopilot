@@ -138,3 +138,21 @@ def test_internal_endpoints_set_and_validate_tenant_maintenance(client, two_tena
     assert res.status_code == 200 and res.json()["active"] is True
     assert any(r["tenant_id"] == a_id for r in client.get("/internal/maintenance/tenants", headers=headers).json())
     assert _get(client, a_domain).status_code == 503
+
+
+def test_missing_tenant_maintenance_table_does_not_break_requests(client, monkeypatch):
+    """Expand-first: new code running before the migration (or after a rollback) must keep serving."""
+    from app.models import maintenance_state
+
+    class _Broken:
+        enabled = None
+        def __getattr__(self, name):
+            raise RuntimeError("no such table: tenant_maintenance")
+
+    m._state_cache.delete(m._TENANT_CACHE_KEY)
+    monkeypatch.setattr(maintenance_state, "TenantMaintenance", _Broken())
+    try:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/api/shipments").status_code != 503
+    finally:
+        m._state_cache.delete(m._TENANT_CACHE_KEY)

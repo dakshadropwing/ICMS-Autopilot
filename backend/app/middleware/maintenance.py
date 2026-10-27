@@ -147,10 +147,15 @@ def _load_tenant_rows(use_cache: bool = True) -> dict:
     try:
         rows = db.query(TenantMaintenance).filter(TenantMaintenance.enabled.is_(True)).all()
         result = {r.tenant_id: _tenant_row_to_dict(r) for r in rows}
-        _state_cache.set(_TENANT_CACHE_KEY, result)
-        return result
+    except Exception:
+        # Expand-first compatibility: the table may not exist yet (new code started before the migration
+        # ran, or rolled back). Treat that as "no tenant in maintenance"; never fail the request.
+        logger.warning("maintenance: tenant_maintenance unreadable, treating as empty", exc_info=True)
+        result = {}
     finally:
         db.close()
+    _state_cache.set(_TENANT_CACHE_KEY, result)
+    return result
 
 
 def get_tenant_maintenance(tenant_id: int) -> dict:

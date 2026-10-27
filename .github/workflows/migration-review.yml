@@ -1,0 +1,36 @@
+name: Migration review
+
+# When a pull request adds or changes a database migration (backend/alembic/versions or
+# superadmin-backend/alembic/versions) this check requires the "Database migration checklist" in the PR
+# description to be fully ticked and rejects unsafe operations in upgrade() (expand -> migrate -> contract
+# rule, see docs/DATABASE_MIGRATIONS.md). PRs that do not touch migrations pass immediately.
+#
+# It runs on every pull request (no path filter) so it can be a required status check, and again when the
+# description is edited so ticking the boxes re-runs it.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  migration-review:
+    name: Migration review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Self-test the checker
+        run: python3 -m unittest scripts/test_check_migrations.py
+
+      - name: Check migration changes
+        env:
+          # Passed through the environment, never interpolated into the shell command.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_migrations.py --base "$BASE_SHA" --head "$HEAD_SHA"
