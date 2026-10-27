@@ -110,6 +110,8 @@ class Settings(BaseSettings):
     #   CORS_ORIGINS="http://localhost:3000,http://127.0.0.1:3000,https://admin.uniex.in"
     ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
     CORS_ORIGINS: Optional[str] = None
+    # Extra CSP frame-ancestors sources for document previews (hosts the CORS regex in main.py also trusts).
+    FRAME_ANCESTOR_SOURCES: List[str] = ["https://*.santhoshv.xyz"]
 
     def get_allowed_origins(self) -> List[str]:
         raw_origins: List[str] = list(_DEFAULT_TRUSTED_ORIGINS)

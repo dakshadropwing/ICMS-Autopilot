@@ -711,14 +711,11 @@ def internal_view_kyc_document(doc_id: int, db: Session = Depends(get_db)):
         except Exception:
             pass
 
-    file_path = doc.storage_path
-    if not file_path or not os.path.isabs(file_path):
-        clean_url = (doc.file_url or "").lstrip("/").replace("\\", "/")
-        if clean_url.startswith("uploads/"):
-            clean_url = clean_url[len("uploads/"):]
-        file_path = os.path.join(settings.UPLOAD_DIR, clean_url)
+    # Only a file that really lies inside the upload root is streamed (no traversal or symlink escape).
+    from app.api.kyc import _contained_file
+    file_path = _contained_file(doc)
 
-    if not os.path.exists(file_path):
+    if file_path is None:
         from app.api.kyc import generate_kyc_pdf
         pdf_bytes = generate_kyc_pdf(kyc_doc=doc, user=doc.user)
         return Response(content=pdf_bytes, media_type="application/pdf")

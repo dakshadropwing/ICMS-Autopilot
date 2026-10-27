@@ -33,13 +33,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 
 from app.database import SessionLocal
 from app.api.router import api_router
 from app.api import internal as internal_router_module
 from app.core.config import settings
+from app.core.file_access import is_sensitive_path, redact_sensitive_path
+from app.core.upload_static import PublicUploadsStaticFiles
 from app.middleware import (
     SecurityHeadersMiddleware,
     AuditLogMiddleware,
@@ -220,12 +221,28 @@ app.include_router(api_router, prefix="/api")
 # secret header, not user auth. See app/api/internal.py.
 app.include_router(internal_router_module.router)
 
-# Serve uploaded KYC / compliance documents. Previously there was no upload
-# storage at all and therefore nothing to serve.
+# Serve uploaded files that are not private. KYC documents (and the OCR scratch area) are refused here
+# and served only by the authorised endpoints under /api/kyc.
 if settings.SERVE_UPLOADS:
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
-    app.mount("/api/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="api_uploads")
+    app.mount("/uploads", PublicUploadsStaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+    app.mount("/api/uploads", PublicUploadsStaticFiles(directory=settings.UPLOAD_DIR), name="api_uploads")
+
+
+class _RedactDocumentPaths(logging.Filter):
+    """uvicorn's access log prints the request path; keep document paths and signed links out of it."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            target = args[2]
+            path = target.split("?", 1)[0]
+            if is_sensitive_path(path):
+                record.args = args[:2] + (redact_sensitive_path(path),) + args[3:]
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactDocumentPaths())
 
 
 @app.get("/", tags=["health"])

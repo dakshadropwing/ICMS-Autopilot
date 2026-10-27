@@ -14,7 +14,7 @@ import mimetypes
 import datetime
 import logging
 from fastapi import (
-    APIRouter, Depends, File, Form, HTTPException, UploadFile, Query, status
+    APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, Query, status
 )
 from fastapi.responses import Response, FileResponse
 
@@ -29,6 +29,7 @@ from app.core.storage import get_storage
 from app.models.shipment import Shipment
 from app.models.shipment_document import ShipmentDocument
 from app.models.kyc import KYCDocument
+from app.services.kyc_links import KYC_STAFF_ROLES, log_kyc_access
 from app.models.notification import Notification
 from app.models.user import User
 from app.services import audit_service
@@ -103,6 +104,19 @@ def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_n
         raise HTTPException(status_code=403, detail="Not authorised")
 
     raise HTTPException(status_code=401, detail="Authentication or a matching booking number is required")
+
+
+def _may_read_shipment_kyc(user: Optional[User], shipment: Shipment) -> bool:
+    """KYC is personal data: its owner, a superadmin, or admin/operations of the shipment's own tenant.
+
+    A booking number alone (it is printed on labels and shared in tracking links, and is accepted by
+    `_get_shipment` for guest tracking) never unlocks it.
+    """
+    if user is None:
+        return False
+    if user.role == "superadmin" or shipment.customer_id == user.id:
+        return True
+    return user.role in KYC_STAFF_ROLES and user.tenant_id is not None and user.tenant_id == shipment.tenant_id
 
 
 # --- PDF Downloads ---
@@ -217,13 +231,23 @@ def download_proforma_invoice(
 @router.get("/{shipment_id}/kyc")
 def download_kyc(
     shipment_id: int,
+    request: Request,
     booking_number: Optional[str] = Query(default=None),
     doc_type: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Stream the KYC or identity proof document for a shipment/customer."""
+    """Stream the KYC or identity proof document for a shipment/customer. Authenticated and authorised only."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    if not _may_read_shipment_kyc(current_user, shipment):
+        log_kyc_access(db, request, actor=current_user, outcome="denied",
+                       reason="unauthenticated" if current_user is None else "not_owner_or_same_tenant_staff",
+                       via="shipment_kyc", owner_user_id=shipment.customer_id, owner_tenant_id=shipment.tenant_id)
+        if current_user is None:
+            raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
+        raise HTTPException(status_code=403, detail="Not authorised")
+    log_kyc_access(db, request, actor=current_user, outcome="allowed", reason="authorised", via="shipment_kyc",
+                   owner_user_id=shipment.customer_id, owner_tenant_id=shipment.tenant_id)
     kyc_data = get_shipment_kyc_bytes(shipment, db)
     if not kyc_data:
         from app.models.tenant import TenantBranding
@@ -246,6 +270,7 @@ def download_kyc(
 @router.get("/{shipment_id}/all-documents")
 def download_merged_documents(
     shipment_id: int,
+    request: Request,
     booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
@@ -255,8 +280,14 @@ def download_merged_documents(
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
 
+    # The pack embeds the customer's KYC document. Guests (booking-number access) get everything else.
+    include_kyc = _may_read_shipment_kyc(current_user, shipment)
+    if check_shipment_has_kyc(shipment, db=db):
+        log_kyc_access(db, request, actor=current_user, outcome="allowed" if include_kyc else "denied",
+                       reason="authorised" if include_kyc else "kyc_omitted_from_pack", via="shipment_pack",
+                       owner_user_id=shipment.customer_id, owner_tenant_id=shipment.tenant_id)
     try:
-        pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding)
+        pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding, include_kyc=include_kyc)
     except HTTPException:
         raise
     except Exception as exc:

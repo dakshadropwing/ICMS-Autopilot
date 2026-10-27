@@ -11,6 +11,7 @@ from app.models.user import User
 from app.models.address import Address
 from app.models.shipment import Shipment
 from app.models.kyc import KYCDocument
+from app.services.kyc_links import signed_kyc_url
 from app.models.support import SupportTicket
 from app.models.audit_log import AuditLog
 from app.schemas.crm import (
@@ -877,7 +878,7 @@ def accept_quotation_and_book(tenant_id: int, quote_id: int, book_in: QuotationA
 
 
 # --- Customer 360 ---
-def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer360Response:
+def get_customer_360(tenant_id: int, customer_id: int, db: Session, viewer: Optional[User] = None) -> Customer360Response:
     customer = db.query(User).filter(User.tenant_id == tenant_id, User.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
@@ -993,7 +994,8 @@ def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer3
                 "id": k.id,
                 "doc_type": k.doc_type,
                 "document_type": k.doc_type,
-                "file_url": k.file_url,
+                # short-lived signed link for the viewer, never the stored path
+                "file_url": signed_kyc_url("doc", k.id, viewer, k.file_url, k.file_name, k.mime_type, owner=customer),
                 "file_name": k.file_name,
                 "mime_type": k.mime_type,
                 "status": k.status,

@@ -13,6 +13,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.file_access import is_sensitive_path, redact_sensitive_path
+
 # Use a dedicated logger so operators can route audit lines separately
 audit_logger = logging.getLogger("icms.audit")
 
@@ -35,8 +37,9 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
             record = {
                 "request_id": request_id,
                 "method": request.method,
-                "path": path,
-                "query": str(request.url.query) or None,
+                # Document paths and signed links identify (or unlock) stored files: never logged in clear.
+                "path": redact_sensitive_path(path),
+                "query": None if is_sensitive_path(path) else (str(request.url.query) or None),
                 "status": response.status_code,
                 "duration_ms": duration_ms,
                 "client_ip": (

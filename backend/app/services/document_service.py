@@ -1486,8 +1486,10 @@ def get_shipment_kyc_bytes(shipment: Shipment, db) -> Optional[tuple]:
         possible_paths.append(os.path.join(settings.UPLOAD_DIR, clean_rel))
         possible_paths.append(os.path.join(settings.UPLOAD_DIR, file_url.lstrip("/")))
 
+    from app.core.file_access import is_within_root
     for p in possible_paths:
-        if p and os.path.exists(p) and os.path.isfile(p):
+        # Only files that really lie inside the upload root (no traversal or symlink escape via a stored path).
+        if p and is_within_root(settings.UPLOAD_DIR, p) and os.path.isfile(p):
             try:
                 with open(p, "rb") as f:
                     data = f.read()
@@ -1600,7 +1602,7 @@ def _merge_pdf_bytes(pdf_list: list[bytes]) -> bytes:
     return b""
 
 
-def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes:
+def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None, include_kyc: bool = True) -> bytes:
     """Combines all available shipment documents into a single multi-page PDF.
 
     Order:
@@ -1645,9 +1647,9 @@ def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes
         except Exception as exc:
             logger.warning(f"Failed to generate AWB for shipment {shipment.id}: {exc}")
 
-    # 4. KYC Document (if submitted)
+    # 4. KYC Document (if submitted, and the caller is allowed to see it)
     try:
-        kyc_data = get_shipment_kyc_bytes(shipment, db)
+        kyc_data = get_shipment_kyc_bytes(shipment, db) if include_kyc else None
         if kyc_data:
             content_bytes, mime, _ = kyc_data
             if content_bytes:
