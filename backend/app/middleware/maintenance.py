@@ -28,6 +28,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from jose import jwt
 
+from app.core import auth_cookies
 from app.core.config import settings
 from app.core.cache import TTLCache
 
@@ -244,7 +245,8 @@ def maintenance_response(request: Request, message: str, scope: str,
         retry_after = max(1, min(remaining, 86400)) if remaining > 0 else _DEFAULT_RETRY_AFTER
     headers = {"Retry-After": str(retry_after)}
     origin = request.headers.get("origin")
-    if origin:
+    if origin and origin.rstrip("/").lower() in {o.lower() for o in settings.get_allowed_origins()}:
+        # Credentialed CORS: echo only an explicitly trusted origin, never an arbitrary one.
         headers["Access-Control-Allow-Origin"] = origin
         headers["Access-Control-Allow-Credentials"] = "true"
     return JSONResponse(
@@ -295,9 +297,8 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # 2. Allow requests with Superadmin JWT
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
+        token = auth_cookies.request_token(request)
+        if token:
             try:
                 payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
                 if payload.get("role") == "superadmin":

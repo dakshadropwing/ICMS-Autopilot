@@ -1,47 +1,10 @@
 /**
- * Storage utilities for authentication tokens
+ * Browser storage helpers.
  *
- * Phase 1: localStorage (temporary)
- * Phase 7: httpOnly cookies (production)
+ * Authentication tokens are NOT stored in the browser: the backend issues them as httpOnly cookies and the
+ * API client (@uniex/api-client) sends them. Only the non-secret tenant selection is kept here.
  */
-const TOKEN_KEY = 'icms_token';
-const REFRESH_KEY = 'icms_refresh_token';
 const TENANT_KEY = 'icms_tenant_id';
-export function getAuthHeader() {
-    const token = getStoredToken();
-    if (!token)
-        return {};
-    return { Authorization: `Bearer ${token}` };
-}
-export function setAuthCookie(token, refreshToken) {
-    setStoredToken(token);
-    if (refreshToken) {
-        setStoredRefreshToken(refreshToken);
-    }
-}
-export function clearAuthCookie() {
-    clearStoredTokens();
-}
-export function getStoredToken() {
-    if (typeof window === 'undefined')
-        return null;
-    return localStorage.getItem(TOKEN_KEY);
-}
-export function setStoredToken(token) {
-    if (typeof window === 'undefined')
-        return;
-    localStorage.setItem(TOKEN_KEY, token);
-}
-export function getStoredRefreshToken() {
-    if (typeof window === 'undefined')
-        return null;
-    return localStorage.getItem(REFRESH_KEY);
-}
-export function setStoredRefreshToken(refreshToken) {
-    if (typeof window === 'undefined')
-        return;
-    localStorage.setItem(REFRESH_KEY, refreshToken);
-}
 export function getStoredTenantId() {
     if (typeof window === 'undefined')
         return null;
@@ -54,10 +17,16 @@ export function setStoredTenantId(tenantId) {
     sessionStorage.setItem(TENANT_KEY, val);
     localStorage.setItem(TENANT_KEY, val);
 }
-export function clearStoredTokens() {
+/** Remove any token a previous release left in this browser's localStorage. */
+export function clearLegacyStoredTokens() {
     if (typeof window === 'undefined')
         return;
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_KEY);
+    try {
+        localStorage.removeItem('icms_token');
+        localStorage.removeItem('icms_refresh_token');
+    }
+    catch {
+        /* storage unavailable */
+    }
 }
 //# sourceMappingURL=storage.js.map

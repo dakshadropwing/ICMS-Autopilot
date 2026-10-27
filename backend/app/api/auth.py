@@ -20,9 +20,11 @@ import re
 import secrets
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
+from app.core import auth_cookies
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user
 from app.core.security import (
@@ -68,19 +70,20 @@ from app.core.deps import get_db, get_current_user, resolve_tenant_from_request
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
-def register(request: Request, req: RegisterRequest, db: Session = Depends(get_db)):
+def register(request: Request, response: Response, req: RegisterRequest, db: Session = Depends(get_db)):
     """Register a new customer account.
 
     Rate limit: 5/minute per IP.
     Password is validated against the strength policy before any DB writes.
     """
     request_tenant_id = resolve_tenant_from_request(request, db)
-    return register_user(db, req, request_tenant_id=request_tenant_id)
+    return auth_cookies.finish_token_response(
+        request, response, register_user(db, req, request_tenant_id=request_tenant_id))
 
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit(settings.AUTH_RATE_LIMIT)
-def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
+def login(request: Request, response: Response, req: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate with email + password."""
     _forwarded = request.headers.get("x-forwarded-for", "")
     if _forwarded:
@@ -113,7 +116,7 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
             db.add(_session)
             db.commit()
 
-    return token_response
+    return auth_cookies.finish_token_response(request, response, token_response)
 
 
 @router.get("/me", response_model=UserOut)
@@ -202,7 +205,7 @@ def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Dep
 
 @router.post("/phone/otp/verify", response_model=TokenResponse)
 @limiter.limit(settings.AUTH_RATE_LIMIT)
-def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = Depends(get_db)):
+def phone_otp_verify(request: Request, response: Response, req: PhoneOTPLoginRequest, db: Session = Depends(get_db)):
     """Verify SMS OTP and return JWT access token for customer session."""
     user = verify_phone_otp_and_get_user(req.phone, req.otp, db)
     sid = session_service.open_session(db, user)
@@ -213,7 +216,7 @@ def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = 
         ip_address=getattr(request.client, "host", None),
         session_id=sid,
     )
-    return TokenResponse(
+    return auth_cookies.finish_token_response(request, response, TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
         token_type="bearer",
@@ -222,7 +225,7 @@ def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = 
         phone=user.phone,
         full_name=user.full_name,
         role=user.role,
-    )
+    ))
 
 
 # ---------------------------------------------------------------------------
@@ -233,7 +236,8 @@ def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = 
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def refresh_token(
     request: Request,
-    body: RefreshRequest,
+    response: Response,
+    body: Optional[RefreshRequest] = None,
     db: Session = Depends(get_db),
 ):
     """Exchange a refresh token for a new access token.
@@ -241,43 +245,103 @@ def refresh_token(
     The refresh token is rotated on every use; presenting a token that has
     already been exchanged revokes the entire family, on the assumption it was
     captured.
+
+    Cookie clients (X-UniEx-App) send the refresh token as a path-scoped httpOnly cookie and receive rotated
+    cookies; the Origin must be trusted. Other clients still pass it in the body.
     """
-    user, new_refresh, sid = refresh_service.rotate(
-        db, body.refresh_token,
-        user_agent=request.headers.get("user-agent"),
-        ip_address=getattr(request.client, "host", None),
-    )
+    app = auth_cookies.cookies_requested(request)
+    raw = None
+    if app:
+        auth_cookies.enforce_origin(request)
+        raw = auth_cookies.read_refresh_cookie(request)
+    if not raw and body is not None:
+        raw = body.refresh_token
+    if not raw:
+        if app:
+            error = JSONResponse(status_code=401, content={"detail": "Not authenticated"})
+            auth_cookies.clear_auth_cookies(error, app)
+            return error
+        raise HTTPException(status_code=401, detail="Invalid refresh token.")
+    try:
+        user, new_refresh, sid = refresh_service.rotate(
+            db, raw,
+            user_agent=request.headers.get("user-agent"),
+            ip_address=getattr(request.client, "host", None),
+        )
+    except HTTPException as exc:
+        if not app:
+            raise
+        # A bad, reused or expired refresh token must not leave the dead cookies behind.
+        error = JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        auth_cookies.clear_auth_cookies(error, app)
+        return error
     claims = {"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}
     if sid:
         claims["sid"] = sid
-    return RefreshResponse(
-        access_token=create_access_token(claims),
-        refresh_token=new_refresh,
-    )
+    access = create_access_token(claims)
+    if app:
+        auth_cookies.set_auth_cookies(response, app, access, new_refresh)
+        return RefreshResponse(csrf_token=auth_cookies.issue_csrf_token(app, user.id))
+    if not settings.AUTH_LEGACY_TOKEN_BODY:
+        raise HTTPException(status_code=400, detail="This client must send X-UniEx-App; tokens are not returned in the response body.")
+    return RefreshResponse(access_token=access, refresh_token=new_refresh)
+
+
+class SessionOut(BaseModel):
+    user: UserOut
+    csrf_token: Optional[str] = None
+
+
+@router.get("/session", response_model=SessionOut)
+def current_session(request: Request, current_user: User = Depends(get_current_user)):
+    """Session restoration for the browser apps: who is signed in, plus the CSRF token to send on writes.
+
+    A safe (GET) request, so it needs no CSRF token itself; it only answers an authenticated caller.
+    """
+    app = auth_cookies.cookies_requested(request)
+    return {
+        "user": current_user,
+        "csrf_token": auth_cookies.issue_csrf_token(app, current_user.id) if app else None,
+    }
 
 
 @router.post("/logout", status_code=204)
 def logout(
-    body: RefreshRequest,
+    request: Request,
+    response: Response,
+    body: Optional[RefreshRequest] = None,
     db: Session = Depends(get_db),
 ):
+    """End the session behind a refresh token and, for cookie clients, clear the auth cookies.
+
+    Always clears the cookies (even when the token is already gone), so a half-expired browser session cannot
+    get stuck signed in. Cookie clients must come from a trusted Origin.
+    """
+    app = auth_cookies.cookies_requested(request)
+    if app:
+        auth_cookies.enforce_origin(request)
+    raw = (auth_cookies.read_refresh_cookie(request) if app else None) or (body.refresh_token if body else None) or ""
     # Revoke the refresh token and end the session it belongs to.
     from app.models.refresh_token import RefreshToken
     record = db.query(RefreshToken).filter(
-        RefreshToken.token_hash == refresh_service._hash(body.refresh_token or "")
+        RefreshToken.token_hash == refresh_service._hash(raw)
     ).first()
-    refresh_service.revoke(db, body.refresh_token)
+    refresh_service.revoke(db, raw)
     if record and record.session_id:
         user = db.get(User, record.user_id)
         session_service.end_sessions(db, record.user_id, "logout", only_sid=record.session_id)
         session_service.log_event(db, user_id=record.user_id, tenant_id=user.tenant_id if user else None,
                                   email=user.email if user else None, event_type="logout", outcome="success")
         db.commit()
+    if app:
+        auth_cookies.clear_auth_cookies(response, app)
     return None
 
 
 @router.post("/logout-all", status_code=204)
 def logout_all(
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -287,6 +351,9 @@ def logout_all(
     session_service.log_event(db, user_id=current_user.id, tenant_id=current_user.tenant_id,
                               email=current_user.email, event_type="logout_all", outcome="success")
     db.commit()
+    app = auth_cookies.cookies_requested(request)
+    if app:
+        auth_cookies.clear_auth_cookies(response, app)
     return None
 
 
@@ -299,9 +366,7 @@ class SecurityPreferencesIn(BaseModel):
 
 def _current_sid(request: Request) -> Optional[str]:
     from app.core.security import decode_access_token
-    header = request.headers.get("authorization", "")
-    token = header.split(" ", 1)[1] if header.lower().startswith("bearer ") else ""
-    return (decode_access_token(token) or {}).get("sid")
+    return (decode_access_token(auth_cookies.request_token(request)) or {}).get("sid")
 
 
 # Devices currently signed in to this account; the one making this request is marked is_current.
@@ -522,6 +587,7 @@ class LoginOtpResendRequest(BaseModel):
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def login_otp_complete(
     request: Request,
+    response: Response,
     body: LoginOtpCompleteRequest,
     db: Session = Depends(get_db),
 ):
@@ -564,7 +630,7 @@ def login_otp_complete(
     token = create_access_token(
         {"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id, "sid": sid}
     )
-    return TokenResponse(
+    return auth_cookies.finish_token_response(request, response, TokenResponse(
         access_token=token,
         refresh_token=refresh_service.issue(
             db, user,
@@ -578,7 +644,7 @@ def login_otp_complete(
         phone=user.phone,
         full_name=user.full_name,
         role=user.role,
-    )
+    ))
 
 
 @router.post("/login-otp/resend", status_code=200)
@@ -630,7 +696,8 @@ class ImpersonationRedeemRequest(BaseModel):
 
 
 class ImpersonateRedeemResponse(BaseModel):
-    access_token: str
+    access_token: Optional[str] = None
+    csrf_token: Optional[str] = None
     tenant_id: int
     tenant_name: str
     audit_ref: str
@@ -821,6 +888,7 @@ def mfa_backup_codes_status(
 @router.post("/mfa/complete-login", response_model=TokenResponse)
 def mfa_complete_login(
     request: Request,
+    response: Response,
     body: MFACompleteLoginRequest,
     db: Session = Depends(get_db),
 ):
@@ -881,43 +949,60 @@ def mfa_complete_login(
         ip_address=client_ip,
         session_id=sid,
     )
-    return TokenResponse(
+    return auth_cookies.finish_token_response(request, response, TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,
         role=user.role,
-    )
+    ))
 
 
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---
 @router.post("/impersonation/end", status_code=204)
 def end_impersonation(
-    authorization: Optional[str] = Header(default=None),
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Revoke the bearer token the caller is using, so an impersonation session stops working on exit."""
+    """Revoke the token the caller is using, so an impersonation session stops working on exit."""
     from app.core.security import decode_access_token
     from app.services import token_revocation
 
-    claims = decode_access_token((authorization or "").split(" ", 1)[-1]) or {}
+    claims = decode_access_token(auth_cookies.request_token(request)) or {}
     token_revocation.revoke(
         db, claims.get("jti"), token_revocation.expiry_from_claims(claims), user_id=current_user.id,
     )
-    return Response(status_code=204)
+    response = Response(status_code=204)
+    app = auth_cookies.cookies_requested(request)
+    if app:
+        auth_cookies.clear_auth_cookies(response, app)
+    return response
 
 
 @router.post("/impersonation/redeem", response_model=ImpersonateRedeemResponse)
-def redeem_impersonation(body: ImpersonationRedeemRequest, db: Session = Depends(get_db)):
+def redeem_impersonation(request: Request, response: Response, body: ImpersonationRedeemRequest, db: Session = Depends(get_db)):
     """Exchange a one-time impersonation code for a scoped JWT.
 
     The code is generated by POST /superadmin/impersonate/{id}, expires in 5
     minutes, and is single-use (atomic UPDATE...RETURNING). No existing
     authentication is needed — the code itself is the credential.
+
+    Cookie clients get the scoped token as an httpOnly access cookie only (no refresh token).
     """
     session = redeem_exchange_code(db=db, code=body.code)
+    app = auth_cookies.cookies_requested(request)
+    if app:
+        from app.core.security import decode_access_token
+        claims = decode_access_token(session.access_token) or {}
+        auth_cookies.set_auth_cookies(response, app, session.access_token)
+        return ImpersonateRedeemResponse(
+            tenant_id=session.tenant_id, tenant_name=session.tenant_name, audit_ref=session.audit_ref,
+            csrf_token=auth_cookies.issue_csrf_token(app, int(claims.get("sub", 0))),
+        )
+    if not settings.AUTH_LEGACY_TOKEN_BODY:
+        raise HTTPException(status_code=400, detail="This client must send X-UniEx-App; tokens are not returned in the response body.")
     return ImpersonateRedeemResponse(
         access_token=session.access_token,
         tenant_id=session.tenant_id,

@@ -422,8 +422,8 @@ export declare const liveSupportApi: {
     }) => Promise<LiveConversationDetail>;
 };
 /**
- * Build the WebSocket URL for a live-support conversation room, carrying the
- * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ * Build the WebSocket URL for a live-support conversation room. The session travels in the httpOnly cookie the
+ * browser attaches to the handshake (WebSockets cannot send Authorization headers); the URL carries only the app id.
  */
 export declare function supportWsUrl(conversationId: number): string;
 export interface LoggableContainer {
@@ -480,6 +480,6 @@ export declare const publicApi: {
     verifyDomain: (tenantId: number, domain: string) => Promise<any>;
     getQuota: (slug: string) => Promise<any>;
 };
-/** Same query-param-token pattern as supportWsUrl -- see above. */
+/** Same cookie-session pattern as supportWsUrl -- see above. */
 export declare function logStreamWsUrl(containerName: string, tail?: number): string;
 //# sourceMappingURL=superadmin.d.ts.map

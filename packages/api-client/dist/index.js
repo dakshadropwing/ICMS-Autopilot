@@ -7,7 +7,7 @@
  * for easy importing across all frontend applications.
  */
 // Core API utilities and configuration
-export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, getToken, setToken, getRefreshToken, setRefreshToken, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, setAppId, getAppId, setCsrfToken, getCsrfToken, clearSession, restoreSession, ensureCsrfToken, withCookieAuth, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, } from './core';
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
 export { settingsApi } from './settings';

@@ -13,6 +13,8 @@ export interface TokenResponse {
     mfa_token?: string | null;
     mfa_method?: 'totp' | 'email_otp' | string | null;
     dev_otp?: string | null;
+    /** Cookie clients: the session's CSRF token (the tokens themselves are httpOnly cookies, not in the body). */
+    csrf_token?: string | null;
 }
 export interface RegisterPayload {
     email: string;

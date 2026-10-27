@@ -20,16 +20,20 @@ export {
   setTenantSlug,
   getTenantSlug,
   initApiClient,
-  getToken,
-  setToken,
-  getRefreshToken,
-  setRefreshToken,
+  setAppId,
+  getAppId,
+  setCsrfToken,
+  getCsrfToken,
+  clearSession,
+  restoreSession,
+  ensureCsrfToken,
+  withCookieAuth,
   MaintenanceError,
   isMaintenanceError,
   MAINTENANCE_EVENT,
   MAINTENANCE_CLEARED_EVENT,
 } from './core';
-export type { MaintenanceInfo } from './core';
+export type { MaintenanceInfo, AppId } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';

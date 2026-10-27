@@ -112,12 +112,15 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 # 4. CORS -- outermost so all responses (including errors) receive CORS headers
 app.add_middleware(
     CORSMiddleware,
+    # Credentialed CORS: only these exact origins (no wildcard, no regex). Production drops plain-http origins.
     allow_origins=settings.get_allowed_origins(),
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|44\.211\.160\.191|.*\.santhoshv\.xyz)(:\d+)?",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization", "Content-Type", "Accept", "X-Requested-With", "X-System-Health-Key",
+        "X-Tenant-ID", "X-Tenant-Slug", "X-UniEx-App", "X-CSRF-Token",
+    ],
+    expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After"],
 )
 
 # ---------------------------------------------------------------------------

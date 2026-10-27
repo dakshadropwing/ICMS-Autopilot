@@ -1,7 +1,7 @@
 /**
  * Authentication and user APIs
  */
-import { request } from './core';
+import { request, clearSession } from './core';
 export const authApi = {
     register: (data) => request('/api/auth/register', {
         method: 'POST',
@@ -20,6 +20,17 @@ export const authApi = {
         body: JSON.stringify({ phone, otp }),
     }),
     me: () => request('/api/auth/me'),
+    /** Restore the signed-in user from the session cookie. Also delivers the session's CSRF token. */
+    session: () => request('/api/auth/session'),
+    /** Revoke the session server-side and clear the auth cookies. */
+    logout: async () => {
+        try {
+            await request('/api/auth/logout', { method: 'POST' });
+        }
+        finally {
+            clearSession();
+        }
+    },
     changePassword: (data) => request('/api/auth/change-password', {
         method: 'POST',
         body: JSON.stringify(data),

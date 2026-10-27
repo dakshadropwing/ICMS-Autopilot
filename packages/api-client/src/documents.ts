@@ -43,52 +43,29 @@ export const documentsApi = {
 
 
   awbUrl: (shipmentId: number) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    return `${BASE_URL}/api/shipments/${shipmentId}/awb${
-      token ? `?token=${encodeURIComponent(token)}` : ''
-    }`;
+    return `${BASE_URL}/api/shipments/${shipmentId}/awb`;
   },
 
   labelUrl: (shipmentId: number) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    return `${BASE_URL}/api/shipments/${shipmentId}/label${
-      token ? `?token=${encodeURIComponent(token)}` : ''
-    }`;
+    return `${BASE_URL}/api/shipments/${shipmentId}/label`;
   },
 
   mergedUrl: (shipmentId: number) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    return `${BASE_URL}/api/shipments/${shipmentId}/documents/merged${
-      token ? `?token=${encodeURIComponent(token)}` : ''
-    }`;
+    return `${BASE_URL}/api/shipments/${shipmentId}/documents/merged`;
   },
 
   kycUrl: (shipmentId: number) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    return `${BASE_URL}/api/shipments/${shipmentId}/kyc${
-      token ? `?token=${encodeURIComponent(token)}` : ''
-    }`;
+    return `${BASE_URL}/api/shipments/${shipmentId}/kyc`;
   },
 
   proformaInvoiceUrl: (shipmentId: number) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    return `${BASE_URL}/api/shipments/${shipmentId}/proforma-invoice${
-      token ? `?token=${encodeURIComponent(token)}` : ''
-    }`;
+    return `${BASE_URL}/api/shipments/${shipmentId}/proforma-invoice`;
   },
 
   downloadAwb: async (shipmentId: number, bookingNumber?: string) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(
       `${BASE_URL}/api/shipments/${shipmentId}/awb`,
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
     if (!res.ok) {
@@ -111,12 +88,9 @@ export const documentsApi = {
   },
 
   downloadProformaInvoice: async (shipmentId: number, bookingNumber?: string) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(
       `${BASE_URL}/api/shipments/${shipmentId}/proforma-invoice`,
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
     if (!res.ok) {
@@ -139,12 +113,9 @@ export const documentsApi = {
   },
 
   downloadLabel: async (shipmentId: number, bookingNumber?: string) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(
       `${BASE_URL}/api/shipments/${shipmentId}/label`,
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
     if (!res.ok) {
@@ -167,12 +138,9 @@ export const documentsApi = {
   },
 
   downloadMerged: async (shipmentId: number, bookingNumber?: string) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(
       `${BASE_URL}/api/shipments/${shipmentId}/documents/merged`,
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
     if (!res.ok) {
@@ -195,12 +163,9 @@ export const documentsApi = {
   },
 
   downloadKyc: async (shipmentId: number, bookingNumber?: string) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(
       `${BASE_URL}/api/shipments/${shipmentId}/kyc`,
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
     if (!res.ok) {
@@ -223,12 +188,9 @@ export const documentsApi = {
   },
 
   checkAvailableDocuments: async (shipmentId: number) => {
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(
       `${BASE_URL}/api/shipments/${shipmentId}/documents/available`,
       {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     );
     if (!res.ok) {

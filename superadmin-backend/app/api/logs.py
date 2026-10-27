@@ -19,6 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 
 from app.core.deps import get_current_superadmin_claims
+from app.core import auth_cookies
 from app.core.security import decode_access_token
 from app.services import log_service
 
@@ -45,6 +46,7 @@ async def stream_logs(
     token: Optional[str] = Query(default=None),
     tail: int = Query(default=200, ge=0, le=2000),
 ):
+    token = auth_cookies.websocket_token(websocket, token)
     if not token:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

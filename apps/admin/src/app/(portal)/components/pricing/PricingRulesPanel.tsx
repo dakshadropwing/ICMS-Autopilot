@@ -1089,9 +1089,7 @@ function CustomerRulesSubpanel({
   const loadRules = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('icms_token');
       const res = await fetch(`${getApiBaseUrl()}/api/admin/users?limit=100&role=customer`, {
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const users = await res.json();
@@ -1102,7 +1100,6 @@ function CustomerRulesSubpanel({
           users.map(async (u: any) => {
             try {
               const r = await fetch(`${getApiBaseUrl()}/api/admin/users/${u.id}/pricing-rules`, {
-                headers: { Authorization: `Bearer ${token}` },
               });
               if (r.ok) {
                 const ur = await r.json();
@@ -1134,9 +1131,7 @@ function CustomerRulesSubpanel({
     }
     setSearchingCustomer(true);
     try {
-      const token = localStorage.getItem('icms_token');
       const res = await fetch(`${getApiBaseUrl()}/api/admin/users?search=${encodeURIComponent(q)}&limit=10`, {
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();

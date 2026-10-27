@@ -18,10 +18,28 @@ export declare function initApiClient(options?: {
     tenantId?: number | string;
     tenantSlug?: string;
 }): void;
-export declare function getToken(): string | null;
-export declare function setToken(token: string | null): void;
-export declare function getRefreshToken(): string | null;
-export declare function setRefreshToken(refreshToken: string | null): void;
+export type AppId = 'portal' | 'admin' | 'super-admin';
+/** Declare which app this is (call once at start-up). Also routes the app's raw `fetch` calls to the API through the cookie rules. */
+export declare function setAppId(id: AppId): void;
+export declare function getAppId(): AppId | null;
+export declare function setCsrfToken(token: string | null): void;
+export declare function getCsrfToken(): string | null;
+/** Forget the in-memory CSRF token (sign-out / auth failure). The cookies themselves are cleared by the backend. */
+export declare function clearSession(): void;
+/** The CSRF token for the signed-in session, fetched from the backend when this page does not have one yet. */
+export declare function ensureCsrfToken(): Promise<string | null>;
+/** Apply the cookie-auth rules to a request: credentials, app id, CSRF token; never an Authorization header. */
+export declare function withCookieAuth(init?: RequestInit, options?: {
+    csrf?: boolean;
+}): Promise<RequestInit>;
+/**
+ * Restore the signed-in user after a page load. Never redirects: anonymous visitors simply get null.
+ * Skips the network entirely when this browser has no session marker.
+ */
+export declare function restoreSession<T = unknown>(): Promise<{
+    user: T;
+    csrf_token: string | null;
+} | null>;
 export interface MaintenanceInfo {
     message: string;
     scope: 'global' | 'tenant';

@@ -20,13 +20,12 @@ const BASE_URL = getApiBaseUrl();
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('icms_token');
+  return null;
 }
 
 async function apiFetch<T>(path: string): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
   const res = await fetch(`${BASE_URL}${path}`, { headers });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -257,7 +256,6 @@ function ReceiptContent() {
       }
 
       const res = await fetch(`${BASE_URL}${endpoint}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
       const blob = await res.blob();

@@ -2,6 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core import auth_cookies
 from app.core.config import settings
 from app.core.deps import get_db, require_role, get_tenant_id, get_current_user_optional, resolve_tenant_from_request
 from app.models.package_category import PackageCategory
@@ -23,7 +24,7 @@ def list_categories(
     # A request that presents credentials but fails authentication (expired or
     # revoked token) must 401 so clients refresh their session. Falling through
     # to the guest path would silently return another tenant's categories.
-    if current_user is None and request.headers.get("authorization"):
+    if current_user is None and (request.headers.get("authorization") or auth_cookies.read_access_cookie(request)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
 
     tenant_id = None

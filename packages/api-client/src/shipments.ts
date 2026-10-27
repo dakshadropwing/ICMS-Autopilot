@@ -247,12 +247,10 @@ export const shipmentsApi = {
 
   /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
   batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ shipment_ids: shipmentIds }),
     });
@@ -575,12 +573,10 @@ export const fieldApi = {
 
   /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
   batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ shipment_ids: shipmentIds }),
     });

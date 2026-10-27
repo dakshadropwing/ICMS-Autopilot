@@ -27,10 +27,8 @@ import { IconChip } from '../components/crm/CrmDashboardPanels';
 
 const API = () => getApiBaseUrl();
 const authHeaders = () => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
   return {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
 

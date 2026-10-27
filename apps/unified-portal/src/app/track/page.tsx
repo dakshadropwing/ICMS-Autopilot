@@ -137,13 +137,9 @@ function TrackContent() {
     if (!q) { setError('Please enter your booking number or AWB code.'); return; }
     setLoading(true); setError(''); setResult(null);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const headers: Record<string, string> = {
         'x-tenant-slug': process.env.NEXT_PUBLIC_TENANT_SLUG || 'uniex'
       };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
       const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`, { headers });
       if (res.status === 404) {
         throw new Error(`Shipment "${q}" not found. Please check your booking reference.`);

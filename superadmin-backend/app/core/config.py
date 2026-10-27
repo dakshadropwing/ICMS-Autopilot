@@ -25,6 +25,9 @@ _DEFAULT_TRUSTED_ORIGINS: List[str] = [
     "http://44.211.160.191:3002",
     "http://44.211.160.191:8000",
     "http://44.211.160.191:8100",
+    "https://customer.santhoshv.xyz",
+    "https://admins.santhoshv.xyz",
+    "https://superadmins.santhoshv.xyz",
     "https://superadmin.santhoshv.xyz",
     "http://superadmin.santhoshv.xyz",
     "https://superadminuniex.santhoshv.xyz",
@@ -71,6 +74,16 @@ class Settings(BaseSettings):
     # endpoints respond 503) rather than silently falling back to a
     # dangerous default.
     DOCKER_LOG_PROXY_URL: str = ""
+
+    # --- Cookie-based browser authentication (mirrors backend/app/core/config.py) ---
+    # This service never issues cookies; it reads the access cookie the monolith set (same JWT secret) when the
+    # super-admin app sends `X-UniEx-App`. The cookie reaches this host because the monolith sets it with
+    # AUTH_COOKIE_DOMAIN (e.g. ".santhoshv.xyz") in production.
+    AUTH_COOKIES_ENABLED: bool = True
+    # While true, a `?token=` query token is still accepted on WebSockets (old cached frontends).
+    AUTH_LEGACY_TOKEN_BODY: bool = True
+    # Must match the monolith's value; REFRESH_TOKEN_DAYS bounds CSRF token validity the same way.
+    REFRESH_TOKEN_DAYS: int = 30
 
     # --- CORS ---
     ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
@@ -122,9 +135,12 @@ class Settings(BaseSettings):
             if not item:
                 continue
             origin = str(item).strip().strip("\"'").rstrip("/")
-            if origin and origin not in seen and origin != "*":
-                seen.add(origin)
-                cleaned.append(origin)
+            if not origin or origin in seen or origin == "*" or "*" in origin:
+                continue  # credentialed CORS: never a wildcard
+            if self.is_production and origin.startswith("http://"):
+                continue  # production cookies are Secure; plain-http origins are not trusted
+            seen.add(origin)
+            cleaned.append(origin)
 
         return cleaned
 

@@ -18,7 +18,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.core import request_context
+from app.core import auth_cookies, request_context
 from app.core.file_access import is_sensitive_path, redact_sensitive_path
 
 # Use a dedicated logger so operators can route audit lines separately
@@ -61,6 +61,12 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                     or (request.client.host if request.client else "unknown")
                 ),
                 "authenticated": auth_header.startswith("Bearer "),
+                # How the caller presented credentials: browser session cookie, Bearer header, or none.
+                # Used during the cookie-auth rollout to see when legacy Bearer use from browsers has stopped.
+                "auth_mode": (
+                    "cookie" if auth_cookies.read_access_cookie(request)
+                    else "bearer" if auth_header.lower().startswith("bearer ") else "none"
+                ),
                 "tenant_id": tenant_ctx["tenant_id"],
                 "tenant_source": tenant_ctx["tenant_source"],
                 "user_agent": request.headers.get("user-agent", "")[:120],

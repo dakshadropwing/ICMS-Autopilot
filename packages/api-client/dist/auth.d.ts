@@ -41,6 +41,13 @@ export declare const authApi: {
     }>;
     phoneOtpVerify: (phone: string, otp: string) => Promise<TokenResponse>;
     me: () => Promise<UserOut>;
+    /** Restore the signed-in user from the session cookie. Also delivers the session's CSRF token. */
+    session: () => Promise<{
+        user: UserOut;
+        csrf_token: string | null;
+    }>;
+    /** Revoke the session server-side and clear the auth cookies. */
+    logout: () => Promise<void>;
     changePassword: (data: {
         current_password: string;
         new_password: string;

@@ -1753,12 +1753,11 @@ function BookContent() {
     postal_code: string;
     country: string;
   }): Promise<{ is_valid: boolean; message: string } | null> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    if (!token) return null;
+    if (!isLoggedIn) return null;
     try {
       const res = await fetch(`${API_URL}/api/address/validate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fields),
       });
       if (!res.ok) return null;

@@ -166,13 +166,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [currentShipment, setCurrentShipment] = useState<any>(initialShipment);
   const shipment = currentShipment || initialShipment || {};
   const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking' | 'proforma'>('overview');
-  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
 
   const fetchData = async () => {
-    if (!token || !shipment?.id) return;
+    if (!shipment?.id) return;
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}`, {
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -280,11 +278,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   const handleUpdateTracking = async (e: React.FormEvent, eventId: number) => {
     e.preventDefault();
-    if (!token) return;
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/tracking/${eventId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status: editTrackForm.status || undefined,
           location: editTrackForm.location || undefined,
@@ -301,13 +298,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   };
 
   const handleDeleteTracking = async (eventId: number) => {
-    if (!token) return;
     if (!confirm('Are you sure you want to delete this milestone?')) return;
     setIsDeletingTracking(eventId);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/tracking/${eventId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error('Failed to delete tracking event');
       fetchData();
@@ -1122,13 +1117,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   };
 
   const handleCloneShipment = async () => {
-    if (!token || !shipment?.id) return;
+    if (!shipment?.id) return;
     setCloning(true);
     setCloneMsg(null);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipment.id}/clone`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
       });
       let data: any = {};
       try { data = await res.json(); } catch {}
@@ -1145,12 +1139,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   };
 
   const handleSendEmailReminder = async () => {
-    if (!token || !shipment?.id) return;
+    if (!shipment?.id) return;
     setSendingEmailReminder(true);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/payment-reminder`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
       });
       let data: any = {};
       try { data = await res.json(); } catch {}

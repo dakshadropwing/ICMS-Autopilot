@@ -26,13 +26,11 @@ export const manifestApi = {
         });
     },
     generatePdf: async (payload) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
         const baseUrl = getApiBaseUrl();
         const res = await fetch(`${baseUrl}/api/manifest/pdf`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
             body: JSON.stringify(payload),
         });
@@ -67,13 +65,10 @@ export const manifestApi = {
         return request(`/api/manifest/${manifestId}${q}`);
     },
     downloadPdf: async (manifestId, hubId) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
         const baseUrl = getApiBaseUrl();
         const res = await fetch(`${baseUrl}/api/manifest/${manifestId}/download${hubId ? `?hub_id=${hubId}` : ''}`, {
             method: 'GET',
-            headers: {
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
+            headers: {},
         });
         if (!res.ok) {
             throw new Error('Failed to download manifest PDF');

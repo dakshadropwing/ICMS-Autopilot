@@ -69,7 +69,7 @@ function GoogleSSOButton() {
 }
 
 function LoginContent() {
-  const { applyToken, user, loading: authLoading } = useAuth();
+  const { applySession, user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -117,8 +117,8 @@ function LoginContent() {
       if (res.mfa_required && res.mfa_token) {
         setMfaToken(res.mfa_token);
         setStep('mfa');
-      } else if (res.access_token) {
-        await applyToken(res.access_token);
+      } else if (res.csrf_token) {
+        await applySession();
         router.replace('/');
       } else {
         setError('Unexpected login response. Please try again.');
@@ -137,8 +137,8 @@ function LoginContent() {
     setLoading(true);
     try {
       const res = await authApi.mfaCompleteLogin(mfaToken, totpCode);
-      if (res.access_token) {
-        await applyToken(res.access_token);
+      if (res.csrf_token) {
+        await applySession();
         router.replace('/');
       } else {
         setError('MFA verification failed. Please try again.');

@@ -372,7 +372,7 @@ const ROLE_SECTIONS: Record<string, string[]> = {
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('icms_token');
+  return null;
 }
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -381,7 +381,6 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const primaryBaseUrl = getApiBaseUrl();
   const method = (options.method || 'GET').toUpperCase();
@@ -1964,10 +1963,8 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
         console.error('Error downloading data URL', e);
       }
     }
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const fullUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url.startsWith('/') ? '' : '/'}${url}`;
     const res = await fetch(fullUrl, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
       throw new Error(`Failed to download (${res.status})`);

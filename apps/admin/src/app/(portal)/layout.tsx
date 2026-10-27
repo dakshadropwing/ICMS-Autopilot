@@ -9,6 +9,7 @@ import { AppThemeContext } from '@/contexts/AppThemeContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl, announcementsApi, SystemAnnouncement } from '@/lib/api';
+import { clearSession } from '@uniex/api-client';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import MobileTables from '@/components/MobileTables';
 import CommandPalette from './components/CommandPalette';
@@ -151,7 +152,7 @@ const NAV_CATEGORIES = [
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, isLoggedIn, logout, applyToken } = useAuth();
+  const { user, loading, isLoggedIn, logout, applySession } = useAuth();
   const { config } = useTenantConfig();
   const { hasFeature } = useFeatureFlags();
   const router = useRouter();
@@ -310,7 +311,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         const tenantInfo = JSON.stringify({ id: result.tenant_id, name: result.tenant_name, audit_ref: result.audit_ref });
         localStorage.setItem('icms_impersonating_tenant', tenantInfo);
         setImpersonatingTenant(result.tenant_name);
-        return applyToken(result.access_token);
+        return applySession();
       })
       .catch(() => {
         const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
@@ -329,11 +330,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   // ── Fetch notifications ────────────────────────────────────────────────
   const fetchNotifications = useCallback(async () => {
-    const token = localStorage.getItem('icms_token');
-    if (!token) return;
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/notifications?limit=20`, {
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -423,10 +421,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       const controller = new AbortController();
       searchAbort.current = controller;
       setSearchLoading(true);
-      const token = localStorage.getItem('icms_token');
       try {
         const res = await fetch(`${getApiBaseUrl()}/api/search?q=${encodeURIComponent(q)}&limit=10`, {
-          headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
         if (res.ok) {
@@ -452,7 +448,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       try {
         await fetch(`${getApiBaseUrl()}/api/notifications/${n.id}/read`, {
           method: 'PATCH',
-          headers: { Authorization: `Bearer ${localStorage.getItem('icms_token')}` },
+          headers: { Authorization: `Bearer ${null}` },
         });
       } catch (err) {
         console.warn('[notifications] mark read failed', err);
@@ -462,11 +458,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const markAllRead = async () => {
-    const token = localStorage.getItem('icms_token');
     try {
       await fetch(`${getApiBaseUrl()}/api/notifications/read-all`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
       });
       setUnreadCount(0);
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
@@ -500,19 +494,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [loading, isLoggedIn, user, router, impersonationPending, pathname]);
 
   const handleExitImpersonation = async () => {
-    const token = localStorage.getItem('icms_token');
-    if (token) {
-      try {
-        await fetch(`${getApiBaseUrl()}/api/auth/impersonation/end`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } catch (err) {
-        console.warn('Could not revoke impersonation session:', err);
-      }
+    // Revoke the impersonation session server-side; the backend also clears this app's session cookies.
+    try {
+      await fetch(`${getApiBaseUrl()}/api/auth/impersonation/end`, { method: 'POST' });
+    } catch (err) {
+      console.warn('Could not revoke impersonation session:', err);
     }
     localStorage.removeItem('icms_impersonating_tenant');
-    localStorage.removeItem('icms_token');
+    clearSession();
     setImpersonatingTenant(null);
     const saUrl = process.env.NEXT_PUBLIC_SUPERADMIN_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3002` : 'http://localhost:3002');
     // The marker tells the Super Admin app (another origin) the impersonation has ended, so it

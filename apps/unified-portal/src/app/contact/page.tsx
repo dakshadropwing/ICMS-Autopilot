@@ -43,11 +43,7 @@ export default function ContactPage() {
     setSubmitError('');
     try {
       const BASE = getApiBaseUrl();
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
       const res = await fetch(`${BASE}/api/support/tickets`, {
         method: 'POST',
         headers,

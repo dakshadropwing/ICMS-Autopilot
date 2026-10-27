@@ -1,24 +1,20 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import { getSuperadminApiBaseUrl } from './core';
+import { getSuperadminApiBaseUrl, getAppId, withCookieAuth } from './core';
 /**
  * Thin wrapper around core request() that always targets the
  * superadmin-backend URL (NEXT_PUBLIC_SUPERADMIN_API_URL → NEXT_PUBLIC_API_URL → localhost:8100).
  */
 async function request(path, options = {}) {
     const baseUrl = getSuperadminApiBaseUrl();
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const headers = {
         ...options.headers,
     };
     if (!(options.body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';
     }
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
-    const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+    const res = await fetch(`${baseUrl}${path}`, await withCookieAuth({ ...options, headers }));
     if (!res.ok) {
         let detail = `HTTP ${res.status}`;
         let missing = [];
@@ -187,10 +183,7 @@ export const superadminApi = {
     /** Fetch the KYC document binary as a Blob for in-browser preview. */
     fetchKYCDocument: async (docId) => {
         const baseUrl = getSuperadminApiBaseUrl();
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-        const res = await fetch(`${baseUrl}/api/superadmin/kyc/${docId}/document`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await fetch(`${baseUrl}/api/superadmin/kyc/${docId}/document`, {});
         if (!res.ok)
             throw new Error(`HTTP ${res.status}`);
         return res.blob();
@@ -235,10 +228,7 @@ export const superadminApi = {
         return request(`/api/superadmin/billing/invoices${qs ? `?${qs}` : ''}`);
     },
     downloadInvoicePdf: async (invoiceId, invoiceNumber) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-        const res = await fetch(`${getSuperadminApiBaseUrl()}/api/superadmin/billing/invoices/${invoiceId}/pdf`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await fetch(`${getSuperadminApiBaseUrl()}/api/superadmin/billing/invoices/${invoiceId}/pdf`, {});
         if (!res.ok)
             throw new Error(`Could not download the invoice (HTTP ${res.status}).`);
         const url = URL.createObjectURL(await res.blob());
@@ -300,17 +290,13 @@ export const liveSupportApi = {
     }),
 };
 /**
- * Build the WebSocket URL for a live-support conversation room, carrying the
- * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ * Build the WebSocket URL for a live-support conversation room. The session travels in the httpOnly cookie the
+ * browser attaches to the handshake (WebSockets cannot send Authorization headers); the URL carries only the app id.
  */
 export function supportWsUrl(conversationId) {
     const httpBase = getSuperadminApiBaseUrl();
     const wsBase = httpBase.replace(/^http/i, 'ws');
-    let token = '';
-    if (typeof window !== 'undefined') {
-        token = localStorage.getItem('icms_token') || '';
-    }
-    return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+    return `${wsBase}/api/superadmin/support/ws/${conversationId}?app=${encodeURIComponent(getAppId() || '')}`;
 }
 export const logsApi = {
     listContainers: () => request('/api/superadmin/logs/containers'),
@@ -346,14 +332,10 @@ export const publicApi = {
         .then(r => r.json()),
     getQuota: (slug) => publicRequest(`/api/public/quota/${slug}`),
 };
-/** Same query-param-token pattern as supportWsUrl -- see above. */
+/** Same cookie-session pattern as supportWsUrl -- see above. */
 export function logStreamWsUrl(containerName, tail = 200) {
     const httpBase = getSuperadminApiBaseUrl();
     const wsBase = httpBase.replace(/^http/i, 'ws');
-    let token = '';
-    if (typeof window !== 'undefined') {
-        token = localStorage.getItem('icms_token') || '';
-    }
-    return `${wsBase}/api/superadmin/logs/stream/${encodeURIComponent(containerName)}?token=${encodeURIComponent(token)}&tail=${tail}`;
+    return `${wsBase}/api/superadmin/logs/stream/${encodeURIComponent(containerName)}?app=${encodeURIComponent(getAppId() || '')}&tail=${tail}`;
 }
 //# sourceMappingURL=superadmin.js.map

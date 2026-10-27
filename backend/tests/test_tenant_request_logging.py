@@ -148,7 +148,7 @@ def test_request_logs_contain_no_tokens_or_personal_data(client, db, make_user, 
         assert leaked not in raw
     assert "page=2" in rec["query"] and "token=[redacted]" in rec["query"]
     assert set(rec) == {"request_id", "method", "path", "query", "status", "duration_ms", "client_ip",
-                        "authenticated", "tenant_id", "tenant_source", "user_agent"}
+                        "authenticated", "auth_mode", "tenant_id", "tenant_source", "user_agent"}
 
 
 def test_redact_query_keeps_names_and_hides_sensitive_values():

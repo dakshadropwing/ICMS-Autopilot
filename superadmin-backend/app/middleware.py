@@ -13,7 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.core import request_context
+from app.core import auth_cookies, request_context
 from app.core.config import settings
 
 audit_logger = logging.getLogger("superadmin.audit")
@@ -72,6 +72,10 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                     or (request.client.host if request.client else "unknown")
                 ),
                 "authenticated": auth_header.startswith("Bearer "),
+                "auth_mode": (
+                    "cookie" if auth_cookies.read_access_cookie(request)
+                    else "bearer" if auth_header.lower().startswith("bearer ") else "none"
+                ),
                 "tenant_id": tenant_ctx["tenant_id"],
                 "tenant_source": tenant_ctx["tenant_source"],
                 "user_agent": request.headers.get("user-agent", "")[:120],

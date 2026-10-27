@@ -27,6 +27,9 @@ _DEFAULT_TRUSTED_ORIGINS: List[str] = [
     "http://44.211.160.191:3002",
     "http://44.211.160.191:8000",
     "http://44.211.160.191:8100",
+    "https://customer.santhoshv.xyz",
+    "https://admins.santhoshv.xyz",
+    "https://superadmins.santhoshv.xyz",
     "https://uniex.santhoshv.xyz",
     "http://uniex.santhoshv.xyz",
     "https://admin.santhoshv.xyz",
@@ -114,6 +117,28 @@ class Settings(BaseSettings):
     # Extra CSP frame-ancestors sources for document previews (hosts the CORS regex in main.py also trusts).
     FRAME_ANCESTOR_SOURCES: List[str] = ["https://*.santhoshv.xyz"]
 
+    # --- Cookie-based browser authentication (see docs/security/COOKIE_AUTH_ROLLOUT.md) ---
+    # The portal, admin and super-admin apps send `X-UniEx-App: portal|admin|super-admin`; for those requests the
+    # access/refresh tokens travel only in httpOnly cookies. Clients without that header (mobile, API) keep Bearer.
+    AUTH_COOKIES_ENABLED: bool = True
+    # Secure flag. Blank = on in production/staging, off otherwise (plain-http local development).
+    AUTH_COOKIE_SECURE: Optional[bool] = None
+    # "lax" works for the santhoshv.xyz apps (same site, different subdomains). "none" is only for white-label
+    # tenant domains on another site and requires Secure; browsers that block third-party cookies will still fail.
+    AUTH_COOKIE_SAMESITE: str = "lax"
+    # Cookie Domain. Leave blank for host-only cookies. Set to the shared parent (e.g. ".santhoshv.xyz") so the
+    # super-admin session cookie also reaches superadmin-backend on a sibling host.
+    AUTH_COOKIE_DOMAIN: Optional[str] = None
+    # Rollout flag: while true, clients that do NOT send X-UniEx-App still receive tokens in the JSON body
+    # (old cached frontends, mobile). Set to false once every browser app is on the cookie release.
+    AUTH_LEGACY_TOKEN_BODY: bool = True
+
+    @property
+    def auth_cookie_secure(self) -> bool:
+        if self.AUTH_COOKIE_SECURE is not None:
+            return bool(self.AUTH_COOKIE_SECURE)
+        return self.ENV.strip().lower() in ("production", "staging")
+
     def get_allowed_origins(self) -> List[str]:
         raw_origins: List[str] = list(_DEFAULT_TRUSTED_ORIGINS)
 
@@ -164,9 +189,12 @@ class Settings(BaseSettings):
             if not item:
                 continue
             origin = str(item).strip().strip("\"'").rstrip("/")
-            if origin and origin not in seen and origin != "*":
-                seen.add(origin)
-                cleaned.append(origin)
+            if not origin or origin in seen or origin == "*" or "*" in origin:
+                continue  # credentialed CORS: never a wildcard
+            if self.is_production and origin.startswith("http://"):
+                continue  # production cookies are Secure; plain-http origins are not trusted
+            seen.add(origin)
+            cleaned.append(origin)
 
         return cleaned
 
@@ -371,6 +399,12 @@ class Settings(BaseSettings):
         for field, insecure in _INSECURE_DEFAULTS.items():
             if getattr(self, field, None) == insecure:
                 problems.append(f"{field} is still the committed default value")
+        if self.AUTH_COOKIES_ENABLED and not self.auth_cookie_secure:
+            problems.append("AUTH_COOKIE_SECURE must not be false in production")
+        if str(self.AUTH_COOKIE_SAMESITE).lower() not in ("lax", "strict", "none"):
+            problems.append("AUTH_COOKIE_SAMESITE must be lax, strict or none")
+        if str(self.AUTH_COOKIE_SAMESITE).lower() == "none" and not self.auth_cookie_secure:
+            problems.append("AUTH_COOKIE_SAMESITE=none requires Secure cookies")
         if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
             problems.append("DATABASE_URL still contains a placeholder password")
         if len(self.INTERNAL_SERVICE_SECRET or "") < 16:

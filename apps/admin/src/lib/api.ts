@@ -230,3 +230,7 @@ export type {
   AfterShipTrackingResponse,
   AfterShipCheckpointEvent,
 } from '@uniex/api-client';
+
+// Cookie sessions: this app's own cookies and CSRF scope (see @uniex/api-client).
+import { setAppId } from '@uniex/api-client';
+setAppId('admin');

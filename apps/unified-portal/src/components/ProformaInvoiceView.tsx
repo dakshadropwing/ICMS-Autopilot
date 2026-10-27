@@ -196,7 +196,6 @@ export default function ProformaInvoiceView({
     setIsDownloading(true);
     try {
       const targetId = shipmentId || bookingNumber || 'reference';
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const baseUrl = getApiBaseUrl();
 
       let url = `${baseUrl}/api/shipments/${targetId}/proforma-invoice`;
@@ -205,7 +204,6 @@ export default function ProformaInvoiceView({
       }
 
       const res = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
       if (!res.ok) {
