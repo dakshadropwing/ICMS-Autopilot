@@ -18,6 +18,7 @@ class Notification(Base):
     message = Column(Text, nullable=False)
     type = Column(String, default="system")  # shipment, support, compliance, system, promo
     reference_id = Column(String, nullable=True)  # e.g. booking number, ticket number
+    action_url = Column(String, nullable=True)  # in-app path the user should open to act on this
     is_read = Column(Boolean, default=False)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)

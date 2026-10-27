@@ -25,6 +25,7 @@ class NotificationOut(BaseModel):
     message: str
     type: str
     reference_id: Optional[str] = None
+    action_url: Optional[str] = None
     is_read: bool
     created_at: datetime.datetime
 

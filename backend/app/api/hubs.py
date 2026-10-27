@@ -35,7 +35,7 @@ from app.schemas.hub import (
 )
 from app.schemas.user import UserOut
 from app.schemas.shipment import ShipmentAdminOut
-from app.services import audit_service
+from app.services import audit_service, unassigned_alert_service
 from app.services.document_service import check_shipment_has_kyc
 from app.services.status_guard import check_advancement_prerequisites
 from app.api.admin import VALID_ROLES
@@ -577,8 +577,10 @@ def assign_shipment_to_hub(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
+    before = unassigned_alert_service.snapshot_assignment(shipment)
     shipment.hub_id = hub.id
     shipment.updated_at = datetime.datetime.utcnow()
+    unassigned_alert_service.sync_shipment(db, shipment, source="hub_assign", before=before, actor=current_user)
     db.commit()
     db.refresh(shipment)
 
@@ -632,6 +634,7 @@ def assign_rider_to_hub_shipment(
 
     check_advancement_prerequisites(db, shipment, "pickup_assigned")
 
+    before = unassigned_alert_service.snapshot_assignment(shipment)
     shipment.hub_id = hub.id
     shipment.assigned_rider_id = rider.id
     shipment.assigned_at = datetime.datetime.utcnow()
@@ -655,6 +658,7 @@ def assign_rider_to_hub_shipment(
     except Exception:
         pass
 
+    unassigned_alert_service.sync_shipment(db, shipment, source="hub_assign_rider", before=before, actor=current_user)
     audit_service.record(
         db, action="hub.shipment.assign_rider", actor=current_user,
         entity_type="shipment", entity_id=shipment.id,
@@ -786,8 +790,10 @@ def unassign_shipment_from_hub(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not assigned to this hub.")
 
+    before = unassigned_alert_service.snapshot_assignment(shipment)
     shipment.hub_id = None
     shipment.updated_at = datetime.datetime.utcnow()
+    unassigned_alert_service.sync_shipment(db, shipment, source="hub_unassign", before=before, actor=current_user)
     db.commit()
     db.refresh(shipment)
     return _shipment_to_admin_out(shipment)

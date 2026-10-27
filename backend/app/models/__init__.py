@@ -129,3 +129,4 @@ from app.models.user_session import UserSession  # noqa: F401
 from app.models.auth_event import AuthEvent  # noqa: F401
 from app.models.user_security_preferences import UserSecurityPreferences  # noqa: F401
 from app.models.tenant_settings import TenantSetting, UserSetting  # noqa: F401
+from app.models.unassigned_alert import UnassignedShipmentAlert  # noqa: F401

@@ -584,6 +584,22 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
     void loadData();
   }, [loadData]);
 
+  // Deep link from an alert: /shipments?awb=<AWB>&focus=<id> filters to the shipment and opens it.
+  const focusId = useRef<number | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const awb = params.get('awb');
+    const focus = Number(params.get('focus'));
+    if (awb) setSearchQ(awb);
+    if (Number.isInteger(focus) && focus > 0) focusId.current = focus;
+  }, []);
+  useEffect(() => {
+    if (focusId.current === null || shipments.length === 0) return;
+    const target = shipments.find((s) => s.id === focusId.current);
+    focusId.current = null;
+    if (target) setSelectedShipmentForDetail(target);
+  }, [shipments]);
+
   // Reset pagination when any filter changes
   useEffect(() => {
     setPage(1);

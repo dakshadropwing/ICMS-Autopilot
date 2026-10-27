@@ -55,6 +55,23 @@ def _run_carrier_tracking_poll():
         db.close()
 
 
+def _run_unassigned_alert_maintenance():
+    """Retry failed unassigned-shipment alert deliveries, then sweep for lost assignments."""
+    from app.database import SessionLocal
+    from app.services import unassigned_alert_service
+    db = SessionLocal()
+    try:
+        retried = unassigned_alert_service.retry_pending_alerts(db)
+        raised = unassigned_alert_service.scan_unassigned_shipments(db)
+        if retried or raised:
+            logger.info("Unassigned alerts: %s delivery retries, %s new alerts", retried, raised)
+    except Exception as exc:
+        db.rollback()
+        logger.error("Unassigned alert maintenance failed: %s", exc)
+    finally:
+        db.close()
+
+
 def start_scheduler():
     global _scheduler
     if _scheduler is not None:
@@ -74,10 +91,17 @@ def start_scheduler():
         id="carrier_tracking_poll",
         replace_existing=True,
     )
+    # Retry failed unassigned-shipment alerts and catch lost assignments every 5 minutes
+    _scheduler.add_job(
+        _run_unassigned_alert_maintenance,
+        IntervalTrigger(minutes=5),
+        id="unassigned_alert_maintenance",
+        replace_existing=True,
+    )
     _scheduler.start()
     logger.info(
         "Background scheduler started (impersonation_purge every 30m, "
-        "carrier_tracking_poll every 15m)"
+        "carrier_tracking_poll every 15m, unassigned_alert_maintenance every 5m)"
     )
 
 

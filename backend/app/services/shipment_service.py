@@ -801,6 +801,21 @@ def assign_rider_proximity_fallback(db: Session, shipment: Shipment, force: bool
 
 
 def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
+    """Run UX-53 routing, then reconcile the unassigned-shipment alert.
+
+    Routing is only complete here, after hub routing, rider assignment and the proximity
+    fallback have all had their say, so this is the single point where "no hub and no rider"
+    means unassigned (earlier flushes can briefly hold a half-routed state).
+    """
+    from app.services import unassigned_alert_service
+
+    before = unassigned_alert_service.snapshot_assignment(shipment)
+    rider = _route_and_assign_pickup(db, shipment, force=force)
+    unassigned_alert_service.sync_shipment(db, shipment, source="routing", before=before)
+    return rider
+
+
+def _route_and_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
     """Unified two-tier routing and dispatch entry point:
     1. Tier 1: Pincode-to-Hub Routing via route_shipment_to_hub.
        - If Hub found:
