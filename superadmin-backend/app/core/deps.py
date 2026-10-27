@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core import request_context
-from app.core import auth_cookies
+from app.core import auth_cookies, tenant_rate_limit
 from app.core.security import decode_access_token
 from app.database import SessionLocal
 
@@ -82,6 +82,7 @@ def get_current_claims(
         )
     _enforce_cookie_csrf(request, payload, from_cookie)
     request_context.set_tenant_from_claims(payload)
+    tenant_rate_limit.enforce(request, payload.get("tenant_id"), payload.get("role"))
     return payload
 
 

@@ -66,6 +66,27 @@ class Settings(BaseSettings):
     ALLOW_SQLITE_FALLBACK: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
 
+    # --- PostgreSQL connection management (see docs/operations/DATABASE_AND_RATE_LIMITS.md) ---
+    # SQLAlchemy pool, per uvicorn worker process. The defaults are SQLAlchemy's own (5 + 10 overflow), so
+    # upgrading changes nothing; tune them against the connection budget in the document above.
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT: int = 30      # seconds to wait for a free connection before the request fails with 503
+    DB_POOL_RECYCLE: int = 300
+    DB_POOL_PRE_PING: bool = True
+    # Server-side cap on any single SQL statement, applied to every pooled connection (so to every query and
+    # transaction the app runs). 0 disables it. Legitimate long jobs (bulk exports, backfills, one-off scripts)
+    # raise it for their own transaction with app.database.set_statement_timeout(db, ms); they do not need a
+    # global exception.
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+    # Connection budget inputs (informational + startup warning): uvicorn workers in this service, connections
+    # other processes sharing this PostgreSQL may open (e.g. a Celery worker), the server's max_connections and
+    # the headroom kept free for administration (psql, backups, migrations, superuser_reserved_connections).
+    DB_WORKERS: int = 2
+    DB_OTHER_CONNECTIONS: int = 0
+    DB_POSTGRES_MAX_CONNECTIONS: int = 100
+    DB_RESERVED_CONNECTIONS: int = 10
+
     # Optional read-cache (app/core/cache.py). Blank disables caching outright
     # — every cache_get() call becomes a no-op miss rather than an error, so
     # leaving this unset is always safe, just slower on cache-eligible reads.
@@ -368,6 +389,15 @@ class Settings(BaseSettings):
     AUTH_STRICT_RATE_LIMIT: str = "5/minute"   # register, OTP, password change
     TRACKING_RATE_LIMIT: str = "20/minute"
     WEBHOOK_RATE_LIMIT: str = "120/minute"
+
+    # --- Per-tenant rate limits (in addition to the per-IP limits above) ---
+    # Counted per tenant for authenticated requests (tenant taken from the verified user, never from a header),
+    # shared across workers through REDIS_URL when set. Several windows may be combined: "50/second;1200/minute".
+    # Super-admins, health checks, internal routes and anonymous traffic are not counted here.
+    TENANT_RATE_LIMITS_ENABLED: bool = True
+    TENANT_RATE_LIMIT: str = "1200/minute"
+    # Optional per-tenant overrides, server-side only: JSON like {"12": "5000/minute"}.
+    TENANT_RATE_LIMIT_OVERRIDES: str = ""
 
     # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
     ENABLE_DOCS: bool = False

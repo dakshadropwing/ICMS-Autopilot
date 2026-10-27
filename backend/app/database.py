@@ -8,7 +8,7 @@ that no revision had ever created).
 import logging
 import re
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.base_class import Base  # re-exported for existing imports
@@ -18,8 +18,41 @@ logger = logging.getLogger("icms.database")
 
 
 def _make_engine(url: str):
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, pool_pre_ping=True, pool_recycle=300, connect_args=connect_args)
+    if url.startswith("sqlite"):
+        return create_engine(url, pool_pre_ping=True, pool_recycle=300, connect_args={"check_same_thread": False})
+    connect_args = {}
+    if settings.DB_STATEMENT_TIMEOUT_MS > 0:
+        # Sent in the connection start-up packet, so it is in force for every connection the pool ever opens
+        # (including after pool_recycle / pre-ping reconnects) and therefore for every query and transaction.
+        connect_args["options"] = f"-c statement_timeout={int(settings.DB_STATEMENT_TIMEOUT_MS)}"
+    return create_engine(
+        url,
+        pool_size=settings.DB_POOL_SIZE,
+        max_overflow=settings.DB_MAX_OVERFLOW,
+        pool_timeout=settings.DB_POOL_TIMEOUT,
+        pool_recycle=settings.DB_POOL_RECYCLE,
+        pool_pre_ping=settings.DB_POOL_PRE_PING,
+        connect_args=connect_args,
+    )
+
+
+def connection_budget() -> dict:
+    """Worst-case PostgreSQL connections this service can hold versus what the server can give it."""
+    per_worker = settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW
+    app_max = settings.DB_WORKERS * per_worker
+    available = settings.DB_POSTGRES_MAX_CONNECTIONS - settings.DB_RESERVED_CONNECTIONS - settings.DB_OTHER_CONNECTIONS
+    return {"per_worker": per_worker, "app_max": app_max, "available": available, "within_budget": app_max <= available}
+
+
+def set_statement_timeout(db, milliseconds: int) -> None:
+    """Change the statement timeout for the CURRENT transaction only (0 = no limit).
+
+    For legitimate long-running work such as a bulk export or a backfill batch; the setting reverts at
+    commit/rollback, so it never leaks into the pooled connection's next user. No-op outside PostgreSQL.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(text("SELECT set_config('statement_timeout', :ms, true)"), {"ms": str(int(milliseconds))})
 
 
 db_url = settings.DATABASE_URL
@@ -65,4 +98,15 @@ except Exception as exc:
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-__all__ = ["Base", "SessionLocal", "engine", "db_url"]
+_budget = connection_budget()
+if not _budget["within_budget"]:
+    logger.warning(
+        "DB connection budget exceeded: %d workers x %d (pool %d + overflow %d) = %d, but only %d connections are "
+        "available (max_connections %d - reserved %d - other %d). Lower DB_POOL_SIZE/DB_MAX_OVERFLOW or raise "
+        "PostgreSQL max_connections.",
+        settings.DB_WORKERS, _budget["per_worker"], settings.DB_POOL_SIZE, settings.DB_MAX_OVERFLOW, _budget["app_max"],
+        _budget["available"], settings.DB_POSTGRES_MAX_CONNECTIONS, settings.DB_RESERVED_CONNECTIONS,
+        settings.DB_OTHER_CONNECTIONS,
+    )
+
+__all__ = ["Base", "SessionLocal", "engine", "db_url", "connection_budget", "set_statement_timeout"]

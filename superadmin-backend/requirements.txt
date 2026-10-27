@@ -26,6 +26,8 @@ httpx==0.28.1
 
 slowapi==0.1.10
 limits==5.8.0
+# Shared rate-limit counters (REDIS_URL). Without it the limits fall back to per-process memory.
+redis==5.2.1
 
 python-dotenv==1.0.1
 

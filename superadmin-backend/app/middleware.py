@@ -4,17 +4,20 @@ service.
 """
 import json
 import logging
+import math
 import time
 import uuid
 
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 from app.core import auth_cookies, request_context
 from app.core.config import settings
+from app.core.tenant_rate_limit import RateLimitExceededError
 
 audit_logger = logging.getLogger("superadmin.audit")
 
@@ -86,18 +89,57 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         return response
 
 
-# Key by the client's remote IP address, same pattern as the monolith.
-limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=[settings.API_RATE_LIMIT],
-    enabled=settings.RATE_LIMITS_ENABLED,
-)
+def _make_limiter() -> Limiter:
+    kwargs = dict(
+        key_func=get_remote_address,
+        default_limits=[settings.API_RATE_LIMIT],
+        enabled=settings.RATE_LIMITS_ENABLED,
+    )
+    if settings.REDIS_URL:
+        # Shared by every worker; if Redis fails at run time slowapi falls back to per-process counters.
+        try:
+            return Limiter(**kwargs, storage_uri=settings.REDIS_URL, in_memory_fallback_enabled=True)
+        except Exception:
+            pass
+    return Limiter(**kwargs)
 
-rate_limit_handler = _rate_limit_exceeded_handler
+
+# Key by the client's remote IP address, same pattern as the monolith.
+limiter = _make_limiter()
+
+
+def rate_limit_response(scope: str, retry_after: int) -> JSONResponse:
+    """The one 429 shape used for per-IP and per-tenant limits (same as the monolith)."""
+    retry_after = max(1, int(retry_after))
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": f"Too many requests. Please retry in {retry_after} seconds.",
+            "rate_limited": True,
+            "scope": scope,
+            "retry_after_seconds": retry_after,
+        },
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    try:
+        reset_time = limiter.limiter.get_window_stats(*request.state.view_rate_limit).reset_time
+        retry_after = math.ceil(reset_time - time.time())
+    except Exception:
+        retry_after = exc.limit.limit.get_expiry() if getattr(exc, "limit", None) else 60
+    return rate_limit_response("ip", retry_after)
+
+
+def tenant_rate_limit_handler(request: Request, exc: RateLimitExceededError) -> JSONResponse:
+    return rate_limit_response(exc.scope, exc.retry_after)
+
 
 __all__ = [
     "SecurityHeadersMiddleware",
     "AuditLogMiddleware",
     "limiter",
     "rate_limit_handler",
+    "tenant_rate_limit_handler",
 ]

@@ -34,11 +34,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import OperationalError, TimeoutError as SATimeoutError
 
 from app.database import SessionLocal
 from app.api.router import api_router
 from app.api import internal as internal_router_module
 from app.core.config import settings
+from app.core.tenant_rate_limit import RateLimitExceededError
 from app.core.file_access import is_sensitive_path, redact_sensitive_path
 from app.core.upload_static import PublicUploadsStaticFiles
 from app.middleware import (
@@ -47,6 +49,7 @@ from app.middleware import (
     MaintenanceMiddleware,
     limiter,
     rate_limit_handler,
+    tenant_rate_limit_handler,
 )
 
 # Import all models so SQLAlchemy can create tables
@@ -146,6 +149,24 @@ from fastapi.responses import JSONResponse
 # Exception handlers
 # ---------------------------------------------------------------------------
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+app.add_exception_handler(RateLimitExceededError, tenant_rate_limit_handler)
+
+
+# Database protection limits surface as clear, non-leaky responses instead of a bare 500:
+#   statement_timeout hit (SQLSTATE 57014) -> 504;  connection pool exhausted -> 503 + Retry-After.
+# Any other database error keeps its normal handling.
+@app.exception_handler(OperationalError)
+async def _database_operational_error(request, exc: OperationalError):
+    if getattr(exc.orig, "pgcode", None) == "57014":
+        logging.getLogger("icms.database").warning("statement timeout: %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=504, content={"detail": "The request took too long to complete. Please narrow the request and try again."})
+    raise exc
+
+
+@app.exception_handler(SATimeoutError)
+async def _database_pool_exhausted(request, exc: SATimeoutError):
+    logging.getLogger("icms.database").error("connection pool exhausted: %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=503, content={"detail": "The service is busy. Please retry shortly."}, headers={"Retry-After": "5"})
 
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException):

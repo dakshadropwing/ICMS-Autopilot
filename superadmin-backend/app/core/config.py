@@ -47,8 +47,18 @@ class Settings(BaseSettings):
     # --- SQLAlchemy connection pool (performance requirement) ---
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30      # seconds to wait for a free connection before the request fails with 503
     DB_POOL_RECYCLE: int = 300
     DB_POOL_PRE_PING: bool = True
+    # Server-side cap on any single SQL statement for every pooled connection (0 disables). Long jobs raise it
+    # for their own transaction with app.database.set_statement_timeout(db, ms).
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+    # Connection budget inputs (see docs/operations/DATABASE_AND_RATE_LIMITS.md): uvicorn workers, connections
+    # other processes sharing this PostgreSQL may open, the server's max_connections, and admin headroom.
+    DB_WORKERS: int = 2
+    DB_OTHER_CONNECTIONS: int = 0
+    DB_POSTGRES_MAX_CONNECTIONS: int = 100
+    DB_RESERVED_CONNECTIONS: int = 10
 
     # --- JWT (verification only -- this service never mints tokens) ---
     # MUST be byte-for-byte identical to the monolith's JWT_SECRET/JWT_ALGORITHM.
@@ -178,6 +188,12 @@ class Settings(BaseSettings):
     API_RATE_LIMIT: str = "120/minute"
     MUTATION_RATE_LIMIT: str = "30/minute"
     RATE_LIMITS_ENABLED: bool = True
+
+    # Per-tenant limit for authenticated non-super-admin callers (tenant from the verified token's claim), shared
+    # across workers via REDIS_URL. Several windows: "50/second;1200/minute". Super-admins are not counted.
+    TENANT_RATE_LIMITS_ENABLED: bool = True
+    TENANT_RATE_LIMIT: str = "1200/minute"
+    TENANT_RATE_LIMIT_OVERRIDES: str = ""  # server-side JSON, e.g. {"12": "5000/minute"}
 
     # Optional Redis URL for health-check probe (redis://host:port/0).
     # Leave empty to report Redis as "Not configured" on the health page.

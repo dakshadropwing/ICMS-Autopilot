@@ -21,14 +21,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import OperationalError, TimeoutError as SATimeoutError
 
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.tenant_rate_limit import RateLimitExceededError
 from app.middleware import (
     SecurityHeadersMiddleware,
     AuditLogMiddleware,
     limiter,
     rate_limit_handler,
+    tenant_rate_limit_handler,
 )
 
 # Import all models so SQLAlchemy's metadata is fully populated (harmless at
@@ -67,6 +70,23 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+app.add_exception_handler(RateLimitExceededError, tenant_rate_limit_handler)
+
+
+# Database protection limits surface as clear, non-leaky responses instead of a bare 500:
+#   statement_timeout hit (SQLSTATE 57014) -> 504;  connection pool exhausted -> 503 + Retry-After.
+@app.exception_handler(OperationalError)
+async def _database_operational_error(request: Request, exc: OperationalError):
+    if getattr(exc.orig, "pgcode", None) == "57014":
+        logging.getLogger("superadmin.database").warning("statement timeout: %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=504, content={"detail": "The request took too long to complete. Please narrow the request and try again."})
+    raise exc
+
+
+@app.exception_handler(SATimeoutError)
+async def _database_pool_exhausted(request: Request, exc: SATimeoutError):
+    logging.getLogger("superadmin.database").error("connection pool exhausted: %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=503, content={"detail": "The service is busy. Please retry shortly."}, headers={"Retry-After": "5"})
 
 
 def _allowed_cors_headers(request: Request) -> dict:
